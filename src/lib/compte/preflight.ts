@@ -210,6 +210,13 @@ export async function runPreflight({ url, publishableKey, secretKey, fetcher = f
   if (economie.status === 404) add("L'onglet Village de la Direction est installé", "warn", `${aColler("get_village_economie")} avant de mettre en ligne l'onglet Village.`);
   else if (isClosed(economie.status) || (economie.ok && economieAnswer?.ok === false)) add("Un visiteur ne lit pas l'économie du village", "ok");
   else add("Un visiteur ne lit pas l'économie du village", "fail", `Réponse ${economie.status}. Ne mettez pas en ligne : seuls les officiers et au-dessus lisent l'économie du village.`);
+
+  // « Qui revient » (28 novembre 2026) : en tête de l'onglet Village, pour les officiers et au-dessus seulement.
+  const retours = await rpc("get_village_retours");
+  const retoursAnswer = retours.ok ? ((await retours.json().catch(() => null)) as { ok?: boolean } | null) : null;
+  if (retours.status === 404) add("« Qui revient » est installé", "warn", "get_village_retours est absente : collez le fichier .cache/a-coller-village-retours.sql (sa dernière ligne commence par « qui revient : installé ») avant de mettre en ligne ce qui s'en sert.");
+  else if (isClosed(retours.status) || (retours.ok && retoursAnswer?.ok === false)) add("Un visiteur ne lit pas qui revient au village", "ok");
+  else add("Un visiteur ne lit pas qui revient au village", "fail", `Réponse ${retours.status}. Ne mettez pas en ligne : seuls les officiers et au-dessus lisent qui revient au village.`);
   const directionCalls = [
     ["regler_village_prix", { p_prix: { commun: 0 } }, "Un visiteur ne règle pas les prix du village"],
     ["regler_village_pochette", { p_prix: 0, p_chances: {} }, "Un visiteur ne règle pas la pochette surprise"],

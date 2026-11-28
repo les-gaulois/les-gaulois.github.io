@@ -109,6 +109,17 @@
   },
   {
     "date": "2026-11-28",
+    "kind": "nouveau",
+    "rank": "staff",
+    "title": "Qui revient dans Mon Gaulois",
+    "body": "En tête de l'onglet Village de la Direction : les Gaulois venus chaque jour, les fidèles, les partis, combien reviennent après leur arrivée et ce qu'ils font dans le jeu. Des totaux, sans aucun nom.",
+    "link": {
+      "href": "/direction#village",
+      "label": "La Direction"
+    }
+  },
+  {
+    "date": "2026-11-28",
     "kind": "ameliore",
     "rank": "staff",
     "title": "Le nouveau duel en mouvement",

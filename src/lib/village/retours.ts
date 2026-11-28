@@ -1,8 +1,9 @@
 /**
- * Qui revient dans « Mon Gaulois » : le bloc du haut de l'onglet Village de la Direction (maquette du 28 novembre 2026,
- * en attente de l'accord du pilote ; le serveur, `get_village_retours`, n'existe pas encore).
+ * Qui revient dans « Mon Gaulois » : le bloc du haut de l'onglet Village de la Direction (28 novembre 2026, sur la
+ * maquette validée par le pilote : « Oui, construis-le »), lu par `get_village_retours` (migration
+ * `20261129004500_village_retours.sql`).
  *
- * Le serveur compterait les jours de visite du jeu : `internal.sentier_visites`, une ligne par compte et par jour de Paris,
+ * Le serveur compte les jours de visite du jeu : `internal.sentier_visites`, une ligne par compte et par jour de Paris,
  * cochée à l'ouverture de « Ma carte » (`get_mon_sentier`) depuis le 17 novembre 2026, et seulement pour un compte validé
  * qui a créé son Gaulois. Avant ce jour, rien n'était noté : l'écran le dit (« pas noté »), il ne l'invente pas.
  * Des totaux seulement, sans aucun nom, comme le reste de l'onglet.
@@ -18,14 +19,20 @@ export interface JourDeVenue {
 /** Une part pas encore lisible : les jours ne sont pas passés, ou le jeu ne notait pas encore les visites. */
 export type PasEncore = "trop_tot" | "pas_note";
 
+/** Parmi `sur` Gaulois qu'on peut déjà compter, `revenus` sont revenus. */
+export interface Part {
+  revenus: number;
+  sur: number;
+}
+
 /** Une semaine d'arrivée (jour de création du Gaulois) et combien de ces Gaulois sont revenus ensuite. */
 export interface Arrivee {
   /** Le lundi de la semaine, ou `avant` pour les Gaulois créés avant le premier jour noté. */
   semaine: string;
   arrives: number;
-  lendemain: number | PasEncore;
-  septJours: number | PasEncore;
-  trenteJours: number | PasEncore;
+  lendemain: Part | PasEncore;
+  septJours: Part | PasEncore;
+  trenteJours: Part | PasEncore;
 }
 
 /** Une partie du jeu et le nombre de Gaulois qui y ont fait quelque chose ces 7 jours (d'après le journal du serveur). */
@@ -54,20 +61,25 @@ export interface RetoursDuVillage {
 
 /** Les parties du jeu que le serveur sait compter, dans les mots de l'écran. */
 export const NOMS_DES_USAGES: Readonly<Record<string, string>> = {
-  boosters: "Ouvert un booster",
+  boosters: "Acheté un booster",
   loterie: "Ouvert son booster de loterie",
   pass: "Pris un palier du pass",
-  vestiaire: "Changé de tenue",
+  vestiaire: "Habillé son Gaulois",
   duel: "Joué un duel",
   casino: "Joué au casino",
   boutique: "Acheté à la boutique",
-  forge: "Gravé à la forge",
-  marche: "Acheté ou vendu au marché",
+  forge: "Gravé ou fusionné à la forge",
+  marche: "Vendu, acheté ou demandé au marché",
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const entier = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
-const part = (v: unknown): v is number | PasEncore => entier(v) || v === "trop_tot" || v === "pas_note";
+const part = (v: unknown): v is Part | PasEncore => {
+  if (v === "trop_tot" || v === "pas_note") return true;
+  if (typeof v !== "object" || v === null) return false;
+  const p = v as Record<string, unknown>;
+  return entier(p.revenus) && entier(p.sur) && p.sur > 0 && p.revenus <= p.sur;
+};
 
 /** La réponse du serveur, ou `null` si elle est illisible : jamais un chiffre deviné. */
 export function lireRetours(x: unknown): RetoursDuVillage | null {
@@ -86,10 +98,10 @@ export function lireRetours(x: unknown): RetoursDuVillage | null {
 }
 
 /** « 6 sur 8 », ou ce qui manque, en mots. */
-export function partEnMots(n: number | PasEncore, sur: number): string {
-  if (n === "trop_tot") return "trop tôt";
-  if (n === "pas_note") return "pas noté";
-  return `${fmtInt(n)} sur ${fmtInt(sur)}`;
+export function partEnMots(p: Part | PasEncore): string {
+  if (p === "trop_tot") return "trop tôt";
+  if (p === "pas_note") return "pas noté";
+  return `${fmtInt(p.revenus)} sur ${fmtInt(p.sur)}`;
 }
 
 const jourLong = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });

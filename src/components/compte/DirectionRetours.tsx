@@ -1,15 +1,53 @@
-import { fmtInt } from "../../lib/format";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { call } from "../../lib/compte/api";
 import { traitLength } from "../../lib/compte/direction-activite";
-import { NOMS_DES_USAGES, estUnLundi, jourCourtEnMots, jourEnMots, jourEtMoisEnMots, nomDeLArrivee, partEnMots, type RetoursDuVillage } from "../../lib/village/retours";
+import { fmtInt } from "../../lib/format";
+import { NOMS_DES_USAGES, estUnLundi, jourCourtEnMots, jourEnMots, jourEtMoisEnMots, lireRetours, nomDeLArrivee, partEnMots, type RetoursDuVillage } from "../../lib/village/retours";
+import { Loading, Problem, messageOf } from "./common";
 import { Colonnes, Rangs } from "./DirectionActivite";
 import { PartieTete } from "./Onglets";
 import { Bloc, Defile } from "./village-kit";
 
 /**
  * « Qui revient » : en tête de l'onglet Village de la Direction, les jours où chaque Gaulois ouvre « Mon Gaulois »
- * (`src/lib/village/retours.ts`). Maquette du 28 novembre 2026 : au dessin des autres blocs de l'onglet (la bande de
- * chiffres, les colonnes de l'activité du site, les tableaux serrés, les listes à trait), sans aucun nom.
+ * (`src/lib/village/retours.ts`, `get_village_retours`). Maquette validée par le pilote le 28 novembre 2026 : au dessin des
+ * autres blocs de l'onglet (la bande de chiffres, les colonnes de l'activité du site, les tableaux serrés, les listes à
+ * trait), sans aucun nom. Lu à part : une panne n'emporte pas le reste de l'onglet, et « Actualiser » le relit.
  */
+export default function LesRetours({ lecture }: { lecture: number }) {
+  const [data, setData] = useState<RetoursDuVillage | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const reads = useRef(0);
+
+  const load = async () => {
+    const mine = ++reads.current;
+    try {
+      const next = lireRetours(await call<unknown>("get_village_retours"));
+      if (mine !== reads.current) return;
+      if (next === null) setError("La réponse du serveur est illisible.");
+      else {
+        setData(next);
+        setError(null);
+      }
+    } catch (e) {
+      if (mine === reads.current) setError(messageOf(e));
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, [lecture]);
+
+  if (data) return <Retours data={data} />;
+  return (
+    <section class="grid gap-4" aria-labelledby="village-retours-titre" data-testid="village-retours">
+      <PartieTete id="village-retours-titre" title="Qui revient" level={3} />
+      <Problem message={error} onRetry={() => void load()} />
+      {!error && <Loading />}
+    </section>
+  );
+}
+
 function Chiffre({ label, value, sub, testId }: { label: string; value: number; sub: string; testId: string }) {
   return (
     <div class="dir-village-chiffre" data-testid={testId}>
@@ -96,9 +134,9 @@ export function Retours({ data }: { data: RetoursDuVillage }) {
                 <tr key={a.semaine}>
                   <th scope="row">{nomDeLArrivee(a.semaine, data.depuis)}</th>
                   <td class="dir-village-nombre">{fmtInt(a.arrives)}</td>
-                  {[a.lendemain, a.septJours, a.trenteJours].map((n, i) => (
+                  {[a.lendemain, a.septJours, a.trenteJours].map((p, i) => (
                     <td key={i} class="dir-village-nombre">
-                      {typeof n === "number" ? partEnMots(n, a.arrives) : <span class="text-muted">{partEnMots(n, a.arrives)}</span>}
+                      {typeof p === "object" ? partEnMots(p) : <span class="text-muted">{partEnMots(p)}</span>}
                     </td>
                   ))}
                 </tr>
@@ -115,10 +153,12 @@ export function Retours({ data }: { data: RetoursDuVillage }) {
             Un Gaulois est venu un jour s'il a ouvert Mon Gaulois ce jour-là, à l'heure de Paris : le serveur le note une fois par jour, depuis le {jourEtMoisEnMots(data.depuis)}. Avant, rien n'était noté.
           </p>
           <p>
-            Arrivés : la semaine où le Gaulois a été créé. Le lendemain : venu le jour d'après. 7 jours après : venu au moins une fois 7 jours ou plus après sa création ; de même pour 30 jours. Trop tôt : ces jours ne sont pas encore passés. Pas noté : le jeu ne notait pas encore les visites.
+            Arrivés : la semaine où le Gaulois a été créé. Le lendemain : venu le jour d'après, compté une fois ce jour fini. 7 jours après : venu au moins une fois 7 jours ou plus après sa création ; de même pour 30 jours. « 6 sur 8 » : 6 revenus parmi les 8 dont le jour est déjà passé. Trop tôt : ce jour n'est encore passé pour aucun. Pas noté : le jeu ne notait pas encore les visites.
           </p>
           <p>Fidèles : venus au moins 6 des 7 derniers jours. Partis : créés il y a 7 jours ou plus, et pas venus ces 7 jours.</p>
-          <p>Ce qu'ils ont fait : parmi les Gaulois venus ces 7 jours, combien ont fait chaque chose au moins une fois. Un même Gaulois compte dans plusieurs lignes.</p>
+          <p>
+            Ce qu'ils ont fait : parmi les Gaulois venus ces 7 jours, combien ont fait chaque chose au moins une fois. Un même Gaulois compte dans plusieurs lignes. Un booster offert (départ, palier, lot de la loterie) s'ouvre sans trace datée : seuls les boosters payés comptent. Le casino en mode GOD ne compte pas.
+          </p>
           <p>Seuls comptent les comptes validés qui ont créé leur Gaulois. Un compte supprimé sort des totaux.</p>
         </div>
       </details>

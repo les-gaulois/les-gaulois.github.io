@@ -25,6 +25,7 @@ const HEALTHY: Record<string, Route> = {
   "/rest/v1/rpc/get_ma_boutique": { status: 401, body: {} },
   "/rest/v1/rpc/get_marche": { status: 401, body: {} },
   "/rest/v1/rpc/get_village_economie": { status: 401, body: {} },
+  "/rest/v1/rpc/get_village_retours": { status: 401, body: {} },
   "/rest/v1/rpc/get_vie_du_village": { status: 401, body: {} },
   "/rest/v1/rpc/get_ma_forge": { status: 401, body: {} },
   "/rest/v1/rpc/fusionner_objets": { status: 401, body: {} },
@@ -303,6 +304,9 @@ describe("le contrôle de la mise en ligne", () => {
     expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/get_village_economie": { status: 200, body: { ok: false, error: "not_signed_in" } } }, "ne lit pas l'économie du village")).toBe("ok");
     expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/get_village_economie": { status: 200, body: { ok: true, seuil: 5 } } }, "ne lit pas l'économie du village")).toBe("fail");
     expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/get_village_economie": { status: 404, body: {} } }, "onglet Village de la Direction est installé")).toBe("warn");
+    expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/get_village_retours": { status: 200, body: { ok: false, error: "not_signed_in" } } }, "ne lit pas qui revient")).toBe("ok");
+    expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/get_village_retours": { status: 200, body: { ok: true, gaulois: 5 } } }, "ne lit pas qui revient")).toBe("fail");
+    expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/get_village_retours": { status: 404, body: {} } }, "Qui revient » est installé")).toBe("warn");
     expect(await statusOf(HEALTHY, "ne règle pas les prix du village")).toBe("ok");
     expect(await statusOf(HEALTHY, "ne règle pas la pochette surprise")).toBe("ok");
     expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/regler_village_prix": { status: 200, body: { ok: true, change: true } } }, "ne règle pas les prix du village")).toBe("fail");
