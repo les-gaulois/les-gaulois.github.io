@@ -1,0 +1,130 @@
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- « La main de Gaulois » : le boss du jour et les énigmes (phase 5, 28 novembre 2026) ---------- */
+/* Deux panneaux de l'accueil (src/components/village/main/BossEtEnigmes.tsx), sous celui de la machine, et l'énigme ouverte
+   par-dessus l'écran. Les pièces viennent du kit du jeu (panneaux, rubans, boutons) et de l'écran de la main (28-jeu-main.css,
+   classes `mg-…`), les couleurs du duel (`--dl-…`, 22-jeu-duel.css) : elles se lisent dans les deux thèmes. Classes `mgb-…`. */
+
+.mg-accueil .mgb-panneau {
+  margin-top: 14px;
+}
+.mgb-faits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+  font: 600 15px/1.45 system-ui, "Segoe UI", sans-serif;
+  color: var(--dl-texte);
+}
+/* Dix énigmes par niveau : deux rangées de cinq. */
+.mgb-numeros {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  justify-content: center;
+  gap: 6px;
+}
+.mgb-numeros .jeu-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 8px;
+}
+
+/* L'énigme, par-dessus l'écran : une boîte de dialogue, la main de la machine en haut, la tienne en bas. */
+/* `.duel-jeu` (22-jeu-duel.css) la mettrait en `relative` : une boîte ouverte en grand reste fixée à l'écran, au milieu. */
+.mgb-enigme.duel-jeu {
+  position: fixed;
+  inset: 0;
+  height: fit-content;
+}
+.mgb-enigme {
+  box-sizing: border-box;
+  width: min(1180px, calc(100% - 16px));
+  max-height: calc(100dvh - 16px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: auto;
+}
+.mgb-enigme::backdrop {
+  background: rgb(4 7 22 / 0.72);
+}
+.mgb-enigme-panneau {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 16px 12px;
+  text-align: center;
+}
+.mgb-haut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+}
+.mgb-but,
+.mgb-tete,
+.mgb-situation,
+.mgb-pose,
+.mgb-resultat {
+  margin: 0;
+  max-width: 70ch;
+  font: 600 16px/1.45 system-ui, "Segoe UI", sans-serif;
+  color: var(--dl-texte);
+}
+.mgb-tete {
+  font-size: 17px;
+  font-weight: 800;
+}
+.mgb-situation {
+  font-size: 15px;
+  color: var(--dl-doux);
+}
+.mgb-camp {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.mgb-cartes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.mgb-carte {
+  transition: transform 0.2s ease;
+}
+/* Une carte choisie se lève et prend un filet d'or ; son bouton le dit aussi (`aria-pressed`). */
+.mgb-choisie {
+  transform: translateY(-10px);
+  outline: 3px solid var(--dl-or);
+  outline-offset: 3px;
+}
+.mgb-resultat {
+  padding: 4px 10px;
+  border-radius: 3px;
+  background: var(--dl-face);
+  color: var(--dl-alerte);
+}
+.mgb-gagne {
+  color: var(--dl-or);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mgb-carte {
+    transition: none;
+  }
+}
+:root.fx-off .mgb-carte {
+  transition: none;
+}
+@media (max-width: 640px) {
+  .mgb-cartes {
+    gap: 4px;
+  }
+  .mgb-enigme-panneau {
+    padding-inline: 4px;
+  }
+}

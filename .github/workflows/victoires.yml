@@ -316,6 +316,34 @@ jobs:
         with:
           path: .cache/duels-envoi.json
           key: duels-envoi-${{ hashFiles('.cache/duels-envoi.json') }}
+      # Les victoires sur le boss du jour de « La main de Gaulois » (phase 5, 28 novembre 2026) : l'image de la plus belle
+      # combinaison de la partie, lue au serveur (main_annonces_a_envoyer), qui note chaque envoi. Le robot garde aussi chaque
+      # envoi accepté dans le cache du workflow (.cache/main-envoi.json). Dans le salon des duels, comme les victoires en duel.
+      # Rien tant que le jeu est fermé ou que sa migration n'est pas collée.
+      - name: Restaurer l'état des victoires de la main de Gaulois annoncées
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache/main-envoi.json
+          key: main-envoi-${{ github.run_id }}
+          restore-keys: main-envoi-
+      - name: Annoncer les victoires de la main de Gaulois sur Discord
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: npm run main:envoyer
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          DISCORD_WEBHOOK_GAZETTE: ${{ secrets.DISCORD_WEBHOOK_GAZETTE }}
+      - name: Conserver l'état des victoires de la main de Gaulois annoncées
+        if: ${{ !cancelled() && hashFiles('.cache/main-envoi.json') != '' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: .cache/main-envoi.json
+          key: main-envoi-${{ hashFiles('.cache/main-envoi.json') }}
       # Les gros gains du casino (demande du pilote, 26 novembre 2026, « 1 000 statères ou plus ») : l'image de chaque coup
       # qui gagne au moins 1 000 statères, lue au serveur (casino_annonces_a_envoyer), qui note chaque envoi : pas d'état
       # dans data/. Le robot garde aussi chaque envoi accepté dans le cache du workflow (.cache/casino-envoi.json) : un coup

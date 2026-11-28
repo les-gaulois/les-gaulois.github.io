@@ -1045,7 +1045,7 @@ function FinDeLaPartie({ partie, rejouer, versLePaquet }: { partie: PartieDeLaMa
           </span>
         </div>
       )}
-      <p class="mg-note mg-avis">Rien ne se gagne encore.</p>
+      <p class="mg-note mg-avis">{partie.compte ? "Une victoire : 5 pas du pass, la première partie du jour contre cet adversaire." : "Partie d'essai : rien ne se gagne."}</p>
       <div class="mg-fin-boutons">
         <button ref={premier} type="button" class="jeu-btn jeu-n9" onClick={rejouer} data-testid="main-rejouer">
           <Px t="REJOUER" couleur="encre" />

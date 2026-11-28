@@ -366,11 +366,21 @@ describe("l'interrupteur et les droits de la main de Gaulois", () => {
     // Toutes les migrations de la main de Gaulois (celle-ci, puis le hasard et les salles de 20261129001000…).
     const sql = migrations().filter((m) => /_main_de_gaulois/.test(m)).map((m) => readFileSync(`supabase/migrations/${m}`, "utf8")).join("\n");
     const internes = [...new Set([...sql.matchAll(/^create or replace function (internal\.main_\w+)\(/gm)].map((m) => m[1]!))];
-    const publiques = [...new Set([...sql.matchAll(/^create or replace function (public\.\w+)\(/gm)].map((m) => m[1]!))];
-    expect(publiques.sort()).toEqual(["public.abandonner_main_gaulois", "public.choisir_defense_main_gaulois", "public.commencer_main_gaulois",
-      "public.defausser_main_gaulois", "public.defausser_salle_main_gaulois", "public.enregistrer_paquet_main_gaulois",
-      "public.entrer_salle_main_gaulois", "public.get_main_gaulois", "public.get_salles_main_gaulois", "public.poser_main_gaulois",
-      "public.poser_salle_main_gaulois", "public.quitter_salle_main_gaulois"]);
+    let publiques = [...new Set([...sql.matchAll(/^create or replace function (public\.\w+)\(/gm)].map((m) => m[1]!))];
+    expect(publiques.sort()).toEqual(["public.abandonner_main_gaulois", "public.choisir_defense_main_gaulois", "public.commencer_boss_main_gaulois",
+      "public.commencer_main_gaulois", "public.defausser_main_gaulois", "public.defausser_salle_main_gaulois", "public.enregistrer_paquet_main_gaulois",
+      "public.entrer_salle_main_gaulois", "public.get_boss_main_gaulois", "public.get_main_gaulois", "public.get_salles_main_gaulois",
+      "public.main_annonces_a_envoyer", "public.noter_annonces_main", "public.poser_main_gaulois", "public.poser_salle_main_gaulois",
+      "public.quitter_salle_main_gaulois"]);
+    // La file des annonces de la phase 5 (20261129002000) : pour le robot, avec la clé de service, jamais pour un membre.
+    const robot = ["public.main_annonces_a_envoyer", "public.noter_annonces_main"];
+    for (const f of robot) {
+      const r = (await db.query<{ anon: boolean; auth: boolean; service: boolean }>(
+        `select has_function_privilege('anon', '${f}'::regproc, 'execute') as anon, has_function_privilege('authenticated', '${f}'::regproc, 'execute') as auth,
+           has_function_privilege('service_role', '${f}'::regproc, 'execute') as service`)).rows[0]!;
+      expect(r, f).toEqual({ anon: false, auth: false, service: true });
+    }
+    publiques = publiques.filter((f) => !robot.includes(f));
     const droits = (await db.query<{ f: string; anon: boolean; auth: boolean }>(
       `select n.nspname || '.' || p.proname as f, has_function_privilege('anon', p.oid, 'execute') as anon,
          has_function_privilege('authenticated', p.oid, 'execute') as auth

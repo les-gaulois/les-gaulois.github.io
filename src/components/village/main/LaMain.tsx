@@ -6,20 +6,22 @@
  * - la partie (`LaPartie.tsx`), en plein écran, sans le menu du jeu ;
  * - « Mon paquet » (`MonPaquet.tsx`), les trois paquets et leur familier.
  *
- * Le serveur décide de tout (`mainDeGaulois`, `contrat-main.ts`). Rien ne se gagne encore : l'écran le dit. Tant que le jeu
+ * Le serveur décide de tout (`mainDeGaulois`, `contrat-main.ts`). Sous le panneau de la machine, le boss du jour et les énigmes
+ * (`BossEtEnigmes.tsx`, phase 5). Une victoire comptée donne des pas du pass (phase 5) : l'écran le dit. Tant que le jeu
  * est fermé, seul le pilote le voit (`acces.ts`). Pendant le jeu, le paysage de fond laisse la place au parchemin de la carte.
  */
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Px } from "../../jeu/Pixels";
 import type { CarteDuJoueur } from "../../jeu/MaCarte";
-import { ServerError, basePath, mainDeGaulois } from "../../../lib/compte/api";
+import { ServerError, basePath, mainDeGaulois, mainDeGauloisBoss } from "../../../lib/compte/api";
 import { errorMessage } from "../../../lib/compte/errors";
 import { urlDeLaPlanche } from "../../../lib/jeu/dans-la-page";
 import { TENUE_DE_DEPART } from "../../../lib/gaulois";
 import { NIVEAUX_DE_LA_MAIN, type EtatDeLaMain, type NiveauDeLaMain, type NumeroDePaquet, type PartieDeLaMain } from "../../../lib/village/contrat-main";
 import { sansPoint } from "../../../lib/village/ecran-main";
 import { iconeDuDuel } from "../duel/dessins-ecran";
+import BossEtEnigmes from "./BossEtEnigmes";
 import { BANNIERE_DE_LA_MACHINE } from "./CartesDeLaMain";
 import { decorDuFront, dessinerLaCarte } from "./carte-du-front";
 import LaPartie, { type JoueurDeLaMain } from "./LaPartie";
@@ -64,6 +66,9 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
   });
   const [aideVue, setAideVue] = useState(() => lire(CLE_AIDE) === "1");
   const [envoi, setEnvoi] = useState(false);
+  // La partie contre le boss du jour commencée ici (phase 5) et son titre : l'en-tête le nomme, « Rejouer » la recommence
+  // contre lui. Une partie reprise après un rechargement ne le sait plus : elle se joue comme contre la machine.
+  const [bossEnJeu, setBossEnJeu] = useState<{ partie: number; titre: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const racine = useRef<HTMLDivElement>(null);
 
@@ -106,6 +111,25 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
   );
   const banniereDeLaMachine = `${basePath()}/bannieres/${BANNIERE_DE_LA_MACHINE}.png`;
 
+  const jouerLaPartie = (partie: PartieDeLaMain, titreDuBoss: string | null): void => {
+    setBossEnJeu(titreDuBoss ? { partie: partie.partie, titre: titreDuBoss } : null);
+    setVue({ kind: "jeu", partie, cle: Date.now() });
+    setEtat((e) => ({ ...e, partie }));
+  };
+  const rejouerLeBoss = async (n: 0 | NumeroDePaquet, titre: string): Promise<void> => {
+    if (envoi) return;
+    setEnvoi(true);
+    setMessage(null);
+    try {
+      jouerLaPartie((await mainDeGauloisBoss.commencer(n)).partie, titre);
+    } catch (e) {
+      setMessage(sansPoint(errorMessage(e instanceof ServerError ? e.code : "network")));
+      setVue({ kind: "accueil" });
+    } finally {
+      setEnvoi(false);
+    }
+  };
+
   const commencer = async (n: 0 | NumeroDePaquet = numero, nv: NiveauDeLaMain = niveau): Promise<void> => {
     if (envoi) return;
     // Un paquet que l'écran sait injouable le dit avant d'envoyer ; un paquet tout juste enregistré (pas encore relu ici),
@@ -144,7 +168,7 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
     }
   };
 
-  const note = <p class="mg-note">{etat.ouvert ? "Rien ne se gagne encore." : "Essai : seul toi le vois. Rien ne se gagne encore."}</p>;
+  const note = <p class="mg-note">{etat.ouvert ? "Une victoire : 5 pas du pass, une fois par jour contre chaque adversaire." : "Essai : seul toi le vois. Rien ne se gagne."}</p>;
   const tete = (retour: (() => void) | null, boutons: ComponentChildren): JSX.Element => (
     <div class="dl-tete">
       {retour && (
@@ -191,7 +215,11 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
             onPerdue={() => {
               void relireTout().then((x) => setVue(x?.partie ? { kind: "jeu", partie: x.partie, cle: Date.now() } : { kind: "accueil" }));
             }}
-            rejouer={() => void commencer(vue.partie.numero as 0 | NumeroDePaquet, vue.partie.niveau)}
+            rejouer={() =>
+              void (bossEnJeu?.partie === vue.partie.partie
+                ? rejouerLeBoss(vue.partie.numero as 0 | NumeroDePaquet, bossEnJeu.titre)
+                : commencer(vue.partie.numero as 0 | NumeroDePaquet, vue.partie.niveau))
+            }
             versLePaquet={() => {
               void relireTout();
               setVue({ kind: "paquet" });
@@ -200,6 +228,7 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
               tete(
                 retourALAccueil,
                 <>
+                  {bossEnJeu?.partie === vue.partie.partie && <span class="mg-note">Contre {bossEnJeu.titre.charAt(0).toLowerCase() + bossEnJeu.titre.slice(1)}</span>}
                   {boutons}
                   {versLeTas}
                 </>,
@@ -242,6 +271,7 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
               jouer={() => void commencer()}
               reprendre={() => etat.partie && setVue({ kind: "jeu", partie: etat.partie, cle: Date.now() })}
               abandonner={() => void abandonner()}
+              enPlus={<BossEtEnigmes numero={numero} ouvert={etat.ouvert} enCours={!!etat.partie} onPartie={jouerLaPartie} />}
             />
           </>
         )}
@@ -263,6 +293,8 @@ function Accueil(p: {
   jouer: () => void;
   reprendre: () => void;
   abandonner: () => void;
+  /** Ce qui vient sous le panneau de la machine : le boss du jour et les énigmes (phase 5, `BossEtEnigmes.tsx`). */
+  enPlus?: ComponentChildren;
 }) {
   const { etat } = p;
   const b = etat.bilan;
@@ -346,6 +378,7 @@ function Accueil(p: {
           </span>
         )}
       </div>
+      {!enCours && p.enPlus}
     </div>
   );
 }

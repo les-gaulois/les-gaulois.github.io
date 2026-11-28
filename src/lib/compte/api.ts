@@ -12,6 +12,7 @@ import { setPlayerView } from "./vue-joueur";
 import type { AdversairesDuDuel, ContreQui, EtatDuDuel, MainDuDuel, MainEnregistree, PartieRendue } from "../village/contrat-duel";
 import type { EtatDesSalles } from "../village/contrat-salles";
 import type { EtatDeLaMain, NiveauDeLaMain, NumeroDePaquet, PaquetsDeLaMain, PartieDeLaMainRendue } from "../village/contrat-main";
+import type { GainsDeLaMain, PartieDuBossRendue } from "../village/contrat-main-boss";
 import type { EtatDesSallesDeLaMain } from "../village/contrat-main-salles";
 import type {
   CoupDeLaCourse, CoupDeLaMachine, CoupDeLaPalissade, CoupDeLaRoue, CoupDesDes, CoupDuVingtEtUn, EtatDuCasino, LectureDuVingtEtUn, MisesDeLaRoue, MisesDesDes,
@@ -275,6 +276,17 @@ export const mainDeGaulois = {
     call<PartieDeLaMainRendue>("poser_main_gaulois", { p_partie: partie, p_manche: manche, p_places: places }),
   /** Abandonne la partie : elle est perdue. */
   abandonner: (partie: number): Promise<PartieDeLaMainRendue> => call<PartieDeLaMainRendue>("abandonner_main_gaulois", { p_partie: partie }),
+};
+
+/**
+ * Le boss du jour et les gains de « La main de Gaulois » (migration `20261129002000_main_de_gaulois_boss`, formes des
+ * réponses : `src/lib/village/contrat-main-boss.ts`). Une partie contre le boss se joue ensuite par `mainDeGaulois`.
+ */
+export const mainDeGauloisBoss = {
+  /** Le boss du jour, les adversaires déjà affrontés aujourd'hui et les pas qu'il reste à gagner. */
+  gains: (): Promise<GainsDeLaMain> => call<GainsDeLaMain>("get_boss_main_gaulois"),
+  /** Une partie contre le boss du jour, avec le paquet de départ (0) ou un paquet enregistré. */
+  commencer: (numero: 0 | NumeroDePaquet): Promise<PartieDuBossRendue> => call<PartieDuBossRendue>("commencer_boss_main_gaulois", { p_numero: numero }),
 };
 
 /**

@@ -92,6 +92,9 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   // Les salles en direct de « La main de Gaulois » (phase 4, 28 novembre 2026) : le choix du paquet, la main de huit cartes,
   // les territoires. Tout sous `.ms-salles`, dans l'habillage des salles du duel (`.duel-jeu`).
   { fichier: "29-jeu-main-salles.css", pages: ["/village", "/direction"] },
+  // « La main de Gaulois » : le boss du jour et les énigmes (phase 5, 28 novembre 2026), sous le panneau de la machine et
+  // par-dessus l'écran. Classes `mgb-…`, sur l'écran de la main (28-jeu-main.css).
+  { fichier: "30-jeu-main-boss.css", pages: ["/village", "/direction"] },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */
