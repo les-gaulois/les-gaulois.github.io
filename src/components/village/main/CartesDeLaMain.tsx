@@ -1,7 +1,7 @@
 /**
  * Les cartes de « La main de Gaulois » : le modèle unique du site (`CarteDeCosmetique`, 28 novembre 2026), aux règles du
  * nouveau duel, comme sur la maquette jouable v21 validée : force 10, le rôle de l'emplacement, les effets en mots
- * d'OpenFront, le bonus de la rareté et celui de la famille ; ni énergie ni repos (cachés par la feuille). Les familiers en
+ * d'OpenFront, le bonus de la rareté et celui de la famille ; ni énergie ni repos, que la carte n'écrit plus. Les familiers en
  * carte du même modèle, avec leur bonus de compagnon ; le dos du duel pour une carte cachée ; « Ma carte », la vraie carte
  * du membre (`CarteAnimee`), sans aucun de ses chiffres.
  */
@@ -43,8 +43,6 @@ export function effetsDeLaCarte(id: string): EffetsDeCarte | null {
         couleurDuRole: ROLES[t].fonce,
         urlDuRole: urlDuRole(t),
         force: f.force,
-        cout: 0,
-        repos: 0,
         icones: f.effets.slice(0, 3).map((e) => ({ url: urlDuMot(e.mot), nom: e.nom })),
         unique: null,
         numero: f.numero,

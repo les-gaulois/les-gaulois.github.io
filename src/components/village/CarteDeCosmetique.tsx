@@ -36,7 +36,7 @@ import {
 import { accentDeLaChose } from "../../lib/village/fonds-objets";
 import { IconeDeRarete } from "./IconeDeRarete";
 import { suivreLaCarte } from "./lumiere-des-cartes";
-import { useEffetsDeLaChose, type EffetsDeCarte } from "./effets-des-cartes";
+import type { EffetsDeCarte } from "./effets-des-cartes";
 
 /**
  * La carte d'un cosmétique : le modèle unique du site (28 novembre 2026, demande du pilote : « je veux qu'un seul modèle de
@@ -48,12 +48,13 @@ import { useEffetsDeLaChose, type EffetsDeCarte } from "./effets-des-cartes";
  * plans en relief qui bougent avec une inclinaison lente : la scène de la chose (et sa finition : prisme et cosmos du divin,
  * dorure à spirales du légendaire, rouelle d'émail du mystique, gravure de l'épique), la chose seule en grand, cernée d'une
  * case à la couleur de sa rareté et qui s'allume au survol, puis le devant (étoiles, feuilles d'or, perles d'émail,
- * éclats ; les bandeaux pleins du commun et du peu commun). En tête : le coût en énergie dans une pièce, le nom et le rôle au
- * duel, la force dans un écusson ; la boîte des effets (mots-clés et repos) s'ouvre d'un appui sur toutes les lignes du
- * duel ; en pied : la rareté, l'emplacement, le numéro du duel. Les effets ne paraissent qu'à qui voit le duel.
+ * éclats ; les bandeaux pleins du commun et du peu commun). En tête : le nom et le rôle au
+ * duel, la force dans un écusson ; la boîte des effets (mots-clés) s'ouvre d'un appui sur toutes les lignes du
+ * duel ; en pied : la rareté, l'emplacement, le numéro du duel. Les effets ne paraissent que donnés (`effets`) : depuis le
+ * 28 novembre 2026, ceux de l'ancien duel ne s'écrivent plus d'eux-mêmes sur les cartes.
  *
- * Tout ce qui est écrit vient du site : le dessin de la chose, sa scène (`fondSeul`), les effets du duel (`ficheDe` par
- * `useEffetsDeLaChose`), les icônes de rareté. Les dessins sont décoratifs : le nom, la rareté et les effets sont écrits.
+ * Tout ce qui est écrit vient du site : le dessin de la chose, sa scène (`fondSeul`), les effets qu'on lui donne, les
+ * icônes de rareté. Les dessins sont décoratifs : le nom, la rareté et les effets sont écrits.
  * La carte se dessine à l'approche de l'écran, et ne bouge que vue (`lumiere-des-cartes.ts`).
  */
 
@@ -88,7 +89,7 @@ export interface ChoseDeLaCarte {
 }
 
 export interface ProprietesDeLaCarte extends ChoseDeLaCarte {
-  /** Les effets à écrire ; sans cette valeur, ceux du duel pour qui le voit (`useEffetsDeLaChose`). */
+  /** Les effets à écrire (les cartes du nouveau duel) ; sans cette valeur, la carte n'en écrit aucun. */
   effets?: EffetsDeCarte | null;
   /** Une grande carte (ouverture d'un booster) : au repos, sa lumière se promène. */
   grande?: boolean;
@@ -122,8 +123,8 @@ export interface ProprietesDeLaCarte extends ChoseDeLaCarte {
   /** Le pied, quand il dit autre chose que la rareté, l'emplacement et le numéro du duel : ses trois places. */
   pied?: readonly [ComponentChildren, ComponentChildren, ComponentChildren];
   /**
-   * Sans la boîte des effets sur la carte : le défilé des objets (`DefileDesObjets.tsx`) les écrit sous sa bande, une carte
-   * de la bande n'ayant aucun bouton à elle. Le rôle, la force et le coût restent sur la carte.
+   * Sans la boîte des effets sur la carte : une carte d'une bande qui défile (`DefileDesObjets.tsx`) n'a aucun bouton à elle.
+   * Le rôle et la force, quand on les lui donne, restent sur la carte.
    */
   sansBoite?: boolean;
   testid?: string;
@@ -275,7 +276,7 @@ function useNomQuiTient(nom: string): { current: HTMLSpanElement | null } {
   return ref;
 }
 
-/** La boîte des effets : les mots-clés en bref et le repos ; d'un appui, toutes les lignes du duel. Échap la referme. */
+/** La boîte des effets : les mots-clés en bref ; d'un appui, toutes les lignes du duel. Échap la referme. */
 function BoiteDesEffets({ nom, effets, attributs }: { nom: string; effets: EffetsDeCarte; attributs: Record<string, unknown> }) {
   const [ouverte, setOuverte] = useState(false);
   const id = `${useId()}-effets`;
@@ -311,7 +312,6 @@ function BoiteDesEffets({ nom, effets, attributs }: { nom: string; effets: Effet
                 </span>
               ))
             : premiere && <span class="cc-puce cc-puce-texte">{premiere.texte || premiere.gras}</span>}
-          {duel && <span class="cc-repos">Repos {duel.repos}</span>}
         </span>
         <span class="cc-tout" id={id}>
           {effets.lignes.map((l, i) => (
@@ -322,14 +322,6 @@ function BoiteDesEffets({ nom, effets, attributs }: { nom: string; effets: Effet
               </span>
             </span>
           ))}
-          {duel && (
-            <span class="cc-ligne cc-ligne-repos">
-              <i class="cc-sans" aria-hidden="true" />
-              <span>
-                Repos : {duel.repos} manche{duel.repos > 1 ? "s" : ""} après avoir servi.
-              </span>
-            </span>
-          )}
         </span>
       </button>
     </span>
@@ -364,8 +356,7 @@ export function CarteDeCosmetique(p: ProprietesDeLaCarte) {
   const large = largeur ?? (grande ? largeurQuiTient : undefined);
   const forme = couchee ? CARTE_COUCHEE : CARTE;
   const rarete = rareteDeLaCarte(p.rarete);
-  const lues = useEffetsDeLaChose(p.effets === undefined ? cle : null);
-  const effets = p.effets === undefined ? lues : p.effets;
+  const effets = p.effets ?? null;
   const duel = effets?.duel ?? null;
   const place = useRef<HTMLDivElement>(null);
   const proche = useProche(place);
@@ -390,13 +381,6 @@ export function CarteDeCosmetique(p: ProprietesDeLaCarte) {
         {proche && <Plans rarete={rarete} teinte={teinte} cle={cle} dessin={dessin} pose={pose} scene={scene} forme={forme} auPlus={agrandiAuPlus} />}
         {image && <span class={`cc-image${imagePleine ? " cc-image-pleine" : ""}`}>{image}</span>}
         <span class={`cc-tete${lisse ? " cc-plan-bande" : ""}`}>
-          {duel && duel.cout > 0 && (
-            <span class="cc-cout" title={`Coût : ${duel.cout} d'énergie`}>
-              <i class="cc-eclair" aria-hidden="true" />
-              <b class="tnum">{duel.cout}</b>
-              <span class="sr-only"> d'énergie</span>
-            </span>
-          )}
           <span class="cc-titre">
             <span ref={nomRef} class="cc-nom">
               {nom}

@@ -4,16 +4,14 @@ import { motsDeLaPlaque } from "../../lib/village/ecran-forge";
 import { PetitePlaque } from "./BoutiquePixels";
 import { CarteDeCosmetique } from "./CarteDeCosmetique";
 import { DefileDeCartes, piedDuDefile, type CarteDuDefile } from "./DefileDeCartes";
-import { useEffetsDeLaChose } from "./effets-des-cartes";
 
 /**
  * Les objets de la garde-robe en grandes cartes qui défilent de gauche à droite (28 novembre 2026, demande du pilote : « tu
  * peux mettre dans les vestiaires et la boutique dans le même style animation de défilement de gauche à droite comme
  * bannière, carte et cadres de la boutique »). Le défilé des bannières, des finitions et des cadres (`DefileDeCartes.tsx`),
- * avec la carte des cosmétiques de chaque objet (`CarteDeCosmetique.tsx`, modèle unique) : son dessin sur son fond, son
- * rôle et sa force au duel, et dans les coins de l'image « Nouveau », « en vente », « essai » et la plaque de la forge. Ses
- * effets du duel et le texte de sa plaque s'écrivent sous la bande, pour la carte du milieu (`FicheDuMilieu`) : une carte
- * de la bande n'a pas de bouton à elle.
+ * avec la carte des cosmétiques de chaque objet (`CarteDeCosmetique.tsx`, modèle unique) : son dessin sur son fond, et
+ * dans les coins de l'image « Nouveau », « en vente », « essai » et la plaque de la forge. Le texte de sa plaque s'écrit
+ * sous la bande, pour la carte du milieu (`FicheDuMilieu`) : une carte de la bande n'a pas de bouton à elle.
  *
  * Rien n'est décidé ici : la page dit ce que fait un geste (`onGeste` : l'objet amené au milieu s'essaie sur le Gaulois),
  * l'appui sur la carte du milieu (`onActiver`), et ce que dit chaque carte (son prix, ou « À vous », « Porté »).
@@ -96,37 +94,14 @@ export function DefileDesObjets({
 }
 
 /**
- * Sous la bande, ce que la carte du milieu ne peut pas écrire en entier : ses effets au duel (quand le duel se voit) et le
- * texte de sa plaque de la forge. Rien quand elle n'a ni l'un ni l'autre.
+ * Sous la bande, ce que la carte du milieu ne peut pas écrire en entier : le texte de sa plaque de la forge. Rien sans
+ * plaque. Les effets de l'ancien duel n'y sont plus (28 novembre 2026, demande du pilote).
  */
 function FicheDuMilieu({ o }: { o: ObjetDuDefile }) {
-  const effets = useEffetsDeLaChose(o.fond);
-  const lignes = effets?.lignes ?? [];
-  const duel = effets?.duel ?? null;
-  if (lignes.length === 0 && !duel && !o.plaque) return null;
+  if (!o.plaque) return null;
   return (
     <div class="dc-fiche dc-objet-fiche" data-testid="defile-objet-fiche">
-      {(lignes.length > 0 || duel) && (
-        <ul class="dc-effets" aria-label={`Au duel, « ${o.objet.nom} »`}>
-          {lignes.map((l, i) => (
-            <li key={i} class="dc-effet" data-ton={l.ton ?? undefined}>
-              {l.icone ? <i class="dc-effet-icone" style={{ backgroundImage: l.icone }} aria-hidden="true" /> : <i class="dc-effet-sans" aria-hidden="true" />}
-              <span>
-                {l.gras && <b>{l.gras}</b>} {l.texte}
-              </span>
-            </li>
-          ))}
-          {duel && (
-            <li class="dc-effet dc-effet-repos">
-              <i class="dc-effet-sans" aria-hidden="true" />
-              <span>
-                Repos : {duel.repos} manche{duel.repos > 1 ? "s" : ""} après avoir servi.
-              </span>
-            </li>
-          )}
-        </ul>
-      )}
-      {o.plaque && <p class="dc-plaque">{motsDeLaPlaque(o.plaque)}</p>}
+      <p class="dc-plaque">{motsDeLaPlaque(o.plaque)}</p>
     </div>
   );
 }

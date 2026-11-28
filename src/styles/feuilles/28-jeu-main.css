@@ -164,12 +164,6 @@
   width: 100%;
   max-width: none;
 }
-.mg-jeu .cc-repos,
-.mg-jeu .cc-ligne-repos,
-.mg-loupe .cc-repos,
-.mg-loupe .cc-ligne-repos {
-  display: none;
-}
 @container (max-width: 110px) {
   .mg-cc .cc-num {
     display: none;

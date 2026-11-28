@@ -59,6 +59,173 @@ const ROUX = "#d9742a";
 const ROUX_CLAIR = "#f5a35a";
 const ROUX_OMBRE = "#a04a14";
 
+/**
+ * Les couleurs des grilles du corps : la peau et ses ombres, trois teintes de peau, le blond, le roux, le rouge. Ses lettres
+ * ne suivent pas toutes `PAL` : `q` y est la bouche (`PAL.f`), `h` le blanc pur.
+ */
+const CORPS_PAL: Readonly<Record<string, string>> = {
+  k: PAL.k,
+  a: PEAU_CLAIRE,
+  s: PEAU,
+  d: PEAU_OMBRE,
+  y: PAL.y,
+  Y: PAL.Y,
+  O: PAL.O,
+  o: PAL.o,
+  R: PAL.R,
+  r: PAL.r,
+  e: ROUX,
+  E: ROUX_CLAIR,
+  f: ROUX_OMBRE,
+  m: PAL.m,
+  M: PAL.M,
+  q: PAL.f,
+  h: "#ffffff",
+  "1": PEAU_CLAIRE,
+  "2": "#c98a55",
+  "3": "#6e4022",
+};
+
+/** Une grille du corps, posée sur la planche. */
+const enCases = (g: Planche, rangees: readonly string[]): void => g.drawImage(grille(rangees, CORPS_PAL), 0, 0);
+
+/**
+ * Les grilles des parties du corps redessinées le 28 novembre 2026 (demande du pilote : « améliore ces icônes ») : une lettre,
+ * une couleur de `CORPS_PAL`, comme les petites icônes. Le cerne et le volume s'ajoutent ensuite, comme aux autres.
+ */
+const GRILLES_DU_CORPS = {
+  "trait-corps": [
+    "........................",
+    ".........oyyyyo.........",
+    "........oyYYyyyo........",
+    "........yyyyyyyO........",
+    "........yssssssO........",
+    "........ssksskss........",
+    "........ssssdsss........",
+    "........sOOOOOOs........",
+    ".........ssssss.........",
+    "..........dssd..........",
+    ".....ssssssssssssss.....",
+    "....ssksssssssssskss....",
+    "....sskssdssssdsskss....",
+    "....ssksssddddssskss....",
+    "....sskssssddsssskss....",
+    "....sskOOOOyyOOOOkss....",
+    "....aakMMMMMMMMMmkaa....",
+    "....dd.MMMMkkMMMm.dd....",
+    "........sss..sss........",
+    "........sss..sss........",
+    "........ssd..ssd........",
+    ".......MMMm..MMMm.......",
+    ".......mmmm..mmmm.......",
+    "........................",
+  ],
+  "trait-peau": [
+    "........................",
+    "........................",
+    ".......aa.........111...",
+    ".......ss.aa.....11111..",
+    "....aa.ss.ss.....11111..",
+    "....ss.ss.ss.aa...111...",
+    "....ss.ss.ss.ss.........",
+    "....ss.ss.ss.ss.........",
+    "....ss.ss.ss.ss.........",
+    "....ss.ss.ss.ss...222...",
+    ".aa.ss.ss.ss.ss..22222..",
+    ".ss.sssssssssss..22222..",
+    "..sssssssssssss...222...",
+    "..sssssssssssd..........",
+    "...ssssssssssd..........",
+    "....sddddssssd..........",
+    "....ssssssssssd...333...",
+    "....sssssddddsd..33333..",
+    "....ssssssssssd..33333..",
+    ".....ssssssssd....333...",
+    "......sssssss...........",
+    "......sssssss...........",
+    "......ddddddd...........",
+    "........................",
+  ],
+  "trait-cheveux": [
+    "........................",
+    "........yyYYyyyy........",
+    "......yyYYYyyyyyyO......",
+    ".....yyYYyyyOyyyyyO.....",
+    "....yyYyyyyOyyyyyyyO....",
+    "....yYyyyyOyOyyyyyyO....",
+    "...yyyyyyyOyyOyyyyyyO...",
+    "...yyyyyyssssssyyyyyO...",
+    "...yyOyyssssssssyyOyO...",
+    "...yyOyyssksskssyyOyO...",
+    "...yOyyyssssdsssyyyOO...",
+    "...yOyyysssRRsssyyyOO...",
+    "...yyyyy.dsssss.yyyyO...",
+    "...yyyy...dddd...yyyO...",
+    "...RRRR..........RRRr...",
+    "...yyOy..........yyOy...",
+    "...yOyO..........yOyO...",
+    "...Oyyy..........Oyyy...",
+    "...yyOy..........yyOy...",
+    "...yOyO..........yOyO...",
+    "...RRRR..........RRRr...",
+    "....yy............yO....",
+    "....yO............OO....",
+    "........................",
+  ],
+  "trait-barbe": [
+    "........................",
+    "........aaaaaaaa........",
+    "......aassssssssss......",
+    ".....assssssssssssd.....",
+    ".....ssssssssssssss.....",
+    ".....sffffssssffffs.....",
+    ".....sskksssssskkss.....",
+    ".....ssssssddssssss.....",
+    ".....sEEEEEddEEEEEs.....",
+    "...eeEEEEEEEEEEEEEEee...",
+    "..eeeEeeeeeeeeeeeeEeef..",
+    "..eeeeeeeeqqqqeeeeefef..",
+    "....eeeeeeeeeeeeeeef....",
+    "....eEeeeeeeeeeeeeef....",
+    "....eeEeeeeEeeeeEeef....",
+    ".....eeEeeeeEeeeeef.....",
+    "......eeEeeeeEeeef......",
+    ".......eeEeeeeeef.......",
+    ".........eEeeef.........",
+    "..........yyyy..........",
+    "..........OOOO..........",
+    "..........eEef..........",
+    "...........ef...........",
+    "........................",
+  ],
+  "trait-cicatrice": [
+    "........................",
+    ".......aaaaaaaaaa.......",
+    ".....aassssssssssss.....",
+    "....asssssssssssssss....",
+    "...asssssssssssssssss...",
+    "...ssssssssssssssssss...",
+    "...sssmmmmssssmmmmsss...",
+    "...ssssssssssssssssss...",
+    "...sssshkssssssssssss...",
+    ".sssssskkssssskkkksssss.",
+    ".sdssssssssssssssssssds.",
+    ".sdssssssssssssssssssds.",
+    "...ssssssssddssssssss...",
+    "...sssssssdssdsssssss...",
+    "...ssssssssssssssssss...",
+    "...sssssssqqqqsssssss...",
+    "...sssssssddddsssssss...",
+    "....ssssssssssssssss....",
+    ".....ssssssssssssss.....",
+    "......dsssssssssss......",
+    "........dddddddd........",
+    "........................",
+    "........................",
+    "........................",
+  ],
+} as const;
+
 /** Les grandes icônes, sur 24 cases. */
 const GRANDES = {
   // « Ma carte » (Claude Fable 5.2, 21 novembre 2026) : une carte à collectionner au cadre d'or, un portrait sur ciel bleu,
@@ -399,120 +566,16 @@ const GRANDES = {
 
   // ——— Les sept parties du corps du vestiaire : elles remplacent des mots (demande du pilote, 21 novembre 2026). ———
 
-  // Dessinée par Claude Fable 5.2 (21 novembre 2026) : le corps entier, debout, moitié humain (peau, cheveux blonds), moitié
-  // créature (verte, une corne, une oreille pointue, une queue).
-  "trait-corps": faire((g) => {
-    const corps = (p: Planche, clair: string, base: string, ombre: string): void => {
-      ell(p, 12, 6, 4.6, 4.6, base);
-      R(p, 11, 10, 2, 1, ombre);
-      R(p, 4, 11, 16, 2, base);
-      R(p, 4, 13, 2, 5, base);
-      R(p, 18, 13, 2, 5, base);
-      R(p, 4, 17, 2, 1, clair);
-      R(p, 18, 17, 2, 1, clair);
-      rr(p, 7, 11, 10, 6, 0, base);
-      R(p, 8, 12, 3, 1, clair);
-      R(p, 13, 12, 3, 1, clair);
-      R(p, 11, 13, 2, 3, ombre);
-      R(p, 7, 16, 10, 3, M);
-      R(p, 7, 16, 10, 1, N);
-      R(p, 11, 17, 2, 2, y);
-      R(p, 8, 19, 3, 3, base);
-      R(p, 13, 19, 3, 3, base);
-      R(p, 7, 22, 4, 1, ombre);
-      R(p, 13, 22, 4, 1, ombre);
-    };
-    corps(g, "#8ff0a8", G, vf);
-    poly(g, [[16, 4], [20, 2], [17, 7]], G);
-    poly(g, [[13, 3], [16, 1], [16, 4]], w);
-    R(g, 14, 6, 2, 1, y);
-    R(g, 15, 6, 1, 1, k);
-    R(g, 13, 8, 2, 1, vf);
-    lig(g, 17, 16, 21, 19, G, 2);
-    R(g, 14, 13, 1, 1, vf);
-    R(g, 15, 20, 1, 1, vf);
-    g.clearRect(0, 0, 12, 24);
-    const humain = new Planche(24, 24);
-    corps(humain, PEAU_CLAIRE, PEAU, PEAU_OMBRE);
-    R(humain, 8, 2, 4, 2, y);
-    R(humain, 7, 3, 2, 4, y);
-    R(humain, 9, 2, 3, 1, Y);
-    R(humain, 10, 6, 1, 1, k);
-    R(humain, 10, 8, 2, 1, PEAU_OMBRE);
-    humain.clearRect(12, 0, 12, 24);
-    g.drawImage(humain, 0, 0);
-  }),
-  // Dessinée par Claude Fable 5.2 (21 novembre 2026) : une main ouverte, paume vers nous, et trois pastilles de teintes de peau.
-  "trait-peau": faire((g) => {
-    rr(g, 5, 11, 11, 11, 2, PEAU);
-    R(g, 5, 4, 2, 8, PEAU);
-    R(g, 8, 2, 2, 10, PEAU);
-    R(g, 11, 3, 2, 9, PEAU);
-    R(g, 14, 6, 2, 6, PEAU);
-    poly(g, [[5, 14], [2, 10], [1, 12], [3, 17], [6, 19]], PEAU);
-    for (const [x, yy] of [[5, 4], [8, 2], [11, 3], [14, 6]] as const) R(g, x, yy, 2, 1, PEAU_CLAIRE);
-    R(g, 7, 14, 6, 1, PEAU_OMBRE);
-    lig(g, 7, 17, 11, 16, PEAU_OMBRE);
-    lig(g, 12, 16, 13, 18, PEAU_OMBRE);
-    R(g, 6, 21, 9, 1, PEAU_OMBRE);
-    R(g, 15, 13, 1, 8, PEAU_OMBRE);
-    ell(g, 20.5, 5, 2.4, 2.4, PEAU_CLAIRE);
-    ell(g, 20.5, 12, 2.4, 2.4, "#c98a55");
-    ell(g, 20.5, 19, 2.4, 2.4, "#7a4a2a");
-  }),
-  // Dessinée par Claude Fable 5.2 (21 novembre 2026) : un visage de face sous une grande chevelure blonde, deux tresses baguées.
-  "trait-cheveux": faire((g) => {
-    ell(g, 12, 9.5, 9.5, 8, y);
-    R(g, 2, 11, 4, 11, y);
-    R(g, 18, 11, 4, 11, y);
-    R(g, 20, 11, 2, 11, O);
-    R(g, 2, 17, 4, 1, Rg);
-    R(g, 18, 17, 4, 1, Rg);
-    R(g, 3, 13, 1, 3, O);
-    R(g, 19, 13, 1, 3, o);
-    R(g, 3, 19, 1, 2, O);
-    R(g, 19, 19, 1, 2, o);
-    ell(g, 12, 15.5, 5.2, 6, PEAU);
-    R(g, 8, 20, 8, 2, PEAU);
-    R(g, 9, 21, 6, 1, PEAU_OMBRE);
-    poly(g, [[6, 12], [7, 7], [12, 5], [17, 7], [18, 12], [15, 10], [13, 12], [11, 10], [8, 11]], y);
-    lig(g, 6, 5, 10, 3, Y);
-    lig(g, 5, 8, 8, 5, Y);
-    lig(g, 12, 6, 12, 9, O);
-    lig(g, 15, 5, 17, 9, O);
-    lig(g, 9, 7, 9, 9, O);
-    R(g, 10, 15, 1, 2, k);
-    R(g, 14, 15, 1, 2, k);
-    R(g, 11, 18, 3, 1, PEAU_OMBRE);
-  }),
-  // Dessinée par Claude Fable 5.2 (21 novembre 2026) : un visage sans cheveux, une grosse moustache tombante et une barbe rousse
+  // Redessinée le 28 novembre 2026 (demande du pilote : « améliore ces icônes ») : un Gaulois debout, de face, torse nu,
+  // culotte et ceinture d'or, bottes ; à la place du corps moitié humain, moitié créature, illisible en petit.
+  "trait-corps": faire((g) => enCases(g, GRILLES_DU_CORPS["trait-corps"])),
+  // Redessinée le 28 novembre 2026 : une main ouverte, paume vers nous, et trois pastilles de teintes de peau plus grandes.
+  "trait-peau": faire((g) => enCases(g, GRILLES_DU_CORPS["trait-peau"])),
+  // Redessinée le 28 novembre 2026 : la chevelure blonde avant le visage, la raie au milieu, deux tresses baguées de rouge.
+  "trait-cheveux": faire((g) => enCases(g, GRILLES_DU_CORPS["trait-cheveux"])),
+  // Redessinée le 28 novembre 2026 : un crâne chauve, de gros sourcils roux, une moustache qui s'enroule, une barbe tressée
   // nouée d'une bague d'or.
-  "trait-barbe": faire((g) => {
-    rr(g, 4, 1, 16, 13, 3, PEAU);
-    R(g, 7, 1, 10, 1, PEAU_CLAIRE);
-    R(g, 4, 4, 1, 6, PEAU_CLAIRE);
-    R(g, 7, 4, 2, 2, k);
-    R(g, 15, 4, 2, 2, k);
-    R(g, 11, 4, 2, 4, PEAU_OMBRE);
-    R(g, 10, 7, 4, 1, PEAU_OMBRE);
-    poly(g, [[4, 10], [20, 10], [21, 15], [17, 20], [14, 22], [10, 22], [7, 20], [3, 15]], ROUX);
-    poly(g, [[14, 12], [20, 10], [21, 15], [17, 20], [14, 22], [13, 22]], ROUX_OMBRE);
-    lig(g, 5, 15, 7, 19, ROUX_CLAIR);
-    lig(g, 8, 16, 9, 19, ROUX_CLAIR);
-    lig(g, 15, 16, 14, 19, ROUX);
-    const moustache = (dy: number, gauche: string, droite: string): void => {
-      poly(g, [[12, 8 + dy], [8, 8 + dy], [4, 9 + dy], [1, 13 + dy], [1, 15 + dy], [4, 14 + dy], [7, 12 + dy], [12, 12 + dy]], gauche);
-      poly(g, [[12, 8 + dy], [16, 8 + dy], [20, 9 + dy], [23, 13 + dy], [23, 15 + dy], [20, 14 + dy], [17, 12 + dy], [12, 12 + dy]], droite);
-    };
-    moustache(1, k, k);
-    moustache(0, ROUX_CLAIR, ROUX);
-    lig(g, 4, 10, 8, 9, "#ffc98a");
-    R(g, 12, 9, 1, 3, ROUX_OMBRE);
-    R(g, 10, 14, 4, 1, f);
-    R(g, 10, 19, 4, 2, y);
-    R(g, 10, 19, 4, 1, Y);
-    R(g, 13, 20, 1, 1, O);
-  }),
+  "trait-barbe": faire((g) => enCases(g, GRILLES_DU_CORPS["trait-barbe"])),
   // Dessinée par Claude Fable 5.2 (21 novembre 2026) : un grand œil bleu en amande sous son sourcil.
   "trait-yeux": faire((g) => {
     poly(g, [[4, 5], [9, 2], [16, 2], [21, 5], [21, 6], [16, 4], [9, 4], [4, 7]], m);
@@ -546,24 +609,12 @@ const GRANDES = {
     lig(g, 8, 18, 15, 18, p);
     R(g, 9, 17, 3, 1, p);
   }),
-  // Dessinée par Claude Fable 5.2 (21 novembre 2026) : un coin de visage, l'œil fermé, barré d'une balafre rose recousue.
+  // Redessinée le 28 novembre 2026 : un visage de face, un œil ouvert, l'autre fermé sous une balafre rose recousue.
   "trait-cicatrice": faire((g) => {
-    rr(g, 2, 2, 20, 20, 4, PEAU);
-    R(g, 5, 2, 14, 1, PEAU_CLAIRE);
-    R(g, 2, 6, 1, 12, PEAU_CLAIRE);
-    R(g, 20, 6, 2, 12, PEAU_OMBRE);
-    R(g, 6, 20, 12, 2, PEAU_OMBRE);
-    poly(g, [[4, 8], [9, 6], [12, 6], [12, 8], [9, 8], [4, 10]], m);
-    lig(g, 5, 14, 7, 15, k);
-    lig(g, 8, 15, 10, 15, k);
-    lig(g, 11, 15, 12, 14, k);
-    R(g, 6, 16, 1, 1, k);
-    R(g, 9, 16, 1, 1, k);
-    lig(g, 16, 3, 10, 20, "#c2364a", 2);
-    lig(g, 16, 3, 10, 20, "#ff8a9a");
-    for (const [x, yy] of [[14, 6], [13, 10], [11, 14], [10, 18]] as const) {
-      lig(g, x - 2, yy - 1, x + 3, yy + 1, "#7a1626");
-    }
+    enCases(g, GRILLES_DU_CORPS["trait-cicatrice"]);
+    lig(g, 17, 3, 13, 17, "#c2364a", 2);
+    lig(g, 17, 3, 13, 17, "#ff8a9a");
+    for (const [x, yy] of [[16, 6], [15, 10], [14, 14]] as const) R(g, x - 1, yy, 4, 1, "#7a1626");
   }),
 
   // ——— Les rayons de la boutique. ———

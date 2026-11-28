@@ -20,12 +20,14 @@ sortie. Ne pas en refaire d'autre sans sa demande.
   mystique : rouelle d'émail ; épique : gravure) ; la chose seule en grand (agrandie de 1 à 3 fois), cernée d'une case à la
   couleur de sa rareté, qui s'allume au survol ; le devant (étoiles, feuilles d'or qui tombent, perles d'émail qui montent,
   éclats). Commun, peu commun et objets de base : aucun reflet, leurs bandeaux font le plan de devant.
-- **L'écriture** : en tête, le coût en énergie dans une pièce, le nom et le rôle au duel, la force dans un écusson ; la boîte
-  des effets (mots-clés et repos) s'ouvre d'un appui sur toutes les lignes du duel (`ficheDe`) ; en pied, la rareté,
+- **L'écriture** : en tête, le nom et, pour une carte du duel, le rôle et la force dans un écusson ; la boîte des effets
+  (mots-clés) s'ouvre d'un appui sur toutes ses lignes ; en pied, la rareté,
   l'emplacement et le numéro du duel. Divin et légendaire : l'écriture flotte sur l'image (« plein ») ; mystique sur un voile,
   épique sur un bandeau de verre ; commun et peu commun sur des bandeaux pleins. Sous 190 pixels de large, les noms des
   mots-clés, « Force » et l'emplacement laissent leurs icônes.
-- **Les effets** ne paraissent qu'à qui voit le duel (`useEffetsDeLaChose`, `useDuelVisible`).
+- **Les effets** ne paraissent que donnés à la carte (`effets`), par les cartes du nouveau duel, « La main de Gaulois ». Depuis le
+  28 novembre 2026 (demande du pilote : ils « appartiennent à l'ancien jeu de duel et non au nouveau »), la garde-robe, la
+  boutique et les boosters n'écrivent plus la force, le coût en énergie, le repos ni les effets de l'ancien duel.
 - **Le mouvement** : seule une grande carte promène sa lumière au repos ; une petite la garde posée et la suit sous le pointeur.
   La pause de la page (`fx-off`) et celle de la fenêtre d'un booster (`bst-fige`) figent tout ; si l'appareil demande moins
   d'animations, rien ne penche ni ne glisse. La lumière ne change aucune valeur.

@@ -36,7 +36,6 @@ import { lirePlaques, plaqueDe } from "../../lib/village/forge";
 import { lirePochettesGagnees } from "../../lib/village/loterie";
 import { MODELES, tenueAvecModele } from "../../lib/village/modeles";
 import { cleDeLObjet, cleDesObjetsVus, ecrireLesVus, faireLePoint, lireLesVus, nouveauxDuRayon } from "../../lib/village/nouveaux-objets";
-import { lireMesTenues, type MesTenues } from "../../lib/village/tenues-gardees";
 import { NOMS_RAYONS, RAYONS, RAYON_CORPS, cadreDuVisage, collectionDuRayon, grosPlan, motsDeLaCollection, rangerLeRayon, visageNu, type Rayon } from "../../lib/village/vestiaire-rayons";
 import { MaBanniere, useDecorDuGaulois } from "../village/Bannieres";
 import type { KitDuDefile } from "../village/kit-du-defile";
@@ -45,7 +44,6 @@ import { ApercuGaulois, BarreDesRayons, Case, noterLeRetour, useSceneCollee } fr
 import { LivreDeLaCollection } from "../village/Collection";
 import { MonFamilier, useFamiliers } from "../village/Familiers";
 import { MonCorps, useModeles } from "../village/Modeles";
-import { TenuesGardees } from "../village/TenuesGardees";
 import { cleDeLObjet as fondDeLObjet } from "../../lib/village/fonds-objets";
 import { CodeLogin, DiscordButton, Loading, Problem, Success, codeLoginShown, messageOf, useMe } from "./common";
 
@@ -395,28 +393,6 @@ export function useVestiaire(actif: boolean | undefined) {
 
   // La bannière qu'il montre sur /gaulois, derrière son Gaulois : rien pour un visiteur.
   const decor = useDecorDuGaulois(me !== null && me.signed_in);
-  // Les tenues gardées : de l'habillage. Un serveur qui ne les connaît pas encore, ou en panne, n'en montre aucune.
-  const [tenuesGardees, setTenuesGardees] = useState<MesTenues | null>(null);
-  const [occupeTenues, setOccupeTenues] = useState(false);
-  useEffect(() => {
-    if (!existait) return;
-    void call<unknown>("get_mes_tenues")
-      .then(lireMesTenues, () => null)
-      .then(setTenuesGardees);
-  }, [existait]);
-  const garderLaTenue = async (place: number): Promise<void> => {
-    setOccupeTenues(true);
-    setProbleme(null);
-    try {
-      const mes = lireMesTenues(await call<unknown>("garder_tenue", { p_place: place, p_tenue: tenue }));
-      if (mes) setTenuesGardees(mes);
-      else setProbleme("La réponse du serveur est illisible. Rechargez la page.");
-    } catch (e) {
-      setProbleme(messageOf(e));
-    } finally {
-      setOccupeTenues(false);
-    }
-  };
 
   // Les objets arrivés depuis la dernière visite portent « Nouveau » jusqu'à leur essai. La liste des objets déjà vus
   // reste sur l'appareil, par compte ; un stockage refusé ne montre aucune pastille.
@@ -475,15 +451,12 @@ export function useVestiaire(actif: boolean | undefined) {
     annonceFamilier,
     modeles,
     decor,
-    tenuesGardees,
-    occupeTenues,
     nouveaux,
     lire,
     lireLInventaire,
     changer,
     enregistrer,
     choisirLeFamilier,
-    garderLaTenue,
     /** Une tenue au hasard parmi les objets gratuits, qui garde le corps choisi. */
     auHasard: () => changer(tenueAvecModele(tenueAuHasard(Math.random), modeleDuGaulois(tenue)?.id ?? null)),
     /** L'essai s'efface : la tenue enregistrée revient. */
@@ -591,13 +564,14 @@ export function PanneDeLInventaire({ v }: { v: LeVestiaire }) {
   );
 }
 
-/** Ce qui suit le Gaulois et ses rayons : les tenues gardées, puis le livre de la collection, dont une ligne de rayon ouvre ce rayon. */
-export function TenuesEtCollection({ v }: { v: LeVestiaire }) {
-  const { existait, tenuesGardees, boutique, familiers, modeles } = v;
+/**
+ * Ce qui suit le Gaulois et ses rayons : le livre de la collection, dont une ligne de rayon ouvre ce rayon. Les tenues gardées
+ * en sont retirées le 28 novembre 2026, à la demande du pilote ; leurs fonctions SQL restent au serveur, sans écran.
+ */
+export function LaCollection({ v }: { v: LeVestiaire }) {
+  const { existait, boutique, familiers, modeles } = v;
   return (
     <>
-      {/* Trois tenues à garder et à remettre : elles ne se portent qu'une fois enregistrées, par le bouton d'enregistrement. */}
-      {existait && tenuesGardees && <TenuesGardees mes={tenuesGardees} tenue={v.tenue} occupe={v.occupeTenues || v.occupe} onRemettre={v.changer} onGarder={(place) => void v.garderLaTenue(place)} />}
       {/* Le livre de la collection : ce qu'il possède sur ce qui existe, partout. Une ligne de rayon ouvre ce rayon. */}
       {existait && boutique && (
         <LivreDeLaCollection
@@ -675,7 +649,7 @@ export default function Vestiaire({ actif }: { actif?: boolean } = {}) {
         <ChoixDuFamilier v={v} />
         {/* La bannière montrée sur /gaulois, comme le familier : pour un Gaulois qui existe. */}
         <ChoixDeLaBanniere v={v} actif={actif} />
-        <TenuesEtCollection v={v} />
+        <LaCollection v={v} />
         <form
           class="vestiaire-choix"
           onSubmit={(e) => {

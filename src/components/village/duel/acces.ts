@@ -47,18 +47,6 @@ function retenir(a: AccesAuDuel): void {
   window.dispatchEvent(new CustomEvent(ACCES_CHANGE));
 }
 
-/** Suit `duelVisible` dans un composant. */
-export function useDuelVisible(): boolean {
-  const [v, setV] = useState(visible);
-  useEffect(() => {
-    const relire = (): void => setV(visible);
-    window.addEventListener(ACCES_CHANGE, relire);
-    relire();
-    return () => window.removeEventListener(ACCES_CHANGE, relire);
-  }, []);
-  return v;
-}
-
 /** L'accès au duel, lu une fois que le Gaulois du membre existe ; relu à chaque retour sur la partie (`retours`). */
 export function useAccesAuDuel(actif: boolean, retours = 0): AccesAuDuel {
   const [acces, setAcces] = useState<AccesAuDuel>({ kind: "lecture" });
