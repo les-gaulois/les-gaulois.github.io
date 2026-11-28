@@ -96,7 +96,8 @@ export interface Predictions {
 }
 
 export interface QgTools {
-  me: { number: number | null; pseudo: string | null; mentor: boolean; gg: number };
+  /** `nom` : son nom de la vitrine, celui des visages (depuis le 28 novembre 2026 ; `null` avant la migration). */
+  me: { number: number | null; pseudo: string | null; nom: string | null; mentor: boolean; gg: number };
   voice: string | null;
   plans: { mine: string | null; hours: PlanHour[] };
   goal: WeeklyGoal | null;
@@ -213,6 +214,7 @@ export function parseQgTools(raw: unknown): QgTools | null {
     me: {
       number: isCount(me["number"]) ? me["number"] : null,
       pseudo: typeof pseudo === "string" && pseudo !== "" ? pseudo : null,
+      nom: typeof me["nom"] === "string" && me["nom"].trim() !== "" ? me["nom"] : null,
       mentor: me["mentor"] === true,
       gg: isCount(me["gg"]) ? me["gg"] : 0,
     },

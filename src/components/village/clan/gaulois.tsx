@@ -4,6 +4,7 @@ import { casesDuGaulois, GAULOIS_HAUTEUR, GAULOIS_LARGEUR, TENUE_DE_DEPART, type
 import type { CouleurDEcriture } from "../../../lib/jeu/dans-la-page";
 import { enCapitales, largeurDuTexte, signesInconnus } from "../../../lib/jeu/ecriture";
 import { finitionParId } from "../../../lib/village/cartes";
+import { cleDuNom, parNomSansDouble } from "../../../lib/village/clan";
 import { familierDe } from "../../../lib/village/familiers";
 import { lireVitrine, type GauloisVitrine } from "../../../lib/village/vitrine";
 import { Px } from "../../jeu/Pixels";
@@ -13,14 +14,13 @@ import { CarteAnimee } from "../CarteAnimee";
 /**
  * Les Gaulois des membres, pour les parties du clan (28 novembre 2026) : celui qui appelle, ceux qui ont misé, l'auteur
  * d'une idée paraissent par leur Gaulois en pixels, retrouvé dans la vitrine (`get_village`, lue une seule fois par page)
- * par leur nom. Un nom qu'elle ne connaît pas montre une silhouette, jamais le Gaulois d'un autre.
+ * par leur nom. Un nom qu'elle ne connaît pas, ou que deux comptes portent, montre une silhouette, jamais le Gaulois d'un autre.
  */
 let lecture: Promise<ReadonlyMap<string, GauloisVitrine>> | null = null;
-const cle = (nom: string): string => nom.trim().toLocaleLowerCase("fr");
 
 function lireLesGaulois(): Promise<ReadonlyMap<string, GauloisVitrine>> {
   lecture ??= call<unknown>("get_village").then(
-    (reponse) => new Map((lireVitrine(reponse) ?? []).map((g) => [cle(g.nom), g] as const)),
+    (reponse) => parNomSansDouble(lireVitrine(reponse) ?? []),
     () => {
       lecture = null;
       return new Map<string, GauloisVitrine>();
@@ -41,7 +41,7 @@ export function useGauloisDuClan(actif = true): GauloisDuClan {
   return gaulois;
 }
 
-export const ficheDe = (gaulois: GauloisDuClan, nom: string): GauloisVitrine | null => gaulois?.get(cle(nom)) ?? null;
+export const ficheDe = (gaulois: GauloisDuClan, nom: string): GauloisVitrine | null => gaulois?.get(cleDuNom(nom)) ?? null;
 export const tenueDe = (gaulois: GauloisDuClan, nom: string): Tenue | null => ficheDe(gaulois, nom)?.tenue ?? null;
 
 /**
@@ -96,13 +96,4 @@ export function Foule({ noms, n, gaulois, auPlus = 3, echelle = 1, entier = true
       {reste > 0 && <Px t={`+${reste}`} couleur="texte" muet classe="clan-foule-plus" />}
     </span>
   );
-}
-
-/** Des noms en une phrase : « Tarvos, Belen et Ogmios », « Tarvos, Belen, Ogmios et 3 autres ». */
-export function nomsEnPhrase(noms: readonly string[], n: number, auPlus = 3): string {
-  const montres = noms.slice(0, auPlus);
-  const autres = n - montres.length;
-  if (montres.length === 0) return `${n} Gaulois`;
-  if (autres > 0) return `${montres.join(", ")} et ${autres} ${autres > 1 ? "autres" : "autre"}`;
-  return montres.length === 1 ? montres[0]! : `${montres.slice(0, -1).join(", ")} et ${montres.at(-1)}`;
 }

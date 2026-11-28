@@ -18,7 +18,7 @@
 }
 /* Les bulles du kit (un appel, un choix de vote, une idée) restent claires dans les deux thèmes : leur texte est à l'encre
    marine, son or foncé. */
-:is(.clan-appel, .clan-carte-appel, .clan-option, .clan-idee) {
+:is(.clan-carte-appel, .clan-choix-case, .clan-idee-carte) {
   --clan-or: #8a5a00;
   --color-muted: #3d4a80;
   color: #0a1230;
@@ -26,7 +26,7 @@
 [data-mode="sombre"] .clan-jeu {
   --clan-or: #ffd84a;
 }
-[data-mode="sombre"] .clan-jeu :is(.clan-appel, .clan-carte-appel, .clan-option, .clan-idee) {
+[data-mode="sombre"] .clan-jeu :is(.clan-carte-appel, .clan-choix-case, .clan-idee-carte) {
   --clan-or: #8a5a00;
 }
 .clan-panneau {

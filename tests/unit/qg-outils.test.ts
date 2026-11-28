@@ -80,7 +80,8 @@ const answer = {
 describe("parseQgTools", () => {
   it("lit la réponse du serveur, heures rangées dans l'ordre", () => {
     const tools = parseQgTools(answer)!;
-    expect(tools.me).toEqual({ number: 7, pseudo: "PseudoUn", mentor: false, gg: 2 });
+    expect(tools.me).toEqual({ number: 7, pseudo: "PseudoUn", nom: null, mentor: false, gg: 2 });
+    expect(parseQgTools({ ...answer, me: { ...answer.me, nom: "Tarvos" } })?.me.nom).toBe("Tarvos");
     expect(tools.voice).toBe(answer.voice);
     expect(tools.plans.hours.map((h) => h.at)).toEqual(["2026-11-11T20:00:00+00:00", "2026-11-11T21:00:00+00:00"]);
     expect(tools.goal).toEqual({ week: "2026-11-09", kind: "wins", wins: 300 });

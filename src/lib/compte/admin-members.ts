@@ -75,7 +75,7 @@ const WHAT_TO_GIVE = "le lien de son profil OpenFront, celui du compte qui est d
 /** La question posée avant d'agir : ce qui change pour le compte, et ce que la personne devra faire. */
 export function redoRequestQuestion(name: string, role: Role): string {
   const lost = role === "member" ? "" : ` Son rôle d'encadrement (${ROLE_LABELS[role]}) lui sera retiré : il pourra lui être redonné après sa validation.`;
-  return `Remettre le compte ${name} en attente ?\n\nLe QG lui restera fermé jusqu'à sa nouvelle validation.${lost} La personne devra refaire sa demande dans « Mon compte », avec ${WHAT_TO_GIVE}, puis un officier la validera.`;
+  return `Remettre le compte ${name} en attente ?\n\nL'appel, le pari et le conseil de Mon Gaulois lui resteront fermés jusqu'à sa nouvelle validation.${lost} La personne devra refaire sa demande dans « Mon compte », avec ${WHAT_TO_GIVE}, puis un officier la validera.`;
 }
 
 /** Le message après coup : ce qui est fait, et la suite à donner, avec le nom Discord sous lequel prévenir la personne. */

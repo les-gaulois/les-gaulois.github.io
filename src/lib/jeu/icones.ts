@@ -561,36 +561,6 @@ const GRANDES = {
       R(g, 6, 39, 3, 1, Y);
     },
   ),
-  // Ensemble : trois Gaulois, deux derrière (blond en bleu, brun en rouge), un roux devant à grande moustache.
-  "ensemble-fine": fine((g) => {
-    for (const [cx, cheveux, tunique, ombre] of [
-      [12, y, B, b],
-      [36, M, Rg, r],
-    ] as const) {
-      rr(g, cx - 8, 25, 17, 20, 4, tunique);
-      R(g, cx + 4, 28, 4, 17, ombre);
-      ell(g, cx + 0.5, 17, 7, 7, PEAU);
-      ell(g, cx + 0.5, 12.5, 7.6, 4.8, cheveux);
-      R(g, cx - 2, 17, 2, 2, k);
-      R(g, cx + 3, 17, 2, 2, k);
-      R(g, cx - 1, 21, 4, 1, PEAU_OMBRE);
-    }
-    rr(g, 11, 30, 27, 17, 4, k);
-    rr(g, 13, 32, 23, 15, 4, G);
-    R(g, 29, 34, 5, 13, vf);
-    lig(g, 17, 32, 24, 36, O, 2);
-    lig(g, 24, 36, 31, 32, O, 2);
-    ell(g, 24.5, 22, 9.6, 9.6, k);
-    ell(g, 24.5, 22, 7.8, 7.8, PEAU);
-    ell(g, 24.5, 17, 8, 4.8, ROUX);
-    R(g, 19, 15, 5, 1, ROUX_CLAIR);
-    R(g, 21, 21, 2, 2, k);
-    R(g, 27, 21, 2, 2, k);
-    R(g, 24, 22, 2, 3, PEAU_OMBRE);
-    poly(g, [[17, 28], [24, 25], [32, 28], [30, 30], [24, 27.5], [19, 30]], ROUX);
-    lig(g, 20, 28, 24, 26, ROUX_CLAIR);
-    R(g, 31, 22, 1, 3, PEAU_OMBRE);
-  }),
   // Pari : deux piles de statères, l'une haute, l'autre basse, et le grand point d'interrogation rouge.
   "pari-fine": fine((g) => {
     const piece = (cx: number, cy: number): void => {

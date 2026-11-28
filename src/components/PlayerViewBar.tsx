@@ -6,10 +6,10 @@ import { usePlayerView } from "./compte/common";
 
 /**
  * Quand la bande disparaît, le focus revient au bouton qui l'avait ouverte, sinon au lien Direction de l'en-tête, ou au
- * lien QG s'il est le seul affiché.
+ * lien « Mon Gaulois ».
  */
 function focusAfterLeaving() {
-  const links = [...document.querySelectorAll<HTMLElement>("[data-direction-link], [data-qg-link]")];
+  const links = [...document.querySelectorAll<HTMLElement>("[data-direction-link], [data-jeu-link]")];
   (document.querySelector<HTMLElement>("[data-player-view-start]") ?? links.find((link) => link.getClientRects().length > 0))?.focus();
 }
 

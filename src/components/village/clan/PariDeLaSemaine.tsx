@@ -108,7 +108,7 @@ function Pronostic({ clan, p }: { clan: LeClan; p: Predictions }) {
     if (refus) return;
     const n = Number(victoires.trim());
     void clan.agir("pronostic", () => call("place_prediction", { p_week: p.week, p_wins: n, p_stake: stakeValue(String(mise)) }), "Pronostic posé.", "outils", {
-      outils: (o) => (o.predictions ? { ...o, predictions: { ...o.predictions, mine: n, stake: mise, placed: true, count: o.predictions.count + 1, pot: o.predictions.pot + mise, balance: o.predictions.balance - mise, stakes: mise > 0 ? [...o.predictions.stakes, { name: o.me.pseudo ?? "Vous", stake: mise, mine: true }] : o.predictions.stakes } } : o),
+      outils: (o) => (o.predictions ? { ...o, predictions: { ...o.predictions, mine: n, stake: mise, placed: true, count: o.predictions.count + 1, pot: o.predictions.pot + mise, balance: o.predictions.balance - mise, stakes: mise > 0 ? [...o.predictions.stakes, { name: o.me.nom ?? o.me.pseudo ?? "Vous", stake: mise, mine: true }] : o.predictions.stakes } } : o),
     });
   };
   return (

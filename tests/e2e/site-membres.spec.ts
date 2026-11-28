@@ -81,9 +81,9 @@ test("les images des commandes du robot sont publiées, chacune à son adresse",
 });
 
 // Le 12 novembre 2026, à la demande du pilote : la liste a son onglet, entre la page Membres et le QG, et n'est qu'à un endroit.
-// « Mon Gaulois » (13 novembre 2026, à l'adresse /village) se range entre la liste et le QG ; « La boutique » est un de ses
+// « Mon Gaulois » (13 novembre 2026, à l'adresse /village) se range après la liste (le QG est parti le 28 novembre 2026) ; « La boutique » est un de ses
 // onglets depuis le 15 novembre 2026, plus une entrée du menu.
-test("la liste des membres a son onglet, entre la page Membres et le QG", async ({ page }) => {
+test("la liste des membres a son onglet, entre la page Membres et Mon Gaulois", async ({ page }) => {
   await page.goto("/membres");
   const tabs = page.getByTestId("section-nav").locator("a");
   await expect(tabs).toHaveText(["Membres", "La liste", "Mon Gaulois"]);

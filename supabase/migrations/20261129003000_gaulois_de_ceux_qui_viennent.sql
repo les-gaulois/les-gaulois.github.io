@@ -17,7 +17,8 @@
 --   leurs listes (dont les pseudos Discord des parrains). Les choix déjà faits restent gardés, sans être montrés.
 --
 -- Rien n'est supprimé ni vidé. Les deux fonctions sont recopiées de leurs dernières versions
--- (20261109000100_qg_des_membres.sql et 20261115000400_pronostics_avec_mise.sql), seule la liste des visages change.
+-- (20261109000100_qg_des_membres.sql et 20261115000400_pronostics_avec_mise.sql). Seuls changent : les visages, le mur et
+-- les parrains (ni lus, ni donnés), et le nom de la vitrine du membre dans `get_qg_tools` (`me.nom`).
 
 create table if not exists internal.noms_montres_depuis (
   depuis timestamptz not null
@@ -54,7 +55,6 @@ declare
   v_polls jsonb;
   v_events jsonb;
   v_ideas jsonb;
-  v_wall jsonb;
   v_detail text;
 begin
   v_actor := internal.require_rank(1);
@@ -116,13 +116,6 @@ begin
      order by i.decided_at desc nulls last limit 50)
   ) t;
 
-  select coalesce(jsonb_agg(internal.member_face(t.user_id) order by t.role_rank desc, t.display_name), '[]') into v_wall from (
-    select p.user_id, p.display_name, internal.rank_of(p.role) as role_rank
-    from public.profiles p
-    where p.status = 'validated' and p.show_to_members
-    order by internal.rank_of(p.role) desc, p.display_name limit 300
-  ) t;
-
   return jsonb_build_object(
     'ok', true,
     'me', (select jsonb_build_object('visible', p.show_to_members, 'avatar', internal.discord_avatar(p.user_id)) from public.profiles p where p.user_id = v_actor),
@@ -147,8 +140,6 @@ declare
   v_week date;
   v_target date;
   v_plans jsonb;
-  v_wall jsonb;
-  v_mentors jsonb;
   v_closed jsonb;
   v_detail text;
 begin
@@ -175,29 +166,6 @@ begin
     group by pp.plays_at
   ) h;
 
-  select coalesce(jsonb_agg(internal.member_face(t.user_id) || jsonb_build_object('number', t.gaul_number, 'gg', t.gg, 'given', t.given) order by t.role_rank desc, t.display_name), '[]') into v_wall from (
-    select p.user_id, p.gaul_number, p.display_name, internal.rank_of(p.role) as role_rank,
-      internal.gg_count(p.user_id, v_week) as gg,
-      exists (select 1 from internal.gg g where g.week = v_week and g.giver_id = v_actor and g.receiver_id = p.user_id) as given
-    from public.profiles p
-    where p.status = 'validated' and p.show_to_members
-    order by internal.rank_of(p.role) desc, p.display_name limit 300
-  ) t;
-
-  select coalesce(jsonb_agg(jsonb_build_object(
-      'name', t.display_name,
-      'role', t.role,
-      'avatar', case when t.shown then internal.discord_avatar(t.user_id) end,
-      'discord', t.discord_name,
-      'mine', t.user_id = v_actor
-    ) order by t.since), '[]') into v_mentors from (
-    select m.user_id, m.since, p.display_name, p.role, p.show_to_members as shown, l.discord_name
-    from internal.mentors m
-    join public.profiles p on p.user_id = m.user_id and p.status = 'validated'
-    left join public.private_links l on l.user_id = m.user_id
-    order by m.since limit 50
-  ) t;
-
   select coalesce(jsonb_agg(jsonb_build_object(
       'week', w.week,
       'closes_at', internal.prediction_closes(w.week),
@@ -221,6 +189,8 @@ begin
     'me', jsonb_build_object(
       'number', (select gaul_number from public.profiles where user_id = v_actor),
       'pseudo', internal.member_pseudo(v_actor),
+      -- Son nom de la vitrine, celui que portent les visages : l'écran l'y met aussitôt, avant la réponse du serveur.
+      'nom', (select internal.village_nom(display_name, gaul_number) from public.profiles where user_id = v_actor),
       'mentor', exists (select 1 from internal.mentors where user_id = v_actor),
       'gg', internal.gg_count(v_actor, v_week)
     ),

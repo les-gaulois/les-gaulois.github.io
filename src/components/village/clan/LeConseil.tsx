@@ -242,7 +242,7 @@ function VotesPasses({ fermes }: { fermes: readonly QgPoll[] }) {
             <span class="clan-note">{total > 0 ? "Égalité" : "Sans voix"}</span>
           ) : (
             <>
-              <Nom nom={gagnant.label} couleur="gris" auPlus={90} />
+              <Nom nom={gagnant.label} couleur="texte" auPlus={90} />
               <Etiquette t={`${gagnant.share ?? 0} %`} ton="or" />
             </>
           )}

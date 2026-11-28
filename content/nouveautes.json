@@ -12,6 +12,16 @@
   },
   {
     "date": "2026-11-28",
+    "kind": "retire",
+    "title": "Ce qui part avec le QG",
+    "body": "Le mur, les GG, les parrains, « Moi », le simulateur et le mot d'accueil du QG sont retirés. Quand vous annoncez votre heure ou dites « Je viens », les membres voient votre nom et votre Gaulois.",
+    "link": {
+      "href": "/confidentialite#avec-un-compte",
+      "label": "Confidentialité"
+    }
+  },
+  {
+    "date": "2026-11-28",
     "kind": "ameliore",
     "title": "Un hall plus vivant",
     "body": "Tuiles de formes variées, icônes redessinées plus fines, lumière et reflets comme sur les cartes. L'appel est aussi en haut de chaque écran du jeu.",

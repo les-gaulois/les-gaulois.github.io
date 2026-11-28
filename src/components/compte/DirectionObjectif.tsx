@@ -71,7 +71,7 @@ function Retirer({ busy, onConfirm }: { busy: boolean; onConfirm: () => Promise<
   );
 }
 
-/** Ce que l'objectif donne au QG : son titre, puis l'avancement que les données publiques permettent d'écrire. */
+/** Ce que l'objectif donne au Pari de « Mon Gaulois » : son titre, puis l'avancement que les données publiques permettent d'écrire. */
 function Avancement({ goal, state, file }: { goal: WeeklyGoal; state: GoalState; file: GoalFile | null }) {
   // Un tag ne s'affiche que s'il est au classement officiel relevé (CLAUDE.md, Données) : `goalState` ne donne alors pas d'écart.
   const title = goal.kind === "wins" ? fmtCount(goal.wins, "victoire") : "gap" in state ? `${clan.tag} face à ${goal.clan}` : "Un clan du classement";
@@ -103,11 +103,11 @@ function Avancement({ goal, state, file }: { goal: WeeklyGoal; state: GoalState;
 
 /**
  * L'objectif de la semaine, fixé par l'encadrement : un nombre de victoires du clan, ou un clan du classement à dépasser
- * (ou à garder derrière). Les membres le voient au QG, dans « La semaine », avec la progression calculée sur les données
+ * (ou à garder derrière). Les membres le voient dans « Mon Gaulois », au « Pari », avec la progression calculée sur les données
  * publiques du site. Le serveur vérifie le rang et le tag (`save_weekly_goal`) ; la liste des clans n'est qu'une aide :
  * seuls les clans du classement officiel y sont, jamais un tag lu dans une partie.
  *
- * À gauche, l'état : une couleur et son mot (`goalState`), puis ce que le QG affiche. À droite, le formulaire, en trois
+ * À gauche, l'état : une couleur et son mot (`goalState`), puis ce que le Pari affiche. À droite, le formulaire, en trois
  * lignes. Les explications sont repliées.
  */
 export default function DirectionObjectif() {
@@ -156,7 +156,7 @@ export default function DirectionObjectif() {
   const week = file ? clanWeekOf(file.weeks, thisWeek) : null;
   // L'état attend les deux lectures : sans cela, « Pas de données » passerait un instant à l'écran.
   const state = goal === undefined || file === undefined ? null : goalState(goal, file, clan.tag);
-  // Le clan choisi dans le formulaire, avant l'envoi : où il est aujourd'hui, avec les mots du QG.
+  // Le clan choisi dans le formulaire, avant l'envoi : où il est aujourd'hui, avec les mots du Pari.
   const draft = kind === "clan" && target !== "" && file ? goalState({ week: thisWeek, kind: "clan", clan: target }, file, clan.tag) : null;
   const title = formTitle(goal);
 
@@ -208,7 +208,7 @@ export default function DirectionObjectif() {
           data-testid="direction-objectif-etat"
         >
           <div class="dir-objectif-tete">
-            <h3 id="objectif-qg-titre">Au QG</h3>
+            <h3 id="objectif-qg-titre">Au Pari de Mon Gaulois</h3>
             {/* La zone existe avant la lecture : un lecteur d'écran annonce l'état quand il arrive ou change. */}
             <span role="status">
               {state ? (

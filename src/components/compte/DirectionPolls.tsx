@@ -148,7 +148,7 @@ function Sondage({ poll, busy, onClose, onDelete }: { poll: DirectionPoll; busy:
 }
 
 /**
- * Les sondages du clan : la Direction les lance, les ferme ou les supprime ; les membres validés votent au QG.
+ * Les sondages du clan : la Direction les lance, les ferme ou les supprime ; les membres validés votent au Conseil de « Mon Gaulois ».
  * Le serveur vérifie tout (`save_poll`, `close_poll`, `delete_poll`) et ne donne jamais qui a voté quoi.
  * Le brouillon est gardé par l'espace Direction : un aller-retour en vue joueur ne l'efface pas.
  *
@@ -337,7 +337,7 @@ export default function DirectionPolls({ form, setForm }: { form: PollDraft; set
                       key={poll.id}
                       poll={poll}
                       busy={busy}
-                      onClose={() => void act(() => call("close_poll", { p_id: poll.id }), "Sondage fermé : son résultat reste au QG, dans les décisions passées.")}
+                      onClose={() => void act(() => call("close_poll", { p_id: poll.id }), "Sondage fermé : son résultat reste au Conseil de Mon Gaulois, dans les votes passés.")}
                       onDelete={() => void act(() => call("delete_poll", { p_id: poll.id }), "Sondage supprimé, avec ses votes.")}
                     />
                   ))}

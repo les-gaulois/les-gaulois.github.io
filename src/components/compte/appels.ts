@@ -1,6 +1,7 @@
 /**
  * Les appels aux salons pour toute la page : un seul relevé toutes les 20 secondes (`get_lobby_calls`), que se partagent
- * le pop-up de toutes les pages (`AppelsGaulois.tsx`) et la liste du QG (`QgSalons.tsx`). Et le son des appels : deux
+ * le pop-up de toutes les pages (`AppelsGaulois.tsx`), l'appel de la barre du jeu et l'écran « Appel » de « Mon Gaulois »
+ * (`src/components/village/clan/`). Et le son des appels : deux
  * notes jouées par le navigateur, sans fichier. Rien ne démarre sans session : un visiteur ne déclenche aucun appel au
  * serveur. Le serveur ne répond qu'à un membre validé ; à tout autre compte, la relecture s'arrête au premier refus.
  */

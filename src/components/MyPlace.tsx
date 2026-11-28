@@ -22,7 +22,7 @@ function Name({ m }: { m: StoredMember }) {
   );
 }
 
-/** La place d'un membre, sur l'accueil. L'onglet « Moi » du QG en tire les mêmes chiffres, par les mêmes fonctions (`src/lib/compte/qg-moi.ts`). */
+/** La place d'un membre, sur l'accueil. */
 export function Result({ members, member }: { members: readonly StoredMember[]; member: StoredMember }) {
   const place = placeOf(members, member);
   if (!place) {

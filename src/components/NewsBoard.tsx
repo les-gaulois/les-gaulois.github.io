@@ -105,6 +105,8 @@ export default function NewsBoard({ announcements, events, now, live = false }: 
             <button type="button" class="chip !min-h-9" aria-pressed={coming} aria-disabled={busy || undefined} onClick={() => void answer(item.eventId as number, !coming)} data-testid="news-going">
               Je viens
             </button>
+            {/* Depuis le 28 novembre 2026, « Je viens » nomme le membre aux autres membres, dans « Mon Gaulois » : il le lit avant le clic. */}
+            <span class="text-sm text-muted">Les membres verront votre nom et votre Gaulois.</span>
           </div>
         )}
       </>

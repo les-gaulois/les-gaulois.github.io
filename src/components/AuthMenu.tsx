@@ -107,12 +107,12 @@ export default function AuthMenu() {
           le pari, le conseil). Sur téléphone, la place manque : l'encadrement garde « Direction », qui y mène aussi. */}
       {validated && !aFinir && (
         <span class={canDirect ? "hidden sm:inline-flex" : "inline-flex"}>
-          <a href={`${base}/village`} class={LINK} data-testid="auth-jeu">
+          <a href={`${base}/village`} class={LINK} data-jeu-link data-testid="auth-jeu">
             Mon Gaulois
           </a>
         </span>
       )}
-      {/* Le nom mène au compte. L'encadrement, qui a déjà deux liens, ouvre le sien depuis le QG ou la Direction ; sur téléphone, un membre validé aussi. */}
+      {/* Le nom mène au compte. L'encadrement, qui a déjà deux liens, ouvre le sien depuis « Mon Gaulois » ou la Direction ; sur téléphone, un membre validé aussi. */}
       {!canDirect && !aFinir && (
         <span class={validated || ally ? "hidden sm:inline-flex" : "inline-flex"}>
           <a href={`${base}/compte`} class={LINK} data-testid="auth-account" title={ally ?? me.name}>

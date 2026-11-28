@@ -104,7 +104,7 @@ describe("le bouton « Refaire la demande »", () => {
 
   it("dit avant d'agir ce qui change et ce que la personne devra faire : le lien de son profil", () => {
     expect(redoRequestQuestion("Gaulois n° 9", "member")).toBe(
-      "Remettre le compte Gaulois n° 9 en attente ?\n\nLe QG lui restera fermé jusqu'à sa nouvelle validation. La personne devra refaire sa demande dans « Mon compte », avec le lien de son profil OpenFront, celui du compte qui est dans le clan, puis un officier la validera.",
+      "Remettre le compte Gaulois n° 9 en attente ?\n\nL'appel, le pari et le conseil de Mon Gaulois lui resteront fermés jusqu'à sa nouvelle validation. La personne devra refaire sa demande dans « Mon compte », avec le lien de son profil OpenFront, celui du compte qui est dans le clan, puis un officier la validera.",
     );
   });
 

@@ -41,7 +41,7 @@ export default function MaPhotoAuxMembres() {
       </label>
       {/* Le détail, dont l'identifiant Discord que contient l'adresse de la photo, est sur la page de confidentialité. */}
       <p id="compte-photo-note" class="mt-1 text-sm text-muted">
-        Vu des membres validés : nom, rôle et photo Discord, dont l'adresse contient votre identifiant Discord. <a class="link" href={`${basePath()}/confidentialite#avec-un-compte`}>Détails</a>
+        Votre photo Discord, à côté de votre nom, pour les membres validés. Son adresse contient votre identifiant Discord. <a class="link" href={`${basePath()}/confidentialite#avec-un-compte`}>Détails</a>
       </p>
       <p class={`mt-1 text-sm ${dit?.probleme ? "text-danger" : ""}`} role="status" aria-live="polite">
         {dit?.texte ?? ""}

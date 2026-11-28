@@ -1,19 +1,19 @@
 import type { Ref } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { call } from "../../../lib/compte/api";
-import type { PlanHour } from "../../../lib/compte/outils";
-import { counted, type Face } from "../../../lib/compte/qg";
+import { counted } from "../../../lib/compte/qg";
 import { planBand, planSpoken } from "../../../lib/compte/qg-ce-soir";
 import { agendaWhen } from "../../../lib/compte/qg-evenements";
 import { endingSoon, pingNotice, remainingLabel, remainingMinutes, saveCallArgs, savedNotice, sortCalls, waitingLabel } from "../../../lib/compte/qg-salons";
 import { PING_RULE, callKey, lobbyIdOf, lobbyUrl, pingRefusal, type LobbyCall } from "../../../lib/compte/salons";
 import type { Tenue } from "../../../lib/gaulois";
 import { fmtDayAndTime } from "../../../lib/format";
+import { basculerMaVenue, deplacerMonHeure, monVisage, nomsEnPhrase } from "../../../lib/village/clan";
 import { messageOf } from "../../compte/common";
 import { refreshAfterWrite, setSound, start, subscribe, unlockAudio, type AppelsState } from "../../compte/appels";
 import { Etiquette, Icone, Px } from "../../jeu/Pixels";
 import type { LeClan } from "./donnees";
-import { Buste, Foule, Nom, nomsEnPhrase, tenueDe, type GauloisDuClan } from "./gaulois";
+import { Buste, Foule, Nom, tenueDe, type GauloisDuClan } from "./gaulois";
 import { Barre, Bouton, Panneau, Retour, SansDonnees } from "./kit";
 
 /** La durée d'un appel au serveur (`save_lobby_call`) : 15 minutes. La barre d'un appel se vide en 15 minutes. */
@@ -209,21 +209,6 @@ function Appeler({ appels, mien, maTenue, maintenant, voix, champ }: { appels: A
 const HEURE_PARIS = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" });
 const heureEcrite = (iso: string): string => `${HEURE_PARIS.format(new Date(iso)).replace(/\D/g, "")}H`;
 
-/** Son heure déplacée, tout de suite à l'écran : son Gaulois quitte l'ancienne et paraît, devant, à la nouvelle. */
-function deplacer(heures: readonly PlanHour[], avant: string | null, vers: string | null, moi: Face | null): PlanHour[] {
-  const copie = heures.map((h) => ({ ...h, faces: moi ? h.faces.filter((f) => f.name !== moi.name) : [...h.faces] }));
-  const ajuster = (at: string, d: number): void => {
-    const h = copie.find((x) => x.at === at);
-    if (h) {
-      h.count = Math.max(0, h.count + d);
-      if (d > 0 && moi) h.faces = [moi, ...h.faces];
-    } else if (d > 0) copie.push({ at, count: d, faces: moi ? [moi] : [] });
-  };
-  if (avant) ajuster(avant, -1);
-  if (vers) ajuster(vers, 1);
-  return copie.filter((h) => h.count > 0).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-}
-
 /**
  * « Ce soir je joue » : l'heure en cours et les onze suivantes. Sur chaque heure, les Gaulois de ceux qui l'ont annoncée,
  * debout sur son bouton (trois au plus, puis « +n ») ; un clic note son heure, un second la retire. L'écran change aussitôt,
@@ -268,10 +253,9 @@ function CeSoir({ clan, gaulois }: { clan: LeClan; gaulois: GauloisDuClan }) {
               onClick={() => {
                 const avant = clan.outils?.plans.mine ?? null;
                 const vers = h.mine ? null : h.at;
-                const pseudo = clan.outils?.me.pseudo ?? null;
-                const moi: Face | null = pseudo ? { name: pseudo, role: "member", avatar: null } : null;
+                const moi = monVisage(clan.outils ? (clan.outils.me.nom ?? clan.outils.me.pseudo) : null);
                 void clan.agir("plan", () => call("set_play_plan", { p_at: vers }), h.mine ? "Votre heure est retirée." : "Votre heure est notée.", "outils", {
-                  outils: (o) => ({ ...o, plans: { mine: vers, hours: deplacer(o.plans.hours, avant, vers, moi) } }),
+                  outils: (o) => ({ ...o, plans: { mine: vers, hours: deplacerMonHeure(o.plans.hours, avant, vers, moi) } }),
                 });
               }}
               data-testid="clan-heure"
@@ -324,16 +308,8 @@ function Evenement({ clan, gaulois }: { clan: LeClan; gaulois: GauloisDuClan }) 
             onClick={() =>
               void clan.agir(`evenement-${prochain.id}`, () => call("set_attendance", { p_event: prochain.id, p_going: !prochain.mine }), prochain.mine ? "Votre présence est retirée." : "Votre présence est notée.", "qg", {
                 qg: (q) => {
-                  const pseudo = clan.outils?.me.pseudo ?? null;
-                  return {
-                    ...q,
-                    events: q.events.map((e) => {
-                      if (e.id !== prochain.id) return e;
-                      const sans = pseudo ? e.faces.filter((f) => f.name !== pseudo) : e.faces;
-                      const faces = !e.mine && pseudo ? [{ name: pseudo, role: "member" as const, avatar: null }, ...sans] : sans;
-                      return { ...e, mine: !e.mine, going: Math.max(0, e.going + (e.mine ? -1 : 1)), faces };
-                    }),
-                  };
+                  const moi = monVisage(clan.outils ? (clan.outils.me.nom ?? clan.outils.me.pseudo) : null);
+                  return { ...q, events: q.events.map((e) => (e.id === prochain.id ? basculerMaVenue(e, moi) : e)) };
                 },
               })
             }

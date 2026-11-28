@@ -10,7 +10,7 @@ import { PartieTete } from "./Onglets";
 
 /**
  * Le salon vocal du clan, pour les admins et le fondateur : son lien devient le bouton « Rejoindre le vocal » de l'onglet
- * « Salons » du QG. Le serveur ne garde qu'un lien de salon Discord (`save_voice_channel`) et ne le donne qu'aux membres
+ * « Appel » de « Mon Gaulois » (les « Salons » du QG jusqu'au 28 novembre 2026). Le serveur ne garde qu'un lien de salon Discord (`save_voice_channel`) et ne le donne qu'aux membres
  * validés (`get_qg_tools`). Le retirer ôte seulement le bouton : à part, sous un filet, au second clic.
  * `bare` : sans son titre, quand le menu de l'onglet Discord le donne déjà. `onRead` donne chaque lecture du serveur à ce menu.
  * Un bloc court, comme les salons du robot (14 novembre 2026) : l'état en pastille et le lien d'un côté, le champ de l'autre.
@@ -64,7 +64,7 @@ export default function DirectionVocal({ bare = false, onRead }: { bare?: boolea
     // Le serveur refait le contrôle : celui-ci évite seulement un aller-retour.
     const url = voiceLinkOf(link);
     if (url === null) return setProblem(errorMessage("invalid_voice"));
-    if (await act(() => call("save_voice_channel", { p_url: url }), "Lien enregistré : le bouton « Rejoindre le vocal » est au QG.")) setLink("");
+    if (await act(() => call("save_voice_channel", { p_url: url }), "Lien enregistré : le bouton « Rejoindre le vocal » est dans l'Appel de Mon Gaulois.")) setLink("");
   };
 
   const { armed, bouton: retirer } = useSecondClic(() => {
@@ -77,7 +77,7 @@ export default function DirectionVocal({ bare = false, onRead }: { bare?: boolea
     <section class="dir-discord-reglages" aria-labelledby={bare ? undefined : "vocal-title"} aria-label={bare ? "Le salon vocal" : undefined} data-testid="direction-vocal">
       {!bare && (
         <PartieTete id="vocal-title" title="Le salon vocal">
-          <p>Le bouton « Rejoindre le vocal » de l'onglet Salons du QG.</p>
+          <p>Le bouton « Rejoindre le vocal » de l'Appel, dans Mon Gaulois.</p>
         </PartieTete>
       )}
       <div class="dir-discord-reglage" data-dir-ton={etat?.ton}>
@@ -93,7 +93,7 @@ export default function DirectionVocal({ bare = false, onRead }: { bare?: boolea
               </div>
               <div class="dir-discord-phrases">
                 {current === null ? (
-                  <p class="text-sm text-muted">Le QG n'affiche pas le bouton.</p>
+                  <p class="text-sm text-muted">L'Appel n'affiche pas le bouton.</p>
                 ) : (
                   <p class="text-sm [overflow-wrap:anywhere]">
                     <a href={current} target="_blank" rel="noopener">
@@ -141,7 +141,7 @@ export default function DirectionVocal({ bare = false, onRead }: { bare?: boolea
 
           {current && (
             <>
-              {/* Retirer ôte le bouton du QG : à part, gris tant qu'on n'y passe pas, et seulement au second clic. */}
+              {/* Retirer ôte le bouton de l'Appel : à part, gris tant qu'on n'y passe pas, et seulement au second clic. */}
               <div class="dir-discord-actions">
                 <button
                   type="button"
@@ -157,7 +157,7 @@ export default function DirectionVocal({ bare = false, onRead }: { bare?: boolea
               </div>
               {armed && (
                 <p id="vocal-retirer-note" class="text-sm text-warn">
-                  Le bouton « Rejoindre le vocal » disparaîtra du QG. Il faudra recoller le lien pour le remettre.
+                  Le bouton « Rejoindre le vocal » disparaîtra de l'Appel. Il faudra recoller le lien pour le remettre.
                 </p>
               )}
             </>

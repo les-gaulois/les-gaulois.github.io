@@ -97,9 +97,9 @@ export default function ParcoursArrivee({ me, etape, onSent, suite = false }: { 
           <h2 ref={titre} id="arrivee-gaulois-titre" class="text-xl" tabIndex={-1}>
             Votre Gaulois
           </h2>
-          {/* Un compte en attente ne verra le QG qu'une fois validé par un officier : le texte ne lui promet rien de plus. */}
+          {/* Un compte en attente n'aura l'appel, le pari et le conseil qu'une fois validé par un officier : le texte ne lui promet rien de plus. */}
           <p class="mt-2 text-muted">
-            {valide ? "Le QG et la carte de l'alliance s'ouvrent dès qu'il est créé." : "Dernière étape : ensuite, un officier valide votre compte et le QG s'ouvre."}{" "}
+            {valide ? "L'appel du clan, le pari, le conseil et la carte de l'alliance s'ouvrent dès qu'il est créé." : "Dernière étape : ensuite, un officier valide votre compte et tout Mon Gaulois s'ouvre."}{" "}
             <a href={`${basePath()}/confidentialite#village`}>Où il paraît</a>
           </p>
           <div class="mt-6">
@@ -148,13 +148,9 @@ export function ArriveeFinie({ me }: { me: Me }) {
       )}
       <p class="mt-2 text-muted">Tapez /gaulois dans le Discord du clan pour le montrer.</p>
       <div class="mt-4 flex flex-wrap gap-3">
-        {valide && (
-          <a class="btn btn-primary" href={`${base}/village`} data-testid="arrivee-jeu">
-            Ouvrir Mon Gaulois
-          </a>
-        )}
-        <a class={valide ? "btn btn-ghost" : "btn btn-primary"} href={`${base}${ADRESSE_VILLAGE}`}>
-          L'habiller au village
+        {/* Un seul bouton : les deux menaient à la même page. */}
+        <a class="btn btn-primary" href={`${base}${ADRESSE_VILLAGE}`} data-testid={valide ? "arrivee-jeu" : undefined}>
+          {valide ? "Ouvrir Mon Gaulois" : "L'habiller au village"}
         </a>
       </div>
     </section>
