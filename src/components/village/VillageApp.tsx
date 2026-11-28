@@ -79,7 +79,8 @@ const ONGLETS: PartieDuJeu[] = [
   { id: ANCRE_CASINO, label: "Le casino", mot: "Casino", dessin: "casino-fine" },
   // Les trois parties du clan (28 novembre 2026), venues du QG : « Ensemble » (salons, ce soir, vocal, événement), « Pari »
   // (objectif et pronostic misé), « Conseil » (votes et idées). Elles ne paraissent qu'à un membre validé (`get_qg`).
-  { id: ANCRE_ENSEMBLE, label: "Jouer ensemble", mot: "Ensemble", dessin: "ensemble-fine" },
+  // « Appel » (demande du pilote, 28 novembre 2026) : la tuile rouge, écrite en grand, sans icône.
+  { id: ANCRE_ENSEMBLE, label: "L'appel du clan", mot: "Appel", rouge: true },
   { id: ANCRE_PARI, label: "Le pari de la semaine", mot: "Pari", dessin: "pari-fine" },
   { id: ANCRE_CONSEIL, label: "Le conseil", mot: "Conseil", dessin: "conseil-fine" },
 ];
@@ -322,7 +323,7 @@ export default function VillageApp() {
   const pronosticAPoser = pronostic !== null && predictionToDo(pronostic.placed, predictionClosed(pronostic.closesAt, Date.now()));
   const aVoter = clan.qg ? pollsAwaitingVote(clan.qg.polls) : 0;
   const parties = ONGLETS.filter((onglet) => (onglet.id !== ANCRE_SENTIER || sentierVisible) && (onglet.id !== ANCRE_DUEL || duelVisible) && (onglet.id !== ANCRE_MAIN || mainVisible) && (onglet.id !== ANCRE_CASINO || casinoVisible) && (!CLAN.includes(onglet.id) || clanVisible)).map((onglet): PartieDuJeu => {
-    if (onglet.id === ANCRE_ENSEMBLE && appelsEnAttente > 0) return { ...onglet, or: true, count: { value: appelsEnAttente, words: `${appelsEnAttente} ${appelsEnAttente > 1 ? "Gaulois attendent" : "Gaulois attend"} dans un salon`, tone: "vif" } };
+    if (onglet.id === ANCRE_ENSEMBLE && appelsEnAttente > 0) return { ...onglet, count: { value: appelsEnAttente, words: `${appelsEnAttente} ${appelsEnAttente > 1 ? "Gaulois attendent" : "Gaulois attend"} dans un salon`, tone: "vif" } };
     if (onglet.id === ANCRE_PARI && pronosticAPoser) return { ...onglet, count: { value: 1, text: "Ouvert", words: "pronostic de la semaine ouvert, pas encore posé" } };
     if (onglet.id === ANCRE_CONSEIL && aVoter > 0) return { ...onglet, count: { value: aVoter, words: `${aVoter} ${aVoter > 1 ? "votes" : "vote"} sans votre voix`, tone: "vif" } };
     if (onglet.id === ANCRE_CASINO && casinoNouveau) return { ...onglet, count: { value: 1, text: "Nouveau", words: "nouveau", tone: "vif" } };
@@ -466,7 +467,7 @@ export default function VillageApp() {
           <>
             <Partie sansOnglets prefix={PREFIXE} id={ANCRE_ENSEMBLE} active={active} slide={slide}>
               <h2 id={`${PREFIXE}-onglet-${ANCRE_ENSEMBLE}`} class="sr-only">
-                Jouer ensemble
+                L'appel du clan
               </h2>
               {active === ANCRE_ENSEMBLE && (clan.qg === undefined ? <Loading label="Lecture du clan…" /> : <JouerEnsemble clan={clan} gaulois={gauloisDuClan} maTenue={carte?.tenue ?? null} />)}
             </Partie>

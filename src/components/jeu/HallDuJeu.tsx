@@ -26,6 +26,8 @@ export interface PartieDuJeu extends TabItem {
   mot: string;
   /** La tuile d'or, plus grande : l'action du hall (le duel). */
   or?: boolean;
+  /** La tuile rouge : l'appel du clan, écrit en grand, sans icône (28 novembre 2026, demande du pilote). */
+  rouge?: boolean;
   /** Une image vivante à la place de l'icône (la vitrine : de vrais Gaulois du clan). Décorative. */
   vignette?: ComponentChildren;
 }
@@ -40,7 +42,7 @@ function Tuile({ p, onSelect }: { p: PartieDuJeu; onSelect: (id: string) => void
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => (ref.current ? suivreLaCarte(ref.current, false) : undefined), []);
   return (
-    <button ref={ref} type="button" class={`jeu-btn ${p.or ? "jeu-tuile-or" : "jeu-btn-clair"} jeu-n9 jeu-tuile`} data-testid={`hall-${p.id}`} data-partie={p.id} onClick={() => onSelect(p.id)}>
+    <button ref={ref} type="button" class={`jeu-btn ${p.or ? "jeu-tuile-or" : p.rouge ? "jeu-btn-rouge jeu-tuile-rouge" : "jeu-btn-clair"} jeu-n9 jeu-tuile`} data-testid={`hall-${p.id}`} data-partie={p.id} onClick={() => onSelect(p.id)}>
       <span class="jeu-tuile-halo" aria-hidden="true" />
       {p.vignette ? (
         <span class="jeu-tuile-vignette" aria-hidden="true">
@@ -51,8 +53,9 @@ function Tuile({ p, onSelect }: { p: PartieDuJeu; onSelect: (id: string) => void
       ) : (
         p.dessin && <Icone nom={p.dessin} classe="jeu-tuile-ic" />
       )}
-      {/* Sur l'or, l'écriture est à l'encre ; sur le clair (blanc-gris depuis le 28 novembre 2026), en gris foncé. */}
-      <Px t={p.mot} couleur={p.or ? "encre" : "gris"} muet />
+      {/* Sur l'or, l'écriture est à l'encre ; sur le rouge, crème cernée ; sur le clair (blanc-gris depuis le 28 novembre
+          2026), en gris foncé. */}
+      <Px t={p.mot} couleur={p.or ? "encre" : p.rouge ? "creme" : "gris"} relief={p.rouge ? "cerne" : "plat"} muet />
       <span class="sr-only">{p.label}</span>
       {nombre && <Etiquette t={nombre.text ?? String(nombre.value)} ton={nombre.tone === "vif" ? "rouge" : "or"} dit={`, ${nombre.words}`} classe={`jeu-tuile-nombre ${nombre.text ? "jeu-tuile-mots" : ""}`} />}
       <span class="jeu-tuile-lumiere" aria-hidden="true" />

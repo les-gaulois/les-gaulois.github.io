@@ -175,6 +175,10 @@
 .jeu-btn-clair[aria-pressed="true"] {
   --src: var(--jeu-s-btn-or-repos);
 }
+/* Le bouton rouge : l'appel du clan (28 novembre 2026). */
+.jeu-btn-rouge {
+  --src: var(--jeu-s-btn-rouge-repos);
+}
 .jeu-btn > * {
   transition: transform 0.05s steps(1);
 }
@@ -189,6 +193,9 @@
   .jeu-btn-clair:hover {
     --src: var(--jeu-s-btn-clair-survol);
   }
+  .jeu-btn-rouge:hover {
+    --src: var(--jeu-s-btn-rouge-survol);
+  }
   .jeu-btn-clair[aria-pressed="true"]:hover {
     --src: var(--jeu-s-btn-or-survol);
   }
@@ -202,6 +209,9 @@
 }
 .jeu-btn-clair:active {
   --src: var(--jeu-s-btn-clair-enfonce);
+}
+.jeu-btn-rouge:active {
+  --src: var(--jeu-s-btn-rouge-enfonce);
 }
 .jeu-btn:active > * {
   transform: translateY(calc(2 * var(--jeu-p)));
@@ -1402,6 +1412,43 @@
   }
   :is(.jeu-tuile-or, [data-partie="vitrine"]) .jeu-tuile-ic::before,
   :is(.jeu-tuile-or, [data-partie="vitrine"]) > .jeu-px > i::before {
+    animation: none;
+  }
+}
+
+/* ---------- La tuile « Appel » (28 novembre 2026) ----------
+   Demande du pilote : la tuile du clan qui mène aux appels, en rouge, « APPEL » écrit en grand, sans icône. Son mot
+   brille de temps en temps, comme sur les tuiles d'or. */
+.jeu-tuile-rouge {
+  --tuile-teinte: #ffd0d3;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="ensemble"] {
+  justify-content: center;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="ensemble"] > .jeu-px {
+  --jeu-p: 6px;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="ensemble"] .jeu-tuile-halo {
+  left: 50%;
+  width: 60%;
+}
+.jeu-tuile-rouge > .jeu-px > i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  -webkit-mask: var(--i) 0 0 / 100% 100% no-repeat;
+  mask: var(--i) 0 0 / 100% 100% no-repeat;
+  background: linear-gradient(112deg, transparent 42%, rgb(255 255 255 / 0.8) 50%, transparent 58%) 100% 0 / 300% 100% no-repeat;
+  animation: jeu-tuile-reflet 8s ease-in-out infinite;
+  pointer-events: none;
+}
+@media (max-width: 55.99rem) {
+  .jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="ensemble"] > .jeu-px {
+    --jeu-p: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jeu-tuile-rouge > .jeu-px > i::before {
     animation: none;
   }
 }
