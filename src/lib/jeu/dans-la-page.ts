@@ -40,6 +40,8 @@ export const COULEURS_D_ECRITURE = {
   encre: "#231503",
   rouge: "#e0263a",
   marine: "#0a1230",
+  // Les cases claires des parties du clan (28 novembre 2026), comme « Mes chiffres » : un gris presque noir.
+  gris: "#2b3140",
   // Les raretés, pour les boosters (21 novembre 2026, Claude Fable 5.2) : les jetons --rarete-*-texte du site, clair et
   // sombre ; « rendu » : l'ardoise des statères rendus, qui n'est la couleur d'aucune rareté.
   commun: { clair: "#0b5cad", sombre: "#b5d8ff" },

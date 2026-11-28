@@ -20,7 +20,11 @@ export function Panneau({ id, titre, bleu = false, testid, classe = "", children
   );
 }
 
-/** Un bouton du kit : d'or pour l'action de l'écran, bleu pour le reste. `dit` : son sens entier pour un lecteur d'écran. */
+/**
+ * Un bouton : d'or (le bouton du kit) pour l'action de l'écran ; pour le reste, une case claire écrite en gris foncé,
+ * comme le panneau « Mes chiffres » (demande du pilote, 28 novembre 2026 : plus de cases bleues dans les écrans du clan).
+ * `dit` : son sens entier pour un lecteur d'écran.
+ */
 export function Bouton({
   mot,
   dit,
@@ -43,8 +47,8 @@ export function Bouton({
   classe?: string;
 }) {
   return (
-    <button type={type} class={`jeu-btn ${or ? "" : "jeu-btn-bleu"} jeu-n9 clan-btn ${classe}`} disabled={disabled} aria-pressed={pressed} onClick={onClick} data-testid={testid}>
-      <Px t={mot} couleur={or ? "encre" : "creme"} relief={or ? "plat" : "cerne"} dit={dit} />
+    <button type={type} class={`${or ? "jeu-btn jeu-n9 clan-btn" : "clan-case"} ${classe}`} disabled={disabled} aria-pressed={pressed} onClick={onClick} data-testid={testid}>
+      <Px t={mot} couleur={or ? "encre" : "gris"} dit={dit} />
     </button>
   );
 }
@@ -54,7 +58,7 @@ export function Barre({ part, texte, teinte = "or" }: { part: number; texte: str
   return (
     <div class="jeu-tube jeu-n9 clan-barre" aria-hidden="true">
       <div class={`jeu-plein jeu-n9 jeu-plein-${teinte} ${part <= 0 ? "jeu-plein-vide" : ""}`} style={`--part:${Math.max(0, Math.min(1, part))}`} />
-      <Px t={texte} couleur="creme" relief="cerne" muet />
+      {texte && <Px t={texte} couleur="creme" relief="cerne" muet />}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import type { Ref } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { call } from "../../../lib/compte/api";
 import type { PlanHour } from "../../../lib/compte/outils";
-import { counted } from "../../../lib/compte/qg";
+import { counted, type Face } from "../../../lib/compte/qg";
 import { planBand, planSpoken } from "../../../lib/compte/qg-ce-soir";
 import { agendaWhen } from "../../../lib/compte/qg-evenements";
 import { endingSoon, pingNotice, remainingLabel, remainingMinutes, saveCallArgs, savedNotice, sortCalls, waitingLabel } from "../../../lib/compte/qg-salons";
@@ -13,7 +13,7 @@ import { messageOf } from "../../compte/common";
 import { refreshAfterWrite, setSound, start, subscribe, unlockAudio, type AppelsState } from "../../compte/appels";
 import { Etiquette, Icone, Px } from "../../jeu/Pixels";
 import type { LeClan } from "./donnees";
-import { Buste, Nom, Pile, tenueDe, type GauloisDuClan } from "./gaulois";
+import { Buste, Foule, Nom, nomsEnPhrase, tenueDe, type GauloisDuClan } from "./gaulois";
 import { Barre, Bouton, Panneau, Retour, SansDonnees } from "./kit";
 
 /** La durée d'un appel au serveur (`save_lobby_call`) : 15 minutes. La barre d'un appel se vide en 15 minutes. */
@@ -54,8 +54,8 @@ export default function JouerEnsemble({ clan, gaulois, maTenue, champ }: { clan:
         </Panneau>
       )}
       <Appeler appels={appels} mien={mien} maTenue={maTenue} maintenant={maintenant} voix={clan.outils?.voice ?? null} champ={champ} />
-      <CeSoir clan={clan} />
-      <Evenement clan={clan} />
+      <CeSoir clan={clan} gaulois={gaulois} />
+      <Evenement clan={clan} gaulois={gaulois} />
     </div>
   );
 }
@@ -163,7 +163,7 @@ function Appeler({ appels, mien, maTenue, maintenant, voix, champ }: { appels: A
               </button>
             </div>
             {donnees?.pingPossible && (
-              <label class="clan-case">
+              <label class="clan-coche">
                 <input type="checkbox" checked={ping} onChange={(e) => setPing(e.currentTarget.checked)} aria-describedby="clan-ping-regle" data-testid="clan-appel-avec-ping" />
                 Ping du rôle sur Discord
                 <span id="clan-ping-regle" class="sr-only">
@@ -185,8 +185,8 @@ function Appeler({ appels, mien, maTenue, maintenant, voix, champ }: { appels: A
       <div class="clan-outils clan-heros-pied">
         {/* Texte seul, sans logo ni couleur de Discord (CLAUDE.md, Licences). */}
         {voix && (
-          <a class="jeu-btn jeu-btn-bleu jeu-n9 clan-btn" href={voix} target="_blank" rel="noopener" data-testid="clan-vocal">
-            <Px t="Le vocal du clan" couleur="creme" relief="cerne" muet />
+          <a class="clan-case" href={voix} target="_blank" rel="noopener" data-testid="clan-vocal">
+            <Px t="Le vocal du clan" couleur="gris" muet />
             <span class="sr-only">Rejoindre le vocal du clan (Discord, nouvel onglet)</span>
           </a>
         )}
@@ -209,13 +209,15 @@ function Appeler({ appels, mien, maTenue, maintenant, voix, champ }: { appels: A
 const HEURE_PARIS = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" });
 const heureEcrite = (iso: string): string => `${HEURE_PARIS.format(new Date(iso)).replace(/\D/g, "")}H`;
 
-/** Son heure déplacée, tout de suite à l'écran : un de moins à l'ancienne, un de plus à la nouvelle. */
-function deplacer(heures: readonly PlanHour[], avant: string | null, vers: string | null): PlanHour[] {
-  const copie = heures.map((h) => ({ ...h }));
+/** Son heure déplacée, tout de suite à l'écran : son Gaulois quitte l'ancienne et paraît, devant, à la nouvelle. */
+function deplacer(heures: readonly PlanHour[], avant: string | null, vers: string | null, moi: Face | null): PlanHour[] {
+  const copie = heures.map((h) => ({ ...h, faces: moi ? h.faces.filter((f) => f.name !== moi.name) : [...h.faces] }));
   const ajuster = (at: string, d: number): void => {
     const h = copie.find((x) => x.at === at);
-    if (h) h.count = Math.max(0, h.count + d);
-    else if (d > 0) copie.push({ at, count: d, faces: [] });
+    if (h) {
+      h.count = Math.max(0, h.count + d);
+      if (d > 0 && moi) h.faces = [moi, ...h.faces];
+    } else if (d > 0) copie.push({ at, count: d, faces: moi ? [moi] : [] });
   };
   if (avant) ajuster(avant, -1);
   if (vers) ajuster(vers, 1);
@@ -223,11 +225,11 @@ function deplacer(heures: readonly PlanHour[], avant: string | null, vers: strin
 }
 
 /**
- * « Ce soir je joue » : l'heure en cours et les onze suivantes, sous un ciel qui va du soir à la nuit. Sur chaque heure, une
- * pile de petites têtes compte les Gaulois annoncés (le serveur ne donne que leur nombre) ; un clic note son heure, un second
- * la retire. L'écran change aussitôt, le serveur confirme ensuite.
+ * « Ce soir je joue » : l'heure en cours et les onze suivantes. Sur chaque heure, les Gaulois de ceux qui l'ont annoncée,
+ * debout sur son bouton (trois au plus, puis « +n ») ; un clic note son heure, un second la retire. L'écran change aussitôt,
+ * le serveur confirme ensuite.
  */
-function CeSoir({ clan }: { clan: LeClan }) {
+function CeSoir({ clan, gaulois }: { clan: LeClan; gaulois: GauloisDuClan }) {
   const [maintenant, setMaintenant] = useState(() => new Date());
   useEffect(() => {
     const t = window.setInterval(() => setMaintenant(new Date()), 60_000);
@@ -251,8 +253,9 @@ function CeSoir({ clan }: { clan: LeClan }) {
             Le plus de monde : <strong>{plusDeMonde.current ? "maintenant" : plusDeMonde.label}</strong>, {counted(plusDeMonde.count, "Gaulois", "Gaulois")}. Touche ton heure.
           </>
         ) : (
-          "Touche l'heure où tu joues : les autres Gaulois la verront."
-        )}
+          "Touche l'heure où tu joues."
+        )}{" "}
+        <span class="clan-note">Ton Gaulois y paraîtra pour les autres membres.</span>
       </p>
       <ol class="clan-soiree">
         {heures.map((h) => (
@@ -261,22 +264,24 @@ function CeSoir({ clan }: { clan: LeClan }) {
               type="button"
               class={`clan-creneau ${h.mine ? "clan-creneau-mien" : ""}`}
               aria-pressed={h.mine}
-              aria-label={planSpoken(h)}
+              aria-label={h.faces.length > 0 ? `${planSpoken(h)} : ${nomsEnPhrase(h.faces.map((f) => f.name), h.count)}` : planSpoken(h)}
               onClick={() => {
                 const avant = clan.outils?.plans.mine ?? null;
                 const vers = h.mine ? null : h.at;
+                const pseudo = clan.outils?.me.pseudo ?? null;
+                const moi: Face | null = pseudo ? { name: pseudo, role: "member", avatar: null } : null;
                 void clan.agir("plan", () => call("set_play_plan", { p_at: vers }), h.mine ? "Votre heure est retirée." : "Votre heure est notée.", "outils", {
-                  outils: (o) => ({ ...o, plans: { mine: vers, hours: deplacer(o.plans.hours, avant, vers) } }),
+                  outils: (o) => ({ ...o, plans: { mine: vers, hours: deplacer(o.plans.hours, avant, vers, moi) } }),
                 });
               }}
               data-testid="clan-heure"
             >
               {h.peak && <Etiquette t="Le plus" ton="or" classe="clan-creneau-pic" />}
-              <span class="clan-creneau-pile">
-                <Pile n={h.count} echelle={3} />
+              <span class="clan-creneau-foule">
+                <Foule noms={h.faces.map((f) => f.name)} n={h.count} gaulois={gaulois} echelle={2} />
               </span>
-              <span class={`jeu-btn ${h.mine ? "" : "jeu-btn-bleu"} jeu-n9 clan-creneau-heure`}>
-                <Px t={heureEcrite(h.at)} couleur={h.mine ? "encre" : "creme"} relief={h.mine ? "plat" : "cerne"} muet />
+              <span class={`${h.mine ? "jeu-btn jeu-n9" : "clan-case"} clan-creneau-heure`}>
+                <Px t={heureEcrite(h.at)} couleur={h.mine ? "encre" : "gris"} muet />
               </span>
               {h.current && <span class="clan-heure-en-cours" aria-hidden="true" />}
             </button>
@@ -288,8 +293,8 @@ function CeSoir({ clan }: { clan: LeClan }) {
   );
 }
 
-/** Le prochain événement, s'il y en a un : sa date, qui vient (en nombre et en têtes) et « Je viens ». */
-function Evenement({ clan }: { clan: LeClan }) {
+/** Le prochain événement, s'il y en a un : sa date, ceux qui viennent par leur Gaulois, et « Je viens ». */
+function Evenement({ clan, gaulois }: { clan: LeClan; gaulois: GauloisDuClan }) {
   const maintenant = Date.now();
   const prochain = clan.qg?.events.find((e) => Date.parse(e.starts_at) > maintenant - 3 * 3_600_000) ?? null;
   if (!prochain) return null;
@@ -304,9 +309,10 @@ function Evenement({ clan }: { clan: LeClan }) {
         <div class="clan-evenement-corps">
           <p class="clan-titre-texte">{prochain.title}</p>
           {prochain.description && <p class="clan-note">{prochain.description}</p>}
-          <p class="clan-phrase tnum clan-evenement-qui">
-            <Pile n={prochain.going} auPlus={8} />
-            <span>{prochain.going > 0 ? `${counted(prochain.going, "Gaulois vient", "Gaulois viennent")}.` : "Personne encore."}</span>
+          {prochain.going > 0 && <Foule noms={prochain.faces.map((f) => f.name)} n={prochain.going} gaulois={gaulois} auPlus={8} echelle={2} entier={false} />}
+          <p class="clan-phrase tnum">
+            {prochain.going > 0 ? `${nomsEnPhrase(prochain.faces.map((f) => f.name), prochain.going)} ${prochain.going > 1 ? "viennent" : "vient"}.` : "Personne encore."}
+            <span class="clan-note"> Ton Gaulois paraîtra parmi ceux qui viennent.</span>
           </p>
         </div>
         <div class="clan-outils">
@@ -317,14 +323,25 @@ function Evenement({ clan }: { clan: LeClan }) {
             pressed={prochain.mine}
             onClick={() =>
               void clan.agir(`evenement-${prochain.id}`, () => call("set_attendance", { p_event: prochain.id, p_going: !prochain.mine }), prochain.mine ? "Votre présence est retirée." : "Votre présence est notée.", "qg", {
-                qg: (q) => ({ ...q, events: q.events.map((e) => (e.id === prochain.id ? { ...e, mine: !e.mine, going: Math.max(0, e.going + (e.mine ? -1 : 1)) } : e)) }),
+                qg: (q) => {
+                  const pseudo = clan.outils?.me.pseudo ?? null;
+                  return {
+                    ...q,
+                    events: q.events.map((e) => {
+                      if (e.id !== prochain.id) return e;
+                      const sans = pseudo ? e.faces.filter((f) => f.name !== pseudo) : e.faces;
+                      const faces = !e.mine && pseudo ? [{ name: pseudo, role: "member" as const, avatar: null }, ...sans] : sans;
+                      return { ...e, mine: !e.mine, going: Math.max(0, e.going + (e.mine ? -1 : 1)), faces };
+                    }),
+                  };
+                },
               })
             }
             testid="clan-evenement-je-viens"
           />
           {prochain.url && (
-            <a class="jeu-btn jeu-btn-bleu jeu-n9 clan-btn" href={prochain.url} target="_blank" rel="noopener">
-              <Px t="Le lien" couleur="creme" relief="cerne" muet />
+            <a class="clan-case" href={prochain.url} target="_blank" rel="noopener">
+              <Px t="Le lien" couleur="gris" muet />
               <span class="sr-only">Le lien de l'événement (nouvel onglet)</span>
             </a>
           )}

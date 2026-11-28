@@ -127,13 +127,13 @@ a.clan-btn {
   width: 100%;
   resize: vertical;
 }
-.clan-case {
+.clan-coche {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   font-size: 0.9375rem;
 }
-.clan-case > input {
+.clan-coche > input {
   width: 1.25rem;
   height: 1.25rem;
 }
@@ -301,12 +301,6 @@ button.clan-option:focus-visible {
   font-weight: 700;
   color: var(--clan-or);
 }
-.clan-idee {
-  --src: var(--jeu-s-bulle);
-  display: grid;
-  gap: calc(2 * var(--jeu-p));
-  padding: calc(2 * var(--jeu-p)) calc(3 * var(--jeu-p)) calc(3 * var(--jeu-p));
-}
 .clan-idee-texte {
   margin: 0;
   font-size: 0.9375rem;
@@ -372,15 +366,23 @@ button.clan-option:focus-visible {
   font-weight: 700;
   overflow-wrap: anywhere;
 }
-.clan-pile {
+/* Une foule : les Gaulois côte à côte, chacun recouvrant à moitié celui d'après ; « +n » au bout. */
+.clan-foule {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-end;
 }
-.clan-pile > .clan-pile-tete + .clan-pile-tete {
-  margin-left: calc(-3px * var(--pe, 2));
+.clan-foule-un {
+  position: relative;
 }
-.clan-pile-plus {
-  margin-left: 4px;
+.clan-foule-un + .clan-foule-un {
+  margin-left: calc(-26px * var(--e, 1));
+}
+.clan-foule-bustes .clan-foule-un + .clan-foule-un {
+  margin-left: calc(-16px * var(--e, 1));
+}
+.clan-foule-plus {
+  align-self: center;
+  margin-left: 6px;
 }
 
 /* ---------- L'appel dans la barre du jeu, sur tous ses écrans ---------- */
@@ -545,13 +547,12 @@ button.clan-option:focus-visible {
 
 .clan-soiree {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(38 * var(--jeu-p)), 1fr));
-  gap: calc(8 * var(--jeu-p)) calc(3 * var(--jeu-p));
+  grid-template-columns: repeat(auto-fill, minmax(min(46%, 190px), 1fr));
+  align-items: end;
+  gap: calc(12 * var(--jeu-p)) calc(6 * var(--jeu-p));
   margin: 0;
-  padding: calc(12 * var(--jeu-p)) calc(4 * var(--jeu-p)) calc(5 * var(--jeu-p));
+  padding: calc(12 * var(--jeu-p)) 0 calc(3 * var(--jeu-p));
   list-style: none;
-  background: linear-gradient(90deg, #ffb46b 0%, #e07a7a 22%, #8a5ca8 45%, #3b3f8f 68%, #0d1a4a 100%);
-  box-shadow: inset 0 0 0 var(--jeu-p) #070b1f;
 }
 .clan-creneau {
   position: relative;
@@ -561,8 +562,6 @@ button.clan-option:focus-visible {
   justify-content: flex-end;
   gap: calc(3 * var(--jeu-p));
   width: 100%;
-  height: 100%;
-  min-height: calc(82 * var(--jeu-p));
   margin: 0;
   padding: 0;
   border: 0;
@@ -570,14 +569,10 @@ button.clan-option:focus-visible {
   font: inherit;
   cursor: pointer;
 }
-.clan-creneau-pile .clan-pile {
-  flex-direction: column-reverse;
-}
-.clan-creneau-pile .clan-pile > .clan-pile-tete + .clan-pile-tete {
-  margin: 0 0 calc(-4px * var(--pe, 2));
-}
-.clan-creneau-pile .clan-pile-plus {
-  margin: 0 0 2px;
+.clan-creneau-foule {
+  display: flex;
+  justify-content: center;
+  margin-bottom: calc(-3 * var(--jeu-p));
 }
 .clan-creneau-heure.jeu-btn {
   width: 100%;
@@ -601,7 +596,7 @@ button.clan-option:focus-visible {
   outline-offset: var(--jeu-p);
 }
 .clan-heure-en-cours {
-  background: #f6f1e3;
+  background: var(--ecriture);
 }
 
 /* ---------- Ensemble : le prochain événement ---------- */
@@ -623,11 +618,8 @@ button.clan-option:focus-visible {
   gap: calc(3 * var(--jeu-p));
   min-width: 0;
 }
-.clan-evenement-qui {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: calc(4 * var(--jeu-p));
+.clan-evenement-corps > .clan-foule {
+  justify-self: start;
 }
 @media (max-width: 47.99rem) {
   .clan-evenement {
@@ -733,23 +725,6 @@ button.clan-option:focus-visible {
   gap: calc(4 * var(--jeu-p));
 }
 
-/* ---------- Conseil : l'auteur d'une idée par son Gaulois ---------- */
-
-.clan-idee {
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: calc(4 * var(--jeu-p));
-}
-.clan-idee > :not(.clan-idee-auteur) {
-  grid-column: 2;
-}
-.clan-idee-auteur {
-  grid-row: 1 / span 4;
-  align-self: start;
-}
-.clan-idee-mienne {
-  filter: drop-shadow(var(--jeu-p) var(--jeu-p) 0 #d9a21b);
-}
-
 /* ---------- L'arrivée d'un écran : les panneaux montent l'un après l'autre, sans rien cacher longtemps ---------- */
 
 .clan-panneau {
@@ -780,4 +755,342 @@ button.clan-option:focus-visible {
     transition: none;
     translate: none;
   }
+}
+
+/* ---------- Les cases claires (28 novembre 2026) ----------
+   Plus de cases bleues dans les écrans du clan (demande du pilote : « écriture noir gris et fond blanc gris », comme le
+   panneau « Mes chiffres ») : une case blanc-gris, cernée de gris foncé, posée sur une ombre d'une case ; son mot en gris
+   presque noir. Elle reste claire dans les deux thèmes, comme les bulles. Choisie (`aria-pressed`) : l'or du kit. */
+.clan-case {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(3 * var(--jeu-p));
+  min-height: calc(18 * var(--jeu-p));
+  margin: 0 0 calc(2 * var(--jeu-p));
+  padding: 0 calc(5 * var(--jeu-p));
+  border: var(--jeu-p) solid #2b3140;
+  background: #eef1f6;
+  box-shadow: 0 calc(2 * var(--jeu-p)) 0 #9aa3b5;
+  color: #2b3140;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: translate 0.09s steps(2);
+}
+.clan-case > .jeu-px {
+  margin: 0;
+}
+@media (hover: hover) {
+  .clan-case:hover,
+  .clan-creneau:hover .clan-case {
+    background: #ffffff;
+    translate: 0 calc(-1 * var(--jeu-p));
+  }
+}
+.clan-case:active {
+  translate: 0 calc(2 * var(--jeu-p));
+  box-shadow: none;
+}
+.clan-case[aria-pressed="true"] {
+  border-color: #6b4a00;
+  background: #ffe27a;
+  box-shadow: 0 calc(2 * var(--jeu-p)) 0 #c08a10;
+}
+.clan-case:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.clan-case:focus-visible {
+  outline: var(--jeu-p) solid var(--jeu-or-focus);
+  outline-offset: var(--jeu-p);
+}
+.clan-creneau-heure.clan-case {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .clan-case {
+    transition: none;
+  }
+}
+
+/* ---------- Conseil, refait (28 novembre 2026) : l'en-tête, les votes en grandes cases, les idées en cartes ---------- */
+
+.clan-conseil-tete {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--jeu-p));
+  padding: calc(5 * var(--jeu-p)) calc(8 * var(--jeu-p));
+  border: var(--jeu-p) solid #2b3140;
+  background: #eef1f6;
+  box-shadow: 0 calc(2 * var(--jeu-p)) 0 #9aa3b5;
+  color: #2b3140;
+}
+.clan-conseil-ic.jeu-ic {
+  width: 72px;
+  height: 72px;
+}
+.clan-conseil-tete-mots {
+  display: grid;
+  gap: calc(2 * var(--jeu-p));
+  min-width: 0;
+}
+.clan-conseil-tete-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #5a6275;
+}
+.clan-moyen {
+  --jeu-p: 3px;
+}
+.clan-vote-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--jeu-p));
+  margin: 0;
+}
+.clan-question {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.clan-choix {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: calc(8 * var(--jeu-p)) calc(6 * var(--jeu-p));
+  margin: calc(4 * var(--jeu-p)) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.clan-choix-case {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: calc(3 * var(--jeu-p));
+  width: 100%;
+  min-height: calc(34 * var(--jeu-p));
+  margin: 0;
+  padding: calc(6 * var(--jeu-p)) calc(5 * var(--jeu-p));
+  border: var(--jeu-p) solid #2b3140;
+  background: #eef1f6;
+  box-shadow: 0 calc(2 * var(--jeu-p)) 0 #9aa3b5;
+  color: #2b3140;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: translate 0.09s steps(2);
+}
+@media (hover: hover) {
+  .clan-choix-case:hover {
+    background: #ffffff;
+    translate: 0 calc(-1 * var(--jeu-p));
+  }
+}
+.clan-choix-case:active {
+  translate: 0 calc(2 * var(--jeu-p));
+  box-shadow: none;
+}
+.clan-choix-case:focus-visible {
+  outline: var(--jeu-p) solid var(--jeu-or-focus);
+  outline-offset: var(--jeu-p);
+}
+.clan-choix-mien {
+  border-color: #6b4a00;
+  background: #fff3c4;
+  box-shadow: 0 calc(2 * var(--jeu-p)) 0 #c08a10;
+}
+.clan-choix-nom {
+  --jeu-p: 3px;
+  font-size: 1.125rem;
+}
+.clan-choix-part {
+  --jeu-p: 3px;
+}
+.clan-choix-case > .clan-barre {
+  width: 100%;
+}
+.clan-choix-etiquette {
+  position: absolute;
+  z-index: 2;
+  top: calc(-8 * var(--jeu-p));
+  right: calc(-4 * var(--jeu-p));
+}
+.clan-idees {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: calc(8 * var(--jeu-p)) calc(6 * var(--jeu-p));
+}
+.clan-idee-carte {
+  display: grid;
+  grid-template-rows: auto auto auto 1fr;
+  gap: calc(4 * var(--jeu-p));
+  padding: calc(5 * var(--jeu-p));
+  border: var(--jeu-p) solid #2b3140;
+  background: #eef1f6;
+  box-shadow: 0 calc(2 * var(--jeu-p)) 0 #9aa3b5;
+  color: #2b3140;
+  --color-muted: #5a6275;
+}
+.clan-idee-en-tete {
+  border-color: #6b4a00;
+  background: #fff8dc;
+  box-shadow: 0 calc(2 * var(--jeu-p)) 0 #c08a10;
+}
+.clan-idee-auteur {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--jeu-p));
+}
+.clan-idee-auteur > .jeu-etq {
+  margin-left: auto;
+}
+.clan-idee-qui {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.clan-idee-reponse {
+  margin: 0;
+  padding: calc(3 * var(--jeu-p)) calc(4 * var(--jeu-p));
+  border-left: calc(2 * var(--jeu-p)) solid #d9a21b;
+  background: #fff3c4;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.clan-idee-pied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(4 * var(--jeu-p));
+}
+.clan-soutiens {
+  display: flex;
+  align-items: baseline;
+  gap: calc(2 * var(--jeu-p));
+}
+.clan-soutiens-n {
+  --jeu-p: 3px;
+}
+.clan-idee-equipe {
+  padding-top: calc(3 * var(--jeu-p));
+  border-top: 1px dashed #9aa3b5;
+}
+.clan-passes {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clan-passe {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: calc(6 * var(--jeu-p));
+  padding: calc(3 * var(--jeu-p)) 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--ecriture) 25%, transparent);
+}
+.clan-passe-question {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.clan-passe-gagnant {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--jeu-p));
+}
+@media (max-width: 47.99rem) {
+  .clan-passe {
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(2 * var(--jeu-p));
+  }
+  .clan-question {
+    font-size: 1.25rem;
+  }
+  .clan-conseil-ic.jeu-ic {
+    width: 48px;
+    height: 48px;
+  }
+  .clan-moyen {
+    --jeu-p: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clan-choix-case {
+    transition: none;
+  }
+}
+
+/* ---------- Pari : la semaine passée, la carte du plus près mise en valeur ---------- */
+
+.clan-passee-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(4 * var(--jeu-p));
+}
+.clan-passee-chiffre {
+  display: flex;
+  align-items: baseline;
+  gap: calc(3 * var(--jeu-p));
+}
+.clan-podium {
+  display: grid;
+  justify-items: center;
+  gap: calc(4 * var(--jeu-p));
+}
+.clan-podium-cartes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(8 * var(--jeu-p));
+}
+.clan-podium-un {
+  display: grid;
+  justify-items: center;
+  gap: calc(3 * var(--jeu-p));
+  margin: 0;
+}
+.clan-carte-membre {
+  --px: 3.5px;
+  display: flex;
+  justify-content: center;
+}
+.clan-carte-membre .podium-carte-case {
+  margin: 0;
+}
+.clan-podium-legende {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--jeu-p));
+  font-weight: 600;
+}
+.clan-gain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  --jeu-p: 3px;
+}
+@media (max-width: 47.99rem) {
+  .clan-carte-membre {
+    --px: 2.5px;
+  }
+}
+.clan-toi {
+  margin: 0;
+  padding-top: calc(3 * var(--jeu-p));
+  border-top: 1px dashed color-mix(in srgb, var(--ecriture) 25%, transparent);
+  font-size: 0.9375rem;
+  text-align: center;
 }

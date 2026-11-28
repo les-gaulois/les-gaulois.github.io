@@ -2,13 +2,13 @@ import { useState } from "preact/hooks";
 import { clan as leClan } from "../../../../config/clan";
 import { call } from "../../../lib/compte/api";
 import { PREDICTION_MAX, clanGap, clanGoalSentence, clanWeekOf, closesLabel, isOfficialClan, predictionProblem, stakeProblem, stakeValue, weekSpan, type Predictions, type WeeklyGoal } from "../../../lib/compte/outils";
-import { PREDICTION_CLOSED, closedSummary, closestWords, mineWords, moneyWords, potWords, predictionClosed, winsGoalState } from "../../../lib/compte/qg-semaine";
+import { PREDICTION_CLOSED, closedSummary, moneyWords, predictionClosed, winsGoalState } from "../../../lib/compte/qg-semaine";
 import { fmtCount, fmtDayAndTime, fmtInt } from "../../../lib/format";
 import type { ClanWeekFile } from "../../../lib/semaine-du-clan";
-import { Etiquette, Icone, Px } from "../../jeu/Pixels";
+import { Icone, Px } from "../../jeu/Pixels";
 import { Piece } from "../BoutiquePixels";
 import type { LeClan } from "./donnees";
-import { Buste, tenueDe, type GauloisDuClan } from "./gaulois";
+import { Buste, CarteDuMembre, ficheDe, tenueDe, type GauloisDuClan } from "./gaulois";
 import { Barre, Bouton, Panneau, Retour, SansDonnees } from "./kit";
 
 /** Les jetons de mise proposés d'un clic, bornés par la mise la plus haute du serveur et la bourse du membre. */
@@ -216,50 +216,49 @@ function Cagnotte({ p, gaulois }: { p: Predictions; gaulois: GauloisDuClan }) {
   );
 }
 
-/** La dernière semaine close : le résultat relevé, les plus près, la cagnotte et ce qu'a fait le pronostic du membre. */
+/**
+ * La dernière semaine close, d'un coup d'œil : les victoires du clan, puis le plus près du résultat mis en valeur par sa
+ * carte (tous, à égalité), avec ce qu'il a gagné ; enfin, en une ligne, ce qu'a fait le pronostic du membre.
+ */
 function SemainePassee({ p, semaine, gaulois }: { p: Predictions; semaine: ClanWeekFile | null | undefined; gaulois: GauloisDuClan }) {
   const semaineClose = p.closed[0]!;
   const bilan = closedSummary(semaineClose, semaine ? clanWeekOf(semaine.weeks, semaineClose.week) : null);
-  const plusPres = closestWords(bilan.closest);
-  const cagnotte = potWords(bilan);
+  const plusPres = bilan.closest.slice(0, 3);
   return (
     <Panneau id="clan-passee" titre="Semaine passée" bleu testid="clan-passee">
-      <p class="clan-titre-texte">
-        {weekSpan(semaineClose.week)} <Etiquette t={bilan.etat.mot} ton={bilan.etat.ton === "ok" ? "or" : "bleu"} />
-      </p>
-      <div class="clan-pose">
-        <Px t={bilan.wins === null ? "?" : fmtInt(bilan.wins)} classe="clan-grand" dit={bilan.wins === null ? "Pas de données" : fmtCount(bilan.wins, "victoire")} />
-        <p class="clan-note">{bilan.wins === null ? "Pas de données" : "victoires relevées"}</p>
+      <div class="clan-passee-tete">
+        <span class="clan-passee-chiffre">
+          <Px t={bilan.wins === null ? "?" : fmtInt(bilan.wins)} classe="clan-grand" dit={bilan.wins === null ? "Pas de données" : fmtCount(bilan.wins, "victoire")} />
+          <span class="clan-note">{bilan.wins === null ? "pas de données" : "victoires du clan"}</span>
+        </span>
+        <span class="clan-note tnum">{weekSpan(semaineClose.week)}</span>
       </div>
-      {bilan.closest.length > 0 && (
-        <div class="clan-gagnants" aria-hidden="true">
-          {bilan.closest.slice(0, 3).map((g) => (
-            <Buste key={g.name} tenue={tenueDe(gaulois, g.name)} echelle={2} />
-          ))}
+      {plusPres.length > 0 && (
+        <div class="clan-podium" data-testid="clan-passee-gagnants">
+          <Px t={plusPres.length > 1 ? "Les plus près" : "Le plus près"} couleur="or" classe="clan-podium-titre" />
+          <div class="clan-podium-cartes">
+            {plusPres.map((g) => (
+              <figure key={g.name} class="clan-podium-un">
+                <CarteDuMembre fiche={ficheDe(gaulois, g.name)} nom={g.name} />
+                <figcaption class="clan-podium-legende tnum">
+                  <span>a dit {fmtInt(g.wins)}</span>
+                  {(g.gain ?? 0) > 0 && (
+                    <span class="clan-gain">
+                      <Piece taille={16} echelle={1} />
+                      <Px t={`+${fmtInt(g.gain ?? 0)}`} couleur="or" dit={`${fmtCount(g.gain ?? 0, "statère")} gagnés`} />
+                    </span>
+                  )}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
         </div>
       )}
-      <dl class="clan-bilan tnum">
-        {plusPres && (
-          <>
-            <dt>{plusPres.label}</dt>
-            <dd>{plusPres.text}</dd>
-          </>
-        )}
-        {cagnotte && (
-          <>
-            <dt>Cagnotte</dt>
-            <dd>{cagnotte}</dd>
-          </>
-        )}
-        {bilan.mine && (
-          <>
-            <dt>Vous</dt>
-            <dd>
-              {mineWords(bilan.mine)} · {moneyWords(bilan.mine, bilan.settled)}
-            </dd>
-          </>
-        )}
-      </dl>
+      {bilan.mine && (
+        <p class="clan-toi tnum">
+          <strong>Toi :</strong> {fmtInt(bilan.mine.wins)} · {moneyWords(bilan.mine, bilan.settled)}
+        </p>
+      )}
     </Panneau>
   );
 }

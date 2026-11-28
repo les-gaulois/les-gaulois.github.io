@@ -1,34 +1,36 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { call } from "../../../lib/compte/api";
+import { basePath, call } from "../../../lib/compte/api";
 import { casesDuGaulois, GAULOIS_HAUTEUR, GAULOIS_LARGEUR, TENUE_DE_DEPART, type Tenue } from "../../../lib/gaulois";
-import { petitGaulois } from "../../../lib/jeu/clan-dessins";
 import type { CouleurDEcriture } from "../../../lib/jeu/dans-la-page";
 import { enCapitales, largeurDuTexte, signesInconnus } from "../../../lib/jeu/ecriture";
-import { lireVitrine } from "../../../lib/village/vitrine";
+import { finitionParId } from "../../../lib/village/cartes";
+import { familierDe } from "../../../lib/village/familiers";
+import { lireVitrine, type GauloisVitrine } from "../../../lib/village/vitrine";
 import { Px } from "../../jeu/Pixels";
 import { peindre } from "../BoutiquePixels";
-import { ImageEnCases } from "../ImageEnCases";
+import { CarteAnimee } from "../CarteAnimee";
 
 /**
  * Les Gaulois des membres, pour les parties du clan (28 novembre 2026) : celui qui appelle, ceux qui ont misé, l'auteur
  * d'une idée paraissent par leur Gaulois en pixels, retrouvé dans la vitrine (`get_village`, lue une seule fois par page)
  * par leur nom. Un nom qu'elle ne connaît pas montre une silhouette, jamais le Gaulois d'un autre.
  */
-let lecture: Promise<ReadonlyMap<string, Tenue>> | null = null;
+let lecture: Promise<ReadonlyMap<string, GauloisVitrine>> | null = null;
 const cle = (nom: string): string => nom.trim().toLocaleLowerCase("fr");
 
-function lireLesGaulois(): Promise<ReadonlyMap<string, Tenue>> {
+function lireLesGaulois(): Promise<ReadonlyMap<string, GauloisVitrine>> {
   lecture ??= call<unknown>("get_village").then(
-    (reponse) => new Map((lireVitrine(reponse) ?? []).map((g) => [cle(g.nom), g.tenue] as const)),
+    (reponse) => new Map((lireVitrine(reponse) ?? []).map((g) => [cle(g.nom), g] as const)),
     () => {
       lecture = null;
-      return new Map<string, Tenue>();
+      return new Map<string, GauloisVitrine>();
     },
   );
   return lecture;
 }
 
-export type GauloisDuClan = ReadonlyMap<string, Tenue> | null;
+/** Les Gaulois de la vitrine, par nom : tenue, bannière, finition de carte, familier. */
+export type GauloisDuClan = ReadonlyMap<string, GauloisVitrine> | null;
 
 /** La tenue de chaque Gaulois du clan, par nom ; `null` tant que la vitrine n'est pas lue. */
 export function useGauloisDuClan(actif = true): GauloisDuClan {
@@ -39,7 +41,19 @@ export function useGauloisDuClan(actif = true): GauloisDuClan {
   return gaulois;
 }
 
-export const tenueDe = (gaulois: GauloisDuClan, nom: string): Tenue | null => gaulois?.get(cle(nom)) ?? null;
+export const ficheDe = (gaulois: GauloisDuClan, nom: string): GauloisVitrine | null => gaulois?.get(cle(nom)) ?? null;
+export const tenueDe = (gaulois: GauloisDuClan, nom: string): Tenue | null => ficheDe(gaulois, nom)?.tenue ?? null;
+
+/**
+ * La carte d'un membre, la même que « Ma carte » : son Gaulois devant sa bannière, sa finition, son familier, son nom sur
+ * la plaque. Pour mettre un membre en valeur (le plus près du pronostic). Sans fiche dans la vitrine : son buste en
+ * silhouette, jamais la carte d'un autre.
+ */
+export function CarteDuMembre({ fiche, nom, classe = "clan-carte-membre" }: { fiche: GauloisVitrine | null; nom: string; classe?: string }) {
+  if (!fiche) return <Buste tenue={null} echelle={3} />;
+  const fond = fiche.banniere ? `--banniere:url("${basePath()}/bannieres/${fiche.banniere}.png")` : undefined;
+  return <CarteAnimee tenue={fiche.tenue} fond={fond} finition={finitionParId(fiche.carte ?? null)} familier={familierDe(fiche.familier)} classe={classe} nom={nom} />;
+}
 
 /**
  * Le buste d'un Gaulois (le haut de son dessin, coupé sous les épaules), agrandi d'un nombre entier, sans lissage.
@@ -63,16 +77,32 @@ export function Nom({ nom, couleur = "texte", auPlus = 110, classe = "" }: { nom
   return <span class={`clan-nom-texte ${classe}`}>{nom}</span>;
 }
 
-/** Une pile de petites têtes : autant que de Gaulois annoncés, cinq au plus, puis « +n ». Décorative : le nombre est dit. */
-export function Pile({ n, auPlus = 5, echelle = 2 }: { n: number; auPlus?: number; echelle?: number }) {
+/**
+ * Ceux qui viennent, par leur vrai Gaulois, côte à côte, le premier devant ; au-delà de `auPlus`, « +n ». Ceux que le
+ * serveur compte sans les nommer ne sont que dans « +n » : jamais un Gaulois de remplacement. Décorative : les noms et
+ * le nombre sont dits à côté.
+ */
+export function Foule({ noms, n, gaulois, auPlus = 3, echelle = 1, entier = true }: { noms: readonly string[]; n: number; gaulois: GauloisDuClan; auPlus?: number; echelle?: number; entier?: boolean }) {
   if (n < 1) return null;
-  const montrees = Math.min(n, auPlus);
+  const montres = noms.slice(0, auPlus);
+  const reste = n - montres.length;
   return (
-    <span class="clan-pile" style={`--pe:${echelle}`} aria-hidden="true">
-      {Array.from({ length: montrees }, (_, i) => (
-        <ImageEnCases key={i} cle={`clan-tete-${i}`} dessin={() => petitGaulois(i)} echelle={echelle} classe="clan-pile-tete" />
+    <span class={`clan-foule ${entier ? "" : "clan-foule-bustes"}`} style={`--e:${echelle}`} aria-hidden="true">
+      {montres.map((nom, i) => (
+        <span key={nom} class="clan-foule-un" style={`z-index:${auPlus - i}`} title={nom}>
+          <Buste tenue={tenueDe(gaulois, nom)} echelle={echelle} entier={entier} />
+        </span>
       ))}
-      {n > montrees && <Px t={`+${n - montrees}`} couleur="creme" relief="cerne" muet classe="clan-pile-plus" />}
+      {reste > 0 && <Px t={`+${reste}`} couleur="texte" muet classe="clan-foule-plus" />}
     </span>
   );
+}
+
+/** Des noms en une phrase : « Tarvos, Belen et Ogmios », « Tarvos, Belen, Ogmios et 3 autres ». */
+export function nomsEnPhrase(noms: readonly string[], n: number, auPlus = 3): string {
+  const montres = noms.slice(0, auPlus);
+  const autres = n - montres.length;
+  if (montres.length === 0) return `${n} Gaulois`;
+  if (autres > 0) return `${montres.join(", ")} et ${autres} ${autres > 1 ? "autres" : "autre"}`;
+  return montres.length === 1 ? montres[0]! : `${montres.slice(0, -1).join(", ")} et ${montres.at(-1)}`;
 }
