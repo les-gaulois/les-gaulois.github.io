@@ -1533,6 +1533,7 @@ begin
   if internal.limit_exceeded() then return internal.error_json('rate_limited', ''); end if;
   begin
     v_uid := internal.main_joueur();
+    perform internal.village_verrou(v_uid);
     perform internal.main_abandonner_les_vieilles(v_uid);
     return jsonb_build_object(
       'ok', true,
@@ -1621,6 +1622,10 @@ end $$;
 -- Commence une partie contre la machine `p_niveau` ('hasard', 'glouton' ou 'econome'), avec le paquet `p_numero` (0 : le
 -- paquet de départ ; 1 à 3 : un paquet enregistré). Le serveur tire la graine au hasard, puis, de cette graine, le paquet
 -- modeste de la machine et son familier, distribue, et ouvre la première manche : la machine jette, puis pose face cachée.
+-- LIMITE CONNUE, à lever par une migration suivante AVANT d'ouvrir le jeu ou d'y attacher un gain : tout le hasard d'une
+-- partie sort de cette seule graine de 31 bits, que la première main (8 cartes dans l'ordre de la pioche) suffit à retrouver
+-- en les essayant toutes ; on connaîtrait alors la main et la pose cachée de la machine. Il faudra mélanger les pioches
+-- (au début et à chaque défausse remélangée) avec internal.village_hasard(), hors de la graine.
 create or replace function public.commencer_main_gaulois(p_niveau text, p_numero integer) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
