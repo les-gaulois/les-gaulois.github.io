@@ -205,7 +205,7 @@ export default function DirectionPolls({ form, setForm }: { form: PollDraft; set
     setWhere("form");
     const ok = await run(
       () => call("save_poll", { p_question: form.question.trim(), p_options: cleanOptions(form.options), p_closes_at: form.closes ? new Date(form.closes).toISOString() : null }),
-      "Sondage lancé : il est au QG, et les membres validés peuvent voter.",
+      "Sondage lancé : il est au Conseil de Mon Gaulois, et les membres validés peuvent voter.",
     );
     if (ok) setForm(EMPTY_POLL);
   };
@@ -351,14 +351,14 @@ export default function DirectionPolls({ form, setForm }: { form: PollDraft; set
       <details class="fold dir-sondages-aide">
         <summary class="font-semibold">Comment lire ces sondages</summary>
         <div class="grid gap-3 pb-1 text-muted">
-          <p>Vert : ouvert, les membres validés votent au QG. Gris : fermé. Jaune : à regarder.</p>
+          <p>Vert : ouvert, les membres validés votent au Conseil de Mon Gaulois. Gris : fermé. Jaune : à regarder.</p>
           <p>Le vote est secret : le site ne donne qu'un total par choix, jamais qui a voté quoi.</p>
           <p>
             Les parts sont arrondies au pour cent, chacune au plus près : leur somme peut s'écarter un peu de 100. Un choix qui a des voix montre « moins de 1 % » plutôt que 0 %, et « plus de 99 % » plutôt que 100 % s'il ne les a pas toutes.
           </p>
           <p>« En tête » : le choix qui a le plus de voix. « Égalité » : plusieurs choix ont le plus de voix, aucun n'est en tête.</p>
           <p>
-            {POLLS_OPEN_MAX} sondages ouverts au plus. Fermer garde les votes et le résultat, au QG ; supprimer les efface. Un officier ne touche qu'à ses sondages, un admin à tous. La liste montre les {POLLS_LIMIT} derniers.
+            {POLLS_OPEN_MAX} sondages ouverts au plus. Fermer garde les votes et le résultat, au Conseil ; supprimer les efface. Un officier ne touche qu'à ses sondages, un admin à tous. La liste montre les {POLLS_LIMIT} derniers.
           </p>
         </div>
       </details>

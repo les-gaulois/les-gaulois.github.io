@@ -23,7 +23,6 @@ import DirectionJournal from "./DirectionJournal";
 import DirectionObjectif from "./DirectionObjectif";
 import DirectionPolls, { EMPTY_POLL, type PollDraft } from "./DirectionPolls";
 import DirectionVillage from "./DirectionVillage";
-import DirectionWelcome from "./DirectionWelcome";
 import DirectionWeeklyPick, { EMPTY_WEEKLY_PICK, type WeeklyPickDraft } from "./DirectionWeeklyPick";
 import { Onglets, Partie, reducedMotion, useTabs, type TabItem } from "./Onglets";
 import type { Overview } from "./direction-overview";
@@ -47,7 +46,6 @@ const DIRECTION_TABS = [
   { id: "annonces", label: "Annonces", icon: "cor" },
   { id: "evenements", label: "Événements", icon: "banniere" },
   { id: "sondages", label: "Sondages", icon: "balance" },
-  { id: "accueil", label: "Mot d'accueil", icon: "hutte" },
   { id: "semaine", label: "Gaulois de la semaine", icon: "coq" },
   { id: "objectif", label: "Objectif", icon: "cible" },
   // Le village des Gaulois : son économie en totaux, et les prix et les chances, réglés par les admins et le fondateur.
@@ -69,7 +67,6 @@ export default function DirectionApp({ health, logo }: { health: Omit<SiteHealth
   const [announcementDraft, setAnnouncementDraft] = useState(EMPTY_ANNOUNCEMENT);
   const [eventDraft, setEventDraft] = useState(EMPTY_EVENT);
   const [pollDraft, setPollDraft] = useState<PollDraft>(EMPTY_POLL);
-  const [welcomeDraft, setWelcomeDraft] = useState<string | null>(null);
   const [pickDraft, setPickDraft] = useState<WeeklyPickDraft>(EMPTY_WEEKLY_PICK);
   // Qui vient, événement par événement : `undefined` tant que ce n'est pas lu, `null` si le serveur ne l'a pas donné.
   // Dans ce dernier cas, la liste des événements le dit, et reste lisible.
@@ -153,7 +150,7 @@ export default function DirectionApp({ health, logo }: { health: Omit<SiteHealth
     );
   }
 
-  const qg = `${base}/qg`;
+  const conseil = `${base}/village#conseil`;
   const items: TabItem[] = tabs.map((tab) => ({
     id: tab.id,
     label: tab.label,
@@ -185,9 +182,9 @@ export default function DirectionApp({ health, logo }: { health: Omit<SiteHealth
           <Telemetrie role={ROLE_LABELS[me.role as Role]} lastRunAt={health.meta.lastRunAt} testId="direction" />
         </div>
         <div class="flex flex-wrap gap-2">
-          {/* Les idées des membres se tranchent au QG, là où les membres les proposent. */}
-          <a class="btn btn-ghost" href={qg} data-testid="direction-qg">
-            Le QG
+          {/* Les idées des membres se tranchent au Conseil de « Mon Gaulois », là où les membres les proposent. */}
+          <a class="btn btn-ghost" href={conseil} data-testid="direction-conseil">
+            Le conseil
           </a>
           <a class="btn btn-ghost" href={`${base}/compte`}>
             Mon compte
@@ -252,15 +249,12 @@ export default function DirectionApp({ health, logo }: { health: Omit<SiteHealth
           {shown.has("sondages") && <DirectionPolls form={pollDraft} setForm={setPollDraft} />}
         </Partie>
 
-        <Partie {...part} id="accueil">
-          {shown.has("accueil") && <DirectionWelcome draft={welcomeDraft} setDraft={setWelcomeDraft} />}
-        </Partie>
 
         <Partie {...part} id="semaine">
           {shown.has("semaine") && <DirectionWeeklyPick draft={pickDraft} setDraft={setPickDraft} />}
         </Partie>
 
-        {/* L'objectif de la semaine, que les membres voient au QG (outils du QG, 11 novembre 2026). */}
+        {/* L'objectif de la semaine, que les membres voient au Pari de « Mon Gaulois » (outils du QG, 11 novembre 2026). */}
         <Partie {...part} id="objectif">
           {shown.has("objectif") && <DirectionObjectif />}
         </Partie>

@@ -68,7 +68,7 @@ export default function DirectionVocal({ bare = false, onRead }: { bare?: boolea
   };
 
   const { armed, bouton: retirer } = useSecondClic(() => {
-    void act(() => call("clear_voice_channel"), "Lien retiré : le QG n'affiche plus le bouton.");
+    void act(() => call("clear_voice_channel"), "Lien retiré : Mon Gaulois n'affiche plus le bouton.");
   });
 
   const etat = current === undefined ? null : etatDuVocal(current);

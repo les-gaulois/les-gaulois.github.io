@@ -35,7 +35,8 @@ test("sans serveur configuré, la connexion n'apparaît pas et le site reste sta
 });
 
 // L'administration est dans la Direction depuis le 12 novembre 2026 (au QG du 10 au 12) : ses anciennes adresses y mènent,
-// avec la suite de l'adresse (le code d'un retour de Discord, un onglet). Les autres onglets du QG restent au QG.
+// avec la suite de l'adresse (le code d'un retour de Discord, un onglet). Le QG est entré dans « Mon Gaulois » le 28 novembre
+// 2026 : ses autres onglets mènent à leur partie du jeu, l'appel, le pari ou le conseil ; le reste, au hall.
 test("les anciennes adresses de l'administration mènent à la Direction", async ({ page }) => {
   const atDirection = (search: string, hash: string) => (url: URL) => /^\/direction\/?$/.test(url.pathname) && url.search === search && url.hash === hash;
   await page.goto("/admin");
@@ -47,21 +48,23 @@ test("les anciennes adresses de l'administration mènent à la Direction", async
     await page.goto(`/qg?code=essai${hash}`);
     await page.waitForURL(atDirection("?code=essai", hash));
   }
-  await page.goto("/qg#salons");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Le QG");
-  expect(new URL(page.url()).hash).toBe("#salons");
-  // Page déjà ouverte, seule l'ancre change : le navigateur ne recharge pas la page, le renvoi a lieu quand même.
-  await page.goto("/qg#comptes");
-  await page.waitForURL(atDirection("", "#comptes"));
+  for (const [ancre, partie] of [
+    ["#salons", "#ensemble"],
+    ["#ce-soir", "#ensemble"],
+    ["#evenements", "#ensemble"],
+    ["#semaine", "#pari"],
+    ["#decisions", "#conseil"],
+    ["#idees", "#conseil"],
+    ["", ""],
+  ] as const) {
+    await page.goto(`/qg${ancre}`);
+    await page.waitForURL((url) => /^\/village\/?$/.test(url.pathname) && url.hash === partie);
+  }
 });
 
-// Les faces privées : les pages publiées ne contiennent que la porte. Leur contenu vient du serveur, pour un membre validé
-// au QG, pour l'encadrement à la Direction, qui a aussi l'administration.
-test("le QG et la Direction ne sont pas indexés, et leur page ne contient rien de privé", async ({ page }) => {
-  await page.goto("/qg");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Le QG");
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
-  for (const id of ["qg", "qg-salons", "qg-decisions", "qg-ideas", "qg-wall", "qg-events"]) await expect(page.getByTestId(id)).toHaveCount(0);
+// Les faces privées : les pages publiées ne contiennent que la porte. Leur contenu vient du serveur, pour l'encadrement à la
+// Direction, qui a aussi l'administration (et, depuis le 28 novembre 2026, pour un membre validé dans « Mon Gaulois »).
+test("la Direction n'est pas indexée, et sa page ne contient rien de privé", async ({ page }) => {
   await page.goto("/direction");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Direction");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
@@ -97,22 +100,14 @@ test("seules les pages de l'encadrement passent au rouge", async ({ page }, test
   expect(red.style).toBe("terminal");
   expect(red.background).not.toBe(blue.background);
   expect(red.background).toBe(rgbOf(red.bar));
-  // Le QG prend la même console depuis le 12 novembre 2026, sans le rouge : le Terminal bleu des membres.
-  const qg = await look("/qg");
-  expect(qg.theme).toBeNull();
-  expect(qg.ambiance).toBe("console");
-  expect(qg.style).toBe("terminal");
-  expect(qg.background).not.toBe(blue.background);
-  expect(qg.background).not.toBe(red.background);
-  expect(qg.background).toBe(rgbOf(qg.bar));
   // Le guide du clan est une console depuis le 12 novembre 2026 (« comme la Carte »), sans le rouge de l'encadrement. Depuis
   // le 13 novembre, son fond est celui du site, et non plus celui du Terminal (« garder la même DA […] sur TOUT le
   // site ») : blanc depuis le thème clair du 14 novembre, et la barre du navigateur le reprend.
-  expect(await look("/debuter")).toEqual({ ...qg, background: blue.background, bar: blue.bar });
+  expect(await look("/debuter")).toEqual({ theme: null, ambiance: "console", style: "terminal", background: blue.background, bar: blue.bar });
   // La page Carte n'est plus une console depuis le 13 novembre 2026 au soir (« j'aime pas trop le design hacker sur la
   // carte ») : ni ambiance ni style Terminal, le bleu des autres pages (« mieux fondre avec les codes couleur »).
   expect(await look("/carte")).toEqual(blue);
-  for (const path of [...PAGES.filter((path) => path !== "/qg" && path !== "/carte" && path !== "/debuter"), "/compte", "/confidentialite"]) {
+  for (const path of [...PAGES.filter((path) => path !== "/carte" && path !== "/debuter"), "/compte", "/confidentialite"]) {
     expect(await look(path), path).toEqual(blue);
   }
 });
@@ -147,10 +142,7 @@ test("au QG et à la Direction, aucun texte ni chiffre n'est vert", async ({ pag
       return lu;
     });
   };
-  for (const [nom, path] of [
-    ["QG", "/qg"],
-    ["Direction", "/direction"],
-  ] as const) {
+  for (const [nom, path] of [["Direction", "/direction"]] as const) {
     const lu = await couleurs(path);
     // Une vraie couleur, et pas celle du texte de la page : sans quoi le contrôle ne prouverait rien.
     expect(lu.vert, nom).toBeTruthy();
@@ -210,14 +202,10 @@ test("l'invite et la console sont décoratives, et la pause arrête leurs animat
   await page.goto("/classement");
   expect(await reading()).toEqual({ light: "none", prompt: "none", cursor: "none" });
   await page.evaluate(() => localStorage.removeItem("gal-fx"));
-  await page.goto("/qg");
+  await page.goto("/direction");
   await page.waitForLoadState("networkidle");
   // La console a sa propre invite : celle du site ne s'y ajoute pas.
   await expect(page.locator(".invite")).toHaveCount(0);
-  await expect(page.locator(".console-invite")).toHaveAttribute("aria-hidden", "true");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Le QG");
-  await page.goto("/direction");
-  await page.waitForLoadState("networkidle");
   await expect(page.locator(".console-invite")).toHaveAttribute("aria-hidden", "true");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Direction");
   const moving = () =>
@@ -270,7 +258,7 @@ test("l'onciale de cases écrit les titres des pages ouvertes à tous, pas ceux 
   await page.waitForLoadState("networkidle");
   expect(await page.evaluate(() => getComputedStyle(document.querySelector("main h3")!).fontFamily)).toMatch(/^"GAL Onciale",/);
   polices.length = 0;
-  for (const path of ["/qg", "/direction"]) {
+  for (const path of ["/direction"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     await expect(page.locator("html"), path).not.toHaveAttribute("data-lettres", /.*/);
@@ -367,7 +355,7 @@ test("les titres ont de vraies minuscules et une lettrine, sauf en console, au Q
   expect(largeurs.capitales).toBeCloseTo(largeurTexte("CLASSEMENT"), 2);
   expect(largeurs.minuscules).toBeLessThan(largeurs.capitales);
   // Le guide du clan, le QG et la Direction : des capitales, pas de lettrine.
-  for (const path of ["/debuter", "/qg", "/direction"]) {
+  for (const path of ["/debuter", "/direction"]) {
     await ouvrir(path);
     const enConsole = await titre("main h1");
     expect(enConsole, path).toMatchObject({ casse: "uppercase", rouge: false });
@@ -418,7 +406,7 @@ test("d'un onglet à l'autre d'une rubrique, les onglets, la ligne tricolore et 
   for (const width of [360, 390, 768, 1280, 1440, 1920, 2560]) {
     await page.setViewportSize({ width, height: 900 });
     const rubriques: [string, ...string[]][] = [
-      ["/membres", "/liste", "/qg"],
+      ["/membres", "/liste"],
       ["/activite", "/debuter"],
     ];
     for (const [repere, ...autres] of rubriques) {
@@ -433,11 +421,6 @@ test("d'un onglet à l'autre d'une rubrique, les onglets, la ligne tricolore et 
         expect(ici.filet, ou).toBeCloseTo(attendu.onglet!, 0);
         expect(ici.titre, ou).toBeCloseTo(attendu.onglet!, 0);
         expect(ici.deborde, ou).toBeLessThanOrEqual(0);
-        if (path === "/qg") {
-          // La porte et les écrans du QG : toute la largeur du contenu, comme Membres et La liste.
-          expect(ici.tete?.gauche, ou).toBeCloseTo(attendu.onglet!, 0);
-          expect(ici.tete?.largeur, ou).toBeCloseTo(ici.contenu!, 0);
-        }
       }
     }
     // La Direction n'a pas d'onglets de rubrique : elle prend tout l'écran, avec les marges du site (16 px sur téléphone,
@@ -447,11 +430,9 @@ test("d'un onglet à l'autre d'une rubrique, les onglets, la ligne tricolore et 
     const ou = `/direction à ${width} px`;
     expect(direction.titre, ou).toBeCloseTo(marge, 0);
     expect(direction.contenu, ou).toBeCloseTo(direction.fenetre - 2 * marge, 0);
-    // Sur grand écran, le guerrier se place à droite du titre et s'arrête au bord droit du contenu, comme au QG.
+    // Sur grand écran, le guerrier se place à droite du titre et s'arrête au bord droit du contenu.
     if (width >= 1024) {
       expect(direction.logo, ou).toBeCloseTo(direction.fenetre - marge, 0);
-      const qg = await bords("/qg");
-      expect(qg.logo, `/qg à ${width} px`).toBeCloseTo(qg.onglet! + qg.contenu!, 0);
     }
     expect(direction.deborde, ou).toBeLessThanOrEqual(0);
   }
@@ -462,7 +443,7 @@ test("d'un onglet à l'autre d'une rubrique, les onglets, la ligne tricolore et 
 test("à 360 px, aucun titre de page ne coupe un mot en deux", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Largeur testée une seule fois.");
   await page.setViewportSize({ width: 360, height: 800 });
-  for (const path of [...PAGES.filter((path) => path !== "/qg"), "/confidentialite", "/compte"]) {
+  for (const path of [...PAGES, "/confidentialite", "/compte"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     await page.evaluate(() => document.fonts.ready);
@@ -733,8 +714,8 @@ test("le bouton de l'en-tête passe du thème clair au thème sombre, et le choi
   expect(sombre.fond).toBe(rgbOf(sombre.barre));
   expect(sombre.schema).toBe("dark");
 
-  // Retenu : une autre page s'ouvre en sombre, au QG (palette du Terminal) et à la Direction (rouge) comme ailleurs.
-  for (const [chemin, fond] of [["/liste", "rgb(10, 18, 48)"], ["/carte", "rgb(10, 18, 48)"], ["/qg", "rgb(10, 18, 48)"], ["/direction", "rgb(48, 10, 16)"]] as const) {
+  // Retenu : une autre page s'ouvre en sombre, à la Direction (rouge) comme ailleurs.
+  for (const [chemin, fond] of [["/liste", "rgb(10, 18, 48)"], ["/carte", "rgb(10, 18, 48)"], ["/direction", "rgb(48, 10, 16)"]] as const) {
     await page.goto(chemin);
     const vu = await etat();
     expect(vu.mode, chemin).toBe("sombre");
@@ -841,7 +822,7 @@ test.describe("le plan du site", () => {
   });
   test("sur téléphone, les onglets tiennent sur une ligne et l'onglet ouvert y est visible", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "La ligne qui glisse est celle du téléphone.");
-  for (const path of ["/utiles", "/records", "/classement", "/nouveautes", "/qg"]) {
+  for (const path of ["/utiles", "/records", "/classement", "/nouveautes"]) {
     await page.goto(path);
     const ligne = page.getByTestId("section-nav");
     const boites = await ligne.locator("a").evaluateAll((liens) => liens.map((a) => a.getBoundingClientRect().top));
@@ -942,14 +923,14 @@ test("affiche une erreur si la liste des membres ne charge pas", async ({ page }
 // liste est maintenant dans la page construite, la place de la porte y est réservée. Le saut cumulé (« layout shift »), sans
 // ceux qui suivent un geste, reste sous 0,05 : 0,1 est déjà mauvais. Le site d'essai sans serveur de connexion montre la
 // porte fermée au QG et au compte : le test vaut alors pour elle, et pour la porte dès qu'un serveur est configuré.
-for (const path of ["/liste", "/qg", "/compte"]) {
+for (const path of ["/liste", "/compte"]) {
   test(`${path} ne saute pas à l'arrivée de son contenu`, async ({ page }, testInfo) => {
     const sizes = testInfo.project.name === "mobile" ? [{ width: 390, height: 844 }, { width: 360, height: 800 }] : [{ width: 1440, height: 900 }];
     // Ce qui doit être à l'écran avant la mesure : la liste entière lue (la recherche s'ouvre alors), ou la porte.
     const content =
       path === "/liste"
         ? page.locator("#member-search")
-        : page.getByTestId(path === "/qg" ? "qg-door" : "signed-out").or(page.getByTestId("auth-not-open"));
+        : page.getByTestId("signed-out").or(page.getByTestId("auth-not-open"));
     await page.addInitScript(() => {
       const w = window as unknown as { __saut: number };
       w.__saut = 0;

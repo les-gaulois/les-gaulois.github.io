@@ -28,14 +28,12 @@ describe("sectionOf", () => {
   it("range une fiche de membre dans sa rubrique", () => {
     expect(sectionOf("/membres/abc123")?.label).toBe("Membres");
   });
-  it("range le QG, la face privée, avec les membres", () => {
-    expect(sectionOf("/qg")?.label).toBe("Membres");
-  });
-  it("met la liste des membres entre la page Membres et le QG", () => {
+  it("met la liste des membres entre la page Membres et Mon Gaulois, où le QG est entré le 28 novembre 2026", () => {
     expect(sectionOf("/liste")?.label).toBe("Membres");
-    expect(SECTIONS.find((s) => s.label === "Membres")?.pages.map((p) => p.href)).toEqual(["/membres", "/liste", "/village", "/qg"]);
+    expect(SECTIONS.find((s) => s.label === "Membres")?.pages.map((p) => p.href)).toEqual(["/membres", "/liste", "/village"]);
+    expect(SECTIONS.flatMap((s) => s.pages.map((p) => p.href))).not.toContain("/qg");
   });
-  it("range le village avec les membres, avant le QG", () => {
+  it("range le village avec les membres", () => {
     expect(sectionOf("/village")?.label).toBe("Membres");
     // « La boutique » : un onglet de « Mon Gaulois » depuis le 15 novembre 2026, plus une entrée du menu.
     expect(SECTIONS.flatMap((s) => s.pages.map((p) => p.href))).not.toContain("/boutique");

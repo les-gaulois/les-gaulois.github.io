@@ -262,15 +262,16 @@ const imageAlt = hasImage && imageFacts ? accueilImageAlt(imageFacts, clan.tag, 
         <noscript><p class="mt-3 text-sm text-muted">JavaScript est nécessaire pour chercher un pseudo.</p></noscript>
       </section>
 
-      {/* La porte de la face privée : le contenu du QG n'est pas dans cette page, le serveur ne le donne qu'aux membres validés. */}
+      {/* La porte de la face privée : l'appel, le pari et le conseil (le QG, entré dans « Mon Gaulois » le 28 novembre 2026)
+          ne sont pas dans cette page, le serveur ne les donne qu'aux membres validés. */}
       {
         AUTH_ENABLED && (
           <section class="stage stage-night reveal flex flex-col items-start" aria-labelledby="qg-title" data-testid="home-qg">
-            <h2 id="qg-title" class="section-title section-title-sm">Le QG des membres</h2>
-            <p class="mt-3 max-w-xl text-muted">Salons, sondages, idées et mur des membres : réservé aux membres de GAL.</p>
-            {/* Vide dans la page publiée : pour un membre validé connecté, ce qui l'attend au QG (src/scripts/visages.ts). */}
+            <h2 id="qg-title" class="section-title section-title-sm">Le clan, dans Mon Gaulois</h2>
+            <p class="mt-3 max-w-xl text-muted">L'appel, le pari de la semaine et le conseil : réservés aux membres de GAL.</p>
+            {/* Vide dans la page publiée : pour un membre validé connecté, ce qui l'attend (src/scripts/visages.ts). */}
             <p class="tnum mt-3 font-semibold" data-qg-waiting data-testid="home-qg-waiting" hidden></p>
-            <a href={`${base}/qg`} class="btn btn-secondary mt-6">Entrer dans le QG</a>
+            <a href={`${base}/village#ensemble`} class="btn btn-secondary mt-6">Ouvrir l'appel</a>
           </section>
         )
       }

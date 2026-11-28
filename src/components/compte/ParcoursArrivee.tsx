@@ -149,8 +149,8 @@ export function ArriveeFinie({ me }: { me: Me }) {
       <p class="mt-2 text-muted">Tapez /gaulois dans le Discord du clan pour le montrer.</p>
       <div class="mt-4 flex flex-wrap gap-3">
         {valide && (
-          <a class="btn btn-primary" href={`${base}/qg`} data-testid="arrivee-qg">
-            Entrer dans le QG
+          <a class="btn btn-primary" href={`${base}/village`} data-testid="arrivee-jeu">
+            Ouvrir Mon Gaulois
           </a>
         )}
         <a class={valide ? "btn btn-ghost" : "btn btn-primary"} href={`${base}${ADRESSE_VILLAGE}`}>

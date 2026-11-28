@@ -179,14 +179,14 @@ export default function DirectionObjectif() {
             return call("save_weekly_goal", { p_kind: "wins", p_wins: Number.isInteger(value) ? value : null, p_clan: null });
           }
         : () => call("save_weekly_goal", { p_kind: "clan", p_wins: null, p_clan: target });
-    void act(action, "Objectif enregistré : les membres le voient au QG.").then(() => {
+    void act(action, "Objectif enregistré : les membres le voient au Pari de Mon Gaulois.").then(() => {
       // Le bouton, désactivé pendant l'envoi, a pu perdre le focus : il le retrouve.
       if (document.activeElement === null || document.activeElement === document.body) submitButton.current?.focus();
     });
   };
 
   const remove = async () => {
-    const ok = await act(() => call("delete_weekly_goal"), "Objectif retiré : le QG ne le montre plus.");
+    const ok = await act(() => call("delete_weekly_goal"), "Objectif retiré : Mon Gaulois ne le montre plus.");
     // Le bouton a disparu avec l'objectif : le focus va sur l'état, qui dit désormais « Pas fixé ».
     if (ok) etat.current?.focus();
     return ok;
@@ -227,14 +227,14 @@ export default function DirectionObjectif() {
             <div data-testid="direction-objectif-actuel">
               <Avancement goal={goal} state={state} file={file ?? null} />
               <div class="dir-objectif-actions">
-                <a class="dir-bouton" href={`${basePath()}/qg#semaine`}>
-                  Voir au QG
+                <a class="dir-bouton" href={`${basePath()}/village#pari`}>
+                  Voir au Pari
                 </a>
                 <Retirer busy={busy} onConfirm={remove} />
               </div>
             </div>
           ) : (
-            <p class="dir-note">Le QG ne montre pas d'objectif.</p>
+            <p class="dir-note">Le Pari ne montre pas d'objectif.</p>
           )}
         </div>
 
@@ -301,7 +301,7 @@ export default function DirectionObjectif() {
       <details class="fold dir-objectif-aide">
         <summary class="font-semibold">Comment lire cet objectif</summary>
         <div class="grid gap-3 pb-1 text-muted">
-          <p>Les membres le voient au QG, dans « La semaine », avec la progression du clan. Un seul objectif par semaine, du lundi au dimanche : le changer remplace le précédent. Un clan visé est à dépasser s'il est devant, à garder derrière sinon.</p>
+          <p>Les membres le voient dans Mon Gaulois, au Pari, avec la progression du clan. Un seul objectif par semaine, du lundi au dimanche : le changer remplace le précédent. Un clan visé est à dépasser s'il est devant, à garder derrière sinon.</p>
           <p>Bleu : en cours, ou à égalité. Vert : atteint, ou devant le clan visé. Jaune : derrière le clan visé, ou semaine finie sans l'objectif. Gris : pas d'objectif, ou pas de données.</p>
           <p>Les victoires sont celles des parties relevées par le site, l'écart de score celui du classement d'OpenFront.</p>
         </div>

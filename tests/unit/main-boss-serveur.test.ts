@@ -59,7 +59,10 @@ describe("le boss du jour sur le serveur", () => {
   it("la migration recopie le bloc des boss écrit depuis boss.ts", () => {
     const sql = readFileSync(`supabase/migrations/${MIGRATION}`, "utf8").replace(/\r\n/g, "\n");
     expect(blocDansLaMigration(sql, "boss")).toBe(blocSqlDesBoss());
-    expect(migrations().at(-1)).toBe(MIGRATION);
+    // Aucune migration d'après ne réécrit le boss : celle-ci reste la sienne.
+    const apres = migrations().filter((m) => m > MIGRATION);
+    for (const m of apres) expect(readFileSync(`supabase/migrations/${m}`, "utf8"), m).not.toMatch(/main_boss|boss_du_jour/i);
+    expect(migrations()).toContain(MIGRATION);
   });
 
   it("le même boss que le TypeScript, chaque jour", async () => {

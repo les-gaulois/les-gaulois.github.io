@@ -8,6 +8,7 @@ import { EVENEMENT_ENREGISTRE } from "../../lib/compagnon/tenue";
 import { ADRESSE_BOUTIQUE, RETOUR_BOUTIQUE_KEY } from "../../lib/village/boutique-rayons";
 import { COMPTE_OPENFRONT_URL } from "../../lib/compte/lien-openfront";
 import { CodeLogin, DiscordButton, DiscordGives, Loading, Problem, codeLoginShown, messageOf, useMe } from "./common";
+import MaPhotoAuxMembres from "./MaPhotoAuxMembres";
 import { useArrivee } from "./arrivee";
 import { DemandeLienOpenFront } from "./LienOpenFront";
 import ParcoursArrivee, { ArriveeFinie } from "./ParcoursArrivee";
@@ -208,12 +209,13 @@ export default function AccountApp() {
         </p>
         {me.status === "validated" && (
           <div class="mt-4 flex flex-wrap gap-3">
-            {/* Le mot de l'encadrement, les sondages, les idées et le mur sont au QG, réservé aux membres validés. L'administration
-                est dans la Direction. Le QG attend que l'inscription soit sue finie (pas de bouton qui paraît puis disparaît), et
-                l'écran de fin a déjà le sien. L'encadrement garde la Direction pendant son inscription : il y valide les nouveaux. */}
+            {/* L'appel, le pari et le conseil sont dans « Mon Gaulois » depuis le 28 novembre 2026 (le QG y est entré), réservés
+                aux membres validés. L'administration est dans la Direction. Le bouton attend que l'inscription soit sue finie (pas
+                de bouton qui paraît puis disparaît), et l'écran de fin a déjà le sien. L'encadrement garde la Direction pendant son
+                inscription : il y valide les nouveaux. */}
             {etape === null && !fini && (
-              <a class="btn btn-primary" href={`${basePath()}/qg`} data-testid="account-qg">
-                Entrer dans le QG
+              <a class="btn btn-primary" href={`${basePath()}/village`} data-testid="account-jeu">
+                Ouvrir Mon Gaulois
               </a>
             )}
             {(me.rank ?? 0) >= 2 && (
@@ -226,6 +228,8 @@ export default function AccountApp() {
             </a>
           </div>
         )}
+        {/* Le choix de se montrer aux autres membres, venu du mur du QG (28 novembre 2026). */}
+        {me.status === "validated" && etape === null && <MaPhotoAuxMembres />}
       </section>
 
       {aFinir && <ParcoursArrivee me={me} etape={aFinir} onSent={refresh} suite={aFinir === "gaulois" && lienVu.current} />}

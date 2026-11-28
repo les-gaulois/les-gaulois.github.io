@@ -33,7 +33,7 @@ function addKeys(storage: () => Storage, key: string, added: readonly string[]):
 
 const local = () => localStorage;
 const session = () => sessionStorage;
-const othersWaiting = (n: number) => (n === 1 ? "Un autre appel attend au QG" : `${n} autres appels attendent au QG`);
+const othersWaiting = (n: number) => (n === 1 ? "Un autre appel attend dans Mon Gaulois" : `${n} autres appels attendent dans Mon Gaulois`);
 /** Ce que les lecteurs d'écran entendent : l'appel d'un autre, ou la confirmation du sien. */
 const spoken = (item: LobbyCall) => (item.mine ? `Votre appel est lancé. ${ownCallSentence(item)}` : callSentence(item));
 
@@ -203,7 +203,7 @@ export default function AppelsGaulois() {
                   ×
                 </span>
               </button>
-              <p class="text-xs font-bold uppercase tracking-widest max-sm:hidden">Appel du QG</p>
+              <p class="text-xs font-bold uppercase tracking-widest max-sm:hidden">Appel du clan</p>
               <p class="font-display text-xl font-extrabold leading-tight sm:mt-1 sm:text-2xl">{title}</p>
               <div class="mt-3 flex items-center gap-3">
                 <Avatar name={item.name} avatar={item.avatar} />
@@ -219,9 +219,9 @@ export default function AppelsGaulois() {
               )}
               {seats && <p class="mt-1 text-sm text-white/85">{seats}</p>}
               <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mt-4">
-                {/* Celui qui appelle est déjà dans son salon : son bouton mène au QG, où il peut retirer l'appel. */}
+                {/* Celui qui appelle est déjà dans son salon : son bouton mène à l'Appel de « Mon Gaulois », où il peut retirer l'appel. */}
                 {!ended && item.mine && (
-                  <a class="btn btn-secondary !min-h-11" href={`${basePath()}/qg#salons`} data-testid="appels-manage">
+                  <a class="btn btn-secondary !min-h-11" href={`${basePath()}/village#ensemble`} data-testid="appels-manage">
                     Gérer mon appel
                   </a>
                 )}
@@ -237,7 +237,7 @@ export default function AppelsGaulois() {
             </div>
             {othersQueued > 0 && (
               <p class="card pointer-events-auto p-3 text-sm" data-testid="appels-more">
-                <a href={`${basePath()}/qg#salons`}>{othersWaiting(othersQueued)}</a>
+                <a href={`${basePath()}/village#ensemble`}>{othersWaiting(othersQueued)}</a>
               </p>
             )}
           </div>,

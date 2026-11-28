@@ -47,7 +47,9 @@ const PAS_DES_CLASSES: PasUneClasse[] = [
   },
   { fichier: "src/lib/alliance/capture.ts", mots: ["pixels"], raison: "l'unité écrite sur l'image capturée de la carte de l'alliance" },
   { fichier: "src/lib/alliance/textes.ts", mots: ["pixels"], raison: "un libellé de la carte de l'alliance, écrit comme texte" },
-  { fichier: "src/components/compte/QgApp.tsx", mots: ["outils"], raison: "ce que le QG relit après une action (« qg », « outils » ou « tout »)" },
+  { fichier: "src/components/village/clan/JouerEnsemble.tsx", mots: ["outils"], raison: "les outils du QG lus par le clan (`clan.outils`)" },
+  { fichier: "src/components/village/clan/PariDeLaSemaine.tsx", mots: ["outils"], raison: "les outils du QG lus par le clan (`clan.outils`)" },
+  { fichier: "src/pages/qg.astro", mots: ["village"], raison: "l'adresse /village, où l'ancienne page du QG renvoie" },
   { fichier: "src/pages/boutique.astro", mots: ["village"], raison: "l'adresse /village, où l'ancienne page de la boutique renvoie" },
   { fichier: "src/pages/membres/[id].astro", mots: ["bannieres"], raison: "le dossier des images des bannières, /bannieres/, dans l'adresse du fond des scènes" },
   {

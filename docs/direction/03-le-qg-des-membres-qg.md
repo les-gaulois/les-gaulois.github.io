@@ -1,6 +1,47 @@
 <!-- Partie de docs/DIRECTION.md : « Le QG des membres : /qg ». Sommaire et ordre des parties : docs/DIRECTION.md. -->
 
-## Le QG des membres : `/qg`
+## Le QG des membres : `/qg`, entré dans « Mon Gaulois » le 28 novembre 2026
+
+**Depuis le 28 novembre 2026, le QG est dans le jeu « Mon Gaulois »** (`/village`). Demande du pilote : « fusionner le QG au jeu, dans son thème, et retirer le QG qui est pratiquement pas utilisé ». La maquette, faite du vrai code, a été validée pas à pas ; elle a été publiée en Artifact (versions 1 à 11).
+
+- **Trois parties du clan**, pour un membre validé seulement : `get_qg` et `get_qg_tools` répondent, et les mêmes fonctions du serveur qu'au QG servent. Le code est dans `src/components/village/clan/`, la feuille dans `31-jeu-clan.css`.
+  - **« Appel »** (`#ensemble`), la tuile rouge écrite en grand, sans icône. On y trouve :
+    - ceux qui attendent dans un salon, chacun par son Gaulois, avec « Rejoindre » et le temps qui reste ;
+    - l'appel du membre (`save_lobby_call`, `ping_lobby_call`, `end_lobby_call`) ;
+    - « Ce soir je joue » (`set_play_plan`) : les Gaulois de ceux qui viennent, debout sur leur heure ;
+    - le bouton du vocal ;
+    - le prochain événement (`set_attendance`).
+  - **« Pari »** (`#pari`) : l'objectif de la semaine, le pronostic misé (`place_prediction`) avec des jetons en pièces, la cagnotte et ses parieurs par leur Gaulois. La semaine passée se lit d'un coup d'œil : les victoires du clan, puis la carte du plus près et son gain.
+  - **« Conseil »** (`#conseil`) : un en-tête dit ce qui attend. Chaque vote ouvert s'affiche en grandes cases (`vote_poll`) ; les parts ne paraissent qu'après son vote. La boîte à idées est faite de cartes signées par le Gaulois de leur auteur, la plus soutenue d'abord (`save_idea`, `support_idea`, `delete_idea`, `decide_idea` pour l'équipe). Les votes passés sont réduits à leur choix gagnant.
+- **L'appel mis en avant**, en haut de chaque écran du jeu (`AppelDansLaBarre`, `#jeu-appel` de BarreDuJeu.astro) :
+  - un Gaulois attend : son Gaulois et « Rejoindre », d'un clic ;
+  - plusieurs attendent : leur nombre ;
+  - personne : « Appeler le clan ».
+  Le pop-up des appels sur tout le site reste (`AppelsGaulois.tsx`) et mène à `/village#ensemble`.
+- **Les Gaulois des membres** viennent de la vitrine (`get_village`), par le nom du site (`internal.village_nom`). Un nom inconnu n'a pas de Gaulois de remplacement : il est compté dans « +n », ou montré en silhouette.
+- **Migration `20261129003000_gaulois_de_ceux_qui_viennent.sql`**, à coller dans l'éditeur SQL. Elle ajoute et ne supprime rien :
+  - `get_qg` (les événements) et `get_qg_tools` (les heures) nomment aussi ceux qui ont annoncé leur heure ou leur venue après la migration. L'écran le dit avant le clic : « Ton Gaulois y paraîtra ». Ce qui a été annoncé avant reste seulement compté, comme promis alors (`internal.noms_montres_depuis`).
+  - La photo Discord n'est donnée que si le membre a choisi de la montrer (`internal.face_qui_vient`).
+  - Le mur et les parrains ne sont plus donnés. Sans la migration, le jeu ne montre que les Gaulois de ceux qui se montraient.
+- **Le hall « Les bandeaux »** (16-jeu.css), choisi parmi cinq dispositions :
+  - les tuiles ont des formes variées et leurs icônes sont redessinées en 48 cases (`fine()` dans `icones.ts`) ;
+  - chaque tuile et chaque panneau de « Mes chiffres » suit la lumière des cartes (`suivreLaCarte`) ;
+  - « Mes chiffres » n'a plus de titre à l'écran. Sa phrase sur la source laisse place à « Relevé du … » : la date doit rester visible.
+- **Retirés avec le QG :**
+  - « Moi », qui redit « Ma carte » ;
+  - le mur, ses GG et les parrains ;
+  - le mot de l'équipe, et son onglet « Mot d'accueil » de la Direction ;
+  - le simulateur, sans place pour l'instant (`QgSimulateur.tsx` est gardé, sa place est à décider).
+- **Le choix « se montrer »** (`set_member_visibility`) est passé dans « Mon compte » (`MaPhotoAuxMembres.tsx`).
+- **L'adresse `/qg`** ne fait plus que renvoyer :
+  - `#salons`, `#ce-soir` et `#evenements` vers l'Appel ;
+  - `#semaine` vers le Pari ;
+  - `#decisions` et `#idees` vers le Conseil ;
+  - les anciens onglets de l'administration vers la Direction ;
+  - le reste vers le hall.
+
+### Avant le 28 novembre 2026 : le QG, page à part (historique)
+
 
 En bleu, comme le reste du site : c'est l'espace des membres, pas celui de l'encadrement. Un visiteur y lit la porte et les quatre étapes ; le bouton de connexion ramène à `/compte`, là où se fait la demande.
 

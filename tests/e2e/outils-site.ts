@@ -8,7 +8,7 @@ import type { LeaderboardEntry } from "../../src/lib/schemas";
 import { tagsInRace } from "../../src/lib/compare";
 import { rivalSeries } from "../../src/lib/rivals";
 
-export const PAGES = ["/", "/gazette", "/parties", "/revoir", "/nouveautes", "/classement", "/rivaux", "/progression", "/records", "/utiles", "/membres", "/liste", "/village", "/qg", "/carte", "/activite", "/debuter", "/rejoindre", "/mentions-legales"];
+export const PAGES = ["/", "/gazette", "/parties", "/revoir", "/nouveautes", "/classement", "/rivaux", "/progression", "/records", "/utiles", "/membres", "/liste", "/village", "/carte", "/activite", "/debuter", "/rejoindre", "/mentions-legales"];
 export const lb = JSON.parse(readFileSync("data/leaderboard.json", "utf8"));
 export const members = JSON.parse(readFileSync("data/members.json", "utf8"));
 export const gal = lb.clans.find((c: { clanTag: string }) => c.clanTag === "GAL");

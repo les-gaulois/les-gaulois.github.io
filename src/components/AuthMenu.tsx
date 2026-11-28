@@ -103,12 +103,12 @@ export default function AuthMenu() {
           </a>
         </span>
       )}
-      {/* Le QG, à un clic de toutes les pages pour un membre validé. Sur téléphone, la place manque : l'encadrement garde
-          « Direction », où se traitent les demandes, et ouvre le QG depuis la Direction. */}
+      {/* « Mon Gaulois », à un clic de toutes les pages pour un membre validé : le QG y est entré le 28 novembre 2026 (l'appel,
+          le pari, le conseil). Sur téléphone, la place manque : l'encadrement garde « Direction », qui y mène aussi. */}
       {validated && !aFinir && (
         <span class={canDirect ? "hidden sm:inline-flex" : "inline-flex"}>
-          <a href={`${base}/qg`} class={LINK} data-testid="auth-qg" data-qg-link>
-            QG
+          <a href={`${base}/village`} class={LINK} data-testid="auth-jeu">
+            Mon Gaulois
           </a>
         </span>
       )}

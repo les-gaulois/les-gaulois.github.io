@@ -23,7 +23,7 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   // Tailwind, les jetons, les composants communs, les écrans du compte, l'ambiance console et le logo du guerrier.
   { fichier: "01-socle.css", pages: TOUTES },
   // Les pièces communes des onglets (pastilles, filtres, tableaux) : la Direction et le QG.
-  { fichier: "02-onglets-kit.css", pages: ["/direction", "/qg"] },
+  { fichier: "02-onglets-kit.css", pages: ["/direction"] },
   // Les onglets de la Direction, son menu déroulant et ses messages Discord.
   { fichier: "03-direction.css", pages: ["/direction"] },
   // Le poste de commandement et l'onciale de cases.
@@ -43,7 +43,7 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   { fichier: "10-carte-colonne.css", pages: ["/carte", "/direction"] },
   // L'onglet Comptes de la Direction.
   { fichier: "11-comptes.css", pages: ["/direction"] },
-  { fichier: "12-qg.css", pages: ["/qg", "/direction"] },
+  { fichier: "12-qg.css", pages: ["/direction"] },
   // Le Gaulois compagnon, sur toutes les pages.
   { fichier: "13-compagnon.css", pages: TOUTES },
   // La forge de « Mon Gaulois » ; le monde du village, qui partageait ce morceau, est retiré depuis le 15 novembre 2026.

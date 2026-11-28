@@ -162,7 +162,7 @@ export default function DirectionAppels({ premiere, onRead }: { premiere?: Promi
             )}
           </div>
           <div class="dir-discord-phrases">
-            {!state.set && <p class="text-sm text-muted">Les appels du QG ne partent pas sur Discord.</p>}
+            {!state.set && <p class="text-sm text-muted">Les appels de Mon Gaulois ne partent pas sur Discord.</p>}
             {state.set && (
               <p>
                 {state.role ? (
@@ -188,7 +188,7 @@ export default function DirectionAppels({ premiere, onRead }: { premiere?: Promi
             <details class="dir-discord-plus">
               <summary>La règle des pings</summary>
               <p data-testid="direction-discord-ping-rule">
-                Le ping est une case de chaque appel, au QG : au plus un toutes les {PING_WAIT_CLAN_MINUTES} minutes pour le clan, et toutes les {PING_WAIT_MEMBER_MINUTES} minutes par membre.
+                Le ping est une case de chaque appel, dans Mon Gaulois : au plus un toutes les {PING_WAIT_CLAN_MINUTES} minutes pour le clan, et toutes les {PING_WAIT_MEMBER_MINUTES} minutes par membre.
               </p>
             </details>
           )}

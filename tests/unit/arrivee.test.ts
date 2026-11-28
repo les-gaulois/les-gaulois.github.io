@@ -82,8 +82,7 @@ describe("l'inscription d'un compte", () => {
 describe("les écrans de l'inscription", () => {
   const lire = (f: string) => readFileSync(f, "utf8");
 
-  it("le QG, le village, la carte de l'alliance et l'en-tête suivent l'inscription ; la Direction, non", () => {
-    expect(lire("src/components/compte/QgApp.tsx")).toMatch(/useArrivee\(me\)/);
+  it("le village (où le QG est entré), la carte de l'alliance et l'en-tête suivent l'inscription ; la Direction, non", () => {
     expect(lire("src/components/village/VillageApp.tsx")).toMatch(/useArrivee\(me\)/);
     expect(lire("src/components/carte/alliance/AllianceApp.tsx")).toMatch(/useGauloisCree\(/);
     expect(lire("src/components/AuthMenu.tsx")).toMatch(/useArrivee\(me\)/);

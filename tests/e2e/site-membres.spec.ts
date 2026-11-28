@@ -86,7 +86,7 @@ test("les images des commandes du robot sont publiées, chacune à son adresse",
 test("la liste des membres a son onglet, entre la page Membres et le QG", async ({ page }) => {
   await page.goto("/membres");
   const tabs = page.getByTestId("section-nav").locator("a");
-  await expect(tabs).toHaveText(["Membres", "La liste", "Mon Gaulois", "Le QG"]);
+  await expect(tabs).toHaveText(["Membres", "La liste", "Mon Gaulois"]);
   await expect(page.locator('astro-island[component-url*="MembersTable"]')).toHaveCount(0);
   await tabs.filter({ hasText: "La liste" }).click();
   await expect(page).toHaveURL(/\/liste\/?$/);

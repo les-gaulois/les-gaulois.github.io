@@ -1,58 +1,28 @@
 ---
 import Base from "../layouts/Base.astro";
 import PageHeader from "../components/PageHeader.astro";
-import LogoMatrice from "../components/LogoMatrice";
-import NotOpen from "../components/compte/NotOpen.astro";
-import QgApp, { PlaceDeLaPorte } from "../components/compte/QgApp";
-import { AUTH_ENABLED } from "../lib/compte/api";
-import { loadMeta } from "../lib/data";
-import { logoMatriceDepuisImage } from "../lib/logo-matrice-image";
 
-// La dernière collecte publiée, que la fenêtre « session » donne à côté de l'heure. Son âge se calcule dans le navigateur.
-const lastRunAt = loadMeta().lastRunAt;
-// Le logo du guerrier en mode Matrix, comme à la Direction : ici à droite du titre, court, à toutes les largeurs, et en
-// petit dans le menu des parties (docs/DESIGN.md).
-const logoGrand = await logoMatriceDepuisImage(48);
-const logoPetit = await logoMatriceDepuisImage(24);
-// L'administration, au QG du 10 au 12 novembre 2026, est dans la Direction.
-const direction = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/direction`;
+// Le QG est entré dans « Mon Gaulois » le 28 novembre 2026 (demande du pilote : « fusionner le QG au jeu, dans son thème, et
+// retirer le QG qui est pratiquement pas utilisé ») : l'appel (« Appel », `#ensemble`), le pari de la semaine (`#pari`) et
+// le conseil (`#conseil`). Cette adresse, encore dans des messages Discord déjà envoyés et des favoris, mène à la bonne partie
+// du jeu ; les anciens onglets de l'administration (`#demandes`, `#comptes`, `#journal`) mènent à la Direction, avec la suite
+// de l'adresse (le code d'un retour de Discord).
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const village = `${base}/village`;
+const direction = `${base}/direction`;
 ---
 
-{/* La face privée du site : cette page ne contient que la porte.
-    Le contenu vient du serveur, pour un membre validé seulement. `espace` : tout y est plus grand, voir 01-socle.css.
-    `console` : depuis le 12 novembre 2026, le style Terminal de la Direction, en bleu, la couleur des membres (docs/DESIGN.md).
-    `--console-hote` : la machine des lignes de commande (« gal@qg:~$ ./salons »). */}
-<Base title="Le QG" description="Le QG des membres du clan GAL : salons à rejoindre, décisions, boîte à idées et événements, réservé aux membres reconnus." noindex ambiance="console">
-  {/* Un ancien lien vers un onglet de l'administration au QG (un avis Discord déjà envoyé, un favori) mène à la Direction,
-      avec la suite de l'adresse. Aussi quand seule l'ancre change, page déjà ouverte : le navigateur ne la recharge pas. */}
-  <script is:inline define:vars={{ direction }}>
-    const moved = () => {
-      if (["#demandes", "#comptes", "#journal"].includes(location.hash)) location.replace(`${direction}${location.search}${location.hash}`);
-    };
-    moved();
-    addEventListener("hashchange", moved);
+<Base title="Le QG" description="Le QG des membres du clan GAL est maintenant dans Mon Gaulois : l'appel, le pari de la semaine et le conseil." noindex>
+  <script is:inline define:vars={{ village, direction }}>
+    const vers = { "#salons": "#ensemble", "#ce-soir": "#ensemble", "#evenements": "#ensemble", "#semaine": "#pari", "#decisions": "#conseil", "#idees": "#conseil" };
+    const ancre = location.hash;
+    if (["#demandes", "#comptes", "#journal"].includes(ancre)) location.replace(`${direction}${location.search}${ancre}`);
+    else location.replace(`${village}${location.search}${vers[ancre] ?? ""}`);
   </script>
-  {/* `.wrap` : la largeur du site, pour que l'en-tête parte du même bord que les onglets de la rubrique Membres. Depuis le
-      15 novembre 2026, la porte et les écrans du QG prennent toute cette largeur, au lieu d'une colonne de 75 rem. */}
   <div class="wrap">
-  <div class="console-tete console-tete-court" style='--console-hote: "qg"'>
-    <PageHeader title="Le QG" compact>
-      {/* Décorative : le titre dit déjà où l'on est. */}
-      <p slot="avant-titre" class="console-invite" aria-hidden="true">
-        <span class="console-hote">gal@qg</span>:~$<span class="console-commande">&nbsp;./qg</span><span class="console-curseur"></span>
-      </p>
-    </PageHeader>
-    {logoGrand && <LogoMatrice data={logoGrand} id="logo-tete" class="console-logo-tete" />}
-    <div class="espace">
-      {/* `fallback` : avant le script, la place de la porte, invisible, pour que le pied de page ne saute pas à son arrivée. */}
-      {AUTH_ENABLED ? (
-        <QgApp client:only="preact" lastRunAt={lastRunAt} logo={logoPetit ?? undefined}>
-          <PlaceDeLaPorte slot="fallback" />
-        </QgApp>
-      ) : (
-        <NotOpen />
-      )}
-    </div>
-  </div>
+    <PageHeader title="Le QG" compact />
+    <p class="mt-4 text-muted" data-testid="qg-renvoi">
+      Le QG est maintenant dans <a class="link" href={village}>Mon Gaulois</a> : l'appel, le pari de la semaine et le conseil.
+    </p>
   </div>
 </Base>

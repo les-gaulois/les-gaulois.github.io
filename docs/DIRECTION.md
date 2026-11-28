@@ -12,7 +12,7 @@ Ce document est découpé en parties depuis le 26 novembre 2026, pour qu'une ses
 
 - [Ce que voit chacun](direction/01-ce-que-voit-chacun.md)
 - [La face publique et la face privée](direction/02-la-face-publique-et-la-face-privee.md)
-- [Le QG des membres : `/qg`](direction/03-le-qg-des-membres-qg.md)
+- [Le QG des membres : `/qg`, entré dans « Mon Gaulois » le 28 novembre 2026](direction/03-le-qg-des-membres-qg.md)
 - [L'espace Direction : `/direction`](direction/04-l-espace-direction-direction.md)
 - [L'administration, dans la Direction](direction/05-l-administration-dans-la-direction.md)
 - [Prévenir l'encadrement sur Discord](direction/06-prevenir-l-encadrement-sur-discord.md)

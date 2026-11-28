@@ -1,6 +1,38 @@
 [
   {
     "date": "2026-11-28",
+    "kind": "nouveau",
+    "rank": "top",
+    "title": "Le QG entre dans Mon Gaulois",
+    "body": "Le QG est dans le jeu : « Appel » pour prévenir le clan ou rejoindre un Gaulois, « Pari » pour l'objectif et le pronostic, « Conseil » pour voter et proposer vos idées.",
+    "link": {
+      "href": "/village#ensemble",
+      "label": "L'appel"
+    }
+  },
+  {
+    "date": "2026-11-28",
+    "kind": "ameliore",
+    "title": "Un hall plus vivant",
+    "body": "Tuiles de formes variées, icônes redessinées plus fines, lumière et reflets comme sur les cartes. L'appel est aussi en haut de chaque écran du jeu.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-28",
+    "kind": "ameliore",
+    "rank": "minor",
+    "title": "Votre photo, dans Mon compte",
+    "body": "Le choix de montrer votre photo Discord aux autres membres passe du QG à « Mon compte ».",
+    "link": {
+      "href": "/compte",
+      "label": "Mon compte"
+    }
+  },
+  {
+    "date": "2026-11-28",
     "kind": "ameliore",
     "rank": "staff",
     "title": "Le nouveau duel en mouvement",

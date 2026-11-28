@@ -1,5 +1,7 @@
-/* ---------- Les parties du clan de « Mon Gaulois » (28 novembre 2026) ----------
-   Ce qui était au QG, entré dans le jeu : « Ensemble » (appels des salons, ce soir, vocal, événement), « Pari » (objectif et
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- Les parties du clan de « Mon Gaulois » (28 novembre 2026) ---------- */
+/* Ce qui était au QG, entré dans le jeu : « Ensemble » (appels des salons, ce soir, vocal, événement), « Pari » (objectif et
    pronostic misé), « Conseil » (votes et boîte à idées). Des panneaux du kit sous leur ruban, comme la loterie ; le texte long
    reste en lettres du site, aux couleurs du thème. Composants : src/components/village/clan/. */
 
@@ -843,7 +845,7 @@ button.clan-option:focus-visible {
 }
 @media (hover: hover) {
   .clan-choix-case:hover {
-    background: #ffffff;
+    background: #fbfcfe;
     translate: 0 calc(-1 * var(--jeu-p));
   }
 }
@@ -1060,7 +1062,7 @@ button.clan-option:focus-visible {
   inset: 0;
   -webkit-mask: var(--i) 0 0 / 100% 100% no-repeat;
   mask: var(--i) 0 0 / 100% 100% no-repeat;
-  background: linear-gradient(112deg, transparent 42%, rgb(255 255 255 / 0.85) 50%, transparent 58%) 100% 0 / 300% 100% no-repeat;
+  background: linear-gradient(112deg, transparent 42%, rgb(255 251 230 / 0.85) 50%, transparent 58%) 100% 0 / 300% 100% no-repeat;
   animation: jeu-tuile-reflet 9s ease-in-out infinite;
   pointer-events: none;
 }

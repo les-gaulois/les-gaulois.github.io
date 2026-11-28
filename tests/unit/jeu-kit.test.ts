@@ -87,13 +87,15 @@ describe("les pièces et les icônes", () => {
     expect(ecran.dessin(JETONS_DES_PIECES.sombre).couleur(16, 16)?.slice(0, 3)).toEqual([10, 18, 48]);
   });
 
-  it("dessine les grandes icônes sur 24 cases et les petites sur 16, sans rien laisser vide", () => {
+  it("dessine les grandes icônes sur 24 cases (48 pour les fines du hall) et les petites sur 16, sans rien laisser vide", () => {
     for (const nom of GRANDES_ICONES) {
       const p = grandeIcone(nom);
-      expect([p.width, p.height], nom).toEqual([24, 24]);
+      // Les icônes fines du hall (28 novembre 2026) : 48 cases, montrées à la même taille, une case par pixel d'écran.
+      const cote = nom.endsWith("-fine") ? 48 : 24;
+      expect([p.width, p.height], nom).toEqual([cote, cote]);
       let pleines = 0;
-      for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (p.pleine(x, y)) pleines++;
-      expect(pleines, nom).toBeGreaterThan(100);
+      for (let y = 0; y < cote; y++) for (let x = 0; x < cote; x++) if (p.pleine(x, y)) pleines++;
+      expect(pleines, nom).toBeGreaterThan(cote === 48 ? 400 : 100);
     }
     for (const nom of PETITES_ICONES) expect([petiteIcone(nom).width, petiteIcone(nom).height], nom).toEqual([16, 16]);
     for (const n of ["ma-carte", "vestiaire", "sentier", "forge", "boutique", "pochettes", "vitrine", "loterie", "retour"]) expect(GRANDES_ICONES).toContain(n);

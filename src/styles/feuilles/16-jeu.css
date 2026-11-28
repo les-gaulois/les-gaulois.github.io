@@ -1333,7 +1333,7 @@
   position: absolute;
   z-index: 3;
   inset: 0;
-  background: radial-gradient(circle at calc(var(--cc-x, 0.5) * 100%) calc(var(--cc-y, 0.5) * 100%), rgb(255 255 255 / 0.7), transparent 55%);
+  background: radial-gradient(circle at calc(var(--cc-x, 0.5) * 100%) calc(var(--cc-y, 0.5) * 100%), rgb(255 251 230 / 0.7), transparent 55%);
   mix-blend-mode: overlay;
   opacity: calc(var(--k) * 0.9);
   pointer-events: none;
@@ -1356,7 +1356,7 @@
   inset: 0;
   -webkit-mask: var(--i) 0 0 / 100% 100% no-repeat;
   mask: var(--i) 0 0 / 100% 100% no-repeat;
-  background: linear-gradient(112deg, transparent 40%, rgb(255 255 255 / 0.95) 50%, transparent 60%) calc(var(--cc-x, 0.5) * 100%) 0 / 300% 100% no-repeat;
+  background: linear-gradient(112deg, transparent 40%, rgb(255 251 230 / 0.95) 50%, transparent 60%) calc(var(--cc-x, 0.5) * 100%) 0 / 300% 100% no-repeat;
   opacity: var(--k);
   pointer-events: none;
 }
@@ -1371,7 +1371,7 @@
   inset: 0;
   -webkit-mask: var(--i) 0 0 / 100% 100% no-repeat;
   mask: var(--i) 0 0 / 100% 100% no-repeat;
-  background: linear-gradient(112deg, transparent 42%, rgb(255 255 255 / 0.8) 50%, transparent 58%) 100% 0 / 300% 100% no-repeat;
+  background: linear-gradient(112deg, transparent 42%, rgb(255 251 230 / 0.8) 50%, transparent 58%) 100% 0 / 300% 100% no-repeat;
   animation: jeu-tuile-reflet 8s ease-in-out infinite;
   pointer-events: none;
 }
@@ -1450,7 +1450,7 @@
   inset: 0;
   -webkit-mask: var(--i) 0 0 / 100% 100% no-repeat;
   mask: var(--i) 0 0 / 100% 100% no-repeat;
-  background: linear-gradient(112deg, transparent 42%, rgb(255 255 255 / 0.8) 50%, transparent 58%) 100% 0 / 300% 100% no-repeat;
+  background: linear-gradient(112deg, transparent 42%, rgb(255 251 230 / 0.8) 50%, transparent 58%) 100% 0 / 300% 100% no-repeat;
   animation: jeu-tuile-reflet 8s ease-in-out infinite;
   pointer-events: none;
 }
@@ -1515,7 +1515,7 @@
   position: absolute;
   z-index: 3;
   inset: 0;
-  background: radial-gradient(circle at calc(var(--cc-x, 0.5) * 100%) calc(var(--cc-y, 0.5) * 100%), rgb(255 255 255 / 0.6), transparent 55%);
+  background: radial-gradient(circle at calc(var(--cc-x, 0.5) * 100%) calc(var(--cc-y, 0.5) * 100%), rgb(255 251 230 / 0.6), transparent 55%);
   mix-blend-mode: overlay;
   opacity: calc(var(--k) * 0.9);
   pointer-events: none;
@@ -1531,7 +1531,7 @@
   inset: 0;
   -webkit-mask: var(--i) 0 0 / 100% 100% no-repeat;
   mask: var(--i) 0 0 / 100% 100% no-repeat;
-  background: linear-gradient(112deg, transparent 40%, rgb(255 255 255 / 0.9) 50%, transparent 60%) calc(var(--cc-x, 0.5) * 100%) 0 / 300% 100% no-repeat;
+  background: linear-gradient(112deg, transparent 40%, rgb(255 251 230 / 0.9) 50%, transparent 60%) calc(var(--cc-x, 0.5) * 100%) 0 / 300% 100% no-repeat;
   opacity: var(--k);
   pointer-events: none;
 }
