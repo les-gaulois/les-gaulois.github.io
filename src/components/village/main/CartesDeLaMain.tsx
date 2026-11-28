@@ -1,0 +1,96 @@
+/**
+ * Les cartes de « La main de Gaulois » : le modèle unique du site (`CarteDeCosmetique`, 28 novembre 2026), aux règles du
+ * nouveau duel, comme sur la maquette jouable v21 validée : force 10, le rôle de l'emplacement, les effets en mots
+ * d'OpenFront, le bonus de la rareté et celui de la famille ; ni énergie ni repos (cachés par la feuille). Les familiers en
+ * carte du même modèle, avec leur bonus de compagnon ; le dos du duel pour une carte cachée ; « Ma carte », la vraie carte
+ * du membre (`CarteAnimee`), sans aucun de ses chiffres.
+ */
+import { CarteDeCosmetique } from "../CarteDeCosmetique";
+import { CarteAnimee } from "../CarteAnimee";
+import { carteDuFamilier } from "../cartes-des-choses";
+import type { EffetsDeCarte, LigneDEffet } from "../effets-des-cartes";
+import { ROLES, dosDeCarte, iconeDeMot, tuileDeRole } from "../duel/dessins-des-cartes";
+import { urlDeLaPlanche } from "../../../lib/jeu/dans-la-page";
+import { TENUE_DE_DEPART, vignetteDeLObjet, type Tenue } from "../../../lib/gaulois";
+import { cleDeLObjet } from "../../../lib/village/fonds-objets";
+import type { Familier } from "../../../lib/village/familiers";
+import type { FinitionDuRayon } from "../../../lib/village/cartes";
+import { ficheDeLaMain } from "../../../lib/village/ecran-main";
+
+/** La tuile de chaque rôle : celle du duel actuel pour le même emplacement (un dessin ; le nom vient du nouveau duel). */
+const TUILE: Readonly<Record<string, keyof typeof ROLES>> = { arme: "frappe", tete: "tete", haut: "garde", pieds: "elan", bas: "souffle" };
+const urlDuRole = (t: keyof typeof ROLES): string => urlDeLaPlanche(`duel-role|${t}`, () => tuileDeRole(t));
+const urlDuMot = (mot: string): string => urlDeLaPlanche(`duel-mot|${mot}|false`, () => iconeDeMot(mot, false));
+
+const EFFETS = new Map<string, EffetsDeCarte | null>();
+/** Ce que la carte d'un objet écrit : son rôle, ses effets, sa rareté et sa famille. */
+export function effetsDeLaCarte(id: string): EffetsDeCarte | null {
+  if (EFFETS.has(id)) return EFFETS.get(id) ?? null;
+  const f = ficheDeLaMain(id);
+  let effets: EffetsDeCarte | null = null;
+  if (f) {
+    const t = TUILE[f.emplacement]!;
+    const lignes: LigneDEffet[] = [
+      { icone: urlDuRole(t), cases: 15, gras: f.role, texte: f.roleTexte, ton: null },
+      ...f.effets.map((e): LigneDEffet => ({ icone: urlDuMot(e.mot), cases: 11, gras: e.nom, texte: e.texte, ton: null })),
+    ];
+    if (f.rareteTexte) lignes.push({ icone: null, cases: 11, gras: "Rareté", texte: `${f.rareteTexte}.`, ton: null });
+    if (f.nomDeFamille && f.bonus) lignes.push({ icone: null, cases: 11, gras: f.nomDeFamille, texte: `${f.pieces} pièces font l'alliance. ${f.bonus}`, ton: "panoplie" });
+    effets = {
+      duel: {
+        role: t,
+        roleNom: f.role.toUpperCase(),
+        couleurDuRole: ROLES[t].fonce,
+        urlDuRole: urlDuRole(t),
+        force: f.force,
+        cout: 0,
+        repos: 0,
+        icones: f.effets.slice(0, 3).map((e) => ({ url: urlDuMot(e.mot), nom: e.nom })),
+        unique: null,
+        numero: f.numero,
+        total: f.total,
+      },
+      lignes,
+    };
+  }
+  EFFETS.set(id, effets);
+  return effets;
+}
+
+/** Une carte d'objet ; `bouton` : ses attributs quand la carte se choisit (la main, le paquet). */
+export function CarteDuDuel({ id, bouton, largeur }: { id: string; bouton?: Record<string, unknown>; largeur?: number }) {
+  const f = ficheDeLaMain(id);
+  if (!f) return null;
+  return (
+    <CarteDeCosmetique
+      nom={f.nom}
+      rarete={f.rarete === "base" ? null : f.rarete}
+      cle={cleDeLObjet(f.emplacement, id)}
+      dessin={vignetteDeLObjet(f.emplacement, id)}
+      effets={effetsDeLaCarte(id)}
+      bouton={bouton as never}
+      largeur={largeur}
+    />
+  );
+}
+
+/** La carte d'un familier, son bonus de compagnon dans la boîte. */
+export function CarteDuCompagnon({ familier, texte, bouton, largeur }: { familier: Familier; texte: string; bouton?: Record<string, unknown>; largeur?: number }) {
+  return <CarteDeCosmetique {...carteDuFamilier(familier)} effets={{ duel: null, lignes: [{ icone: null, cases: 0, gras: "Compagnon", texte, ton: "panoplie" }] }} bouton={bouton as never} largeur={largeur} />;
+}
+
+/** Le dos du duel : une carte cachée ne trahit pas sa rareté. Décoratif. */
+export function Dos({ classe = "" }: { classe?: string }) {
+  return <span class={`mg-dos ${classe}`} style={{ backgroundImage: urlDeLaPlanche("duel-dos", dosDeCarte) }} aria-hidden="true" />;
+}
+
+/** La tenue de la machine (celle de la maquette v21). */
+export const TENUE_DE_LA_MACHINE: Tenue = { ...TENUE_DE_DEPART, peau: "mate", cheveux: "longs", teinte_cheveux: "noir", barbe: "longue", haut: "chemise", bas: "braies", arme: "hache" };
+/** La bannière de la machine sur sa carte et sa bande de territoire (celle de la maquette v21). */
+export const BANNIERE_DE_LA_MACHINE = "ligne-de-front";
+
+/** « Ma carte » : la vraie carte du membre, sa bannière derrière, son nom sur la plaque ; aucun de ses chiffres. */
+export function MaCarteDuDuel({ tenue, banniere, finition, nom, classe = "mg-macarte-carte" }: { tenue: Tenue; banniere: string | null; finition: FinitionDuRayon | null; nom: string; classe?: string }) {
+  const fond = banniere ? `--banniere:url("${banniere}")` : undefined;
+  return <CarteAnimee tenue={tenue} fond={fond} finition={finition} cadre={null} classe={classe} nom={nom} />;
+}

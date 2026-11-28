@@ -86,6 +86,9 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   // « Le casino » de « Mon Gaulois » (22 novembre 2026, direction « Le Palais d'or ») : le hall, le commun des jeux (pupitre,
   // croupier, plaque, pluie) et chaque jeu. Tout sous `.casino-jeu`, classes `cas-…` et `<jeu>-…`.
   { fichier: "27-jeu-casino.css", pages: ["/village", "/direction"] },
+  // « La main de Gaulois » de « Mon Gaulois » (28 novembre 2026, maquette jouable v21 validée par le pilote) : la carte du
+  // front, les camps, la main, la révélation, l'accueil, l'aide, la loupe et « Mon paquet ». Tout sous `.mg-jeu`, classes `mg-…`.
+  { fichier: "28-jeu-main.css", pages: ["/village", "/direction"] },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */

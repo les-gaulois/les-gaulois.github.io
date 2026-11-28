@@ -1,0 +1,1200 @@
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- « La main de Gaulois » de « Mon Gaulois » (28 novembre 2026) ---------- */
+/* Le nouveau duel de cartes, repris de la maquette jouable v21 validée par le pilote : la carte du front, peinte en cases
+   (src/components/village/main/carte-du-front.ts), ses emplacements au format des cartes, les deux camps (Ma carte, le
+   familier compagnon, la bande de territoire), le panneau des combinaisons, la main rangée et colorée par famille, la
+   révélation, la fin, l'aide, la loupe et « Mon paquet ». Les pièces viennent du kit du jeu (cadres, rubans, tubes, panneaux,
+   boutons, icônes) et du modèle unique des cartes (24-cartes.css). Tout sous `.mg-jeu`, classes `mg-…`, dans `.duel-jeu`
+   pour ses couleurs (22-jeu-duel.css). Les cartouches de la carte sont du parchemin dans les deux thèmes : leur encre est
+   fixe. Ne pas changer le dessin sans la demande du pilote. */
+
+/* Pendant une partie et dans « Mon paquet » : l'écran du jeu sans menu. */
+.village.mg-en-jeu {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.village.mg-en-jeu > .jeu-menu {
+  display: none;
+}
+/* Le décor : le parchemin de la carte du front sur tout l'écran (plus de paysage), voilé de nuit en thème sombre. */
+.jeu-fond[data-mg-fond] {
+  background-color: #e6d4a8;
+  background-repeat: repeat;
+  background-size: 640px 400px;
+  background-position: 0 0;
+  image-rendering: pixelated;
+}
+.jeu-fond[data-mg-fond] canvas {
+  display: none;
+}
+.jeu-fond[data-mg-fond]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgb(120 84 40 / 0.35));
+}
+:root[data-mode="sombre"] .jeu-fond[data-mg-fond]::after {
+  background: linear-gradient(rgb(7 11 31 / 0.62), rgb(7 11 31 / 0.62));
+}
+
+.mg-jeu [hidden] {
+  display: none !important;
+}
+.mg-ecran {
+  gap: 6px;
+}
+.mg-note {
+  justify-self: start;
+  width: fit-content;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: var(--dl-face);
+  font: 600 14px/1.4 system-ui, "Segoe UI", sans-serif;
+  color: var(--dl-doux);
+}
+.mg-barre {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-left: auto;
+}
+.dl-tete .mg-barre + .mg-note {
+  margin-left: 4px;
+}
+.mg-px {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* ---------- La planche ---------- */
+.mg-plateau {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.mg-scene {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  min-width: 0;
+  padding: 2px 0 0;
+}
+.mg-socle {
+  position: relative;
+  overflow: hidden;
+}
+.mg-table {
+  --jeu-p: 2.6px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1268px;
+  height: 648px;
+  transform-origin: 0 0;
+  transform: scale(var(--k, 1));
+  filter: drop-shadow(0 8px 10px rgb(7 11 31 / 0.4));
+}
+.mg-bois {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+}
+.mg-place {
+  position: absolute;
+  width: 104px;
+  height: 146px;
+}
+/* Les mots de la carte : sur un cartouche de parchemin cerclé d'encre. */
+.mg-grave {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+  padding: 3px 7px 2px;
+  border: 2px solid #46301a;
+  border-radius: 3px;
+  background: rgb(242 229 192 / 0.95);
+  box-shadow: 0 2px 0 rgb(70 48 26 / 0.35);
+}
+.mg-centre-mot {
+  transform: translate(-50%, -50%);
+}
+.mg-mot-renfort {
+  opacity: 0.8;
+}
+.mg-renfort-ouvert .mg-mot-renfort {
+  opacity: 1;
+}
+.mg-posees {
+  position: absolute;
+  transform: translateX(-50%);
+  z-index: 4;
+}
+/* Le nombre d'un tas : une pastille sombre, en haut à droite du tas. */
+.mg-compte {
+  position: absolute;
+  right: -8px;
+  top: -8px;
+  z-index: 5;
+  min-width: 30px;
+  padding: 3px 6px 2px;
+  border: 2px solid #f6e7b8;
+  border-radius: 12px;
+  background: #2b1a0c;
+  display: grid;
+  justify-items: center;
+}
+
+/* Les cartes : le modèle unique, à la largeur de leur place. Le nouveau duel n'a ni énergie ni repos. */
+.mg-carte {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  container-type: inline-size;
+  transition: transform 0.2s ease;
+}
+.mg-cc .cc-place {
+  --cc-max: none;
+  width: 100%;
+  max-width: none;
+}
+.mg-jeu .cc-repos,
+.mg-jeu .cc-ligne-repos,
+.mg-loupe .cc-repos,
+.mg-loupe .cc-ligne-repos {
+  display: none;
+}
+@container (max-width: 110px) {
+  .mg-cc .cc-num {
+    display: none;
+  }
+}
+.mg-inerte {
+  pointer-events: none;
+}
+.mg-posee .cc-carte,
+.mg-dedans .cc-carte {
+  filter: drop-shadow(0 0 0 #ffd84a) drop-shadow(0 0 3px #ffd84a);
+}
+
+/* Les dos : la pioche en tas, la pose cachée, la main de la machine. */
+.mg-dos {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: 4px;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 0 rgb(7 11 31 / 0.6));
+  transition: opacity 0.35s ease;
+}
+.mg-pioche .mg-tas-1 {
+  transform: translate(-3px, -3px);
+}
+.mg-pioche .mg-tas-2 {
+  transform: translate(-6px, -6px);
+}
+.mg-face {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.35s ease;
+}
+.mg-cachee,
+.mg-place .mg-dos.mg-retourne {
+  opacity: 0;
+}
+
+/* ---------- Les camps : Ma carte à gauche, le familier et la bande de territoire à droite ---------- */
+.mg-joueur {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: start;
+  gap: 6px 10px;
+}
+.mg-camp-gauche,
+.mg-camp-droite {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.mg-macarte {
+  position: relative;
+  flex: none;
+  cursor: zoom-in;
+}
+.mg-macarte-carte {
+  --px: 1.7px;
+  display: flex;
+  justify-content: center;
+}
+.mg-macarte-carte .podium-carte-case {
+  margin: 0;
+}
+.mg-joueur-moi .mg-macarte-carte {
+  --px: 2px;
+}
+.mg-joueur-machine .mg-macarte-carte {
+  --px: 1.8px;
+}
+.mg-macarte-grande .mg-macarte-carte {
+  --px: 4px;
+}
+.mg-familier {
+  width: 60px;
+  cursor: zoom-in;
+}
+.mg-macarte:focus-visible,
+.mg-familier:focus-visible {
+  outline: 3px solid #ffd84a;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.mg-sans-familier {
+  position: relative;
+  display: block;
+  width: 60px;
+  height: 0;
+}
+.mg-identite {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.mg-bande {
+  position: relative;
+  width: 100px;
+  height: calc(13 * var(--jeu-p));
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.mg-plein {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background-size: cover;
+  background-position: center 62%;
+  image-rendering: pixelated;
+  transition: width 0.6s ease;
+}
+.mg-plein-uni {
+  background-color: #2f6bff;
+}
+.mg-joueur-machine .mg-plein-uni {
+  background-color: #c2263a;
+}
+.mg-chiffre {
+  position: relative;
+  padding-right: 2px;
+  filter: drop-shadow(1px 0 0 #070b1f) drop-shadow(-1px 0 0 #070b1f) drop-shadow(0 1px 0 #070b1f) drop-shadow(0 -1px 0 #070b1f);
+}
+.mg-sur {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--dl-face);
+}
+.mg-main-lui {
+  display: flex;
+  gap: 3px;
+}
+.mg-main-lui .mg-dos {
+  position: relative;
+  width: 16px;
+  height: 22px;
+}
+/* Ce qui bouge sur une bande : une pastille sous la bande, sombre pour une perte, verte pour un gain. */
+.mg-delta {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  z-index: 6;
+  transform: translate(-50%, 4px);
+  white-space: nowrap;
+  padding: 3px 7px 2px;
+  border: 2px solid #f6e7b8;
+  border-radius: 12px;
+  background: #5a1a12;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+.mg-delta.mg-gain {
+  background: #1f4a22;
+}
+.mg-delta.mg-montre {
+  opacity: 1;
+}
+/* L'alliance active : sur la rivière, au-dessus de ton camp, au-dessous de celui de la machine. */
+.mg-allie {
+  --jeu-p: 2.1px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--dl-face);
+  text-align: center;
+}
+.mg-table .mg-joueur .mg-allie {
+  position: absolute;
+  left: 0;
+  z-index: 6;
+  white-space: nowrap;
+}
+.mg-table .mg-joueur .mg-allie .jeu-px-plie {
+  flex-wrap: nowrap;
+}
+.mg-table .mg-joueur-moi .mg-allie {
+  bottom: calc(100% + 4px);
+}
+.mg-table .mg-joueur-machine .mg-allie {
+  top: calc(100% + 4px);
+  left: auto;
+  right: 0;
+}
+
+/* Une scène étroite (téléphone) : les camps au-dessus et au-dessous de la planche, le panneau et la main dessous. */
+.mg-scene.mg-etroite {
+  grid-template-areas: "lui" "table" "moi";
+  gap: 6px;
+}
+.mg-etroite .mg-joueur {
+  position: static;
+  align-items: center;
+}
+.mg-etroite .mg-joueur-machine {
+  grid-area: lui;
+  justify-self: end;
+}
+.mg-etroite .mg-joueur-moi {
+  grid-area: moi;
+  justify-self: start;
+}
+.mg-etroite .mg-socle {
+  grid-area: table;
+}
+.mg-etroite .mg-joueur .mg-macarte-carte {
+  --px: 1.4px;
+}
+.mg-etroite .mg-familier {
+  width: 58px;
+}
+.mg-etroite .mg-allie {
+  position: static;
+  grid-column: 1 / -1;
+}
+.mg-etroite .mg-delta {
+  top: 50%;
+  left: 100%;
+  transform: translate(8px, -50%);
+}
+.mg-etroite .mg-joueur-machine .mg-delta {
+  left: auto;
+  right: 100%;
+  transform: translate(-8px, -50%);
+}
+
+/* ---------- Le panneau, « Défausser » et « Poser », la main ---------- */
+.mg-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 18px;
+}
+.mg-table .mg-hud {
+  position: absolute;
+  z-index: 6;
+  width: 310px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.mg-combi {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-width: 250px;
+  min-height: 92px;
+  text-align: center;
+}
+.mg-combi .jeu-px-plie {
+  justify-content: center;
+}
+.mg-combi > span {
+  display: block;
+  max-width: 100%;
+}
+/* Le panneau garde toujours la même hauteur : « Poser », « Passer » et « Suite » ne bougent jamais. Son cadre reste fin
+   (cases de 1,8), ses écritures restent grandes. */
+.mg-table .mg-combi {
+  --jeu-p: 1.8px;
+  width: 310px;
+  min-width: 0;
+  height: 160px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 6px 6px 4px;
+}
+.mg-table .mg-combi > * {
+  --jeu-p: 2.6px;
+}
+.mg-table .mg-combi > .mg-combi-detail {
+  --jeu-p: 2.1px;
+}
+/* Pendant la révélation, le journal (les deux dernières lignes) est plus petit ; ce qui déborde part en bas, jamais le titre. */
+.mg-table .mg-combi {
+  align-content: safe center;
+}
+.mg-table .mg-combi > .mg-journal {
+  --jeu-p: 1.9px;
+}
+.mg-boutons {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 10px;
+}
+.mg-poser {
+  min-width: 96px;
+}
+.mg-jeu .jeu-btn[aria-disabled="true"] {
+  filter: grayscale(1) brightness(0.8);
+  cursor: default;
+}
+/* Les combinaisons de la main : une ligne par combinaison, un clic pose ses cartes. */
+.mg-idee {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0 8px;
+  max-width: 100%;
+  margin: 0;
+  padding: 2px 4px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background: rgb(255 216 74 / 0.16);
+  cursor: pointer;
+}
+.mg-idee:hover,
+.mg-idee:focus-visible {
+  border-color: #ffd84a;
+  outline: none;
+}
+.mg-idee .jeu-px-plie {
+  justify-content: center;
+}
+.mg-idee-nom {
+  --jeu-p: 2.1px;
+}
+.mg-main {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 10px;
+  min-height: 60px;
+  padding-bottom: 8px;
+}
+.mg-main .mg-carte {
+  width: 168px;
+}
+.mg-table .mg-main {
+  position: absolute;
+  z-index: 6;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 900px;
+  min-height: 0;
+  padding: 0;
+}
+.mg-table .mg-main .mg-carte {
+  width: var(--lm, 104px);
+  flex: none;
+}
+@media (max-width: 560px) {
+  .mg-main .mg-carte {
+    width: calc((100% - 20px) / 3);
+  }
+  .mg-combi {
+    min-width: 0;
+    width: 100%;
+  }
+}
+/* Une famille dans la main : ses cartes côte à côte, un crochet dessous, et son nom sur un cartouche, à sa couleur. */
+.mg-groupe {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  flex: none;
+}
+.mg-groupe::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: calc(100% + 3px);
+  height: 7px;
+  border: 3px solid var(--fam, #46301a);
+  border-top: 0;
+  border-radius: 0 0 4px 4px;
+}
+.mg-groupe-nom {
+  --jeu-p: 2px;
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 12px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: max(calc(100% + 10px), 190px);
+  display: grid;
+  justify-items: center;
+  padding: 3px 6px 2px;
+  border: 3px solid var(--fam, #46301a);
+  border-radius: 3px;
+  background: rgb(242 229 192 / 0.96);
+  box-shadow: 0 2px 0 rgb(70 48 26 / 0.35);
+  text-align: center;
+}
+.mg-groupe-nom .jeu-px-plie {
+  justify-content: center;
+}
+.mg-groupe-nom.mg-groupe-pret {
+  background: #ffe9a8;
+}
+@media (max-width: 680px) {
+  .mg-groupe {
+    display: contents;
+  }
+  .mg-groupe::after,
+  .mg-groupe-nom {
+    display: none;
+  }
+}
+/* Chaque famille d'au moins deux pièces a sa couleur ; ses cartes en sont cerclées. Le survol d'une carte allume sa famille. */
+.mg-fam {
+  isolation: isolate;
+}
+.mg-fam::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  border-radius: 9px;
+  background: var(--fam);
+  box-shadow: 0 0 0 2px #fff8e7;
+  transition: inset 0.2s ease, box-shadow 0.2s ease;
+}
+.mg-meme::before {
+  inset: -7px;
+  box-shadow: 0 0 0 2px #fff8e7, 0 0 14px 4px var(--fam);
+}
+.mg-meme {
+  transform: translateY(-4px);
+}
+/* La défausse : une carte marquée descend un peu, cerclée de rouge et pâlie ; jetée, elle s'efface en descendant. */
+.mg-a-jeter {
+  transform: translateY(10px);
+}
+.mg-a-jeter .cc-carte {
+  filter: grayscale(0.45) drop-shadow(0 0 0 #e0263a) drop-shadow(0 0 3px #e0263a);
+}
+.mg-jetee {
+  transition: transform 0.35s ease, opacity 0.35s ease;
+  transform: translateY(28px);
+  opacity: 0;
+}
+
+/* ---------- La révélation ---------- */
+.mg-compte-ici {
+  transform: translateY(-6px);
+}
+.mg-tombe {
+  animation: mg-tombe 0.45s ease-out both;
+}
+.mg-posees.mg-tombe {
+  animation-name: mg-fondu;
+}
+@keyframes mg-tombe {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes mg-fondu {
+  from {
+    opacity: 0;
+  }
+}
+.mg-arrive {
+  animation: mg-arrive 0.5s ease-out both;
+}
+@keyframes mg-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.mg-coup {
+  position: absolute;
+  z-index: 9;
+  transform: translate(-50%, -50%);
+  transition: top 0.75s ease-in-out, opacity 0.3s ease;
+  pointer-events: none;
+}
+/* Les bulles de bonus : bleue pour la force, rouge pour un multiplicateur, or pour la chance. Sur l'image d'une carte
+   posée, au milieu d'un familier. */
+.mg-pop {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  z-index: 12;
+  transform: translate(-50%, -50%);
+  padding: 4px 8px 3px;
+  border: 2px solid #fff8e7;
+  border-radius: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 3px 0 rgb(7 11 31 / 0.45);
+  animation: mg-pop 0.5s ease-out both;
+}
+.mg-familier .mg-pop,
+.mg-sans-familier .mg-pop {
+  top: 50%;
+}
+.mg-pop-force {
+  background: #1f5fd6;
+}
+.mg-pop-fois {
+  background: #c2263a;
+}
+.mg-pop-chance {
+  background: #b07a12;
+  border-color: #ffe9a8;
+}
+@keyframes mg-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.85);
+  }
+}
+/* L'effet de chaque rareté quand la carte compte : la lumière du modèle unique passe sur elle, et l'éclat de sa rareté. */
+.mg-eclat .cc-carte {
+  animation: mg-lumiere 1.3s ease-in-out both;
+}
+@keyframes mg-lumiere {
+  0% {
+    --cc-x: 0;
+    --cc-y: 0.2;
+    --cc-o: 0;
+  }
+  40% {
+    --cc-o: 1;
+  }
+  100% {
+    --cc-x: 1;
+    --cc-y: 0.8;
+    --cc-o: 0;
+  }
+}
+.mg-eclat::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  z-index: 11;
+  border-radius: 12px;
+  pointer-events: none;
+  opacity: 0;
+  animation: mg-eclat 1.3s ease-out both;
+}
+@keyframes mg-eclat {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+.mg-eclat[data-fx="base"]::after,
+.mg-eclat[data-fx="commun"]::after {
+  box-shadow: 0 0 0 2px #fff8e7, 0 0 14px 4px rgb(255 248 231 / 0.75);
+}
+.mg-eclat[data-fx="peu-commun"]::after {
+  box-shadow: 0 0 0 2px #7fe39a, 0 0 16px 5px rgb(31 154 75 / 0.7);
+}
+.mg-eclat[data-fx="epique"]::after {
+  background:
+    radial-gradient(circle, transparent 52%, rgb(168 85 247 / 0.5) 60%, transparent 72%),
+    conic-gradient(from 0deg, transparent 0 8%, #e9d5ff 9% 10%, transparent 11% 33%, #e9d5ff 34% 35%, transparent 36% 58%, #e9d5ff 59% 60%, transparent 61% 83%, #e9d5ff 84% 85%, transparent 86%);
+  box-shadow: 0 0 18px 6px rgb(168 85 247 / 0.65);
+}
+.mg-eclat[data-fx="mystique"]::after {
+  background: linear-gradient(115deg, transparent 20%, rgb(255 120 200 / 0.55) 35%, rgb(120 220 255 / 0.55) 50%, rgb(255 240 120 / 0.55) 65%, transparent 80%) 0 0 / 250% 100%;
+  animation-name: mg-holo;
+  box-shadow: 0 0 18px 6px rgb(236 72 153 / 0.55);
+}
+@keyframes mg-holo {
+  0% {
+    opacity: 0;
+    background-position: 100% 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    background-position: 0 0;
+  }
+}
+.mg-eclat[data-fx="legendaire"]::after,
+.mg-eclat[data-fx="saison"]::after {
+  inset: -22px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgb(255 216 74 / 0.75) 0 4deg, transparent 4deg 22deg);
+  -webkit-mask: radial-gradient(circle, #000 30%, transparent 70%);
+  mask: radial-gradient(circle, #000 30%, transparent 70%);
+  animation-name: mg-rayons;
+}
+.mg-eclat[data-fx="legendaire"] .cc-carte,
+.mg-eclat[data-fx="saison"] .cc-carte {
+  filter: drop-shadow(0 0 10px #ffd84a);
+}
+@keyframes mg-rayons {
+  0% {
+    opacity: 0;
+    transform: rotate(0deg) scale(0.8);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(40deg) scale(1.1);
+  }
+}
+.mg-eclat[data-fx="divin"]::after {
+  inset: -16px;
+  background:
+    radial-gradient(circle at 20% 30%, #fff8e7 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 75% 20%, #fff8e7 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 60% 75%, #fff8e7 0 2px, transparent 3px),
+    radial-gradient(circle at 30% 80%, #e9d5ff 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 88% 60%, #fff8e7 0 1px, transparent 2px),
+    radial-gradient(ellipse at center, rgb(88 28 135 / 0.55), rgb(30 27 75 / 0.35) 60%, transparent 75%);
+  box-shadow: 0 0 22px 8px rgb(124 58 237 / 0.7);
+  animation-name: mg-cosmos;
+}
+@keyframes mg-cosmos {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) rotate(-6deg);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12) rotate(6deg);
+  }
+}
+/* « Passer », la pause de l'en-tête, « réduire les animations » : tout est immédiat. */
+.mg-plateau.mg-vite *,
+.fx-off .mg-plateau * {
+  transition: none !important;
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg-plateau * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ---------- La fin et l'accueil, sur la planche ---------- */
+.mg-fin {
+  position: absolute;
+  z-index: 8;
+  left: 266px;
+  top: 18px;
+  width: 736px;
+  height: 392px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.mg-plateau > .mg-fin {
+  position: static;
+  width: auto;
+  height: auto;
+  padding-block: 16px;
+}
+.mg-fin .jeu-px-plie {
+  justify-content: center;
+}
+.mg-fin-bloc {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.mg-fin-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 16px;
+}
+.mg-avis {
+  justify-self: center;
+}
+/* L'accueil : la carte du front en fond, le panneau de la partie par-dessus. */
+.mg-accueil {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 1268px);
+  min-height: min(60vh, 648px);
+  margin: 0 auto;
+  padding: 18px 12px;
+  background: var(--mg-table) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+.mg-accueil .mg-accueil-panneau {
+  position: static;
+  width: min(100%, 560px);
+  height: auto;
+  padding-block: 18px;
+}
+.mg-choix {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.mg-dit {
+  max-width: 42ch;
+}
+
+/* ---------- L'aide en trois étapes ---------- */
+.mg-aide {
+  position: absolute;
+  z-index: 30;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(480px, calc(100% - 16px));
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding-block: 12px;
+  text-align: center;
+}
+.mg-aide-titre {
+  --jeu-p: 3px;
+}
+.mg-aide-titre .jeu-px-plie {
+  justify-content: center;
+}
+.mg-aide-texte {
+  margin: 0;
+  max-width: 42ch;
+  font: 600 17px/1.4 system-ui, "Segoe UI", sans-serif;
+  color: var(--ecriture);
+}
+.mg-aide-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+}
+.mg-aide-ici {
+  outline: 4px solid #ffd84a;
+  outline-offset: 6px;
+  border-radius: 8px;
+  animation: mg-aide-ici 2.4s ease-in-out infinite;
+}
+@keyframes mg-aide-ici {
+  50% {
+    outline-color: rgb(255 216 74 / 0.35);
+  }
+}
+@media (max-width: 480px) {
+  .mg-aide-texte {
+    font-size: 16px;
+  }
+  .mg-aide-titre {
+    --jeu-p: 2.4px;
+  }
+}
+
+/* ---------- La loupe : une carte en grand à côté de celle qu'on survole ; elle ne prend jamais un clic ---------- */
+.mg-loupe {
+  position: fixed;
+  z-index: 60;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+  filter: drop-shadow(0 10px 18px rgb(7 11 31 / 0.45));
+}
+.mg-loupe.mg-loupe-vue {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s ease;
+}
+.mg-loupe,
+.mg-loupe * {
+  pointer-events: none !important;
+}
+.fx-off .mg-loupe {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg-loupe {
+    transition: none;
+  }
+}
+.mg-loupe-famille {
+  display: grid;
+  gap: 2px;
+  margin-top: 8px;
+  padding: 6px 9px;
+  border: 2px solid #46301a;
+  border-radius: 4px;
+  background: #f2e5c0;
+  color: #2b1a0c;
+  font: 600 15px/1.3 system-ui, "Segoe UI", sans-serif;
+}
+.mg-loupe-famille b {
+  font-weight: 800;
+}
+
+/* ---------- « Mon paquet » : le paquet à gauche, la garde-robe à droite ; seules les deux listes défilent ---------- */
+.mg-pq {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: 14px;
+  height: var(--h, 70vh);
+  min-width: 0;
+  padding-top: 4px;
+}
+.mg-pq-gauche {
+  display: grid;
+  grid-template-rows: auto auto auto auto auto auto auto minmax(0, 1fr);
+  justify-items: center;
+  gap: 5px;
+  min-height: 0;
+  min-width: 0;
+}
+.mg-pq-places {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 8px;
+}
+.mg-pq-place {
+  min-width: 44px;
+}
+.mg-pq-comptes {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+.mg-pq-roles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 10px;
+}
+.mg-pq-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.mg-ic {
+  display: inline-block;
+  width: 26px;
+  height: 26px;
+  background: var(--i) 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  flex: none;
+}
+.mg-pq-familier {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: var(--dl-face);
+}
+.mg-pq-familier-carte {
+  width: 50px;
+}
+.mg-pq-familier-vide {
+  width: 50px;
+}
+.mg-pq-familier-texte {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: start;
+  gap: 1px 8px;
+  min-width: 0;
+  font: 600 13px/1.3 system-ui, "Segoe UI", sans-serif;
+  color: var(--ecriture);
+}
+.mg-pq-familier-texte > :not(.mg-pq-changer) {
+  grid-column: 1;
+}
+.mg-pq-familier-texte b {
+  font-size: 15px;
+  font-weight: 800;
+}
+.mg-pq-changer {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  margin: 0;
+}
+.mg-pq-etat {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+  max-width: 100%;
+}
+.mg-pq-etat .jeu-px-plie {
+  justify-content: center;
+}
+.mg-pq-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 12px;
+}
+.mg-pq-liste {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  width: 100%;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 4px;
+}
+.mg-pq-ligne {
+  display: grid;
+  grid-template-columns: 20px 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--dl-face);
+  color: var(--ecriture);
+  font: 600 15px/1.25 system-ui, "Segoe UI", sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.mg-pq-ligne:hover,
+.mg-pq-ligne:focus-visible {
+  outline: 2px solid #ffd84a;
+  outline-offset: -2px;
+}
+.mg-role {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  background: var(--i) 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+.mg-rar {
+  width: 18px;
+  flex: none;
+}
+.mg-pq-nom {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mg-pq-fois {
+  color: var(--dl-doux);
+  white-space: nowrap;
+}
+.mg-pq-droite {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  min-height: 0;
+  min-width: 0;
+}
+.mg-pq-filtres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.mg-pq-filtre {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mg-pq-vue .jeu-btn {
+  min-width: 0;
+}
+.mg-filtre .mg-ic {
+  width: 24px;
+  height: 24px;
+}
+.mg-pq-grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  align-content: start;
+  gap: 14px 12px;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 10px 8px 2px;
+}
+.mg-pq-grille .mg-carte {
+  width: 100%;
+}
+.mg-pq-n {
+  left: auto;
+  right: -8px;
+  top: 42%;
+}
+.mg-pq-aucun {
+  align-self: center;
+  justify-self: center;
+}
+.mg-pq.mg-pq-etroit {
+  grid-template-columns: minmax(0, 1fr);
+  height: auto;
+}
+.mg-pq-etroit .mg-pq-liste {
+  max-height: 40vh;
+}
+.mg-pq-etroit .mg-pq-grille {
+  max-height: 75vh;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
