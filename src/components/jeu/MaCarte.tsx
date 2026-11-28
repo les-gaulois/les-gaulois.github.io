@@ -232,6 +232,7 @@ export default function MaCarte({
   versLeVestiaire,
   aile,
   jouer,
+  clan,
 }: {
   carte: CarteDuJoueur | null;
   pseudo: string | null | undefined;
@@ -244,13 +245,15 @@ export default function MaCarte({
   aile?: preact.ComponentChildren;
   /** Le hall : les tuiles où l'on joue, sous les chiffres. */
   jouer?: preact.ComponentChildren;
+  /** Le hall : les tuiles du clan (ce qui était au QG), sous celles où l'on joue. */
+  clan?: preact.ComponentChildren;
 }) {
   const { lu, points, relire } = useChiffres(pseudo);
   const fond = carte?.banniere ? `--banniere:url("${basePath()}/bannieres/${carte.banniere}.png")` : undefined;
   const releve = lu !== "lecture" && lu.kind === "lus" ? lu.liste : null;
   return (
     <div class={`jeu-carte ${aile || jouer ? "jeu-hall" : ""}`} data-testid="ma-carte">
-      {/* L'ordre de la page est celui du téléphone (carte, jouer, tuiles du Gaulois, chiffres) : le clavier le suit. */}
+      {/* L'ordre de la page est celui du téléphone (carte, jouer, clan, tuiles du Gaulois, chiffres) : le clavier le suit. */}
       <div class="jeu-carte-gauche">
         {carte === null ? (
           <Loading label="Lecture de votre carte…" />
@@ -273,6 +276,7 @@ export default function MaCarte({
         </div>
       </div>
       {jouer}
+      {clan}
       {aile}
       <section class="jeu-chiffres jeu-panneau jeu-n9" aria-labelledby="ma-carte-chiffres" data-testid="ma-carte-chiffres">
         <h3 id="ma-carte-chiffres" class="jeu-ruban jeu-n9">

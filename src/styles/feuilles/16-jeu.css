@@ -565,7 +565,8 @@
   align-content: start;
 }
 /* Trois tuiles égales : « LOTERIE », le plus long mot, y tient avec sa marge. Le duel se distingue par l'or et son icône. */
-.jeu-jouer {
+.jeu-jouer,
+.jeu-clan {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -580,10 +581,12 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .jeu-jouer .jeu-tuile.jeu-btn,
+.jeu-clan .jeu-tuile.jeu-btn,
 .jeu-hall .jeu-aile .jeu-tuile.jeu-btn {
   width: auto;
 }
-.jeu-jouer .jeu-tuile.jeu-btn {
+.jeu-jouer .jeu-tuile.jeu-btn,
+.jeu-clan .jeu-tuile.jeu-btn {
   padding-inline: 0;
 }
 @media (max-width: 55.99rem) {
@@ -591,6 +594,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .jeu-hall > .jeu-jouer,
+  .jeu-hall > .jeu-clan,
   .jeu-hall > .jeu-aile {
     width: 100%;
     max-width: calc(200 * var(--jeu-p));
@@ -1031,4 +1035,73 @@
 }
 .jeu-pied p {
   margin: 0;
+}
+
+/* ---------- Les tuiles du clan dans le hall (28 novembre 2026) ----------
+   Ce qui était au QG entre dans le jeu : « Ensemble », « Pari », « Conseil ». Dès 80 rem, une colonne de trois tuiles à gauche
+   de celles du Gaulois, à leur taille : le hall garde sa hauteur. Plus étroit, une rangée de trois sous celles où l'on joue,
+   dans la même colonne ; sur téléphone, après elles (ordre de la page). */
+.jeu-hall > .jeu-clan {
+  margin-top: calc(6 * var(--jeu-p));
+}
+@media (min-width: 56rem) and (max-width: 71.99rem) {
+  .jeu-carte.jeu-hall:has(> .jeu-clan) {
+    grid-template-rows: auto auto auto auto;
+  }
+  .jeu-hall:has(> .jeu-clan) > .jeu-carte-gauche {
+    grid-row: 1 / span 3;
+  }
+  .jeu-hall > .jeu-clan {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: start;
+  }
+  .jeu-hall:has(> .jeu-clan) > .jeu-aile {
+    grid-row: 4;
+  }
+}
+@media (min-width: 72rem) {
+  .jeu-carte.jeu-hall:has(> .jeu-clan) {
+    grid-template-rows: auto auto auto;
+  }
+  .jeu-hall:has(> .jeu-clan) > :is(.jeu-aile, .jeu-carte-gauche) {
+    grid-row: 1 / span 3;
+  }
+  .jeu-hall > .jeu-clan {
+    grid-column: 3;
+    grid-row: 3;
+    align-self: start;
+  }
+}
+@media (min-width: 80rem) {
+  .jeu-carte.jeu-hall:has(> .jeu-clan) {
+    grid-template-columns: auto auto auto minmax(0, calc(176 * var(--jeu-p)));
+    grid-template-rows: auto auto;
+  }
+  .jeu-hall > .jeu-clan {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+    grid-auto-flow: row;
+    grid-template-columns: calc(66 * var(--jeu-p));
+    gap: calc(10 * var(--jeu-p));
+    width: auto;
+    margin: 0 calc(-10 * var(--jeu-p)) 0 0;
+  }
+  .jeu-hall:has(> .jeu-clan) > .jeu-aile {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .jeu-hall:has(> .jeu-clan) > .jeu-carte-gauche {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+  .jeu-hall:has(> .jeu-clan) > :is(.jeu-chiffres, .jeu-jouer) {
+    grid-column: 4;
+  }
+}
+@media (min-width: 106rem) and (min-height: 58rem) {
+  .jeu-carte.jeu-hall:has(> .jeu-clan) {
+    grid-template-columns: auto auto auto minmax(0, calc(176 * var(--chiffres-p)));
+  }
 }

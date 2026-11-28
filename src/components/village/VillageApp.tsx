@@ -7,7 +7,7 @@ import { Partie, useTabs } from "../compte/Onglets";
 import { Loading, useMe } from "../compte/common";
 import Vestiaire from "../compte/Vestiaire";
 import MaCarte, { useCarteDuJoueur } from "../jeu/MaCarte";
-import { AileDuHall, JouerDuHall, VersLeHall, type PartieDuJeu } from "../jeu/HallDuJeu";
+import { AileDuHall, ClanDuHall, JouerDuHall, VersLeHall, type PartieDuJeu } from "../jeu/HallDuJeu";
 import { RessourcesDuJeu } from "../jeu/RessourcesDuJeu";
 import { ANCRE_MARCHE, RAYON_POCHETTES } from "../../lib/village/boutique-rayons";
 import { ANCRE_BANNIERES } from "../../lib/village/ecran-bannieres";
@@ -27,6 +27,14 @@ import { ANCRE_CASINO, casinoDejaVu, noterCasinoVu, useCasinoDuServeur } from ".
 import { iconeDuDuel } from "./duel/dessins-ecran";
 import { ANCRE_MAIN, useMainDuServeur } from "./main/acces";
 import { urlDeLaPlanche } from "../../lib/jeu/dans-la-page";
+import { pollsAwaitingVote } from "../../lib/compte/qg";
+import { predictionClosed, predictionToDo } from "../../lib/compte/qg-semaine";
+import { waitingOthers } from "../../lib/compte/salons";
+import { start as releverLesAppels, subscribe as suivreLesAppels } from "../compte/appels";
+import { ANCRE_CONSEIL, ANCRE_ENSEMBLE, ANCRE_PARI, useLeClan } from "./clan/donnees";
+import JouerEnsemble from "./clan/JouerEnsemble";
+import LeConseil from "./clan/LeConseil";
+import PariDeLaSemaine from "./clan/PariDeLaSemaine";
 
 /** « Ma carte », la première partie du jeu depuis le 21 novembre 2026 : `/village` s'ouvre sur elle. */
 export const ANCRE_MA_CARTE = "ma-carte";
@@ -69,13 +77,32 @@ const ONGLETS: PartieDuJeu[] = [
   // dans `/village/kit.css` (`casino-pieces.ts`). Il ne paraît que si le serveur répond à `get_casino`, et, tant que
   // `CASINO_POUR_TOUS` (`casino/acces.ts`) est faux, au seul pilote (`useCasinoDuServeur`).
   { id: ANCRE_CASINO, label: "Le casino", mot: "Casino", image: "var(--jeu-ic-casino)" },
+  // Les trois parties du clan (28 novembre 2026), venues du QG : « Ensemble » (salons, ce soir, vocal, événement), « Pari »
+  // (objectif et pronostic misé), « Conseil » (votes et idées). Elles ne paraissent qu'à un membre validé (`get_qg`).
+  { id: ANCRE_ENSEMBLE, label: "Jouer ensemble", mot: "Ensemble", dessin: "ensemble" },
+  { id: ANCRE_PARI, label: "Le pari de la semaine", mot: "Pari", dessin: "pari" },
+  { id: ANCRE_CONSEIL, label: "Le conseil", mot: "Conseil", dessin: "conseil" },
 ];
 const IDS = ONGLETS.map((onglet) => onglet.id);
-const ALIAS: Readonly<Record<string, string>> = { [ANCRE_MARCHE]: "boutique", [ANCRE_FAMILIERS]: RAYON_POCHETTES, [ANCRE_BANNIERES]: "boutique", [ANCRE_MODELES]: "boutique" };
+// Les adresses des onglets du QG (`/qg#salons`, `#semaine`, `#idees`…), pour les liens déjà envoyés, mènent à leur partie.
+const ALIAS: Readonly<Record<string, string>> = {
+  [ANCRE_MARCHE]: "boutique",
+  [ANCRE_FAMILIERS]: RAYON_POCHETTES,
+  [ANCRE_BANNIERES]: "boutique",
+  [ANCRE_MODELES]: "boutique",
+  salons: ANCRE_ENSEMBLE,
+  "ce-soir": ANCRE_ENSEMBLE,
+  evenements: ANCRE_ENSEMBLE,
+  semaine: ANCRE_PARI,
+  decisions: ANCRE_CONSEIL,
+  idees: ANCRE_CONSEIL,
+};
 const PREFIXE = "village";
 /** Les tuiles du hall : à gauche de la carte, celles du Gaulois ; sous les chiffres, celles où l'on joue (le duel en or). */
 const AILE: readonly string[] = ["gaulois", "forge", "vitrine", ANCRE_SENTIER, "boutique", RAYON_POCHETTES];
 const JOUER: readonly string[] = [ANCRE_DUEL, ANCRE_MAIN, ANCRE_CASINO, ANCRE_LOTERIE];
+/** Les tuiles du clan, sous celles où l'on joue. */
+const CLAN: readonly string[] = [ANCRE_ENSEMBLE, ANCRE_PARI, ANCRE_CONSEIL];
 
 /** Un écran du jeu : un cadre en cases autour des parties d'avant, qui gardent leurs couleurs et toutes leurs fonctions. */
 function Ecran({ children }: { children: ComponentChildren }) {
@@ -202,6 +229,25 @@ export default function VillageApp() {
     }
   }, [surLeCasino, casinoVisible]);
 
+  // Le clan (ce qui était au QG) : lu une fois le Gaulois créé, pour les étiquettes du hall, puis à chaque ouverture d'une de
+  // ses parties. Le serveur ne répond qu'à un membre validé : sans réponse, ses tuiles ne paraissent pas.
+  const surLeClan = CLAN.includes(active);
+  const membreValide = me !== null && me.signed_in && me.status === "validated";
+  const clan = useLeClan(gauloisCree && membreValide, surLeClan ? active : null);
+  const clanVisible = !!clan.qg;
+  // Les Gaulois qui attendent dans un salon : le relevé des appels, partagé avec le pop-up (`appels.ts`).
+  const [appelsEnAttente, setAppelsEnAttente] = useState(0);
+  useEffect(() => {
+    if (!clanVisible) return;
+    const fin = suivreLesAppels((etat) => setAppelsEnAttente(waitingOthers(etat.data?.calls ?? [])));
+    releverLesAppels();
+    return fin;
+  }, [clanVisible]);
+  useEffect(() => {
+    // Une adresse du clan sans le droit de l'ouvrir (compte pas encore validé, serveur qui refuse) ramène à « Ma carte ».
+    if (surLeClan && (clan.qg === null || (me !== null && me.signed_in && etape !== undefined && !membreValide))) select(ANCRE_MA_CARTE);
+  }, [surLeClan, clan.qg, me, etape, membreValide, select]);
+
   // Les boosters gagnés à la loterie qui restent à ouvrir : leur nombre, sur le bouton « Boosters ». Relu quand on quitte
   // cette partie, où ils s'ouvrent ; tant qu'elle est ouverte, l'étiquette ne paraît pas (son nombre y change à chaque
   // ouverture, et la partie le dit elle-même). De l'habillage : une panne n'écrit rien.
@@ -260,7 +306,13 @@ export default function VillageApp() {
   const sentierVisible = sentier.etat.kind === "pret" || active === ANCRE_SENTIER;
   // Le tirage du mardi : les jours qui restent, en mots. Le serveur seul tire ; ceci ne fait que compter jusqu'à mardi.
   const avantLeTirage = motsAvantLeTirage(joursAvantLeTirage(new Date()));
-  const parties = ONGLETS.filter((onglet) => (onglet.id !== ANCRE_SENTIER || sentierVisible) && (onglet.id !== ANCRE_DUEL || duelVisible) && (onglet.id !== ANCRE_MAIN || mainVisible) && (onglet.id !== ANCRE_CASINO || casinoVisible)).map((onglet): PartieDuJeu => {
+  const pronostic = clan.outils?.predictions ?? null;
+  const pronosticAPoser = pronostic !== null && predictionToDo(pronostic.placed, predictionClosed(pronostic.closesAt, Date.now()));
+  const aVoter = clan.qg ? pollsAwaitingVote(clan.qg.polls) : 0;
+  const parties = ONGLETS.filter((onglet) => (onglet.id !== ANCRE_SENTIER || sentierVisible) && (onglet.id !== ANCRE_DUEL || duelVisible) && (onglet.id !== ANCRE_MAIN || mainVisible) && (onglet.id !== ANCRE_CASINO || casinoVisible) && (!CLAN.includes(onglet.id) || clanVisible)).map((onglet): PartieDuJeu => {
+    if (onglet.id === ANCRE_ENSEMBLE && appelsEnAttente > 0) return { ...onglet, count: { value: appelsEnAttente, words: `${appelsEnAttente} ${appelsEnAttente > 1 ? "Gaulois attendent" : "Gaulois attend"} dans un salon`, tone: "vif" } };
+    if (onglet.id === ANCRE_PARI && pronosticAPoser) return { ...onglet, count: { value: 1, text: "Ouvert", words: "pronostic de la semaine ouvert, pas encore posé" } };
+    if (onglet.id === ANCRE_CONSEIL && aVoter > 0) return { ...onglet, count: { value: aVoter, words: `${aVoter} ${aVoter > 1 ? "votes" : "vote"} sans votre voix`, tone: "vif" } };
     if (onglet.id === ANCRE_CASINO && casinoNouveau) return { ...onglet, count: { value: 1, text: "Nouveau", words: "nouveau", tone: "vif" } };
     if (onglet.id === ANCRE_DUEL) return { ...onglet, image: urlDeLaPlanche("duel-menu", iconeDuDuel) };
     if (onglet.id === ANCRE_SENTIER && attendent > 0) return { ...onglet, count: { value: attendent, words: `${attendent} ${attendent > 1 ? "objets" : "objet"} à prendre`, tone: "vif" } };
@@ -284,7 +336,7 @@ export default function VillageApp() {
               </h2>
               {/* Un compte en attente n'ouvre la forge, la boutique et le QG qu'une fois validé : le texte ne lui promet rien de plus. */}
               <p class="mt-3 text-muted">
-                {me.status === "validated" ? "La forge, la boutique, le QG et la carte de l'alliance s'ouvrent dès qu'il est créé." : "Dernière étape de l'inscription : ensuite, un officier valide votre compte."}
+                {me.status === "validated" ? "La forge, la boutique, le clan et la carte de l'alliance s'ouvrent dès qu'il est créé." : "Dernière étape de l'inscription : ensuite, un officier valide votre compte."}
               </p>
             </div>
           </Ecran>
@@ -303,6 +355,7 @@ export default function VillageApp() {
                 versLeVestiaire={() => ouvrir("gaulois")}
                 aile={<AileDuHall parties={dans(AILE)} onSelect={ouvrir} />}
                 jouer={<JouerDuHall parties={dans(JOUER)} onSelect={ouvrir} />}
+                clan={<ClanDuHall parties={dans(CLAN)} onSelect={ouvrir} />}
               />
             )}
           </Partie>
@@ -395,6 +448,28 @@ export default function VillageApp() {
             </h2>
             {surLeCasino && (LeCasino ? <LeCasino etatDuServeur={casinoServeur.etat} relire={casinoServeur.relire} /> : <Loading label="Ouverture du casino…" />)}
           </Partie>
+        )}
+        {!aCreer && (clanVisible || surLeClan) && (
+          <>
+            <Partie sansOnglets prefix={PREFIXE} id={ANCRE_ENSEMBLE} active={active} slide={slide}>
+              <h2 id={`${PREFIXE}-onglet-${ANCRE_ENSEMBLE}`} class="sr-only">
+                Jouer ensemble
+              </h2>
+              {active === ANCRE_ENSEMBLE && (clan.qg === undefined ? <Loading label="Lecture du clan…" /> : <JouerEnsemble clan={clan} />)}
+            </Partie>
+            <Partie sansOnglets prefix={PREFIXE} id={ANCRE_PARI} active={active} slide={slide}>
+              <h2 id={`${PREFIXE}-onglet-${ANCRE_PARI}`} class="sr-only">
+                Le pari de la semaine
+              </h2>
+              {active === ANCRE_PARI && (clan.outils === undefined ? <Loading label="Lecture du clan…" /> : <PariDeLaSemaine clan={clan} />)}
+            </Partie>
+            <Partie sansOnglets prefix={PREFIXE} id={ANCRE_CONSEIL} active={active} slide={slide}>
+              <h2 id={`${PREFIXE}-onglet-${ANCRE_CONSEIL}`} class="sr-only">
+                Le conseil
+              </h2>
+              {active === ANCRE_CONSEIL && (clan.qg === undefined ? <Loading label="Lecture du clan…" /> : <LeConseil clan={clan} equipe={(me.rank ?? 0) >= 2} />)}
+            </Partie>
+          </>
         )}
       </div>
     </div>

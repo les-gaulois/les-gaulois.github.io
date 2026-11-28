@@ -62,6 +62,22 @@ export function JouerDuHall({ parties, onSelect }: { parties: readonly PartieDuJ
 }
 
 /**
+ * Les tuiles du clan, sous celles où l'on joue (28 novembre 2026) : ce qui était au QG, entré dans le jeu. « Ensemble » (les
+ * appels des salons, « Ce soir je joue », le vocal, le prochain événement), « Pari » (l'objectif et le pronostic misé de la
+ * semaine), « Conseil » (les votes et la boîte à idées).
+ */
+export function ClanDuHall({ parties, onSelect }: { parties: readonly PartieDuJeu[]; onSelect: (id: string) => void }) {
+  if (parties.length === 0) return null;
+  return (
+    <nav class="jeu-clan" aria-label="Le clan" data-testid="hall-clan">
+      {parties.map((p) => (
+        <Tuile key={p.id} p={p} onSelect={onSelect} />
+      ))}
+    </nav>
+  );
+}
+
+/**
  * Le retour au hall, dans la barre du jeu (`#jeu-vers-hall` de BarreDuJeu.astro), à côté du logo : sur tous les écrans sauf
  * « Ma carte ». La barre reste en haut de l'écran : le bouton se voit même au bas d'une longue partie (la boutique).
  */

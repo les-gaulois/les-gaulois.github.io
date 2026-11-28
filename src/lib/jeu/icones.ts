@@ -946,6 +946,65 @@ const GRANDES = {
     lig(g, 12, 10, 11, 13, Y);
     R(g, 7, 13, 3, 1, Y);
   }),
+
+  // ——— Les trois parties du clan, venues du QG (28 novembre 2026) ———
+
+  // « Ensemble » : trois Gaulois côte à côte, deux derrière (blond en bleu, brun en rouge), un roux devant, cerné pour se détacher.
+  ensemble: faire((g) => {
+    for (const [cx, cheveux, tunique, ombre] of [
+      [6, y, B, b],
+      [18, M, Rg, r],
+    ] as const) {
+      rr(g, cx - 4, 12, 9, 10, 2, tunique);
+      R(g, cx + 2, 14, 2, 8, ombre);
+      ell(g, cx + 0.5, 8.5, 3.6, 3.6, PEAU);
+      ell(g, cx + 0.5, 6.4, 3.8, 2.3, cheveux);
+      R(g, cx - 1, 9, 1, 1, k);
+      R(g, cx + 2, 9, 1, 1, k);
+    }
+    rr(g, 6, 14, 13, 9, 2, k);
+    rr(g, 7, 15, 11, 8, 2, G);
+    R(g, 14, 16, 3, 6, vf);
+    R(g, 11, 15, 3, 2, y);
+    ell(g, 12.5, 11, 4.7, 4.7, k);
+    ell(g, 12.5, 11, 3.7, 3.7, PEAU);
+    ell(g, 12.5, 8.6, 3.9, 2.3, ROUX);
+    R(g, 10, 8, 2, 1, ROUX_CLAIR);
+    R(g, 11, 11, 1, 1, k);
+    R(g, 14, 11, 1, 1, k);
+    R(g, 10, 13, 6, 1, ROUX);
+    R(g, 11, 14, 4, 1, ROUX_OMBRE);
+    R(g, 15, 12, 1, 2, PEAU_OMBRE);
+  }),
+  // « Pari » : deux piles de statères, l'une haute, l'autre basse, et le grand point d'interrogation du pronostic.
+  pari: faire((g) => {
+    const piece = (cx: number, cy: number): void => {
+      ell(g, cx, cy + 1, 4.6, 2, o);
+      ell(g, cx, cy, 4.6, 2, O);
+      ell(g, cx, cy - 0.5, 3.2, 1.1, y);
+    };
+    for (const cy of [20, 17, 14, 11]) piece(6, cy);
+    for (const cy of [20, 17]) piece(16, cy);
+    R(g, 3, 10, 2, 1, Y);
+    g.drawImage(grille(["..RRRR..", ".RRppRR.", "RR....RR", "......RR", ".....RR.", "....RR..", "...RR...", "...RR...", "........", "...RR...", "...RR..."], PAL), 14, 1);
+  }),
+  // « Conseil » : l'urne de bois et la tablette de vote, cochée de vert, qui entre dans sa fente.
+  conseil: faire((g) => {
+    rr(g, 3, 12, 18, 10, 1, M);
+    R(g, 4, 13, 1, 8, N);
+    R(g, 3, 16, 18, 1, m);
+    R(g, 3, 20, 18, 1, m);
+    R(g, 10, 17, 4, 3, O);
+    R(g, 10, 17, 4, 1, y);
+    R(g, 2, 10, 20, 3, N);
+    R(g, 2, 10, 20, 1, "#f0c890");
+    R(g, 7, 11, 10, 1, k);
+    R(g, 8, 1, 8, 11, w);
+    R(g, 8, 1, 8, 1, "#ffffff");
+    R(g, 15, 2, 1, 9, W);
+    lig(g, 9, 6, 11, 8, vf, 2);
+    lig(g, 11, 8, 14, 3, vf, 2);
+  }),
 } as const;
 
 export type NomDeGrandeIcone = keyof typeof GRANDES;

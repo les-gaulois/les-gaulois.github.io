@@ -95,6 +95,9 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   // « La main de Gaulois » : le boss du jour et les énigmes (phase 5, 28 novembre 2026), sous le panneau de la machine et
   // par-dessus l'écran. Classes `mgb-…`, sur l'écran de la main (28-jeu-main.css).
   { fichier: "30-jeu-main-boss.css", pages: ["/village", "/direction"] },
+  // Les parties du clan de « Mon Gaulois » (28 novembre 2026), venues du QG : « Ensemble », « Pari », « Conseil ». Classes
+  // `clan-…` (src/components/village/clan/).
+  { fichier: "31-jeu-clan.css", pages: ["/village", "/direction"] },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */
