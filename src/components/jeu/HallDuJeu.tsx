@@ -28,7 +28,7 @@ export interface PartieDuJeu extends TabItem {
 function Tuile({ p, onSelect }: { p: PartieDuJeu; onSelect: (id: string) => void }) {
   const nombre = p.count && p.count.value > 0 ? p.count : null;
   return (
-    <button type="button" class={`jeu-btn ${p.or ? "jeu-tuile-or" : "jeu-btn-clair"} jeu-n9 jeu-tuile`} data-testid={`hall-${p.id}`} onClick={() => onSelect(p.id)}>
+    <button type="button" class={`jeu-btn ${p.or ? "jeu-tuile-or" : "jeu-btn-clair"} jeu-n9 jeu-tuile`} data-testid={`hall-${p.id}`} data-partie={p.id} onClick={() => onSelect(p.id)}>
       {p.image ? <i class="jeu-ic jeu-tuile-ic" style={`--i:${p.image}`} aria-hidden="true" /> : p.dessin && <Icone nom={p.dessin} classe="jeu-tuile-ic" />}
       {/* Sur l'or, l'écriture est à l'encre ; sur le clair (blanc-gris depuis le 28 novembre 2026), en gris foncé. */}
       <Px t={p.mot} couleur={p.or ? "encre" : "gris"} muet />
