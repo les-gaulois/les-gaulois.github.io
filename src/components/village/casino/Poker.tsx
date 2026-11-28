@@ -303,13 +303,13 @@ export default function LePoker() {
         <PanneauDuCroupier croupier={crou} classe="pk-croupier" />
         <div class="pk-gestes cas-panneau jeu-n9">
           <div class="pk-coups">
-            <Bouton ton="or" mot="Tirer" nom="Tirer : les cartes non gardées sont remplacées" classe="pk-tirer cas-btn-large" disabled={phase !== "choix"} onClick={() => void tirer()} />
+            <Bouton ton="or" icone="cartes" mot="Tirer" nom="Tirer : les cartes non gardées sont remplacées" classe="pk-tirer cas-btn-large" disabled={phase !== "choix"} onClick={() => void tirer()} />
             <button type="button" class="jeu-btn jeu-n9 jeu-btn-bleu pk-barde" title="Le conseil du barde : le meilleur choix" disabled={phase !== "choix" || reflechit} onClick={demanderConseil}>
               <Pic nom="livre" />
               <Mots t={reflechit ? "Le barde compte…" : "Le conseil du barde"} couleur="creme" relief="cerne" muet />
               <span class="sr-only">Le conseil du barde : le meilleur choix</span>
             </button>
-            {phase === "fini" && d > 0 && <Bouton ton="or" mot={`Rejouer ${d}`} nom={`Rejouer la même mise : ${d} statères`} classe="pk-rejouer" onClick={rejouer} />}
+            {phase === "fini" && d > 0 && <Bouton ton="or" icone="rejouer" mot={`Rejouer ${d}`} nom={`Rejouer la même mise : ${d} statères`} classe="pk-rejouer" onClick={rejouer} />}
           </div>
           <span class={`pk-barde-dit ${bardeMot ? "pk-vu" : ""}`} aria-hidden="true">
             {bardeMot && <Mots t={bardeMot} couleur="or" plie muet />}
@@ -317,7 +317,7 @@ export default function LePoker() {
           <p class="sr-only" aria-live="polite" ref={direEl} />
         </div>
         <div class="pk-pupitre" onClick={surPupitre}>
-          <Pupitre pupitre={pup} action="Distribuer" nomAction="Distribuer les cartes" surAction={() => void lancer()} />
+          <Pupitre pupitre={pup} action="Distribuer" iconeAction="cartes" nomAction="Distribuer les cartes" surAction={() => void lancer()} />
         </div>
         <div class="cas-tapis pk-gains" role="list" aria-label="La table des gains">
           {lignes.map((s) => (

@@ -1022,7 +1022,7 @@ export default function LaMachine() {
         </section>
         <div class="machine-droite">
           <PanneauDuCroupier croupier={crou} />
-          <Pupitre pupitre={pup} action="Tirer" nomAction="Tirer le levier" surAction={tirerLeLevier} classe="machine-pupitre" />
+          <Pupitre pupitre={pup} action="Tirer" iconeAction="levier" nomAction="Tirer le levier" surAction={tirerLeLevier} classe="machine-pupitre" />
           <div class="cas-tapis" role="group" aria-label="La table des gains">
             <div class="machine-tapis" role="list">
               {[0, 1, 2, 3, 4].map((r) => {

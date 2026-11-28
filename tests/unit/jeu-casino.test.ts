@@ -16,12 +16,16 @@ import {
   JEUX_DU_HALL,
   MOYENNE_DU_JEU,
   casinoMontre,
+  chiffreDuCompte,
+  dureeDuCompte,
+  feteDuPaiement,
   jeuxDeLaCategorie,
   lireEtatDuCasino,
   motsDuRefus,
   netDeLaPartie,
   niveauDuTour,
   noteDuNiveau,
+  piecesDuPaiement,
   refusDesMemesMises,
   refusDuJeton,
   resumeDeLaPartie,
@@ -477,6 +481,39 @@ describe("l'écran du casino", () => {
     expect(niveauDuTour(3600, 100, true)).toBe("grand");
     expect(niveauDuTour(100, 100, true)).toBe("rendue");
     expect(noteDuNiveau("partiel", 110)).toBe("Rendus sur 110 misés");
+  });
+
+  it("paie à l'écran ce que le serveur rend, rien de plus : le compte finit sur son nombre, la fête suit le gain", () => {
+    // Le chiffre de la plaque monte sans jamais redescendre ni dépasser, et finit exactement sur ce qui revient.
+    for (const rendu of [0, 7, 50, 200, 3600, 20000]) {
+      let avant = 0;
+      for (let k = 0; k <= 1.0001; k += 0.01) {
+        const c = chiffreDuCompte(rendu, k);
+        expect(Number.isInteger(c)).toBe(true);
+        expect(c).toBeGreaterThanOrEqual(avant);
+        expect(c).toBeLessThanOrEqual(rendu);
+        avant = c;
+      }
+      expect(chiffreDuCompte(rendu, 1)).toBe(rendu);
+      expect(chiffreDuCompte(rendu, 0)).toBe(0);
+    }
+    // Rien ne vole quand rien ne revient ; un statère pour un rendu partiel, deux pour la mise rendue, plus pour un gain.
+    expect(piecesDuPaiement(0, 100)).toBe(0);
+    expect(piecesDuPaiement(50, 100)).toBe(1);
+    expect(piecesDuPaiement(100, 100)).toBe(2);
+    expect(piecesDuPaiement(200, 100)).toBe(5);
+    expect(piecesDuPaiement(3600, 100)).toBe(13);
+    expect(piecesDuPaiement(25000, 100)).toBe(16);
+    expect(dureeDuCompte(0, 100)).toBe(0);
+    expect(dureeDuCompte(100, 100)).toBe(450);
+    expect(dureeDuCompte(200, 100)).toBe(1000);
+    expect(dureeDuCompte(25000, 100)).toBe(2200);
+    // La lueur seulement pour plus que la mise ; « beau » dès 3 fois, « grand » dès 9 fois.
+    expect(feteDuPaiement(100, 100)).toBeNull();
+    expect(feteDuPaiement(110, 100)).toBe("gain");
+    expect(feteDuPaiement(300, 100)).toBe("beau");
+    expect(feteDuPaiement(900, 100)).toBe("grand");
+    expect(feteDuPaiement(10, 0)).toBeNull();
   });
 
   it("refuse au pupitre le jeton de trop : la table, le reste du jour, la bourse", () => {

@@ -4,7 +4,7 @@ import { SONS } from "../../../lib/jeu/casino-sons";
 import { JETONS, jeton, type ValeurDeJeton } from "../../../lib/jeu/casino-toile";
 import { etatDuPlafond, motsDuRefus, refusDesMemesMises, refusDuJeton, secondesAvantLaMinute } from "../../../lib/village/ecran-casino";
 import { useCasino } from "./contexte";
-import { Bouton, Mots, Peinture } from "./Pieces";
+import { Bouton, Mots, Peinture, Pic } from "./Pieces";
 import { LigneDuPlafond } from "./Plafond";
 
 /**
@@ -159,10 +159,11 @@ export function usePupitre({ surRefus }: { surRefus?: (titre: string, sous: stri
 }
 
 /**
- * Le pupitre : `action` (le mot du bouton d'or), `nomAction` (son nom entier), `surAction` (le tour). Il se resserre tout
+ * Le pupitre : `action` (le mot du bouton d'or), `iconeAction` (son icône, à gauche du mot), `nomAction` (son nom entier),
+ * `surAction` (le tour). Il se resserre tout
  * seul dans une place étroite (jetons plus petits sous 330 pixels, gestes qui passent à la ligne).
  */
-export function Pupitre({ pupitre, action, nomAction, surAction, classe = "" }: { pupitre: PupitreDuJeu; action: string; nomAction?: string; surAction: () => void; classe?: string }) {
+export function Pupitre({ pupitre, action, iconeAction, nomAction, surAction, classe = "" }: { pupitre: PupitreDuJeu; action: string; iconeAction?: string; nomAction?: string; surAction: () => void; classe?: string }) {
   const { limites, etat } = useCasino();
   // Le plafond du jour atteint : le pupitre s'éteint, et la phrase le dit à côté des jetons (`LigneDuPlafond`).
   const eteint = etatDuPlafond(etat)?.niveau === "atteint";
@@ -198,8 +199,8 @@ export function Pupitre({ pupitre, action, nomAction, surAction, classe = "" }: 
         ))}
       </div>
       <LigneDuPlafond />
-      <div class="cas-compte">
-        <Mots t="Sur la table" couleur="doux" />
+      <div class="cas-compte" title="Sur la table">
+        <Pic nom="pile" classe="cas-compte-ic" />
         <span class="cas-total">
           <Mots t={`${total} sur ${limites.plafond}`} couleur="or" p={3} dit={`${total} statères sur ${limites.plafond}`} />
         </span>
@@ -220,6 +221,7 @@ export function Pupitre({ pupitre, action, nomAction, surAction, classe = "" }: 
         <Bouton icone="rejouer" nom="Reposer les mêmes mises" classe="cas-memes" disabled={ferme || !dernieres || eteint} onClick={() => pupitre.memes()} />
         <Bouton
           ton="or"
+          icone={iconeAction}
           mot={action}
           nom={nomAction ?? action}
           classe="cas-action"

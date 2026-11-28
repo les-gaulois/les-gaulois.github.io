@@ -83,10 +83,13 @@ if (typeof window !== "undefined")
  * Annonce la bourse à la barre du jeu (`gal:solde`), comme le fait `call` pour toute réponse qui porte `solde`. Le casino
  * l'annonce lui-même, en deux temps, avec les nombres du serveur : la mise prise dès la réponse, le gain une fois le
  * résultat montré (`solde_apres`). La barre ne montre jamais un résultat avant la roue.
+ *
+ * `roule` (le paiement, 28 novembre 2026) : la barre, qui sait déjà le solde, fait monter son chiffre de l'ancien au nouveau,
+ * à l'arrivée des statères qui volent de la plaque (`attente`), en `duree` millisecondes. Le solde lu reste celui du serveur.
  */
-export function annoncerLeSolde(solde: number): void {
+export function annoncerLeSolde(solde: number, roule?: { attente: number; duree: number }): void {
   if (typeof window === "undefined" || !Number.isSafeInteger(solde) || solde < 0) return;
-  window.dispatchEvent(new CustomEvent(SOLDE_ANNONCE, { detail: { solde } }));
+  window.dispatchEvent(new CustomEvent(SOLDE_ANNONCE, { detail: roule ? { solde, roule } : { solde } }));
 }
 
 /** Suit la bourse de la barre (le dernier solde du serveur), `null` tant qu'on ne la connaît pas. */

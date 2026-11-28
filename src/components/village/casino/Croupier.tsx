@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { medaillon, type Croupier as NomDuCroupier, type Visage } from "../../../lib/jeu/casino-dessins";
 import { SONS } from "../../../lib/jeu/casino-sons";
 import { nombreEcrit } from "../../../lib/jeu/ecriture";
-import { niveauDuTour, noteDuNiveau, type NiveauDuTour } from "../../../lib/village/ecran-casino";
-import { useJour } from "./commun";
+import { chiffreDuCompte, dureeDuCompte, feteDuPaiement, niveauDuTour, noteDuNiveau, type NiveauDuTour } from "../../../lib/village/ecran-casino";
+import { PxChiffres } from "../../jeu/Pixels";
+import { sansMouvement, useJour } from "./commun";
 import { Mots, Peinture } from "./Pieces";
 
 /**
@@ -90,6 +91,32 @@ export function PanneauDuCroupier({ croupier, classe = "" }: { croupier: Croupie
   }, [etat.tour]);
   const r = etat.resultat;
   const gagne = r !== null && (r.niveau === "gain" || r.niveau === "grand");
+  // Le paiement (28 novembre 2026) : le chiffre de la plaque monte de zéro à ce qui revient, plus longtemps pour un plus beau
+  // gain, et finit toujours sur le nombre du serveur (`chiffreDuCompte`). Sans mouvement, il est là d'emblée.
+  const [compte, setCompte] = useState<number | null>(null);
+  useEffect(() => {
+    if (!r || !etat.vu) return;
+    const duree = dureeDuCompte(r.rendu, r.mise);
+    if (!duree || sansMouvement()) return setCompte(null);
+    setCompte(0);
+    // Le chiffre part avec le saut de la plaque (0,15 seconde) ; une image tous les 45 millisecondes au plus.
+    const t0 = performance.now() + 150;
+    let dernier = -1e9;
+    let image = 0;
+    const pas = (t: number): void => {
+      const k = Math.min(1, Math.max(0, (t - t0) / duree));
+      if (k === 1) return setCompte(null);
+      if (t - dernier >= 45) {
+        dernier = t;
+        setCompte(chiffreDuCompte(r.rendu, k));
+      }
+      image = requestAnimationFrame(pas);
+    };
+    image = requestAnimationFrame(pas);
+    return () => cancelAnimationFrame(image);
+  }, [etat.tour]);
+  const chiffre = r ? (compte ?? r.rendu) : 0;
+  const fete = r ? feteDuPaiement(r.rendu, r.mise) : null;
   return (
     <div class={`jeu-n9 cas-panneau cas-croupier ${etroit ? "cas-croupier-etroit" : ""} ${classe}`} ref={ref}>
       <Peinture toile={portrait} classe="cas-medaillon" titre="Le croupier, un Gaulois" />
@@ -100,7 +127,7 @@ export function PanneauDuCroupier({ croupier, classe = "" }: { croupier: Croupie
           {etat.titre + (etat.sous ? `. ${etat.sous}` : "")}
         </span>
       </div>
-      <div class={`cas-resultat ${etat.vu ? "cas-vu" : ""}`} data-niveau={r?.niveau} ref={plaque}>
+      <div class={`cas-resultat ${etat.vu ? "cas-vu" : ""}`} data-niveau={r?.niveau} data-fete={fete ?? undefined} ref={plaque}>
         {r && r.signe ? (
           <span class={`cas-signe cas-gemme cas-${r.ton ?? "feutre"} jeu-n9`}>
             <Mots t={r.signe} couleur="creme" p={4} muet />
@@ -109,7 +136,7 @@ export function PanneauDuCroupier({ croupier, classe = "" }: { croupier: Croupie
         {r && (
           <div class="cas-gain">
             <span class="cas-gain-n">
-              <Mots t={gagne ? `+${nombreEcrit(r.rendu)}` : nombreEcrit(r.rendu)} couleur={gagne ? "or" : r.niveau === "perdu" ? "doux" : "texte"} p={4} muet />
+              <PxChiffres t={gagne ? `+${nombreEcrit(chiffre)}` : nombreEcrit(chiffre)} couleur={gagne ? "or" : r.niveau === "perdu" ? "doux" : "texte"} />
             </span>
             <span class="cas-gain-note">
               <Mots t={r.note ?? noteDuNiveau(r.niveau, r.mise)} couleur="doux" muet plie />

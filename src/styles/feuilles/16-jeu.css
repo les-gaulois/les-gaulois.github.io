@@ -86,6 +86,13 @@
 .jeu-px-cerne > i {
   margin: calc(-1 * var(--jeu-p));
 }
+/* Un nombre qui roule, une image par signe (`PxChiffres`) : un signe tous les six pas, comme dans un mot ; les cernes se touchent. */
+.jeu-px-chiffres {
+  gap: var(--jeu-p);
+}
+.jeu-px-chiffres-cerne > i + i {
+  margin-left: calc(-2 * var(--jeu-p));
+}
 
 /* Les icônes : 24 cases en couleur (--jeu-ic-*), 16 cases en blanc (--jeu-pic-*). */
 .jeu-ic,

@@ -355,6 +355,37 @@ export function noteDuNiveau(n: NiveauDuTour, mise: number): string {
   return { perdu: "Rien cette fois", partiel: `Rendus sur ${nombreEcrit(mise)} misés`, rendue: "Mise rendue", gain: "Mise comprise", grand: "Mise comprise" }[n];
 }
 
+/* ---------- Le paiement (28 novembre 2026) ---------- */
+
+/** La fête d'un tour qui rend plus que la mise : « gain », « beau » dès 3 fois la mise, « grand » dès 9 fois. */
+export type FeteDuPaiement = "gain" | "beau" | "grand";
+export function feteDuPaiement(rendu: number, mise: number): FeteDuPaiement | null {
+  if (!(mise > 0) || !(rendu > mise)) return null;
+  return rendu >= 9 * mise ? "grand" : rendu >= 3 * mise ? "beau" : "gain";
+}
+
+/** Les statères qui volent de la plaque à la bourse : un pour un rendu partiel, deux pour la mise rendue, de 4 à 16 pour un gain. */
+export function piecesDuPaiement(rendu: number, mise: number): number {
+  if (!(rendu > 0) || !(mise > 0)) return 0;
+  if (rendu < mise) return 1;
+  if (rendu === mise) return 2;
+  return Math.min(16, 3 + Math.round(2 * Math.log2(rendu / mise)));
+}
+
+/** Le temps, en millisecondes, que met le chiffre de la plaque à monter jusqu'à ce qui revient : plus long pour un plus beau gain. */
+export function dureeDuCompte(rendu: number, mise: number): number {
+  if (!(rendu > 0) || !(mise > 0)) return 0;
+  if (rendu <= mise) return 450;
+  return Math.round(Math.min(2200, 700 + 300 * Math.log2(rendu / mise)));
+}
+
+/** Le chiffre montré à l'instant `k` (de 0 à 1) du compte : il monte vite, ralentit, et finit exactement sur `rendu`. */
+export function chiffreDuCompte(rendu: number, k: number): number {
+  if (!(k < 1)) return rendu;
+  if (!(k > 0)) return 0;
+  return Math.min(rendu, Math.round(rendu * (1 - (1 - k) ** 3)));
+}
+
 /* ---------- Le pupitre de mise ---------- */
 
 /** Ce que regarde le pupitre avant de poser un jeton : ce qu'il y a sur la table, et ce que le serveur permet. */

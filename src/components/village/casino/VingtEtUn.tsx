@@ -503,12 +503,12 @@ export default function LeVingtEtUn() {
             <span class={`vu-druide-dit ${druideVu ? "vu-vu" : ""}`} aria-hidden="true">
               {druideMot && <Mots t={druideMot} couleur="or" muet />}
             </span>
-            {montreRejouer && <Bouton ton="or" mot={`Rejouer ${d}`} nom={`Rejouer la même mise : ${d} statères`} classe="vu-rejouer" data-jeu-son="" onClick={rejouer} />}
+            {montreRejouer && <Bouton ton="or" icone="rejouer" mot={`Rejouer ${d}`} nom={`Rejouer la même mise : ${d} statères`} classe="vu-rejouer" data-jeu-son="" onClick={rejouer} />}
           </div>
           <p class="sr-only" aria-live="polite" ref={direEl} />
         </div>
         <div class="vu-pupitre" onClick={surPupitre}>
-          <Pupitre pupitre={pup} action="Distribuer" nomAction="Distribuer les cartes" surAction={() => void lancer()} />
+          <Pupitre pupitre={pup} action="Distribuer" iconeAction="cartes" nomAction="Distribuer les cartes" surAction={() => void lancer()} />
         </div>
         <div class="cas-tapis vu-trois-gains" role="list" aria-label="Trois cartes, la mise à côté : la table des gains">
           <div class="vu-trois-tete" aria-hidden="true">
