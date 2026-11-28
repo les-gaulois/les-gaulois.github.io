@@ -10,7 +10,7 @@ import { Etiquette, Icone, Px } from "../jeu/Pixels";
 import { Pixels } from "./BoutiquePixels";
 import { IconeDeRarete } from "./IconeDeRarete";
 import { CaseObjet } from "./MarcheCase";
-import type { KitDuDefile, ProprietesDeLaTeteDuDefile, ProprietesDuBoutonDuJeu, ProprietesDuPrixDuJeu } from "./kit-du-defile";
+import type { KitDuDefile, ProprietesDeLaTeteDuDefile, ProprietesDeLaTeteDuPli, ProprietesDuBoutonDuJeu, ProprietesDuPrixDuJeu } from "./kit-du-defile";
 
 /**
  * Les pièces de « La boutique » habillée en écran de jeu (21 novembre 2026, maquette validée par le pilote) : la sélection de
@@ -331,5 +331,26 @@ export function TeteDuDefile<R extends RareteDObjet>({ id, titre, icone, possede
   );
 }
 
-/** Les pièces du jeu que la boutique donne au rayon des bannières (`kit-du-defile.ts`). */
-export const KIT_DU_DEFILE: KitDuDefile = { Tete: TeteDuDefile, Bouton: BoutonDuJeu, Prix: PrixDuJeu };
+/**
+ * La tête du pli « Ma bannière sur /gaulois » au vestiaire du jeu (28 novembre 2026, demande du pilote : les boutons du jeu) :
+ * son titre en pixels, la bannière montrée en lettres du site, et le bouton bleu du kit, « Changer » ou « Fermer ». Tout le
+ * pli se clique (c'est un `summary`) : le bouton n'est qu'un dessin, son mot est dit par le titre et le nom.
+ */
+export function TeteDuPli({ titre, nom, ouvert }: ProprietesDeLaTeteDuPli) {
+  return (
+    <>
+      <span class="banniere-choix-mots">
+        <span class="banniere-choix-titre">
+          <Px t={titre} couleur="doux" plie />
+        </span>
+        <span class="banniere-choix-nom">{nom}</span>
+      </span>
+      <span class="banniere-choix-bouton jeu-btn jeu-btn-bleu jeu-n9" aria-hidden="true">
+        <Px t={ouvert ? "Fermer" : "Changer"} couleur="creme" relief="cerne" muet />
+      </span>
+    </>
+  );
+}
+
+/** Les pièces du jeu que la boutique donne au rayon des bannières, et le vestiaire au pli de sa bannière (`kit-du-defile.ts`). */
+export const KIT_DU_DEFILE: KitDuDefile = { Tete: TeteDuDefile, Bouton: BoutonDuJeu, Prix: PrixDuJeu, Etiquette, TeteDuPli };

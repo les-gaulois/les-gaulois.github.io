@@ -39,6 +39,7 @@ import { cleDeLObjet, cleDesObjetsVus, ecrireLesVus, faireLePoint, lireLesVus, n
 import { lireMesTenues, type MesTenues } from "../../lib/village/tenues-gardees";
 import { NOMS_RAYONS, RAYONS, RAYON_CORPS, cadreDuVisage, collectionDuRayon, grosPlan, motsDeLaCollection, rangerLeRayon, visageNu, type Rayon } from "../../lib/village/vestiaire-rayons";
 import { MaBanniere, useDecorDuGaulois } from "../village/Bannieres";
+import type { KitDuDefile } from "../village/kit-du-defile";
 import { Piece } from "../village/BoutiquePixels";
 import { ApercuGaulois, BarreDesRayons, Case, noterLeRetour, useSceneCollee } from "../village/Cases";
 import { LivreDeLaCollection } from "../village/Collection";
@@ -575,9 +576,9 @@ export function ChoixDuFamilier({ v, plie = true }: { v: LeVestiaire; plie?: boo
 }
 
 /** La bannière montrée sur /gaulois et le défilé de ses bannières, pour un Gaulois qui existe. */
-export function ChoixDeLaBanniere({ v, actif }: { v: LeVestiaire; actif: boolean | undefined }) {
+export function ChoixDeLaBanniere({ v, actif, kit }: { v: LeVestiaire; actif: boolean | undefined; kit?: KitDuDefile | undefined }) {
   if (!v.existait || v.me === null || !v.me.signed_in) return null;
-  return <MaBanniere actif={actif} nom={v.me.name ?? "Moi"} tenue={v.enregistree ?? v.tenue} familier={v.familiers.montre} />;
+  return <MaBanniere actif={actif} nom={v.me.name ?? "Moi"} tenue={v.enregistree ?? v.tenue} familier={v.familiers.montre} kit={kit} />;
 }
 
 /** Sans réponse de l'inventaire, le vestiaire marche quand même : un compte qui crée son Gaulois ne voit rien de plus. */

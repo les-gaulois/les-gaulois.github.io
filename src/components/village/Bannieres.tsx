@@ -258,8 +258,12 @@ export function RareteDeLaBanniere({ rarete }: { rarete: Rarete }) {
   );
 }
 
-/** La bannière montrée sur /gaulois, dite sous le défilé, à côté de ce qu'on peut en faire. */
-function SurGaulois() {
+/**
+ * La bannière montrée sur /gaulois, dite sous le défilé, à côté de ce qu'on peut en faire : une étiquette d'or du jeu quand
+ * la page donne ses pièces (`kit`), sinon la marque du site.
+ */
+function SurGaulois({ kit }: { kit?: KitDuDefile | undefined }) {
+  if (kit) return <kit.Etiquette t="Sur /gaulois" ton="or" dit="Sur /gaulois" classe="dc-etiquette" />;
   return (
     <span class="banniere-etat" data-etat="montree">
       Sur /gaulois
@@ -587,7 +591,7 @@ export function SectionDesBannieres({
                 ) : etatVu === "a-moi" ? (
                   <kit.Bouton t={occupe ? "Enregistrement" : "Mettre sur /gaulois"} icone="action-porter" dit={occupe ? "Enregistrement…" : `Mettre « ${vue.nom} » sur /gaulois`} disabled={occupe} onClick={() => void montrerIci(vue.id)} testid="banniere-montrer" />
                 ) : (
-                  <SurGaulois />
+                  <SurGaulois kit={kit} />
                 )}
                 <kit.Bouton t="Essayer sur mon Gaulois" bleu={!essai} icone="action-essayage" presse={essai} onClick={() => setEssai((e) => !e)} testid="banniere-essayer" />
               </div>
@@ -677,7 +681,27 @@ function ApercusDeLaBanniere({ lib, banniere, nom, tenue, familier, finition }: 
  * décor de son lieu, et les aperçus de la bannière du milieu. Le serveur décide (`choisir_banniere`) : la marque « Sur
  * /gaulois » ne change qu'après sa réponse.
  */
-function DefileDeMesBannieres({ lib, miennes, montree, nom, tenue, familier, choisir, finition }: { lib: Lib; miennes: readonly Banniere[]; montree: Banniere | null; nom: string; tenue: Tenue; familier: Familier | null; choisir: (id: string | null) => Promise<Issue<string | null>>; finition: FinitionDuRayon | null }) {
+function DefileDeMesBannieres({
+  lib,
+  miennes,
+  montree,
+  nom,
+  tenue,
+  familier,
+  choisir,
+  finition,
+  kit,
+}: {
+  lib: Lib;
+  miennes: readonly Banniere[];
+  montree: Banniere | null;
+  nom: string;
+  tenue: Tenue;
+  familier: Familier | null;
+  choisir: (id: string | null) => Promise<Issue<string | null>>;
+  finition: FinitionDuRayon | null;
+  kit?: KitDuDefile | undefined;
+}) {
   const [vue, setVue] = useState<string | null>(montree?.id ?? null);
   const [occupe, setOccupe] = useState(false);
   const [probleme, setProbleme] = useState<string | null>(null);
@@ -717,13 +741,20 @@ function DefileDeMesBannieres({ lib, miennes, montree, nom, tenue, familier, cho
       <div class="dc-fiche">
         <p class="banniere-description">{banniere.description}</p>
         <div class="dc-actions">
+          {/* Dans le jeu, les boutons du kit (`kit`) ; sur « Mon compte », ceux du site. */}
           {portee ? (
             <>
-              <SurGaulois />
-              <button type="button" class="btn btn-ghost" disabled={occupe} onClick={() => void mettre(null)} data-testid="banniere-retirer">
-                {occupe ? "Enregistrement…" : "Retirer"}
-              </button>
+              <SurGaulois kit={kit} />
+              {kit ? (
+                <kit.Bouton t={occupe ? "Enregistrement" : "Retirer"} bleu dit={occupe ? "Enregistrement…" : "Retirer la bannière de /gaulois"} disabled={occupe} onClick={() => void mettre(null)} testid="banniere-retirer" />
+              ) : (
+                <button type="button" class="btn btn-ghost" disabled={occupe} onClick={() => void mettre(null)} data-testid="banniere-retirer">
+                  {occupe ? "Enregistrement…" : "Retirer"}
+                </button>
+              )}
             </>
+          ) : kit ? (
+            <kit.Bouton t={occupe ? "Enregistrement" : "Mettre sur /gaulois"} icone="action-porter" dit={occupe ? "Enregistrement…" : `Mettre « ${banniere.nom} » sur /gaulois`} disabled={occupe} onClick={() => void mettre(banniere.id)} testid="banniere-mettre" />
           ) : (
             <button type="button" class="btn btn-primary" disabled={occupe} onClick={() => void mettre(banniere.id)} data-testid="banniere-mettre">
               {occupe ? "Enregistrement…" : "Mettre sur /gaulois"}
@@ -746,8 +777,9 @@ function DefileDeMesBannieres({ lib, miennes, montree, nom, tenue, familier, cho
  * (`choisir_banniere`) : il ne passe pas par l'enregistrement de la tenue. Sans bannière, une ligne mène aux bannières de
  * « La boutique », sans charger leurs dessins. En panne, le vestiaire reste. `actif` : l'onglet est ouvert ; au retour de
  * la boutique, les bannières se relisent. `nom`, `tenue` et `familier` : le membre et son Gaulois enregistré, ceux que /gaulois et la vitrine montrent.
+ * `kit` : les pièces du jeu, que le vestiaire du jeu donne (28 novembre 2026) ; sans elles (« Mon compte »), celles du site.
  */
-export function MaBanniere({ actif, nom, tenue, familier }: { actif?: boolean | undefined; nom: string; tenue: Tenue; familier: Familier | null }) {
+export function MaBanniere({ actif, nom, tenue, familier, kit }: { actif?: boolean | undefined; nom: string; tenue: Tenue; familier: Familier | null; kit?: KitDuDefile | undefined }) {
   const { etat, lire, choisir } = useBannieres({ leger: true });
   const [ouvert, setOuvert] = useState(false);
   // La finition de carte qu'il montre (rayon « Cartes »), pour les aperçus : lue quand le pli s'ouvre. De
@@ -796,18 +828,24 @@ export function MaBanniere({ actif, nom, tenue, familier }: { actif?: boolean | 
       {/* Un cadre entier à cliquer, avec la bannière montrée en petit et un bouton écrit : le pli d'une ligne ne se voyait pas. */}
       <summary>
         {vignette ? <Pixels largeur={vignette.largeur} hauteur={vignette.hauteur} cases={vignette.cases} echelle={1} class="banniere-vignette" /> : <span class="banniere-lieu" aria-hidden="true" />}
-        <span class="banniere-choix-mots">
-          <span id="banniere-choix-titre" class="banniere-choix-titre">
-            Ma bannière sur /gaulois
-          </span>
-          <span class="banniere-choix-nom">{montree ? montree.nom : "Le décor de mon lieu"}</span>
-        </span>
-        <span class="banniere-choix-bouton" aria-hidden="true">
-          {ouvert ? "Fermer" : "Changer"}
-        </span>
+        {kit ? (
+          <kit.TeteDuPli titre="Ma bannière sur /gaulois" nom={montree ? montree.nom : "Le décor de mon lieu"} ouvert={ouvert} />
+        ) : (
+          <>
+            <span class="banniere-choix-mots">
+              <span id="banniere-choix-titre" class="banniere-choix-titre">
+                Ma bannière sur /gaulois
+              </span>
+              <span class="banniere-choix-nom">{montree ? montree.nom : "Le décor de mon lieu"}</span>
+            </span>
+            <span class="banniere-choix-bouton" aria-hidden="true">
+              {ouvert ? "Fermer" : "Changer"}
+            </span>
+          </>
+        )}
       </summary>
       {/* Le défilé ne se dessine qu'une fois le pli ouvert. */}
-      {ouvert && <DefileDeMesBannieres lib={lib} miennes={miennes} montree={montree} nom={nom} tenue={tenue} familier={familier} choisir={choisir} finition={finition} />}
+      {ouvert && <DefileDeMesBannieres lib={lib} miennes={miennes} montree={montree} nom={nom} tenue={tenue} familier={familier} choisir={choisir} finition={finition} kit={kit} />}
     </details>
   );
 }

@@ -1060,6 +1060,11 @@ button.cc-carte:focus-visible .cc-face {
 .dc-prix-bouton {
   margin-left: 0.25rem;
 }
+/* « Sur /gaulois », « Sur votre carte » : l'étiquette d'or du jeu, alignée sur les boutons. */
+.dc-etiquette {
+  display: inline-flex;
+  line-height: 0;
+}
 /* « Essayer sur mon Gaulois » enfoncé : plein, comme une bascule. */
 .dc-actions .btn[aria-pressed="true"] {
   border-color: var(--ecriture);

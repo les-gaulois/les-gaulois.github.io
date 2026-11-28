@@ -525,6 +525,43 @@
 .vestiaire-jeu .banniere-choix {
   margin-top: 0;
 }
+/* La tête du pli « Ma bannière sur /gaulois » (28 novembre 2026, demande du pilote : les boutons du jeu, TeteDuPli de
+   BoutiqueDuJeu.tsx) : un panneau du kit à la place du cadre du site, le titre en pixels, le bouton bleu du kit, qui
+   s'éclaire quand on survole tout le pli. */
+:root:not([data-theme="rouge"]) .vestiaire-jeu .banniere-choix > summary {
+  align-items: center;
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(12 * var(--jeu-p)) calc(12 * var(--jeu-p)) calc(14 * var(--jeu-p));
+  border-image: var(--jeu-s-panneau) 12 12 14 fill / calc(12 * var(--jeu-p)) calc(12 * var(--jeu-p)) calc(14 * var(--jeu-p)) stretch;
+  border-radius: 0;
+  padding: calc(1 * var(--jeu-p)) calc(2 * var(--jeu-p));
+  background: none;
+  image-rendering: pixelated;
+}
+:root:not([data-theme="rouge"]) .vestiaire-jeu .banniere-choix > summary:hover,
+:root:not([data-theme="rouge"]) .vestiaire-jeu .banniere-choix[open] > summary {
+  border-color: transparent;
+}
+.vestiaire-jeu .banniere-choix > summary:focus-visible {
+  outline: var(--jeu-p) solid var(--jeu-or-focus);
+  outline-offset: var(--jeu-p);
+}
+.vestiaire-jeu .banniere-choix-titre {
+  line-height: 0;
+}
+.vestiaire-jeu .banniere-choix .banniere-choix-bouton.jeu-btn {
+  min-height: 0;
+  margin-left: auto;
+  border-radius: 0;
+  background: none;
+}
+@media (hover: hover) {
+  .vestiaire-jeu .banniere-choix > summary:hover .banniere-choix-bouton.jeu-btn {
+    --src: var(--jeu-s-btn-bleu-survol);
+    background: none;
+  }
+}
 
 /* Les cartes : une rangée qui défile de côté sur téléphone (le doigt qui part vers le haut prend la carte), une grille sur un
    grand écran (le doigt qui part de côté la prend). La rangée va jusqu'aux bords du plateau. */

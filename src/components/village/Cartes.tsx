@@ -11,6 +11,7 @@ import { Problem, Success, messageOf } from "../compte/common";
 import { BANNIERE_CHOISIE } from "./Bannieres";
 import { Compte, Dialogue, Refus } from "./BoutiqueDialogue";
 import { BoutonDuJeu, PrixDuJeu, TeteDuDefile } from "./BoutiqueDuJeu";
+import { Etiquette } from "../jeu/Pixels";
 import { CarteAnimee, RefletDeBloc } from "./CarteAnimee";
 import { DefileDeCartes, bruitDuJeu, piedDuDefile, type CarteDuDefile } from "./DefileDeCartes";
 import { CarteDeCosmetique } from "./CarteDeCosmetique";
@@ -256,9 +257,7 @@ export function SectionDesCartes({ tenue, familier = null, onSolde, onRefus }: {
               ) : etatVu === "a-moi" ? (
                 <BoutonDuJeu t={occupe ? "Enregistrement" : "Mettre sur ma carte"} icone="action-porter" dit={occupe ? "Enregistrement…" : `Mettre « ${finition.nom} » sur ma carte`} disabled={occupe} onClick={() => void choisir(finition.id)} testid="carte-montrer" />
               ) : (
-                <span class="banniere-etat" data-etat={etatVu}>
-                  Sur votre carte
-                </span>
+                <Etiquette t="Sur votre carte" ton="or" dit="Sur votre carte" classe="dc-etiquette" />
               )}
             </div>
             <div class="banniere-avis" data-testid="carte-avis">
