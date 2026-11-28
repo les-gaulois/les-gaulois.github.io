@@ -57,9 +57,9 @@ function geste(cible: Element | null): void {
     if (musiqueVoulue() && !cible?.closest("[data-jeu-musique]")) basculerLaMusique(true);
   }
 }
-// Le petit bruit des boutons du jeu et des onglets du menu, à la souris, au doigt ou au clavier.
+// Le petit bruit des boutons du jeu (les tuiles du hall en sont), à la souris, au doigt ou au clavier.
 const bruitDe = (cible: Element | null): void => {
-  const bouton = cible?.closest(".jeu-btn, .jeu-onglet");
+  const bouton = cible?.closest(".jeu-btn");
   if (bouton && !bouton.matches("[data-jeu-son]")) jouer("clic");
 };
 document.addEventListener(

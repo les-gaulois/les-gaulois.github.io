@@ -20,7 +20,7 @@ Jusqu'au 14 novembre 2026, une seule feuille de 18 000 lignes, `src/styles/globa
 | `12-qg.css` | Les onglets du QG | QG, Direction |
 | `13-compagnon.css` | Le Gaulois compagnon | toutes |
 | `14-forge.css` | La forge de « Mon Gaulois » (jusqu'au 15 novembre 2026, `14-monde.css`, avec le monde du village) | Compte (les plaques du vestiaire), Village, Direction |
-| `16-jeu.css` | Le kit en pixels et le cadre de jeu plein écran de « Mon Gaulois » (21 novembre 2026) : barre, menu, « Ma carte » ; ses images dans `/village/kit.css` (« Le kit du jeu », plus bas) | Accueil (son booster d'essai et « Du commun au divin », depuis le 22 novembre 2026), `/village`, Direction |
+| `16-jeu.css` | Le kit en pixels et le cadre de jeu plein écran de « Mon Gaulois » (21 novembre 2026) : barre, « Ma carte » et son hall de tuiles (28 novembre 2026) ; ses images dans `/village/kit.css` (« Le kit du jeu », plus bas) | Accueil (son booster d'essai et « Du commun au divin », depuis le 22 novembre 2026), `/village`, Direction |
 | `17-jeu-boosters.css` | « Les boosters » de « Mon Gaulois » (21 novembre 2026) : l'animation d'ouverture validée par le pilote (règles `bst-`, scène de `SceneDuBooster.ts`), la fenêtre et la fiche du booster habillées du kit, les paquets sur l'étal | Accueil (le booster d'essai), `/village`, Direction |
 | `19-jeu-boutique.css` | « La boutique » de « Mon Gaulois » en écran de jeu (21 novembre 2026), tout sous `.boutique-jeu` | `/village`, Direction |
 | `21-jeu-vitrine-loterie.css` | « La vitrine » et « La loterie » de « Mon Gaulois » en écran de jeu, et la démonstration des visiteurs (21 novembre 2026), sous `.vitrine-jeu`, `.loterie-jeu`, `.demo-jeu`, `.vitrine-publique` | `/village`, Direction |

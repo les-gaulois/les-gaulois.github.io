@@ -935,8 +935,8 @@
   justify-self: center;
   font-size: 0.875rem;
 }
-/* La fiche dans une colonne étroite (21 novembre 2026) : sur un écran moyen, de 768 à 1 180 pixels environ, le menu du jeu
-   et le Gaulois ne lui laissent qu'une colonne, et son prix sortait de la page. Elle prend alors la mise en page du
+/* La fiche dans une colonne étroite (21 novembre 2026) : sur un écran moyen, de 768 à 1 180 pixels environ, le Gaulois (et le
+   menu du jeu, jusqu'au 28 novembre 2026) ne lui laissent qu'une colonne, et son prix sortait de la page. Elle prend alors la mise en page du
    téléphone, d'après sa propre place et non celle de l'écran. */
 .bst-fiche {
   container: bst-fiche / inline-size;

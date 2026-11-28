@@ -371,13 +371,14 @@ function Nombre({ count }: { count: TabItem["count"] | undefined }) {
 /**
  * Une partie de l'espace, sous son onglet. Masquée, elle reste dans la page : un brouillon ou un appel en cours ne se
  * perd pas d'un onglet à l'autre. Elle glisse doucement du côté de son onglet ; le bouton pause et le réglage
- * « réduire les animations » coupent ce mouvement.
+ * « réduire les animations » coupent ce mouvement. `sansOnglets` : une partie qu'on ouvre sans barre d'onglets (les tuiles
+ * du hall de « Mon Gaulois », 28 novembre 2026) ; elle est alors une région, nommée par son titre (`<prefix>-onglet-<id>`).
  */
-export function Partie({ prefix, id, active, slide, children }: { prefix: string; id: string; active: string; slide: Slide | null; children: ComponentChildren }) {
+export function Partie({ prefix, id, active, slide, children, sansOnglets = false }: { prefix: string; id: string; active: string; slide: Slide | null; children: ComponentChildren; sansOnglets?: boolean }) {
   const shown = id === active;
   return (
     <div
-      role="tabpanel"
+      role={sansOnglets ? "region" : "tabpanel"}
       id={`${prefix}-partie-${id}`}
       aria-labelledby={`${prefix}-onglet-${id}`}
       tabIndex={0}

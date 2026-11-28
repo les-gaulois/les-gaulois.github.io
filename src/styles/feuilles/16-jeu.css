@@ -18,9 +18,8 @@
   --jeu-p: 2px;
   --jeu-ombre: rgb(10 18 48 / 0.28);
   --jeu-or-focus: #8a5a00;
-  /* La hauteur de la barre du jeu et du menu du bas (téléphone) : la page leur laisse la place. */
+  /* La hauteur de la barre du jeu : la page lui laisse la place. */
   --jeu-barre-h: calc(30 * var(--jeu-p));
-  --jeu-menu-bas-h: 0px;
 }
 :root[data-ecran="jeu"][data-mode="sombre"] {
   --jeu-ombre: rgb(2 4 14 / 0.5);
@@ -192,7 +191,6 @@
   transform: translateY(calc(2 * var(--jeu-p)));
 }
 .jeu-btn:focus-visible,
-.jeu-onglet:focus-visible,
 .jeu-logo-lien:focus-visible,
 .jeu-capsule-lien:focus-visible {
   outline: var(--jeu-p) solid var(--jeu-or-focus);
@@ -494,10 +492,8 @@
 /* Le pied du jeu : une ligne discrète, mentions légales, confidentialité, code source et la mention d'OpenFront. */
 .jeu-pied {
   position: relative;
-  /* Au-dessus du paysage (z 0, placé avant lui), au-dessous de #contenu (z 1) : le menu du bas, fixé dans #contenu, reste
-     au-dessus du pied quand une partie courte le fait remonter sous le menu (22 novembre 2026). */
+  /* Au-dessus du paysage (z 0, placé avant lui), au-dessous de #contenu (z 1). */
   z-index: 0;
-  margin-bottom: var(--jeu-menu-bas-h);
   /* Aucune marge en bas du pied : le Gaulois compagnon n'y vient pas (src/scripts/compagnon.ts). */
   padding: 10px max(16px, calc(12 * var(--jeu-p))) 0;
   font-size: 0.8125rem;
@@ -521,177 +517,202 @@
   padding-bottom: 14px;
 }
 
-/* ---------- Le menu du jeu : les parties en grosses icônes, sur le côté sur ordinateur, en bas sur téléphone ---------- */
+/* ---------- Le hall du jeu : les parties en tuiles autour de « Ma carte » (28 novembre 2026) ----------
+   Maquette « A · Le hall » choisie par le pilote (HallDuJeu.tsx) : à gauche de la carte, les tuiles du Gaulois ; sous « Mes
+   chiffres », celles où l'on joue, le duel en grand bouton d'or. Une tuile est le bouton du kit étiré (ses trois états),
+   l'icône au-dessus du mot. Le menu en colonne et la rangée d'icônes du bas (21 novembre 2026) sont retirés ; sur les autres
+   écrans, le bouton « Ma carte » de la barre ramène au hall.
+   L'ordre de la page est celui du téléphone (carte, jouer, tuiles du Gaulois, chiffres) : le clavier le suit ; plus large,
+   chaque bloc est placé dans la grille. Trois colonnes dès 72 rem (au-dessous, les chiffres seraient serrés et les mots
+   sortiraient des tuiles), deux de 56 à 72 rem (les tuiles du Gaulois sous la carte et les chiffres), une sur téléphone. */
 
-.jeu-ecrans {
-  display: grid;
-  gap: calc(14 * var(--jeu-p));
-  align-items: start;
+.jeu-tuile.jeu-btn {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: calc(3 * var(--jeu-p));
+  width: calc(66 * var(--jeu-p));
+  height: auto;
+  min-height: calc(50 * var(--jeu-p));
+  padding: calc(4 * var(--jeu-p)) calc(2 * var(--jeu-p)) calc(2 * var(--jeu-p));
 }
-.jeu-menu {
-  display: flex;
-  gap: calc(6 * var(--jeu-p));
+.jeu-tuile > .jeu-px {
+  margin-top: 0;
 }
-.jeu-onglet {
-  --src: var(--jeu-s-btn-bleu-repos);
-  --bt: 4;
-  --br: 5;
-  --bb: 8;
-  --bl: 5;
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  margin: 0;
-  padding: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.jeu-onglet .jeu-ic {
-  position: absolute;
+.jeu-tuile-ic {
   transition: transform 0.2s steps(3);
 }
-.jeu-onglet-nombre {
+@media (hover: hover) {
+  .jeu-tuile:hover .jeu-tuile-ic {
+    transform: translateY(calc(-2 * var(--jeu-p))) rotate(-6deg);
+  }
+}
+.jeu-tuile-or .jeu-tuile-ic {
+  width: calc(36 * var(--jeu-p));
+  height: calc(36 * var(--jeu-p));
+  margin-top: calc(-8 * var(--jeu-p));
+}
+.jeu-tuile-nombre {
   position: absolute;
   z-index: 3;
+  right: calc(-7 * var(--jeu-p));
+  top: calc(-9 * var(--jeu-p));
 }
-.jeu-onglet .jeu-onglet-mot-ouvert {
-  display: none;
+.jeu-aile {
+  display: grid;
+  grid-template-columns: repeat(2, calc(66 * var(--jeu-p)));
+  gap: calc(10 * var(--jeu-p)) calc(6 * var(--jeu-p));
+  align-content: start;
 }
-.jeu-onglet[aria-selected="true"] .jeu-onglet-mot-ouvert {
-  display: inline-flex;
+/* Trois tuiles égales : « LOTERIE », le plus long mot, y tient avec sa marge. Le duel se distingue par l'or et son icône. */
+.jeu-jouer {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: calc(6 * var(--jeu-p));
+  width: 100%;
 }
-.jeu-onglet[aria-selected="true"] .jeu-onglet-mot-ferme {
-  display: none;
+/* Quatre tuiles (la main de Gaulois, tant qu'elle n'est visible que du pilote) : deux rangées de deux, pour que les mots
+   tiennent. */
+.jeu-jouer:has(> :nth-child(4)) {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.jeu-jouer .jeu-tuile.jeu-btn,
+.jeu-hall .jeu-aile .jeu-tuile.jeu-btn {
+  width: auto;
+}
+.jeu-jouer .jeu-tuile.jeu-btn {
+  padding-inline: 0;
+}
+@media (max-width: 55.99rem) {
+  .jeu-carte.jeu-hall {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jeu-hall > .jeu-jouer,
+  .jeu-hall > .jeu-aile {
+    width: 100%;
+    max-width: calc(200 * var(--jeu-p));
+  }
+  .jeu-hall > .jeu-aile {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .jeu-hall > .jeu-chiffres {
+    margin-top: calc(16 * var(--jeu-p));
+  }
+}
+@media (min-width: 56rem) and (max-width: 71.99rem) {
+  .jeu-carte.jeu-hall {
+    grid-template-columns: minmax(0, auto) minmax(0, calc(176 * var(--jeu-p)));
+    grid-template-rows: auto auto auto;
+  }
+  .jeu-hall > .jeu-carte-gauche {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .jeu-hall > .jeu-chiffres {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: end;
+  }
+  .jeu-hall > .jeu-jouer {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+    margin-top: calc(6 * var(--jeu-p));
+  }
+  .jeu-hall > .jeu-aile {
+    grid-column: 1 / span 2;
+    grid-row: 3;
+    width: 100%;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (min-width: 72rem) {
+  .jeu-carte.jeu-hall {
+    grid-template-columns: auto auto minmax(0, calc(176 * var(--jeu-p)));
+    grid-template-rows: auto auto;
+    column-gap: calc(22 * var(--jeu-p));
+    align-content: center;
+  }
+  .jeu-hall > .jeu-aile {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .jeu-hall > .jeu-carte-gauche {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .jeu-hall > .jeu-chiffres {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: end;
+  }
+  .jeu-hall > .jeu-jouer {
+    grid-column: 3;
+    grid-row: 2;
+    align-self: start;
+    margin-top: calc(6 * var(--jeu-p));
+  }
+}
+/* Sur grand écran, les chiffres passent à trois pixels la case (--chiffres-p, plus bas) : leur colonne grandit avec eux. */
+@media (min-width: 106rem) and (min-height: 58rem) {
+  .jeu-carte.jeu-hall {
+    grid-template-columns: auto auto minmax(0, calc(176 * var(--chiffres-p)));
+    column-gap: calc(24 * var(--chiffres-p));
+  }
+}
+/* Sur un petit téléphone, trois tuiles par rangée : le mot et l'étiquette à une case par pixel, nets. */
+@media (max-width: 29.99rem) {
+  .jeu-hall .jeu-tuile > .jeu-px,
+  .jeu-hall .jeu-tuile-mots {
+    --jeu-p: 1px;
+  }
+  .jeu-hall .jeu-tuile.jeu-btn {
+    min-height: 0;
+    gap: calc(2 * var(--jeu-p));
+    padding-bottom: calc(1 * var(--jeu-p));
+  }
 }
 
-/* Sur ordinateur : une colonne de boutons, à gauche, qui suit la page sous la barre. */
-@media (min-width: 64rem) {
-  .jeu-ecrans {
-    grid-template-columns: calc(112 * var(--jeu-p)) minmax(0, 1fr);
-  }
-  .jeu-menu {
-    position: sticky;
-    top: calc(var(--jeu-barre-h) + 16 * var(--jeu-p));
-    flex-direction: column;
-    gap: calc(8 * var(--jeu-p));
-    padding: calc(8 * var(--jeu-p)) 0 0 calc(12 * var(--jeu-p));
-  }
-  .jeu-onglet {
-    border-style: solid;
-    border-color: transparent;
-    border-width: calc(4 * var(--jeu-p)) calc(5 * var(--jeu-p)) calc(8 * var(--jeu-p));
-    border-image-source: var(--src);
-    border-image-slice: 4 5 8 fill;
-    image-rendering: pixelated;
-    width: calc(96 * var(--jeu-p));
-    height: calc(20 * var(--jeu-p));
-    transition: transform 0.09s steps(2);
-  }
-  .jeu-onglet .jeu-ic {
-    left: calc(-16 * var(--jeu-p));
-    top: calc(-10 * var(--jeu-p));
-  }
-  .jeu-onglet > .jeu-px {
-    margin: calc(1 * var(--jeu-p)) 0 0 calc(12 * var(--jeu-p));
-  }
-  .jeu-onglet-nombre {
-    right: calc(-9 * var(--jeu-p));
-    top: calc(-11 * var(--jeu-p));
-  }
-  @media (hover: hover) {
-    .jeu-onglet:hover {
-      --src: var(--jeu-s-btn-bleu-survol);
-      transform: translateY(calc(-1 * var(--jeu-p)));
-    }
-    .jeu-onglet:hover .jeu-ic {
-      transform: translateY(calc(-2 * var(--jeu-p))) rotate(-6deg);
-    }
-    .jeu-onglet[aria-selected="true"]:hover {
-      --src: var(--jeu-s-btn-or-survol);
-    }
-  }
-  .jeu-onglet:active {
-    --src: var(--jeu-s-btn-bleu-enfonce);
-    transform: none;
-  }
-  .jeu-onglet[aria-selected="true"] {
-    --src: var(--jeu-s-btn-or-repos);
-  }
-  .jeu-onglet[aria-selected="true"]:active {
-    --src: var(--jeu-s-btn-or-enfonce);
-  }
+/* Le retour au hall, dans la barre, à côté du logo : la flèche, puis « Ma carte » ; la flèche seule au-dessous de 64 rem. */
+.jeu-vers-hall {
+  flex: none;
+  display: flex;
 }
-
-/* Sur téléphone et tablette : une rangée d'icônes, en bas de l'écran, sur un panneau. */
+.jeu-vers-hall:empty {
+  display: none;
+}
+.jeu-vers-hall-btn.jeu-btn {
+  padding: 0 calc(4 * var(--jeu-p)) 0 calc(15 * var(--jeu-p));
+}
+.jeu-vers-hall-btn .jeu-pic {
+  position: absolute;
+  left: calc(-3 * var(--jeu-p));
+  top: calc(-2 * var(--jeu-p));
+}
 @media (max-width: 63.99rem) {
-  :root[data-ecran="jeu"] {
-    --jeu-menu-bas-h: calc(34 * var(--jeu-p) + env(safe-area-inset-bottom, 0px));
+  .jeu-vers-hall-btn.jeu-btn {
+    width: calc(20 * var(--jeu-p));
+    padding: 0;
   }
-  .jeu-menu {
-    position: fixed;
-    z-index: 45;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    justify-content: space-around;
-    gap: 0;
-    padding: calc(5 * var(--jeu-p)) 4px calc(3 * var(--jeu-p) + env(safe-area-inset-bottom, 0px));
-    isolation: isolate;
+  .jeu-vers-hall-mot {
+    display: none;
   }
-  .jeu-menu::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: 0 calc(-14 * var(--jeu-p)) calc(-14 * var(--jeu-p));
-    border-style: solid;
-    border-color: transparent;
-    border-width: calc(12 * var(--jeu-p)) calc(12 * var(--jeu-p)) calc(14 * var(--jeu-p));
-    border-image: var(--jeu-s-panneau) 12 12 14 fill / calc(12 * var(--jeu-p)) calc(12 * var(--jeu-p)) calc(14 * var(--jeu-p)) stretch;
-    image-rendering: pixelated;
-  }
-  .jeu-onglet {
-    flex: 1 1 0;
-    justify-content: center;
-    min-width: 0;
-    height: calc(26 * var(--jeu-p));
-    max-width: calc(34 * var(--jeu-p));
-  }
-  .jeu-onglet .jeu-ic {
-    position: relative;
-    width: clamp(30px, calc((100vw - 24px) / 8 - 6px), calc(24 * var(--jeu-p)));
-    height: clamp(30px, calc((100vw - 24px) / 8 - 6px), calc(24 * var(--jeu-p)));
-  }
-  .jeu-onglet > .jeu-px {
+}
+/* Au-dessous de 70 rem, hors du hall, la flèche prend la place du logo (qui ramène aussi à « Ma carte ») : la barre tient sur
+   sa ligne. Le logo reste le titre de la page pour les lecteurs d'écran, et reparaît quand le clavier le visite. */
+@media (max-width: 69.99rem) {
+  .jeu-barre:has(.jeu-vers-hall-btn) .jeu-titre:not(:focus-within) {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-  .jeu-onglet-nombre {
-    right: -2px;
-    top: calc(-5 * var(--jeu-p));
-  }
-  .jeu-onglet[aria-selected="true"] .jeu-ic,
-  .jeu-onglet:hover .jeu-ic {
-    transform: translateY(calc(-3 * var(--jeu-p)));
-  }
-  .jeu-onglet[aria-selected="true"]::after {
-    content: "";
-    position: absolute;
-    left: 25%;
-    right: 25%;
-    bottom: calc(-2 * var(--jeu-p));
-    height: calc(2 * var(--jeu-p));
-    background: #ffd84a;
-    box-shadow: 0 var(--jeu-p) 0 #9c6a0c;
-  }
-  .jeu-onglet:active .jeu-ic {
-    transform: translateY(var(--jeu-p)) scale(0.9);
   }
 }
 
@@ -808,9 +829,6 @@
 .jeu-capsule[hidden] {
   display: none;
 }
-.jeu-sans-menu {
-  grid-template-columns: minmax(0, 1fr) !important;
-}
 .jeu-parties,
 .jeu-contenu {
   min-width: 0;
@@ -855,10 +873,6 @@
     --jeu-p: 1px;
   }
 }
-/* Le menu du bas ne masque jamais la fin de la page. */
-:root[data-ecran="jeu"]:not(:has(.jeu-menu)) {
-  --jeu-menu-bas-h: 0px;
-}
 /* La carte du joueur, grande et nette : trois pixels et demi la case sur ordinateur, trois sur téléphone. */
 .jeu-carte-carte {
   --px: 3px;
@@ -873,32 +887,10 @@
 .jeu-carte-carte .podium-carte-case {
   margin-top: 0;
 }
-/* Le cadre en cases de la barre et du menu du bas dépasse de l'écran pour cacher ses bords : il est coupé à leur boîte,
-   sans jamais élargir la page. */
-.jeu-barre,
-.jeu-menu {
+/* Le cadre en cases de la barre dépasse de l'écran pour cacher ses bords : il est coupé à sa boîte, sans jamais élargir
+   la page. */
+.jeu-barre {
   overflow: clip;
-}
-@media (min-width: 64rem) {
-  .jeu-menu {
-    overflow: visible;
-  }
-}
-/* Sur téléphone, une étiquette du menu du bas se pose au-dessus de son icône, sans couvrir ses voisines. */
-@media (max-width: 63.99rem) {
-  .jeu-onglet-nombre {
-    right: auto;
-    left: 50%;
-    translate: -50% 0;
-    top: calc(-7 * var(--jeu-p));
-  }
-}
-@media (max-width: 63.99rem) {
-  .jeu-onglet:last-child .jeu-onglet-nombre {
-    left: auto;
-    right: 0;
-    translate: none;
-  }
 }
 
 /* ---------- Retouches de la revue de Claude Fable 5.2 (21 novembre 2026) ---------- */
@@ -923,46 +915,6 @@
   display: block;
   image-rendering: pixelated;
   filter: drop-shadow(0 var(--jeu-p) 0 var(--jeu-ombre));
-}
-/* Le menu d'ordinateur : plus d'air entre les boutons, plus de marge à gauche. */
-@media (min-width: 64rem) {
-  .jeu-ecrans {
-    grid-template-columns: calc(124 * var(--jeu-p)) minmax(0, 1fr);
-  }
-  .jeu-menu {
-    gap: calc(12 * var(--jeu-p));
-    padding-left: calc(22 * var(--jeu-p));
-  }
-}
-/* Sur téléphone : la partie ouverte sur la plaque d'or du kit, les étiquettes dans la rangée, celles en mots cachées (la
-   loterie dit son tirage elle-même). */
-@media (max-width: 63.99rem) {
-  .jeu-menu {
-    padding-top: calc(8 * var(--jeu-p));
-  }
-  .jeu-onglet[aria-selected="true"] {
-    border-style: solid;
-    border-color: transparent;
-    border-width: calc(4 * var(--jeu-p)) calc(5 * var(--jeu-p)) calc(8 * var(--jeu-p));
-    border-image: var(--jeu-s-btn-or-repos) 4 5 8 fill / calc(4 * var(--jeu-p)) calc(5 * var(--jeu-p)) calc(8 * var(--jeu-p)) stretch;
-    image-rendering: pixelated;
-    align-items: center;
-  }
-  .jeu-onglet[aria-selected="true"]::after {
-    content: none;
-  }
-  .jeu-onglet[aria-selected="true"] .jeu-ic {
-    transform: none;
-    width: clamp(24px, calc((100vw - 24px) / 8 - 22px), calc(16 * var(--jeu-p)));
-    height: clamp(24px, calc((100vw - 24px) / 8 - 22px), calc(16 * var(--jeu-p)));
-  }
-  .jeu-onglet-nombre {
-    top: calc(-5 * var(--jeu-p));
-  }
-  /* Son image seule : les lecteurs d'écran gardent les jours avant le tirage. */
-  .jeu-onglet-mots > i {
-    display: none;
-  }
 }
 /* La carte du joueur, la pièce maîtresse : plus grande, et centrée avec son bouton. */
 .jeu-carte-carte {

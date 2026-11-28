@@ -578,13 +578,11 @@ export function lancerLeDuel(racine: HTMLElement, o: OptionsDeLaScene): SceneDuD
     yZ: 0,
     ficheACote: false,
   };
-  /** La hauteur que la scène peut prendre : de son haut au menu du bas (téléphone) ou au bas de la fenêtre. */
+  /** La hauteur que la scène peut prendre : de son haut au bas de la fenêtre (plus de menu en bas depuis le hall, 28 novembre 2026). */
   function hauteurVisible(): number {
-    const menu = document.querySelector<HTMLElement>(".jeu-menu");
-    const bas = menu && getComputedStyle(menu).position === "fixed" ? menu.offsetHeight : 0;
     const haut = racine.getBoundingClientRect().top + window.scrollY;
     // La maquette comptait sa barre de 52 pixels dans la hauteur de la fenêtre : la scène garde ses mesures.
-    return Math.max(560, window.innerHeight - haut - bas - 8 + 52);
+    return Math.max(560, window.innerHeight - haut - 8 + 52);
   }
   function mesurer(): void {
     const L = scene.clientWidth;
@@ -603,7 +601,7 @@ export function lancerLeDuel(racine: HTMLElement, o: OptionsDeLaScene): SceneDuD
         cotes = true;
       } else court = hv < 52 + 8 + hCamp + 82 + 4 * BH + 46 + 176 + 28;
     }
-    // Un téléphone bas (sous la barre et au-dessus du menu du jeu, moins de 620 pixels) : la bannière à l'échelle 2 et le
+    // Un téléphone bas (sous la barre du jeu, moins de 620 pixels) : la bannière à l'échelle 2 et le
     // milieu posé sur elle, pour que tout tienne dans l'écran.
     const basTel = tel && hv < 672;
     if (tel) bs = basTel ? 2 : Math.max(2, Math.min(3, Math.floor((L - 8) / BL)));

@@ -3,7 +3,7 @@ import { ServerError, call } from "../../../lib/compte/api";
 import { lireModeGod } from "../../../lib/village/god";
 
 /**
- * Qui voit « Le duel » dans le menu du jeu (22 novembre 2026) : tout membre quand le serveur dit le duel ouvert ; tant qu'il
+ * Qui voit « Le duel » dans le hall du jeu (22 novembre 2026 ; tuile de « Ma carte » depuis le 28 novembre 2026) : tout membre quand le serveur dit le duel ouvert ; tant qu'il
  * est fermé (`internal.duel_ouvert`), le seul titulaire, c'est-à-dire le pilote. Le serveur décide : `get_mon_duel` refuse
  * `duel_ferme` à tout autre compte. Tant que la migration du duel n'est pas collée, la fonction n'existe pas encore : on
  * reconnaît alors le pilote par le mode GOD, réservé au même titulaire (`get_village_god`), et le duel d'entraînement, qui

@@ -5,7 +5,7 @@ import { lireModeGod } from "../../../lib/village/god";
 import { CASINO_POUR_TOUS } from "./acces";
 
 /**
- * La lecture de l'état du casino pour l'onglet du menu (`acces.ts`), chargée à la demande. Les coups passent par `casino` de
+ * La lecture de l'état du casino pour sa tuile du hall (`acces.ts`), chargée à la demande. Les coups passent par `casino` de
  * `src/lib/compte/api.ts` (`casino.roue`, `casino.machine`…), le seul point de contact du navigateur avec le serveur.
  */
 

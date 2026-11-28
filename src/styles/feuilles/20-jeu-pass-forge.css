@@ -341,15 +341,15 @@
   overflow: clip;
 }
 .pj-scene[data-banniere] .pj-scene-dedans {
-  /* La hauteur de la bannière : six dixièmes de la largeur de la scène (l'écran moins ses marges, et moins le menu sur
-     ordinateur), au plus toute la scène. */
+  /* La hauteur de la bannière : six dixièmes de la largeur de la scène (l'écran moins ses marges), au plus toute la scène.
+     Le menu en colonne retiré (28 novembre 2026), l'ordinateur ne retranche plus que ses marges. */
   --ciel: min(100%, calc((100vw - 4rem) * 0.6));
   background: rgb(var(--voile, 10, 18, 48));
 }
 /* La bannière, en haut sur toute la largeur ; le voile la fond dans sa teinte sombre par paliers nets, sans dégradé lisse. */
 @media (min-width: 64rem) {
   .pj-scene[data-banniere] .pj-scene-dedans {
-    --ciel: min(100%, calc((100vw - 23rem) * 0.6));
+    --ciel: min(100%, calc((100vw - 6rem) * 0.6));
   }
 }
 .pj-fond {

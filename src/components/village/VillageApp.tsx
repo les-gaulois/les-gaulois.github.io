@@ -7,7 +7,7 @@ import { Partie, useTabs } from "../compte/Onglets";
 import { Loading, useMe } from "../compte/common";
 import Vestiaire from "../compte/Vestiaire";
 import MaCarte, { useCarteDuJoueur } from "../jeu/MaCarte";
-import { MenuDuJeu, type OngletDuJeu } from "../jeu/MenuDuJeu";
+import { AileDuHall, JouerDuHall, VersLeHall, type PartieDuJeu } from "../jeu/HallDuJeu";
 import { RessourcesDuJeu } from "../jeu/RessourcesDuJeu";
 import { ANCRE_MARCHE, RAYON_POCHETTES } from "../../lib/village/boutique-rayons";
 import { ANCRE_BANNIERES } from "../../lib/village/ecran-bannieres";
@@ -32,9 +32,9 @@ import { urlDeLaPlanche } from "../../lib/jeu/dans-la-page";
 export const ANCRE_MA_CARTE = "ma-carte";
 
 /**
- * Les parties du jeu, dans l'ordre du menu : « Ma carte » (21 novembre 2026, l'écran d'accueil du jeu), « Le duel » (22
+ * Les parties du jeu : « Ma carte » (21 novembre 2026, l'écran d'accueil du jeu, son hall depuis le 28 novembre 2026), « Le duel » (22
  * novembre 2026, le duel de cartes, visible du seul pilote tant que le serveur le dit fermé), puis les sept
- * d'avant, chacune avec son icône dessinée et le mot de son bouton. Leurs adresses ne changent pas (`#gaulois`, `#sentier`,
+ * d'avant, chacune avec son icône dessinée et le mot de sa tuile du hall. Leurs adresses ne changent pas (`#gaulois`, `#sentier`,
  * `#forge`, `#boutique`, `#pochettes`, `#vitrine`, `#loterie`), ni leurs noms internes : seuls leurs noms à l'écran changent,
  * à la demande du pilote (fiche de projet « Mon Gaulois », 20-21 novembre 2026) : « Les pochettes » devient « Les boosters »,
  * « Le sentier » devient « Le pass ».
@@ -50,11 +50,11 @@ export const ANCRE_MA_CARTE = "ma-carte";
  * le soir du 16 novembre 2026) ont quitté les rayons de la boutique pour leur partie ; `#familiers` l'ouvre et descend à la
  * pochette des familiers. « La loterie » (`#loterie`, 16 novembre 2026) : le tirage du mardi à 21 h 30.
  */
-const ONGLETS: OngletDuJeu[] = [
+const ONGLETS: PartieDuJeu[] = [
   { id: ANCRE_MA_CARTE, label: "Ma carte", mot: "Ma carte", dessin: "ma-carte" },
   // « Le duel » (22 novembre 2026), le duel de cartes « Coup pour coup » : son icône est dessinée avec ses écrans. Il ne
   // paraît qu'au pilote tant que le serveur le dit fermé (`useAccesAuDuel`).
-  { id: ANCRE_DUEL, label: "Le duel", mot: "Duel" },
+  { id: ANCRE_DUEL, label: "Le duel", mot: "Duel", or: true },
   // « La main de Gaulois » (28 novembre 2026), le nouveau duel de cartes : il ne paraît que si le serveur répond à
   // `get_main_gaulois`, c'est-à-dire au seul pilote tant que le jeu est fermé (`main/acces.ts`).
   { id: ANCRE_MAIN, label: "La main de Gaulois", mot: "Main", image: "var(--jeu-ic-rayon-cartes)" },
@@ -73,6 +73,9 @@ const ONGLETS: OngletDuJeu[] = [
 const IDS = ONGLETS.map((onglet) => onglet.id);
 const ALIAS: Readonly<Record<string, string>> = { [ANCRE_MARCHE]: "boutique", [ANCRE_FAMILIERS]: RAYON_POCHETTES, [ANCRE_BANNIERES]: "boutique", [ANCRE_MODELES]: "boutique" };
 const PREFIXE = "village";
+/** Les tuiles du hall : à gauche de la carte, celles du Gaulois ; sous les chiffres, celles où l'on joue (le duel en or). */
+const AILE: readonly string[] = ["gaulois", "forge", "vitrine", ANCRE_SENTIER, "boutique", RAYON_POCHETTES];
+const JOUER: readonly string[] = [ANCRE_DUEL, ANCRE_MAIN, ANCRE_CASINO, ANCRE_LOTERIE];
 
 /** Un écran du jeu : un cadre en cases autour des parties d'avant, qui gardent leurs couleurs et toutes leurs fonctions. */
 function Ecran({ children }: { children: ComponentChildren }) {
@@ -86,16 +89,30 @@ function Ecran({ children }: { children: ComponentChildren }) {
  *
  * Un visiteur voit le Gaulois de départ et la porte. Un compte connecté finit d'abord son inscription
  * (src/lib/compte/arrivee.ts, 15 novembre 2026) : le lien de son profil OpenFront, puis son Gaulois, seul au vestiaire ; le
- * reste attend qu'il soit créé. Ensuite, le menu du jeu (MenuDuJeu.tsx) et ses parties : « Ma carte », « Le duel », le
+ * reste attend qu'il soit créé. Ensuite, le hall du jeu, « Ma carte » (HallDuJeu.tsx, 28 novembre 2026), et ses parties : « Le duel », le
  * vestiaire, le pass, la forge, la boutique, les boosters, la vitrine, la loterie et « Le casino » (22 novembre 2026, dès que
  * le serveur répond à `get_casino`). Chaque partie ne lit le serveur qu'à son
  * ouverture ; la forge et la boutique se relisent à chaque retour, et le vestiaire aussi : un objet acheté y paraît
- * aussitôt. Le palier du pass et la bourse sont dans la barre du jeu (RessourcesDuJeu.tsx).
+ * aussitôt. Le palier du pass et la bourse sont dans la barre du jeu (RessourcesDuJeu.tsx), avec le bouton « Ma carte » qui
+ * ramène au hall depuis toute autre partie.
  */
 export default function VillageApp() {
   const { me, refresh } = useMe();
   const { etape } = useArrivee(me);
   const { active, slide, select } = useTabs(IDS, ALIAS);
+  // Une partie qui s'ouvre (par une tuile du hall, le bouton « Ma carte », le logo ou un lien) s'ouvre en haut de l'écran :
+  // les tuiles sont sous la carte sur téléphone. Pas à l'ouverture de la page, qu'une adresse peut faire descendre.
+  const partieAvant = useRef(active);
+  useEffect(() => {
+    if (partieAvant.current !== active && window.scrollY > 0) window.scrollTo(0, 0);
+    partieAvant.current = active;
+  }, [active]);
+  // Ouvrir une partie d'un bouton du hall ou de la barre : la tuile ou le bouton cliqué disparaît avec l'écran qu'il quitte,
+  // le focus va donc à la partie ouverte (une région nommée par son titre), que le lecteur d'écran annonce.
+  const ouvrir = (id: string): void => {
+    select(id);
+    requestAnimationFrame(() => document.getElementById(`${PREFIXE}-partie-${id}`)?.focus({ preventScroll: true }));
+  };
   // Le pass se lit dès que la page s'ouvre à un compte qui a son Gaulois : la visite du jour est cochée, et la barre dit
   // son palier. Il se relit à chaque retour sur sa partie.
   const sentier = useSentier();
@@ -106,8 +123,8 @@ export default function VillageApp() {
     if (gauloisCree) void lireLeSentier();
   }, [gauloisCree, surLeSentier, lireLeSentier]);
 
-  // Le Gaulois vient d'être créé, seul au vestiaire : le membre y reste, au lieu de partir sur « Ma carte », la première
-  // partie du menu qui paraît alors.
+  // Le Gaulois vient d'être créé, seul au vestiaire : le membre y reste, au lieu de partir sur « Ma carte », le hall
+  // du jeu qui paraît alors.
   const etapeAvant = useRef(etape);
   useEffect(() => {
     if (etapeAvant.current === "gaulois" && etape !== undefined && etape !== "gaulois") select("gaulois");
@@ -235,15 +252,15 @@ export default function VillageApp() {
   }
 
   // Le Gaulois à créer : le vestiaire seul, sous son titre, qui nomme aussi sa partie (`village-onglet-gaulois`, l'onglet
-  // qu'il remplace). Il reste à la même place une fois le Gaulois créé : le menu paraît sans qu'il se relise.
+  // qu'il remplace). Il reste à la même place une fois le Gaulois créé : le hall paraît sans qu'il se relise.
   const aCreer = etape === "gaulois";
   const attendent = objetsQuiAttendent(sentier);
   // La partie du pass ne paraît qu'une fois le pass lu : tant que le serveur ne l'a pas (migration pas encore collée), le
-  // menu reste celui d'avant. Une adresse `#sentier` l'ouvre quand même, et dit alors que le pass ne répond pas.
+  // hall n'a pas sa tuile. Une adresse `#sentier` l'ouvre quand même, et dit alors que le pass ne répond pas.
   const sentierVisible = sentier.etat.kind === "pret" || active === ANCRE_SENTIER;
   // Le tirage du mardi : les jours qui restent, en mots. Le serveur seul tire ; ceci ne fait que compter jusqu'à mardi.
   const avantLeTirage = motsAvantLeTirage(joursAvantLeTirage(new Date()));
-  const onglets = ONGLETS.filter((onglet) => (onglet.id !== ANCRE_SENTIER || sentierVisible) && (onglet.id !== ANCRE_DUEL || duelVisible) && (onglet.id !== ANCRE_MAIN || mainVisible) && (onglet.id !== ANCRE_CASINO || casinoVisible)).map((onglet): OngletDuJeu => {
+  const parties = ONGLETS.filter((onglet) => (onglet.id !== ANCRE_SENTIER || sentierVisible) && (onglet.id !== ANCRE_DUEL || duelVisible) && (onglet.id !== ANCRE_MAIN || mainVisible) && (onglet.id !== ANCRE_CASINO || casinoVisible)).map((onglet): PartieDuJeu => {
     if (onglet.id === ANCRE_CASINO && casinoNouveau) return { ...onglet, count: { value: 1, text: "Nouveau", words: "nouveau", tone: "vif" } };
     if (onglet.id === ANCRE_DUEL) return { ...onglet, image: urlDeLaPlanche("duel-menu", iconeDuDuel) };
     if (onglet.id === ANCRE_SENTIER && attendent > 0) return { ...onglet, count: { value: attendent, words: `${attendent} ${attendent > 1 ? "objets" : "objet"} à prendre`, tone: "vif" } };
@@ -251,9 +268,10 @@ export default function VillageApp() {
     if (onglet.id === ANCRE_LOTERIE) return { ...onglet, count: { value: 1, text: avantLeTirage, words: `tirage ${avantLeTirage === "ce soir" || avantLeTirage === "demain" ? avantLeTirage : `dans ${avantLeTirage}`}` } };
     return onglet;
   });
+  const dans = (ids: readonly string[]): PartieDuJeu[] => ids.flatMap((id) => parties.filter((p) => p.id === id));
   return (
-    <div class={`village jeu-ecrans ${aCreer ? "jeu-sans-menu" : ""}`} data-testid="village">
-      {!aCreer && <MenuDuJeu prefix={PREFIXE} onglets={onglets} active={active} onSelect={select} />}
+    <div class="village" data-testid="village">
+      {!aCreer && <VersLeHall visible={!surMaCarte} onSelect={() => ouvrir(ANCRE_MA_CARTE)} />}
       {!aCreer && <RessourcesDuJeu sentier={sentier.etat.kind === "pret" ? sentier.etat.sentier : null} versLePass={() => select(ANCRE_SENTIER)} />}
       {/* Novembre doublé (27 novembre 2026) : le message, une seule fois, à qui a reçu le rattrapage. */}
       {!aCreer && <PointsDoubles actif={gauloisCree} />}
@@ -272,60 +290,80 @@ export default function VillageApp() {
           </Ecran>
         )}
         {!aCreer && (
-          <Partie prefix={PREFIXE} id={ANCRE_MA_CARTE} active={active} slide={slide}>
-            <h2 class="sr-only">Ma carte</h2>
+          <Partie sansOnglets prefix={PREFIXE} id={ANCRE_MA_CARTE} active={active} slide={slide}>
+            <h2 id={`${PREFIXE}-onglet-${ANCRE_MA_CARTE}`} class="sr-only">
+              Ma carte
+            </h2>
             {surMaCarte && (
               <MaCarte
                 carte={carte}
                 pseudo={me.openfront_username}
                 nom={me.openfront_username ?? me.name ?? null}
                 insignesDeSaison={sentier.etat.kind === "pret" ? (sentier.etat.sentier.insignes ?? []) : []}
-                versLeVestiaire={() => select("gaulois")}
+                versLeVestiaire={() => ouvrir("gaulois")}
+                aile={<AileDuHall parties={dans(AILE)} onSelect={ouvrir} />}
+                jouer={<JouerDuHall parties={dans(JOUER)} onSelect={ouvrir} />}
               />
             )}
           </Partie>
         )}
         {!aCreer && acces.kind === "ouvert" && (
-          <Partie prefix={PREFIXE} id={ANCRE_DUEL} active={active} slide={slide}>
-            <h2 class="sr-only">Le duel</h2>
+          <Partie sansOnglets prefix={PREFIXE} id={ANCRE_DUEL} active={active} slide={slide}>
+            <h2 id={`${PREFIXE}-onglet-${ANCRE_DUEL}`} class="sr-only">
+              Le duel
+            </h2>
             {surLeDuel && (LeDuel ? <LeDuel serveur={acces.serveur} /> : <Loading label="Préparation du duel…" />)}
           </Partie>
         )}
         {!aCreer && main.etat && (
-          <Partie prefix={PREFIXE} id={ANCRE_MAIN} active={active} slide={slide}>
-            <h2 class="sr-only">La main de Gaulois</h2>
+          <Partie sansOnglets prefix={PREFIXE} id={ANCRE_MAIN} active={active} slide={slide}>
+            <h2 id={`${PREFIXE}-onglet-${ANCRE_MAIN}`} class="sr-only">
+              La main de Gaulois
+            </h2>
             {surLaMain && (LaMain ? <LaMain etat={main.etat} relire={main.relire} carte={carte} /> : <Loading label="Préparation de la main de Gaulois…" />)}
           </Partie>
         )}
-        <Partie prefix={PREFIXE} id="gaulois" active={aCreer ? "gaulois" : active} slide={aCreer ? null : slide}>
+        <Partie sansOnglets prefix={PREFIXE} id="gaulois" active={aCreer ? "gaulois" : active} slide={aCreer ? null : slide}>
           {/* Le titre caché de la partie, sauf quand « Votre Gaulois », juste au-dessus, la nomme déjà. */}
-          {!aCreer && <h2 class="sr-only">Le vestiaire</h2>}
+          {!aCreer && (
+            <h2 id={`${PREFIXE}-onglet-gaulois`} class="sr-only">
+              Le vestiaire
+            </h2>
+          )}
           {/* Le vestiaire du jeu (21 novembre 2026) : le Gaulois et ses cartes posés sur le fond du jeu, comme « Ma carte ». */}
           <VestiaireDuJeu actif={aCreer || active === "gaulois"} />
         </Partie>
         {!aCreer && (
-          <Partie prefix={PREFIXE} id={ANCRE_SENTIER} active={active} slide={slide}>
-            <h2 class="sr-only">Le pass</h2>
+          <Partie sansOnglets prefix={PREFIXE} id={ANCRE_SENTIER} active={active} slide={slide}>
+            <h2 id={`${PREFIXE}-onglet-${ANCRE_SENTIER}`} class="sr-only">
+              Le pass
+            </h2>
             {/* Le pass et la forge sont habillés en écran de jeu (21 novembre 2026) : leurs propres panneaux, sans le cadre des parties d'avant. */}
             {active === ANCRE_SENTIER && <LeSentier sentier={sentier} />}
           </Partie>
         )}
         {!aCreer && (
-          <Partie prefix={PREFIXE} id="forge" active={active} slide={slide}>
-            <h2 class="sr-only">La forge</h2>
+          <Partie sansOnglets prefix={PREFIXE} id="forge" active={active} slide={slide}>
+            <h2 id={`${PREFIXE}-onglet-forge`} class="sr-only">
+              La forge
+            </h2>
             {active === "forge" && <AtelierDeLaForge />}
           </Partie>
         )}
         {!aCreer && (
-          <Partie prefix={PREFIXE} id="boutique" active={active} slide={slide}>
-            <h2 class="sr-only">La boutique</h2>
+          <Partie sansOnglets prefix={PREFIXE} id="boutique" active={active} slide={slide}>
+            <h2 id={`${PREFIXE}-onglet-boutique`} class="sr-only">
+              La boutique
+            </h2>
             {/* La boutique est habillée en écran de jeu (21 novembre 2026) : ses propres panneaux, sans le cadre des parties d'avant. */}
             {active === "boutique" && <Boutique />}
           </Partie>
         )}
         {!aCreer && (
-          <Partie prefix={PREFIXE} id={RAYON_POCHETTES} active={active} slide={slide}>
-            <h2 class="sr-only">Les boosters</h2>
+          <Partie sansOnglets prefix={PREFIXE} id={RAYON_POCHETTES} active={active} slide={slide}>
+            <h2 id={`${PREFIXE}-onglet-${RAYON_POCHETTES}`} class="sr-only">
+              Les boosters
+            </h2>
             {active === RAYON_POCHETTES && (
               <Ecran>
                 <Boutique pochettes />
@@ -334,21 +372,27 @@ export default function VillageApp() {
           </Partie>
         )}
         {!aCreer && (
-          <Partie prefix={PREFIXE} id="vitrine" active={active} slide={slide}>
-            <h2 class="sr-only">La vitrine</h2>
+          <Partie sansOnglets prefix={PREFIXE} id="vitrine" active={active} slide={slide}>
+            <h2 id={`${PREFIXE}-onglet-vitrine`} class="sr-only">
+              La vitrine
+            </h2>
             {/* La vitrine et la loterie sont habillées en écran de jeu (21 novembre 2026) : leurs propres panneaux. */}
             <VitrineDuJeu actif={active === "vitrine"} />
           </Partie>
         )}
         {!aCreer && (
-          <Partie prefix={PREFIXE} id={ANCRE_LOTERIE} active={active} slide={slide}>
-            <h2 class="sr-only">La loterie</h2>
+          <Partie sansOnglets prefix={PREFIXE} id={ANCRE_LOTERIE} active={active} slide={slide}>
+            <h2 id={`${PREFIXE}-onglet-${ANCRE_LOTERIE}`} class="sr-only">
+              La loterie
+            </h2>
             <LoterieDuMardi actif={active === ANCRE_LOTERIE} />
           </Partie>
         )}
         {!aCreer && casinoServeur.etat && (
-          <Partie prefix={PREFIXE} id={ANCRE_CASINO} active={active} slide={slide}>
-            <h2 class="sr-only">Le casino</h2>
+          <Partie sansOnglets prefix={PREFIXE} id={ANCRE_CASINO} active={active} slide={slide}>
+            <h2 id={`${PREFIXE}-onglet-${ANCRE_CASINO}`} class="sr-only">
+              Le casino
+            </h2>
             {surLeCasino && (LeCasino ? <LeCasino etatDuServeur={casinoServeur.etat} relire={casinoServeur.relire} /> : <Loading label="Ouverture du casino…" />)}
           </Partie>
         )}

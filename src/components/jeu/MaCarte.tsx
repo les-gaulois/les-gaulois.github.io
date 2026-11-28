@@ -28,6 +28,9 @@ import { Compteur, Icone, Insigne, Px } from "./Pixels";
  *
  * Rien d'inventé : un membre sans pseudo public a sa carte, sans chiffres ; un chiffre absent ne s'écrit pas (pas de zéro) ;
  * la date du relevé est écrite. Ni note globale, ni Elo, ni valeur tirée des cosmétiques.
+ *
+ * Depuis le 28 novembre 2026, « Ma carte » est aussi le hall du jeu (HallDuJeu.tsx) : `aile` (les tuiles du Gaulois, à gauche
+ * de la carte) et `jouer` (celles où l'on joue, sous les chiffres) se posent dans sa grille.
  */
 
 /** Ce qui fait la carte du joueur, lu au serveur. */
@@ -223,6 +226,8 @@ export default function MaCarte({
   nom,
   insignesDeSaison = [],
   versLeVestiaire,
+  aile,
+  jouer,
 }: {
   carte: CarteDuJoueur | null;
   pseudo: string | null | undefined;
@@ -231,12 +236,17 @@ export default function MaCarte({
   /** Les insignes des saisons du pass dont le membre a pris le dernier palier (`get_mon_sentier`), le plus récent d'abord. */
   insignesDeSaison?: readonly InsigneDuPass[];
   versLeVestiaire: () => void;
+  /** Le hall : les tuiles du Gaulois, à gauche de la carte. */
+  aile?: preact.ComponentChildren;
+  /** Le hall : les tuiles où l'on joue, sous les chiffres. */
+  jouer?: preact.ComponentChildren;
 }) {
   const { lu, points, relire } = useChiffres(pseudo);
   const fond = carte?.banniere ? `--banniere:url("${basePath()}/bannieres/${carte.banniere}.png")` : undefined;
   const releve = lu !== "lecture" && lu.kind === "lus" ? lu.liste : null;
   return (
-    <div class="jeu-carte" data-testid="ma-carte">
+    <div class={`jeu-carte ${aile || jouer ? "jeu-hall" : ""}`} data-testid="ma-carte">
+      {/* L'ordre de la page est celui du téléphone (carte, jouer, tuiles du Gaulois, chiffres) : le clavier le suit. */}
       <div class="jeu-carte-gauche">
         {carte === null ? (
           <Loading label="Lecture de votre carte…" />
@@ -258,6 +268,8 @@ export default function MaCarte({
           </button>
         </div>
       </div>
+      {jouer}
+      {aile}
       <section class="jeu-chiffres jeu-panneau jeu-n9" aria-labelledby="ma-carte-chiffres" data-testid="ma-carte-chiffres">
         <h3 id="ma-carte-chiffres" class="jeu-ruban jeu-n9">
           <Px t="Mes chiffres" couleur="creme" relief="ombre" />

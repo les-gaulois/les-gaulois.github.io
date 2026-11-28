@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from "preact/hooks";
 import type { EtatDuCasino } from "../../../lib/village/contrat-casino";
 
 /**
- * Qui voit « Le casino » dans le menu du jeu (22 novembre 2026) : un compte dont le Gaulois existe, quand le serveur répond
+ * Qui voit « Le casino » dans le hall du jeu (22 novembre 2026 ; tuile de « Ma carte » depuis le 28 novembre 2026) : un compte dont le Gaulois existe, quand le serveur répond
  * à `get_casino`, et, tant que `CASINO_POUR_TOUS` est faux, seulement le pilote. Sans la migration du casino, la fonction
- * n'existe pas : l'onglet ne paraît pas, comme le rayon « Cartes ». Le serveur décide de tout le reste (compte validé,
+ * n'existe pas : la tuile ne paraît pas, comme le rayon « Cartes ». Le serveur décide de tout le reste (compte validé,
  * casino ouvert, plafond du jour).
  *
  * Ce module ne charge rien des écrans du casino : la lecture de `get_casino` (`serveur.ts`, avec ce qu'elle tire de l'écran)

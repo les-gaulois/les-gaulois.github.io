@@ -3,11 +3,12 @@
  * 19-21 novembre 2026), recopiées dessin pour dessin, et deux de plus dessinées par Claude Fable 5.2 le 21 novembre 2026 pour
  * le site, « Ma carte » et « Retour au site ».
  *
- * - Les grandes, sur 24 cases, en couleur, avec leur cerne d'encre et leur volume (lumière en haut à gauche) : le menu du jeu
+ * - Les grandes, sur 24 cases, en couleur, avec leur cerne d'encre et leur volume (lumière en haut à gauche) : les tuiles du hall
  *   et les chiffres de « Ma carte » ; depuis le soir du 21 novembre 2026 (Claude Fable 5.2, demande du pilote : des icônes
  *   plutôt que des mots), les sept parties du corps du vestiaire (`trait-…`), les rayons de la boutique et son filtre « Tout »
  *   (`rayon-…`), les titres et boutons de la boutique et du marché (`action-…`).
- * - Les petites, sur 16 cases, en blanc : les boutons bleus de la barre du jeu (pause, son, musique, thème, retour).
+ * - Les petites, sur 16 cases, en blanc : les boutons bleus de la barre du jeu (pause, son, musique, thème, retour au site,
+ *   retour au hall de « Ma carte »).
  *
  * Aucune ne rappelle une œuvre existante. Voir « Le kit du jeu » dans docs/DESIGN.md.
  */
@@ -24,6 +25,8 @@ const PETITES = {
   musique: ["................", "................", ".......wwwww....", ".......wwwwww...", ".......w...ww...", ".......w....w...", ".......w........", ".......w........", "....wwww........", "...wwwww........", "...wwwww........", "....www.........", "................", "................", "................", "................"],
   silence: ["................", "................", ".......wwwww.w..", ".......wwwwww...", ".......w..www...", ".......w.w..w...", ".......ww.......", ".......w........", "....wwww........", "...wwwww........", "..wwwwww........", ".w..www.........", "................", "................", "................", "................"],
   lune: ["................", "................", "......wwww......", ".....wwww.......", "....wwww........", "....www.........", "....www.........", "....wwww........", "....wwwww..w....", ".....wwwwwww....", "......wwwww.....", "................", "................", "................", "................", "................"],
+  // Le retour au hall du jeu, « Ma carte » (28 novembre 2026) : une flèche vers la gauche, cernée comme « jouer ».
+  hall: ["................", "................", "......kk........", ".....kwk........", "....kwwkkkkkkk..", "...kwwwwwwwwwwk.", "..kwwwwwwwwwwwk.", "...kwWWWWWWWWWk.", "....kwWkkkkkkk..", ".....kWk........", "......kk........", "................", "................", "................", "................", "................"],
   // Dessinée par Claude Fable 5.2 (21 novembre 2026) : un cadre de porte ouvert, et une flèche qui en sort.
   retour: ["................", "................", ".......wwwwww...", ".......w....w...", "....w..w....w...", "...ww.......w...", "..wwwwwwww..w...", "..wwwwwwww..w...", "...ww.......w...", "....w..w....w...", ".......w....w...", ".......WWWWWW...", "................", "................", "................", "................"],
 } as const;

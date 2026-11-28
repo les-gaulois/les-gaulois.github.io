@@ -2,6 +2,16 @@
   {
     "date": "2026-11-28",
     "kind": "ameliore",
+    "title": "Les boutons du jeu autour de la carte",
+    "body": "« Ma carte » devient le hall de Mon Gaulois : les boutons sont posés autour de la carte du joueur, le duel en grand bouton d'or. Sur les autres écrans, le bouton « Ma carte » en haut ramène au hall.",
+    "link": {
+      "href": "/village#ma-carte",
+      "label": "Ma carte"
+    }
+  },
+  {
+    "date": "2026-11-28",
+    "kind": "ameliore",
     "title": "Des cadres fins et animés",
     "body": "Les 26 cadres de carte deviennent un liseré fin sur le bord de la carte, qui brille quand elle penche. Plus le cadre est rare, plus il bouge sur l'image : gouttes, givre, runes, aurores, éclairs.",
     "link": {
