@@ -61,7 +61,24 @@ const ROUX = "#d9742a";
 const ROUX_CLAIR = "#f5a35a";
 const ROUX_OMBRE = "#a04a14";
 
-/** Les grandes icônes, sur 24 cases. */
+/**
+ * Une icône fine (28 novembre 2026, essai demandé par le pilote : des icônes « au niveau des cartes ») : 48 cases au lieu
+ * de 24, montrées à la même taille, une case par pixel d'écran au lieu de deux. Le cerne fait deux cases, l'épaisseur du
+ * trait du reste du kit ; la lumière et l'ombre des bords, une case, plus fines.
+ */
+const fine =
+  (dessin: (g: Planche) => void, lumieres?: (g: Planche) => void) =>
+  (): Planche => {
+    const cv = new Planche(48, 48);
+    dessin(cv);
+    marge(cv, 48);
+    const fait = volume(cerne(cerne(cv)));
+    // Les lumières (étincelles, éclats) se posent après le cerne : sans trait, elles restent fines.
+    lumieres?.(fait);
+    return fait;
+  };
+
+/** Les grandes icônes, sur 24 cases (ou 48 pour les fines). */
 const GRANDES = {
   // « Ma carte » (Claude Fable 5.2, 21 novembre 2026) : une carte à collectionner au cadre d'or, un portrait sur ciel bleu,
   // un bandeau tricolore, et une seconde carte glissée derrière.
@@ -206,6 +223,91 @@ const GRANDES = {
     R(g, 19, 9, 1, 1, y);
     R(g, 21, 6, 1, 1, y);
     R(g, 3, 9, 1, 1, y);
+  }),
+  // La forge, fine (48 cases) : l'enclume d'acier sur son pied, une barre chauffée au rouge dessus, le marteau qui frappe
+  // et les étincelles.
+  "forge-fine": fine(
+    (g) => {
+      // Le pied de l'enclume, sa taille, sa table et la bigorne à gauche : l'acier en quatre tons.
+      poly(g, [[11, 43], [37, 43], [33, 37], [15, 37]], S);
+      R(g, 11, 41, 26, 2, s);
+      R(g, 16, 37, 16, 1, t);
+      R(g, 13, 39, 4, 2, "#6b7896");
+      poly(g, [[17, 31], [31, 31], [29, 37], [19, 37]], "#6b7896");
+      R(g, 19, 32, 3, 4, S);
+      R(g, 27, 32, 2, 5, s);
+      poly(g, [[3, 25], [9, 22], [12, 21], [39, 21], [44, 22], [44, 27], [35, 31], [13, 31], [10, 27]], S);
+      R(g, 12, 21, 27, 2, t);
+      R(g, 14, 23, 20, 2, "#a9b4cf");
+      R(g, 13, 29, 22, 2, s);
+      R(g, 15, 27, 18, 2, "#6b7896");
+      lig(g, 4, 25, 10, 23, t);
+      R(g, 40, 23, 3, 3, t);
+      R(g, 36, 27, 6, 1, s);
+      // La barre chauffée : le rouge, l'orange, le jaune au cœur.
+      rr(g, 18, 18, 15, 4, 1, E);
+      R(g, 19, 18, 13, 2, e);
+      R(g, 21, 18, 9, 1, j);
+      R(g, 23, 18, 4, 1, q);
+      // Le marteau : le manche de bois, la tête d'acier qui vient de frapper.
+      lig(g, 10, 17, 25, 6, m, 3);
+      lig(g, 10, 16, 24, 6, N, 1);
+      poly(g, [[22, 6], [28, 1], [37, 8], [31, 13]], S);
+      poly(g, [[25, 5], [28, 2], [32, 5], [29, 8]], t);
+      lig(g, 31, 12, 36, 8, s);
+      R(g, 33, 9, 2, 2, "#6b7896");
+    },
+    (g) => {
+      // La lueur de la barre sur la table, puis les étincelles, sans trait.
+      R(g, 17, 22, 17, 1, "#ffb07a");
+      for (const [x, yy, coul] of [[37, 15, Y], [39, 13, y], [41, 11, j], [38, 17, y], [41, 16, Y], [43, 18, j], [35, 13, j], [14, 14, y], [12, 16, Y], [16, 12, j], [40, 20, Y]] as const) R(g, x, yy, 1, 1, coul);
+      R(g, 39, 9, 1, 3, Y);
+      R(g, 38, 10, 3, 1, Y);
+      R(g, 42, 14, 1, 1, "#ffffff");
+    },
+  ),
+  // La boutique, fine (48 cases) : l'étal sous son auvent rayé à festons, ses deux poteaux, son comptoir de planches, et
+  // dessus une pile de statères, une fiole bleue et une pomme.
+  "boutique-fine": fine((g) => {
+    R(g, 6, 17, 4, 27, M);
+    R(g, 6, 17, 1, 27, N);
+    R(g, 38, 17, 4, 27, M);
+    R(g, 38, 17, 1, 27, N);
+    R(g, 10, 19, 28, 13, "#2b1a0d");
+    R(g, 10, 19, 28, 2, "#1a0f06");
+    // L'auvent : des bandes rouges et blanches, une lumière en haut, des festons en bas.
+    poly(g, [[2, 17], [8, 4], [40, 4], [46, 17]], (x, yy) => (Math.floor((x - 2) / 6) % 2 ? (yy >= 14 ? W : w) : yy >= 14 ? r : yy <= 5 ? p : Rg));
+    R(g, 8, 4, 32, 1, "#ffffff");
+    for (let x = 2; x < 46; x++) {
+      const rouge = Math.floor((x - 2) / 6) % 2 === 0;
+      const creux = (x - 2) % 6;
+      if (creux >= 1 && creux <= 4) R(g, x, 17, 1, creux === 1 || creux === 4 ? 1 : 2, rouge ? r : W);
+    }
+    // Le comptoir : sa planche du dessus, sa façade en planches.
+    R(g, 4, 31, 40, 4, N);
+    R(g, 4, 31, 40, 1, "#f2cf9a");
+    R(g, 4, 34, 40, 1, M);
+    R(g, 6, 35, 36, 9, M);
+    for (const x of [14, 23, 32]) R(g, x, 35, 1, 9, m);
+    R(g, 6, 43, 36, 1, m);
+    // La pile de statères.
+    for (const [cy, n] of [[28, 0], [26, 1], [24, 2]] as const) {
+      ell(g, 15, cy + 1, 4.5, 1.8, o);
+      ell(g, 15, cy, 4.5, 1.8, n === 2 ? y : O);
+    }
+    R(g, 13, 23, 3, 1, Y);
+    // La fiole bleue, son bouchon, son reflet.
+    rr(g, 21, 20, 7, 11, 2, B);
+    R(g, 23, 17, 3, 3, c);
+    R(g, 23, 16, 3, 1, M);
+    R(g, 22, 22, 1, 6, c);
+    R(g, 22, 27, 5, 3, b);
+    // La pomme, sa feuille, sa lumière.
+    ell(g, 34, 27.5, 4, 3.6, Rg);
+    ell(g, 35, 29, 2.6, 1.8, r);
+    R(g, 34, 22, 1, 2, m);
+    R(g, 35, 22, 2, 1, vf);
+    R(g, 32, 25, 2, 1, p);
   }),
   boutique: faire((g) => {
     R(g, 3, 9, 2, 13, M);
