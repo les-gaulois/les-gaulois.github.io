@@ -395,7 +395,14 @@ function QuandDeLaSaison({ s }: { s: SaisonDuTableau }) {
   }
   return (
     <p class="dt-quand">
-      <b>{s.nom}</b>, {s.finie ? "finie le" : "jusqu'au"} <b>{jourEnLettres(s.fin)}</b>. Partage le <b>{jourEtHeure(s.partageLe)}</b>.
+      <b>{s.nom}</b>, {s.finie ? "finie le" : "jusqu'au"} <b>{jourEnLettres(s.fin)}</b>.{" "}
+      {s.partageLe ? (
+        <>
+          Partage le <b>{jourEtHeure(s.partageLe)}</b>.
+        </>
+      ) : (
+        "Sa cagnotte est gardée pour le nouveau duel."
+      )}
     </p>
   );
 }
@@ -414,13 +421,13 @@ function VueDeLaSaison({ e, lib }: { e: EtatDuTableau; lib: LibDesBannieres | fa
   return (
     <>
       <QuandDeLaSaison s={s} />
-      <Cagnotte titre="Cagnotte de la saison" somme={s.cagnotte} mot={motDeLaCagnotte} />
+      <Cagnotte titre="Cagnotte de la saison" somme={s.cagnotte} mot={s.partageLe ? motDeLaCagnotte : `Les salles y versent ${PART_DE_LA_CAGNOTTE} pour cent de chaque pot. Elle est gardée pour la saison du nouveau duel.`} />
       {s.commencee && (
         <>
           <div class="dt-haut">
             <Podium
               marches={marchesDuTableau(s.lignes)}
-              parts={s.parts}
+              parts={s.partageLe ? s.parts : null}
               lib={lib}
               vide={
                 s.classes === 0 ? (

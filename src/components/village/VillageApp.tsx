@@ -52,12 +52,11 @@ export const ANCRE_MA_CARTE = "ma-carte";
  */
 const ONGLETS: PartieDuJeu[] = [
   { id: ANCRE_MA_CARTE, label: "Ma carte", mot: "Ma carte", dessin: "ma-carte" },
-  // « Le duel » (22 novembre 2026), le duel de cartes « Coup pour coup » : son icône est dessinée avec ses écrans. Il ne
-  // paraît qu'au pilote tant que le serveur le dit fermé (`useAccesAuDuel`).
+  // « Le duel » : une seule tuile (28 novembre 2026, demande du pilote : « il remplace le jeu DUEL car c'est la nouvelle
+  // version de DUEL »). Elle mène au nouveau duel, « La main de Gaulois », pour qui le serveur l'ouvre (`get_main_gaulois` :
+  // le seul pilote tant que le jeu est fermé, tout le monde à son « ouvre-le ») ; sinon, à « Coup pour coup » tant qu'il est
+  // ouvert (`useAccesAuDuel`). L'ancienne adresse `#main` mène ici.
   { id: ANCRE_DUEL, label: "Le duel", mot: "Duel", or: true },
-  // « La main de Gaulois » (28 novembre 2026), le nouveau duel de cartes : il ne paraît que si le serveur répond à
-  // `get_main_gaulois`, c'est-à-dire au seul pilote tant que le jeu est fermé (`main/acces.ts`).
-  { id: ANCRE_MAIN, label: "La main de Gaulois", mot: "Main", image: "var(--jeu-ic-rayon-cartes)" },
   { id: "gaulois", label: "Le vestiaire", mot: "Vestiaire", dessin: "vestiaire" },
   { id: ANCRE_SENTIER, label: "Le pass", mot: "Pass", dessin: "sentier" },
   { id: "forge", label: "La forge", mot: "Forge", dessin: "forge" },
@@ -71,11 +70,11 @@ const ONGLETS: PartieDuJeu[] = [
   { id: ANCRE_CASINO, label: "Le casino", mot: "Casino", image: "var(--jeu-ic-casino)" },
 ];
 const IDS = ONGLETS.map((onglet) => onglet.id);
-const ALIAS: Readonly<Record<string, string>> = { [ANCRE_MARCHE]: "boutique", [ANCRE_FAMILIERS]: RAYON_POCHETTES, [ANCRE_BANNIERES]: "boutique", [ANCRE_MODELES]: "boutique" };
+const ALIAS: Readonly<Record<string, string>> = { [ANCRE_MAIN]: ANCRE_DUEL, [ANCRE_MARCHE]: "boutique", [ANCRE_FAMILIERS]: RAYON_POCHETTES, [ANCRE_BANNIERES]: "boutique", [ANCRE_MODELES]: "boutique" };
 const PREFIXE = "village";
 /** Les tuiles du hall : à gauche de la carte, celles du Gaulois ; sous les chiffres, celles où l'on joue (le duel en or). */
 const AILE: readonly string[] = ["gaulois", "forge", "vitrine", ANCRE_SENTIER, "boutique", RAYON_POCHETTES];
-const JOUER: readonly string[] = [ANCRE_DUEL, ANCRE_MAIN, ANCRE_CASINO, ANCRE_LOTERIE];
+const JOUER: readonly string[] = [ANCRE_DUEL, ANCRE_CASINO, ANCRE_LOTERIE];
 
 /** Un écran du jeu : un cadre en cases autour des parties d'avant, qui gardent leurs couleurs et toutes leurs fonctions. */
 function Ecran({ children }: { children: ComponentChildren }) {
@@ -139,40 +138,35 @@ export default function VillageApp() {
   }, [surMaCarte]);
   const carte = useCarteDuJoueur(gauloisCree, retours);
 
-  // « Le duel » : visible si le serveur le dit ouvert, ou au pilote seul tant qu'il est fermé. Une adresse `#duel` qu'on
-  // n'a pas le droit d'ouvrir ramène à « Ma carte », sans rien dire du duel.
+  // « Le duel » : le nouveau duel, « La main de Gaulois », pour qui le serveur l'ouvre (`get_main_gaulois` : le seul pilote
+  // tant qu'il est fermé) ; sinon « Coup pour coup », s'il est ouvert. Une adresse `#duel` (ou `#main`) qu'on n'a pas le droit
+  // d'ouvrir ramène à « Ma carte », sans rien dire du duel. Chaque écran ne se charge qu'à l'ouverture de sa partie.
   const surLeDuel = active === ANCRE_DUEL;
   const acces = useAccesAuDuel(gauloisCree);
-  const duelVisible = acces.kind === "ouvert";
-  // L'écran du duel (sa scène, le moteur) ne se charge qu'à l'ouverture de sa partie : les autres membres ne le reçoivent pas.
+  const main = useMainDuServeur(gauloisCree);
+  // Tant que `get_main_gaulois` n'a pas répondu, l'ancien duel attend : le nouveau passe d'abord.
+  const nouveauDuel = !!main.etat;
+  const ancienDuel = main.etat === null && acces.kind === "ouvert";
+  const duelVisible = nouveauDuel || ancienDuel;
   const [LeDuel, setLeDuel] = useState<typeof import("./duel/LeDuel").default | null>(null);
   useEffect(() => {
-    if (!surLeDuel || !duelVisible || LeDuel) return;
+    if (!surLeDuel || !ancienDuel || LeDuel) return;
     void import("./duel/LeDuel").then(
       (mod) => setLeDuel(() => mod.default),
       () => undefined,
     );
-  }, [surLeDuel, duelVisible, LeDuel]);
-  useEffect(() => {
-    if (surLeDuel && acces.kind === "ferme") select(ANCRE_MA_CARTE);
-  }, [surLeDuel, acces.kind, select]);
-
-  // « La main de Gaulois » : visible quand le serveur répond à `get_main_gaulois` (le seul pilote tant que le jeu est fermé).
-  // Son écran ne se charge qu'à l'ouverture de sa partie. Une adresse `#main` sans jeu ramène à « Ma carte ».
-  const surLaMain = active === ANCRE_MAIN;
-  const main = useMainDuServeur(gauloisCree);
-  const mainVisible = !!main.etat;
+  }, [surLeDuel, ancienDuel, LeDuel]);
   const [LaMain, setLaMain] = useState<typeof import("./main/LaMain").default | null>(null);
   useEffect(() => {
-    if (!surLaMain || !mainVisible || LaMain) return;
+    if (!surLeDuel || !nouveauDuel || LaMain) return;
     void import("./main/LaMain").then(
       (mod) => setLaMain(() => mod.default),
       () => undefined,
     );
-  }, [surLaMain, mainVisible, LaMain]);
+  }, [surLeDuel, nouveauDuel, LaMain]);
   useEffect(() => {
-    if (surLaMain && main.etat === null) select(ANCRE_MA_CARTE);
-  }, [surLaMain, main.etat, select]);
+    if (surLeDuel && main.etat === null && acces.kind === "ferme") select(ANCRE_MA_CARTE);
+  }, [surLeDuel, main.etat, acces.kind, select]);
 
   // « Le casino » : visible quand le serveur répond, et au seul pilote tant que `CASINO_POUR_TOUS` est faux. Son écran (le
   // hall, les jeux, leurs peintures) ne se charge qu'à l'ouverture de sa partie ; le hall relit le serveur à chaque retour
@@ -260,7 +254,7 @@ export default function VillageApp() {
   const sentierVisible = sentier.etat.kind === "pret" || active === ANCRE_SENTIER;
   // Le tirage du mardi : les jours qui restent, en mots. Le serveur seul tire ; ceci ne fait que compter jusqu'à mardi.
   const avantLeTirage = motsAvantLeTirage(joursAvantLeTirage(new Date()));
-  const parties = ONGLETS.filter((onglet) => (onglet.id !== ANCRE_SENTIER || sentierVisible) && (onglet.id !== ANCRE_DUEL || duelVisible) && (onglet.id !== ANCRE_MAIN || mainVisible) && (onglet.id !== ANCRE_CASINO || casinoVisible)).map((onglet): PartieDuJeu => {
+  const parties = ONGLETS.filter((onglet) => (onglet.id !== ANCRE_SENTIER || sentierVisible) && (onglet.id !== ANCRE_DUEL || duelVisible) && (onglet.id !== ANCRE_CASINO || casinoVisible)).map((onglet): PartieDuJeu => {
     if (onglet.id === ANCRE_CASINO && casinoNouveau) return { ...onglet, count: { value: 1, text: "Nouveau", words: "nouveau", tone: "vif" } };
     if (onglet.id === ANCRE_DUEL) return { ...onglet, image: urlDeLaPlanche("duel-menu", iconeDuDuel) };
     if (onglet.id === ANCRE_SENTIER && attendent > 0) return { ...onglet, count: { value: attendent, words: `${attendent} ${attendent > 1 ? "objets" : "objet"} à prendre`, tone: "vif" } };
@@ -307,20 +301,23 @@ export default function VillageApp() {
             )}
           </Partie>
         )}
-        {!aCreer && acces.kind === "ouvert" && (
+        {!aCreer && duelVisible && (
           <Partie sansOnglets prefix={PREFIXE} id={ANCRE_DUEL} active={active} slide={slide}>
             <h2 id={`${PREFIXE}-onglet-${ANCRE_DUEL}`} class="sr-only">
               Le duel
             </h2>
-            {surLeDuel && (LeDuel ? <LeDuel serveur={acces.serveur} /> : <Loading label="Préparation du duel…" />)}
-          </Partie>
-        )}
-        {!aCreer && main.etat && (
-          <Partie sansOnglets prefix={PREFIXE} id={ANCRE_MAIN} active={active} slide={slide}>
-            <h2 id={`${PREFIXE}-onglet-${ANCRE_MAIN}`} class="sr-only">
-              La main de Gaulois
-            </h2>
-            {surLaMain && (LaMain ? <LaMain etat={main.etat} relire={main.relire} carte={carte} /> : <Loading label="Préparation de la main de Gaulois…" />)}
+            {surLeDuel &&
+              (nouveauDuel && main.etat ? (
+                LaMain ? (
+                  <LaMain etat={main.etat} relire={main.relire} carte={carte} />
+                ) : (
+                  <Loading label="Préparation du duel…" />
+                )
+              ) : LeDuel ? (
+                <LeDuel serveur={acces.kind === "ouvert" ? acces.serveur : null} />
+              ) : (
+                <Loading label="Préparation du duel…" />
+              ))}
           </Partie>
         )}
         <Partie sansOnglets prefix={PREFIXE} id="gaulois" active={aCreer ? "gaulois" : active} slide={aCreer ? null : slide}>
