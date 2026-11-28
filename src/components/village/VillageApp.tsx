@@ -24,9 +24,7 @@ import LeSentier, { objetsQuiAttendent, useSentier } from "./Sentier";
 import VitrineDuJeu from "./VitrineDuJeu";
 import { ANCRE_DUEL, useAccesAuDuel } from "./duel/acces";
 import { ANCRE_CASINO, casinoDejaVu, noterCasinoVu, useCasinoDuServeur } from "./casino/acces";
-import { iconeDuDuel } from "./duel/dessins-ecran";
 import { ANCRE_MAIN, useMainDuServeur } from "./main/acces";
-import { urlDeLaPlanche } from "../../lib/jeu/dans-la-page";
 import { pollsAwaitingVote } from "../../lib/compte/qg";
 import { predictionClosed, predictionToDo } from "../../lib/compte/qg-semaine";
 import { waitingOthers } from "../../lib/compte/salons";
@@ -64,26 +62,26 @@ const ONGLETS: PartieDuJeu[] = [
   { id: ANCRE_MA_CARTE, label: "Ma carte", mot: "Ma carte", dessin: "ma-carte" },
   // « Le duel » (22 novembre 2026), le duel de cartes « Coup pour coup » : son icône est dessinée avec ses écrans. Il ne
   // paraît qu'au pilote tant que le serveur le dit fermé (`useAccesAuDuel`).
-  { id: ANCRE_DUEL, label: "Le duel", mot: "Duel", or: true },
+  { id: ANCRE_DUEL, label: "Le duel", mot: "Duel", or: true, dessin: "duel-fine" },
   // « La main de Gaulois » (28 novembre 2026), le nouveau duel de cartes : il ne paraît que si le serveur répond à
   // `get_main_gaulois`, c'est-à-dire au seul pilote tant que le jeu est fermé (`main/acces.ts`).
-  { id: ANCRE_MAIN, label: "La main de Gaulois", mot: "Main", image: "var(--jeu-ic-rayon-cartes)" },
-  { id: "gaulois", label: "Le vestiaire", mot: "Vestiaire", dessin: "vestiaire" },
-  { id: ANCRE_SENTIER, label: "Le pass", mot: "Pass", dessin: "sentier" },
+  { id: ANCRE_MAIN, label: "La main de Gaulois", mot: "Main", dessin: "main-fine" },
+  { id: "gaulois", label: "Le vestiaire", mot: "Vestiaire", dessin: "vestiaire-fine" },
+  { id: ANCRE_SENTIER, label: "Le pass", mot: "Pass", dessin: "sentier-fine" },
   { id: "forge", label: "La forge", mot: "Forge", dessin: "forge-fine" },
   { id: "boutique", label: "La boutique", mot: "Boutique", dessin: "boutique-fine" },
-  { id: RAYON_POCHETTES, label: "Les boosters", mot: "Boosters", dessin: "pochettes" },
+  { id: RAYON_POCHETTES, label: "Les boosters", mot: "Boosters", dessin: "pochettes-fine" },
   { id: "vitrine", label: "La vitrine", mot: "Vitrine", dessin: "vitrine" },
-  { id: ANCRE_LOTERIE, label: "La loterie", mot: "Loterie", dessin: "loterie" },
+  { id: ANCRE_LOTERIE, label: "La loterie", mot: "Loterie", dessin: "loterie-fine" },
   // « Le casino » (22 novembre 2026, direction « Le Palais d'or » validée par le pilote) : sept jeux en statères. Son icône est
   // dans `/village/kit.css` (`casino-pieces.ts`). Il ne paraît que si le serveur répond à `get_casino`, et, tant que
   // `CASINO_POUR_TOUS` (`casino/acces.ts`) est faux, au seul pilote (`useCasinoDuServeur`).
-  { id: ANCRE_CASINO, label: "Le casino", mot: "Casino", image: "var(--jeu-ic-casino)" },
+  { id: ANCRE_CASINO, label: "Le casino", mot: "Casino", dessin: "casino-fine" },
   // Les trois parties du clan (28 novembre 2026), venues du QG : « Ensemble » (salons, ce soir, vocal, événement), « Pari »
   // (objectif et pronostic misé), « Conseil » (votes et idées). Elles ne paraissent qu'à un membre validé (`get_qg`).
-  { id: ANCRE_ENSEMBLE, label: "Jouer ensemble", mot: "Ensemble", dessin: "ensemble" },
-  { id: ANCRE_PARI, label: "Le pari de la semaine", mot: "Pari", dessin: "pari" },
-  { id: ANCRE_CONSEIL, label: "Le conseil", mot: "Conseil", dessin: "conseil" },
+  { id: ANCRE_ENSEMBLE, label: "Jouer ensemble", mot: "Ensemble", dessin: "ensemble-fine" },
+  { id: ANCRE_PARI, label: "Le pari de la semaine", mot: "Pari", dessin: "pari-fine" },
+  { id: ANCRE_CONSEIL, label: "Le conseil", mot: "Conseil", dessin: "conseil-fine" },
 ];
 const IDS = ONGLETS.map((onglet) => onglet.id);
 // Les adresses des onglets du QG (`/qg#salons`, `#semaine`, `#idees`…), pour les liens déjà envoyés, mènent à leur partie.
@@ -328,7 +326,6 @@ export default function VillageApp() {
     if (onglet.id === ANCRE_PARI && pronosticAPoser) return { ...onglet, count: { value: 1, text: "Ouvert", words: "pronostic de la semaine ouvert, pas encore posé" } };
     if (onglet.id === ANCRE_CONSEIL && aVoter > 0) return { ...onglet, count: { value: aVoter, words: `${aVoter} ${aVoter > 1 ? "votes" : "vote"} sans votre voix`, tone: "vif" } };
     if (onglet.id === ANCRE_CASINO && casinoNouveau) return { ...onglet, count: { value: 1, text: "Nouveau", words: "nouveau", tone: "vif" } };
-    if (onglet.id === ANCRE_DUEL) return { ...onglet, image: urlDeLaPlanche("duel-menu", iconeDuDuel) };
     if (onglet.id === ANCRE_SENTIER && attendent > 0) return { ...onglet, count: { value: attendent, words: `${attendent} ${attendent > 1 ? "objets" : "objet"} à prendre`, tone: "vif" } };
     if (onglet.id === RAYON_POCHETTES && aOuvrir > 0 && !surLesPochettes) return { ...onglet, count: { value: aOuvrir, words: `${aOuvrir} ${aOuvrir > 1 ? "boosters offerts" : "booster offert"} à ouvrir`, tone: "vif" } };
     if (onglet.id === "vitrine" && vignetteDeLaVitrine) return { ...onglet, vignette: vignetteDeLaVitrine };

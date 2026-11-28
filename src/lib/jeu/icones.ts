@@ -309,6 +309,250 @@ const GRANDES = {
     R(g, 35, 22, 2, 1, vf);
     R(g, 32, 25, 2, 1, p);
   }),
+  // ——— Les dix autres icônes fines du hall (48 cases, 28 novembre 2026), sur l'idée de celles d'avant. ———
+
+  // Le vestiaire : la tunique bleue, son torque d'or au col, sa ceinture bouclée, son ourlet d'or.
+  "vestiaire-fine": fine((g) => {
+    poly(g, [[13, 10], [19, 7], [29, 7], [35, 10], [44, 16], [40, 24], [35, 21], [35, 42], [13, 42], [13, 21], [8, 24], [4, 16]], B);
+    poly(g, [[13, 14], [17, 12], [17, 42], [13, 42]], "#4f86ff");
+    R(g, 31, 21, 4, 21, b);
+    lig(g, 6, 16, 12, 12, "#7fa6ff");
+    lig(g, 36, 12, 42, 17, b);
+    poly(g, [[19, 7], [24, 13], [29, 7]], "#0b2a8a");
+    lig(g, 18, 8, 24, 14, O, 2);
+    lig(g, 24, 14, 30, 8, O, 2);
+    lig(g, 18, 7, 23, 12, y);
+    ell(g, 18, 8, 1.6, 1.6, y);
+    ell(g, 30, 8, 1.6, 1.6, y);
+    lig(g, 5, 17, 8, 23, O, 2);
+    lig(g, 43, 17, 40, 23, O, 2);
+    R(g, 13, 29, 22, 3, M);
+    R(g, 13, 29, 22, 1, N);
+    rr(g, 21, 28, 6, 5, 1, O);
+    R(g, 21, 28, 6, 1, y);
+    R(g, 23, 30, 2, 1, "#7a4f00");
+    lig(g, 19, 34, 18, 40, b);
+    lig(g, 29, 34, 30, 40, b);
+    R(g, 13, 39, 22, 3, O);
+    R(g, 13, 39, 22, 1, y);
+  }),
+  // Le pass : la butte verte, le chemin de pavés, le mât et son fanion rouge.
+  "sentier-fine": fine(
+    (g) => {
+      // La butte : une colline, claire en haut à gauche, sombre en bas.
+      poly(g, [[3, 45], [7, 37], [14, 31], [24, 28], [34, 30], [41, 35], [45, 45]], G);
+      poly(g, [[3, 45], [5, 41], [45, 41], [45, 45]], vf);
+      poly(g, [[9, 35], [15, 31], [24, 29], [21, 33], [12, 37]], "#6ee08a");
+      R(g, 33, 34, 8, 1, vf);
+      // Le chemin de pavés, du bas de la butte au pied du mât.
+      for (const [x, yy] of [[8, 42], [12, 40], [16, 38], [20, 36], [23, 34], [26, 32]] as const) {
+        rr(g, x, yy, 4, 2, 1, t);
+        R(g, x, yy + 1, 4, 1, S);
+      }
+      R(g, 30, 8, 2, 23, M);
+      R(g, 30, 8, 1, 23, N);
+      ell(g, 31, 31, 3.5, 1.6, S);
+      ell(g, 31, 6.5, 1.8, 1.8, y);
+      poly(g, [[32, 9], [44, 13], [32, 18]], Rg);
+      poly(g, [[32, 14], [44, 13], [32, 18]], r);
+      lig(g, 33, 10, 40, 12, p);
+      for (const [x, yy] of [[8, 34], [14, 33], [38, 37], [41, 35]] as const) {
+        R(g, x, yy, 1, 2, vf);
+        R(g, x + 1, yy - 1, 1, 2, vf);
+      }
+    },
+    (g) => {
+      R(g, 41, 6, 1, 3, Y);
+      R(g, 40, 7, 3, 1, Y);
+    },
+  ),
+  // Les boosters : le paquet bleu à bords sertis, son étoile d'or, sa bande bleu-blanc-rouge et son éclat.
+  "pochettes-fine": fine(
+    (g) => {
+      R(g, 12, 6, 24, 36, B);
+      R(g, 13, 7, 3, 34, "#4f86ff");
+      R(g, 32, 7, 3, 34, b);
+      R(g, 11, 3, 26, 4, t);
+      R(g, 11, 41, 26, 4, t);
+      for (let x = 11; x < 37; x += 2) {
+        R(g, x, 2, 1, 1, t);
+        R(g, x, 45, 1, 1, t);
+        R(g, x, 6, 1, 1, S);
+        R(g, x, 44, 1, 1, S);
+      }
+      poly(g, [[12, 30], [36, 19], [36, 25], [12, 36]], w);
+      poly(g, [[12, 32], [36, 21], [36, 23], [12, 34]], Rg);
+      poly(g, etoile5(23, 15, 7, 3), (x, yy) => (x + yy > 39 ? O : y));
+      R(g, 22, 10, 2, 3, Y);
+      lig(g, 15, 9, 15, 38, "#9cc2ff");
+    },
+    (g) => {
+      R(g, 40, 5, 1, 7, Y);
+      R(g, 37, 8, 7, 1, Y);
+      R(g, 40, 8, 1, 1, "#ffffff");
+      R(g, 7, 38, 1, 3, Y);
+      R(g, 6, 39, 3, 1, Y);
+    },
+  ),
+  // Ensemble : trois Gaulois, deux derrière (blond en bleu, brun en rouge), un roux devant à grande moustache.
+  "ensemble-fine": fine((g) => {
+    for (const [cx, cheveux, tunique, ombre] of [
+      [12, y, B, b],
+      [36, M, Rg, r],
+    ] as const) {
+      rr(g, cx - 8, 25, 17, 20, 4, tunique);
+      R(g, cx + 4, 28, 4, 17, ombre);
+      ell(g, cx + 0.5, 17, 7, 7, PEAU);
+      ell(g, cx + 0.5, 12.5, 7.6, 4.8, cheveux);
+      R(g, cx - 2, 17, 2, 2, k);
+      R(g, cx + 3, 17, 2, 2, k);
+      R(g, cx - 1, 21, 4, 1, PEAU_OMBRE);
+    }
+    rr(g, 11, 30, 27, 17, 4, k);
+    rr(g, 13, 32, 23, 15, 4, G);
+    R(g, 29, 34, 5, 13, vf);
+    lig(g, 17, 32, 24, 36, O, 2);
+    lig(g, 24, 36, 31, 32, O, 2);
+    ell(g, 24.5, 22, 9.6, 9.6, k);
+    ell(g, 24.5, 22, 7.8, 7.8, PEAU);
+    ell(g, 24.5, 17, 8, 4.8, ROUX);
+    R(g, 19, 15, 5, 1, ROUX_CLAIR);
+    R(g, 21, 21, 2, 2, k);
+    R(g, 27, 21, 2, 2, k);
+    R(g, 24, 22, 2, 3, PEAU_OMBRE);
+    poly(g, [[17, 28], [24, 25], [32, 28], [30, 30], [24, 27.5], [19, 30]], ROUX);
+    lig(g, 20, 28, 24, 26, ROUX_CLAIR);
+    R(g, 31, 22, 1, 3, PEAU_OMBRE);
+  }),
+  // Pari : deux piles de statères, l'une haute, l'autre basse, et le grand point d'interrogation rouge.
+  "pari-fine": fine((g) => {
+    const piece = (cx: number, cy: number): void => {
+      ell(g, cx, cy + 2, 9, 3.6, o);
+      ell(g, cx, cy, 9, 3.6, O);
+      ell(g, cx, cy - 0.8, 7, 2.3, y);
+      R(g, cx - 5, cy - 2, 3, 1, Y);
+    };
+    for (const cy of [40, 34, 28, 22]) piece(13, cy);
+    for (const cy of [40, 34]) piece(32, cy);
+    for (let a = 200; a <= 420; a += 6) {
+      const rad = (a * Math.PI) / 180;
+      R(g, Math.round(37 + 5.2 * Math.cos(rad)) - 1, Math.round(9 + 4.8 * Math.sin(rad)) - 1, 3, 3, Rg);
+    }
+    lig(g, 40, 13, 37, 18, Rg, 3);
+    R(g, 35, 18, 3, 4, Rg);
+    rr(g, 35, 24, 4, 4, 1, Rg);
+    lig(g, 33, 6, 36, 4, p);
+    R(g, 35, 24, 1, 1, p);
+  }),
+  // Conseil : l'urne de bois cerclée de fer, sa serrure d'or, et la tablette cochée qui entre dans la fente.
+  "conseil-fine": fine((g) => {
+    rr(g, 6, 24, 36, 20, 2, M);
+    R(g, 7, 25, 2, 18, N);
+    for (const x of [15, 24, 33]) R(g, x, 25, 1, 18, m);
+    for (const yy of [29, 37]) {
+      R(g, 6, yy, 36, 2, "#6b7896");
+      R(g, 6, yy, 36, 1, t);
+    }
+    R(g, 6, 42, 36, 2, m);
+    R(g, 4, 20, 40, 5, N);
+    R(g, 4, 20, 40, 1, "#f2c890");
+    R(g, 4, 24, 40, 1, m);
+    R(g, 14, 21, 20, 2, k);
+    R(g, 16, 3, 16, 20, w);
+    R(g, 16, 3, 16, 1, "#ffffff");
+    R(g, 30, 4, 2, 18, W);
+    lig(g, 19, 12, 23, 16, vf, 3);
+    lig(g, 23, 16, 29, 8, vf, 3);
+    lig(g, 19, 11, 23, 15, G);
+    R(g, 14, 21, 2, 2, k);
+    R(g, 32, 21, 2, 2, k);
+    rr(g, 20, 31, 8, 6, 1, O);
+    R(g, 20, 31, 8, 1, y);
+    R(g, 23, 33, 2, 2, k);
+  }),
+  // La loterie : le ticket d'or penché, ses encoches, sa ligne de pointillés, son étoile frappée et ses éclats.
+  "loterie-fine": fine(
+    (g) => {
+      poly(g, [[3, 19], [37, 6], [45, 25], [11, 39]], y);
+      poly(g, [[7, 30], [41, 17], [45, 25], [11, 39]], "#f0b020");
+      lig(g, 4, 19, 37, 6, Y);
+      lig(g, 11, 39, 45, 25, O);
+      g.clearRect(4, 27, 4, 4);
+      g.clearRect(39, 13, 4, 4);
+      for (let i = 0; i < 7; i++) R(g, 10 + Math.round(i * 1.1), 17 + i * 3, 1, 2, o);
+      poly(g, etoile5(27, 21, 7, 3), (x, yy) => (x + yy > 48 ? o : O));
+      R(g, 26, 16, 2, 3, Y);
+      lig(g, 18, 31, 33, 25, o);
+      lig(g, 20, 34, 30, 30, o);
+    },
+    (g) => {
+      R(g, 41, 2, 1, 5, Y);
+      R(g, 39, 4, 5, 1, Y);
+      R(g, 5, 41, 1, 4, Y);
+      R(g, 4, 42, 3, 1, Y);
+    },
+  ),
+  // Le duel : deux épées croisées derrière le bouclier bleu-blanc-rouge cerclé d'or.
+  "duel-fine": fine((g) => {
+    for (const sens of [1, -1]) {
+      const x0 = sens === 1 ? 6 : 42;
+      const x1 = sens === 1 ? 41 : 7;
+      lig(g, x0 + sens * 6, 36, x1, 6, t, 3);
+      lig(g, x0 + sens * 6, 37, x1 + sens, 7, S);
+      lig(g, x0 + sens * 3, 30, x0 + sens * 11, 38, O, 2);
+      lig(g, x0, 42, x0 + sens * 6, 36, m, 3);
+      ell(g, x0 - sens * 0.5, 43, 2, 2, y);
+    }
+    poly(g, [[12, 10], [36, 10], [36, 27], [24, 44], [12, 27]], O);
+    poly(g, [[14, 12], [34, 12], [34, 26], [24, 41], [14, 26]], (x, yy) => {
+      const bas = yy > 28;
+      return x < 20.7 ? (bas ? b : B) : x < 27.4 ? (bas ? W : w) : bas ? r : Rg;
+    });
+    R(g, 15, 13, 1, 11, c);
+    R(g, 13, 10, 23, 1, y);
+    ell(g, 24, 11, 2, 1.5, y);
+  }),
+  // Le casino : un dé d'ivoire aux points rouges devant une pièce d'or frappée d'une étoile.
+  "casino-fine": fine((g) => {
+    ell(g, 32, 16, 11, 11, o);
+    ell(g, 31.5, 15.5, 10, 10, O);
+    ell(g, 31, 15, 8, 8, y);
+    ell(g, 31, 15, 6, 6, O);
+    poly(g, etoile5(31, 15, 4.5, 2), y);
+    R(g, 26, 9, 3, 1, Y);
+    poly(g, [[6, 22], [18, 16], [30, 22], [18, 28]], "#ffffff");
+    poly(g, [[6, 22], [18, 28], [18, 44], [6, 38]], W);
+    poly(g, [[18, 28], [30, 22], [30, 38], [18, 44]], "#e6e0d0");
+    lig(g, 18, 28, 18, 44, "#9a937f");
+    lig(g, 6, 22, 18, 28, "#b5ae99");
+    lig(g, 18, 28, 30, 22, "#b5ae99");
+    // Les points : un sur le dessus, deux à gauche, trois à droite, en cases pleines.
+    rr(g, 16, 21, 4, 2, 1, Rg);
+    for (const [x, yy] of [[9, 27], [13, 35], [21, 36], [23.5, 32], [26, 28]] as const) {
+      R(g, Math.round(x), yy, 2, 3, Rg);
+      R(g, Math.round(x), yy, 1, 1, p);
+    }
+  }),
+  // La main de Gaulois : l'éventail de trois cartes, bleue, rouge, et celle d'or devant avec son Gaulois.
+  "main-fine": fine((g) => {
+    poly(g, [[5, 15], [19, 11], [25, 38], [11, 42]], B);
+    poly(g, [[7, 17], [18, 14], [23, 37], [12, 40]], w);
+    poly(g, [[13, 24], [16, 21], [19, 26], [16, 29]], B);
+    poly(g, [[29, 11], [43, 15], [37, 42], [23, 38]], Rg);
+    poly(g, [[30, 14], [41, 17], [36, 40], [25, 36]], w);
+    poly(g, [[32, 21], [35, 24], [32, 29], [29, 26]], Rg);
+    rr(g, 15, 5, 18, 32, 1, O);
+    R(g, 15, 5, 18, 1, y);
+    rr(g, 17, 7, 14, 28, 1, w);
+    R(g, 17, 7, 14, 14, "#9cc2ff");
+    ell(g, 24, 18, 4.2, 4.2, PEAU);
+    ell(g, 24, 15.5, 4.4, 2.6, ROUX);
+    R(g, 22, 18, 1, 1, k);
+    R(g, 25, 18, 1, 1, k);
+    R(g, 21, 21, 6, 1, ROUX);
+    R(g, 19, 22, 10, 7, G);
+    R(g, 18, 29, 12, 4, "#0a1230");
+  }),
   boutique: faire((g) => {
     R(g, 3, 9, 2, 13, M);
     R(g, 3, 9, 1, 13, N);
