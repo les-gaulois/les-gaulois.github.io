@@ -308,6 +308,13 @@ export const sallesDeLaMain = {
     call<EtatDesSallesDeLaMain>("poser_salle_main_gaulois", { p_match: match, p_manche: manche, p_places: places }),
   /** Quitte ta salle ; avec `match`, quitte aussi ce match (il est perdu). */
   quitter: (match: number | null = null): Promise<EtatDesSallesDeLaMain> => call<EtatDesSallesDeLaMain>("quitter_salle_main_gaulois", { p_match: match }),
+  /**
+   * Les matchs en cours, pour les regarder (migration 20261129004000_main_de_gaulois_direct ; formes dans
+   * `src/lib/village/contrat-main-direct.ts`, que l'écran relit). Le serveur ne rend jamais une main ni une pose cachée.
+   */
+  enDirect: (): Promise<unknown> => call<unknown>("get_matchs_en_direct_main_gaulois"),
+  /** Un match vu de côté, relu chaque seconde pendant qu'on le regarde. */
+  regarder: (match: number): Promise<unknown> => call<unknown>("regarder_match_main_gaulois", { p_match: match }),
 };
 
 /**

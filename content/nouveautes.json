@@ -1,5 +1,16 @@
 [
   {
+    "date": "2026-11-29",
+    "kind": "nouveau",
+    "rank": "staff",
+    "title": "Regarder un match en direct",
+    "body": "Encore fermé, seul le pilote le voit : dans la tuile « Contre un membre », la liste des matchs en cours, puis le match vu de côté. Les mains et les poses restent cachées jusqu'à la révélation.",
+    "link": {
+      "href": "/village#duel",
+      "label": "Le duel"
+    }
+  },
+  {
     "date": "2026-11-28",
     "kind": "nouveau",
     "rank": "top",
