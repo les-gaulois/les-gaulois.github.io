@@ -1,6 +1,16 @@
 [
   {
     "date": "2026-11-28",
+    "kind": "ameliore",
+    "title": "Le vestiaire et la boutique défilent",
+    "body": "Les objets défilent en grandes cartes, comme les bannières et les cadres : celle qu'on amène au milieu s'essaie sur le Gaulois. Bannières, cartes et cadres prennent les boutons du jeu.",
+    "link": {
+      "href": "/village#gaulois",
+      "label": "Le vestiaire"
+    }
+  },
+  {
+    "date": "2026-11-28",
     "kind": "corrige",
     "rank": "minor",
     "title": "Les cartes du vestiaire réparées",

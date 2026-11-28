@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ServerError, basePath, call } from "../../lib/compte/api";
 import { HAUTEUR_DU_CADRE, LARGEUR_DU_CADRE } from "../../lib/fx/cadres-carte";
-import { RARETES, TENUE_DE_DEPART, type Tenue } from "../../lib/gaulois";
+import { TENUE_DE_DEPART, type Tenue } from "../../lib/gaulois";
 import type { EtatDeLaBanniere } from "../../lib/village/bannieres";
 import { peindreLaVignetteDuCadre } from "../../lib/village/cadres-vignette";
 import { CADRES, cadreParId, lireMesCadres, refusDeCadre, type IdDeCadre, type MesCadres } from "../../lib/village/cadres";
@@ -11,8 +11,7 @@ import type { Familier } from "../../lib/village/familiers";
 import { Problem, Success, messageOf } from "../compte/common";
 import { BANNIERE_CHOISIE } from "./Bannieres";
 import { Compte, Dialogue, Refus } from "./BoutiqueDialogue";
-import { Prix } from "./BoutiquePixels";
-import { IconeDeRarete } from "./IconeDeRarete";
+import { BoutonDuJeu, PrixDuJeu, TeteDuDefile } from "./BoutiqueDuJeu";
 import { CarteAnimee } from "./CarteAnimee";
 import { DefileDeCartes, bruitDuJeu, piedDuDefile, type CarteDuDefile } from "./DefileDeCartes";
 import { CarteDeCosmetique } from "./CarteDeCosmetique";
@@ -180,45 +179,23 @@ export function SectionDesCadres({ tenue, familier = null, onSolde, onRefus }: {
 
   return (
     <section class="bannieres cartes-rayon cadres-rayon" aria-labelledby="cadres-titre" data-testid="rayon-cadres" data-etat={etat.kind}>
-      <div class="bannieres-tete">
-        <h4 id="cadres-titre" class="sr-only">
-          Les cadres
-        </h4>
-        {mes && (
-          <p class="bannieres-compte" data-testid="cadres-compte">
-            <strong class="tnum">{mes.possedes.length}</strong> sur {CADRES.length} à vous
-          </p>
-        )}
-      </div>
-      <p class="bannieres-porte" data-testid="cadres-porte">
-        <span>
-          Autour de votre carte, sur votre fiche : <strong>{montre ? `« ${montre.nom} »` : "pas de cadre"}</strong>
-        </span>
-        {montre && (
-          <button type="button" class="chip" disabled={occupe} onClick={() => void choisir(null)} data-testid="cadres-retirer">
-            Retirer le cadre
-          </button>
-        )}
-      </p>
+      <TeteDuDefile
+        id="cadres-titre"
+        titre="Les cadres"
+        icone="rayon-cadres"
+        possedes={mes ? mes.possedes.length : null}
+        total={CADRES.length}
+        ou="Autour de votre carte"
+        porte={montre ? `« ${montre.nom} »` : "pas de cadre"}
+        retirer={montre ? { t: "Retirer", dit: "Retirer le cadre", disabled: occupe, onClick: () => void choisir(null), testid: "cadres-retirer" } : null}
+        raretes={RARETES_DES_CADRES}
+        comptes={comptes}
+        retenue={rarete}
+        onRarete={setRarete}
+        chose={["cadre", "cadres"]}
+        prefixe="cadres"
+      />
       {etat.kind === "panne" && <Problem message="Le rayon des cadres ne répond pas pour l'instant." onRetry={() => void lire()} />}
-
-      <div class="vestiaire-filtre" role="group" aria-label="Montrer une rareté" data-testid="cadres-raretes">
-        <button type="button" class="chip filtre" aria-pressed={rarete === null} onClick={() => setRarete(null)}>
-          Tout
-          <span class="filtre-nombre tnum">{CADRES.length}</span>
-          <span class="sr-only"> cadres</span>
-        </button>
-        {RARETES_DES_CADRES.map((r) => (
-          <button key={r} type="button" class="chip filtre" data-rarete={r} aria-pressed={rarete === r} onClick={() => setRarete(rarete === r ? null : r)}>
-            <span class="filtre-rang" aria-hidden="true">
-              <IconeDeRarete rarete={r} />
-            </span>
-            {RARETES[r].nom}
-            <span class="filtre-nombre tnum">{comptes[r]}</span>
-            <span class="sr-only"> {comptes[r] > 1 ? "cadres" : "cadre"}</span>
-          </button>
-        ))}
-      </div>
 
       <div class="banniere-vitrine dc-vitrine" data-rarete={cadre.rarete} data-testid="cadre-vitrine" data-cadre={cadre.id} data-etat={etatVu}>
         <DefileDeCartes cartes={cartesDuDefile} choisie={cadre.id} onChoisir={voir} forme="cadre" label="Les cadres" carte={carteDuDefile} testid="cadres-defile">
@@ -240,14 +217,12 @@ export function SectionDesCadres({ tenue, familier = null, onSolde, onRefus }: {
                     {mes.peutAcheter ? "Ce cadre n'a pas de prix pour l'instant." : "Réservé aux membres validés qui ont créé leur Gaulois."}
                   </p>
                 ) : (
-                  <button type="button" class="btn btn-primary" onClick={() => setAchat("confirmer")} data-testid="cadre-acheter">
-                    Acheter <Prix montant={prix} class="dc-prix-bouton" />
-                  </button>
+                  <BoutonDuJeu t="Acheter" icone="action-acheter" dit={`Acheter « ${cadre.nom} » pour ${stateres(prix)}`} onClick={() => setAchat("confirmer")} testid="cadre-acheter">
+                    <PrixDuJeu valeur={prix} couleur="encre" classe="dc-prix-bouton" />
+                  </BoutonDuJeu>
                 )
               ) : etatVu === "a-moi" ? (
-                <button type="button" class="btn btn-primary" disabled={occupe} onClick={() => void choisir(cadre.id)} data-testid="cadre-montrer">
-                  {occupe ? "Enregistrement…" : "Mettre sur ma carte"}
-                </button>
+                <BoutonDuJeu t={occupe ? "Enregistrement" : "Mettre sur ma carte"} icone="action-porter" dit={occupe ? "Enregistrement…" : `Mettre « ${cadre.nom} » sur ma carte`} disabled={occupe} onClick={() => void choisir(cadre.id)} testid="cadre-montrer" />
               ) : (
                 <span class="banniere-etat" data-etat={etatVu}>
                   Sur votre carte

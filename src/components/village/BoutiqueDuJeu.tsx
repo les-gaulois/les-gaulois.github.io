@@ -1,15 +1,16 @@
 import type { ComponentChildren, RefObject } from "preact";
-import { RARETES_DES_OBJETS, type Vignette } from "../../lib/gaulois";
+import { RARETES_DES_OBJETS, type RareteDObjet, type Vignette } from "../../lib/gaulois";
 import { tabKeyTarget } from "../../lib/onglets";
 import { jusquAuChangement, resteAvantLeChangement } from "../../lib/village/boutique-jeu";
 import { nombre } from "../../lib/village/ecran-boutique";
 import type { ObjetDuMarche } from "../../lib/village/ecran-marche";
-import { echelleEntiere, type Filtre } from "../../lib/village/vestiaire-rayons";
+import { TOUT as TOUT_LES_RARETES, echelleEntiere, type Filtre } from "../../lib/village/vestiaire-rayons";
 import type { NomDeGrandeIcone } from "../../lib/jeu/icones";
 import { Etiquette, Icone, Px } from "../jeu/Pixels";
 import { Pixels } from "./BoutiquePixels";
 import { IconeDeRarete } from "./IconeDeRarete";
 import { CaseObjet } from "./MarcheCase";
+import type { KitDuDefile, ProprietesDeLaTeteDuDefile, ProprietesDuBoutonDuJeu, ProprietesDuPrixDuJeu } from "./kit-du-defile";
 
 /**
  * Les pièces de « La boutique » habillée en écran de jeu (21 novembre 2026, maquette validée par le pilote) : la sélection de
@@ -52,7 +53,7 @@ export const PieceDuJeu = () => <i class="boutique-jeu-piece" aria-hidden="true"
  * Un prix en pixels : la pièce et le nombre. Les lecteurs d'écran entendent « 800 statères ». `couleur` : `texte` sur un fond
  * de page, `encre` sur un bouton d'or.
  */
-export function PrixDuJeu({ valeur, couleur = "texte", classe = "" }: { valeur: number; couleur?: "texte" | "encre" | "creme"; classe?: string }) {
+export function PrixDuJeu({ valeur, couleur = "texte", classe = "" }: ProprietesDuPrixDuJeu) {
   return (
     <span class={`boutique-jeu-prix ${classe}`}>
       <PieceDuJeu />
@@ -65,30 +66,9 @@ export function PrixDuJeu({ valeur, couleur = "texte", classe = "" }: { valeur: 
  * Un bouton du jeu : d'or pour l'action, bleu pour le reste ; son texte en pixels. `dit` : son nom entier pour les lecteurs
  * d'écran, quand le mot écrit ne suffit pas (« Acheter », de quel objet ?).
  */
-export function BoutonDuJeu({
-  t,
-  bleu = false,
-  dit,
-  disabled = false,
-  onClick,
-  testid,
-  classe = "",
-  icone,
-  children,
-}: {
-  t: string;
-  bleu?: boolean;
-  /** L'icône du kit devant le mot (21 novembre 2026), décorative. */
-  icone?: NomDeGrandeIcone;
-  dit?: string;
-  disabled?: boolean;
-  onClick: () => void;
-  testid?: string;
-  classe?: string;
-  children?: ComponentChildren;
-}) {
+export function BoutonDuJeu({ t, bleu = false, dit, disabled = false, onClick, testid, classe = "", icone, presse, children }: ProprietesDuBoutonDuJeu) {
   return (
-    <button type="button" class={`jeu-btn ${bleu ? "jeu-btn-bleu" : ""} jeu-n9 ${icone ? "boutique-jeu-btn-avec-ic" : ""} ${classe}`} disabled={disabled} aria-label={dit} onClick={onClick} data-testid={testid}>
+    <button type="button" class={`jeu-btn ${bleu ? "jeu-btn-bleu" : ""} jeu-n9 ${icone ? "boutique-jeu-btn-avec-ic" : ""} ${classe}`} disabled={disabled} aria-label={dit} aria-pressed={presse} onClick={onClick} data-testid={testid}>
       {icone && <Icone nom={icone} classe="boutique-jeu-btn-ic" />}
       <Px t={t} couleur={bleu ? "creme" : "encre"} relief={bleu ? "cerne" : "plat"} muet={Boolean(dit)} />
       {children}
@@ -223,13 +203,14 @@ function RepereDeRarete({ rarete }: { rarete: string }) {
 
 /**
  * Un choix du filtre de rareté d'un rayon : son icône, son nom et le nombre d'objets qu'il montre, en pixels. Sans objet,
- * il ne se choisit pas. D'or quand il est retenu, bleu sinon.
+ * il ne se choisit pas. D'or quand il est retenu, bleu sinon. `chose` : ce qu'il compte, au singulier et au pluriel, pour
+ * les lecteurs d'écran (des objets, des bannières, des cadres) ; `prefixe` : celui de son repère de test.
  */
-export function ChoixDeRarete({ filtre, nombre: n, choisi, onClick }: { filtre: Filtre; nombre: number; choisi: boolean; onClick: () => void }) {
+export function ChoixDeRarete({ filtre, nombre: n, choisi, onClick, chose = ["objet", "objets"], prefixe = "filtre" }: { filtre: Filtre; nombre: number; choisi: boolean; onClick: () => void; chose?: readonly [string, string]; prefixe?: string }) {
   const rarete = filtre === "tout" ? null : RARETES_DES_OBJETS[filtre];
   const nom = rarete ? rarete.nom : "Tout";
   return (
-    <button type="button" class={`jeu-btn ${choisi ? "" : "jeu-btn-bleu"} jeu-n9 boutique-jeu-filtre`} data-rarete={filtre} aria-pressed={choisi} disabled={n === 0} onClick={onClick} data-testid={`filtre-${filtre}`}>
+    <button type="button" class={`jeu-btn ${choisi ? "" : "jeu-btn-bleu"} jeu-n9 boutique-jeu-filtre`} data-rarete={filtre} aria-pressed={choisi} disabled={n === 0} onClick={onClick} data-testid={`${prefixe}-${filtre}`}>
       {filtre !== "tout" ? (
         <RepereDeRarete rarete={filtre} />
       ) : (
@@ -237,7 +218,7 @@ export function ChoixDeRarete({ filtre, nombre: n, choisi, onClick }: { filtre: 
           <Icone nom="rayon-tout" classe="boutique-jeu-tout-ic" />
         </span>
       )}
-      <Px t={`${nom} ${n}`} couleur={choisi ? "encre" : "creme"} relief={choisi ? "plat" : "cerne"} dit={`${nom}, ${n} ${n > 1 ? "objets" : "objet"}`} />
+      <Px t={`${nom} ${n}`} couleur={choisi ? "encre" : "creme"} relief={choisi ? "plat" : "cerne"} dit={`${nom}, ${n} ${n > 1 ? chose[1] : chose[0]}`} />
     </button>
   );
 }
@@ -313,3 +294,42 @@ export function RangeeDeLots({ id, titre, compte, testid, icone, children }: { i
     </div>
   );
 }
+
+/**
+ * La tête d'un rayon qui défile (bannières, cartes, cadres), avec les pièces du jeu (28 novembre 2026, demande du pilote :
+ * « améliore ça, que ça soit plus en thème avec le reste ») : dans un panneau en pixels, ce que le membre montre aujourd'hui
+ * (son nom en lettres du site), combien du rayon sont à lui, en étiquette d'or, et de quoi le retirer ; dessous, les filtres
+ * de rareté des rayons d'objets. Repères de test : `<prefixe>-porte`, `-compte` et `-raretes` comme avant, et chaque filtre
+ * `<prefixe>-<rareté>` (`bannieres-commun`, `cadres-tout`).
+ */
+export function TeteDuDefile<R extends RareteDObjet>({ id, titre, icone, possedes, total, ou, porte, retirer, raretes, comptes, retenue, onRarete, chose, prefixe }: ProprietesDeLaTeteDuDefile<R>) {
+  return (
+    <div class="td-tete">
+      <h4 id={id} class="sr-only">
+        {titre}
+      </h4>
+      <div class="td-porte jeu-panneau jeu-n9" data-testid={`${prefixe}-porte`}>
+        <Icone nom={icone} classe="td-ic" />
+        <p class="td-porte-texte">
+          <Px t={ou} couleur="doux" plie dit={`${ou} :`} />
+          <strong class="td-porte-nom">{porte}</strong>
+        </p>
+        {possedes !== null && (
+          <span class="td-compte" data-testid={`${prefixe}-compte`}>
+            <Etiquette t={`${possedes} sur ${total} à vous`} ton="or" dit={`${possedes} sur ${total} à vous`} />
+          </span>
+        )}
+        {retirer && <BoutonDuJeu t={retirer.t} bleu dit={retirer.dit} disabled={retirer.disabled} onClick={retirer.onClick} testid={retirer.testid} classe="td-retirer" />}
+      </div>
+      <div class="boutique-jeu-filtres td-filtres" role="group" aria-label="Montrer une rareté" data-testid={`${prefixe}-raretes`}>
+        <ChoixDeRarete filtre={TOUT_LES_RARETES} nombre={total} choisi={retenue === null} onClick={() => onRarete(null)} chose={chose} prefixe={prefixe} />
+        {raretes.map((r) => (
+          <ChoixDeRarete key={r} filtre={r} nombre={comptes[r]} choisi={retenue === r} onClick={() => onRarete(retenue === r ? null : r)} chose={chose} prefixe={prefixe} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Les pièces du jeu que la boutique donne au rayon des bannières (`kit-du-defile.ts`). */
+export const KIT_DU_DEFILE: KitDuDefile = { Tete: TeteDuDefile, Bouton: BoutonDuJeu, Prix: PrixDuJeu };

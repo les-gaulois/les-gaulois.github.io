@@ -81,12 +81,13 @@ import { DialoguePochette, Pochette } from "./Pochette";
 import { DialoguePochetteBannieres, FicheDesBannieres } from "./PochetteBannieres";
 import { DialogueFamiliers, PochetteFamiliers } from "./PochetteFamiliers";
 import { DialogueStateres, PochetteStateres, usePochetteStateres } from "./PochetteStateres";
+import { DefileDesObjets, type ObjetDuDefile } from "./DefileDesObjets";
 import { SectionDesCadres } from "./Cadres";
 import { SectionDesCartes } from "./Cartes";
 import { DialogueAchatModele, DialogueModeles, EssaiDuModele, SectionDesModeles } from "./SectionModeles";
 import { pochetteDeRarete } from "./SentierDessins";
 import { CLE_DES_RAYONS_VUS, faireLePointDesRayons, noterLeRayonOuvert } from "../../lib/village/boutique-jeu";
-import { BoutonDuJeu, ChoixDeRarete, Lot, OngletsDesRayons, PrixDuJeu, RangeeDeLots, Ruban, SelectionDeLaSemaine, SousTitre } from "./BoutiqueDuJeu";
+import { BoutonDuJeu, ChoixDeRarete, KIT_DU_DEFILE, Lot, OngletsDesRayons, PrixDuJeu, RangeeDeLots, Ruban, SelectionDeLaSemaine, SousTitre } from "./BoutiqueDuJeu";
 import type { NomDeGrandeIcone } from "../../lib/jeu/icones";
 import { Icone, Px } from "../jeu/Pixels";
 import { IconeDeRarete } from "./IconeDeRarete";
@@ -290,6 +291,8 @@ export default function Boutique({ pochettes = false }: { pochettes?: boolean })
   const [solde, setSolde] = useState<number | null>(null);
   const [panne, setPanne] = useState(false);
   const [essai, setEssai] = useState<Essai | null>(null);
+  // La carte au milieu du défilé du rayon ouvert, quand rien ne s'y essaie (l'essai arrêté, ou pas encore commencé).
+  const [vueDuRayon, setVueDuRayon] = useState<string | null>(null);
   const [rayonChoisi, setRayon] = useState<RayonBoutique>(RAYONS_BOUTIQUE[0]);
   // Dans la partie « Pochettes » de la page, l'écran ne montre qu'elles : ni marché, ni barre des rayons.
   const rayon: RayonOuvert = pochettes ? RAYON_POCHETTES : rayonChoisi;
@@ -1328,52 +1331,48 @@ export default function Boutique({ pochettes = false }: { pochettes?: boolean })
                   ))}
                 </RangeeDeLots>
               )}
-              {rayonObjets && enRayon.length > 0 && (
+              {/* Les objets du rayon en grandes cartes qui défilent (28 novembre 2026, demande du pilote : le même défilé que les
+                  bannières, les cartes et les cadres) : ceux de la sélection de la semaine d'abord, puis ceux qui reviennent plus
+                  tard. La carte qu'un geste amène au milieu s'essaie sur le Gaulois ; un appui sur la carte du milieu l'essaie
+                  ou arrête l'essai, comme le clic sur une case d'avant. */}
+              {rayonObjets && enRayon.length + horsRayon.length > 0 && (
                 <div class="vestiaire-rayon">
-                  <SousTitre t={tournante ? "En rayon cette semaine" : "Boutique du clan"} id="boutique-du-clan" icone={tournante ? "action-selection" : "boutique"} />
-                  <div class="cases cc-grille" role="group" aria-labelledby={`boutique-rayon-${rayon} boutique-du-clan`} data-testid="boutique-cases">
-                    {enRayon.map(([id, objet]) => {
+                  <SousTitre t="Boutique du clan" id="boutique-du-clan" icone={tournante ? "action-selection" : "boutique"}>
+                    {tournante && (
+                      <span class="boutique-jeu-compte tnum">
+                        <span class="sr-only">, </span>
+                        {enRayon.length} en rayon cette semaine
+                      </span>
+                    )}
+                  </SousTitre>
+                  <DefileDesObjets
+                    key={rayonObjets}
+                    objets={[...enRayon.map((e) => [e, false] as const), ...horsRayon.map((e) => [e, true] as const)].map(([[id, objet], hors]): ObjetDuDefile => {
                       const essayee = essai?.source === "boutique" && essai.emplacement === rayonObjets && essai.objet === id;
-                      return (
-                        <Case
-                          key={id}
-                          objet={objet}
-                          vignette={vignetteDeLObjet(rayonObjets, id, tenue)}
-                          fond={fondDeLObjet(rayonObjets, id)}
-                          portee={false}
-                          essayee={essayee}
-                          nouveau={rayonNeuf}
-                          vente={{ prix: prixDeLObjet(boutique?.prix, rayonObjets, id) }}
-                          enVente={miennes.some((offre) => offre.emplacement === rayonObjets && offre.objet === id)}
-                          onClick={() => essayer(essayee ? null : { source: "boutique", emplacement: rayonObjets, objet: id })}
-                        />
-                      );
+                      const retour = hors ? retourDe(tournante, { emplacement: rayonObjets, objet: id }) : null;
+                      return {
+                        id,
+                        objet,
+                        vignette: vignetteDeLObjet(rayonObjets, id, tenue),
+                        fond: fondDeLObjet(rayonObjets, id),
+                        prix: hors ? null : prixDeLObjet(boutique?.prix, rayonObjets, id),
+                        mot: hors ? (retour ? motsDeLaCase(retour) : "Pas en rayon") : null,
+                        marque: essayee ? "Essai" : null,
+                        nouveau: rayonNeuf && !hors,
+                        enVente: miennes.some((offre) => offre.emplacement === rayonObjets && offre.objet === id),
+                        essai: essayee,
+                      };
                     })}
-                  </div>
-                </div>
-              )}
-              {rayonObjets && horsRayon.length > 0 && (
-                <div class="vestiaire-rayon boutique-jeu-hors-rayon">
-                  <SousTitre t="Pas en rayon cette semaine" id="boutique-hors-rayon" />
-                  <div class="cases cc-grille" role="group" aria-labelledby={`boutique-rayon-${rayon} boutique-hors-rayon`} data-testid="boutique-hors-rayon">
-                    {horsRayon.map(([id, objet]) => {
+                    choisie={essai?.source === "boutique" && essai.emplacement === rayonObjets ? essai.objet : vueDuRayon}
+                    onChoisir={setVueDuRayon}
+                    onGeste={(id) => essayer({ source: "boutique", emplacement: rayonObjets, objet: id })}
+                    onActiver={(id) => {
                       const essayee = essai?.source === "boutique" && essai.emplacement === rayonObjets && essai.objet === id;
-                      const retour = retourDe(tournante, { emplacement: rayonObjets, objet: id });
-                      return (
-                        <Case
-                          key={id}
-                          objet={objet}
-                          vignette={vignetteDeLObjet(rayonObjets, id, tenue)}
-                          fond={fondDeLObjet(rayonObjets, id)}
-                          portee={false}
-                          essayee={essayee}
-                          vente={{ prix: prixDeLObjet(boutique?.prix, rayonObjets, id), revient: retour ? motsDeLaCase(retour) : null }}
-                          enVente={miennes.some((offre) => offre.emplacement === rayonObjets && offre.objet === id)}
-                          onClick={() => essayer(essayee ? null : { source: "boutique", emplacement: rayonObjets, objet: id })}
-                        />
-                      );
-                    })}
-                  </div>
+                      essayer(essayee ? null : { source: "boutique", emplacement: rayonObjets, objet: id });
+                    }}
+                    label={NOMS_RAYONS[rayonObjets]}
+                    testid="boutique-cases"
+                  />
                 </div>
               )}
               {/* Les bannières de /gaulois, les cartes, les cadres et les Gaulois uniques : leurs sections et leurs défilés,
@@ -1382,6 +1381,7 @@ export default function Boutique({ pochettes = false }: { pochettes?: boolean })
               {(bannieresOuvertes || rayon === RAYON_BANNIERE) && (
                 <div hidden={rayon !== RAYON_BANNIERE}>
                   <SectionDesBannieres
+                    kit={KIT_DU_DEFILE}
                     onPrixDeLaPochette={setPrixDesBannieres}
                     partie="bannieres"
                     tenue={etat.enregistree}
@@ -1872,6 +1872,7 @@ export default function Boutique({ pochettes = false }: { pochettes?: boolean })
             {(bannieresOuvertes || rayon === RAYON_BANNIERE || rayon === RAYON_POCHETTES) && (
               <div hidden={rayon !== RAYON_BANNIERE && !(rayon === RAYON_POCHETTES && pochetteSurLEtal === "bannieres")}>
                 <SectionDesBannieres
+                  kit={KIT_DU_DEFILE}
                   FenetreDuBooster={DialoguePochetteBannieres}
                   FicheDuBooster={FicheDesBannieres}
                   boostersGagnes={gagnees.bannieres ?? 0}

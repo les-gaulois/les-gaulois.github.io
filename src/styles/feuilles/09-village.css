@@ -2113,33 +2113,6 @@ main:has(.album) {
   gap: 1rem;
   min-width: 0;
 }
-.bannieres-tete {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.25rem 1.5rem;
-}
-.bannieres-compte,
-.bannieres-porte {
-  color: var(--texte-courant);
-}
-.bannieres-compte strong {
-  font-size: 1.25rem;
-  color: var(--ecriture);
-}
-/* Ce que /gaulois montre aujourd'hui, et de quoi revenir au décor de son lieu : toujours au même endroit. */
-.bannieres-porte {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  min-height: 2.5rem;
-}
-.bannieres-porte strong {
-  color: var(--ecriture);
-}
-
 /* La couleur d'une rareté, pour tout ce qui montre une bannière. */
 .banniere-vitrine,
 .banniere-case,
@@ -3189,15 +3162,6 @@ main:has(.album) {
   }
 }
 
-.bannieres-compte::before {
-  content: "";
-  display: inline-block;
-  width: 0.75rem;
-  aspect-ratio: 1;
-  margin-right: 0.375rem;
-  background: var(--color-blue);
-  clip-path: polygon(0 0, 100% 0, 100% 100%);
-}
 /* Les aperçus de la bannière du milieu du défilé (« Ma bannière sur /gaulois ») : ce que /gaulois, la fiche et la vitrine
    montreront. */
 .livre-apercus {
