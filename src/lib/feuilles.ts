@@ -98,6 +98,9 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   // Les parties du clan de « Mon Gaulois » (28 novembre 2026), venues du QG : « Ensemble », « Pari », « Conseil ». Classes
   // `clan-…` (src/components/village/clan/).
   { fichier: "31-jeu-clan.css", pages: ["/village", "/direction"] },
+  // « La grande table » du casino (28 novembre 2026) : le poker en direct entre Gaulois, la table, ses sièges, la
+  // file et le fil, le grand écran. Sous `.casino-jeu`, classes `gt-…`.
+  { fichier: "32-jeu-grande-table.css", pages: ["/village", "/direction"] },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */

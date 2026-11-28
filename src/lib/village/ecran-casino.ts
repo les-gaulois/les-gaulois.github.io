@@ -298,6 +298,15 @@ export function motsDuRefus(code: string, { reste, plafond, secondes }: Precisio
       return ["Essai en cours", "Cette main attend la fin de l'essai"];
     case "rien":
       return ["Faites vos jeux", "Posez vos jetons"];
+    // La grande table (migration 20261129006000_casino_grande_table).
+    case "table_fermee":
+      return ["La table est fermée", "La partie en cours se finit"];
+    case "deja_assis":
+      return ["Déjà à table", "Vous jouez la partie en cours"];
+    case "pas_appele":
+      return ["Pas encore", "Attendez l'appel de la file"];
+    case "limite_du_jour":
+      return ["Cinq parties aujourd'hui", "Revenez demain"];
     default:
       return ["Rien ne part", "Le serveur ne répond pas"];
   }

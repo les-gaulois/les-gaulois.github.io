@@ -1,0 +1,754 @@
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- « La grande table » du casino (maquette du 28 novembre 2026) ---------- */
+/* Le poker en direct entre Gaulois, dans le hall du casino (`.gt-vitrine`) et sur son écran entier. La salle se pose en
+   couches : le mur et le tapis de sol (`gt-fond`), les Gaulois attablés au fond (`gt-siege`), la table en relief
+   (`gt-plateau`, transparente autour), puis ce qui est sur le feutre (cartes, piles, mises, tableau, pot), les annonces des
+   grands moments et ce qui vole (`gt-vols`). Les peintures viennent de casino-grande-table.ts ; les Gaulois sont en pixels
+   entiers, `--s` fois plus grands. Le feutre est vert dans les deux thèmes : ce qui s'écrit dessus est crème. Tout sous
+   `.casino-jeu`, classes `gt-…`. Grand écran : `:fullscreen`, ou `.gt-grand` quand le navigateur ne le permet pas. */
+
+.casino-jeu .gt-jeu {
+  display: grid;
+  gap: calc(8 * var(--jeu-p));
+  container: grande-table / inline-size;
+}
+.casino-jeu .gt-scene {
+  display: grid;
+  gap: calc(5 * var(--jeu-p));
+  min-width: 0;
+}
+.casino-jeu .gt-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+.casino-jeu .gt-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.casino-jeu .gt-titre {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1;
+}
+.casino-jeu .gt-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-left: auto;
+}
+.casino-jeu .gt-corps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 25%, 340px);
+  gap: calc(6 * var(--jeu-p));
+  align-items: start;
+}
+.casino-jeu .gt-centre,
+.casino-jeu .gt-cote {
+  display: grid;
+  gap: calc(5 * var(--jeu-p));
+  min-width: 0;
+}
+.casino-jeu .gt-cote {
+  gap: calc(18 * var(--jeu-p));
+  align-content: start;
+}
+.casino-jeu .gt-dans-le-hall {
+  margin-bottom: calc(10 * var(--jeu-p));
+}
+
+/* --- La salle, en couches --- */
+.casino-jeu .gt-salle {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  container-type: size;
+  line-height: normal;
+}
+.casino-jeu .gt-salle.gt-en-hauteur {
+  aspect-ratio: 4 / 5;
+}
+.casino-jeu :is(.gt-fond, .gt-plateau) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.casino-jeu .gt-fond {
+  z-index: 0;
+}
+.casino-jeu .gt-plateau {
+  z-index: 2;
+  pointer-events: none;
+}
+.casino-jeu :is(.gt-siege, .gt-devant, .gt-milieu, .gt-mise, .gt-annonce) {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+}
+
+/* --- Les Gaulois attablés : la ceinture au bord de la table, la chope sur le bord --- */
+.casino-jeu .gt-siege {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  translate: -50% calc(-100% + 11px * var(--s, 1));
+}
+.casino-jeu .gt-attable {
+  display: block;
+  width: calc(48px * var(--s, 1));
+  height: calc(58px * var(--s, 1));
+  transform-origin: 50% 100%;
+  transition:
+    filter 0.3s,
+    translate 0.3s;
+}
+.casino-jeu .gt-gaulois {
+  display: block;
+}
+.casino-jeu .gt-plaque {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  white-space: nowrap;
+  --bt: 5;
+  --br: 5;
+  --bb: 5;
+  --bl: 5;
+  z-index: 2;
+  /* posée sur le haut de la case du Gaulois, vide au-dessus de sa tête */
+  margin-bottom: calc(-6px * var(--s, 1));
+  transition: translate 0.2s ease-out;
+}
+.casino-jeu .gt-pseudo {
+  overflow: hidden;
+  max-width: 14ch;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--cas-ecriture);
+}
+.casino-jeu .gt-temps {
+  display: block;
+  width: calc(44px * var(--s, 1));
+  height: 5px;
+}
+.casino-jeu .gt-parle .gt-temps {
+  background: rgb(5 4 12 / 0.55);
+}
+.casino-jeu .gt-temps i {
+  display: block;
+  height: 100%;
+  background: #ffd84a;
+  transition: width 0.25s linear;
+}
+.casino-jeu .gt-temps i.gt-presse {
+  background: #e0263a;
+}
+.casino-jeu .gt-parle .gt-plaque {
+  translate: 0 -3px;
+  outline: calc(2 * var(--jeu-p)) solid var(--cas-or);
+  outline-offset: 1px;
+}
+/* L'étiquette d'un siège (couché, tapis, son dernier geste) : juste à droite de sa plaque, sans cacher son nom. */
+.casino-jeu .gt-etat {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: calc(100% - 4px);
+  translate: 0 -50%;
+}
+.casino-jeu .gt-droite .gt-etat {
+  left: auto;
+  right: calc(100% - 4px);
+}
+.casino-jeu .gt-bulle {
+  animation: gt-bulle 0.25s ease-out 1;
+}
+@keyframes gt-bulle {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+    scale: 0.7;
+  }
+}
+
+/* Ce que font les Gaulois : il réfléchit quand il parle, se penche en misant, s'efface couché, lève sa chope quand il gagne. */
+.casino-jeu .gt-parle .gt-attable {
+  animation: gt-reflechit 1.2s ease-in-out infinite alternate;
+}
+@keyframes gt-reflechit {
+  from {
+    rotate: -2.5deg;
+  }
+  to {
+    rotate: 2.5deg;
+  }
+}
+.casino-jeu .gt-mise-geste .gt-attable {
+  animation: gt-penche 0.3s ease-out 1;
+}
+@keyframes gt-penche {
+  45% {
+    translate: 0 calc(3px * var(--s, 1));
+    scale: 1.06;
+  }
+}
+.casino-jeu .gt-hors .gt-attable {
+  filter: grayscale(0.8) brightness(0.72);
+  translate: 0 calc(2px * var(--s, 1));
+}
+.casino-jeu .gt-sorti .gt-attable {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+.casino-jeu .gt-joie .gt-attable {
+  animation: gt-joie 0.4s ease-out 3;
+}
+@keyframes gt-joie {
+  45% {
+    translate: 0 calc(-7px * var(--s, 1));
+  }
+}
+
+/* --- Sur le feutre : les cartes et les piles de chacun, les mises, le tableau, le pot --- */
+.casino-jeu .gt-devant {
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  translate: -50% -50%;
+}
+.casino-jeu .gt-cartes-siege {
+  display: flex;
+  gap: 3px;
+}
+.casino-jeu .gt-carte {
+  position: relative;
+  display: block;
+  flex: none;
+  width: clamp(36px, 7cqw, 120px);
+  aspect-ratio: 45 / 64;
+  outline: 3px solid transparent;
+  outline-offset: 1px;
+}
+.casino-jeu .gt-cartes-siege .gt-carte {
+  width: clamp(24px, 4cqw, 66px);
+}
+.casino-jeu .gt-carte canvas {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(2px 3px 0 rgb(3 2 10 / 0.45));
+}
+.casino-jeu .gt-carte.gt-vide {
+  border: 2px dashed rgb(255 216 74 / 0.45);
+  outline: 0;
+}
+.casino-jeu .gt-carte.gt-eteinte canvas {
+  filter: brightness(0.6) saturate(0.6);
+}
+.casino-jeu .gt-carte.gt-mienne::after {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -7px;
+  height: 3px;
+  background: #ffd84a;
+}
+/* L'abattage : la main gagnante s'allume et se lève, le reste s'assombrit, quand toutes les mains sont retournées. */
+.casino-jeu .gt-carte.gt-gagne {
+  animation: gt-allume 0.3s ease-out var(--revele, 0ms) 1 both;
+}
+@keyframes gt-allume {
+  to {
+    translate: 0 -12%;
+    outline-color: #ffd84a;
+  }
+}
+.casino-jeu .gt-carte.gt-perd canvas {
+  animation: gt-assombrit 0.3s ease-out var(--revele, 0ms) 1 both;
+}
+@keyframes gt-assombrit {
+  to {
+    filter: brightness(0.5) saturate(0.6);
+  }
+}
+.casino-jeu .gt-piles {
+  display: block;
+  flex: none;
+}
+.casino-jeu .gt-en-hauteur .gt-piles {
+  scale: 0.6;
+  transform-origin: 0 100%;
+  margin-right: -20px;
+}
+.casino-jeu .gt-mise {
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  translate: -50% -50%;
+}
+.casino-jeu :is(.gt-pot, .gt-mise) .cas-mise {
+  position: static;
+}
+.casino-jeu .gt-milieu {
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2cqh;
+  translate: -50% -50%;
+}
+.casino-jeu .gt-tableau {
+  display: flex;
+  gap: 1cqw;
+}
+.casino-jeu .gt-case {
+  display: block;
+}
+.casino-jeu .gt-pot {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  animation: gt-gonfle 0.3s ease-out 1;
+}
+@keyframes gt-gonfle {
+  from {
+    scale: 1.12;
+  }
+}
+.casino-jeu .gt-gains {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  animation: gt-monte 0.35s ease-out var(--revele, 0ms) 1 both;
+}
+.casino-jeu .gt-gain {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+@keyframes gt-monte {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.85;
+  }
+}
+.casino-jeu .gt-attente {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  max-width: 70cqw;
+  text-align: center;
+}
+
+/* --- Les grands moments : un tapis, une grosse relance, un gros pot, une partie qui commence --- */
+.casino-jeu .gt-annonce {
+  --x: 50%;
+  --y: 20%;
+  z-index: 7;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px 32px;
+  background: rgb(26 6 12 / 0.86);
+  border-block: 3px solid #ffd84a;
+  translate: -50% -50%;
+  pointer-events: none;
+  animation: gt-annonce 1.9s ease-out 1 both;
+}
+@keyframes gt-annonce {
+  0% {
+    opacity: 0;
+    scale: 0.6;
+  }
+  12% {
+    opacity: 1;
+    scale: 1.08;
+  }
+  20% {
+    scale: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: -50% -70%;
+  }
+}
+
+/* --- Ce qui vole : les cartes servies, les jetons qui glissent, les statères qui jaillissent (`voler`) --- */
+.casino-jeu .gt-vols {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  pointer-events: none;
+}
+.casino-jeu .gt-vol {
+  position: absolute;
+  filter: drop-shadow(2px 3px 0 rgb(3 2 10 / 0.42));
+}
+
+/* --- La fin d'une partie --- */
+.casino-jeu .gt-resultats {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(88cqw, 470px);
+  padding: 14px 18px;
+}
+.casino-jeu .gt-champion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+.casino-jeu .gt-resultats ol {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.casino-jeu .gt-resultats li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 4px 6px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--cas-filet);
+}
+.casino-jeu .gt-resultats li.gt-moi {
+  background: var(--cas-creux);
+}
+.casino-jeu .gt-resultats .gt-plus {
+  color: var(--cas-or);
+}
+.casino-jeu .gt-saute {
+  animation: gt-saute 0.6s ease-out 0.3s 2;
+}
+@keyframes gt-saute {
+  40% {
+    translate: 0 -8px;
+  }
+}
+.casino-jeu .gt-buste {
+  display: block;
+  flex: none;
+  width: 48px;
+  height: 38px;
+  overflow: hidden;
+}
+.casino-jeu .gt-buste canvas {
+  width: 48px;
+  height: 64px;
+}
+
+/* --- Le pupitre du joueur : ses cartes en grand, ce que fait chaque geste, le pot, l'échelle des mains, le coup d'avance --- */
+.casino-jeu .gt-pupitre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 12px 16px;
+}
+.casino-jeu .gt-pupitre.gt-a-vous {
+  outline: calc(2 * var(--jeu-p)) solid var(--cas-or);
+  outline-offset: 2px;
+}
+.casino-jeu .gt-mes-cartes {
+  display: flex;
+  gap: 6px;
+}
+.casino-jeu .gt-mes-cartes .gt-carte {
+  width: 66px;
+}
+.casino-jeu .gt-mes-cartes .gt-carte.gt-mienne::after {
+  background: var(--cas-or);
+}
+.casino-jeu .gt-ma-main {
+  display: grid;
+  gap: 8px;
+  min-width: 160px;
+}
+.casino-jeu .gt-gestes,
+.casino-jeu .gt-relance,
+.casino-jeu .gt-raccourcis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.casino-jeu .gt-geste {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.casino-jeu .gt-aide {
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--cas-doux);
+}
+.casino-jeu .gt-relance input[type="range"] {
+  width: clamp(120px, 16vw, 240px);
+  accent-color: var(--cas-or);
+}
+.casino-jeu .gt-petit {
+  --bt: 4;
+  --br: 4;
+  --bb: 5;
+  --bl: 4;
+  padding: 0 4px;
+}
+.casino-jeu .gt-raccourcis [aria-pressed="true"] {
+  outline: 2px solid var(--cas-or);
+  outline-offset: 2px;
+}
+.casino-jeu .gt-chiffres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 14px;
+  color: var(--cas-ecriture);
+}
+.casino-jeu .gt-chiffres strong {
+  color: var(--cas-or);
+}
+.casino-jeu .gt-avance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+  color: var(--cas-ecriture);
+}
+.casino-jeu .gt-avance legend {
+  width: 100%;
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+.casino-jeu .gt-avance label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.casino-jeu .gt-avance input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--cas-or);
+}
+.casino-jeu .gt-echelle {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 2px 10px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--cas-doux);
+}
+.casino-jeu .gt-echelle li {
+  padding: 0 6px;
+}
+.casino-jeu .gt-echelle .gt-la-mienne {
+  font-weight: 700;
+  color: var(--cas-ecriture);
+  background: var(--cas-creux);
+  outline: 2px solid var(--cas-or);
+}
+
+/* --- La file et le fil --- */
+.casino-jeu .gt-bloc {
+  display: grid;
+  gap: 10px;
+  padding: calc(14 * var(--jeu-p)) 14px 14px;
+}
+.casino-jeu .gt-dit {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--cas-doux);
+}
+.casino-jeu .gt-raison {
+  color: var(--cas-ecriture);
+}
+.casino-jeu .gt-appel {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  outline: calc(2 * var(--jeu-p)) solid var(--cas-or);
+  outline-offset: -2px;
+}
+.casino-jeu .gt-liste,
+.casino-jeu .gt-fil {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.casino-jeu .gt-liste {
+  gap: 4px;
+}
+.casino-jeu .gt-liste li {
+  display: grid;
+  grid-template-columns: 22px 48px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 4px;
+}
+.casino-jeu .gt-liste li.gt-moi {
+  background: var(--cas-creux);
+}
+.casino-jeu .gt-liste li.gt-appele .gt-rang {
+  outline: 2px solid var(--cas-or);
+  outline-offset: 2px;
+}
+.casino-jeu .gt-fil li {
+  padding: 5px 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--cas-ecriture);
+  border-bottom: 1px solid var(--cas-filet);
+}
+.casino-jeu .gt-fil li:first-child {
+  font-weight: 700;
+}
+.casino-jeu .gt-fil :is(.gt-fait-donne, .gt-fait-partie) {
+  color: var(--cas-or);
+}
+.casino-jeu .gt-croupier {
+  min-width: 0;
+}
+
+/* --- Le grand écran --- */
+.casino-jeu .gt-scene:fullscreen,
+.casino-jeu .gt-scene.gt-grand {
+  grid-template-rows: auto minmax(0, 1fr);
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  padding: 12px 16px;
+  overflow: auto;
+  background: var(--cas-page);
+}
+.casino-jeu .gt-scene.gt-grand {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+.casino-jeu .gt-scene:is(:fullscreen, .gt-grand) .gt-corps {
+  min-height: 0;
+  height: 100%;
+  align-items: stretch;
+}
+.casino-jeu .gt-scene:is(:fullscreen, .gt-grand) .gt-centre {
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+.casino-jeu .gt-scene:is(:fullscreen, .gt-grand) .gt-salle {
+  aspect-ratio: auto;
+  height: 100%;
+}
+.casino-jeu .gt-scene:is(:fullscreen, .gt-grand) .gt-cote {
+  overflow: auto;
+}
+
+/* --- Une table étroite (téléphone, petite fenêtre) --- */
+@container grande-table (max-width: 980px) {
+  .casino-jeu .gt-corps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .casino-jeu .gt-scene:is(:fullscreen, .gt-grand) .gt-corps {
+    height: auto;
+  }
+  .casino-jeu .gt-scene:is(:fullscreen, .gt-grand) .gt-salle {
+    height: auto;
+    aspect-ratio: 2 / 1;
+  }
+}
+@container grande-table (max-width: 700px) {
+  .casino-jeu .gt-echelle {
+    margin-left: 0;
+  }
+  .casino-jeu .gt-mes-cartes .gt-carte {
+    width: 52px;
+  }
+}
+.casino-jeu .gt-scene.gt-etroite:is(:fullscreen, .gt-grand) .gt-salle {
+  aspect-ratio: 4 / 5;
+}
+/* Sur un téléphone : des plaques en deux lignes, fines, l'étiquette au-dessus. */
+.casino-jeu .gt-etroite .gt-pseudo {
+  max-width: 7ch;
+  font-size: 11px;
+}
+.casino-jeu .gt-etroite .gt-plaque.jeu-n9 {
+  flex-direction: column;
+  gap: 0;
+  padding: 1px 4px;
+  border-width: 0;
+  border-image: none;
+  background: var(--cas-face);
+  box-shadow: 0 0 0 1px var(--cas-filet);
+  margin-bottom: -2px;
+}
+.casino-jeu .gt-etroite .gt-tapis {
+  --jeu-p: 2px;
+}
+.casino-jeu .gt-etroite .gt-etat {
+  top: auto;
+  bottom: calc(100% - 2px);
+  left: 50%;
+  right: auto;
+  translate: -50% 0;
+}
+.casino-jeu .gt-en-hauteur .gt-carte {
+  width: clamp(30px, 12cqw, 64px);
+}
+.casino-jeu .gt-en-hauteur .gt-cartes-siege .gt-carte {
+  width: clamp(18px, 6.5cqw, 40px);
+}
+
+:root.fx-off .casino-jeu :is(.gt-bulle, .gt-pot, .gt-gains, .gt-saute, .gt-attable, .gt-carte.gt-gagne, .gt-carte.gt-perd canvas) {
+  animation-duration: 0.01s;
+  animation-iteration-count: 1;
+}
+:root.fx-off .casino-jeu .gt-annonce {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .casino-jeu :is(.gt-bulle, .gt-pot, .gt-gains, .gt-saute, .gt-attable, .gt-carte.gt-gagne, .gt-carte.gt-perd canvas) {
+    animation-duration: 0.01s;
+    animation-iteration-count: 1;
+  }
+  .casino-jeu .gt-annonce {
+    animation: none;
+  }
+  .casino-jeu :is(.gt-plaque, .gt-attable, .gt-temps i) {
+    transition: none;
+  }
+}

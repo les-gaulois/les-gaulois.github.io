@@ -16,6 +16,7 @@ import LaCourse from "./Course";
 import LaPalissade from "./Palissade";
 import LeVingtEtUn from "./VingtEtUn";
 import LePoker from "./Poker";
+import LaGrandeTable from "./GrandeTable";
 
 /**
  * « Le casino » de « Mon Gaulois » (`/village#casino`, 22 novembre 2026, direction « Le Palais d'or » validée par le pilote,
@@ -68,6 +69,8 @@ export default function LeCasino({ etatDuServeur, relire }: { etatDuServeur: Eta
   useEffect(() => setEtat(etatDuServeur), [etatDuServeur]);
   const bourse = useBourse(etat.solde);
   const [ouvert, setOuvert] = useState<JeuDuCasino | null>(null);
+  // La grande table (poker en direct, maquette du 28 novembre 2026) : à part des jeux du hall, elle a son lien au serveur.
+  const [direct, setDirect] = useState(false);
   const salle = useRef<HTMLElement>(null);
   const dernierOuvert = useRef<JeuDuCasino | null>(null);
 
@@ -78,6 +81,7 @@ export default function LeCasino({ etatDuServeur, relire }: { etatDuServeur: Eta
   };
   const fermer = (): void => {
     setOuvert(null);
+    setDirect(false);
     // Le hall relit le serveur : « Vos dernières parties » et le reste du jour sont ceux du serveur.
     relire();
   };
@@ -110,13 +114,13 @@ export default function LeCasino({ etatDuServeur, relire }: { etatDuServeur: Eta
   }, []);
   // Échap ramène au hall, comme le bouton de retour.
   useEffect(() => {
-    if (!ouvert) return;
+    if (!ouvert && !direct) return;
     const echap = (e: KeyboardEvent): void => {
       if (e.key === "Escape") fermer();
     };
     document.addEventListener("keydown", echap);
     return () => document.removeEventListener("keydown", echap);
-  }, [ouvert]);
+  }, [ouvert, direct]);
   // Le jeu ouvert : le focus va au retour ; revenu au hall, il retourne à la vignette du jeu quitté.
   useLayoutEffect(() => {
     const el = salle.current;
@@ -124,11 +128,11 @@ export default function LeCasino({ etatDuServeur, relire }: { etatDuServeur: Eta
     el.classList.remove("cas-monte");
     void el.offsetWidth;
     el.classList.add("cas-monte");
-    if (ouvert) {
+    if (ouvert || direct) {
       window.scrollTo(0, 0);
       el.querySelector<HTMLElement>(".cas-retour")?.focus({ preventScroll: true });
     } else if (dernierOuvert.current) el.querySelector<HTMLElement>(`.cas-vignette[data-jeu="${dernierOuvert.current}"]`)?.focus({ preventScroll: true });
-  }, [ouvert]);
+  }, [ouvert, direct]);
 
   const casino = useMemo((): Casino => {
     const limites: LimitesDuPupitre = { plafond: etat.mise_au_plus, bourse, reste: etat.reste_du_jour, god: etat.god };
@@ -148,9 +152,30 @@ export default function LeCasino({ etatDuServeur, relire }: { etatDuServeur: Eta
     <ContexteDuCasino.Provider value={casino}>
       <section class="jeu-ecran jeu-n9 cas-ecran cas-salle casino-jeu" aria-labelledby="cas-enseigne" ref={salle} data-testid="casino">
         <h3 class="sr-only" id="cas-enseigne">
-          {jeu ? jeu.nom : "Le casino"}
+          {direct ? "La grande table" : jeu ? jeu.nom : "Le casino"}
         </h3>
-        {!jeu && <Hall etat={etat} prets={PRETS} ouvrir={ouvrir} />}
+        {!jeu && !direct && (
+          <Hall
+            etat={etat}
+            prets={PRETS}
+            ouvrir={ouvrir}
+            direct={{
+              ouvrir: () => {
+                SONS.entree();
+                setDirect(true);
+              },
+            }}
+          />
+        )}
+        {direct && (
+          <div class="cas-table">
+            <div class="cas-table-tete">
+              <Bouton icone="retour" nom="Retour au hall du casino" classe="cas-retour" onClick={fermer} />
+              <Etiquette t="Le casino ne prend rien" ton="or" dit="Le casino ne prend rien : tout ce qui est misé va aux joueurs" />
+            </div>
+            <LaGrandeTable key={`direct-${reprise}`} />
+          </div>
+        )}
         {jeu && (
           <div class="cas-table">
             <div class="cas-table-tete">

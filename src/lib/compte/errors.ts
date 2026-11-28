@@ -302,6 +302,11 @@ export const ERROR_MESSAGES: Record<string, string> = {
   main_changee: "Cette main a déjà avancé. Rechargez la page.",
   coup_refuse: "Ce coup n'est pas permis maintenant.",
   delai: "Le serveur n'a pas répondu à temps : le coup a pu partir, la bourse se relit. Si cela dure, rechargez la page.",
+  // La grande table du casino, le poker en direct (migration 20261129006000_casino_grande_table).
+  table_fermee: "La grande table est fermée pour l'instant : la partie en cours se finit, aucune autre ne commence.",
+  deja_assis: "Vous êtes déjà assis à la partie en cours.",
+  pas_appele: "Ce n'est pas encore votre tour de prendre place : attendez l'appel de la file.",
+  limite_du_jour: "Cinq parties aujourd'hui à la grande table : c'est le plus. Revenez demain.",
 
   // La vie du village : les bulles et l'état vocal (migration 20261113002300_village_vie).
   invalid_plafond: "Indiquez un plafond de 0 à 100 dollars, au centime près.",

@@ -2,6 +2,17 @@
   {
     "date": "2026-11-29",
     "kind": "nouveau",
+    "rank": "top",
+    "title": "La grande table : le poker en direct",
+    "body": "Au casino, une partie de poker entre Gaulois se joue en direct dans le hall. Prenez un rang dans la file : la cave de 200 statères devient 200 jetons, rendus à la fin. Le casino ne prend rien.",
+    "link": {
+      "href": "/village#casino",
+      "label": "Le casino"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "nouveau",
     "rank": "staff",
     "title": "Regarder un match en direct",
     "body": "Encore fermé, seul le pilote le voit : dans la tuile « Contre un membre », la liste des matchs en cours, puis le match vu de côté. Les mains et les poses restent cachées jusqu'à la révélation.",

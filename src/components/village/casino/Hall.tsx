@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { frNumber } from "../../../lib/nombre";
 import { medaillon, portraitEnPied } from "../../../lib/jeu/casino-dessins";
 import { banniere, placeDeLaRoue, vignette } from "../../../lib/jeu/casino-hall";
+import LaGrandeTable from "./GrandeTable";
 import { SONS } from "../../../lib/jeu/casino-sons";
 import { pair } from "../../../lib/jeu/casino-toile";
 import { nombreEcrit } from "../../../lib/jeu/ecriture";
@@ -253,10 +254,20 @@ function Bilan({ etat }: { etat: EtatDuCasino }) {
 }
 
 /**
+ * La grande table dans le hall (28 novembre 2026, « le direct de la partie affiché directement dans le casino ») : la partie
+ * en direct à la place de l'affiche de la roue, qui reste dans la grille. `ouvrir` mène à son écran entier (le fil de la
+ * partie et les règles).
+ */
+export interface AccesALaGrandeTable {
+  ouvrir: () => void;
+}
+
+/**
  * Le hall. `prets` : les jeux déjà à la table (les autres ont « Bientôt » sur leur vignette et y mènent quand même, à leur
  * peinture).
  */
-export function Hall({ etat, prets, ouvrir }: { etat: EtatDuCasino; prets: ReadonlySet<JeuDuCasino>; ouvrir: (id: JeuDuCasino) => void }) {
+
+export function Hall({ etat, prets, ouvrir, direct }: { etat: EtatDuCasino; prets: ReadonlySet<JeuDuCasino>; ouvrir: (id: JeuDuCasino) => void; direct?: AccesALaGrandeTable }) {
   const [cat, setCat] = useState<CategorieDuCasino>("tout");
   const grilleRef = useRef<HTMLDivElement>(null);
   const largeur = useLargeur(grilleRef);
@@ -277,7 +288,13 @@ export function Hall({ etat, prets, ouvrir }: { etat: EtatDuCasino; prets: Reado
         })}
       </nav>
       <BandeauDuPlafond />
-      <Affiche largeur={largeur} ouvrir={ouvrir} />
+      {direct ? (
+        <div class="gt-dans-le-hall">
+          <LaGrandeTable vitrine ouvrir={direct.ouvrir} />
+        </div>
+      ) : (
+        <Affiche largeur={largeur} ouvrir={ouvrir} />
+      )}
       <div class="cas-grille" ref={grilleRef} style={`--cols:${cols}`}>
         {JEUX_DU_HALL.map((jeu, k) => (visibles.includes(jeu) ? <Vignette key={jeu.id} jeu={jeu} k={k} ouvert={prets.has(jeu.id)} ouvrir={ouvrir} /> : null))}
       </div>

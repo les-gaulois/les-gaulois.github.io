@@ -11,6 +11,8 @@ import { errorMessage } from "./errors";
 import { setPlayerView } from "./vue-joueur";
 import type { AdversairesDuDuel, ContreQui, EtatDuDuel, MainDuDuel, MainEnregistree, PartieRendue } from "../village/contrat-duel";
 import type { EtatDesSalles } from "../village/contrat-salles";
+import type { EtatDeLaTable } from "../village/contrat-grande-table";
+import type { Geste } from "../village/casino/grande-table";
 import type { EtatDeLaMain, NiveauDeLaMain, NumeroDePaquet, PaquetsDeLaMain, PartieDeLaMainRendue } from "../village/contrat-main";
 import type { GainsDeLaMain, PartieDuBossRendue } from "../village/contrat-main-boss";
 import type { EtatDesSallesDeLaMain } from "../village/contrat-main-salles";
@@ -332,6 +334,27 @@ export const salles = {
   poser: (match: number, manche: number, carte: number): Promise<EtatDesSalles> => call<EtatDesSalles>("poser_carte_salle", { p_match: match, p_manche: manche, p_carte: carte }),
   /** Quitte ta salle (rien n'est perdu) ; avec `match`, quitte aussi ce match (il est perdu). */
   quitter: (match: number | null = null): Promise<EtatDesSalles> => call<EtatDesSalles>("quitter_salle_duel", { p_match: match }),
+};
+
+/**
+ * « La grande table » du casino, le poker en direct entre Gaulois (migration `20261129006000_casino_grande_table` ; formes
+ * des réponses : `src/lib/village/contrat-grande-table.ts`).
+ * Chaque appel rend l'état entier ; l'écran le relit environ chaque seconde.
+ */
+export const grandeTable = {
+  /** Tout l'écran de la table ; compte aussi ce compte parmi ceux qui regardent. */
+  etat: (): Promise<EtatDeLaTable> => call<EtatDeLaTable>("get_grande_table"),
+  /** Prend un rang dans la file d'attente de la partie suivante. */
+  entrer: (): Promise<EtatDeLaTable> => call<EtatDeLaTable>("entrer_file_grande_table"),
+  /** Quitte la file (rien n'est pris) ; pendant l'appel, rend la cave si elle était prise. */
+  quitter: (): Promise<EtatDeLaTable> => call<EtatDeLaTable>("quitter_file_grande_table"),
+  /** Appelé : « Je suis là ». Le serveur prend la cave. */
+  pret: (): Promise<EtatDeLaTable> => call<EtatDeLaTable>("prendre_place_grande_table"),
+  /** Un geste de la donne `donne` de la partie `partie` ; `montant` : la mise totale du tour visée pour « relancer ». */
+  jouer: (partie: number, donne: number, geste: Geste, montant = 0): Promise<EtatDeLaTable> =>
+    call<EtatDeLaTable>("jouer_grande_table", { p_partie: partie, p_donne: donne, p_geste: geste, p_montant: montant }),
+  /** Absent (deux temps de parole manqués) : « Je reviens ». */
+  revenir: (): Promise<EtatDeLaTable> => call<EtatDeLaTable>("revenir_grande_table"),
 };
 
 /** Ce qu'un coup du casino attend au plus la réponse du serveur, en millisecondes. */
