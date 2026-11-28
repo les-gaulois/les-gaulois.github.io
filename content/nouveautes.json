@@ -2,6 +2,16 @@
   {
     "date": "2026-11-28",
     "kind": "ameliore",
+    "title": "Des cadres fins et animés",
+    "body": "Les 26 cadres de carte deviennent un liseré fin sur le bord de la carte, qui brille quand elle penche. Plus le cadre est rare, plus il bouge sur l'image : gouttes, givre, runes, aurores, éclairs.",
+    "link": {
+      "href": "/village#boutique",
+      "label": "La boutique"
+    }
+  },
+  {
+    "date": "2026-11-28",
+    "kind": "ameliore",
     "title": "Le vestiaire et la boutique défilent",
     "body": "Les objets défilent en grandes cartes, comme les bannières et les cadres : celle qu'on amène au milieu s'essaie sur le Gaulois. Bannières, cartes et cadres prennent les boutons du jeu.",
     "link": {

@@ -241,7 +241,7 @@ export default function MaCarte({
         {carte === null ? (
           <Loading label="Lecture de votre carte…" />
         ) : carte.tenue ? (
-          <CarteAnimee tenue={carte.tenue} fond={fond} finition={carte.finition} cadre={carte.cadre} familier={carte.familier} classe={`jeu-carte-carte ${carte.cadre ? "jeu-carte-cadree" : ""}`} nom={nom} />
+          <CarteAnimee tenue={carte.tenue} fond={fond} finition={carte.finition} cadre={carte.cadre} familier={carte.familier} classe="jeu-carte-carte" nom={nom} />
         ) : null}
         {/* Les insignes gagnés, sous la carte (22-23 novembre 2026) : celui de chaque saison du pass finie jusqu'au dernier
             palier, et celui du duelliste de la semaine (`InsignesDuDuelDuMembre`, lu au serveur). Chacun ne paraît qu'une

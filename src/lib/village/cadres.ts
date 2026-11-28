@@ -1,8 +1,9 @@
 /**
  * Le rayon « Cadres » de la boutique (demande du pilote, 17 novembre 2026 : « cadres animés », six choisis sur maquette,
  * puis « crée-en 20 de plus », « détaillé selon la rareté ») : vingt-six cadres animés en pixels pour la carte d'un membre,
- * dessinés dans `src/lib/fx/cadres-carte.ts`. Les communs et peu communs font sept cases d'épaisseur ; les épiques,
- * mystiques et légendaires en font dix, avec un blason au sommet, des coins sculptés et leur lumière sur l'image.
+ * dessinés dans `src/lib/fx/cadres-carte.ts`. Refaits fins le 28 novembre 2026 (« moins gros, plus fin, subtil », « beaucoup
+ * plus d'animations que de cadre ») : un liseré de deux ou trois cases sur le bord de la carte, et leurs animations sur
+ * l'image, d'autant plus nombreuses que la rareté monte. Les phrases ci-dessous disent ce qui bouge.
  *
  * Les règles, décidées par le serveur (migration `20261117001600_cadres_des_cartes.sql`, docs/DIRECTION.md, « Le rayon
  * Cadres ») : les mêmes que pour les finitions du rayon « Cartes ». Un cadre s'achète à la boutique au prix d'une bannière
@@ -24,32 +25,32 @@ export interface CadreDuRayon {
 }
 
 const NOMS_ET_RARETES: Readonly<Record<IdDeCadre, readonly [string, RareteDeBanniere, string]>> = {
-  corde: ["Corde", "commun", "Une torsade de chanvre qui tourne autour de la carte, des nœuds aux coins."],
-  bois: ["Bois verni", "commun", "Des planches clouées, des équerres de fer, et le vernis qui accroche la lumière."],
-  pierre: ["Pierre moussue", "commun", "Des blocs taillés, avec une mousse qui scintille."],
-  fer: ["Fer riveté", "commun", "Des plaques de fer, des rivets en relief, un éclat qui court."],
-  lierre: ["Lierre", "peu-commun", "Une liane qui ondule sur l'écorce, ses feuilles qui dépassent, ses fleurs qui s'ouvrent."],
-  vagues: ["Vagues", "peu-commun", "La houle roule tout autour, avec son écume."],
-  damier: ["Damier", "peu-commun", "Des cases noires et blanches qui défilent, dans un liseré d'or."],
-  tartan: ["Tartan du clan", "peu-commun", "Un tissage rouge, vert et or qui glisse."],
-  sablier: ["Sablier", "peu-commun", "Le sable tombe le long du cadre, grain après grain."],
-  tricolore: ["Tricolore", "peu-commun", "Trois bandes bleu, blanc, rouge, parcourues d'une onde de lumière."],
-  braise: ["Braise", "peu-commun", "Du charbon qui rougeoie, et des flammes qui montent."],
-  givre: ["Givre", "peu-commun", "De la glace à facettes, des stalactites qui gouttent, des flocons."],
-  "or-liquide": ["Or liquide", "epique", "L'or fondu coule du creuset du sommet et goutte sur la carte."],
-  runes: ["Runes", "epique", "Des mégalithes gravés : les runes s'allument tour à tour sous un cristal."],
-  lave: ["Lave", "epique", "De la roche noire fendue de lave, un volcan au sommet, des étincelles."],
-  circuit: ["Circuit", "epique", "Des pistes, des puces qui clignotent, des signaux qui circulent."],
-  rubis: ["Rubis", "epique", "Une monture d'or sertie de rubis taillés, qui étincellent tour à tour."],
-  aurore: ["Aurore", "mystique", "Un ciel de nuit, des rubans de lumière, des voiles qui dansent sous la lune."],
-  toxique: ["Toxique", "mystique", "Une vase qui bouillonne et goutte, sous une fiole qui fume."],
-  neon: ["Néon", "mystique", "Trois tubes de couleur, une étoile qui change de teinte, des ampoules qui courent."],
-  galaxie: ["Galaxie", "mystique", "Une nébuleuse, une planète à anneau, des spirales aux coins, deux comètes."],
-  foudre: ["Foudre", "legendaire", "Un ciel d'orage : des éclairs font le tour, et le tonnerre illumine tout."],
-  "arc-en-ciel": ["Arc-en-ciel", "legendaire", "Toutes les couleurs ondulent, sous une arche et ses nuages."],
-  glitch: ["Glitch", "legendaire", "L'image saute, se décale en rouge et en cyan, un panneau d'alerte clignote."],
-  plasma: ["Plasma", "legendaire", "Une énergie rose et bleue, des orbes et des filaments tout autour."],
-  soleil: ["Soleil", "legendaire", "De l'or ciselé, des pierres serties, un astre au sommet et de longs rayons."],
+  corde: ["Corde", "commun", "Une torsade de chanvre fine, qui tourne doucement sur elle-même, et un reflet qui en fait le tour."],
+  bois: ["Bois verni", "commun", "Des lattes vernies et leurs clous, où glisse une lumière."],
+  pierre: ["Pierre moussue", "commun", "Des blocs fins où la mousse s'allume, et des lucioles qui passent au bas de la carte."],
+  fer: ["Fer riveté", "commun", "De l'acier brossé, un rivet par plaque, et un éclat qui court."],
+  lierre: ["Lierre", "peu-commun", "Une liane au bord de l'image : ses feuilles se balancent, ses fleurs s'ouvrent et se referment."],
+  vagues: ["Vagues", "peu-commun", "La houle roule tout autour de l'image avec son écume, et des bulles montent le long des côtés."],
+  damier: ["Damier", "peu-commun", "Des cases noires et blanches qui défilent, et un filet d'or où passe une lumière."],
+  tartan: ["Tartan du clan", "peu-commun", "Un tissage rouge, vert et or qui glisse, et sa frange qui bouge doucement."],
+  sablier: ["Sablier", "peu-commun", "Le sable tombe grain à grain le long des côtés, s'amasse dans les coins, puis redescend."],
+  tricolore: ["Tricolore", "peu-commun", "Trois filets bleu, blanc et rouge, parcourus d'une onde comme un drapeau dans le vent."],
+  braise: ["Braise", "peu-commun", "Des braises qui rougeoient, une chaleur qui monte du bas et des escarbilles qui s'envolent."],
+  givre: ["Givre", "peu-commun", "Le givre gagne les coins puis se retire, et des flocons tombent le long des bords."],
+  "or-liquide": ["Or liquide", "epique", "La lumière coule dans l'or, des gouttes se forment sous le bord du haut et tombent."],
+  runes: ["Runes", "epique", "Des runes gravées au bord de l'image s'allument l'une après l'autre."],
+  lave: ["Lave", "epique", "Un basalte fendu de lave qui coule, une chaleur qui ondule et des étincelles qui montent."],
+  circuit: ["Circuit", "epique", "Des signaux font le tour de la piste et allument, au bout des pistes, des plots de lumière."],
+  rubis: ["Rubis", "epique", "Une monture d'or sertie de rubis qui étincellent tour à tour, et leur lumière rouge sur l'image."],
+  aurore: ["Aurore", "mystique", "Des voiles de lumière pendent du haut et ondulent, des étoiles s'allument lentement."],
+  toxique: ["Toxique", "mystique", "Une vase verte déborde du haut et goutte, des bulles montent et crèvent."],
+  neon: ["Néon", "mystique", "Deux tubes, rose et bleu, où court une lumière, et des ampoules qui s'allument en vague."],
+  galaxie: ["Galaxie", "mystique", "Une nébuleuse dérive au bord de l'image, une comète en fait le tour."],
+  foudre: ["Foudre", "legendaire", "L'électricité court sur le liseré, des nuages roulent, et des éclairs partent du bord."],
+  "arc-en-ciel": ["Arc-en-ciel", "legendaire", "Toutes les couleurs ondulent et changent quand la carte penche, comme une carte holographique."],
+  glitch: ["Glitch", "legendaire", "Le liseré se décale en rouge et en cyan par à-coups, des barres d'image sautent au bord."],
+  plasma: ["Plasma", "legendaire", "Une énergie rose et bleue, des arcs qui jaillissent du bord et des orbes qui font le tour."],
+  soleil: ["Soleil", "legendaire", "Un astre brille au bord du haut, ses rayons tournent lentement, deux lumières font le tour."],
 };
 
 /** Les cadres du rayon, du plus commun au plus rare, dans l'ordre de la liste ci-dessus. */

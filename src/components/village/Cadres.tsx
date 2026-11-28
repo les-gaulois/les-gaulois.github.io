@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ServerError, basePath, call } from "../../lib/compte/api";
-import { HAUTEUR_DU_CADRE, LARGEUR_DU_CADRE } from "../../lib/fx/cadres-carte";
 import { TENUE_DE_DEPART, type Tenue } from "../../lib/gaulois";
 import type { EtatDeLaBanniere } from "../../lib/village/bannieres";
-import { peindreLaVignetteDuCadre } from "../../lib/village/cadres-vignette";
+import { CARTE_DE_LA_VIGNETTE, peindreLaVignetteDuCadre } from "../../lib/village/cadres-vignette";
 import { CADRES, cadreParId, lireMesCadres, refusDeCadre, type IdDeCadre, type MesCadres } from "../../lib/village/cadres";
 import { finitionParId, lireMesCartes, type FinitionDuRayon } from "../../lib/village/cartes";
 import { manque, stateres } from "../../lib/village/ecran-boutique";
@@ -30,13 +29,13 @@ type Etat = { kind: "lecture" } | { kind: "panne" } | { kind: "pret"; mes: MesCa
 const ILLISIBLE = "La réponse du serveur est illisible. Rechargez la page.";
 const RARETES_DES_CADRES = ["commun", "peu-commun", "epique", "mystique", "legendaire"] as const;
 
-/** L'image fixe d'un cadre autour de la carte du membre : les cartes voisines du défilé. */
+/** L'image fixe d'un cadre, à la forme de la carte du défilé qui le montre. */
 function VignetteDuCadre({ cadre, banniere }: { cadre: IdDeCadre; banniere: HTMLImageElement | null }) {
   const toile = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (toile.current) peindreLaVignetteDuCadre(toile.current, cadre, banniere);
   }, [cadre, banniere]);
-  return <canvas ref={toile} width={LARGEUR_DU_CADRE} height={HAUTEUR_DU_CADRE} class="pixels dc-cadre-fixe" />;
+  return <canvas ref={toile} width={CARTE_DE_LA_VIGNETTE.largeur} height={CARTE_DE_LA_VIGNETTE.hauteur} class="pixels dc-cadre-fixe" />;
 }
 
 export function SectionDesCadres({ tenue, familier = null, onSolde, onRefus }: { tenue: Tenue | null; familier?: Familier | null; onSolde: (reste: number) => void; onRefus: () => void }) {
@@ -209,7 +208,7 @@ export function SectionDesCadres({ tenue, familier = null, onSolde, onRefus }: {
             {/* La vraie carte du membre dans ce cadre, animée. */}
             <figure class="dc-sur-ma-carte" data-testid="cadre-sur-ma-carte">
               <figcaption>Sur ma carte</figcaption>
-              <CarteAnimee finition={finition} cadre={cadre.id} tenue={tenueVue} fond={fond} classe="dc-membre dc-membre-cadre" sonde familier={familier} />
+              <CarteAnimee finition={finition} cadre={cadre.id} tenue={tenueVue} fond={fond} classe="dc-membre" sonde familier={familier} />
             </figure>
             <div class="dc-actions">
               {!mes ? null : etatVu === "a-acheter" ? (

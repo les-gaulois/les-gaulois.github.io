@@ -66,7 +66,7 @@ export function monterLesCartes(racine: HTMLElement, { sonde = false, immobile =
     const nom = finitionAnimee(el.dataset["finition"]);
     const fond = toile(el, "fond");
     if (fond) fond.canvas.style.mixBlendMode = nom ? fusionDeLaFinition(nom) : "";
-    // Le cadre animé du rayon « Cadres » : sa toile déborde de la carte, son image est peinte case par case.
+    // Le cadre animé du rayon « Cadres » : sa toile a la taille de la carte, son image est peinte case par case.
     const cadre = cadreAnime(el.dataset["cadre"]);
     const toileDuCadre = cadre ? toile(el, "cadre") : null;
     const imageDuCadre = toileDuCadre ? toileDuCadre.createImageData(LARGEUR_DU_CADRE, HAUTEUR_DU_CADRE) : null;
@@ -115,7 +115,8 @@ export function monterLesCartes(racine: HTMLElement, { sonde = false, immobile =
   // Le cadre est un objet du membre, pas un effet : en pause ou au repos il reste, figé (INSTANT_DU_CADRE_FIGE).
   const peindreCadre = (c: (typeof cartes)[number], secondes: number) => {
     if (!c.cadre || !c.toileDuCadre || !c.imageDuCadre) return;
-    peindreLeCadre(c.cadre, secondes, c.imageDuCadre.data);
+    // Le liseré brille là où passe la lumière de la face : il suit l'inclinaison de la carte.
+    peindreLeCadre(c.cadre, secondes, c.imageDuCadre.data, c.mx, c.my);
     c.toileDuCadre.putImageData(c.imageDuCadre, 0, 0);
   };
 

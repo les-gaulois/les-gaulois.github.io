@@ -873,9 +873,6 @@
 .jeu-carte-carte .podium-carte-case {
   margin-top: 0;
 }
-.jeu-carte-cadree {
-  padding: calc(var(--px) * 12);
-}
 /* Le cadre en cases de la barre et du menu du bas dépasse de l'écran pour cacher ses bords : il est coupé à leur boîte,
    sans jamais élargir la page. */
 .jeu-barre,

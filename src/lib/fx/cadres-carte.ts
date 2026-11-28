@@ -1,21 +1,23 @@
 /**
- * Les cadres animés de la carte d'un membre (demande du pilote, 17 novembre 2026 : « cadres animés », six choisis sur
- * maquette, puis « crée-en 20 de plus », « détaillé selon la rareté »). Chaque cadre est dessiné case par case, comme les
- * finitions (`finitions-carte.ts`), sur une toile un peu plus grande que la carte : la carte y fait 96 × 160, et une marge
- * de 24 cases tout autour reçoit ce qui déborde (flammes, stalactites, rayons, blason du sommet).
+ * Les cadres animés de la carte d'un membre (rayon « Cadres », 17 novembre 2026), refaits fins le 28 novembre 2026 à la
+ * demande du pilote : « moins gros, plus fin, subtil », « beaucoup plus d'animations que de cadre », « que ça rende l'ADN
+ * d'une carte : un cadre, c'est pas très réaliste ». Un cadre n'est plus une bordure posée autour de la carte : c'est le
+ * liseré imprimé de la carte elle-même, deux cases (commun, peu commun) ou trois (au-delà), qui suit ses coins arrondis
+ * et ne déborde jamais, et son animation, qui vit sur l'image, près du bord. La rareté se voit au nombre de mouvements.
  *
- * Deux niveaux de dessin, selon la rareté : les cadres communs et peu communs font sept cases d'épaisseur ; les épiques,
- * mystiques et légendaires en font dix, avec un blason au sommet, des coins sculptés, plusieurs couches de particules et
- * leur lumière sur l'image de la carte.
+ * Chaque cadre a quatre parts : le liseré (`bord`, case par case), le reflet qui suit l'inclinaison de la carte (la même
+ * lumière que celle de la face, `04-poste.css`), une ombre fine au bord de l'image (le relief d'une carte imprimée), puis
+ * ses effets (`voile` sur l'image près du bord, `plus` pour ce qui se pose case à case).
  *
  * Rien ici ne touche au navigateur : `peindreLeCadre` écrit des couleurs dans un tableau, que `cartes-mouvement.ts` pose
- * sur la toile. Aucun hasard qui change d'un appel à l'autre : le même instant redonne la même image.
+ * sur la toile. Aucun hasard qui change d'un appel à l'autre : le même instant redonne la même image. Rien ne clignote :
+ * le Glitch change d'image trois fois par seconde au plus, l'éclair de la Foudre monte et s'éteint en douceur.
  */
 
 export const CARTE_L = 96;
 export const CARTE_H = 160;
-/** La marge de la toile du cadre autour de la carte, en cases de toile. */
-export const MARGE_DU_CADRE = 24;
+/** La toile du cadre a la taille de la carte : rien n'en sort. */
+export const MARGE_DU_CADRE = 0;
 export const LARGEUR_DU_CADRE = CARTE_L + 2 * MARGE_DU_CADRE;
 export const HAUTEUR_DU_CADRE = CARTE_H + 2 * MARGE_DU_CADRE;
 
@@ -30,19 +32,62 @@ export type CadreDeCarte = (typeof CADRES_ANIMES)[number];
 
 type Rvb = [number, number, number];
 type Pose = (x: number, y: number, c: Rvb, a?: number) => void;
+/** Une case de la carte : sa place, `d` sa distance au bord (vers l'intérieur), `p` sa place sur le tour. */
+interface Lieu {
+  x: number;
+  y: number;
+  d: number;
+  p: number;
+}
 interface Dessin {
-  /** L'épaisseur du cadre, en cases : 7, ou 10 pour les cadres très détaillés. */
-  epais: 7 | 10;
-  /** La couleur d'une case du cadre : `d` sa profondeur depuis le bord, `p` sa place sur le tour, `cote` son côté. */
-  px: (x: number, y: number, d: number, p: number, cote: number, t: number) => Rvb;
-  /** Ce qui s'ajoute par-dessus : coins, blason, particules, lumière sur l'image. */
+  /** L'épaisseur du liseré, en cases. */
+  trait: 2 | 3;
+  /** La couleur d'une case du liseré. */
+  bord: (l: Lieu, t: number) => Rvb;
+  /** La teinte du reflet qui suit l'inclinaison de la carte. */
+  reflet?: Rvb;
+  /** Jusqu'où, depuis le bord, l'effet se pose sur l'image (16 cases par défaut). */
+  bande?: number;
+  /** L'effet posé sur l'image : une couleur et son opacité, ou rien. */
+  voile?: (l: Lieu, t: number) => readonly [Rvb, number] | null;
+  /** Ce qui se pose par-dessus, case à case : feuilles, gouttes, étoiles. */
   plus?: (pose: Pose, t: number) => void;
 }
 
-const W = CARTE_L;
-const H = CARTE_H;
-const P = 2 * W + 2 * H;
+/** La forme d'une carte où peindre un cadre : sa taille et le rayon de ses coins, en cases. */
+export interface FormeDuCadre {
+  largeur: number;
+  hauteur: number;
+  rayon: number;
+}
+/** La carte d'un membre : ses coins font 3,2 cases de la feuille de style, qui en valent deux ici. */
+export const CARTE_DU_MEMBRE: FormeDuCadre = { largeur: CARTE_L, hauteur: CARTE_H, rayon: 6.4 };
+
+/* La forme de la carte en cours de peinture, et la longueur de son tour (`P`), en cases : `regler` les pose avant chaque
+   dessin, tout se peint d'un trait. */
+let W = CARTE_L;
+let H = CARTE_H;
+let R = CARTE_DU_MEMBRE.rayon;
+let LH = 0;
+let LV = 0;
+let Q = 0;
+let P = 0;
+function regler({ largeur, hauteur, rayon }: FormeDuCadre): void {
+  W = largeur;
+  H = hauteur;
+  R = rayon;
+  LH = W - 2 * R;
+  LV = H - 2 * R;
+  Q = (Math.PI * R) / 2;
+  P = 2 * LH + 2 * LV + 4 * Q;
+}
+regler(CARTE_DU_MEMBRE);
 const BLANC: Rvb = [255, 255, 255];
+const OMBRE: Rvb = [6, 10, 28];
+/** L'inclinaison de la carte pendant qu'un cadre se peint (de -1 à 1) : l'arc-en-ciel et le plasma changent avec elle. */
+let MX = 0;
+let MY = 0;
+
 const h = (n: number): number => {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
@@ -54,7 +99,10 @@ const mix = (a: Rvb, b: Rvb, k: number): Rvb => {
 };
 const mul = (c: Rvb, k: number): Rvb => [c[0] * k, c[1] * k, c[2] * k];
 const onde = (t: number, v = 1, ph = 0): number => 0.5 + 0.5 * Math.sin(t * v + ph);
-const de = <T>(liste: readonly T[], i: number): T => liste[mod(Math.floor(i), liste.length)]!;
+const doux = (u: number): number => {
+  const k = Math.max(0, Math.min(1, u));
+  return k * k * (3 - 2 * k);
+};
 function tsl(teinte: number, s: number, l: number): Rvb {
   const hh = mod(teinte, 360) / 360;
   const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
@@ -65,842 +113,913 @@ function tsl(teinte: number, s: number, l: number): Rvb {
   };
   return [f(hh + 1 / 3) * 255, f(hh) * 255, f(hh - 1 / 3) * 255];
 }
-/** Le Glitch change d'image trois fois par seconde : au-delà, il clignoterait (WCAG 2.3.1, « animations calmes »). */
-const PAS_DU_GLITCH = 3;
-const RELIEF_7 = [0.38, 1.22, 1.05, 0.95, 0.84, 0.66, 0.34];
-const RELIEF_10 = [0.3, 1.25, 1.1, 1, 0.96, 0.9, 0.82, 0.7, 0.5, 0.28];
-const r7 = (c: Rvb, d: number): Rvb => mul(c, de(RELIEF_7, d));
-const r10 = (c: Rvb, d: number): Rvb => mul(c, de(RELIEF_10, d));
-const eclatQuiPasse = (c: Rvb, p: number, t: number, v = 60, l = 12): Rvb => {
+/** Une lumière qui fait le tour du liseré, lentement : `v` cases par seconde, `l` sa longueur. */
+const eclat = (c: Rvb, p: number, t: number, v: number, l: number, force = 0.5): Rvb => {
   const k = mod(p - t * v, P);
-  return k < l ? mix(c, BLANC, 0.55 * (1 - k / l)) : c;
+  return k < l ? mix(c, BLANC, force * Math.sin((k / l) * Math.PI)) : c;
 };
-/** Le point du tour du cadre à la place `p`, et sa normale vers l'extérieur. */
-const tour = (place: number): [number, number, number, number] => {
-  const p = mod(place, P);
-  return p < W ? [p, 0, 0, -1] : p < W + H ? [W - 1, p - W, 1, 0] : p < 2 * W + H ? [2 * W + H - p, H - 1, 0, 1] : [0, P - p, -1, 0];
-};
-const COINS: readonly [number, number][] = [[1, 1], [W - 2, 1], [1, H - 2], [W - 2, H - 2]];
+/** Une lueur douce au bord de l'image, de la fin du liseré à `n` cases. */
+const lueur = (d: number, trait: number, n: number, force: number): number => (d < n ? force * (1 - (d - trait) / (n - trait)) : 0);
+
+/* ---------- La forme de la carte ---------- */
+
+interface Forme {
+  d: Float32Array;
+  p: Float32Array;
+  bandes: Map<number, Uint32Array>;
+}
+const FORMES = new Map<string, Forme>();
+/** La distance au bord et la place sur le tour de chaque case de la carte en cours, calculées une fois par forme. */
+function forme(): Forme {
+  const cle = `${W}/${H}/${R}`;
+  const connue = FORMES.get(cle);
+  if (connue) return connue;
+  const d = new Float32Array(W * H);
+  const p = new Float32Array(W * H);
+  const hx = W / 2 - R;
+  const hy = H / 2 - R;
+  const debut = [0, LH, LH + Q, LH + Q + LV, LH + 2 * Q + LV, 2 * LH + 2 * Q + LV, 2 * LH + 3 * Q + LV, 2 * LH + 3 * Q + 2 * LV];
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const X = x + 0.5 - W / 2;
+      const Y = y + 0.5 - H / 2;
+      const qx = Math.abs(X) - hx;
+      const qy = Math.abs(Y) - hy;
+      let pp: number;
+      if (qx > 0 && qy > 0) {
+        d[i] = R - Math.hypot(qx, qy);
+        if (X > 0 && Y < 0) pp = debut[1]! + R * Math.atan2(qx, qy);
+        else if (X > 0) pp = debut[3]! + R * Math.atan2(qy, qx);
+        else if (Y > 0) pp = debut[5]! + R * Math.atan2(qx, qy);
+        else pp = debut[7]! + R * Math.atan2(qy, qx);
+      } else {
+        d[i] = R - Math.max(qx, qy);
+        if (qx > qy) pp = X > 0 ? debut[2]! + Math.max(-hy, Math.min(hy, Y)) + hy : debut[6]! + hy - Math.max(-hy, Math.min(hy, Y));
+        else pp = Y < 0 ? debut[0]! + Math.max(-hx, Math.min(hx, X)) + hx : debut[4]! + hx - Math.max(-hx, Math.min(hx, X));
+      }
+      p[i] = pp;
+    }
+  }
+  const nouvelle: Forme = { d, p, bandes: new Map() };
+  FORMES.set(cle, nouvelle);
+  return nouvelle;
+}
+/** Les cases de la carte en cours à moins de `n` cases du bord. */
+function bande(n: number): Uint32Array {
+  const { d, bandes } = forme();
+  let b = bandes.get(n);
+  if (b) return b;
+  const liste: number[] = [];
+  for (let i = 0; i < W * H; i++) if (d[i]! >= 0 && d[i]! < n) liste.push(i);
+  b = Uint32Array.from(liste);
+  bandes.set(n, b);
+  return b;
+}
+/**
+ * La case dont le milieu est à `dd` + ½ cases du bord, à la place `place` du tour, et la direction de l'intérieur de la
+ * carte. Le point est pris sur la carte continue, puis ramené à la case : la même profondeur donne la même rangée sur les
+ * quatre côtés (une case de plus à droite et en bas sinon).
+ */
+function au(place: number, dd: number): [number, number, number, number] {
+  let p = mod(place, P);
+  const D = dd + 0.5;
+  const ici = (x: number, y: number, nx: number, ny: number): [number, number, number, number] => [x - 0.5, y - 0.5, nx, ny];
+  const coin = (cx: number, cy: number, ux: number, uy: number) => ici(cx + ux * (R - D), cy + uy * (R - D), -ux, -uy);
+  if (p < LH) return ici(R + p, D, 0, 1);
+  p -= LH;
+  if (p < Q) return coin(W - R, R, Math.sin(p / R), -Math.cos(p / R));
+  p -= Q;
+  if (p < LV) return ici(W - D, R + p, -1, 0);
+  p -= LV;
+  if (p < Q) return coin(W - R, H - R, Math.cos(p / R), Math.sin(p / R));
+  p -= Q;
+  if (p < LH) return ici(W - R - p, H - D, 0, -1);
+  p -= LH;
+  if (p < Q) return coin(R, H - R, -Math.sin(p / R), Math.cos(p / R));
+  p -= Q;
+  if (p < LV) return ici(D, H - R - p, 1, 0);
+  p -= LV;
+  return coin(R, R, -Math.cos(p / R), -Math.sin(p / R));
+}
 const CROIX: readonly [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const DIAGONALES: readonly [number, number][] = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
-function disque(pose: Pose, cx: number, cy: number, r: number, f: (x: number, y: number, e: number) => Rvb | null, a = 1): void {
-  for (let y = -r; y <= r; y++) {
-    for (let x = -r; x <= r; x++) {
-      const e = Math.hypot(x, y);
-      if (e > r + 0.3) continue;
-      const c = f(x, y, e);
-      if (c) pose(cx + x, cy + y, c, a);
+/** Une petite étoile à quatre branches : `k` de 0 à 1, sa taille du moment. */
+function etoile(pose: Pose, x: number, y: number, k: number, c: Rvb, a = 1): void {
+  if (k <= 0.05) return;
+  pose(x, y, mix(c, BLANC, 0.6), a * Math.min(1, k * 2));
+  const n = k > 0.75 ? 2 : k > 0.35 ? 1 : 0;
+  for (let e = 1; e <= n; e++) for (const [ax, ay] of CROIX) pose(x + ax * e, y + ay * e, c, a * (e === n ? 0.55 : 0.9));
+  if (k > 0.9) for (const [ax, ay] of DIAGONALES) pose(x + ax, y + ay, c, a * 0.35);
+}
+/** Un halo rond, plus clair au milieu. */
+function halo(pose: Pose, x: number, y: number, r: number, c: Rvb, a: number): void {
+  for (let j = -r; j <= r; j++) {
+    for (let i = -r; i <= r; i++) {
+      const e = Math.hypot(i, j) / (r + 0.5);
+      if (e < 1) pose(x + i, y + j, c, a * (1 - e) ** 1.5);
     }
   }
 }
-function dessin(pose: Pose, lignes: readonly string[], couleur: Rvb, ox: number, oy: number, a = 1): void {
-  lignes.forEach((ligne, y) => {
-    for (let x = 0; x < ligne.length; x++) if (ligne[x] === "#") pose(ox + x, oy + y, couleur, a);
-  });
-}
-/** La lumière du cadre sur l'image : les sept cases qui bordent l'intérieur d'un cadre de dix cases. */
-function lueur(pose: Pose, c: Rvb, force: number, f: (x: number, y: number) => number = () => 1): void {
-  for (let y = 10; y < H - 10; y++) {
-    for (let x = 10; x < W - 10; x++) {
-      const k = Math.min(x, y, W - 1 - x, H - 1 - y) - 10;
-      if (k < 7) pose(x, y, c, (1 - k / 7) * force * f(x, y));
-    }
+/** Une goutte qui pend sous le bord du haut, grandit, se détache et tombe. */
+function goutte(pose: Pose, x: number, f: number, clair: Rvb, sombre: Rvb, haut = 3): void {
+  const l = f < 0.7 ? 1 + 7 * doux(f / 0.7) : 8 - 7 * doux((f - 0.7) / 0.3);
+  for (let k = 0; k < l; k++) {
+    const c = mix(clair, sombre, k / 8);
+    pose(x, haut + k, c);
+    if (k < l * 0.45) pose(x + 1, haut + k, mul(c, 0.82));
+  }
+  pose(x, haut + l, mix(clair, BLANC, 0.4));
+  pose(x + 1, haut + l, sombre);
+  if (f > 0.7) {
+    const g = (f - 0.7) / 0.3;
+    pose(x, haut + 8 + g * 16, clair, 1 - g);
   }
 }
-/** Un coin ouvragé des cadres de sept cases : une plaque, son liseré, sa pierre qui scintille. */
-function coins(pose: Pose, fond: Rvb, bord: Rvb, pierre: Rvb, t: number): void {
-  for (const [ox, oy] of [[-2, -2], [W - 9, -2], [-2, H - 9], [W - 9, H - 9]] as const) {
-    for (let y = 0; y < 11; y++) {
-      for (let x = 0; x < 11; x++) {
-        if ((x === 0 || x === 10) && (y === 0 || y === 10)) continue;
-        const b = x === 0 || y === 0 || x === 10 || y === 10;
-        pose(ox + x, oy + y, b ? bord : mul(fond, x === 1 || y === 1 ? 1.25 : x === 9 || y === 9 ? 0.7 : 1));
+
+/* ---------- Le givre des coins, dessiné une fois ---------- */
+
+const G = 24;
+let GIVRE: Float32Array | null = null;
+/** Les aiguilles de glace d'un coin : pour chaque case, la longueur de branche qu'il faut pour l'atteindre. */
+function givre(): Float32Array {
+  if (GIVRE) return GIVRE;
+  const g = new Float32Array(G * G).fill(Infinity);
+  const trace = (x0: number, y0: number, an: number, l: number, depart: number, rang: number): void => {
+    for (let s = 0; s <= l; s += 0.4) {
+      const x = Math.round(x0 + Math.cos(an) * s);
+      const y = Math.round(y0 + Math.sin(an) * s);
+      if (x < 0 || y < 0 || x >= G || y >= G) return;
+      const i = y * G + x;
+      g[i] = Math.min(g[i]!, depart + s);
+      if (rang === 0 && s > 2 && Math.round(s * 2.5) % 8 === 0) {
+        const reste = Math.max(1.5, (l - s) * 0.38);
+        trace(x0 + Math.cos(an) * s, y0 + Math.sin(an) * s, an + 0.95, reste, depart + s, 1);
+        trace(x0 + Math.cos(an) * s, y0 + Math.sin(an) * s, an - 0.95, reste, depart + s, 1);
       }
     }
-    const k = onde(t, 2.2, ox + oy);
-    for (let y = 3; y < 8; y++) for (let x = 3; x < 8; x++) if (Math.abs(x - 5) + Math.abs(y - 5) <= 2) pose(ox + x, oy + y, mix(pierre, BLANC, (x === 4 && y === 4 ? 0.7 : 0.1) + 0.3 * k));
-  }
+  };
+  for (const [an, l] of [[0.12, 22], [0.48, 17], [0.79, 21], [1.1, 16], [1.45, 22]] as const) trace(1, 1, an, l, 0, 0);
+  GIVRE = g;
+  return g;
 }
-/** Des particules qui montent tout autour du cadre, dehors. */
-function poussieres(pose: Pose, t: number, n: number, c: Rvb, vitesse = 0.2): void {
-  for (let i = 0; i < n; i++) {
-    const vie = mod(t * (vitesse + h(i) * vitesse) + h(i + 9), 1);
-    const x = -16 + h(i + 3) * (W + 32) + Math.sin(t + i) * 3;
-    const y = H + 14 - vie * (H + 30);
-    if (x > 2 && x < W - 3 && y > 2 && y < H - 3) continue;
-    pose(x, y, c, Math.sin(vie * Math.PI) * onde(t, 5, i));
-  }
+
+/* ---------- Les runes, les éclairs ---------- */
+
+/** Six runes de trois cases sur cinq, inventées : aucune lettre d'un alphabet. */
+const RUNES: readonly (readonly string[])[] = [
+  ["#..", "##.", "#.#", "#..", "#.."],
+  [".#.", "#.#", ".#.", "#.#", ".#."],
+  ["#.#", "#.#", ".#.", "#.#", "#.#"],
+  [".#.", "###", ".#.", ".#.", ".#."],
+  ["#..", "#.#", "##.", "#.#", "#.."],
+  ["##.", "#..", "#.#", "..#", ".##"],
+];
+const NOMBRE_DE_RUNES = 11;
+/** La lumière de chaque rune, de 0 à 1 : une seule s'allume à la fois, puis passe à la suivante. */
+const lumiereDeRune = (i: number, t: number): number => {
+  const e = Math.abs(mod(t * 0.7 - i + NOMBRE_DE_RUNES / 2, NOMBRE_DE_RUNES) - NOMBRE_DE_RUNES / 2);
+  return doux(1 - e / 1.3);
+};
+const placeDeRune = (i: number): [number, number] => {
+  const [x, y] = au(((i + 0.5) * P) / NOMBRE_DE_RUNES, 7);
+  return [Math.round(x), Math.round(y)];
+};
+/** L'éclair numéro `k` : sa force à l'instant `t` (il monte en 0,15 s, s'éteint en 0,5 s) et le tour où il tombe. */
+const ECLAIRS = 3;
+const PERIODE_DE_L_ECLAIR = 7;
+function eclair(k: number, t: number): [number, number] {
+  const u = t / PERIODE_DE_L_ECLAIR + k / ECLAIRS;
+  const f = mod(u, 1) * PERIODE_DE_L_ECLAIR;
+  const force = f < 0.15 ? f / 0.15 : f < 0.65 ? 1 - (f - 0.15) / 0.5 : 0;
+  return [force, Math.floor(u)];
 }
-/** Des coulures qui pendent d'un bord et gouttent. */
-function coulures(pose: Pose, t: number, y0: number, n: number, a: Rvb, b: Rvb, x0 = 6, pas = 7.6): void {
-  for (let i = 0; i < n; i++) {
-    const x = x0 + i * pas + h(i + y0) * 3;
-    const l = 3 + 4 * onde(t, 1.2, i * 1.7) + h(i) * 3;
-    for (let k = 0; k < l; k++) pose(x, y0 + k, mix(a, b, k / l), 0.95);
-    pose(x - 1, y0, a);
-    pose(x + 1, y0, a);
-    const v = mod(t * 0.6 + h(i + y0), 1);
-    if (v < 0.4) pose(x, y0 + l + v * 26, b, 1 - v * 2.5);
-  }
-}
-const GLYPHES_7 = ["00100010101000111111100011000110001", "11111000010011100100001001111100000", "10001100010101000100010101000110001", "01110100011000001110000011000101110", "10101101011010101110001000010000100", "00100011101010100100001001010101110"];
-const SPIRALE = ["..###....", ".#...#...", "#..##.#..", "#.#..#.#.", "#.#.#..#.", "#..##..#.", ".#....#..", "..####...", "........."];
-const ECLAIR = ["..##.", ".##..", "####.", "..##.", ".##..", ".#..."];
+/** Le Glitch change d'image trois fois par seconde : au-delà, il clignoterait (WCAG 2.3.1, « animations calmes »). */
+const PAS_DU_GLITCH = 3;
+
+/* ---------- Les dessins ---------- */
 
 const DESSINS: Readonly<Record<CadreDeCarte, Dessin>> = {
-  /* ---------- Communs ---------- */
+  /* ---------- Communs : un liseré, un mouvement ---------- */
+
+  /* La corde : une torsade de chanvre fine, qui tourne doucement sur elle-même, et un reflet qui en fait le tour. */
   corde: {
-    epais: 7,
-    px: (x, y, d, p, c, t) => {
-      const k = mod(p + d * 2 - t * 5, 8);
-      return r7(k % 4 < 1 ? [84, 52, 20] : k < 4 ? [214, 164, 104] : [150, 100, 50], d);
+    trait: 2,
+    reflet: [255, 236, 200],
+    bord: ({ d, p }, t) => {
+      const k = mod(p + d * 2.5 - t * 1.4, 6);
+      const c: Rvb = k < 0.9 ? [92, 58, 26] : k < 3.2 ? [226, 186, 124] : [164, 116, 62];
+      return eclat(d < 1 ? c : mul(c, 0.84), p, t, 9, 26, 0.35);
     },
-    plus: (pose, t) => coins(pose, [150, 100, 50], [70, 42, 16], [214, 164, 104], t),
   },
+
+  /* Le bois verni : des lattes fines, leur fil, des clous ; le vernis accroche une lumière qui glisse. */
   bois: {
-    epais: 7,
-    px: (x, y, d, p, c, t) => {
-      const pl = Math.floor(p / 20);
-      let col = mix([112, 64, 26], [168, 110, 56], h(pl * 7 + d * 3));
-      if (h(p * 3 + pl) > 0.8) col = mul(col, 0.8);
-      if (p % 20 === 0) col = [40, 24, 10];
-      if (p % 20 === 10 && d === 3) col = [30, 26, 24];
-      return r7(eclatQuiPasse(col, p, t, 45, 16), d);
+    trait: 2,
+    reflet: [255, 230, 190],
+    bord: ({ d, p }, t) => {
+      const latte = Math.floor(p / 18);
+      const r = mod(p, 18);
+      let c = mix([112, 66, 30], [176, 118, 62], h(latte * 7));
+      if (h(Math.floor(p) * 3 + latte) > 0.78) c = mul(c, 0.82);
+      if (r < 1) c = [46, 28, 12];
+      else if (r >= 8.5 && r < 9.5 && d < 1) c = [70, 72, 80];
+      return eclat(d < 1 ? c : mul(c, 0.8), p, t, 10, 30, 0.45);
     },
-    plus: (pose, t) => coins(pose, [96, 104, 116], [34, 38, 46], [200, 206, 216], t),
   },
+
+  /* La pierre moussue : des blocs fins et leurs joints ; la mousse s'allume doucement, et des lucioles passent au bas. */
   pierre: {
-    epais: 7,
-    px: (x, y, d, p, c, t) => {
-      const dec = d < 3 ? 0 : 6;
-      let col = mix([118, 124, 136], [166, 172, 184], h(Math.floor((p + dec) / 12) + dec * 9));
-      if ((p + dec) % 12 === 0 || d === 3) col = [62, 66, 74];
-      const m = h(p * 3 + d * 17);
-      if (m > 0.86) col = mix([40, 120, 50], [130, 230, 110], onde(t, 2, m * 60));
-      return r7(col, d);
+    trait: 2,
+    reflet: [230, 240, 230],
+    bord: ({ d, p }, t) => {
+      const bloc = Math.floor(p / 10);
+      let c = mix([116, 122, 134], [164, 170, 182], h(bloc * 5 + (d < 1 ? 0 : 3)));
+      if (mod(p, 10) < 1) c = [62, 66, 74];
+      const mousse = h(Math.floor(p / 2) * 11);
+      if (mousse > 0.84) c = mix([44, 116, 50], [130, 226, 110], onde(t, 0.9, mousse * 50));
+      return d < 1 ? c : mul(c, 0.8);
     },
-    plus: (pose, t) => coins(pose, [140, 146, 158], [54, 58, 66], [90, 200, 100], t),
+    plus: (pose, t) => {
+      for (let i = 0; i < 6; i++) {
+        const vie = mod(t / (9 + h(i) * 5) + h(i + 3), 1);
+        const x = 6 + h(i + 8) * (W - 12) + Math.sin(t * 0.5 + i * 2) * 5;
+        const y = H - 8 - Math.sin(vie * Math.PI) * 14 - h(i + 1) * 6;
+        const a = Math.sin(vie * Math.PI) * onde(t, 1.3, i * 1.7);
+        pose(x, y, [210, 255, 140], a);
+        pose(x, y - 1, [210, 255, 140], a * 0.3);
+      }
+    },
   },
+
+  /* Le fer riveté : des plaques d'acier brossé, un rivet par plaque, un éclat qui court. */
   fer: {
-    epais: 7,
-    px: (x, y, d, p, c, t) => {
-      let col = mix([70, 76, 86], [124, 132, 146], h(Math.floor(p / 16)));
-      const r = p % 16;
-      if (r === 0) col = [26, 28, 34];
-      if ((r === 7 || r === 8) && (d === 3 || d === 4)) col = r === 7 && d === 3 ? [236, 240, 246] : [150, 158, 170];
-      if ((r === 9 && (d === 3 || d === 4)) || (d === 5 && (r === 7 || r === 8))) col = [30, 32, 38];
-      return r7(eclatQuiPasse(col, p, t, 80, 10), d);
+    trait: 2,
+    reflet: [240, 244, 250],
+    bord: ({ d, p }, t) => {
+      const r = mod(p, 16);
+      let c = mix([84, 90, 102], [140, 148, 162], h(Math.floor(p / 16)) * 0.7 + h(Math.floor(p) * 5 + d) * 0.3);
+      if (r < 1) c = [32, 34, 40];
+      else if (r >= 7 && r < 9) c = r < 8 && d < 1 ? [236, 240, 246] : [96, 102, 114];
+      return eclat(d < 1 ? c : mul(c, 0.78), p, t, 16, 12, 0.55);
     },
-    plus: (pose, t) => coins(pose, [110, 118, 130], [26, 28, 34], [236, 240, 246], t),
   },
-  /* ---------- Peu communs ---------- */
+
+  /* ---------- Peu communs : un liseré, un effet sur l'image ---------- */
+
+  /* Le lierre : une écorce fine ; une liane court au bord de l'image, ses feuilles se balancent et des fleurs s'ouvrent,
+     chacune à son heure, puis se referment. */
   lierre: {
-    epais: 7,
-    px: (x, y, d, p) => {
-      if (d === 0 || d === 6) return [30, 20, 12];
-      let col = mix([64, 42, 24], [112, 78, 46], h(Math.floor(p / 3) * 3 + Math.floor(d / 2)));
-      if (h(d * 11 + Math.floor(p / 14)) > 0.7) col = mul(col, 0.78);
-      return r7(col, d);
+    trait: 2,
+    reflet: [220, 255, 200],
+    bord: ({ d, p }) => {
+      const c = mix([58, 40, 22], [104, 76, 42], h(Math.floor(p / 3) * 3 + d * 7));
+      return d < 1 ? mul(c, 1.12) : mul(c, 0.8);
     },
     plus: (pose, t) => {
-      const tige = (p: number): [number, number, number, number] => {
-        const [x, y, nx, ny] = tour(p);
-        const o = 3 + 2.2 * Math.sin(p / 9 + Math.sin(t * 0.7) * 0.3);
-        return [x - nx * o, y - ny * o, nx, ny];
-      };
+      const ecart = (p: number): number => 3.4 + 1.2 * Math.sin(p / 7 + Math.sin(t * 0.45 + p / 40) * 0.8);
       for (let p = 0; p < P; p += 0.5) {
-        const [x, y] = tige(p);
-        pose(x, y, [36, 130, 58]);
+        const [x, y] = au(p, ecart(p));
+        pose(x, y, [40, 120, 58]);
       }
-      for (let i = 0; i < P / 8; i++) {
-        const [x, y, nx, ny] = tige(i * 8 + 3);
-        const s = i % 2 ? 1 : -1;
-        const bal = Math.sin(t * 1.5 + i) * 0.7;
-        for (let k = 1; k <= 4; k++) {
-          const w = k === 2 || k === 3 ? 1 : 0;
-          for (let e = -w; e <= w; e++) pose(x + nx * s * k + ny * (e + (bal * k) / 4), y + ny * s * k + nx * (e + (bal * k) / 4), e === 0 ? [40, 132, 60] : k < 3 ? [88, 204, 108] : [132, 232, 140]);
-        }
-      }
-      for (let i = 0; i < P / 52; i++) {
-        const [x, y] = tige(i * 52 + 20);
-        const o = onde(t, 0.8, i * 1.3);
-        const col: Rvb = i % 2 ? [255, 244, 250] : [255, 130, 190];
-        if (o > 0.3) for (const [ax, ay] of CROIX) pose(x + ax, y + ay, col);
-        pose(x, y, [255, 200, 40]);
-      }
-    },
-  },
-  vagues: {
-    epais: 7,
-    px: (x, y, d, p, c, t) => {
-      if (d === 0 || d === 6) return [6, 40, 96];
-      const cr = 3 + 2 * Math.sin((p - t * 10) / 5);
-      if (Math.abs(d - cr) < 0.7) return [240, 252, 255];
-      return d < cr ? mix([10, 70, 150], [30, 120, 200], d / 6) : mix([90, 190, 250], [170, 230, 255], h(p + d * 3));
-    },
-    plus: (pose, t) => coins(pose, [240, 214, 170], [120, 84, 50], [255, 170, 150], t),
-  },
-  damier: {
-    epais: 7,
-    px: (x, y, d, p, c, t) => {
-      if (d === 0 || d === 6) return [201, 143, 18];
-      const k = (Math.floor((p + t * 6) / 3) + Math.floor((d - 1) / 1.67)) % 2;
-      return r7(k ? [244, 244, 246] : [22, 24, 30], d === 1 ? 1 : d === 5 ? 4 : 3);
-    },
-    plus: (pose, t) => coins(pose, [226, 171, 44], [100, 66, 6], [22, 24, 30], t),
-  },
-  tartan: {
-    epais: 7,
-    px: (x, y, d, p, c, t) => {
-      const k = mod(p + Math.floor(t * 4), 12);
-      let col: Rvb = k < 2 ? [242, 194, 48] : k >= 5 && k < 9 ? [11, 61, 46] : [200, 16, 46];
-      if (d === 2 || d === 4) col = mix(col, [11, 61, 46], 0.55);
-      if (d === 3 && k % 3 === 0) col = [242, 194, 48];
-      return r7(col, d);
-    },
-    plus: (pose, t) => coins(pose, [200, 16, 46], [60, 6, 14], [242, 194, 48], t),
-  },
-  sablier: {
-    epais: 7,
-    px: (x, y, d, p, c, t) => {
-      if (d === 0 || d === 6) return [92, 58, 14];
-      const g = c === 1 || c === 3 ? h(x * 31 + mod(y - Math.floor(t * 26), 256) * 17) : h(x * 31 + y * 17 + Math.floor(t * 3));
-      if (g > 0.8) return [255, 250, 220];
-      if (g < 0.1) return [104, 64, 16];
-      return mix([222, 168, 70], [164, 110, 38], d / 6);
-    },
-    plus: (pose, t) => {
-      coins(pose, [120, 78, 30], [56, 34, 10], [150, 220, 255], t);
-      // Un filet de sable tombe de chaque coin du haut vers le bas, le long du cadre.
-      for (let i = 0; i < 40; i++) {
-        const vie = mod(t * 0.5 + h(i), 1);
-        pose(i % 2 ? -2 : W + 1, 6 + vie * (H - 12), [255, 244, 200], 0.8 * Math.sin(vie * Math.PI));
-      }
-    },
-  },
-  tricolore: {
-    epais: 7,
-    px: (x, y, d, p, c, t) => {
-      const col: Rvb = d === 0 || d === 6 ? [14, 22, 60] : d < 3 ? [31, 79, 216] : d === 3 ? [240, 242, 250] : [224, 38, 58];
-      return mul(col, 0.82 + 0.3 * Math.sin((p - t * 30) / 9));
-    },
-    plus: (pose, t) => coins(pose, [226, 171, 44], [100, 66, 6], [255, 243, 176], t),
-  },
-  braise: {
-    epais: 7,
-    px: (x, y, d, p, c, t) => {
-      let col = mix([24, 16, 14], [64, 42, 34], h(p * 7 + d * 3));
-      const e = h(Math.floor(p / 3) * 5 + Math.floor(d / 2));
-      if (e > 0.5) col = mix([150, 26, 6], [255, 200, 70], onde(t, 3, e * 40));
-      return r7(col, d);
-    },
-    plus: (pose, t) => {
-      for (let i = 0; i < 70; i++) {
-        const vie = mod(t * (0.6 + h(i) * 0.6) + h(i + 50), 1);
-        const cote = i % 5;
-        const x = cote < 3 ? h(i + 3) * W + Math.sin(t * 3 + i) * 1.5 : cote === 3 ? -1 - vie * 3 : W + vie * 3;
-        const y = cote < 3 ? -1 - vie * 10 : H * h(i + 9) - vie * 16;
-        const col = mix([255, 236, 150], [220, 40, 10], vie);
-        pose(x, y, col, 1 - vie);
-        if (vie < 0.5) pose(x, y + 1, col, 0.8);
-      }
-    },
-  },
-  givre: {
-    epais: 7,
-    px: (x, y, d, p, c, t) => {
-      if (d === 0) return [60, 124, 200];
-      if (d === 6) return [96, 160, 224];
-      let col = mix([140, 200, 245], [236, 248, 255], h(p * 3 + d * 11));
-      if ((p + d * 2) % 7 === 0) col = BLANC;
-      const s = h(p * 9 + d * 5);
-      if (s > 0.95) col = mix(col, BLANC, onde(t, 4, s * 90));
-      return col;
-    },
-    plus: (pose, t) => {
-      for (let i = 0; i < 11; i++) {
-        const x = 9 + i * 7.5 + h(i) * 3;
-        const l = 4 + h(i + 4) * 9;
-        for (let k = 0; k < l; k++) {
-          const w = k < l * 0.4 ? 1 : 0;
-          for (let dx = -w; dx <= w; dx++) pose(x + dx, 7 + k, dx < 0 ? BLANC : mix([150, 210, 250], [220, 244, 255], k / l), 0.92);
-        }
-        const v = mod(t * 0.5 + h(i + 20), 1);
-        if (v < 0.5) pose(x, 7 + l + v * 30, [220, 244, 255], 1 - v * 2);
-      }
-      for (let i = 0; i < 16; i++) {
-        const vie = mod(t * 0.25 + h(i + 70), 1);
-        pose(-6 + h(i) * (W + 12) + Math.sin(t + i) * 3, -8 + vie * (H + 16), BLANC, 0.9 * Math.sin(vie * Math.PI));
-      }
-    },
-  },
-  /* ---------- Épiques ---------- */
-  "or-liquide": {
-    epais: 10,
-    px: (x, y, d, p, c, t) => {
-      if (d === 0 || d === 9) return [84, 52, 4];
-      const k = onde(t, -2.5, p / 7 + d * 0.9);
-      const vague = 4.5 + 2.5 * Math.sin(p / 12 - t * 1.4);
-      let col = mix([140, 90, 8], [255, 232, 140], k);
-      if (Math.abs(d - vague) < 0.8) col = [255, 252, 230];
-      if (k > 0.95) col = [255, 252, 230];
-      return r10(col, d);
-    },
-    plus: (pose, t) => {
-      lueur(pose, [255, 206, 90], 0.24, (x, y) => 0.75 + 0.25 * Math.sin(t * 1.6 + (x - y) * 0.1));
-      // Le creuset du sommet : un bol sombre, l'or fondu qui déborde.
-      for (let y = -9; y <= -1; y++) for (let x = -8; x <= 8; x++) if (Math.abs(x) <= 8 + (y + 1) * 0.45) pose(W / 2 + x, y, y === -9 ? mix([255, 214, 90], [255, 252, 230], onde(t, 3, x)) : Math.abs(x) >= 7 + (y + 1) * 0.45 ? [30, 26, 30] : [62, 56, 62]);
-      for (let k = 0; k < 4 + 3 * onde(t, 1.5); k++) pose(W / 2 + 6, -9 + k, [255, 232, 140]);
-      for (const [cx, cy] of COINS) disque(pose, cx, cy, 6, (x, y, e) => (e > 5.2 ? [84, 52, 4] : (x + y + 20) % 4 < 2 ? mix([226, 171, 44], [255, 252, 230], onde(t, 2, cx + x)) : [170, 116, 14]));
-      coulures(pose, t, 10, 10, [226, 171, 44], [255, 244, 190], 14, 7.4);
-      coulures(pose, t, H, 12, [226, 171, 44], [255, 244, 190]);
-      poussieres(pose, t, 36, [255, 240, 170]);
-    },
-  },
-  runes: {
-    epais: 10,
-    px: (x, y, d, p, c, t) => {
-      const i = Math.floor(p / 16);
-      const lp = p % 16;
-      const tete = mod(t * 3.5, P / 16);
-      const feu = Math.max(0, 1 - Math.min(mod(i - tete, P / 16), mod(tete - i, P / 16)) / 3);
-      let col = mix([40, 48, 62], [70, 80, 98], h(p * 5 + d * 7) * 0.6 + h(i) * 0.4);
-      if (lp === 0 || d === 0 || d === 9) col = [16, 20, 28];
-      else if (lp === 1 || d === 1) col = mul(col, 1.3);
-      else if (lp === 15 || d === 8) col = mul(col, 0.65);
-      col = mix(col, [41, 224, 122], feu * 0.22);
-      const gx = lp - 6;
-      const gy = d - 2;
-      if (gx >= 0 && gx < 5 && gy >= 0 && gy < 7 && de(GLYPHES_7, i)[gy * 5 + gx] === "1") col = mix([20, 84, 52], [170, 255, 205], Math.max(0.12, feu));
-      return col;
-    },
-    plus: (pose, t) => {
-      lueur(pose, [41, 224, 122], 0.22, () => 0.6 + 0.4 * Math.sin(t * 1.5));
-      for (const [cx, cy] of COINS) {
-        for (let y = -7; y <= 7; y++) {
-          for (let x = -7; x <= 7; x++) {
-            const b = Math.max(Math.abs(x), Math.abs(y));
-            if (Math.abs(x) === 7 && Math.abs(y) === 7) continue;
-            pose(cx + x, cy + y, b === 7 ? [16, 20, 28] : b === 6 ? (x < 0 || y < 0 ? [96, 108, 128] : [36, 42, 54]) : mix([52, 60, 76], [66, 76, 94], h(x * 7 + y * 3)));
-          }
-        }
-        dessin(pose, SPIRALE, mix([24, 110, 66], [170, 255, 205], onde(t, 1.8, cx)), cx - 4, cy - 4);
-      }
-      const fx = W / 2;
-      for (let y = -9; y <= -1; y++) for (let x = -9; x <= 9; x++) if (Math.abs(x) <= 13 + y * 0.5) pose(fx + x, y, y === -9 || Math.abs(x) >= 12 + y * 0.5 ? [16, 20, 28] : mix([52, 60, 76], [80, 92, 112], h(x * 3 + y * 11)));
-      const k = onde(t, 2);
-      for (let y = -17; y <= -4; y++) {
-        const w = y < -12 ? Math.round((y + 18) / 2) : y < -7 ? 3 : Math.round((-3 - y) * 0.8);
-        for (let x = -w; x <= w; x++) pose(fx + x, y, x < 0 ? mix([120, 255, 180], BLANC, k * 0.6) : mix([20, 150, 90], [90, 240, 160], k));
-      }
-      for (let y = -23; y < -17; y++) for (const x of [-1, 0, 1]) pose(fx + x, y, [150, 255, 200], (0.3 + 0.5 * k) * (1 - (-17 - y) / 9) * (x ? 0.5 : 1));
-      for (let i = 0; i < 56; i++) {
-        const [x, y, nx, ny] = tour((i * P) / 56 + t * 14);
-        const o = 9 + Math.sin(i * 0.9) * 1.2;
-        const a = 0.35 + 0.65 * onde(t, 2, i * 0.7);
-        pose(x + nx * o, y + ny * o, [130, 255, 185], a);
-        if (i % 7 === 0) for (const [ax, ay] of CROIX) pose(x + nx * o + ax, y + ny * o + ay, [41, 224, 122], a);
-      }
-      poussieres(pose, t, 40, [150, 255, 200], 0.25);
-    },
-  },
-  lave: {
-    epais: 10,
-    px: (x, y, d, p, c, t) => {
-      if (d === 0) return [12, 6, 4];
-      if (d === 9) return mix([150, 30, 6], [255, 170, 50], onde(t, 3, p / 8));
-      const f = Math.sin(p * 0.9) + Math.sin(p * 0.37 + d * 1.7) + Math.sin(d * 2.1 + p * 0.13);
-      if (Math.abs(f) < 0.3) return mix([230, 60, 16], [255, 220, 90], onde(t, 2, -p / 18));
-      return r10(mix([24, 12, 9], [58, 32, 22], h(p * 3 + d * 13)), d);
-    },
-    plus: (pose, t) => {
-      lueur(pose, [255, 90, 30], 0.36, (x, y) => 0.7 + 0.3 * Math.sin(t * 2.4 + y * 0.2));
-      // Le volcan du sommet : un cône de roche, sa gerbe de lave.
-      for (let y = -11; y <= -1; y++) for (let x = -10; x <= 10; x++) if (Math.abs(x) <= 3 + (y + 11) * 0.7) pose(W / 2 + x, y, y < -9 ? mix([255, 120, 30], [255, 230, 110], onde(t, 5, x)) : h(x * 7 + y * 5) > 0.82 ? [230, 70, 16] : mix([30, 16, 12], [66, 38, 26], h(x * 3 + y)));
-      for (let i = 0; i < 26; i++) {
-        const vie = mod(t * (0.7 + h(i) * 0.5) + h(i + 4), 1);
-        const vx = (h(i + 8) - 0.5) * 22;
-        pose(W / 2 + vx * vie, -12 - 26 * vie + 30 * vie * vie, mix([255, 240, 150], [220, 50, 10], vie), 1 - vie * 0.8);
-      }
-      for (const [cx, cy] of COINS) disque(pose, cx, cy, 7, (x, y, e) => (e > 6 ? [12, 6, 4] : Math.abs(x) + Math.abs(y) < 3 + 2 * onde(t, 2, cx) ? mix([255, 120, 30], [255, 236, 130], onde(t, 3, cy)) : (x * 3 + y * 5 + 40) % 7 < 2 ? [84, 48, 34] : [34, 18, 13]));
-      coulures(pose, t, H, 12, [240, 80, 16], [255, 214, 80]);
-      for (let i = 0; i < 44; i++) {
-        const vie = mod(t * (0.5 + h(i)) + h(i + 9), 1);
-        const [x, y, nx, ny] = tour(h(i + 30) * P);
-        pose(x + nx * 2 + Math.sin(i + t * 4) * 2, y + ny * 2 - vie * 12, mix([255, 230, 120], [200, 40, 10], vie), 1 - vie);
-      }
-    },
-  },
-  circuit: {
-    epais: 10,
-    px: (x, y, d, p, c, t) => {
-      if (d === 0 || d === 9) return [2, 10, 5];
-      let col: Rvb = h(Math.floor(p / 4) + d * 3) > 0.9 ? [8, 40, 18] : [5, 28, 12];
-      const piste = d === 2 || d === 5 || d === 7;
-      if (piste) col = [20, 120, 60];
-      if (p % 14 === 0 && d >= 2 && d <= 7) col = [60, 200, 110];
-      if (p % 28 === 7 && (d === 3 || d === 4)) col = [206, 172, 60];
-      if (p % 42 > 20 && p % 42 < 27 && d >= 3 && d <= 4) col = [18, 18, 22];
-      for (let k = 0; k < 3; k++) {
-        const a = mod(t * 70 + (k * P) / 3 - p, P);
-        const b = mod(p - (P - mod(t * 50 + (k * P) / 3, P)), P);
-        const e = mod(t * 95 + (k * P) / 3 + 40 - p, P);
-        if (d === 2 && a < 12) col = mix([190, 255, 215], col, a / 12);
-        if (d === 5 && b < 12) col = mix([190, 255, 215], col, b / 12);
-        if (d === 7 && e < 8) col = mix([255, 240, 150], col, e / 8);
-      }
-      return col;
-    },
-    plus: (pose, t) => {
-      lueur(pose, [41, 224, 122], 0.16, (x, y) => (y + Math.floor(t * 30)) % 6 < 1 ? 1.6 : 0.8);
-      const puce = (cx: number, cy: number, r: number, led: number): void => {
-        for (let y = -r; y <= r; y++) {
-          for (let x = -r - 2; x <= r + 2; x++) {
-            const patte = Math.abs(x) > r;
-            if (patte && y % 2 !== 0) continue;
-            pose(cx + x, cy + y, patte ? [200, 206, 216] : Math.abs(x) === r || Math.abs(y) === r ? [10, 12, 16] : [28, 30, 38]);
-          }
-        }
-        pose(cx - r + 2, cy - r + 2, [120, 126, 140]);
-        pose(cx, cy, mix([40, 60, 40], [120, 255, 170], onde(t, 6, led) > 0.5 ? 1 : 0));
-        pose(cx + 1, cy, mix([60, 30, 30], [255, 90, 80], onde(t, 3.7, led * 2) > 0.6 ? 1 : 0));
-      };
-      for (const [cx, cy] of COINS) puce(cx, cy, 5, cx + cy);
-      puce(W / 2, -7, 6, 3);
-      for (let i = 0; i < 30; i++) {
-        const vie = mod(t * (0.16 + h(i) * 0.2) + h(i + 5), 1);
-        const x = i % 2 ? -5 - h(i + 2) * 12 : W + 4 + h(i + 2) * 12;
-        dessin(pose, i % 3 ? ["#", "#", "#", "#"] : ["###", "#.#", "#.#", "###"], [120, 255, 170], x, H + 6 - vie * (H + 20), Math.sin(vie * Math.PI) * 0.85);
-      }
-    },
-  },
-  rubis: {
-    epais: 10,
-    px: (x, y, d, p, c, t) => {
-      if (d === 0 || d === 9) return [84, 52, 4];
-      let col = r10(mix([150, 100, 14], [236, 184, 60], h(p * 3 + d)), d);
-      if ((d === 1 || d === 8) && p % 3 === 0) col = [255, 246, 200];
-      const lp = (p % 16) - 8;
-      const e = Math.abs(lp) + Math.abs(d - 4.5);
-      if (e <= 4) {
-        const k = Math.max(0, Math.sin(t * 2 + Math.floor(p / 16) * 0.8)) ** 4;
-        col = e > 3.2 ? [70, 6, 18] : mix(lp < 0 ? [214, 26, 58] : [128, 8, 28], [255, 196, 206], k);
-        if (lp === -1 && d === 3) col = [255, 220, 228];
-      }
-      return col;
-    },
-    plus: (pose, t) => {
-      lueur(pose, [232, 36, 63], 0.16, () => 0.6 + 0.4 * Math.sin(t * 1.3));
-      const gemme = (cx: number, cy: number, r: number, ph: number): void => {
-        disque(pose, cx, cy, r + 2, (x, y, e) => (e > r + 1.2 ? [84, 52, 4] : e > r ? [236, 184, 60] : null));
-        for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (Math.abs(x) + Math.abs(y) <= r) pose(cx + x, cy + y, x + y < -r / 2 ? mix([255, 150, 170], BLANC, onde(t, 2, ph)) : x < 0 ? [224, 30, 62] : y < 0 ? [176, 14, 40] : [116, 6, 24]);
-        const g = Math.round(2 + 5 * onde(t, 2.4, ph) ** 3);
-        for (let k = 0; k <= g; k++) for (const [ax, ay] of CROIX) pose(cx + ax * k - 2, cy + ay * k - 2, BLANC, 1 - k / (g + 1));
-      };
-      for (const [cx, cy] of COINS) gemme(cx, cy, 5, cx * 0.2 + cy * 0.1);
-      gemme(W / 2, -9, 8, 1);
-      for (const s of [-1, 1]) for (let k = 0; k < 5; k++) pose(W / 2 + s * (12 + k), -3 - k, [236, 184, 60]);
-      poussieres(pose, t, 30, [255, 180, 196]);
-    },
-  },
-  /* ---------- Mystiques ---------- */
-  aurore: {
-    epais: 10,
-    px: (x, y, d, p, c, t) => {
-      if (d === 0 || d === 9) return [4, 8, 26];
-      let col: Rvb = [8, 14, 40];
-      col = mix(col, [41, 224, 122], Math.exp(-((d - 4.5 - 3.4 * Math.sin(p / 9 + t * 0.8)) ** 2) / 2.4));
-      col = mix(col, [160, 110, 255], 0.9 * Math.exp(-((d - 4.5 - 3.4 * Math.sin(p / 13 - t * 0.6 + 2)) ** 2) / 2.4));
-      col = mix(col, [60, 200, 255], 0.7 * Math.exp(-((d - 4.5 - 3 * Math.sin(p / 17 + t * 0.4 + 4)) ** 2) / 1.6));
-      const s = h(p * 11 + d * 3);
-      if (s > 0.955) col = mix(col, BLANC, onde(t, 3, s * 70));
-      return col;
-    },
-    plus: (pose, t) => {
-      lueur(pose, mix([41, 224, 122], [160, 110, 255], onde(t, 0.5)), 0.24);
-      // Les voiles au-dessus du cadre : des bandes de lumière qui ondulent.
-      for (let x = -6; x < W + 6; x++) {
-        const haut = 7 + 6 * Math.sin(x / 9 + t * 0.7) + 3 * Math.sin(x / 4 - t * 1.1);
-        for (let k = 0; k < haut; k++) pose(x, -2 - k, mix([41, 224, 122], [170, 120, 255], k / 14 + 0.2 * Math.sin(x / 13 + t)), 0.6 * (1 - k / haut) * (0.6 + 0.4 * Math.sin(x / 3 + t * 2)));
-      }
-      disque(pose, W / 2, -12, 6, (x, y, e) => (Math.hypot(x - 3, y - 1) < 5.2 ? null : e > 5.2 ? [150, 160, 200] : mix([255, 252, 230], [200, 210, 240], (x + 6) / 12)));
-      for (const [cx, cy] of COINS) {
-        const k = onde(t, 2, cx + cy);
-        for (let r = 0; r <= 8; r++) {
-          for (const [ax, ay] of CROIX) pose(cx + ax * r, cy + ay * r, mix(BLANC, [120, 230, 190], r / 8), 1 - r / 10);
-          if (r <= 3 + 2 * k) for (const [ax, ay] of DIAGONALES) pose(cx + ax * r, cy + ay * r, [190, 170, 255], 1 - r / 6);
-        }
-      }
-      const f = mod(t * 0.35, 1);
-      if (f < 0.4) for (let k = 0; k < 12; k++) pose(-14 + f * 2.5 * (W + 28) - k, -16 + f * 30 - k * 0.4, mix(BLANC, [140, 200, 255], k / 12), 1 - k / 12);
-      poussieres(pose, t, 30, [200, 255, 230], 0.12);
-    },
-  },
-  toxique: {
-    epais: 10,
-    px: (x, y, d, p, c, t) => {
-      if (d === 0) return [12, 30, 4];
-      if (d === 9) return [40, 96, 10];
-      let col = mix([24, 62, 8], [118, 190, 26], onde(t, 1, p / 5 + d));
-      const b = h(Math.floor(p / 3) * 9 + Math.floor(d / 2 + t * 2));
-      if (b > 0.8) col = [214, 255, 80];
-      if (b < 0.07) col = [150, 70, 230];
-      const bulle = Math.hypot((p % 22) - 11, d - 4.5 - 2 * Math.sin(t * 1.5 + Math.floor(p / 22)));
-      if (bulle < 2.6) col = bulle > 1.8 ? [214, 255, 80] : bulle < 1 ? BLANC : [150, 220, 40];
-      return col;
-    },
-    plus: (pose, t) => {
-      lueur(pose, [182, 255, 42], 0.2, (x, y) => 0.7 + 0.3 * Math.sin(t * 2 + y * 0.15));
-      coulures(pose, t, 10, 10, [150, 220, 30], [214, 255, 80], 14, 7.4);
-      coulures(pose, t, H, 12, [150, 220, 30], [214, 255, 80]);
-      // La fiole du sommet : son col, son ventre, le liquide qui bout, la vapeur violette.
-      const fx = W / 2;
-      for (let y = -19; y <= -13; y++) for (const x of [-2, -1, 0, 1, 2]) pose(fx + x, y, Math.abs(x) === 2 ? [150, 190, 200] : [40, 60, 50], Math.abs(x) === 2 ? 1 : 0.5);
-      disque(pose, fx, -7, 7, (x, y, e) => (e > 6.2 ? [150, 190, 200] : y > -2 + Math.sin(x * 0.9 + t * 4) ? mix([118, 190, 26], [214, 255, 80], h(x * 5 + y * 3 + Math.floor(t * 6))) : [30, 50, 40]));
-      pose(fx - 4, -10, BLANC);
-      pose(fx - 3, -11, BLANC);
-      for (let i = 0; i < 16; i++) {
-        const vie = mod(t * 0.35 + h(i + 5), 1);
-        disque(pose, fx + Math.sin(t * 1.4 + i * 2) * (1 + vie * 5), -20 - vie * 4, 1, () => [170, 90, 240], 0.4 * (1 - vie));
-      }
-      for (const [cx, cy] of COINS) {
-        const r = 5 + Math.round(onde(t, 1.6, cx));
-        disque(pose, cx, cy, r, (x, y, e) => (e > r - 0.8 ? [214, 255, 80] : x + y < -r * 0.6 ? BLANC : [96, 170, 22]), 0.95);
-      }
-      for (let i = 0; i < 34; i++) {
-        const vie = mod(t * (0.14 + h(i) * 0.2) + h(i + 9), 1);
-        const x = i % 2 ? -4 - h(i + 2) * 14 : W + 3 + h(i + 2) * 14;
-        const y = H + 6 - vie * (H + 20);
-        pose(x + Math.sin(t * 2 + i) * 2, y, [214, 255, 80], Math.sin(vie * Math.PI) * 0.9);
-        if (i % 4 === 0) for (const [ax, ay] of CROIX) pose(x + Math.sin(t * 2 + i) * 2 + ax, y + ay, [150, 220, 40], Math.sin(vie * Math.PI) * 0.7);
-      }
-    },
-  },
-  neon: {
-    epais: 10,
-    px: (x, y, d, p, c, t) => {
-      const gr = Math.floor(t * 12) % 37 === 0 ? 0.45 : 1;
-      const a = (0.72 + 0.28 * Math.sin(t * 4)) * gr;
-      const b = 0.72 + 0.28 * Math.sin(t * 4 + 2.1);
-      const j = 0.72 + 0.28 * Math.sin(t * 4 + 4.2);
-      let col: Rvb = d === 0 || d === 9 ? [6, 6, 16] : [14, 14, 32];
-      if (d === 2) col = mix([0, 120, 140], [160, 252, 255], a);
-      else if (d === 5) col = mix([140, 0, 110], [255, 160, 238], b);
-      else if (d === 7) col = mix([130, 110, 0], [255, 244, 150], j);
-      else {
-        if (d === 1 || d === 3) col = mix(col, [0, 229, 255], 0.34 * a);
-        if (d === 4 || d === 6) col = mix(col, [255, 43, 214], 0.34 * b);
-        if (d === 8) col = mix(col, [255, 220, 60], 0.3 * j);
-      }
-      if (p % 32 === 0 && (d === 2 || d === 5 || d === 7)) col = [70, 70, 92];
-      return col;
-    },
-    plus: (pose, t) => {
-      lueur(pose, mix([0, 229, 255], [255, 43, 214], onde(t, 1.2)), 0.26);
-      // Les ampoules qui courent autour du cadre, une sur trois allumée.
-      for (let i = 0; i < P / 8; i++) {
-        const [x, y, nx, ny] = tour(i * 8 + 4);
-        const allumee = (i + Math.floor(t * 6)) % 3 === 0;
-        const col: Rvb = de([[0, 229, 255], [255, 43, 214], [255, 230, 80]] as Rvb[], i);
-        pose(x + nx * 3, y + ny * 3, allumee ? mix(col, BLANC, 0.6) : mul(col, 0.3));
-        if (allumee) for (const [ax, ay] of CROIX) pose(x + nx * 3 + ax, y + ny * 3 + ay, col, 0.55);
-      }
-      // L'étoile du sommet, en tube, qui change de couleur.
-      const fx = W / 2;
-      const fy = -13;
-      const col: Rvb = de([[0, 229, 255], [255, 43, 214], [255, 230, 80]] as Rvb[], t * 1.5);
-      for (let a = 0; a < 5; a++) {
-        const a1 = -Math.PI / 2 + (a * 2 * Math.PI) / 5;
-        const a2 = a1 + (2 * 2 * Math.PI) / 5;
-        for (let k = 0; k <= 20; k++) {
-          const u = k / 20;
-          const px = fx + (Math.cos(a1) * (1 - u) + Math.cos(a2) * u) * 10;
-          const py = fy + (Math.sin(a1) * (1 - u) + Math.sin(a2) * u) * 10;
-          pose(px, py, mix(col, BLANC, 0.55));
-          pose(px, py + 1, col, 0.45);
-        }
-      }
-      for (const [cx, cy] of COINS) {
-        for (const [r, cc] of [[6, [0, 229, 255]], [4, [255, 43, 214]], [2, [255, 230, 80]]] as [number, Rvb][]) disque(pose, cx, cy, r, (x, y, e) => (e > r - 0.9 ? mix(cc, BLANC, 0.4 * onde(t, 4, r)) : e > r - 1.8 ? [14, 14, 32] : null));
-      }
-    },
-  },
-  galaxie: {
-    epais: 10,
-    px: (x, y, d, p, c, t) => {
-      if (d === 0 || d === 9) return [8, 4, 30];
-      let col = mix([16, 8, 54], [96, 40, 200], onde(t, 0.3, p / 40 + d / 3));
-      col = mix(col, [230, 90, 200], 0.4 * onde(t, -0.2, p / 23 + d));
-      col = mix(col, [60, 160, 255], 0.3 * onde(t, 0.25, p / 31 - d / 2));
-      const s = h(p * 13 + d * 7);
-      if (s > 0.92) col = mix(col, BLANC, 0.3 + 0.7 * Math.abs(Math.sin(t * 2.5 + s * 50)));
-      const a = mod(t * 95 - p, P);
-      if (Math.abs(d - 4.5) < 1 && a < 18) col = mix(BLANC, [170, 130, 255], a / 18);
-      if (a < 2 && d >= 3 && d <= 6) col = BLANC;
-      return col;
-    },
-    plus: (pose, t) => {
-      lueur(pose, [138, 75, 255], 0.22, (x, y) => 0.7 + 0.3 * Math.sin(t + (x + y) * 0.06));
-      // La planète du sommet et son anneau.
-      const fx = W / 2;
-      const fy = -11;
-      for (let a = 0; a < 60; a++) {
-        const an = (a / 60) * Math.PI * 2;
-        if (Math.sin(an) < 0) pose(fx + Math.cos(an) * 13, fy + Math.sin(an) * 3.2 + Math.cos(an) * 1.5, [214, 190, 255], 0.9);
-      }
-      disque(pose, fx, fy, 7, (x, y, e) => (e > 6.3 ? [50, 24, 110] : mix([255, 170, 220], [110, 60, 220], (x + y + 10) / 20 + 0.12 * Math.sin(y * 1.4 + t))));
-      for (let a = 0; a < 60; a++) {
-        const an = (a / 60) * Math.PI * 2;
-        if (Math.sin(an) >= 0) pose(fx + Math.cos(an) * 13, fy + Math.sin(an) * 3.2 + Math.cos(an) * 1.5, a % 3 ? [236, 220, 255] : [170, 140, 240]);
-      }
-      // Une petite galaxie en spirale à chaque coin, qui tourne.
-      for (const [cx, cy] of COINS) {
-        for (let b = 0; b < 2; b++) for (let k = 0; k < 16; k++) {
-          const an = k * 0.42 + b * Math.PI + t * 0.6;
-          pose(cx + Math.cos(an) * k * 0.5, cy + Math.sin(an) * k * 0.5, mix(BLANC, [170, 110, 255], k / 16), 1 - k / 20);
-        }
-        disque(pose, cx, cy, 1, () => [255, 244, 220]);
-      }
-      // Deux comètes font le tour du cadre, dehors.
-      for (let i = 0; i < 2; i++) for (let k = 0; k < 14; k++) {
-        const [x, y, nx, ny] = tour(t * 26 + (i * P) / 2 - k * 1.6);
-        pose(x + nx * (7 + 2 * Math.sin(t + i)), y + ny * (7 + 2 * Math.sin(t + i)), mix(BLANC, [120, 160, 255], k / 14), 1 - k / 14);
-      }
-      for (let i = 0; i < 46; i++) {
-        const [x, y, nx, ny] = tour(h(i) * P);
-        const o = 4 + h(i + 6) * 16;
-        pose(x + nx * o, y + ny * o, i % 5 ? BLANC : [200, 170, 255], onde(t, 1.5 + h(i) * 3, i) ** 2);
-      }
-    },
-  },
-  /* ---------- Légendaires ---------- */
-  foudre: {
-    epais: 10,
-    px: (x, y, d, p, c, t) => {
-      let col = mix([24, 28, 74], [84, 94, 160], 0.5 + 0.5 * Math.sin(p / 9 + Math.sin(d * 0.9 + t * 0.5) * 1.2 + t * 0.4));
-      if (Math.sin(p / 4 + t * 0.3) * Math.sin(d * 0.8) > 0.5) col = [128, 138, 200];
-      if (d === 0 || d === 9) col = [10, 12, 40];
-      for (let k = 0; k < 2; k++) {
-        const a = mod(t * 230 + (k * P) / 2 - p, P);
-        if (a >= 80) continue;
-        const z = 4.5 + Math.round(3 * Math.sin(p * 1.3) + (h(p + k) > 0.5 ? 1 : -1));
-        if (Math.abs(d - z) < 0.9) col = mix(BLANC, [120, 150, 255], a / 80);
-        else if (Math.abs(d - z) < 2 && a < 36) col = mix(col, [180, 206, 255], 0.65);
-      }
-      if (mod(t, 2.6) < 0.09) col = mix(col, BLANC, 0.6);
-      return col;
-    },
-    plus: (pose, t) => {
-      const coup = mod(t, 2.6) < 0.09;
-      lueur(pose, [170, 200, 255], coup ? 0.6 : 0.14);
-      for (let i = 0; i < P / 5; i++) {
-        const [x, y, nx, ny] = tour(i * 5);
-        const r = (2 + 2.2 * onde(t, 0.4, i * 3.5)) * (ny === -1 ? 1.2 : 0.9);
-        disque(pose, x + nx * (r - 0.5), y + ny * (r - 0.5), Math.round(r), (dx, dy) => (dy < 0 ? [120, 132, 196] : [52, 60, 120]), 0.95);
-      }
-      for (let i = 0; i < 60; i++) {
-        const vie = mod(t * (0.9 + h(i) * 0.5) + h(i + 3), 1);
-        const x = -16 + h(i + 7) * (W + 32);
-        if (x > -1 && x < W) continue;
-        for (let k = 0; k < 3; k++) pose(x - k * 0.5, -10 + vie * (H + 30) + k, [150, 184, 255], 0.55);
-      }
-      for (const [cx, cy] of COINS) disque(pose, cx, cy, 5, (x, y, e) => (e > 4.2 ? [30, 34, 60] : x + y < -3 ? BLANC : mix([120, 132, 160], [214, 222, 240], 0.5 - (x + y) / 10)));
-      // Un arc saute d'une sphère à la suivante, le long d'un côté, dehors.
-      const arc = Math.floor(t * 3) % 6;
-      if (arc < 4) {
-        const depart = [0, W, W + H, 2 * W + H][arc]!;
-        const long = arc % 2 ? H : W;
-        for (let k = 0; k <= long; k++) {
-          const [x, y, nx, ny] = tour(depart + k);
-          const z = 4 + 3 * Math.sin((k / long) * Math.PI) + Math.round(Math.sin(k * 1.9 + Math.floor(t * 20)) * 2);
-          pose(x + nx * z, y + ny * z, BLANC);
-          pose(x + nx * (z + 1), y + ny * (z + 1), [140, 170, 255], 0.6);
-        }
-      }
-      const fx = W / 2;
-      for (const [dx, dy, r] of [[-7, -9, 5], [0, -12, 7], [8, -9, 5], [-3, -7, 5], [4, -7, 5]] as const) disque(pose, fx + dx, dy, r, (x, y) => (y < -1 ? (coup ? BLANC : [150, 160, 214]) : [70, 78, 140]));
-      dessin(pose, ECLAIR, coup ? BLANC : mix([255, 214, 60], [255, 250, 190], onde(t, 9)), fx - 2, -6);
-      for (let k = 0; k < 2; k++) {
-        const [x, y, nx, ny] = tour(t * 230 + (k * P) / 2);
-        for (let i = 1; i < 11; i++) pose(x + nx * i + (ny ? Math.round(Math.sin(i * 2 + t * 30) * 2) : 0), y + ny * i + (nx ? Math.round(Math.sin(i * 2 + t * 30) * 2) : 0), mix(BLANC, [140, 170, 255], i / 11), 1 - i / 12);
-      }
-    },
-  },
-  "arc-en-ciel": {
-    epais: 10,
-    px: (x, y, d, p, c, t) => {
-      if (d === 0 || d === 9) return [40, 20, 70];
-      let col = tsl((d - 1) * 42 + Math.sin(p / 14 - t * 2) * 30 - t * 40, 0.95, 0.58 + 0.1 * Math.sin(p / 6 - t * 3));
-      const s = h(p * 7 + d * 13);
-      if (s > 0.95) col = mix(col, BLANC, Math.max(0, Math.sin(t * 3 + s * 80)));
-      return col;
-    },
-    plus: (pose, t) => {
-      lueur(pose, tsl(t * 50, 0.9, 0.6), 0.22);
-      const nuage = (cx: number, cy: number, s = 1): void => {
-        for (const [dx, dy, r] of [[-4, 1, 3], [0, -1, 4], [4, 1, 3], [-1, 2, 3], [2, 2, 3]] as const) disque(pose, cx + dx * s, cy + dy * s, Math.round(r * s), (x, y) => (y < 0 ? BLANC : [214, 226, 246]));
-      };
-      // L'arche du sommet : sept bandes, un nuage à chaque pied.
-      const fx = W / 2;
-      for (let a = 0; a <= 40; a++) {
-        const an = Math.PI + (a / 40) * Math.PI;
-        for (let b = 0; b < 6; b++) pose(fx + Math.cos(an) * (8 + b), -3 + Math.sin(an) * (8 + b), tsl(b * 50 + t * 30, 0.95, 0.6));
-      }
-      nuage(fx - 11, -3, 0.8);
-      nuage(fx + 11, -3, 0.8);
-      for (const [cx, cy] of COINS) nuage(cx, cy + Math.round(Math.sin(t * 1.3 + cx)), 1);
-      for (let i = 0; i < 44; i++) {
-        const vie = mod(t * (0.14 + h(i) * 0.2) + h(i + 9), 1);
-        const x = -14 + h(i + 3) * (W + 28) + Math.sin(t + i) * 3;
-        const y = H + 12 - vie * (H + 28);
-        if (x > 2 && x < W - 3 && y > 2 && y < H - 3) continue;
-        const col = tsl(i * 47, 0.95, 0.66);
-        const a = Math.sin(vie * Math.PI);
-        pose(x, y, mix(col, BLANC, 0.5), a);
-        if (i % 3 === 0) for (const [ax, ay] of CROIX) pose(x + ax, y + ay, col, a * 0.7);
-      }
-    },
-  },
-  glitch: {
-    epais: 10,
-    px: (x, y, d, p, c, t) => {
-      const pas = Math.floor(t * PAS_DU_GLITCH);
-      const g = h(Math.floor(p / 10) * 3 + pas);
-      let col: Rvb = d < 3 ? [0, 229, 255] : d < 5 ? [240, 244, 255] : d < 8 ? [255, 0, 90] : [20, 20, 34];
-      if (d === 0) col = [10, 10, 20];
-      if (g > 0.78) col = d < 5 ? [255, 0, 90] : [0, 229, 255];
-      if (g < 0.1) col = [10, 10, 20];
-      if (g > 0.93) col = h(x * 3 + y * 7 + pas) > 0.5 ? BLANC : [10, 10, 20];
-      if ((p + pas) % 4 === 0) col = mul(col, 0.62);
-      return col;
-    },
-    plus: (pose, t) => {
-      const pas = Math.floor(t * PAS_DU_GLITCH);
-      // L'image de la carte se décale par bandes, en rouge et en cyan, et une ligne de balayage la traverse.
-      for (let i = 0; i < 5; i++) {
-        const g = h(i * 11 + pas);
-        if (g < 0.55) continue;
-        const y = 10 + Math.floor(h(i + pas * 3) * (H - 20));
-        for (let x = 10; x < W - 10; x++) {
-          pose(x, y, [255, 0, 90], 0.35);
-          pose(x, y + 1, [0, 229, 255], 0.35);
-        }
-      }
-      const ligne = 10 + mod(t * 40, H - 20);
-      for (let x = 10; x < W - 10; x++) pose(x, ligne, BLANC, 0.22);
-      for (let i = 0; i < 12; i++) {
-        const g = h(i * 5 + pas);
-        if (g < 0.5) continue;
-        const y = Math.floor(h(i + pas * 3) * H);
-        const l = 4 + Math.floor(g * 14);
-        const dec = Math.round((g - 0.75) * 16);
-        for (let k = 0; k < l; k++) {
-          pose(-2 - k + dec, y, [255, 0, 90], 0.9);
-          pose(W + 1 + k + dec, y + 1, [0, 229, 255], 0.9);
-        }
-      }
-      // Le panneau du sommet : un triangle d'alerte qui saute, en trois couleurs décalées.
-      const fx = W / 2;
-      const saut = h(pas) > 0.7 ? Math.round((h(pas + 1) - 0.5) * 6) : 0;
-      for (const [dx, col, a] of [[-1, [0, 229, 255], 0.8], [1, [255, 0, 90], 0.8], [0, [240, 244, 255], 1]] as [number, Rvb, number][]) {
-        for (let y = 0; y < 14; y++) {
-          const w = Math.round(y * 0.6);
-          for (let x = -w; x <= w; x++) if (Math.abs(x) >= w - 1 || y >= 12) pose(fx + x + dx * 2 + saut, -17 + y, col, a);
-        }
-      }
-      for (let y = 0; y < 5; y++) pose(fx + saut, -11 + y, [255, 230, 80]);
-      pose(fx + saut, -5, [255, 230, 80]);
-      for (const [cx, cy] of COINS) {
-        const d = h(cx + pas) > 0.6 ? 2 : 1;
-        for (const [dx, col] of [[-d, [0, 229, 255]], [d, [255, 0, 90]], [0, [240, 244, 255]]] as [number, Rvb][]) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (Math.max(Math.abs(x), Math.abs(y)) === 4 || (x + y) % 3 === 0) pose(cx + x + dx, cy + y, col, dx ? 0.7 : 1);
-      }
-    },
-  },
-  plasma: {
-    epais: 10,
-    px: (x, y, d, p, c, t) => {
-      const v = Math.sin(x / 8 + t * 2) + Math.sin(y / 11 - t * 1.6) + Math.sin((x + y) / 13 + t);
-      if (d === 0 || d === 9) return mul(tsl(280 + 60 * v, 0.9, 0.3), 1);
-      const filet = Math.abs(d - 4.5 - 3 * Math.sin(p / 7 + t * 3)) < 0.8;
-      return filet ? mix(tsl(280 + 60 * v, 0.95, 0.6), BLANC, 0.75) : tsl(280 + 60 * v, 0.95, (d === 1 ? 0.7 : 0.52) + 0.1 * Math.sin(v * 3));
-    },
-    plus: (pose, t) => {
-      lueur(pose, mix([255, 43, 214], [59, 139, 255], onde(t, 1.7)), 0.26, (x, y) => 0.7 + 0.3 * Math.sin(t * 3 + (x - y) * 0.12));
-      const orbe = (cx: number, cy: number, r: number, ph: number): void => {
-        disque(pose, cx, cy, r, (x, y, e) => {
-          const v = Math.sin(x * 0.9 + t * 3 + ph) + Math.sin(y * 0.8 - t * 2.2);
-          return e > r - 0.9 ? [255, 190, 250] : e < 1.6 ? BLANC : tsl(285 + 50 * v, 0.95, 0.55 - e / (r * 5));
-        });
-        for (let a = 0; a < 5; a++) {
-          const an = a * 1.26 + Math.floor(t * 9 + ph) * 0.9;
-          for (let k = 2; k < r - 1; k++) pose(cx + Math.cos(an) * k + Math.sin(k * 2 + t * 20) * 0.7, cy + Math.sin(an) * k, BLANC, 0.85);
-        }
-      };
-      orbe(W / 2, -11, 9, 0);
-      for (const [cx, cy] of COINS) orbe(cx, cy, 5, cx);
-      // Des filaments ondulent tout autour du cadre.
-      for (let b = 0; b < 2; b++) for (let p = 0; p < P; p += 1) {
-        const [x, y, nx, ny] = tour(p);
-        const o = 4 + 3 * Math.sin(p / 9 + t * (b ? 2.6 : -2) + b * 2);
-        pose(x + nx * o, y + ny * o, b ? [255, 150, 240] : [130, 190, 255], 0.75);
-      }
-      for (let i = 0; i < 36; i++) {
-        const [x, y, nx, ny] = tour(h(i) * P + t * 30 * (i % 2 ? 1 : -1));
-        const o = 8 + 6 * onde(t, 3, i);
-        pose(x + nx * o, y + ny * o, i % 2 ? [255, 190, 250] : [170, 214, 255], onde(t, 4, i * 2));
-      }
-    },
-  },
-  soleil: {
-    epais: 10,
-    px: (x, y, d, p, c, t) => {
-      if (d === 0 || d === 9) return [84, 52, 4];
-      let col = r10(mix([150, 96, 8], [255, 232, 140], onde(t, -1.2, p / 10 + d * 0.6)), d);
-      const s = Math.sin(p / 4) * 3;
-      if (Math.abs(d - 4.5 - s) < 0.8) col = [255, 250, 214];
-      else if (Math.abs(d - 4.5 + s) < 0.8) col = [120, 74, 4];
-      if ((d === 1 || d === 8) && p % 3 === 0) col = [255, 246, 200];
-      const lp = (p % 32) - 16;
-      const e = Math.hypot(lp, d - 4.5);
-      if (e < 3.2) {
-        const g: Rvb = de([[224, 36, 60], [40, 110, 255], [30, 200, 110]] as Rvb[], p / 32);
-        col = e > 2.4 ? [84, 52, 4] : lp + d - 4.5 < -1.5 ? mix(g, BLANC, 0.6 + 0.4 * onde(t, 2, p)) : g;
-      }
-      return col;
-    },
-    plus: (pose, t) => {
-      lueur(pose, [255, 214, 100], 0.26, (x, y) => 0.75 + 0.25 * Math.sin(t * 1.4 + (x + y) * 0.08));
-      for (let i = 0; i < 64; i++) {
-        const [x, y, nx, ny] = tour(i * 8 + 4);
-        const l = (i % 2 ? 6 : 12) + 4 * onde(t, 2, i * 0.55);
+      for (let i = 0; i < Math.floor(P / 11); i++) {
+        const p0 = i * 11 + 4;
+        const [x, y, nx, ny] = au(p0, ecart(p0));
+        const an = (i % 2 ? 0.75 : -0.75) + 0.28 * Math.sin(t * 0.8 + i * 1.3);
+        const ux = nx * Math.cos(an) - ny * Math.sin(an);
+        const uy = ny * Math.cos(an) + nx * Math.sin(an);
+        const l = i % 3 === 0 ? 4 : 3;
         for (let k = 1; k <= l; k++) {
-          const w = k < l * 0.3 ? 1 : 0;
-          for (let e = -w; e <= w; e++) pose(x + nx * k + (ny ? e : 0), y + ny * k + (nx ? e : 0), mix([255, 250, 214], [255, 180, 40], k / l), 1 - k / (l + 3));
+          const c: Rvb = k === l ? [140, 222, 128] : [62, 156, 74];
+          pose(x + ux * k, y + uy * k, c);
+          if (k === 2) {
+            pose(x + ux * k - uy, y + uy * k + ux, [88, 190, 96]);
+            pose(x + ux * k + uy, y + uy * k - ux, [88, 190, 96]);
+          }
         }
       }
-      for (const [cx, cy] of COINS) {
-        for (let a = 0; a < 8; a++) {
-          const an = (a * Math.PI) / 4;
-          for (let k = 3; k <= 8; k++) for (const e of [-1, 0, 1]) if (Math.abs(e) < (k < 7 ? 2 : 1)) pose(cx + Math.cos(an) * k - Math.sin(an) * e, cy + Math.sin(an) * k + Math.cos(an) * e, e ? [200, 140, 20] : [255, 236, 150]);
+      for (let i = 0; i < 7; i++) {
+        const vie = mod(t / 11 + i / 7, 1);
+        const ouvert = Math.sin(vie * Math.PI);
+        if (ouvert < 0.2) continue;
+        const p0 = (i * P) / 7 + 31;
+        const [x, y, nx, ny] = au(p0, ecart(p0) + 2);
+        const fleur: Rvb = i % 2 ? [255, 242, 248] : [255, 140, 196];
+        if (ouvert > 0.45) for (const [ax, ay] of CROIX) pose(x + ax + nx, y + ay + ny, fleur);
+        if (ouvert > 0.85) for (const [ax, ay] of DIAGONALES) pose(x + ax + nx, y + ay + ny, fleur, 0.6);
+        pose(x + nx, y + ny, [255, 206, 60]);
+      }
+    },
+  },
+
+  /* Les vagues : un liseré de mer profonde ; la houle roule tout autour, au bord de l'image, avec son écume, et des
+     bulles montent le long des côtés. */
+  vagues: {
+    trait: 2,
+    reflet: [220, 245, 255],
+    bande: 10,
+    bord: ({ d, p }, t) => eclat(d < 1 ? [16, 64, 136] : [36, 116, 196], p, t, 11, 20, 0.5),
+    voile: ({ d, p }, t) => {
+      const creste = 3.4 + 1.8 * Math.sin(p / 6.5 - t * 1.1) + 0.6 * Math.sin(p / 2.3 + t * 0.7);
+      if (Math.abs(d - creste) < 0.6) return [[240, 252, 255], 0.85];
+      if (d < creste) return [mix([30, 110, 200], [110, 196, 246], (d - 2) / creste), 0.42];
+      return null;
+    },
+    plus: (pose, t) => {
+      for (let i = 0; i < 10; i++) {
+        const vie = mod(t * (0.06 + h(i) * 0.04) + h(i + 2), 1);
+        const x = i % 2 ? 5 + h(i + 5) * 7 + Math.sin(t + i) : W - 6 - h(i + 5) * 7 + Math.sin(t + i);
+        const y = H - 6 - vie * 70;
+        const a = Math.sin(vie * Math.PI) * 0.75;
+        if (i % 3 === 0) for (const [ax, ay] of CROIX) pose(x + ax, y + ay, [200, 236, 255], a);
+        else pose(x, y, [200, 236, 255], a);
+      }
+    },
+  },
+
+  /* Le damier : des cases noires et blanches qui défilent, et un filet d'or au bord de l'image où passe une lumière. */
+  damier: {
+    trait: 2,
+    reflet: [255, 244, 210],
+    bande: 4,
+    bord: ({ d, p }, t) => ((Math.floor((p - t * 2) / 2) + Math.floor(d)) % 2 ? [242, 242, 246] : [24, 26, 32]),
+    voile: ({ d, p }, t) => (d >= 2.5 && d < 3.5 ? [eclat([214, 160, 40], p, t, 14, 22, 0.7), 0.9] : null),
+  },
+
+  /* Le tartan du clan : un tissage rouge, vert et or qui glisse, et sa frange, dont les fils bougent doucement. */
+  tartan: {
+    trait: 2,
+    reflet: [255, 236, 200],
+    bord: ({ d, p }, t) => {
+      const k = mod(p - t * 1.5, 12);
+      let c: Rvb = k < 2 ? [242, 194, 48] : k >= 5 && k < 9 ? [16, 76, 56] : [200, 22, 50];
+      if (d >= 1) c = mix(c, [16, 76, 56], 0.45);
+      return c;
+    },
+    plus: (pose, t) => {
+      for (let i = 0; i < Math.floor(P / 2); i++) {
+        const [x, y, nx, ny] = au(i * 2, 2);
+        const l = 1 + (i % 3 === 0 ? 1 : 0);
+        const s = Math.sin(t * 1.1 + i * 0.35) * 0.6;
+        const c = ([[200, 22, 50], [16, 76, 56], [242, 194, 48]] as Rvb[])[i % 3]!;
+        for (let k = 0; k < l; k++) pose(x + nx * k + ny * s * k, y + ny * k + nx * s * k, c, 0.85);
+      }
+    },
+  },
+
+  /* Le sablier : un liseré de laiton ; le sable tombe grain à grain le long des côtés et s'amasse dans les coins du bas,
+     puis le tas redescend, comme un sablier qu'on retourne. */
+  sablier: {
+    trait: 2,
+    reflet: [255, 240, 200],
+    bord: ({ d, p }, t) => eclat(d < 1 ? [226, 178, 80] : [150, 100, 30], p, t, 8, 30, 0.5),
+    plus: (pose, t) => {
+      for (let i = 0; i < 28; i++) {
+        const vie = mod(t * (0.07 + h(i) * 0.02) + h(i + 6), 1);
+        const x = i % 2 ? 4 + (i % 3) : W - 5 - (i % 3);
+        pose(x, 4 + vie * (H - 14), h(i + 1) > 0.5 ? [255, 236, 170] : [222, 176, 92], Math.min(1, (1 - vie) * 6));
+      }
+      const tas = 2 + 7 * doux(onde(t, (2 * Math.PI) / 30, -Math.PI / 2));
+      for (const cote of [0, 1]) {
+        for (let dx = 0; dx < tas * 1.6; dx++) {
+          const haut = tas - dx * 0.62;
+          for (let k = 0; k < haut; k++) {
+            const x = cote ? W - 3 - dx : 2 + dx;
+            pose(x, H - 3 - k, h(dx * 7 + k * 3 + cote) > 0.7 ? [255, 236, 170] : [214, 168, 86], 0.95);
+          }
         }
-        disque(pose, cx, cy, 4, (x, y, e) => (e > 3.2 ? [84, 52, 4] : x + y < -2 ? [255, 252, 230] : [226, 171, 44]));
-        const g = Math.round(2 + 4 * onde(t, 2.4, cx * 0.3 + cy * 0.1) ** 3);
-        for (let k = 0; k <= g; k++) for (const [ax, ay] of CROIX) pose(cx + ax * k - 2, cy + ay * k - 2, BLANC, 1 - k / (g + 1));
       }
-      const fx = W / 2;
-      const fy = -11;
-      for (let a = 0; a < 14; a++) {
-        const an = (a * Math.PI) / 7 + t * 0.3;
-        for (let k = 10; k <= (a % 2 ? 14 : 17); k++) for (const e of [-1, 0, 1]) if (Math.abs(e) < (k < 13 ? 2 : 1)) pose(fx + Math.cos(an) * k - Math.sin(an) * e, fy + Math.sin(an) * k + Math.cos(an) * e, mix([255, 236, 150], [255, 170, 30], (k - 10) / 7));
+    },
+  },
+
+  /* Tricolore : trois filets, bleu, blanc et rouge, parcourus d'une onde de lumière, comme un drapeau dans le vent. */
+  tricolore: {
+    trait: 2,
+    reflet: [255, 255, 255],
+    bande: 7,
+    bord: ({ d, p }, t) => mul(d < 1 ? [31, 79, 216] : [240, 242, 250], 0.82 + 0.26 * Math.sin((p - t * 14) / 9)),
+    voile: ({ d, p }, t) => {
+      const vent = 0.82 + 0.26 * Math.sin((p - t * 14) / 9);
+      if (d < 3) return [mul([224, 38, 58], vent), 0.95];
+      return [vent > 1 ? [240, 242, 250] : [31, 79, 216], 0.1 * (1 - (d - 3) / 4)];
+    },
+  },
+
+  /* La braise : du charbon fin où rougeoient des braises ; une chaleur monte du bas de l'image, des escarbilles s'envolent
+     le long des côtés. */
+  braise: {
+    trait: 2,
+    reflet: [255, 210, 160],
+    bande: 14,
+    bord: ({ d, p }, t) => {
+      const c = mix([24, 16, 14], [64, 42, 34], h(Math.floor(p) * 7 + d * 3));
+      const e = h(Math.floor(p / 3) * 5 + Math.floor(d));
+      return e > 0.5 ? mix([150, 26, 6], [255, 196, 70], onde(t, 1.1, e * 40)) : c;
+    },
+    voile: ({ y, d }, t) => {
+      const a = lueur(d, 2, 14, 0.3) * (y / H) ** 2 * (0.8 + 0.2 * Math.sin(y * 0.3 - t * 1.4));
+      return a > 0.004 ? [[255, 110, 30], a] : null;
+    },
+    plus: (pose, t) => {
+      for (let i = 0; i < 18; i++) {
+        const vie = mod(t * (0.1 + h(i) * 0.08) + h(i + 9), 1);
+        const bord = i % 2 ? 3 + h(i + 4) * 10 : W - 4 - h(i + 4) * 10;
+        const x = bord + Math.sin(t * 1.2 + i * 1.7) * 2.5 * vie;
+        const y = H - 4 - vie * 64;
+        pose(x, y, mix([255, 230, 120], [220, 50, 10], vie), Math.sin(vie * Math.PI) * 0.95);
       }
-      disque(pose, fx, fy, 9, (x, y, e) => (e > 8.2 ? [150, 96, 8] : mix([255, 254, 236], [255, 196, 50], e / 9 + 0.12 * Math.sin(t * 2 + x * 0.5))));
-      disque(pose, fx, H + 9, 5, (x, y, e) => (Math.hypot(x - 2.5, y - 1) < 4.4 ? null : e > 4.2 ? [120, 130, 150] : mix([244, 248, 255], [170, 184, 210], (x + 5) / 10)));
-      poussieres(pose, t, 50, [255, 240, 170], 0.14);
+    },
+  },
+
+  /* Le givre : une glace à facettes, un scintillement qui la parcourt ; le givre gagne les coins de l'image puis se
+     retire, et quelques flocons tombent le long des bords. */
+  givre: {
+    trait: 2,
+    reflet: [240, 252, 255],
+    bande: G,
+    bord: ({ d, p }, t) => {
+      const c = mix([140, 192, 232], [214, 240, 255], h(Math.floor(p / 4) * 3));
+      return eclat(d < 1 ? c : mul(c, 0.8), p, t, 14, 18, 0.6);
+    },
+    voile: ({ x, y }, t) => {
+      const droite = x >= W / 2;
+      const bas = y >= H / 2;
+      const ax = droite ? W - 1 - x : x;
+      const ay = bas ? H - 1 - y : y;
+      if (ax >= G || ay >= G) return null;
+      const v = givre()[ay * G + ax]!;
+      const portee = 9 + 13 * onde(t, 0.21, (droite ? 1.7 : 0) + (bas ? 3.9 : 0));
+      if (v > portee) return null;
+      return [mix([196, 232, 255], BLANC, 1 - (portee - v) / 4), 0.75 * (1 - (v / portee) * 0.55)];
+    },
+    plus: (pose, t) => {
+      for (let i = 0; i < 9; i++) {
+        const vie = mod(t * (0.05 + h(i) * 0.03) + h(i + 4), 1);
+        const x = i % 2 ? 4 + h(i + 1) * 8 : W - 5 - h(i + 1) * 8;
+        etoile(pose, x + Math.sin(t * 0.6 + i) * 1.2, 4 + vie * (H - 8), i % 3 === 0 ? 0.5 : 0.2, [226, 244, 255], Math.sin(vie * Math.PI) * 0.9);
+      }
+    },
+  },
+
+  /* ---------- Épiques : un liseré de trois cases, plusieurs effets ---------- */
+
+  /* L'or liquide : la lumière coule dans l'or ; une chaleur dorée au bord de l'image, des gouttes se forment sous le bord
+     du haut et tombent, des paillettes s'allument sur l'or. */
+  "or-liquide": {
+    trait: 3,
+    reflet: [255, 250, 220],
+    bord: ({ d, p }, t) => {
+      const k = 0.5 + 0.5 * Math.sin(p / 11 - t * 0.9) * Math.sin(p / 29 + t * 0.35);
+      const c = mix([168, 108, 12], [255, 212, 86], 0.3 + 0.55 * k);
+      return d < 1 ? mix(c, [255, 246, 200], 0.4) : d >= 2 ? mul(c, 0.7) : c;
+    },
+    voile: ({ d }, t) => [[255, 196, 70], lueur(d, 3, 9, 0.15) * (0.7 + 0.3 * onde(t, 0.6))],
+    plus: (pose, t) => {
+      for (let i = 0; i < 6; i++) goutte(pose, 13 + i * 14 + h(i) * 3, mod(t / (7 + h(i + 2) * 3) + h(i + 7), 1), [255, 214, 90], [196, 128, 16]);
+      for (let i = 0; i < 8; i++) {
+        const [x, y] = au((i * P) / 8 + 20, 1);
+        etoile(pose, x, y, onde(t, 0.7, i * 2.3) ** 3, [255, 246, 196]);
+      }
+    },
+  },
+
+  /* Les runes : une pierre grise gravée ; des runes taillées au bord de l'image s'allument l'une après l'autre, leur
+     lumière bleue glisse sur la pierre. */
+  runes: {
+    trait: 3,
+    reflet: [220, 240, 255],
+    bande: 13,
+    bord: ({ d, p }, t) => {
+      let c = mix([70, 76, 92], [116, 124, 140], h(Math.floor(p / 9) * 5 + Math.floor(d)));
+      if (mod(p, 9) < 1 && d >= 1) c = [40, 44, 56];
+      const i = Math.floor((p / P) * NOMBRE_DE_RUNES);
+      const k = lumiereDeRune(i, t) * Math.max(0, 1 - Math.abs(mod(p, P / NOMBRE_DE_RUNES) - P / NOMBRE_DE_RUNES / 2) / 18);
+      c = mix(c, [120, 230, 255], k * 0.7);
+      return d < 1 ? mix(c, BLANC, 0.15) : d >= 2 ? mul(c, 0.72) : c;
+    },
+    voile: ({ x, y }, t) => {
+      let a = 0;
+      for (let i = 0; i < NOMBRE_DE_RUNES; i++) {
+        const g = lumiereDeRune(i, t);
+        if (g <= 0) continue;
+        const [rx, ry] = placeDeRune(i);
+        a = Math.max(a, g * 0.32 * Math.exp(-((x - rx) ** 2 + (y - ry) ** 2) / 14));
+      }
+      return a > 0.004 ? [[110, 220, 255], a] : null;
+    },
+    plus: (pose, t) => {
+      for (let i = 0; i < NOMBRE_DE_RUNES; i++) {
+        const [rx, ry] = placeDeRune(i);
+        const g = lumiereDeRune(i, t);
+        RUNES[i % RUNES.length]!.forEach((ligne, j) => {
+          for (let k = 0; k < 3; k++) {
+            if (ligne[k] !== "#") continue;
+            pose(rx - 1 + k, ry - 2 + j, [24, 28, 40], 0.5);
+            if (g > 0) pose(rx - 1 + k, ry - 2 + j, mix([120, 230, 255], BLANC, g * 0.5), g);
+          }
+        });
+      }
+    },
+  },
+
+  /* La lave : un basalte fin fendu de lave qui coule ; la chaleur ondule au bord de l'image, plus forte en bas, et des
+     étincelles montent. */
+  lave: {
+    trait: 3,
+    reflet: [255, 200, 150],
+    bande: 14,
+    bord: ({ d, p }, t) => {
+      const c = mix([22, 18, 20], [58, 46, 46], h(Math.floor(p / 2) * 3 + Math.floor(d)));
+      const fente = h(Math.floor(p / 3) * 7 + Math.floor(d)) > 0.6 || (d >= 1 && d < 2);
+      return fente ? mix([170, 30, 8], [255, 190, 60], onde(t, 0.8, p * 0.3) * 0.6 + 0.4 * onde(p / 6 - t * 1.2)) : c;
+    },
+    voile: ({ y, d }, t) => {
+      const a = lueur(d, 3, 14, 0.12 + 0.2 * (y / H) ** 2) * (0.75 + 0.25 * Math.sin(y * 0.45 - t * 1.6));
+      return a > 0.004 ? [[255, 96, 28], a] : null;
+    },
+    plus: (pose, t) => {
+      for (let i = 0; i < 16; i++) {
+        const vie = mod(t * (0.12 + h(i) * 0.1) + h(i + 3), 1);
+        const x = 4 + h(i + 6) * (W - 8) + Math.sin(t * 1.5 + i) * 2 * vie;
+        const y = H - 4 - vie * (26 + h(i + 1) * 30);
+        pose(x, y, mix([255, 240, 150], [255, 80, 20], vie), (1 - vie) * 0.95);
+      }
+    },
+  },
+
+  /* Le circuit : une carte verte et sa piste de cuivre ; des signaux en font le tour, des pistes entrent dans l'image
+     jusqu'à leur plot, qui s'allume doucement quand le signal y arrive. */
+  circuit: {
+    trait: 3,
+    reflet: [220, 255, 230],
+    bord: ({ d, p }, t) => {
+      let c: Rvb = d >= 1 && d < 2 ? [206, 150, 66] : [16, 70, 44];
+      for (let k = 0; k < 3; k++) {
+        const e = mod(p - t * 22 - (k * P) / 3, P);
+        if (e < 7 && d >= 1 && d < 2) c = mix(c, [150, 255, 240], 1 - e / 7);
+      }
+      return d < 1 ? mix(c, [40, 110, 70], 0.3) : c;
+    },
+    plus: (pose, t) => {
+      const n = Math.floor(P / 28);
+      for (let i = 0; i < n; i++) {
+        const [x0, y0, nx, ny] = au(i * 28 + 10, 3);
+        const prof = 3 + Math.round(h(i) * 4);
+        const s = i % 2 ? 1 : -1;
+        const long = 3 + Math.round(h(i + 3) * 3);
+        const chemin: [number, number][] = [];
+        for (let k = 0; k <= prof; k++) chemin.push([x0 + nx * k, y0 + ny * k]);
+        const [xc, yc] = chemin[chemin.length - 1]!;
+        for (let k = 1; k <= long; k++) chemin.push([xc - ny * s * k, yc + nx * s * k]);
+        for (const [x, y] of chemin) pose(x, y, [196, 140, 60], 0.9);
+        const f = mod(t / 4 + h(i + 9), 1);
+        const allume = f < 0.5 ? 0 : Math.sin(((f - 0.5) / 0.5) * Math.PI);
+        if (f < 0.5) {
+          const [x, y] = chemin[Math.min(chemin.length - 1, Math.floor((f / 0.5) * chemin.length))]!;
+          pose(x, y, [180, 255, 245]);
+        }
+        const [xp, yp] = chemin[chemin.length - 1]!;
+        for (const [ax, ay] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) pose(xp + ax - 0.5, yp + ay - 0.5, mix([226, 186, 90], [180, 255, 245], allume));
+        if (allume > 0.05) halo(pose, Math.round(xp), Math.round(yp), 3, [150, 255, 240], allume * 0.35);
+      }
+    },
+  },
+
+  /* Le rubis : une monture d'or sertie de petits rubis, qui étincellent tour à tour ; leur lumière rouge passe sur le
+     bord de l'image. */
+  rubis: {
+    trait: 3,
+    reflet: [255, 240, 220],
+    bande: 13,
+    bord: ({ d, p }) => {
+      const lp = mod(p, 12) - 6;
+      if (Math.abs(lp) < 1.3 && d >= 0.4 && d < 2.6) return lp < 0 && d < 1.5 ? [255, 130, 150] : [196, 18, 48];
+      if (Math.abs(lp) < 2 && d >= 0.4 && d < 2.6) return [110, 66, 6];
+      const c = mix([170, 112, 20], [248, 204, 90], 0.5 + 0.5 * Math.sin(p / 5));
+      return d < 1 ? mix(c, [255, 246, 200], 0.35) : d >= 2 ? mul(c, 0.72) : c;
+    },
+    voile: ({ x, y }, t) => {
+      let a = 0;
+      for (let i = 0; i < 5; i++) {
+        const [sx, sy] = au(t * 4 + (i * P) / 5, 7 + 3 * Math.sin(t * 0.5 + i));
+        a += 0.2 * Math.exp(-((x - sx) ** 2 + (y - sy) ** 2) / 10);
+      }
+      return a > 0.004 ? [[255, 60, 90], Math.min(0.3, a)] : null;
+    },
+    plus: (pose, t) => {
+      for (let i = 0; i < Math.floor(P / 12); i++) {
+        const k = onde(t, 0.9, i * 1.7) ** 10;
+        if (k < 0.1) continue;
+        const [x, y] = au(i * 12 + 6, 1);
+        etoile(pose, x, y, k, [255, 200, 210]);
+      }
+    },
+  },
+
+  /* ---------- Mystiques : un liseré de trois cases, l'image qui bouge près du bord ---------- */
+
+  /* L'aurore : un liseré de nuit où passent les couleurs du ciel ; des voiles de lumière pendent du haut de la carte et
+     ondulent, une lueur douce suit les bords, des étoiles s'allument et s'éteignent lentement. */
+  aurore: {
+    trait: 3,
+    reflet: [220, 255, 240],
+    bande: 48,
+    bord: ({ d, p }, t) => {
+      const c = tsl(150 + 60 * Math.sin(p / 40 - t * 0.25) + 40 * Math.sin(p / 13 + t * 0.4), 0.75, 0.56);
+      return d < 1 ? mix(c, BLANC, 0.25) : d >= 2 ? mix(c, [10, 16, 48], 0.55) : c;
+    },
+    voile: ({ x, y, d }, t) => {
+      let a = 0;
+      if (y < 50) {
+        const fil = Math.max(0, Math.sin(x * 0.2 + t * 0.45 + Math.sin(x * 0.07 - t * 0.21) * 2.4)) ** 2;
+        a = fil * (1 - y / 50) ** 1.6 * 0.5;
+      }
+      a = Math.max(a, lueur(d, 3, 10, 0.16));
+      return a > 0.004 ? [tsl(140 + 70 * Math.sin(x * 0.03 + t * 0.2) + (y / 50) * 50, 0.8, 0.62), a] : null;
+    },
+    plus: (pose, t) => {
+      for (let i = 0; i < 14; i++) {
+        const [x, y] = au(h(i + 11) * P, 5 + h(i + 3) * 9);
+        etoile(pose, x, y, (0.15 + 0.85 * onde(t, 0.5, i * 2.1) ** 2) * (i % 4 === 0 ? 1 : 0.5), [236, 246, 255], 0.9);
+      }
+    },
+  },
+
+  /* Toxique : une vase verte qui bouillonne ; elle déborde du haut de l'image et goutte, des bulles montent le long des
+     côtés et crèvent. */
+  toxique: {
+    trait: 3,
+    reflet: [230, 255, 200],
+    bande: 12,
+    bord: ({ d, p }, t) => {
+      const c = mix([30, 96, 30], [130, 236, 64], 0.5 + 0.5 * Math.sin(p / 5 - t * 0.9) * Math.sin(p / 13 + t * 0.4));
+      return d < 1 ? mix(c, [220, 255, 170], 0.3) : d >= 2 ? mul(c, 0.66) : c;
+    },
+    voile: ({ x, y, d }, t) => {
+      const vase = 3 + 2.4 * onde(t, 0.7, x * 0.35) + 1.4 * Math.sin(x * 0.13 + t * 0.3);
+      if (y < vase) return [y > vase - 1 ? [170, 255, 110] : [70, 190, 50], 0.9];
+      const a = lueur(d, 3, 9, 0.14);
+      return a > 0.004 ? [[110, 240, 70], a] : null;
+    },
+    plus: (pose, t) => {
+      for (let i = 0; i < 4; i++) goutte(pose, 18 + i * 20 + h(i + 1) * 4, mod(t / (9 + h(i) * 4) + h(i + 5), 1), [150, 250, 90], [50, 150, 40], 6);
+      for (let i = 0; i < 12; i++) {
+        const vie = mod(t * (0.07 + h(i) * 0.04) + h(i + 12), 1);
+        const x = i % 2 ? 5 + h(i + 2) * 9 : W - 6 - h(i + 2) * 9;
+        const y = H - 6 - vie * 80;
+        if (vie > 0.9) {
+          for (const [ax, ay] of DIAGONALES) pose(x + ax * 2, y + ay * 2, [190, 255, 140], (1 - vie) * 8);
+          continue;
+        }
+        for (const [ax, ay] of CROIX) pose(x + ax, y + ay, [170, 255, 120], 0.75);
+        pose(x, y, [170, 255, 120], 0.15);
+      }
+    },
+  },
+
+  /* Le néon : deux tubes, rose et bleu, dont la couleur tourne lentement et où une lumière court ; leur lueur se pose
+     sur l'image, et une rangée d'ampoules s'allume en vague. */
+  neon: {
+    trait: 3,
+    reflet: [255, 240, 255],
+    bande: 10,
+    bord: ({ d, p }, t) => {
+      if (d >= 1 && d < 2) return [14, 8, 30];
+      const dehors = d < 1;
+      const c = tsl(dehors ? 320 + 30 * Math.sin(t * 0.15) : 190 + 30 * Math.sin(t * 0.15 + 2), 1, 0.62);
+      return eclat(c, dehors ? p : -p, t, 26, 14, 0.7);
+    },
+    voile: ({ d }, t) => [tsl(190 + 30 * Math.sin(t * 0.15 + 2), 1, 0.6), 0.3 * Math.max(0, 1 - (d - 3) / 7) ** 2],
+    plus: (pose, t) => {
+      const n = Math.floor(P / 9);
+      for (let i = 0; i < n; i++) {
+        const [x, y] = au(i * 9, 6);
+        const k = 0.2 + 0.8 * onde(t * 2.4 - i * 0.9) ** 3;
+        const c = tsl(i % 2 ? 320 + 30 * Math.sin(t * 0.15) : 190 + 30 * Math.sin(t * 0.15 + 2), 1, 0.7);
+        pose(x, y, mix(c, BLANC, k * 0.5), k);
+        if (k > 0.7) for (const [ax, ay] of CROIX) pose(x + ax, y + ay, c, (k - 0.7) * 1.2);
+      }
+    },
+  },
+
+  /* La galaxie : un liseré de nuit violette semé d'étoiles ; une nébuleuse dérive au bord de l'image, une comète en fait
+     le tour, des étoiles s'allument. */
+  galaxie: {
+    trait: 3,
+    reflet: [240, 230, 255],
+    bande: 14,
+    bord: ({ d, p }, t) => {
+      let c = mix([24, 12, 60], [86, 36, 140], 0.5 + 0.5 * Math.sin(p / 17 - t * 0.3));
+      const s = h(Math.floor(p) * 3 + Math.floor(d) * 17);
+      if (s > 0.9) c = mix(c, BLANC, 0.4 + 0.5 * onde(t, 1.1, s * 90));
+      return d >= 2 ? mul(c, 0.75) : c;
+    },
+    voile: ({ x, y, d }, t) => {
+      const n = (0.5 + 0.5 * Math.sin(x * 0.17 + t * 0.12 + Math.sin(y * 0.09 - t * 0.1) * 2)) * (0.5 + 0.5 * Math.sin(y * 0.13 - t * 0.08));
+      const a = n * lueur(d, 3, 14, 0.36);
+      return a > 0.004 ? [mix([230, 90, 200], [80, 120, 255], 0.5 + 0.5 * Math.sin(y * 0.05 + x * 0.04 + t * 0.1)), a] : null;
+    },
+    plus: (pose, t) => {
+      const tete = t * 14;
+      for (let k = 12; k >= 0; k--) {
+        const [x, y] = au(tete - k * 1.2, 6);
+        pose(x, y, mix(BLANC, [140, 160, 255], k / 12), (1 - k / 13) * 0.9);
+      }
+      const [cx, cy] = au(tete, 6);
+      halo(pose, Math.round(cx), Math.round(cy), 2, [220, 230, 255], 0.6);
+      for (let i = 0; i < 16; i++) {
+        const [x, y] = au(h(i + 31) * P, 5 + h(i + 13) * 9);
+        etoile(pose, x, y, onde(t, 0.6, i * 2.7) ** 3 * (i % 5 === 0 ? 1 : 0.4), [240, 236, 255], 0.9);
+      }
+    },
+  },
+
+  /* ---------- Légendaires : le liseré, plusieurs couches d'effets sur l'image ---------- */
+
+  /* La foudre : un liseré d'orage où l'électricité court ; des nuages roulent en haut de l'image, et de temps en temps un
+     éclair part du bord, monte et s'éteint en douceur. */
+  foudre: {
+    trait: 3,
+    reflet: [220, 235, 255],
+    bande: 28,
+    bord: ({ d, p }, t) => {
+      let c = mix([30, 36, 64], [64, 74, 116], h(Math.floor(p / 4) * 3 + Math.floor(d)));
+      for (const [v, ph] of [[34, 0], [-27, P / 2]] as const) {
+        const e = mod(p - t * v - ph, P);
+        if (e < 10) c = mix(c, [200, 225, 255], (1 - e / 10) * (0.7 + 0.3 * Math.sin(p * 2.3)));
+      }
+      return d < 1 ? mix(c, BLANC, 0.12) : c;
+    },
+    voile: ({ x, y, d }, t) => {
+      let force = 0;
+      for (let k = 0; k < ECLAIRS; k++) force = Math.max(force, eclair(k, t)[0]);
+      let a = 0;
+      let c: Rvb = [44, 54, 92];
+      if (y < 28) {
+        const n = 0.5 + 0.5 * Math.sin(x * 0.21 + t * 0.18 + Math.sin(y * 0.3 + x * 0.05) * 1.5);
+        a = n * (1 - y / 28) * 0.45;
+        c = mix(c, [150, 170, 230], force * 0.6);
+      }
+      const bord = lueur(d, 3, 9, 0.12 + 0.1 * force);
+      if (bord > a) return [[120, 160, 255], bord];
+      return a > 0.004 ? [c, a] : null;
+    },
+    plus: (pose, t) => {
+      for (let k = 0; k < ECLAIRS; k++) {
+        const [force, tour] = eclair(k, t);
+        if (force <= 0) continue;
+        const graine = tour * 13 + k * 5;
+        const [x0, y0, nx, ny] = au(h(graine) * P, 3);
+        let x = x0;
+        let y = y0;
+        const long = 10 + Math.round(h(graine + 1) * 7);
+        for (let s = 0; s < long; s++) {
+          const ecart = (h(graine + s * 3) - 0.5) * 2.4;
+          x += nx * 1 - ny * ecart * 0.6;
+          y += ny * 1 + nx * ecart * 0.6;
+          pose(x, y, [236, 244, 255], force);
+          pose(x + 1, y, [120, 160, 255], force * 0.35);
+          pose(x - 1, y, [120, 160, 255], force * 0.35);
+          if (s === Math.floor(long / 2)) {
+            let fx = x;
+            let fy = y;
+            for (let r = 0; r < 5; r++) {
+              fx += nx * 0.8 + ny * 0.9;
+              fy += ny * 0.8 - nx * 0.9;
+              pose(fx, fy, [200, 220, 255], force * 0.8);
+            }
+          }
+        }
+      }
+    },
+  },
+
+  /* L'arc-en-ciel : toutes les couleurs ondulent sur le liseré et changent quand la carte penche, comme une carte
+     holographique ; un reflet en prisme suit le bord de l'image, des paillettes de couleur s'allument. */
+  "arc-en-ciel": {
+    trait: 3,
+    reflet: [255, 255, 255],
+    bande: 12,
+    bord: ({ d, p }, t) => {
+      const c = tsl(p * 1.3 - t * 20 + MX * 90 + MY * 40, 0.85, 0.6);
+      return d < 1 ? mix(c, BLANC, 0.3) : d >= 2 ? mul(c, 0.8) : c;
+    },
+    voile: ({ d, p }, t) => {
+      const a = lueur(d, 3, 12, 0.24) * (0.45 + 0.55 * onde(p / 8 - t * 0.8 + d * 0.5));
+      return a > 0.004 ? [tsl(p * 1.3 - t * 20 + d * 14 + MX * 90 + MY * 40, 0.9, 0.7), a] : null;
+    },
+    plus: (pose, t) => {
+      for (let i = 0; i < 14; i++) {
+        const [x, y] = au(h(i + 41) * P, 4 + h(i + 2) * 9);
+        etoile(pose, x, y, onde(t, 0.7, i * 2.2) ** 3 * 0.8, tsl(i * 51 + t * 10, 0.9, 0.72), 0.9);
+      }
+    },
+  },
+
+  /* Le glitch : un liseré qui se décale en rouge et en cyan, par à-coups ; des barres d'image sautent au bord, sur un
+     voile de lignes, trois fois par seconde au plus. */
+  glitch: {
+    trait: 3,
+    reflet: [240, 250, 255],
+    bande: 16,
+    bord: ({ d, p }, t) => {
+      const pas = Math.floor(t * PAS_DU_GLITCH);
+      const morceau = Math.floor(p / 8);
+      const saut = h(morceau * 3 + pas * 7) > 0.8 ? 1 : 0;
+      const rang = Math.floor(d) - saut;
+      if (h(morceau * 5 + pas * 11) > 0.95) return [8, 8, 12];
+      return rang <= -1 ? [40, 240, 255] : rang === 0 ? [255, 40, 110] : rang === 1 ? [226, 232, 244] : [40, 240, 255];
+    },
+    voile: ({ x, y, d }, t) => {
+      const pas = Math.floor(t * PAS_DU_GLITCH);
+      for (let i = 0; i < 3; i++) {
+        const by = Math.floor(h(pas * 5 + i) * H);
+        if (y !== by && y !== by + (i === 0 ? 1 : 0)) continue;
+        const long = 4 + h(pas * 3 + i * 7) * 12;
+        if ((i % 2 ? W - 1 - x : x) < long) return [i % 2 ? [40, 240, 255] : [255, 40, 110], 0.5];
+      }
+      return y % 3 === 0 && d < 12 ? [[220, 230, 255], 0.06] : null;
+    },
+  },
+
+  /* Le plasma : une énergie rose et bleue qui coule sur le liseré et change avec l'inclinaison ; des arcs jaillissent
+     entre deux points du bord, des orbes font le tour. */
+  plasma: {
+    trait: 3,
+    reflet: [255, 230, 255],
+    bande: 10,
+    bord: ({ d, p }, t) => {
+      const c = mix([255, 70, 190], [70, 150, 255], 0.5 + 0.5 * Math.sin(p / 9 - t * 1.4 + MX * 2));
+      return d >= 1 && d < 2 ? mix(c, BLANC, 0.45) : d >= 2 ? mul(c, 0.75) : c;
+    },
+    voile: ({ d, p }, t) => [mix([255, 70, 190], [70, 150, 255], 0.5 + 0.5 * Math.sin(p / 9 - t * 1.4 + MX * 2)), lueur(d, 3, 10, 0.22)],
+    plus: (pose, t) => {
+      for (let j = 0; j < 3; j++) {
+        const u = t / 3.5 + j / 3;
+        const tour = Math.floor(u);
+        const force = Math.sin(mod(u, 1) * Math.PI);
+        const p0 = h(tour * 11 + j) * P;
+        const [ax, ay, nx, ny] = au(p0, 2);
+        const [bx, by, mx, my] = au(p0 + 18 + h(tour * 3 + j) * 20, 2);
+        const arc = 6 + 3 * Math.sin(t * 2 + j);
+        const cx = (ax + bx) / 2 + ((nx + mx) / 2) * arc * 2;
+        const cy = (ay + by) / 2 + ((ny + my) / 2) * arc * 2;
+        for (let s = 0; s <= 1; s += 0.025) {
+          const x = (1 - s) ** 2 * ax + 2 * (1 - s) * s * cx + s * s * bx;
+          const y = (1 - s) ** 2 * ay + 2 * (1 - s) * s * cy + s * s * by;
+          const v = Math.sin(s * 22 + t * 9 + j) * 0.8;
+          pose(x + v * 0.5, y + v * 0.5, [255, 236, 255], force * 0.95);
+          pose(x + v * 0.5 + 1, y + v * 0.5, [255, 110, 210], force * 0.3);
+        }
+      }
+      for (let i = 0; i < 4; i++) {
+        const [x, y] = au(t * 10 + (i * P) / 4, 6);
+        halo(pose, Math.round(x), Math.round(y), 2, i % 2 ? [255, 140, 220] : [140, 190, 255], 0.8);
+      }
+    },
+  },
+
+  /* Le soleil : un or ciselé où deux lumières font le tour ; un astre brille au bord du haut, ses rayons tournent très
+     lentement sur l'image, une chaleur dorée suit les bords et des éclats s'ouvrent aux quatre coins. */
+  soleil: {
+    trait: 3,
+    reflet: [255, 252, 230],
+    bande: 48,
+    bord: ({ d, p }, t) => {
+      let c = mix([196, 138, 20], [255, 208, 80], 0.5 + 0.5 * Math.sin(p / 6));
+      if (mod(p, 6) < 1 && d >= 1) c = [140, 90, 10];
+      if (d < 1) c = mix(c, [255, 244, 190], 0.5);
+      else if (d >= 2) c = mul(c, 0.74);
+      return eclat(eclat(c, p, t, 12, 28, 0.6), p + P / 2, t, 12, 28, 0.6);
+    },
+    voile: ({ x, y, d }, t) => {
+      const dx = x + 0.5 - W / 2;
+      const dy = y + 0.5 + 4;
+      const e = Math.hypot(dx, dy);
+      const rayon = Math.max(0, Math.sin(Math.atan2(dx, dy) * 16 + t * 0.16)) ** 4;
+      const a = Math.max(rayon * Math.max(0, 1 - (e - 10) / 80) * 0.26, lueur(d, 3, 9, 0.17));
+      return a > 0.004 ? [[255, 222, 124], a] : null;
+    },
+    plus: (pose, t) => {
+      const r = 6 + onde(t, 0.5);
+      for (let y = 3; y <= 3 + r; y++) {
+        for (let x = -r; x <= r; x++) {
+          const e = Math.hypot(x, y - 2);
+          if (e <= r) pose(W / 2 + x - 0.5, y, mix([255, 252, 228], [255, 190, 50], e / r), 0.95);
+        }
+      }
+      for (const [i, [x, y]] of ([[8, 9], [W - 9, 9], [8, H - 10], [W - 9, H - 10]] as const).entries()) {
+        etoile(pose, x, y, onde(t, 0.55, i * 1.6) ** 2, [255, 236, 150]);
+      }
+      for (let i = 0; i < 10; i++) {
+        const [x, y] = au(h(i + 21) * P, 4 + h(i + 5) * 10);
+        etoile(pose, x, y, onde(t, 0.8, i * 2.9) ** 4 * 0.6, [255, 240, 170], 0.85);
+      }
     },
   },
 };
 
-/** L'instant du cadre figé (en pause, au repos, sur une image fixe) : flammes, gouttes et rayons y sont en place. */
+/** L'instant du cadre figé (en pause, au repos, sur une image fixe) : gouttes, fleurs et givre y sont en place. */
 export const INSTANT_DU_CADRE_FIGE = 2.4;
 
 const CONNUS: ReadonlySet<string> = new Set(CADRES_ANIMES);
@@ -908,48 +1027,66 @@ const CONNUS: ReadonlySet<string> = new Set(CADRES_ANIMES);
 /** Le cadre de ce nom, ou `null` : un nom inconnu est ignoré. */
 export const cadreAnime = (id: string | null | undefined): CadreDeCarte | null => (id && CONNUS.has(id) ? (id as CadreDeCarte) : null);
 
-/** L'épaisseur du cadre, en cases de toile : 7, ou 10 pour un cadre très détaillé. */
-export const epaisseurDuCadre = (id: CadreDeCarte): 7 | 10 => DESSINS[id].epais;
+/** L'épaisseur du liseré, en cases : 2 pour les communs et peu communs, 3 au-delà. */
+export const epaisseurDuCadre = (id: CadreDeCarte): 2 | 3 => DESSINS[id].trait;
 
 /**
- * Peint le cadre à l'instant `t` (en secondes) dans `tampon`, une image de `LARGEUR_DU_CADRE` × `HAUTEUR_DU_CADRE` en
- * rouge, vert, bleu, opacité. Le tampon est vidé d'abord : l'intérieur de la carte reste transparent, sauf la lumière du
- * cadre sur ses bords.
+ * Peint le cadre à l'instant `t` (en secondes) dans `tampon`, une image de la taille de `carte` (celle d'un membre,
+ * `LARGEUR_DU_CADRE` × `HAUTEUR_DU_CADRE`, par défaut) en rouge, vert, bleu, opacité. `mx` et `my` : l'inclinaison de la
+ * carte, de -1 à 1, qui déplace le reflet du liseré. Le tampon est vidé d'abord : le milieu de la carte reste
+ * transparent, et rien n'est peint hors de ses coins arrondis.
  */
-export function peindreLeCadre(id: CadreDeCarte, t: number, tampon: Uint8ClampedArray): void {
-  const { epais, px, plus } = DESSINS[id];
-  const M = MARGE_DU_CADRE;
+export function peindreLeCadre(id: CadreDeCarte, t: number, tampon: Uint8ClampedArray, mx = 0, my = 0, carte: FormeDuCadre = CARTE_DU_MEMBRE): void {
+  const { trait, bord, reflet = BLANC, bande: n = 16, voile, plus } = DESSINS[id];
+  regler(carte);
+  const f = forme();
+  MX = mx;
+  MY = my;
   tampon.fill(0);
-  const pose: Pose = (fx, fy, c, a = 1) => {
-    const x = Math.round(fx) + M;
-    const y = Math.round(fy) + M;
-    if (x < 0 || y < 0 || x >= LARGEUR_DU_CADRE || y >= HAUTEUR_DU_CADRE || !(a > 0)) return;
-    const i = (y * LARGEUR_DU_CADRE + x) * 4;
+  const poser = (i: number, c: Rvb, a: number): void => {
     const k = Math.min(1, a);
-    const b = tampon[i + 3]! / 255;
+    const j = i * 4;
+    const b = tampon[j + 3]! / 255;
     if (!b) {
-      tampon[i] = c[0];
-      tampon[i + 1] = c[1];
-      tampon[i + 2] = c[2];
-      tampon[i + 3] = 255 * k;
+      tampon[j] = c[0];
+      tampon[j + 1] = c[1];
+      tampon[j + 2] = c[2];
+      tampon[j + 3] = 255 * k;
       return;
     }
     const s = k + b * (1 - k);
-    tampon[i] = (c[0] * k + tampon[i]! * b * (1 - k)) / s;
-    tampon[i + 1] = (c[1] * k + tampon[i + 1]! * b * (1 - k)) / s;
-    tampon[i + 2] = (c[2] * k + tampon[i + 2]! * b * (1 - k)) / s;
-    tampon[i + 3] = 255 * s;
+    tampon[j] = (c[0] * k + tampon[j]! * b * (1 - k)) / s;
+    tampon[j + 1] = (c[1] * k + tampon[j + 1]! * b * (1 - k)) / s;
+    tampon[j + 2] = (c[2] * k + tampon[j + 2]! * b * (1 - k)) / s;
+    tampon[j + 3] = 255 * s;
   };
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const dx = Math.min(x, W - 1 - x);
-      const dy = Math.min(y, H - 1 - y);
-      const d = Math.min(dx, dy);
-      if (d >= epais || dx + dy < 3) continue;
-      const cote = d === y ? 0 : d === W - 1 - x ? 1 : d === H - 1 - y ? 2 : 3;
-      const p = cote === 0 ? x : cote === 1 ? W + y : cote === 2 ? W + H + (W - 1 - x) : 2 * W + H + (H - 1 - y);
-      pose(x, y, px(x, y, d, p, cote, t));
+  const pose: Pose = (fx, fy, c, a = 1) => {
+    const x = Math.round(fx);
+    const y = Math.round(fy);
+    if (x < 0 || y < 0 || x >= W || y >= H || !(a > 0)) return;
+    const i = y * W + x;
+    if (f.d[i]! < 0) return;
+    poser(i, c, a);
+  };
+  // La lumière de la face (04-poste.css) : à l'opposé du curseur ; le liseré brille là où il passe près d'elle.
+  const lx = W * (0.5 - mx * 0.55);
+  const ly = H * (0.45 - my * 0.55);
+  const lieu: Lieu = { x: 0, y: 0, d: 0, p: 0 };
+  for (const i of bande(Math.max(n, trait + 2))) {
+    lieu.x = i % W;
+    lieu.y = (i - lieu.x) / W;
+    lieu.d = f.d[i]!;
+    lieu.p = f.p[i]!;
+    if (lieu.d < trait) {
+      const k = 0.55 * Math.exp(-((lieu.x - lx) ** 2 + (lieu.y - ly) ** 2) / 1350);
+      poser(i, mix(bord(lieu, t), reflet, k), 1);
+      continue;
     }
+    // Le relief d'une carte imprimée : une ombre fine au bord de l'image.
+    const o = lieu.d < trait + 1 ? 0.34 : lieu.d < trait + 2 ? 0.13 : 0;
+    if (o) poser(i, OMBRE, o);
+    const v = voile?.(lieu, t);
+    if (v && v[1] > 0.004) poser(i, v[0], v[1]);
   }
   plus?.(pose, t);
 }

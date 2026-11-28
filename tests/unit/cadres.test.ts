@@ -32,8 +32,8 @@ describe("le rayon des cadres", () => {
     expect(cadreAnime("nexiste-pas")).toBeNull();
   });
 
-  it("détaille selon la rareté : sept cases pour les communs et peu communs, dix au-delà", () => {
-    for (const c of CADRES) expect(epaisseurDuCadre(c.id)).toBe(c.rarete === "commun" || c.rarete === "peu-commun" ? 7 : 10);
+  it("reste fin : un liseré de deux cases pour les communs et peu communs, trois au-delà", () => {
+    for (const c of CADRES) expect(epaisseurDuCadre(c.id)).toBe(c.rarete === "commun" || c.rarete === "peu-commun" ? 2 : 3);
   });
 
   it("garde au serveur la même liste et les mêmes raretés", () => {
@@ -49,15 +49,19 @@ describe("le rayon des cadres", () => {
 });
 
 describe("le dessin des cadres", () => {
-  it("peint chaque cadre autour de la carte, laisse son milieu libre, et redonne la même image au même instant", () => {
+  it("peint le liseré sur le bord de la carte, sans en sortir, laisse son milieu libre, et redonne la même image au même instant", () => {
+    // La toile a la taille de la carte : rien ne déborde.
+    expect([MARGE_DU_CADRE, LARGEUR_DU_CADRE, HAUTEUR_DU_CADRE]).toEqual([0, CARTE_L, CARTE_H]);
     for (const id of CADRES_ANIMES) {
       const a = peint(id, 2.4);
       // Le bord de la carte est peint sur les quatre côtés ; le milieu de l'image reste transparent.
-      expect(opacite(a, CARTE_L / 2, 2), id).toBe(255);
-      expect(opacite(a, 2, CARTE_H / 2), id).toBe(255);
-      expect(opacite(a, CARTE_L - 3, CARTE_H / 2), id).toBe(255);
-      expect(opacite(a, CARTE_L / 2, CARTE_H - 3), id).toBe(255);
+      expect(opacite(a, CARTE_L / 2, 0), id).toBe(255);
+      expect(opacite(a, 0, CARTE_H / 2), id).toBe(255);
+      expect(opacite(a, CARTE_L - 1, CARTE_H / 2), id).toBe(255);
+      expect(opacite(a, CARTE_L / 2, CARTE_H - 1), id).toBe(255);
       expect(opacite(a, CARTE_L / 2, CARTE_H / 2), id).toBe(0);
+      // Les coins arrondis de la carte restent vides, comme ceux de sa face.
+      for (const [x, y] of [[0, 0], [CARTE_L - 1, 0], [0, CARTE_H - 1], [CARTE_L - 1, CARTE_H - 1]] as const) expect(opacite(a, x, y), id).toBe(0);
       expect(Array.from(peint(id, 2.4))).toEqual(Array.from(a));
     }
   });
@@ -66,9 +70,35 @@ describe("le dessin des cadres", () => {
     for (const id of CADRES_ANIMES) expect(Array.from(peint(id, 1)), id).not.toEqual(Array.from(peint(id, 1.35)));
   });
 
-  it("ne peint jamais hors de sa toile, même avec un tampon trop court", () => {
+  it("fait briller le liseré là où passe la lumière de la carte inclinée", () => {
+    const aPlat = peint("fer", 0);
+    const penche = new Uint8ClampedArray(aPlat.length);
+    peindreLeCadre("fer", 0, penche, 1, 0);
+    // Penchée, la lumière passe à gauche : le liseré de gauche s'éclaircit, celui de droite, loin d'elle, ne s'éclaircit pas.
+    const clarte = (t: Uint8ClampedArray, x: number) => t[((CARTE_H / 2) * LARGEUR_DU_CADRE + x) * 4]!;
+    expect(clarte(penche, 0)).toBeGreaterThan(clarte(aPlat, 0) + 30);
+    expect(clarte(penche, CARTE_L - 1)).toBeLessThanOrEqual(clarte(aPlat, CARTE_L - 1));
+  });
+
+  it("se peint aussi à la forme d'une autre carte, bord à bord", () => {
+    const avant = peint("soleil", 2.4);
+    // La carte de cosmétique entière, et l'intérieur de son rebord, où la vignette du défilé peint le cadre.
+    for (const forme of [{ largeur: 96, hauteur: 134, rayon: 4.8 }, { largeur: 90, hauteur: 128, rayon: 2.1 }]) {
+      const { largeur: l, hauteur: hh } = forme;
+      for (const id of CADRES_ANIMES) {
+        const t = new Uint8ClampedArray(l * hh * 4);
+        peindreLeCadre(id, 2.4, t, 0, 0, forme);
+        const a = (x: number, y: number) => t[(y * l + x) * 4 + 3]!;
+        expect([a(l / 2, 0), a(0, hh / 2), a(l - 1, hh / 2), a(l / 2, hh - 1), a(l / 2, hh / 2), a(0, 0)], `${id} ${l}`).toEqual([255, 255, 255, 255, 0, 0]);
+      }
+    }
+    // La carte d'un membre se peint toujours de même après une autre forme.
+    expect(Array.from(peint("soleil", 2.4))).toEqual(Array.from(avant));
+  });
+
+  it("ne lève jamais, à tout instant", () => {
     const tampon = new Uint8ClampedArray(LARGEUR_DU_CADRE * HAUTEUR_DU_CADRE * 4);
-    for (const id of CADRES_ANIMES) expect(() => peindreLeCadre(id, 7.7, tampon)).not.toThrow();
+    for (const id of CADRES_ANIMES) for (const t of [0, 7.7, 123.4, 3600]) expect(() => peindreLeCadre(id, t, tampon, -1, 1)).not.toThrow();
   });
 });
 

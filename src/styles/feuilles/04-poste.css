@@ -789,39 +789,31 @@ footer h2 {
   image-rendering: pixelated;
   pointer-events: none;
 }
-/* Le cadre animé du rayon « Cadres » (src/lib/fx/cadres-carte.ts) : sa toile dépasse la carte de douze cases de chaque
-   côté, pour ses flammes, ses rayons et son blason. Il est posé juste devant l'image, derrière le Gaulois, et couvre le liseré
-   de la carte, qui reste dessous : sans le script, la carte garde son bord. La plaque du nom et le familier se serrent. */
+/* Le cadre animé du rayon « Cadres » (src/lib/fx/cadres-carte.ts), fin depuis le 28 novembre 2026 : le liseré imprimé de
+   la carte et ses effets sur l'image. Sa toile a la taille de la carte et ses coins, rien n'en sort ; elle est posée juste
+   devant l'image, derrière le Gaulois, et couvre le liseré de métal, aminci dessous : sans le script, la carte garde un bord. */
 .podium-carte-cadre {
   position: absolute;
-  top: calc(var(--px) * -12);
-  left: calc(var(--px) * -12);
-  width: calc(100% + var(--px) * 24);
-  height: calc(100% + var(--px) * 24);
+  inset: 0;
+  width: 100%;
+  height: 100%;
   max-width: none;
+  border-radius: inherit;
   image-rendering: pixelated;
   pointer-events: none;
-  transform: translateZ(calc(var(--px) * 2));
+  /* Deux cases devant la face, sous une perspective de deux cents : rétrécie d'un centième, elle retombe pile sur la carte. */
+  transform: translateZ(calc(var(--px) * 2)) scale(0.99);
 }
+.podium-carte[data-cadre] .podium-carte-face {
+  border-width: calc(var(--px) * 0.5);
+}
+/* La plaque du nom s'écarte d'une case du liseré : rapprochée par la perspective, elle le toucherait. */
 .podium-carte[data-cadre] .podium-carte-bas {
-  right: calc(var(--px) * 6);
-  bottom: calc(var(--px) * 6);
-  left: calc(var(--px) * 6);
+  right: calc(var(--px) * 4);
+  bottom: calc(var(--px) * 4);
+  left: calc(var(--px) * 4);
 }
-.podium-carte[data-cadre] .podium-carte-familier {
-  right: calc(var(--px) * 6);
-  bottom: calc(max(calc(var(--px) * 18), 2.4rem + var(--px) * 3) + var(--lever, 0) * var(--px) * var(--fe));
-}
-/* Dans un cadre, l'image est plus étroite : le Gaulois se fait un peu plus petit et remonte avec la plaque du nom. */
-.podium-carte[data-cadre] .podium-carte-gaulois {
-  bottom: max(calc(var(--px) * 18), 2.4rem + var(--px) * 3);
-  transform: translateZ(calc(var(--px) * 12)) scale(0.86);
-  transform-origin: 50% 100%;
-}
-.carte-membre-cadree {
-  padding: calc(var(--px) * 12);
-}
-/* La carte seule ne remonte pas comme le premier du podium : son cadre resterait hors de sa place. */
+/* La carte seule, avec un cadre, ne remonte pas comme le premier du podium : elle reste dans sa place. */
 .carte-membre-cadree .podium-carte-case {
   margin-top: 0;
 }

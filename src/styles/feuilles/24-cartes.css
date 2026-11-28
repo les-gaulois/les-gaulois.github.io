@@ -1015,12 +1015,9 @@ button.cc-carte:focus-visible .cc-face {
 }
 
 /* La carte du membre sous le défilé (« Sur ma carte ») : celle de l'accueil (04-poste.css), deux cases de la carte par case
-   de l'image, sans flotter ; avec un cadre, la toile du cadre la déborde de douze cases de chaque côté. */
+   de l'image, sans flotter ; son cadre, fin, reste sur la carte. */
 .dc-membre {
   --px: calc(var(--dc-fx) * 2);
-}
-.dc-membre-cadre {
-  padding: calc(var(--px) * 12);
 }
 .dc-membre .podium-carte-case {
   margin-top: 0;

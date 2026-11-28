@@ -193,24 +193,26 @@ test("le cadre animé entoure la carte du membre, bouge, et reste en place en pa
       }
       return { peints, somme };
     });
-  await expect.poll(async () => (await empreinte()).peints).toBeGreaterThan(3000);
+  // Le liseré fin et son ombre font le tour de la carte : près de deux mille cases au moins (1 956 pour le plus simple).
+  await expect.poll(async () => (await empreinte()).peints).toBeGreaterThan(1800);
   const avant = await empreinte();
   await expect.poll(async () => (await empreinte()).somme).not.toBe(avant.somme);
-  // La toile dépasse la carte de tous les côtés ; la plaque du nom reste dans le cadre. La carte flotte de quelques
-  // pixels : sa place est contrôlée à ce flottement près.
+  // Depuis les cadres fins (28 novembre 2026), la toile couvre la carte exactement, sans en sortir ; la plaque du nom reste
+  // dans le liseré. La carte flotte de quelques pixels : sa place est contrôlée à ce flottement près.
   const places = await carte.evaluate((el) => {
     const c = el.querySelector(".podium-carte")!.getBoundingClientRect();
     const t = el.querySelector('canvas[data-toile="cadre"]')!.getBoundingClientRect();
     const n = el.querySelector(".podium-carte-bas")!.getBoundingClientRect();
     const hote = el.getBoundingClientRect();
-    return { deborde: t.left < c.left && t.right > c.right && t.top < c.top && t.bottom > c.bottom, nomDedans: n.left > c.left + 6 && n.right < c.right - 6 && n.bottom < c.bottom - 6, aSaPlace: t.top >= hote.top - 14 && t.bottom <= hote.bottom + 14 };
+    const pres = (a: number, b: number) => Math.abs(a - b) < 1.5;
+    return { surLaCarte: pres(t.left, c.left) && pres(t.right, c.right) && pres(t.top, c.top) && pres(t.bottom, c.bottom), nomDedans: n.left > c.left + 6 && n.right < c.right - 6 && n.bottom < c.bottom - 6, aSaPlace: t.top >= hote.top - 14 && t.bottom <= hote.bottom + 14 };
   });
-  expect(places).toEqual({ deborde: true, nomDedans: true, aSaPlace: true });
+  expect(places).toEqual({ surLaCarte: true, nomDedans: true, aSaPlace: true });
   // En pause, le cadre reste peint et ne bouge plus : c'est un objet du membre, pas un effet.
   await page.locator("[data-fx-toggle]").click();
   await page.waitForTimeout(500);
   const fige = await empreinte();
-  expect(fige.peints).toBeGreaterThan(3000);
+  expect(fige.peints).toBeGreaterThan(1800);
   await page.waitForTimeout(500);
   expect((await empreinte()).somme).toBe(fige.somme);
 });
