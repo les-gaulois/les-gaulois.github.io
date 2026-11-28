@@ -1,7 +1,7 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { motionAllowed } from "../../lib/fx/motion";
-import { RARETES, type Rarete } from "../../lib/gaulois";
+import { RARETES_DES_OBJETS, type RareteDObjet } from "../../lib/gaulois";
 import { jouer, type NomDeSon } from "../../lib/jeu/sons";
 import { nombre } from "../../lib/village/ecran-boutique";
 import { ancresDuDefile, arretDuGlissement, pasDuRessort, placeDansLeDefile, posDuGlissement, sensDuGeste, toucheDuDefile, type MesuresDuDefile } from "../../lib/village/defile";
@@ -26,23 +26,33 @@ import { IconeDeRarete } from "./IconeDeRarete";
  * Accessibilité : la bande est une liste à choix unique (`listbox`, une `option` par carte, `aria-activedescendant`), un
  * seul arrêt de tabulation ; les flèches de l'écran sont de vrais boutons. Les images sont décoratives : la carte se lit par
  * son nom, sa rareté et ce qu'elle dit. Classes `dc-…` (24-cartes.css).
+ *
+ * Les objets du vestiaire et de la boutique défilent aussi (28 novembre 2026, demande du pilote : « dans le même style »,
+ * `DefileDesObjets.tsx`) : `onGeste` dit seulement ce qu'un geste du membre amène au milieu (l'objet s'essaie alors sur le
+ * Gaulois), `onActiver` l'appui sur la carte du milieu, Entrée ou Espace.
  */
 
 /** Ce que la carte dit d'elle-même : son nom, sa rareté, son prix ou un mot, et la marque de ce qui est porté. */
 export interface CarteDuDefile {
   id: string;
   nom: string;
-  rarete: Rarete;
+  /** `null` : un objet gratuit, sans rareté. */
+  rarete: RareteDObjet | null;
   /** Le prix à la boutique, en statères ; `null` : la carte dit `mot` à la place. */
   prix: number | null;
   /** Ce qu'elle est pour le compte, au pied de la carte : « À vous », « Du booster »… */
   mot: string | null;
   /** La marque de tête quand elle est portée (« Sur /gaulois », « Sur ma carte ») ; `null` : rien. */
   marque: string | null;
+  /** Ce que les coins de l'image montrent en plus (« Nouveau », « en vente », le texte d'une plaque), pour les lecteurs d'écran. */
+  enPlus?: readonly string[];
 }
 
-/** La forme des images : une bannière en paysage, la carte du membre avec sa finition, ou avec son cadre autour. */
-export type FormeDuDefile = "banniere" | "finition" | "cadre";
+/**
+ * La forme des images : une bannière en paysage, la carte du membre avec sa finition, ou avec son cadre autour, ou la carte
+ * d'un objet de la garde-robe.
+ */
+export type FormeDuDefile = "banniere" | "finition" | "cadre" | "objet";
 
 /** Combien de cartes de part et d'autre du milieu ont leur image dessinée : les autres sont hors de la bande. */
 const PORTEE = 3;
@@ -55,7 +65,7 @@ export function bruitDuJeu(nom: NomDeSon, retard = 0): void {
 /** Ce qu'une carte dit aux lecteurs d'écran. */
 function motsDeLaCarte(c: CarteDuDefile): string {
   const pied = c.prix !== null ? `${nombre(c.prix)} statères` : (c.mot ?? "");
-  return [c.nom, RARETES[c.rarete].nom.toLowerCase(), pied.toLowerCase(), c.marque?.toLowerCase()].filter(Boolean).join(", ");
+  return [c.nom, c.rarete ? RARETES_DES_OBJETS[c.rarete].nom.toLowerCase() : "gratuit", pied.toLowerCase(), c.marque?.toLowerCase(), ...(c.enPlus ?? [])].filter(Boolean).join(", ");
 }
 
 /**
@@ -64,10 +74,14 @@ function motsDeLaCarte(c: CarteDuDefile): string {
  */
 export function piedDuDefile(c: CarteDuDefile): readonly [ComponentChildren, ComponentChildren, ComponentChildren] {
   return [
-    <>
-      <IconeDeRarete rarete={c.rarete} />
-      {RARETES[c.rarete].nom}
-    </>,
+    c.rarete ? (
+      <>
+        <IconeDeRarete rarete={c.rarete} />
+        {RARETES_DES_OBJETS[c.rarete].nom}
+      </>
+    ) : (
+      "Gratuit"
+    ),
     c.marque ?? "",
     c.prix !== null ? <Prix montant={c.prix} class="dc-prix" /> : (c.mot ?? ""),
   ];
@@ -77,6 +91,8 @@ export function DefileDeCartes({
   cartes,
   choisie,
   onChoisir,
+  onGeste,
+  onActiver,
   forme,
   label,
   carte,
@@ -86,8 +102,12 @@ export function DefileDeCartes({
   cartes: readonly CarteDuDefile[];
   /** La carte au milieu ; la première si elle n'est pas dans la liste. */
   choisie: string | null;
-  /** Une autre carte arrive au milieu par un geste du membre. */
+  /** Une autre carte arrive au milieu par un geste du membre, ou parce que la carte choisie n'est plus dans la liste. */
   onChoisir: (id: string) => void;
+  /** Une autre carte arrive au milieu par un geste du membre, et seulement ainsi. */
+  onGeste?: (id: string) => void;
+  /** Un appui sur la carte du milieu, ou Entrée et Espace sur la bande. */
+  onActiver?: (id: string) => void;
   forme: FormeDuDefile;
   /** Le nom de la liste, pour les lecteurs d'écran (« Les bannières »). */
   label: string;
@@ -185,6 +205,7 @@ export function DefileDeCartes({
     if (change && parLeMembre) {
       bruitDuJeu("tic");
       onChoisir(cartes[k]!.id);
+      onGeste?.(cartes[k]!.id);
     }
   };
 
@@ -225,6 +246,13 @@ export function DefileDeCartes({
 
   /* ---------- Les gestes ---------- */
   const auClavier = (e: JSX.TargetedKeyboardEvent<HTMLDivElement>): void => {
+    if (onActiver && (e.key === "Enter" || e.key === " ") && !e.repeat) {
+      const milieu = cartes[cibleVue.current];
+      if (!milieu) return;
+      e.preventDefault();
+      onActiver(milieu.id);
+      return;
+    }
     const k = toucheDuDefile(e.key, cibleVue.current, n);
     if (k === null) return;
     e.preventDefault();
@@ -276,6 +304,7 @@ export function DefileDeCartes({
       const carte = (e.target as Element | null)?.closest?.("[data-dc-index]");
       const i = carte ? Number(carte.getAttribute("data-dc-index")) : -1;
       if (i >= 0 && i !== cibleVue.current) aller(i, true);
+      else if (i >= 0 && onActiver && cartes[i]) onActiver(cartes[i]!.id);
       return;
     }
     setGlisseActif(false);
@@ -355,7 +384,7 @@ export function DefileDeCartes({
                 aria-setsize={n}
                 aria-posinset={i + 1}
                 aria-label={motsDeLaCarte(c)}
-                data-rarete={c.rarete}
+                data-rarete={c.rarete ?? "aucune"}
                 data-dc-index={i}
                 data-id={c.id}
                 data-testid="defile-carte"

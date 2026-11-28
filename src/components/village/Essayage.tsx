@@ -108,7 +108,7 @@ function dejaSurLeGaulois(carte: HTMLElement): boolean {
 }
 
 /** Fait jouer une classe d'animation une fois : retirée à la fin, ou au plus tard après `duree`. */
-function jouerUneFois(el: HTMLElement | null, classe: string, duree: number): void {
+export function jouerUneFois(el: HTMLElement | null, classe: string, duree: number): void {
   if (!el || !motionAllowed()) return;
   el.classList.remove(classe);
   void el.offsetWidth;

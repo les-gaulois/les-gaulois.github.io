@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ServerError, basePath, call } from "../../lib/compte/api";
 import { HAUTEUR_DE_TOILE, LARGEUR_DE_TOILE } from "../../lib/fx/finitions-carte";
-import { RARETES, TENUE_DE_DEPART, type Tenue } from "../../lib/gaulois";
+import { TENUE_DE_DEPART, type Tenue } from "../../lib/gaulois";
 import type { EtatDeLaBanniere } from "../../lib/village/bannieres";
 import { peindreLaVignette } from "../../lib/village/cartes-vignette";
 import { CARTES, finitionParId, lireMesCartes, refusDeCarte, type FinitionDuRayon, type IdDeFinition, type MesCartes } from "../../lib/village/cartes";
@@ -10,8 +10,7 @@ import type { Familier } from "../../lib/village/familiers";
 import { Problem, Success, messageOf } from "../compte/common";
 import { BANNIERE_CHOISIE } from "./Bannieres";
 import { Compte, Dialogue, Refus } from "./BoutiqueDialogue";
-import { Prix } from "./BoutiquePixels";
-import { IconeDeRarete } from "./IconeDeRarete";
+import { BoutonDuJeu, PrixDuJeu, TeteDuDefile } from "./BoutiqueDuJeu";
 import { CarteAnimee, RefletDeBloc } from "./CarteAnimee";
 import { DefileDeCartes, bruitDuJeu, piedDuDefile, type CarteDuDefile } from "./DefileDeCartes";
 import { CarteDeCosmetique } from "./CarteDeCosmetique";
@@ -212,45 +211,23 @@ export function SectionDesCartes({ tenue, familier = null, onSolde, onRefus }: {
 
   return (
     <section class="bannieres cartes-rayon" aria-labelledby="cartes-titre" data-testid="rayon-cartes" data-etat={etat.kind}>
-      <div class="bannieres-tete">
-        <h4 id="cartes-titre" class="sr-only">
-          Les cartes
-        </h4>
-        {mes && (
-          <p class="bannieres-compte" data-testid="cartes-compte">
-            <strong class="tnum">{mes.possedees.length}</strong> sur {CARTES.length} à vous
-          </p>
-        )}
-      </div>
-      <p class="bannieres-porte" data-testid="cartes-porte">
-        <span>
-          Sur votre carte du podium, en haut de l'accueil : <strong>{montree ? `« ${montree.nom} »` : "la finition de votre place"}</strong>
-        </span>
-        {montree && (
-          <button type="button" class="chip" disabled={occupe} onClick={() => void choisir(null)} data-testid="cartes-place">
-            Revenir à la finition de ma place
-          </button>
-        )}
-      </p>
+      <TeteDuDefile
+        id="cartes-titre"
+        titre="Les cartes"
+        icone="rayon-cartes"
+        possedes={mes ? mes.possedees.length : null}
+        total={CARTES.length}
+        ou="Sur votre carte du podium"
+        porte={montree ? `« ${montree.nom} »` : "la finition de votre place"}
+        retirer={montree ? { t: "Retirer", dit: "Revenir à la finition de ma place", disabled: occupe, onClick: () => void choisir(null), testid: "cartes-place" } : null}
+        raretes={RARETES_DES_CARTES}
+        comptes={comptes}
+        retenue={rarete}
+        onRarete={setRarete}
+        chose={["finition", "finitions"]}
+        prefixe="cartes"
+      />
       {etat.kind === "panne" && <Problem message="Le rayon des cartes ne répond pas pour l'instant." onRetry={() => void lire()} />}
-
-      <div class="vestiaire-filtre" role="group" aria-label="Montrer une rareté" data-testid="cartes-raretes">
-        <button type="button" class="chip filtre" aria-pressed={rarete === null} onClick={() => setRarete(null)}>
-          Tout
-          <span class="filtre-nombre tnum">{CARTES.length}</span>
-          <span class="sr-only"> finitions</span>
-        </button>
-        {RARETES_DES_CARTES.map((r) => (
-          <button key={r} type="button" class="chip filtre" data-rarete={r} aria-pressed={rarete === r} onClick={() => setRarete(rarete === r ? null : r)}>
-            <span class="filtre-rang" aria-hidden="true">
-              <IconeDeRarete rarete={r} />
-            </span>
-            {RARETES[r].nom}
-            <span class="filtre-nombre tnum">{comptes[r]}</span>
-            <span class="sr-only"> {comptes[r] > 1 ? "finitions" : "finition"}</span>
-          </button>
-        ))}
-      </div>
 
       <div class="banniere-vitrine dc-vitrine" data-rarete={finition.rarete} data-testid="carte-vitrine" data-finition={finition.id} data-etat={etatVu}>
         <DefileDeCartes cartes={cartesDuDefile} choisie={finition.id} onChoisir={voir} forme="finition" label="Les finitions" carte={carteDuDefile} testid="cartes-defile">
@@ -272,14 +249,12 @@ export function SectionDesCartes({ tenue, familier = null, onSolde, onRefus }: {
                     {mes.peutAcheter ? "Cette finition n'a pas de prix pour l'instant." : "Réservé aux membres validés qui ont créé leur Gaulois."}
                   </p>
                 ) : (
-                  <button type="button" class="btn btn-primary" onClick={() => setAchat("confirmer")} data-testid="carte-acheter">
-                    Acheter <Prix montant={prix} class="dc-prix-bouton" />
-                  </button>
+                  <BoutonDuJeu t="Acheter" icone="action-acheter" dit={`Acheter « ${finition.nom} » pour ${stateres(prix)}`} onClick={() => setAchat("confirmer")} testid="carte-acheter">
+                    <PrixDuJeu valeur={prix} couleur="encre" classe="dc-prix-bouton" />
+                  </BoutonDuJeu>
                 )
               ) : etatVu === "a-moi" ? (
-                <button type="button" class="btn btn-primary" disabled={occupe} onClick={() => void choisir(finition.id)} data-testid="carte-montrer">
-                  {occupe ? "Enregistrement…" : "Mettre sur ma carte"}
-                </button>
+                <BoutonDuJeu t={occupe ? "Enregistrement" : "Mettre sur ma carte"} icone="action-porter" dit={occupe ? "Enregistrement…" : `Mettre « ${finition.nom} » sur ma carte`} disabled={occupe} onClick={() => void choisir(finition.id)} testid="carte-montrer" />
               ) : (
                 <span class="banniere-etat" data-etat={etatVu}>
                   Sur votre carte

@@ -982,3 +982,49 @@ button.boutique-jeu-lot-case[aria-pressed="true"] {
     transform: none;
   }
 }
+
+/* ---------- La tête des rayons qui défilent (28 novembre 2026) ---------- */
+/* Bannières, cartes et cadres (TeteDuDefile de BoutiqueDuJeu.tsx), à la demande du pilote : « plus en thème avec le reste ».
+   Un panneau en pixels : l'icône du rayon, ce qui se montre aujourd'hui, l'étiquette d'or du compte, le bouton « Retirer » ;
+   dessous, les filtres de rareté des rayons d'objets. */
+.td-tete {
+  display: grid;
+  gap: calc(6 * var(--jeu-p));
+  min-width: 0;
+}
+.td-porte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(4 * var(--jeu-p)) calc(6 * var(--jeu-p));
+  min-width: 0;
+  margin: 0;
+  padding: calc(2 * var(--jeu-p)) calc(3 * var(--jeu-p)) calc(1 * var(--jeu-p));
+}
+.td-ic {
+  flex: none;
+}
+.td-porte-texte {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(2 * var(--jeu-p)) calc(4 * var(--jeu-p));
+  min-width: 0;
+  margin: 0;
+}
+.td-porte-nom {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ecriture);
+  overflow-wrap: anywhere;
+}
+.td-compte {
+  display: inline-flex;
+  flex: none;
+  line-height: 0;
+}
+.td-retirer {
+  flex: none;
+}

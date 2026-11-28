@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ServerError, basePath, call } from "../../lib/compte/api";
 import type { ComponentChildren, ComponentType } from "preact";
-import { ORDRE_RARETES, RARETES, type Rarete, type Tenue } from "../../lib/gaulois";
+import { ORDRE_RARETES, type Rarete, type Tenue } from "../../lib/gaulois";
 import type { Banniere } from "../../lib/village/bannieres";
 import { finitionParId, type FinitionDuRayon } from "../../lib/village/cartes";
 import { adresseDansLaBoutique } from "../../lib/village/boutique-rayons";
@@ -13,11 +13,11 @@ import { manque, pourcent, stateres } from "../../lib/village/ecran-boutique";
 import type { Familier } from "../../lib/village/familiers";
 import { Problem, Success, messageOf } from "../compte/common";
 import { Compte, Dialogue, PochetteGagneeIci, Refus, type Issue } from "./BoutiqueDialogue";
-import { MarqueDeRarete, Pixels, Prix, peindre } from "./BoutiquePixels";
-import { IconeDeRarete } from "./IconeDeRarete";
+import { MarqueDeRarete, Pixels, peindre } from "./BoutiquePixels";
 import { CarteAnimee, RefletDeBloc } from "./CarteAnimee";
 import { DefileDeCartes, bruitDuJeu, piedDuDefile, type CarteDuDefile } from "./DefileDeCartes";
 import { CartesDeLaVitrine } from "./Vitrine";
+import type { KitDuDefile } from "./kit-du-defile";
 import { CarteDeCosmetique, useLargeurDeGrandeCarte } from "./CarteDeCosmetique";
 
 /**
@@ -247,15 +247,6 @@ export function CarteDeBanniereCouchee({ lib, carte, essai = null, grande = fals
   );
 }
 
-/** Le repère de forme d'une rareté, son icône (21 novembre 2026, à la place des losanges) : la même que sur les cases. */
-function RepereDeRarete({ rarete }: { rarete: string }) {
-  return (
-    <span class="filtre-rang" aria-hidden="true">
-      <IconeDeRarete rarete={rarete} />
-    </span>
-  );
-}
-
 const Scene = SceneDeLaBanniere;
 
 /** La rareté d'une bannière hors d'une case : écrite, avec son icône, dans la couleur de la rareté. */
@@ -376,6 +367,7 @@ export function SectionDesBannieres({
   onPrixDeLaPochette,
   FenetreDuBooster,
   FicheDuBooster,
+  kit,
   boostersGagnes = 0,
 }: {
   partie?: "bannieres" | "pochette";
@@ -385,6 +377,11 @@ export function SectionDesBannieres({
   boostersGagnes?: number;
   /** La fenêtre d'ouverture du booster des bannières, donnée par l'écran des boosters ; sans elle, le booster ne s'ouvre pas ici. */
   FenetreDuBooster?: ComponentType<ProprietesDuBoosterDesBannieres>;
+  /**
+   * Les pièces du jeu de la tête et des boutons (`KIT_DU_DEFILE` de `BoutiqueDuJeu.tsx`), données par la boutique comme la
+   * fenêtre du booster : ce fichier ne les importe pas, pour que « Mon compte » ne charge pas les feuilles du jeu.
+   */
+  kit: KitDuDefile;
   tenue: Tenue;
   familier: Familier | null;
   solde: number | null;
@@ -522,26 +519,22 @@ export function SectionDesBannieres({
   return (
     <Enveloppe class="bannieres" aria-labelledby={entiere ? "bannieres-titre" : undefined} data-testid="bannieres" data-etat="pret">
       {entiere && (
-        <>
-          <div class="bannieres-tete">
-            <h4 id="bannieres-titre" class="sr-only">
-              Les bannières
-            </h4>
-            <p class="bannieres-compte" data-testid="bannieres-compte">
-              <strong class="tnum">{possedees.size}</strong> sur {liste.length} à vous
-            </p>
-          </div>
-          <p class="bannieres-porte" data-testid="bannieres-porte">
-            <span>
-              Sur /gaulois : <strong>{montree ? `« ${montree.nom} »` : "le décor de votre lieu"}</strong>
-            </span>
-            {montree && (
-              <button type="button" class="chip" disabled={occupe} onClick={() => void montrerIci(null)} data-testid="bannieres-decor">
-                Revenir au décor de mon lieu
-              </button>
-            )}
-          </p>
-        </>
+        <kit.Tete
+          id="bannieres-titre"
+          titre="Les bannières"
+          icone="rayon-banniere"
+          possedes={possedees.size}
+          total={total}
+          ou="Sur /gaulois"
+          porte={montree ? `« ${montree.nom} »` : "le décor de votre lieu"}
+          retirer={montree ? { t: "Retirer", dit: "Revenir au décor de mon lieu", disabled: occupe, onClick: () => void montrerIci(null), testid: "bannieres-decor" } : null}
+          raretes={ORDRE_RARETES}
+          comptes={comptes}
+          retenue={rareteRetenue}
+          onRarete={setRarete}
+          chose={["bannière", "bannières"]}
+          prefixe="bannieres"
+        />
       )}
 
       {pochette && !entiere && FicheDuBooster && <FicheDuBooster lib={lib} mes={{ ...mes, pochette }} possedees={possedees} raison={raisonPochette} gagnees={boostersGagnes} onOuvrir={() => setPochetteOuverte(true)} />}
@@ -550,24 +543,6 @@ export function SectionDesBannieres({
         <div class="banniere-avis" data-testid="bannieres-pochette-avis">
           <Success message={pochetteOuverte ? null : reussite} />
           <Problem message={pochetteOuverte ? null : probleme} />
-        </div>
-      )}
-
-      {entiere && (
-        <div class="vestiaire-filtre" role="group" aria-label="Montrer une rareté" data-testid="bannieres-raretes">
-          <button type="button" class="chip filtre" aria-pressed={rareteRetenue === null} onClick={() => setRarete(null)} data-testid="bannieres-rarete-tout">
-            Tout
-            <span class="filtre-nombre tnum">{total}</span>
-            <span class="sr-only"> {total > 1 ? "bannières" : "bannière"}</span>
-          </button>
-          {ORDRE_RARETES.map((r) => (
-            <button key={r} type="button" class="chip filtre" data-rarete={r} aria-pressed={rareteRetenue === r} disabled={comptes[r] === 0} onClick={() => setRarete(rareteRetenue === r ? null : r)} data-testid={`bannieres-rarete-${r}`}>
-              <RepereDeRarete rarete={r} />
-              {RARETES[r].nom}
-              <span class="filtre-nombre tnum">{comptes[r]}</span>
-              <span class="sr-only"> {comptes[r] > 1 ? "bannières" : "bannière"}</span>
-            </button>
-          ))}
         </div>
       )}
 
@@ -595,9 +570,9 @@ export function SectionDesBannieres({
                       {raison}
                     </p>
                   ) : (
-                    <button type="button" class="btn btn-primary" onClick={() => setFenetre(vue.id)} data-testid="banniere-acheter">
-                      Acheter <Prix montant={prixVu} class="dc-prix-bouton" />
-                    </button>
+                    <kit.Bouton t="Acheter" icone="action-acheter" dit={`Acheter « ${vue.nom} » pour ${stateres(prixVu)}`} onClick={() => setFenetre(vue.id)} testid="banniere-acheter">
+                      <kit.Prix valeur={prixVu} couleur="encre" classe="dc-prix-bouton" />
+                    </kit.Bouton>
                   )
                 ) : etatVu === "a-gagner" ? (
                   <p class="banniere-pochette-mot" data-testid="banniere-pochette-mot">
@@ -610,15 +585,11 @@ export function SectionDesBannieres({
                     .
                   </p>
                 ) : etatVu === "a-moi" ? (
-                  <button type="button" class="btn btn-primary" disabled={occupe} onClick={() => void montrerIci(vue.id)} data-testid="banniere-montrer">
-                    {occupe ? "Enregistrement…" : "Mettre sur /gaulois"}
-                  </button>
+                  <kit.Bouton t={occupe ? "Enregistrement" : "Mettre sur /gaulois"} icone="action-porter" dit={occupe ? "Enregistrement…" : `Mettre « ${vue.nom} » sur /gaulois`} disabled={occupe} onClick={() => void montrerIci(vue.id)} testid="banniere-montrer" />
                 ) : (
                   <SurGaulois />
                 )}
-                <button type="button" class="btn btn-ghost" aria-pressed={essai} onClick={() => setEssai((e) => !e)} data-testid="banniere-essayer">
-                  Essayer sur mon Gaulois
-                </button>
+                <kit.Bouton t="Essayer sur mon Gaulois" bleu={!essai} icone="action-essayage" presse={essai} onClick={() => setEssai((e) => !e)} testid="banniere-essayer" />
               </div>
               <div class="banniere-avis" data-testid="banniere-avis">
                 <Success message={reussite} />

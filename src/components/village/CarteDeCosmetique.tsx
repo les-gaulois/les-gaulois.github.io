@@ -121,6 +121,11 @@ export interface ProprietesDeLaCarte extends ChoseDeLaCarte {
   piedDroit?: ComponentChildren;
   /** Le pied, quand il dit autre chose que la rareté, l'emplacement et le numéro du duel : ses trois places. */
   pied?: readonly [ComponentChildren, ComponentChildren, ComponentChildren];
+  /**
+   * Sans la boîte des effets sur la carte : le défilé des objets (`DefileDesObjets.tsx`) les écrit sous sa bande, une carte
+   * de la bande n'ayant aucun bouton à elle. Le rôle, la force et le coût restent sur la carte.
+   */
+  sansBoite?: boolean;
   testid?: string;
   class?: string;
 }
@@ -442,7 +447,7 @@ export function CarteDeCosmetique(p: ProprietesDeLaCarte) {
   const marques_ = { "data-rarete": rarete, "data-tons": teinte !== rarete ? teinte : undefined, "data-flottant": flottantDe(rarete) ?? undefined, "data-forme": couchee ? "couchee" : undefined, style };
   // La boîte du bas : les effets du duel ; sans eux, les mots de plus (la description d'un Gaulois unique), à lire en entier
   // d'un appui.
-  const boite: EffetsDeCarte | null = effets ?? (sous ? { duel: null, lignes: [{ icone: null, cases: 11, gras: "", texte: sous, ton: null }] } : null);
+  const boite: EffetsDeCarte | null = p.sansBoite ? null : (effets ?? (sous ? { duel: null, lignes: [{ icone: null, cases: 11, gras: "", texte: sous, ton: null }] } : null));
   const classe = ["cc-carte", p.class, typeof bouton?.class === "string" ? bouton.class : null].filter(Boolean).join(" ");
   return (
     <div ref={place} class="cc-place" data-grande={grande ? "" : undefined} data-taille={couchee ? "couchee" : moyenne ? "moyenne" : undefined} data-testid={testid} style={large ? { width: `${large}px` } : undefined}>

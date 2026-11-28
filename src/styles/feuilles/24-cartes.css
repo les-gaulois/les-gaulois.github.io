@@ -733,8 +733,9 @@ button.cc-carte {
   transform-origin: 0 0;
   cursor: pointer;
 }
-/* Une finition ou un cadre : la carte debout, que la finition couvre toute. */
-.dc-defile:is([data-forme="finition"], [data-forme="cadre"]) .dc-carte.dc-unique {
+/* Une finition ou un cadre : la carte debout, que la finition couvre toute. Un objet de la garde-robe (28 novembre 2026) :
+   la même carte debout des cosmétiques. */
+.dc-defile:is([data-forme="finition"], [data-forme="cadre"], [data-forme="objet"]) .dc-carte.dc-unique {
   width: calc(105 * var(--dc-fx));
   aspect-ratio: 70 / 98;
 }
@@ -824,8 +825,10 @@ button.cc-carte:focus-visible .cc-face {
     grid-template-columns: repeat(auto-fill, 160px);
     gap: 16px 12px;
   }
+  /* Toute la colonne, jamais « auto » : avec ses marges automatiques, la carte prendrait la taille de son contenu, nulle
+     (elle se mesure sur sa largeur). */
   .vestiaire-jeu .vj-cartes .cc-place {
-    width: auto;
+    width: 100%;
   }
   .vestiaire-jeu button.cc-carte {
     touch-action: pan-y;
@@ -902,8 +905,11 @@ button.cc-carte:focus-visible .cc-face {
     }
   }
 }
+/* `isolation` : les cartes et les flèches gardent leur profondeur dans la bande, et passent sous la barre des rayons collée
+   en haut de la boutique quand la page défile. */
 .dc-bande {
   position: relative;
+  isolation: isolate;
   border-block: 2px solid color-mix(in srgb, var(--ecriture) 18%, transparent);
   background: linear-gradient(180deg, color-mix(in srgb, var(--color-blue-text, #2148b8) 7%, var(--color-surface, transparent)), color-mix(in srgb, var(--color-blue-text, #2148b8) 15%, var(--color-surface, transparent)));
 }
@@ -1001,9 +1007,11 @@ button.cc-carte:focus-visible .cc-face {
   outline: 3px solid var(--color-blue-text, #2148b8);
   outline-offset: 4px;
 }
-/* Le prix d'une carte du défilé, à son pied. */
+/* Le prix d'une carte du défilé, à son pied, dans l'encre de la carte : claire dans les deux thèmes, la carte ne prend pas
+   l'écriture du thème sombre (le prix y sortait en blanc sur blanc). */
 .dc-prix {
   white-space: nowrap;
+  color: inherit;
 }
 
 /* La carte du membre sous le défilé (« Sur ma carte ») : celle de l'accueil (04-poste.css), deux cases de la carte par case
@@ -1075,4 +1083,78 @@ button.cc-carte:focus-visible .cc-face {
 }
 .dc-apercus {
   margin-top: 1.5rem;
+}
+
+/* ---------- Le défilé des objets (28 novembre 2026) ---------- */
+/* Au vestiaire et à la boutique, les objets défilent comme les bannières, les cartes et les cadres (DefileDesObjets.tsx).
+   Sous la bande, les effets au duel de la carte du milieu : une liste lisible en lettres du site, sur un panneau du jeu. */
+.dc-objets {
+  min-width: 0;
+}
+/* Au vestiaire du jeu, la rangée d'avant donnait 160 pixels à chaque carte : dans le défilé, la carte prend sa place. */
+.vestiaire-jeu .vj-cartes .dc-unique .cc-place {
+  width: 100%;
+}
+.dc-objet-fiche {
+  justify-items: stretch;
+  max-width: 34rem;
+  text-align: left;
+}
+.dc-effets {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  list-style: none;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--ecriture) 7%, transparent);
+}
+.dc-effet {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: start;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--ecriture);
+}
+.dc-effet b {
+  font-weight: 700;
+}
+.dc-effet-icone,
+.dc-effet-sans {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.0625rem;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+}
+.dc-effet[data-ton="unique"] {
+  font-style: italic;
+}
+.dc-effet[data-ton="panoplie"] {
+  padding-top: 0.375rem;
+  border-top: 1px solid color-mix(in srgb, var(--ecriture) 20%, transparent);
+}
+.dc-effet-repos {
+  color: color-mix(in srgb, var(--ecriture) 72%, transparent);
+}
+.dc-plaque {
+  font-size: 0.875rem;
+  font-style: italic;
+  text-align: center;
+  color: var(--ecriture);
+}
+/* Dans l'écran du jeu, la liste est un panneau en pixels, comme les autres pièces du kit. */
+:root[data-ecran="jeu"] .dc-effets {
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(12 * var(--jeu-p)) calc(12 * var(--jeu-p)) calc(14 * var(--jeu-p));
+  border-image: var(--jeu-s-panneau) 12 12 14 fill / calc(12 * var(--jeu-p)) calc(12 * var(--jeu-p)) calc(14 * var(--jeu-p)) stretch;
+  border-radius: 0;
+  padding: calc(1 * var(--jeu-p)) calc(2 * var(--jeu-p));
+  background: none;
+  image-rendering: pixelated;
 }
