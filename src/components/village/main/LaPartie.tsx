@@ -23,7 +23,9 @@ import type { FinitionDuRayon } from "../../../lib/village/cartes";
 import { MACHINE_DU_NIVEAU, campDuMoteur, type MancheDeLaMain, type PartieDeLaMain } from "../../../lib/village/contrat-main";
 import {
   CAUSES,
+  COULEURS_DES_FAMILLES,
   NOMS_DES_COMBINAISONS,
+  RECETTES_DES_COMBINAISONS,
   PARTS,
   combinaisonsDeLaMain,
   enFois,
@@ -100,6 +102,10 @@ interface Ligne {
   cl: string;
   plie?: boolean;
   cle?: number;
+  /** Une clé par texte : la ligne se remonte (et se tamponne) quand son texte change. */
+  id?: string;
+  /** Les compteurs : la force en bleu, le multiplicateur en rouge ; chacun saute quand il change. */
+  cpt?: { force: number; fois: string | null };
 }
 /** Ce que montre la manche jouée, pas à pas. */
 interface Spectacle {
@@ -272,6 +278,60 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
   const placesMax = cm.limite + vif;
   const idees = useMemo(() => (phase === "choix" && !enSpectacle ? combinaisonsDeLaMain(cm, ca, 2) : []), [cm, ca, phase, enSpectacle]);
 
+  /* ---------- Les vols : une carte choisie glisse de la main à sa place (et revient), une carte piochée part de la pioche ---------- */
+  const vols = useRef<Map<string, DOMRect> | null>(null);
+  const noterLesVols = (): void => {
+    const z = zone.current;
+    vols.current = null;
+    if (!z || sansMouvement()) return;
+    const m = new Map<string, DOMRect>();
+    for (const el of z.querySelectorAll<HTMLElement>("[data-vol]")) m.set(el.dataset["vol"]!, el.getBoundingClientRect());
+    vols.current = m;
+  };
+  /** Fait glisser une carte depuis un rectangle de l'écran jusqu'à sa place. L'échelle de la planche se lit sur la carte. */
+  const voler = (el: HTMLElement, a: DOMRect, o: { delai?: number; apparait?: boolean } = {}): void => {
+    const b = el.getBoundingClientRect();
+    const kk = el.offsetWidth ? b.width / el.offsetWidth : 1;
+    if (!kk || !b.width) return;
+    const dx = (a.left - b.left) / kk;
+    const dy = (a.top - b.top) / kk;
+    const sx = a.width / b.width;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.02) return;
+    el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(${sx})`, transformOrigin: "0 0", opacity: o.apparait ? 0.4 : 1 },
+        { transform: "none", transformOrigin: "0 0", opacity: 1 },
+      ],
+      { duration: o.apparait ? 420 : 300, delay: o.delai ?? 0, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards" },
+    );
+  };
+  useLayoutEffect(() => {
+    const avant = vols.current;
+    vols.current = null;
+    const z = zone.current;
+    if (!avant || !z || sansMouvement()) return;
+    for (const el of z.querySelectorAll<HTMLElement>("[data-vol]")) {
+      const a = avant.get(el.dataset["vol"]!);
+      if (a) voler(el, a);
+    }
+  }, [pose]);
+  // Les cartes piochées partent de ta pioche, l'une après l'autre (au début de la partie, la donne).
+  useLayoutEffect(() => {
+    if (!nouvelles.size || sansMouvement()) return;
+    const id = requestAnimationFrame(() => {
+      const z = zone.current;
+      const pioche = z?.querySelector<HTMLElement>(".mg-pioche-moi");
+      if (!z || !pioche) return;
+      const a = pioche.getBoundingClientRect();
+      let n = 0;
+      for (const place of [...nouvelles].sort((x, y) => x - y)) {
+        const el = z.querySelector<HTMLElement>(`.mg-main [data-vol="${place}"]`);
+        if (el) voler(el, a, { delai: 90 * n++, apparait: true });
+      }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [nouvelles]);
+
   const basculer = (place: number): void => {
     if (envoi) return;
     if (phase === "jeter") {
@@ -283,6 +343,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     }
     if (phase !== "choix") return;
     if (pose.includes(place)) {
+      noterLesVols();
       setPose(pose.filter((x) => x !== place));
       setMessage(null);
       return;
@@ -290,6 +351,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     const m = masqueDesPlaces(cm.main, [...pose, place]);
     const refus = m > 0 ? refusDeLaPose(cm, m) : "Choisis au moins une carte de ta main.";
     if (refus) return setMessage(sansPoint(refus));
+    noterLesVols();
     setPose([...pose, place]);
     setMessage(null);
   };
@@ -422,10 +484,8 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     const nom0 = NOMS_DES_COMBINAISONS[r.combinaisons[0]] ?? "";
     const nom1 = NOMS_DES_COMBINAISONS[r.combinaisons[1]] ?? "";
     const somme: [number, number] = [0, 0];
-    s.lignes = [
-      { t: nom0.toUpperCase(), c: "or", cl: "mg-combi-nom" },
-      { t: "FORCE 0", c: "texte", cl: "mg-combi-score" },
-    ];
+    const compteurs = (force: number, fois: string | null): Ligne => ({ t: fois ? `FORCE ${force} FOIS ${fois}` : `FORCE ${force}`, c: "texte", cl: "mg-cpts", cpt: { force, fois } });
+    s.lignes = [{ t: nom0.toUpperCase(), c: "or", cl: "mg-combi-nom mg-tampon", id: `n${nom0}` }, compteurs(0, null)];
     s.ruban = "FORCE 0";
     montrer();
     for (let k = 0; k < Math.max(P0.length, P1.length); k++) {
@@ -442,7 +502,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
         if (plus) bulle(`c${i}-${k}`, signe(plus), "force");
         else if (r.chances[i as 0 | 1].includes(k)) bulle(`c${i}-${k}`, "FOIS 2", "chance");
       }
-      s.lignes = [s.lignes[0]!, { t: `FORCE ${somme[0]}`, c: "texte", cl: "mg-combi-score" }];
+      s.lignes = [s.lignes[0]!, compteurs(somme[0], null)];
       s.ruban = `FORCE ${somme[1]}`;
       montrer();
     }
@@ -452,7 +512,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     if (parts.size || d[1]?.extras.length) {
       await attendre(300);
       if (!encore()) return;
-      s.lignes = [s.lignes[0]!, { t: `FORCE ${d[0]?.somme ?? 0}`, c: "texte", cl: "mg-combi-score" }];
+      s.lignes = [s.lignes[0]!, compteurs(d[0]?.somme ?? 0, null)];
       const dits = [...parts].filter(([, n]) => n).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 2);
       if (dits.length) s.lignes.push({ t: dits.map(([q, n]) => `${(PARTS[q] ?? q).toUpperCase()} ${signe(n)}`).join(", "), c: "doux", cl: "mg-combi-detail", plie: true });
       s.ruban = `FORCE ${d[1]?.somme ?? 0}`;
@@ -471,7 +531,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       if (di && di.fois !== 100) bulle(`f${i}`, `FOIS ${enFois(di.fois)}`, "fois");
     }
     const sansDouble = [d[0]?.score ?? 0, d[1]?.score ?? 0];
-    s.lignes = [...s.lignes, { t: `FOIS ${enFois(d[0] ? multTotal(d[0]) : 100)} : ${sansDouble[0]}`, c: "texte", cl: "mg-combi-score mg-tombe", cle: cles.current++ }];
+    s.lignes = [s.lignes[0]!, compteurs(d[0]?.somme ?? 0, enFois(d[0] ? multTotal(d[0]) : 100)), ...s.lignes.slice(2), { t: `SCORE ${sansDouble[0]}`, c: "texte", cl: "mg-combi-score mg-tombe", cle: cles.current++ }];
     s.ruban = P1.length ? `${nom1.toUpperCase()}, FOIS ${enFois(d[1] ? multTotal(d[1]) : 100)} : ${sansDouble[1]}` : "RIEN DE POSÉ";
     montrer();
     // La chance des cartes rares et la farce du familier drôle : le score double, une fois par chance.
@@ -618,6 +678,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       fam !== null ? "mg-fam" : "",
       fam !== null && fam === allumee ? "mg-meme" : "",
       o.posee ? "mg-posee" : "",
+      o.posee && phase === "choix" && detail && detail.combinaison > 0 ? "mg-dans-combi" : "",
       nouvelles.has(place) && !o.posee ? "mg-arrive" : "",
       phase === "jeter" && ajeter.includes(place) ? "mg-a-jeter" : "",
       jetees.includes(place) ? "mg-jetee" : "",
@@ -629,7 +690,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     const presse = o.posee || (phase === "jeter" && ajeter.includes(place));
     const fiche = ficheDeLaMain(id);
     return (
-      <div key={`p${place}`} class={classes} data-loupe={`o:${id}`} data-fam={fam ?? undefined} data-fx={eclat ? (fiche?.rarete ?? "base") : undefined} style={fam !== null ? `--fam:${couleurDe.get(fam)}` : undefined}>
+      <div key={`p${place}`} class={classes} data-loupe={`o:${id}`} data-vol={place} data-rar={c && (REGLES.rareteChance[c.rar] ?? 0) > 0 ? "chance" : undefined} data-fam={fam ?? undefined} data-fx={eclat ? (fiche?.rarete ?? "base") : undefined} style={fam !== null ? `--fam:${couleurDe.get(fam)}` : undefined}>
         <CarteDuDuel id={id} bouton={{ onClick: () => basculer(place), "aria-pressed": presse ? "true" : "false", "data-place": String(place) }} />
         {o.ou && bullesDe(o.ou)}
       </div>
@@ -650,7 +711,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
   const tas = (z: typeof Z.moi | typeof Z.machine, nPioche: number, nDefausse: number, dessus: string | null): JSX.Element[] => [
     place(
       z.pioche,
-      "mg-pioche",
+      z === Z.moi ? "mg-pioche mg-pioche-moi" : "mg-pioche",
       <>
         {Array.from({ length: Math.min(3, nPioche) }, (_, i) => (
           <Dos key={i} classe={`mg-tas-${i}`} />
@@ -715,7 +776,8 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
             qui === "moi" && <span class="mg-sans-familier">{bullesDe("f0")}</span>
           )}
           <div class="mg-identite">
-            <div class="jeu-tube jeu-n9 mg-bande" role="meter" aria-label={qui === "moi" ? "Ton territoire" : "Le territoire de la machine"} aria-valuemin={0} aria-valuemax={max} aria-valuenow={v}>
+            <div class={`jeu-tube jeu-n9 mg-bande ${delta?.gain ? "mg-bande-gain" : ""}`} role="meter" aria-label={qui === "moi" ? "Ton territoire" : "Le territoire de la machine"} aria-valuemin={0} aria-valuemax={max} aria-valuenow={v}>
+              <span class="mg-fantome" style={{ width: `${((100 * Math.min(max, v)) / Math.max(1, max)).toFixed(2)}%` }} aria-hidden="true" />
               <span class={`mg-plein ${banniere ? "" : "mg-plein-uni"}`} style={{ width: `${((100 * Math.min(max, v)) / Math.max(1, max)).toFixed(2)}%`, backgroundImage: banniere ? `url("${banniere}")` : undefined }} />
               <span class="mg-chiffre">
                 <Px t={String(v)} couleur="creme" muet />
@@ -768,11 +830,13 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     }
     const nom = detail.combinaison === 3 && detail.alliance >= 0 ? `Alliance ${nomDeLaFamille(detail.alliance)}` : (NOMS_DES_COMBINAISONS[detail.combinaison] ?? "");
     const fois = enFois(multTotal(detail));
-    if (!message) l.push({ t: nom.toUpperCase(), c: "or", cl: "mg-combi-nom" });
-    l.push({ t: `FOIS ${fois} : ${detail.score}`, c: "texte", cl: "mg-combi-score" });
-    l.push({ t: `FORCE ${detail.somme}`, c: "doux", cl: "mg-combi-detail" });
+    const recette = RECETTES_DES_COMBINAISONS[detail.combinaison] ?? "";
+    if (!message) l.push({ t: nom.toUpperCase(), c: "or", cl: "mg-combi-nom mg-tampon", id: `n${nom}` });
+    if (recette) l.push({ t: recette.toUpperCase(), c: "doux", cl: "mg-combi-detail mg-recette", id: `r${recette}` });
+    l.push({ t: `FORCE ${detail.somme} FOIS ${fois}`, c: "texte", cl: "mg-cpts", cpt: { force: detail.somme, fois } });
+    l.push({ t: `SCORE ${detail.score}`, c: "texte", cl: "mg-combi-score" });
     const places = placesDeLaPose(P);
-    l.push({ t: detail.alliance >= 0 ? `ALLIANCE : ${nomDeLaFamille(detail.alliance).toUpperCase()}` : `${places} SUR ${placesMax} PLACES`, c: "doux", cl: "mg-combi-detail" });
+    if (!recette) l.push({ t: `${places} SUR ${placesMax} PLACES`, c: "doux", cl: "mg-combi-detail" });
     return { lignes: l, dit: message ?? `${nom}, fois ${fois} : ${detail.score}. ${places} sur ${placesMax} places.`, idees: false };
   };
   const panneau = lignesDuPanneau();
@@ -787,11 +851,25 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
   const hud = (
     <div class="mg-hud" style={mesure.etroite ? undefined : { left: px(Z.moi.hud.x), top: px(Z.moi.hud.y) }}>
       <div class="jeu-panneau jeu-n9 mg-combi" role="status" aria-live="polite" aria-label={panneau.dit}>
-        {panneau.lignes.map((l, i) => (
-          <span key={l.cle !== undefined ? `k${l.cle}` : `l${i}`} class={l.cl}>
-            <Px t={l.t} couleur={l.c} plie={l.plie} muet />
-          </span>
-        ))}
+        {panneau.lignes.map((l, i) =>
+          l.cpt ? (
+            <span key={`c${i}`} class={l.cl} aria-hidden="true">
+              <span key={`f${l.cpt.force}`} class="mg-cpt mg-cpt-force">
+                <Px t={String(l.cpt.force)} couleur="creme" muet />
+              </span>
+              <span class="mg-cpt-mot">
+                <Px t="FOIS" couleur="doux" muet />
+              </span>
+              <span key={`x${l.cpt.fois ?? ""}`} class={`mg-cpt mg-cpt-fois ${l.cpt.fois ? "" : "mg-cpt-attend"}`}>
+                <Px t={l.cpt.fois ?? "?"} couleur="creme" muet />
+              </span>
+            </span>
+          ) : (
+            <span key={l.cle !== undefined ? `k${l.cle}` : l.id ?? `l${i}`} class={l.cl}>
+              <Px t={l.t} couleur={l.c} plie={l.plie} muet />
+            </span>
+          ),
+        )}
         {panneau.idees &&
           idees.map((x) => (
             <button
@@ -802,6 +880,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
               title="Choisir ces cartes"
               onClick={() => {
                 if (phase !== "choix" || envoi) return;
+                noterLesVols();
                 setPose(x.places.slice());
                 setMessage(null);
               }}
@@ -872,7 +951,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
   /* ---------- La fin ---------- */
   const fin =
     phase === "fin" ? (
-      <FinDeLaPartie partie={partie} rejouer={p.rejouer} versLePaquet={p.versLePaquet} />
+      <FinDeLaPartie partie={partie} joueur={p.joueur} banniereDeLaMachine={p.banniereDeLaMachine} rejouer={p.rejouer} versLePaquet={p.versLePaquet} />
     ) : null;
 
   // Le survol (ou le clavier) d'une carte d'une famille allume toute sa famille, en main et posées.
@@ -885,6 +964,73 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
   const k = mesure.k;
   const ouvert = placesMax > cm.limite && phase === "choix";
   const machineFaces = s ? s.manche.cartes[1] : [];
+  const contenuMachine = (i: number): JSX.Element => (
+    <>
+      {i < machinePosees && <Dos classe={s && i < s.faces ? "mg-retourne" : ""} />}
+      {s && machineFaces[i] && (
+        <div class={`mg-carte mg-cc mg-inerte mg-face ${i < s.faces ? "" : "mg-cachee"} ${i < s.comptees[1] ? "mg-compte-ici" : ""} ${s.eclats.has(`c1-${i}`) ? "mg-eclat" : ""}`} data-fx={ficheDeLaMain(machineFaces[i]!)?.rarete}>
+          <CarteDuDuel id={machineFaces[i]!} />
+          {bullesDe(`c1-${i}`)}
+        </div>
+      )}
+    </>
+  );
+  const contenuMoi = (i: number): JSX.Element | null => {
+    const c = mesPosees[i];
+    return c ? carteEnJeu(c.place, c.id, { posee: true, ou: `c0-${i}`, k: i, camp: 0 }) : null;
+  };
+  const ruban = (style?: JSX.CSSProperties): JSX.Element | null =>
+    phase === "fin" ? null : (
+      <span key={`r${s?.rubanCle ?? 0}`} class={`jeu-ruban jeu-n9 mg-posees ${s && s.rubanCle ? "mg-tombe" : ""}`} style={style}>
+        <Px
+          t={s ? s.ruban : pluriel(machinePosees, "POSÉE", "POSÉES") + (machineJetees ? `, ${pluriel(machineJetees, "JETÉE", "JETÉES")}` : "")}
+          couleur="creme"
+          dit={s ? undefined : `La machine a posé ${machinePosees === 1 ? "une carte" : `${machinePosees} cartes`} face cachée${machineJetees ? ` et en a jeté ${machineJetees}` : ""}`}
+        />
+      </span>
+    );
+  // Sur un téléphone : pas de planche réduite, les deux poses en grand, l'une au-dessus de l'autre.
+  const tel = (
+    <div class={`jeu-panneau jeu-n9 mg-tel ${ouvert ? "mg-renfort-ouvert" : ""}`} role="group" aria-label="La planche de jeu">
+      <div class="mg-tel-rang">
+        {Z.machine.pose.map((_, i) =>
+          i < 5 || machinePosees > 5 ? (
+            <div key={`m${i}`} class="mg-tel-place mg-place-machine">
+              {contenuMachine(i)}
+            </div>
+          ) : null,
+        )}
+      </div>
+      <div class="mg-tel-front">
+        {ruban()}
+        <span class="mg-tel-mots">
+          <Px t={`MANCHE ${num}, ${motUsure}`} couleur="doux" plie muet />
+        </span>
+      </div>
+      <div class="mg-tel-rang">
+        {Z.moi.pose.map((_, i) =>
+          i < 5 || ouvert || mesPosees[5] ? (
+            <div key={`t${i}`} class={`mg-tel-place mg-place-moi ${i === 5 ? "mg-renfort" : ""}`}>
+              {contenuMoi(i)}
+            </div>
+          ) : null,
+        )}
+      </div>
+      <div class="mg-tel-tas">
+        <span class="mg-pioche-moi mg-tel-pioche">
+          <Px t={`TA PIOCHE ${vue.moi.pioche}`} couleur="texte" muet />
+        </span>
+        <span>
+          <Px t={`DÉFAUSSE ${vue.moi.defausse.length}`} couleur="texte" muet />
+        </span>
+      </div>
+      {s?.coup && (
+        <span class={`jeu-ruban jeu-n9 mg-coup ${s.coup.w === 0 ? "jeu-ruban-bleu" : ""}`} style={{ left: "50%", top: `${(s.coup.arrive ? 1 - s.coup.w : s.coup.w) === 0 ? 70 : 22}%`, opacity: s.coup.fondu ? "0" : "1" }} aria-hidden="true">
+          <Px t={`LE COUP : ${s.coup.n}`} couleur="creme" muet />
+        </span>
+      )}
+    </div>
+  );
   const table = (
     <div class={`mg-table ${ouvert ? "mg-renfort-ouvert" : ""}`} role="group" aria-label="La planche de jeu" style={`--k:${k.toFixed(4)}`}>
       <span class="mg-bois" style={{ backgroundImage: urlDeLaPlanche("mg-carte-du-front", dessinerLaCarte) }} aria-hidden="true" />
@@ -893,36 +1039,17 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
         place(
           z,
           `mg-place-machine ${i === 5 ? "mg-renfort" : ""}`,
-          <>
-            {i < machinePosees && <Dos classe={s && i < s.faces ? "mg-retourne" : ""} />}
-            {s && machineFaces[i] && (
-              <div class={`mg-carte mg-cc mg-inerte mg-face ${i < s.faces ? "" : "mg-cachee"} ${i < s.comptees[1] ? "mg-compte-ici" : ""} ${s.eclats.has(`c1-${i}`) ? "mg-eclat" : ""}`} data-fx={ficheDeLaMain(machineFaces[i]!)?.rarete}>
-                <CarteDuDuel id={machineFaces[i]!} />
-                {bullesDe(`c1-${i}`)}
-              </div>
-            )}
-          </>,
+          contenuMachine(i),
           `m${i}`,
         ),
       )}
       {tas(Z.machine, vue.machine.pioche, vue.machine.defausse, dessusMachine)}
       {!mesure.etroite && camp("machine")}
-      {phase !== "fin" && (
-        <span key={`r${s?.rubanCle ?? 0}`} class={`jeu-ruban jeu-n9 mg-posees ${s && s.rubanCle ? "mg-tombe" : ""}`} style={{ left: px(BW / 2), top: px(16 + SH + 1) }}>
-          <Px
-            t={s ? s.ruban : pluriel(machinePosees, "POSÉE", "POSÉES") + (machineJetees ? `, ${pluriel(machineJetees, "JETÉE", "JETÉES")}` : "")}
-            couleur="creme"
-            dit={s ? undefined : `La machine a posé ${machinePosees === 1 ? "une carte" : `${machinePosees} cartes`} face cachée${machineJetees ? ` et en a jeté ${machineJetees}` : ""}`}
-          />
-        </span>
-      )}
+      {ruban({ left: px(BW / 2), top: px(16 + SH + 1) })}
       {grave(`MANCHE ${num}`, { x: 214, y: FRONT_Y }, "mg-centre-mot")}
       {grave(motUsure, { x: 420, y: FRONT_Y }, "mg-centre-mot")}
       {/* Toi : ta pose (le renfort ouvre la 6e place), ta pioche et ta défausse. */}
-      {Z.moi.pose.map((z, i) => {
-        const c = mesPosees[i];
-        return place(z, `mg-place-moi ${i === 5 ? "mg-renfort" : ""}`, c ? carteEnJeu(c.place, c.id, { posee: true, ou: `c0-${i}`, k: i, camp: 0 }) : null, `t${i}`);
-      })}
+      {Z.moi.pose.map((z, i) => place(z, `mg-place-moi ${i === 5 ? "mg-renfort" : ""}`, contenuMoi(i), `t${i}`))}
       {!mesPosees[5] && grave("RENFORT", { x: Z.moi.pose[5]!.x + SW / 2, y: Z.moi.pose[5]!.y + SH / 2 }, "mg-centre-mot mg-mot-renfort")}
       {tas(Z.moi, vue.moi.pioche, vue.moi.defausse.length, dessusMoi)}
       {!mesure.etroite && camp("moi")}
@@ -944,12 +1071,16 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
           <Px t="AIDE" couleur="creme" muet />
         </button>,
       )}
-      <div ref={zone} class={`mg-plateau ${phase === "fin" ? "mg-fini" : ""} ${vite.current ? "mg-vite" : ""}`} onPointerOver={suivreLaFamille} onFocusIn={suivreLaFamille} data-testid="main-plateau" data-phase={phase}>
+      <div ref={zone} class={`mg-plateau mg-entree ${mesure.etroite ? "mg-telephone" : ""} ${phase === "fin" ? "mg-fini" : ""} ${vite.current ? "mg-vite" : ""}`} onPointerOver={suivreLaFamille} onFocusIn={suivreLaFamille} data-testid="main-plateau" data-phase={phase}>
         <div class={`mg-scene ${mesure.etroite ? "mg-etroite" : ""}`}>
           {mesure.etroite && camp("machine")}
-          <div ref={socle} class="mg-socle" style={{ width: `${BW * U * k}px`, height: `${BH * U * k}px` }}>
-            {table}
-          </div>
+          {mesure.etroite ? (
+            tel
+          ) : (
+            <div ref={socle} class="mg-socle" style={{ width: `${BW * U * k}px`, height: `${BH * U * k}px` }}>
+              {table}
+            </div>
+          )}
           {mesure.etroite && camp("moi")}
           {aide !== null && (
             <Aide
@@ -1008,43 +1139,72 @@ function Aide({ n, suite, passer }: { n: number; suite: () => void; passer: () =
 
 /* ---------- La fin ---------- */
 
-/** La plus belle pose de la partie, de ton côté : son nom et son score. */
-export function plusBelleCombinaison(partie: PartieDeLaMain): { nom: string; score: number } | null {
-  let best: { nom: string; score: number } | null = null;
+/** La plus belle pose de la partie, de ton côté : son nom, son score et ses cartes. */
+export function plusBelleCombinaison(partie: PartieDeLaMain): { nom: string; score: number; cartes: readonly string[] } | null {
+  let best: { nom: string; score: number; cartes: readonly string[] } | null = null;
   for (const m of partie.manches) {
     const r = m.rapport;
     if (!m.cartes[0].length) continue;
     if (best && r.scores[0] <= best.score) continue;
     const alliance = r.combinaisons[0] === 3 ? r.alliances.find((a) => a.camp === 0) : undefined;
-    best = { nom: alliance ? `Alliance ${nomDeLaFamille(alliance.fam)}` : (NOMS_DES_COMBINAISONS[r.combinaisons[0]] ?? ""), score: r.scores[0] };
+    best = { nom: alliance ? `Alliance ${nomDeLaFamille(alliance.fam)}` : (NOMS_DES_COMBINAISONS[r.combinaisons[0]] ?? ""), score: r.scores[0], cartes: m.cartes[0] };
   }
   return best;
 }
 
-function FinDeLaPartie({ partie, rejouer, versLePaquet }: { partie: PartieDeLaMain; rejouer: () => void; versLePaquet: () => void }) {
+/** Les confettis d'une victoire : aux couleurs des familles et de l'or, une seule pluie, lente. Décor. */
+const CONFETTIS = Array.from({ length: 18 }, (_, i) => ({
+  x: (i * 37 + 11) % 100,
+  d: ((i * 7) % 10) / 6,
+  t: 4.5 + ((i * 5) % 7) / 2.5,
+  r: ((i * 53) % 360) - 180,
+  c: [...COULEURS_DES_FAMILLES, "#ffd84a"][i % 5]!,
+}));
+
+function FinDeLaPartie({ partie, joueur, banniereDeLaMachine, rejouer, versLePaquet }: { partie: PartieDeLaMain; joueur: JoueurDeLaMain; banniereDeLaMachine: string; rejouer: () => void; versLePaquet: () => void }) {
   const gagne = partie.verdict === 1;
+  const machine = partie.verdict === -1;
   const nul = partie.verdict === 0;
   const best = plusBelleCombinaison(partie);
   const premier = useRef<HTMLButtonElement>(null);
   useEffect(() => premier.current?.focus({ preventScroll: true }), []);
   return (
-    <div class="jeu-panneau jeu-n9 mg-fin" role="group" aria-label="La fin du duel" data-testid="main-fin">
+    <div class={`jeu-panneau jeu-n9 mg-fin ${gagne ? "mg-fin-gagne" : ""}`} role="group" aria-label="La fin du duel" data-testid="main-fin">
+      {gagne && (
+        <span class="mg-confettis" aria-hidden="true">
+          {CONFETTIS.map((c, i) => (
+            <i key={i} style={`--x:${c.x}%;--d:${c.d.toFixed(2)}s;--t:${c.t.toFixed(2)}s;--r:${c.r}deg;--c:${c.c}`} />
+          ))}
+        </span>
+      )}
       <span class={`jeu-ruban jeu-n9 mg-fin-titre ${gagne ? "jeu-ruban-bleu" : ""}`}>
         <Px t={gagne ? "GAGNÉ" : nul ? "ÉGALITÉ" : "PERDU"} couleur="creme" />
       </span>
       <span class="mg-px">
         <Px t={partie.abandon ? "PAR ABANDON" : `À LA MANCHE ${partie.manche}`} couleur="texte" plie />
       </span>
-      {best && (
-        <div class="mg-fin-bloc">
-          <span class="mg-px">
-            <Px t="TA PLUS BELLE COMBINAISON" couleur="doux" plie />
-          </span>
-          <span class="mg-px">
-            <Px t={`${best.nom.toUpperCase()} : ${best.score}`} couleur="or" plie />
-          </span>
+      <div class="mg-fin-milieu">
+        <div class="mg-fin-carte" role="img" aria-label={machine ? "La carte de la machine, qui gagne" : gagne ? "Ta carte, qui gagne" : "Ta carte"}>
+          <MaCarteDuDuel tenue={machine ? TENUE_DE_LA_MACHINE : joueur.tenue} banniere={machine ? banniereDeLaMachine : joueur.banniere} finition={machine ? null : joueur.finition} nom={machine ? "MACHINE" : "TOI"} />
         </div>
-      )}
+        {best && (
+          <div class="mg-fin-bloc">
+            <span class="mg-px">
+              <Px t="TA PLUS BELLE COMBINAISON" couleur="doux" plie />
+            </span>
+            <span class="mg-px">
+              <Px t={`${best.nom.toUpperCase()} : ${best.score}`} couleur="or" plie />
+            </span>
+            <div class="mg-fin-cartes" role="img" aria-label={`Ses cartes : ${best.cartes.map((id) => ficheDeLaMain(id)?.nom ?? id).join(", ")}`}>
+              {best.cartes.map((id, i) => (
+                <div key={i} class="mg-carte mg-cc mg-inerte">
+                  <CarteDuDuel id={id} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
       <p class="mg-note mg-avis">{partie.compte ? "Une victoire : 5 pas du pass, la première partie du jour contre cet adversaire." : "Partie d'essai : rien ne se gagne."}</p>
       <div class="mg-fin-boutons">
         <button ref={premier} type="button" class="jeu-btn jeu-n9" onClick={rejouer} data-testid="main-rejouer">

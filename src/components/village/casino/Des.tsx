@@ -603,7 +603,7 @@ export default function LesDes() {
             <Mots t="En or : fois la mise" couleur="orvif" />
           </div>
         </div>
-        <Pupitre pupitre={pup} action="Lancer" nomAction="Lancer les dés" surAction={() => void lancerLesDes()} classe="des-pupitre" />
+        <Pupitre pupitre={pup} action="Lancer" iconeAction="des" nomAction="Lancer les dés" surAction={() => void lancerLesDes()} classe="des-pupitre" />
       </div>
       <details class="cas-pli cas-panneau jeu-n9 des-regles">
         <summary>

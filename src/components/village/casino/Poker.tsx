@@ -4,14 +4,14 @@ import { dos, face } from "../../../lib/jeu/casino-vingt-et-un";
 import { SONS_DU_VINGT_ET_UN } from "../../../lib/jeu/casino-vingt-et-un-sons";
 import { versLaToile } from "../../../lib/jeu/casino-toile";
 import { nombreEcrit } from "../../../lib/jeu/ecriture";
-import { SORTES_DU_POKER, conseilDuBarde, type CarteDuPoker } from "../../../lib/village/casino/poker";
+import { EXEMPLES_DU_POKER, SORTES_DU_POKER, conseilDuBarde, type CarteDuPoker } from "../../../lib/village/casino/poker";
 import type { CoupDuCasino, CoupDuPoker, DonneDuPoker } from "../../../lib/village/contrat-casino";
 import { motsDuRefus } from "../../../lib/village/ecran-casino";
 import { Etiquette } from "../../jeu/Pixels";
 import { attendre, montrer, sansMouvement, useLargeurDuJeu } from "./commun";
 import { useCasino } from "./contexte";
 import { PanneauDuCroupier, useCroupier } from "./Croupier";
-import { Bouton, Mots, Pic } from "./Pieces";
+import { Bouton, Eventail, Mots, Pic } from "./Pieces";
 import { Pupitre, usePupitre } from "./Pupitre";
 
 /**
@@ -303,13 +303,13 @@ export default function LePoker() {
         <PanneauDuCroupier croupier={crou} classe="pk-croupier" />
         <div class="pk-gestes cas-panneau jeu-n9">
           <div class="pk-coups">
-            <Bouton ton="or" mot="Tirer" nom="Tirer : les cartes non gardées sont remplacées" classe="pk-tirer cas-btn-large" disabled={phase !== "choix"} onClick={() => void tirer()} />
+            <Bouton ton="or" icone="cartes" mot="Tirer" nom="Tirer : les cartes non gardées sont remplacées" classe="pk-tirer cas-btn-large" disabled={phase !== "choix"} onClick={() => void tirer()} />
             <button type="button" class="jeu-btn jeu-n9 jeu-btn-bleu pk-barde" title="Le conseil du barde : le meilleur choix" disabled={phase !== "choix" || reflechit} onClick={demanderConseil}>
               <Pic nom="livre" />
               <Mots t={reflechit ? "Le barde compte…" : "Le conseil du barde"} couleur="creme" relief="cerne" muet />
               <span class="sr-only">Le conseil du barde : le meilleur choix</span>
             </button>
-            {phase === "fini" && d > 0 && <Bouton ton="or" mot={`Rejouer ${d}`} nom={`Rejouer la même mise : ${d} statères`} classe="pk-rejouer" onClick={rejouer} />}
+            {phase === "fini" && d > 0 && <Bouton ton="or" icone="rejouer" mot={`Rejouer ${d}`} nom={`Rejouer la même mise : ${d} statères`} classe="pk-rejouer" onClick={rejouer} />}
           </div>
           <span class={`pk-barde-dit ${bardeMot ? "pk-vu" : ""}`} aria-hidden="true">
             {bardeMot && <Mots t={bardeMot} couleur="or" plie muet />}
@@ -317,14 +317,15 @@ export default function LePoker() {
           <p class="sr-only" aria-live="polite" ref={direEl} />
         </div>
         <div class="pk-pupitre" onClick={surPupitre}>
-          <Pupitre pupitre={pup} action="Distribuer" nomAction="Distribuer les cartes" surAction={() => void lancer()} />
+          <Pupitre pupitre={pup} action="Distribuer" iconeAction="cartes" nomAction="Distribuer les cartes" surAction={() => void lancer()} />
         </div>
         <div class="cas-tapis pk-gains" role="list" aria-label="La table des gains">
           {lignes.map((s) => (
             <div key={s.id} role="listitem" class={`pk-ligne jeu-n9 cas-halo ${sorte === null ? "" : sorte === s.i ? "cas-sorti" : "cas-eteint"}`} aria-label={`${s.nom} : ${s.fois} fois la mise. Une main sur ${nombreEcrit(s.uneSur)} environ, joué au mieux.`}>
-              <Mots t={s.nom} couleur="creme" relief="ombre" muet />
-              <Mots t={`${s.fois} fois`} couleur="creme" relief="ombre" muet />
-              <Mots t={`1 sur ${nombreEcrit(s.uneSur)}`} couleur="orvif" muet />
+              <Eventail cartes={EXEMPLES_DU_POKER[s.id] ?? []} classe="cas-g-cartes cas-eventail-5" />
+              <Mots t={s.nom} couleur="creme" relief="ombre" plie muet classe="cas-g-nom" />
+              <Mots t={`${s.fois} fois`} couleur="creme" relief="ombre" muet classe="cas-g-fois" />
+              <Mots t={`1 sur ${nombreEcrit(s.uneSur)}`} couleur="orvif" muet classe="cas-g-chance" />
             </div>
           ))}
         </div>

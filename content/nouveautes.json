@@ -1,6 +1,48 @@
 [
   {
     "date": "2026-11-28",
+    "kind": "ameliore",
+    "rank": "staff",
+    "title": "Le nouveau duel en mouvement",
+    "body": "Encore fermé, seul le pilote le voit : nouvel accueil, compteurs à la révélation, recette des combinaisons, cartes qui glissent, rares qui brillent, nouvelle fin, planche du téléphone.",
+    "link": {
+      "href": "/village#duel",
+      "label": "Le duel"
+    }
+  },
+  {
+    "date": "2026-11-28",
+    "kind": "ameliore",
+    "title": "Un vestiaire plus net",
+    "body": "Les icônes du corps sont redessinées pour mieux se reconnaître, et les cartes du vestiaire s'affichent sans fond, à même le paysage. « Mes tenues gardées » est retiré.",
+    "link": {
+      "href": "/village#gaulois",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-28",
+    "kind": "corrige",
+    "rank": "minor",
+    "title": "Les cartes sans l'ancien duel",
+    "body": "Les cartes ne montrent plus la force, les effets, l'énergie ni le repos de l'ancien duel : ils ne valaient plus pour le nouveau.",
+    "link": {
+      "href": "/village#gaulois",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-28",
+    "kind": "ameliore",
+    "title": "Le casino paie en grand",
+    "body": "Un vrai gain allume une lueur d'or et fait voler des statères jusqu'à votre bourse. Les tables des gains du poker et de Trois cartes montrent chaque main en cartes, les boutons leur icône.",
+    "link": {
+      "href": "/village#casino",
+      "label": "Le casino"
+    }
+  },
+  {
+    "date": "2026-11-28",
     "kind": "corrige",
     "rank": "minor",
     "title": "« Niveau » lisible sur téléphone",

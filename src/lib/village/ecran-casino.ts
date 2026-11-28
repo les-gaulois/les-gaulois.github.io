@@ -355,6 +355,24 @@ export function noteDuNiveau(n: NiveauDuTour, mise: number): string {
   return { perdu: "Rien cette fois", partiel: `Rendus sur ${nombreEcrit(mise)} misés`, rendue: "Mise rendue", gain: "Mise comprise", grand: "Mise comprise" }[n];
 }
 
+/* ---------- Le paiement (28 novembre 2026) ---------- */
+
+/** La fête d'un tour qui rend plus que la mise : « gain », « beau » dès 3 fois la mise, « grand » dès 9 fois. */
+export type FeteDuPaiement = "gain" | "beau" | "grand";
+export function feteDuPaiement(rendu: number, mise: number): FeteDuPaiement | null {
+  if (!(mise > 0) || !(rendu > mise)) return null;
+  return rendu >= 9 * mise ? "grand" : rendu >= 3 * mise ? "beau" : "gain";
+}
+
+/**
+ * Les statères qui volent de la plaque à la bourse : seulement pour un vrai gain (plus que la mise), de 3 à 16 selon le
+ * gain. Un rendu partiel ou la mise rendue ne volent pas : rien n'est fêté quand on ne gagne pas.
+ */
+export function piecesDuPaiement(rendu: number, mise: number): number {
+  if (!(mise > 0) || !(rendu > mise)) return 0;
+  return Math.min(16, 3 + Math.round(2 * Math.log2(rendu / mise)));
+}
+
 /* ---------- Le pupitre de mise ---------- */
 
 /** Ce que regarde le pupitre avant de poser un jeton : ce qu'il y a sur la table, et ce que le serveur permet. */

@@ -1,10 +1,9 @@
-import { useEffect, useState } from "preact/hooks";
-import { useDuelVisible } from "./duel/acces";
-
 /**
- * Ce que la carte d'un cosmétique dit de ses effets (22 novembre 2026) : ceux du duel « Coup pour coup ». Tant que le duel
- * est fermé (`internal.duel_ouvert`), seul qui le voit (le pilote) lit ces effets : le calcul se charge à la demande
- * (`duel/effets-des-cartes.ts`, qui tire le moteur du duel), jamais pour les autres membres ni sur « Mon compte ».
+ * Ce que la carte d'un cosmétique peut dire de ses effets : seulement ceux qu'on lui donne (`effets` de `CarteDeCosmetique`),
+ * comme les cartes du nouveau duel, « La main de Gaulois » (`main/CartesDeLaMain.tsx`). Depuis le 28 novembre 2026 (demande
+ * du pilote : ces effets « sont faux car ils appartiennent à l'ancien jeu de duel et non au nouveau »), plus aucune carte de
+ * la garde-robe, de la boutique ou des boosters n'écrit d'elle-même les effets, la force, le coût ni le repos de l'ancien
+ * duel, « Coup pour coup ».
  */
 
 /** Une ligne de la fiche : l'icône (adresse d'image), le mot en gras, la phrase, et son ton (effet unique, panoplie). */
@@ -17,15 +16,13 @@ export interface LigneDEffet {
   ton: "unique" | "alerte" | "panoplie" | null;
 }
 
-/** La carte du duel d'un objet : son rôle, sa force, son prix en énergie, son repos et ses mots-clés. */
+/** La carte du duel d'un objet : son rôle, sa force et ses mots-clés. Ni énergie ni repos : le nouveau duel n'en a pas. */
 export interface CarteDuDuel {
   role: string;
   roleNom: string;
   couleurDuRole: string;
   urlDuRole: string;
   force: number;
-  cout: number;
-  repos: number;
   /** Les icônes des mots-clés, trois au plus, dans l'ordre de la carte. */
   icones: readonly { url: string; nom: string }[];
   unique: string | null;
@@ -38,39 +35,4 @@ export interface EffetsDeCarte {
   /** `null` pour un familier : il n'a pas de carte, seulement l'effet de son compagnon. */
   duel: CarteDuDuel | null;
   lignes: readonly LigneDEffet[];
-}
-
-export type LireEffets = (cle: string) => EffetsDeCarte | null;
-
-/** Le calcul, une fois chargé ; et ceux qui l'attendent. */
-let lire: LireEffets | null = null;
-let charge: Promise<LireEffets> | null = null;
-function charger(): Promise<LireEffets> {
-  charge ??= import("./duel/effets-des-cartes").then((m) => {
-    lire = m.lireEffets;
-    return m.lireEffets;
-  });
-  return charge;
-}
-
-/**
- * Les effets de la chose d'une clé de fond (`objet/<emplacement>/<id>`, `familier/<id>`) pour le compte de cette page :
- * `null` tant que le duel ne lui est pas visible, que le calcul se charge, ou pour une chose sans effet.
- */
-export function useEffetsDeLaChose(cle: string | null | undefined): EffetsDeCarte | null {
-  const visible = useDuelVisible();
-  // Une fonction se range dans l'état par une fonction qui la rend : passée seule, `useState` l'appellerait.
-  const [pret, setPret] = useState<LireEffets | null>(() => lire);
-  useEffect(() => {
-    if (!visible || pret) return;
-    let fini = false;
-    void charger().then((f) => {
-      if (!fini) setPret(() => f);
-    });
-    return () => {
-      fini = true;
-    };
-  }, [visible, pret]);
-  if (!visible || !pret || !cle) return null;
-  return pret(cle);
 }

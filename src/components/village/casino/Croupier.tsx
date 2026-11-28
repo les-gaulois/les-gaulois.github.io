@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { medaillon, type Croupier as NomDuCroupier, type Visage } from "../../../lib/jeu/casino-dessins";
 import { SONS } from "../../../lib/jeu/casino-sons";
 import { nombreEcrit } from "../../../lib/jeu/ecriture";
-import { niveauDuTour, noteDuNiveau, type NiveauDuTour } from "../../../lib/village/ecran-casino";
+import { feteDuPaiement, niveauDuTour, noteDuNiveau, type NiveauDuTour } from "../../../lib/village/ecran-casino";
 import { useJour } from "./commun";
 import { Mots, Peinture } from "./Pieces";
 
@@ -90,6 +90,9 @@ export function PanneauDuCroupier({ croupier, classe = "" }: { croupier: Croupie
   }, [etat.tour]);
   const r = etat.resultat;
   const gagne = r !== null && (r.niveau === "gain" || r.niveau === "grand");
+  // Le paiement (28 novembre 2026) : un vrai gain allume une lueur d'or derrière son chiffre, plus large dès 3 fois la mise, et
+  // des rayons dès 9 fois (27-jeu-casino.css). Le chiffre, lui, paraît d'emblée à sa vraie valeur.
+  const fete = r ? feteDuPaiement(r.rendu, r.mise) : null;
   return (
     <div class={`jeu-n9 cas-panneau cas-croupier ${etroit ? "cas-croupier-etroit" : ""} ${classe}`} ref={ref}>
       <Peinture toile={portrait} classe="cas-medaillon" titre="Le croupier, un Gaulois" />
@@ -100,7 +103,7 @@ export function PanneauDuCroupier({ croupier, classe = "" }: { croupier: Croupie
           {etat.titre + (etat.sous ? `. ${etat.sous}` : "")}
         </span>
       </div>
-      <div class={`cas-resultat ${etat.vu ? "cas-vu" : ""}`} data-niveau={r?.niveau} ref={plaque}>
+      <div class={`cas-resultat ${etat.vu ? "cas-vu" : ""}`} data-niveau={r?.niveau} data-fete={fete ?? undefined} ref={plaque}>
         {r && r.signe ? (
           <span class={`cas-signe cas-gemme cas-${r.ton ?? "feutre"} jeu-n9`}>
             <Mots t={r.signe} couleur="creme" p={4} muet />

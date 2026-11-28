@@ -16,12 +16,14 @@ import {
   JEUX_DU_HALL,
   MOYENNE_DU_JEU,
   casinoMontre,
+  feteDuPaiement,
   jeuxDeLaCategorie,
   lireEtatDuCasino,
   motsDuRefus,
   netDeLaPartie,
   niveauDuTour,
   noteDuNiveau,
+  piecesDuPaiement,
   refusDesMemesMises,
   refusDuJeton,
   resumeDeLaPartie,
@@ -477,6 +479,24 @@ describe("l'écran du casino", () => {
     expect(niveauDuTour(3600, 100, true)).toBe("grand");
     expect(niveauDuTour(100, 100, true)).toBe("rendue");
     expect(noteDuNiveau("partiel", 110)).toBe("Rendus sur 110 misés");
+  });
+
+  it("fait voler des statères seulement pour un vrai gain, plus nombreux pour un plus beau gain", () => {
+    // Rien ne vole quand rien ne revient, ni pour un rendu partiel, ni pour la mise rendue : rien n'est fêté sans gain.
+    expect(piecesDuPaiement(0, 100)).toBe(0);
+    expect(piecesDuPaiement(50, 100)).toBe(0);
+    expect(piecesDuPaiement(100, 100)).toBe(0);
+    expect(piecesDuPaiement(110, 100)).toBe(3);
+    expect(piecesDuPaiement(200, 100)).toBe(5);
+    expect(piecesDuPaiement(3600, 100)).toBe(13);
+    expect(piecesDuPaiement(25000, 100)).toBe(16);
+    expect(piecesDuPaiement(10, 0)).toBe(0);
+    // La lueur seulement pour plus que la mise ; « beau » dès 3 fois, « grand » dès 9 fois.
+    expect(feteDuPaiement(100, 100)).toBeNull();
+    expect(feteDuPaiement(110, 100)).toBe("gain");
+    expect(feteDuPaiement(300, 100)).toBe("beau");
+    expect(feteDuPaiement(900, 100)).toBe("grand");
+    expect(feteDuPaiement(10, 0)).toBeNull();
   });
 
   it("refuse au pupitre le jeton de trop : la table, le reste du jour, la bourse", () => {

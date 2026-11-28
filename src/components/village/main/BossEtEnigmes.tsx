@@ -1,6 +1,6 @@
 /**
- * Le boss du jour et les énigmes de « La main de Gaulois » (phase 5 du chantier, 28 novembre 2026) : deux panneaux de
- * l'accueil (`LaMain.tsx`), sous celui de la machine.
+ * Le boss du jour et les énigmes de « La main de Gaulois » (phase 5 du chantier, 28 novembre 2026) : deux tuiles de
+ * l'accueil (`AccueilDuDuel.tsx`, refait le même jour), à côté de la machine et des salles.
  * - Le boss du jour : un des onze Gaulois uniques, le même pour tous aujourd'hui, avec son paquet à thème, son familier et
  *   son territoire en plus (`mainDeGauloisBoss`, `contrat-main-boss.ts`) ; « Affronter » commence la partie, qui se joue sur
  *   le plateau comme contre la machine (`onPartie`). Ce qu'une victoire peut encore rapporter est dit avant de jouer.
@@ -22,97 +22,13 @@ import {
 import { FAMILLES, REGLES } from "../../../../supabase/functions/code-discord/duel/main/index";
 import type { Rapport } from "../../../../supabase/functions/code-discord/duel/main/index";
 import { familierDe } from "../../../../supabase/functions/code-discord/familiers/index";
+import { CarteDeCosmetique } from "../CarteDeCosmetique";
+import { carteDuModele } from "../cartes-des-choses";
+import { iconeDeMot } from "../duel/dessins-des-cartes";
+import { urlDeLaPlanche } from "../../../lib/jeu/dans-la-page";
+import { modeleParId } from "../../../lib/village/modeles";
+import { Tuile } from "./AccueilDuDuel";
 import { CarteDuDuel } from "./CartesDeLaMain";
-
-const NOMS_DES_MACHINES = { hasard: "facile", glouton: "moyenne", econome: "difficile" } as const;
-
-export default function BossEtEnigmes({ numero, ouvert, enCours, onPartie }: { numero: 0 | NumeroDePaquet; ouvert: boolean; enCours: boolean; onPartie: (p: PartieDeLaMain, titreDuBoss: string) => void }) {
-  const [gains, setGains] = useState<GainsDeLaMain | null>(null);
-  const [envoi, setEnvoi] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [ouverte, setOuverte] = useState<EnigmeDeLaMain | null>(null);
-  const [reussies, setReussies] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => {
-    setReussies(lireLesEnigmesReussies());
-    mainDeGauloisBoss.gains().then(setGains, () => setGains(null));
-  }, []);
-
-  const affronter = async (): Promise<void> => {
-    if (envoi || enCours) return;
-    setEnvoi(true);
-    setMessage(null);
-    try {
-      onPartie((await mainDeGauloisBoss.commencer(numero)).partie, gains?.boss?.titre ?? "Le boss du jour");
-    } catch (e) {
-      setMessage(sansPoint(errorMessage(e instanceof ServerError ? e.code : "network")));
-    } finally {
-      setEnvoi(false);
-    }
-  };
-
-  const boss = gains?.boss ?? null;
-  // Fermé, rien n'est compté : la partie est un essai (le serveur le dit aussi par `compte`).
-  const reste = !ouvert ? "Essai : rien ne se gagne." : gains && boss ? ceQuIlResteAGagner(gains, { boss: true }) : null;
-  const familier = boss ? familierDe(boss.familier) : null;
-  const theme = boss ? FAMILLES.findIndex((f) => f.id === boss.theme) : -1;
-  const raison = enCours ? "Finis d'abord ta partie" : null;
-  return (
-    <>
-      {boss && (
-        <div class="jeu-panneau jeu-n9 mg-fin mg-accueil-panneau mgb-panneau" role="group" aria-label="Le boss du jour" data-testid="main-boss">
-          <span class="jeu-ruban jeu-n9 mg-fin-titre">
-            <Px t="LE BOSS DU JOUR" couleur="creme" />
-          </span>
-          <span class="mg-px">
-            <Px t={boss.titre.toUpperCase()} couleur="or" plie />
-          </span>
-          <ul class="mgb-faits">
-            <li>Son paquet : {nomDeLaFamille(theme)}, {boss.paquet.length} cartes.</li>
-            {familier && <li>Son familier : {familier.nom}.</li>}
-            <li>Son territoire : {REGLES.territoire + boss.territoire}.</li>
-            <li>La machine {NOMS_DES_MACHINES[boss.niveau]} le joue.</li>
-          </ul>
-          {reste && <p class="mg-note mg-avis">{reste}</p>}
-          {(message || raison) && (
-            <span class="mg-px mg-dit" role="status">
-              <Px t={(message ?? raison ?? "").toUpperCase()} couleur="or" plie />
-            </span>
-          )}
-          <div class="mg-fin-boutons">
-            <button type="button" class="jeu-btn jeu-n9" aria-disabled={envoi || enCours ? "true" : "false"} title={raison ?? undefined} onClick={() => void affronter()} data-testid="main-boss-affronter">
-              <Px t="AFFRONTER" couleur="encre" />
-            </button>
-          </div>
-        </div>
-      )}
-      <div class="jeu-panneau jeu-n9 mg-fin mg-accueil-panneau mgb-panneau" role="group" aria-label="Les énigmes" data-testid="main-enigmes">
-        <span class="jeu-ruban jeu-n9 jeu-ruban-bleu mg-fin-titre">
-          <Px t="LES ÉNIGMES" couleur="creme" />
-        </span>
-        <p class="mg-note mg-avis">Trouve la pose qui gagne le duel tout de suite. Pour t'entraîner : rien ne se gagne.</p>
-        {([1, 2, 3] as const).map((niveau) => {
-          const l = ENIGMES.filter((e) => e.niveau === niveau);
-          const faites = l.filter((e) => reussies.has(e.id)).length;
-          return (
-            <div key={niveau} class="mg-choix" role="group" aria-label={`Énigmes ${NIVEAUX_DES_ENIGMES[niveau - 1]}s`}>
-              <span class="mg-px">
-                <Px t={`${NIVEAUX_DES_ENIGMES[niveau - 1]!.toUpperCase()}S, ${faites} SUR ${l.length}`} couleur="doux" />
-              </span>
-              <div class="mgb-numeros">
-                {l.map((e, i) => (
-                  <button key={e.id} type="button" class={`jeu-btn jeu-n9 ${reussies.has(e.id) ? "" : "jeu-btn-bleu"}`} aria-label={`Énigme ${NIVEAUX_DES_ENIGMES[niveau - 1]} ${i + 1}${reussies.has(e.id) ? ", réussie" : ""}`} onClick={() => setOuverte(e)} data-testid={`main-enigme-${e.id}`}>
-                    <Px t={String(i + 1)} couleur={reussies.has(e.id) ? "encre" : "creme"} />
-                  </button>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      {ouverte && <Enigme e={ouverte} rang={ENIGMES.filter((x) => x.niveau === ouverte.niveau).indexOf(ouverte) + 1} fermer={() => setOuverte(null)} reussie={(id) => setReussies(noterLEnigmeReussie(id))} />}
-    </>
-  );
-}
 
 /** Ce qui compte de la situation d'un camp, en mots : seulement ce qui n'est pas nul. */
 function situation(c: CampDEnigme): string[] {
@@ -233,6 +149,139 @@ function Enigme({ e, rang, fermer, reussie }: { e: EnigmeDeLaMain; rang: number;
             </button>
           )}
         </div>
+      </div>
+    </dialog>
+  );
+}
+
+const NOMS_DES_MACHINES = { hasard: "facile", glouton: "moyenne", econome: "difficile" } as const;
+
+/**
+ * Le boss du jour, en tuile de l'accueil (refaite le 28 novembre 2026 avec l'accueil, « c'est moche ») : sa carte de Gaulois
+ * unique (le modèle unique des cartes), son nom, son paquet, son familier et son territoire, puis « Affronter ».
+ */
+export function TuileDuBoss({ numero, ouvert, enCours, onPartie }: { numero: 0 | NumeroDePaquet; ouvert: boolean; enCours: boolean; onPartie: (p: PartieDeLaMain, titreDuBoss: string) => void }) {
+  const [gains, setGains] = useState<GainsDeLaMain | null>(null);
+  const [envoi, setEnvoi] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  useEffect(() => {
+    mainDeGauloisBoss.gains().then(setGains, () => setGains(null));
+  }, []);
+
+  const affronter = async (): Promise<void> => {
+    if (envoi || enCours) return;
+    setEnvoi(true);
+    setMessage(null);
+    try {
+      onPartie((await mainDeGauloisBoss.commencer(numero)).partie, gains?.boss?.titre ?? "Le boss du jour");
+    } catch (e) {
+      setMessage(sansPoint(errorMessage(e instanceof ServerError ? e.code : "network")));
+    } finally {
+      setEnvoi(false);
+    }
+  };
+
+  const boss = gains?.boss ?? null;
+  const modele = useMemo(() => modeleParId(boss?.boss), [boss?.boss]);
+  if (!boss) return null;
+  // Fermé, rien n'est compté : la partie est un essai (le serveur le dit aussi par `compte`).
+  const reste = !ouvert ? "Essai : rien ne se gagne." : gains ? ceQuIlResteAGagner(gains, { boss: true }) : null;
+  const familier = familierDe(boss.familier);
+  const theme = FAMILLES.findIndex((f) => f.id === boss.theme);
+  const raison = enCours ? "Finis d'abord ta partie" : null;
+  return (
+    <Tuile titre="LE BOSS DU JOUR" image={modele ? <CarteDeCosmetique {...carteDuModele(modele)} largeur={104} /> : null} label="Le boss du jour" testid="main-boss">
+      <Px t={boss.titre.toUpperCase()} couleur="or" plie />
+      <ul class="mgb-faits">
+        <li>
+          {nomDeLaFamille(theme)}, {boss.paquet.length} cartes
+        </li>
+        {familier && <li>Familier : {familier.nom}</li>}
+        <li>
+          Territoire {REGLES.territoire + boss.territoire}, machine {NOMS_DES_MACHINES[boss.niveau]}
+        </li>
+      </ul>
+      {reste && <p class="mg-note mg-avis">{reste}</p>}
+      {(message || raison) && (
+        <span class="mg-px mg-dit" role="status">
+          <Px t={(message ?? raison ?? "").toUpperCase()} couleur="or" plie />
+        </span>
+      )}
+      <button type="button" class="jeu-btn jeu-n9" aria-disabled={envoi || enCours ? "true" : "false"} title={raison ?? undefined} onClick={() => void affronter()} data-testid="main-boss-affronter">
+        <Px t="AFFRONTER" couleur="encre" />
+      </button>
+    </Tuile>
+  );
+}
+
+/**
+ * Les énigmes, en tuile de l'accueil : où tu en es à chaque niveau (une barre du kit), et « Les énigmes », qui ouvre leur
+ * liste par-dessus l'écran ; une énigme s'ouvre ensuite par-dessus la liste.
+ */
+export function TuileDesEnigmes() {
+  const [liste, setListe] = useState(false);
+  const [ouverte, setOuverte] = useState<EnigmeDeLaMain | null>(null);
+  const [reussies, setReussies] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => setReussies(lireLesEnigmesReussies()), []);
+  const niveaux = ([1, 2, 3] as const).map((niveau) => {
+    const l = ENIGMES.filter((e) => e.niveau === niveau);
+    return { niveau, l, faites: l.filter((e) => reussies.has(e.id)).length, nom: NIVEAUX_DES_ENIGMES[niveau - 1]! };
+  });
+  const image = <i class="mg-tuile-icone" style={{ backgroundImage: urlDeLaPlanche("duel-mot|unique|true", () => iconeDeMot("unique", true)) }} aria-hidden="true" />;
+  return (
+    <>
+      <Tuile titre="LES ÉNIGMES" ton="jeu-ruban-bleu" image={image} label="Les énigmes" testid="main-enigmes">
+        <p class="mg-note mg-avis">Trouve la pose qui gagne tout de suite.</p>
+        <div class="mgb-progres">
+          {niveaux.map((n) => (
+            <div key={n.niveau} class="mgb-niveau">
+              <Px t={`${n.nom.toUpperCase()}S`} couleur="doux" />
+              <span class="jeu-tube jeu-n9 mgb-tube" role="meter" aria-label={`Énigmes ${n.nom}s réussies`} aria-valuemin={0} aria-valuemax={n.l.length} aria-valuenow={n.faites}>
+                <span class="mgb-tube-plein" style={{ width: `${(100 * n.faites) / Math.max(1, n.l.length)}%` }} />
+              </span>
+              <Px t={`${n.faites} SUR ${n.l.length}`} couleur="texte" muet />
+            </div>
+          ))}
+        </div>
+        <button type="button" class="jeu-btn jeu-n9" onClick={() => setListe(true)} data-testid="main-enigmes-ouvrir">
+          <Px t="LES ÉNIGMES" couleur="encre" />
+        </button>
+      </Tuile>
+      {liste && <ListeDesEnigmes niveaux={niveaux} reussies={reussies} ouvrir={setOuverte} fermer={() => setListe(false)} />}
+      {ouverte && <Enigme e={ouverte} rang={ENIGMES.filter((x) => x.niveau === ouverte.niveau).indexOf(ouverte) + 1} fermer={() => setOuverte(null)} reussie={(id) => setReussies(noterLEnigmeReussie(id))} />}
+    </>
+  );
+}
+
+/** La liste des trente énigmes, par niveau, par-dessus l'écran. Échap ou « Fermer » la referme. */
+function ListeDesEnigmes({ niveaux, reussies, ouvrir, fermer }: { niveaux: readonly { niveau: 1 | 2 | 3; l: readonly EnigmeDeLaMain[]; faites: number; nom: string }[]; reussies: ReadonlySet<string>; ouvrir: (e: EnigmeDeLaMain) => void; fermer: () => void }) {
+  const boite = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = boite.current;
+    if (d && !d.open) d.showModal?.();
+  }, []);
+  return (
+    <dialog ref={boite} class="mgb-enigme mgb-liste duel-jeu mg-jeu" aria-label="Les énigmes" onClose={fermer} onCancel={fermer} data-testid="main-enigmes-liste">
+      <div class="jeu-panneau jeu-n9 mgb-enigme-panneau">
+        <span class="jeu-ruban jeu-n9 jeu-ruban-bleu mg-fin-titre">
+          <Px t="LES ÉNIGMES" couleur="creme" />
+        </span>
+        <p class="mg-note mg-avis">Trouve la pose qui gagne le duel tout de suite. Pour t'entraîner : rien ne se gagne.</p>
+        {niveaux.map(({ niveau, l, faites, nom }) => (
+          <div key={niveau} class="mg-choix" role="group" aria-label={`Énigmes ${nom}s`}>
+            <Px t={`${nom.toUpperCase()}S, ${faites} SUR ${l.length}`} couleur="doux" />
+            <div class="mgb-numeros">
+              {l.map((e, i) => (
+                <button key={e.id} type="button" class={`jeu-btn jeu-n9 ${reussies.has(e.id) ? "" : "jeu-btn-bleu"}`} aria-label={`Énigme ${nom} ${i + 1}${reussies.has(e.id) ? ", réussie" : ""}`} onClick={() => ouvrir(e)} data-testid={`main-enigme-${e.id}`}>
+                  <Px t={String(i + 1)} couleur={reussies.has(e.id) ? "encre" : "creme"} />
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9" onClick={fermer} data-testid="main-enigmes-fermer">
+          <Px t="FERMER" couleur="creme" />
+        </button>
       </div>
     </dialog>
   );

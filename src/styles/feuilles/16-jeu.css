@@ -1117,10 +1117,6 @@
 .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-jouer {
   grid-template-areas: "duel duel duel duel duel duel" "casino casino casino loterie loterie loterie";
 }
-/* « La main de Gaulois », tant qu'elle n'est visible que du pilote : une tuile de plus sous le Duel. */
-.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-jouer:has([data-partie="main"]) {
-  grid-template-areas: "duel duel duel duel duel duel" "main main casino casino loterie loterie";
-}
 .jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="gaulois"] {
   grid-area: gaulois;
 }

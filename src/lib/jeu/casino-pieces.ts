@@ -283,6 +283,69 @@ const PETITES: Readonly<Record<string, (g: Plume) => void>> = {
     g.r(9, 5, 2, 2);
     g.r(5, 9, 2, 2);
   },
+  /* Les gestes des boutons d'or (28 novembre 2026) : une icône à côté du mot, pour qu'on reconnaisse le geste d'un coup d'œil. */
+  /** Jouer : un triangle plein. */
+  jouer(g) {
+    for (let i = 0; i < 6; i++) {
+      g.r(4, 2 + i, i * 2 + 1, 1);
+      g.r(4, 13 - i, i * 2 + 1, 1);
+    }
+  },
+  /** Le levier de la machine : une boule sur sa tige, et le socle. */
+  levier(g) {
+    g.d(10.5, 3.5, 2.4);
+    g.r(10, 5, 2, 7);
+    g.r(3, 11, 11, 4);
+    g.r(4, 12, 6, 2, 0);
+  },
+  /** Lâcher un statère : la pièce, et la flèche qui descend. */
+  lacher(g) {
+    g.c(7.5, 4.5, 4.2, 1.5);
+    g.r(7, 3, 2, 3);
+    g.r(7, 9, 2, 2);
+    for (let i = 0; i < 4; i++) g.r(4 + i, 11 + i, 8 - 2 * i, 1);
+  },
+  /** Le départ : un fanion sur sa hampe. */
+  depart(g) {
+    g.r(3, 1, 2, 14);
+    for (let i = 0; i < 7; i++) g.r(5, 2 + i, 9 - Math.abs(3 - i) * 2, 1);
+  },
+  /** Distribuer : deux cartes l'une sur l'autre, un rond sur celle de devant. */
+  cartes(g) {
+    g.r(1, 4, 7, 10);
+    g.r(2, 5, 5, 8, 0);
+    g.r(6, 1, 9, 12);
+    g.r(7, 2, 7, 10, 0);
+    g.d(10.5, 7, 1.8);
+  },
+  /** Le tour rapide : deux triangles qui avancent. */
+  rapide(g) {
+    for (const x of [1, 8])
+      for (let i = 0; i < 6; i++) {
+        g.r(x, 2 + i, i + 1, 1);
+        g.r(x, 13 - i, i + 1, 1);
+      }
+  },
+  /** Les voisins : un numéro et ses quatre voisins de roue, en arc. */
+  voisins(g) {
+    g.d(7.5, 5.5, 2.4);
+    for (const [x, y] of [
+      [2.5, 10],
+      [4.5, 7.5],
+      [10.5, 7.5],
+      [12.5, 10],
+    ] as const)
+      g.d(x, y, 1.4);
+  },
+  /** Une pile de jetons : ce qui est sur la table. */
+  pile(g) {
+    for (const y of [2, 7, 12]) {
+      g.r(4, y, 8, 3);
+      g.r(3, y + 1, 10, 1);
+      g.r(6, y + 1, 1, 1, 0);
+      g.r(9, y + 1, 1, 1, 0);
+    }
+  },
 };
 /** Les noms des petites icônes du casino (`--cas-pic-<nom>`). */
 export const PETITES_ICONES_DU_CASINO = Object.keys(PETITES);

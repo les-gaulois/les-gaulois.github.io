@@ -88,6 +88,17 @@
 .casino-jeu .cas-btn-large {
   padding: 0 calc(6 * var(--jeu-p));
 }
+/* Un bouton à icône et mot (28 novembre 2026) : l'icône à gauche du mot, à l'encre sur l'or, crème sur le bordeaux. */
+.casino-jeu .cas-btn-ic-mot {
+  padding: 0 calc(5 * var(--jeu-p)) 0 calc(3 * var(--jeu-p));
+  gap: calc(2 * var(--jeu-p));
+}
+.casino-jeu .cas-btn-ic-mot .jeu-pic {
+  margin: calc(-2 * var(--jeu-p)) 0 calc(-6 * var(--jeu-p));
+}
+.casino-jeu .cas-btn-or .jeu-pic {
+  filter: brightness(0.18);
+}
 
 /* Les pièces peintes des tables : pierres, feutre, jonc, cadre d'or, halo. */
 .casino-jeu .cas-gemme {
@@ -255,11 +266,14 @@
   max-width: 42%;
   line-height: normal;
 }
+/* Le titre de l'affiche, dessiné en grandes lettres d'or (28 novembre 2026). */
 .casino-jeu .cas-affiche-texte h4 {
+  --jeu-p: 4px;
   margin: 0;
-  font-size: 44px;
-  line-height: 46px;
-  text-shadow: 0 2px 0 var(--cas-creux);
+  line-height: 0;
+}
+.casino-jeu .cas-affiche-texte h4 .jeu-px-plie {
+  gap: calc(4 * var(--jeu-p)) calc(4 * var(--jeu-p));
 }
 .casino-jeu .cas-affiche-ligne {
   display: flex;
@@ -560,8 +574,7 @@
     gap: 12px;
   }
   .casino-jeu .cas-affiche-texte h4 {
-    font-size: 34px;
-    line-height: 36px;
+    --jeu-p: 3px;
   }
   .casino-jeu .cas-parties li {
     grid-template-columns: 64px minmax(0, 1fr) auto;
@@ -638,9 +651,16 @@
 }
 .casino-jeu .cas-compte {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  gap: 8px;
   margin-right: auto;
+}
+/* La pile de jetons à la place des mots « Sur la table » : crème la nuit, or bruni le jour. */
+.casino-jeu .cas-compte-ic {
+  margin: -6px 0 -6px -4px;
+}
+:root:not([data-mode="sombre"]) .casino-jeu .cas-compte-ic {
+  filter: brightness(0.25) sepia(1) hue-rotate(10deg) saturate(3);
 }
 .casino-jeu .cas-gestes {
   display: flex;
@@ -769,6 +789,156 @@
 }
 .casino-jeu .cas-gain-note .jeu-px-plie {
   justify-content: flex-end;
+}
+/*
+ * Le paiement (28 novembre 2026). Quand ce qui revient dépasse la mise, une lueur d'or s'ouvre derrière le chiffre de la
+ * plaque (Croupier.tsx), plus large à 3 fois la mise, et à 9 fois des rayons tournent lentement derrière la plaque. Une seule
+ * fois, lentement, sans rien qui clignote ; rien sans mouvement. Le panneau du croupier les garde chez lui : ils ne font
+ * jamais déborder la page.
+ */
+.casino-jeu .cas-croupier {
+  overflow: clip;
+}
+.casino-jeu .cas-resultat {
+  position: relative;
+  isolation: isolate;
+}
+.casino-jeu .cas-gain-n {
+  position: relative;
+}
+.casino-jeu .cas-resultat.cas-vu[data-fete] .cas-gain-n::before {
+  content: "";
+  position: absolute;
+  inset: -22px -30px;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 216, 74, 0.5), rgba(255, 216, 74, 0.18) 60%, rgba(255, 216, 74, 0));
+  animation: cas-lueur 2.8s ease-in-out 0.15s 1 both;
+}
+.casino-jeu .cas-resultat.cas-vu[data-fete="beau"] .cas-gain-n::before,
+.casino-jeu .cas-resultat.cas-vu[data-fete="grand"] .cas-gain-n::before {
+  inset: -34px -46px;
+}
+@keyframes cas-lueur {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+}
+.casino-jeu .cas-resultat.cas-vu[data-fete="grand"]::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 300px;
+  height: 300px;
+  margin: -150px 0 0 -150px;
+  z-index: -2;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 216, 74, 0.24) 0deg 7deg, rgba(255, 216, 74, 0) 7deg 22.5deg);
+  -webkit-mask: radial-gradient(closest-side, #000 25%, transparent 100%);
+  mask: radial-gradient(closest-side, #000 25%, transparent 100%);
+  pointer-events: none;
+  animation: cas-rayons 7s linear 0.2s 1 both;
+}
+@keyframes cas-rayons {
+  0% {
+    opacity: 0;
+    transform: rotate(0deg) scale(0.6);
+  }
+  14% {
+    opacity: 1;
+    transform: rotate(8deg) scale(1);
+  }
+  78% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(60deg) scale(1.05);
+  }
+}
+/*
+ * Les tables des gains en images (28 novembre 2026, demande du pilote : « davantage visuel que de lecture ») : chaque ligne
+ * montre sa main d'exemple en vraies cartes, un point par pixel (45 sur 64), qui se recouvrent en éventail.
+ */
+.casino-jeu .cas-eventail {
+  display: inline-flex;
+  line-height: 0;
+}
+.casino-jeu .cas-eventail canvas {
+  width: 45px !important;
+  height: 64px !important;
+  image-rendering: pixelated;
+  filter: drop-shadow(1px 2px 0 rgb(3 2 10 / 0.45));
+}
+.casino-jeu .cas-eventail canvas + canvas {
+  margin-left: -27px;
+}
+.casino-jeu .cas-eventail-5 canvas + canvas {
+  margin-left: -29px;
+}
+.casino-jeu .cas-g-cartes {
+  grid-area: cartes;
+}
+.casino-jeu .cas-g-nom {
+  grid-area: nom;
+}
+.casino-jeu .cas-g-fois {
+  grid-area: fois;
+}
+.casino-jeu .cas-g-chance {
+  grid-area: chance;
+  justify-self: end;
+}
+/* Les statères qui volent de la plaque à la bourse (`verserALaBourse`), et le bond unique de la bourse au premier arrivé. */
+.cas-vol {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 90;
+  pointer-events: none;
+  image-rendering: pixelated;
+  will-change: transform, opacity;
+}
+.jeu-capsule-bourse.cas-recoit {
+  animation: cas-recoit 0.34s ease-out 1;
+}
+@keyframes cas-recoit {
+  0% {
+    transform: none;
+  }
+  40% {
+    transform: scale(1.08);
+    filter: drop-shadow(0 0 6px rgba(255, 216, 74, 0.85));
+  }
+  100% {
+    transform: none;
+  }
+}
+:root.fx-off .casino-jeu .cas-resultat .cas-gain-n::before,
+:root.fx-off .casino-jeu .cas-resultat::before {
+  display: none;
+}
+:root.fx-off .jeu-capsule-bourse.cas-recoit {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .casino-jeu .cas-resultat .cas-gain-n::before,
+  .casino-jeu .cas-resultat::before {
+    display: none;
+  }
+  .jeu-capsule-bourse.cas-recoit {
+    animation: none;
+  }
 }
 .casino-jeu .cas-resultat.cas-vu .cas-gain-n {
   animation: cas-saute 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) 0.15s 1 both;
@@ -2058,26 +2228,27 @@
   min-width: 0;
   max-width: 100%;
 }
+/* Le nom et la chance de chaque couloir, écrits en pixels (28 novembre 2026), à l'encre des plaques. */
 .casino-jeu .course-nom {
-  display: block;
-  font-size: 12px;
-  line-height: 1.2;
-  min-height: 2.4em;
-  font-weight: 700;
-  letter-spacing: -0.2px;
-  text-wrap: balance;
-  hyphens: none;
-  overflow-wrap: normal;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(30 * var(--jeu-p));
+  margin-bottom: 4px;
+}
+.casino-jeu .course-nom .jeu-px-plie,
+.casino-jeu .course-chance .jeu-px-plie {
+  justify-content: center;
+  gap: calc(3 * var(--jeu-p)) calc(3 * var(--jeu-p));
 }
 .casino-jeu .course-fois {
   display: flex;
   justify-content: center;
 }
 .casino-jeu .course-chance {
-  font-size: 11px;
-  line-height: 1.2;
-  color: var(--course-encre-douce);
-  font-weight: 600;
+  display: flex;
+  justify-content: center;
+  opacity: 0.72;
 }
 .casino-jeu .course-plaque > .cas-mise {
   right: -8px;
@@ -2097,7 +2268,16 @@
 }
 .casino-jeu .course-plaques.course-rangee .course-nom {
   min-height: 0;
-  font-size: 12.5px;
+  justify-content: flex-start;
+}
+.casino-jeu .course-plaques.course-rangee .course-nom .jeu-px-plie,
+.casino-jeu .course-plaques.course-rangee .course-chance .jeu-px-plie {
+  justify-content: flex-start;
+}
+.casino-jeu .course-carton-mots {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--jeu-p));
 }
 .casino-jeu .course-plaques.course-rangee .course-plaque > .cas-mise {
   top: auto;
@@ -2135,13 +2315,6 @@
   .casino-jeu .course-carton {
     font-size: 12px;
   }
-  .casino-jeu .course-nom {
-    font-size: 11px;
-    letter-spacing: -0.35px;
-  }
-  .casino-jeu .course-chance {
-    font-size: 10.5px;
-  }
   .casino-jeu .course-dossard {
     left: -8px;
   }
@@ -2152,16 +2325,7 @@
     gap: 20px 12px;
   }
 }
-@container casino (max-width: 339px) {
-  .casino-jeu .course-nom {
-    font-size: 10.5px;
-    letter-spacing: -0.5px;
-  }
-}
 @container casino (max-width: 299px) {
-  .casino-jeu .course-nom {
-    font-size: 10px;
-  }
   .casino-jeu .course-plaques {
     gap: 20px 8px;
   }
@@ -2579,24 +2743,30 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "cartes cartes"
+    "nom nom"
+    "fois chance";
   gap: 6px 10px;
   align-items: center;
   padding: 10px 12px;
 }
-.casino-jeu .vu-trois-ligne > :first-child {
-  grid-column: 1 / -1;
+.casino-jeu .vu-trois-ligne .cas-g-cartes {
+  justify-self: center;
+  margin-bottom: 4px;
 }
 @container casino (max-width: 1099px) {
   .casino-jeu .vu-trois-gains {
     grid-template-columns: minmax(0, 1fr);
   }
   .casino-jeu .vu-trois-ligne {
-    grid-template-columns: minmax(0, 1fr) 6.5rem 7.5rem;
+    grid-template-columns: auto minmax(0, 1fr) 6.5rem 7.5rem;
+    grid-template-areas: "cartes nom fois chance";
   }
-  .casino-jeu .vu-trois-ligne > :first-child {
-    grid-column: auto;
+  .casino-jeu .vu-trois-ligne .cas-g-cartes {
+    margin-bottom: 0;
   }
-  .casino-jeu .vu-trois-ligne > :not(:first-child) {
+  .casino-jeu .vu-trois-ligne .cas-g-fois {
     justify-self: end;
   }
 }
@@ -2605,16 +2775,15 @@
     padding: 18px;
   }
   .casino-jeu .vu-trois-ligne {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "cartes nom"
+      "cartes fois"
+      "cartes chance";
   }
-  .casino-jeu .vu-trois-ligne > :first-child {
-    grid-column: 1 / -1;
-  }
-  .casino-jeu .vu-trois-ligne > :nth-child(2) {
+  .casino-jeu .vu-trois-ligne .cas-g-fois,
+  .casino-jeu .vu-trois-ligne .cas-g-chance {
     justify-self: start;
-  }
-  .casino-jeu .vu-trois-ligne > :nth-child(3) {
-    justify-self: end;
   }
 }
 .casino-jeu .vu-jeton {
@@ -2928,14 +3097,13 @@
   --src: var(--cas-s-case-feutre);
   border-style: solid;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  gap: 6px 10px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "cartes nom nom"
+    "cartes fois chance";
+  gap: 6px 12px;
   align-items: center;
   padding: 10px 12px;
-}
-.casino-jeu .pk-ligne > :first-child {
-  grid-column: 1 / -1;
 }
 .casino-jeu .pk-regles {
   margin-top: 18px;
@@ -2944,8 +3112,27 @@
   .casino-jeu .pk-gains {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* Une case plus étroite : les cartes au-dessus, le nom, puis ce que rend la main et sa chance sur toute la largeur. */
+  .casino-jeu .pk-ligne {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "cartes cartes"
+      "nom nom"
+      "fois chance";
+  }
 }
 @container casino (max-width: 799px) {
+  .casino-jeu .pk-ligne {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "cartes"
+      "nom"
+      "fois"
+      "chance";
+  }
+  .casino-jeu .pk-ligne .cas-g-chance {
+    justify-self: start;
+  }
   .casino-jeu .pk-salle {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:

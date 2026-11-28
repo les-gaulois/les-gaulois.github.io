@@ -53,9 +53,11 @@ function Bientot({ id, retour }: { id: JeuDuCasino; retour: () => void }) {
       <span class="cas-cadre" style="display:block;line-height:0">
         <Peinture toile={toile} />
       </span>
-      <h4 class="cas-titre">{jeuDuHall(id).nom}</h4>
+      <h4 class="cas-titre">
+        <Mots t={jeuDuHall(id).nom} couleur="or" relief="ombre" p={3} plie dit={jeuDuHall(id).nom} />
+      </h4>
       <Mots t="Bientôt" couleur="or" p={3} />
-      <Bouton ton="or" mot="Retour au hall" classe="cas-btn-large" onClick={retour} />
+      <Bouton ton="or" icone="retour" mot="Retour au hall" classe="cas-btn-large" onClick={retour} />
     </div>
   );
 }

@@ -4456,64 +4456,6 @@ button.case:not(.sentier-case):active {
   flex: none;
 }
 
-/* Les tenues gardées du vestiaire : trois places, chacune avec son Gaulois en petit et de quoi y ranger la tenue. */
-.tenues-gardees {
-  display: grid;
-  gap: 0.625rem;
-  min-width: 0;
-}
-.tenues-gardees-places {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-.tenue-gardee {
-  display: grid;
-  justify-items: center;
-  gap: 0.375rem;
-  padding: 0.5rem 0.625rem 0.625rem;
-  border: 1px solid var(--color-line);
-  border-radius: 0.625rem;
-  background: var(--color-surface);
-}
-.tenue-gardee-remettre {
-  display: grid;
-  place-items: center;
-  width: 4.5rem;
-  height: 5rem;
-  border: 2px solid var(--color-line-strong);
-  border-bottom-width: 5px;
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--color-blue) 10%, var(--color-navy));
-  cursor: pointer;
-  transition:
-    transform 0.14s ease,
-    border-bottom-width 0.14s ease;
-}
-button.tenue-gardee-remettre:not(:disabled):hover {
-  transform: translateY(-2px);
-  border-color: var(--ecriture);
-}
-button.tenue-gardee-remettre:not(:disabled):active {
-  transform: translateY(2px);
-  border-bottom-width: 3px;
-}
-button.tenue-gardee-remettre:disabled {
-  border-color: var(--color-blue);
-  cursor: default;
-}
-.tenue-gardee-libre {
-  border-style: dashed;
-  border-bottom-width: 2px;
-  background: transparent;
-  cursor: default;
-}
-.tenue-gardee-nom {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--ecriture);
-}
-
 /* Le bandeau du joueur sur téléphone : une seule ligne, le palier au-dessus de sa barre, la bourse à droite. */
 @media (max-width: 639px) {
   .bandeau-joueur {

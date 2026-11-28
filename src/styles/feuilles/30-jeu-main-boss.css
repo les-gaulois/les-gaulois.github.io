@@ -5,9 +5,6 @@
    par-dessus l'écran. Les pièces viennent du kit du jeu (panneaux, rubans, boutons) et de l'écran de la main (28-jeu-main.css,
    classes `mg-…`), les couleurs du duel (`--dl-…`, 22-jeu-duel.css) : elles se lisent dans les deux thèmes. Classes `mgb-…`. */
 
-.mg-accueil .mgb-panneau {
-  margin-top: 14px;
-}
 .mgb-faits {
   margin: 0;
   padding: 0;
@@ -126,5 +123,47 @@
   }
   .mgb-enigme-panneau {
     padding-inline: 4px;
+  }
+}
+
+/* Les tuiles refaites le 28 novembre 2026 : les faits du boss en petit, la progression des énigmes en barres du kit, et leur
+   liste dans une fenêtre par-dessus l'écran. */
+.mg-tuile .mgb-faits {
+  font-size: 13.5px;
+}
+.mgb-progres {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  max-width: 300px;
+}
+.mgb-niveau {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.mgb-tube {
+  position: relative;
+  height: calc(11 * var(--jeu-p));
+}
+.mgb-tube-plein {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: #1f9a4b;
+}
+.mgb-enigme.mgb-liste {
+  width: min(560px, calc(100% - 16px));
+}
+/* Sur un petit téléphone, les nombres suffisent : les barres laissent la place. */
+@media (max-width: 480px) {
+  .mgb-tube {
+    display: none;
+  }
+  .mgb-niveau {
+    grid-template-columns: auto auto;
+    justify-content: center;
   }
 }

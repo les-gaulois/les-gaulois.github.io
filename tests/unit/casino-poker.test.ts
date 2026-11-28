@@ -3,7 +3,7 @@
  * rendement exact joué au mieux (jamais plus que la mise), le conseil du barde, la donne et le tirage.
  */
 import { describe, expect, it } from "vitest";
-import { RENDEMENT_DU_POKER, SORTES_DU_POKER, carte, conseilDuBarde, donneDuPoker, nombre, rendementAuMieux, renduDuPoker, sorteDuPoker, tirageDuPoker, type CarteDuPoker } from "../../src/lib/village/casino/poker";
+import { EXEMPLES_DU_POKER, RENDEMENT_DU_POKER, SORTES_DU_POKER, carte, conseilDuBarde, donneDuPoker, nombre, rendementAuMieux, renduDuPoker, sorteDuPoker, tirageDuPoker, type CarteDuPoker } from "../../src/lib/village/casino/poker";
 
 const LONG = 120_000;
 const c = (r: number, e: number): CarteDuPoker => ({ r, e });
@@ -37,6 +37,15 @@ describe("les sortes de main", () => {
     expect(sorteDuPoker([c(0, 3), c(0, 1), c(2, 2), c(5, 3), c(7, 0)])).toBe(1);
     expect(sorteDuPoker([c(1, 3), c(5, 3), c(7, 3), c(9, 3), c(12, 3)])).toBe(5);
     expect(renduDuPoker([c(0, 1), c(12, 1), c(11, 1), c(10, 1), c(9, 1)], 200)).toBe(50_000);
+  });
+
+  it("ont chacune, dans la table des gains, une main d'exemple qui est bien de sa sorte", () => {
+    SORTES_DU_POKER.forEach((s, i) => {
+      if (!s.fois) return expect(EXEMPLES_DU_POKER[s.id]).toBeUndefined();
+      const main = EXEMPLES_DU_POKER[s.id]!;
+      expect(main).toHaveLength(5);
+      expect(sorteDuPoker(main)).toBe(i);
+    });
   });
 
   it("paient des fois entiers, de la plus faible à la plus forte, et un gain toujours entier à toute mise", () => {

@@ -338,14 +338,14 @@ export default function LaPalissade() {
             ))}
           </div>
           <LigneDuPlafond />
-          <div class="cas-compte">
-            <Mots t="Sur la table" couleur="doux" />
+          <div class="cas-compte" title="Sur la table">
+            <Pic nom="pile" classe="cas-compte-ic" />
             <span class="cas-total">
-              <Mots t={`${enVol} sur ${limites.plafond}`} couleur="or" p={3} dit={`${enVol} statères sur ${limites.plafond}`} />
+              <Mots t={`${enVol} sur ${limites.plafond}`} couleur="or" p={3} dit={`Sur la table : ${enVol} statères sur ${limites.plafond}`} />
             </span>
           </div>
           <div class="cas-gestes">
-            <Bouton ton="or" mot="Lâcher" nom={`Lâcher un statère de ${mise}`} classe="cas-action" disabled={eteint} onClick={() => void lacher()} />
+            <Bouton ton="or" icone="lacher" mot="Lâcher" nom={`Lâcher un statère de ${mise}`} classe="cas-action" disabled={eteint} onClick={() => void lacher()} />
           </div>
         </div>
         <div class="pal-coupes cas-panneau jeu-n9" role="group" aria-label="Ce que paient les coupes">

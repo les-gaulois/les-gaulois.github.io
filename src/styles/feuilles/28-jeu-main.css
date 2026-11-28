@@ -164,12 +164,6 @@
   width: 100%;
   max-width: none;
 }
-.mg-jeu .cc-repos,
-.mg-jeu .cc-ligne-repos,
-.mg-loupe .cc-repos,
-.mg-loupe .cc-ligne-repos {
-  display: none;
-}
 @container (max-width: 110px) {
   .mg-cc .cc-num {
     display: none;
@@ -861,24 +855,6 @@
 .mg-avis {
   justify-self: center;
 }
-/* L'accueil : la carte du front en fond, le panneau de la partie par-dessus. */
-.mg-accueil {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: min(100%, 1268px);
-  min-height: min(60vh, 648px);
-  margin: 0 auto;
-  padding: 18px 12px;
-  background: var(--mg-table) center / 100% 100% no-repeat;
-  image-rendering: pixelated;
-}
-.mg-accueil .mg-accueil-panneau {
-  position: static;
-  width: min(100%, 560px);
-  height: auto;
-  padding-block: 18px;
-}
 .mg-choix {
   display: grid;
   justify-items: center;
@@ -1196,10 +1172,6 @@
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
 }
 
-/* L'entrée des salles en direct (phase 4), sous le panneau de la machine. */
-.mg-accueil .mg-entree-salles {
-  margin-top: 14px;
-}
 
 /* « Mon paquet » : « Prêt à jouer » et le paquet de défense sur une même ligne ; un refus garde sa ligne entière. */
 .mg-pq-etat {
@@ -1211,4 +1183,442 @@
 }
 .mg-pq-etat > .mg-pq-dit {
   flex: 1 1 100%;
+}
+
+/* ---------- L'accueil (refait le 28 novembre 2026, « c'est moche ») : ton camp à gauche, les modes en tuiles à droite ---------- */
+/* Tout tient sur un écran, sur le parchemin de la carte du front ; chaque tuile montre une vraie carte du jeu. */
+.mg-camp {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+.mg-camp-moi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "titre" "carte" "reste";
+  justify-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 12px 16px;
+  text-align: center;
+}
+.mg-camp-moi > .mg-tuile-titre {
+  grid-area: titre;
+}
+.mg-camp-moi > .mg-camp-carte {
+  grid-area: carte;
+}
+.mg-camp-moi > .mg-camp-reste {
+  grid-area: reste;
+}
+.mg-camp-moi .mg-macarte-carte {
+  --px: 2.4px;
+}
+.mg-camp-carte {
+  display: grid;
+  justify-items: center;
+}
+.mg-camp-reste {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.mg-paquets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.mg-paquet-n {
+  min-width: 44px;
+}
+.mg-camp-familier {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px;
+  border-radius: 4px;
+  background: var(--dl-face);
+  text-align: left;
+}
+.mg-camp-familier-carte {
+  width: 54px;
+}
+.mg-camp-familier-texte {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font: 600 13px/1.3 system-ui, "Segoe UI", sans-serif;
+  color: var(--ecriture);
+}
+.mg-camp-familier-texte b {
+  font-size: 14px;
+  font-weight: 800;
+}
+.mg-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-width: 0;
+}
+.mg-modes-seul {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 640px;
+}
+.mg-tuile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "titre titre" "image corps";
+  align-items: center;
+  gap: 10px 16px;
+  min-width: 0;
+  padding: 14px 16px 16px;
+}
+.mg-tuile-titre {
+  grid-area: titre;
+  justify-self: center;
+}
+.mg-tuile-image {
+  grid-area: image;
+  display: grid;
+  place-items: center;
+  min-width: 96px;
+}
+.mg-tuile-corps {
+  grid-area: corps;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: center;
+}
+.mg-tuile-corps .jeu-px-plie {
+  justify-content: center;
+}
+.mg-tuile .mg-macarte-carte {
+  --px: 1.8px;
+}
+.mg-tuile-embleme {
+  --ds-case: 4px;
+}
+.mg-tuile-icone {
+  display: block;
+  width: 88px;
+  height: 88px;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+}
+.mg-niveaux {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+@media (max-width: 1100px) {
+  .mg-camp {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+  .mg-camp-moi .mg-macarte-carte {
+    --px: 2px;
+  }
+}
+/* Tablette et téléphone : ton camp en une bande (ta carte à gauche, le reste à droite), puis les tuiles, l'image toujours à
+   gauche du texte (au-dessus seulement sous 340 px). */
+@media (max-width: 900px) {
+  .mg-camp {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mg-camp-moi {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "titre titre" "carte reste";
+    align-items: center;
+  }
+  .mg-camp-moi .mg-macarte-carte {
+    --px: 1.7px;
+  }
+}
+@media (max-width: 720px) {
+  .mg-modes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 340px) {
+  .mg-tuile {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "titre" "image" "corps";
+  }
+  .mg-camp-moi {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "titre" "carte" "reste";
+  }
+}
+
+/* ---------- Les compteurs du score : la force en bleu, le multiplicateur en rouge ; chacun saute quand il change ---------- */
+.mg-combi > .mg-cpts {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.mg-cpt {
+  --jeu-p: 3px;
+  display: flex;
+  justify-content: center;
+  min-width: 62px;
+  padding: 5px 8px 4px;
+  border: 2px solid #fff8e7;
+  border-radius: 6px;
+  box-shadow: 0 3px 0 rgb(7 11 31 / 0.45);
+  animation: mg-cpt 0.28s ease-out both;
+}
+.mg-cpt-force {
+  background: #1f5fd6;
+}
+.mg-cpt-fois {
+  background: #c2263a;
+}
+.mg-cpt-attend {
+  opacity: 0.45;
+  animation: none;
+}
+.mg-cpt-mot {
+  --jeu-p: 2.1px;
+}
+.mg-table .mg-combi > .mg-recette {
+  --jeu-p: 1.8px;
+}
+.mg-table .mg-cpt {
+  --jeu-p: 2.8px;
+  padding: 3px 7px 2px;
+}
+@keyframes mg-cpt {
+  from {
+    transform: scale(1.18);
+  }
+}
+/* Le nom de la combinaison se tamponne quand il change ; les cartes qui la font brillent d'or. */
+.mg-tampon {
+  animation: mg-tampon 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes mg-tampon {
+  from {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+.mg-dans-combi::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 9px;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px #ffd84a, 0 0 16px 3px rgb(255 216 74 / 0.55);
+  animation: mg-fondu 0.3s ease-out both;
+}
+
+/* ---------- La bande de territoire : la perte laisse une traîne qui se vide après elle, le gain s'éclaire de vert ---------- */
+.mg-fantome {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: #ff8a6a;
+  transition: width 0.7s ease 0.5s;
+}
+.mg-plein {
+  transition: width 0.3s ease;
+}
+.mg-bande-gain {
+  animation: mg-gain 0.9s ease-out;
+}
+@keyframes mg-gain {
+  from {
+    box-shadow: 0 0 0 2px #39d353, 0 0 14px 4px rgb(57 211 83 / 0.7);
+  }
+}
+
+/* ---------- Les cartes rares de la main : un reflet lent passe sur elles, de loin en loin (pas au survol) ---------- */
+.mg-main .mg-carte[data-rar="chance"] .cc-carte {
+  animation: mg-reflet 7s ease-in-out infinite;
+}
+.mg-main .mg-carte[data-rar="chance"]:nth-child(2n) .cc-carte {
+  animation-delay: -3.5s;
+}
+.mg-main .mg-carte[data-rar="chance"]:is(:hover, :focus-within) .cc-carte {
+  animation: none;
+}
+@keyframes mg-reflet {
+  0%,
+  72% {
+    --cc-x: 0;
+    --cc-y: 0.2;
+    --cc-o: 0;
+  }
+  84% {
+    --cc-o: 0.8;
+  }
+  100% {
+    --cc-x: 1;
+    --cc-y: 0.8;
+    --cc-o: 0;
+  }
+}
+
+/* ---------- Le téléphone : les deux poses en grand, l'une au-dessus de l'autre, sans planche réduite ---------- */
+.mg-tel {
+  grid-area: table;
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 10px 8px;
+}
+.mg-tel-rang {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.mg-tel-place {
+  position: relative;
+  aspect-ratio: 104 / 146;
+  border-radius: 4px;
+  outline: 2px dashed rgb(128 128 128 / 0.5);
+  outline-offset: -2px;
+}
+.mg-tel-place .mg-dos.mg-retourne {
+  opacity: 0;
+}
+.mg-tel-place.mg-renfort {
+  outline-color: rgb(255 216 74 / 0.55);
+}
+.mg-tel-front,
+.mg-tel-tas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.mg-tel .mg-posees {
+  position: static;
+  transform: none;
+}
+.mg-tel-mots,
+.mg-tel-tas {
+  --jeu-p: 1.8px;
+}
+.mg-telephone .mg-main .mg-carte {
+  width: min(21vw, 90px);
+}
+.mg-telephone .mg-main {
+  gap: 24px 6px;
+}
+.mg-telephone .mg-groupe {
+  gap: 6px;
+}
+
+/* ---------- La fin : la carte du gagnant, les cartes de ta plus belle pose, une pluie lente de confettis si tu gagnes ---------- */
+.mg-fin {
+  overflow: hidden;
+}
+.mg-plateau > .mg-fin {
+  position: relative;
+}
+.mg-fin > :not(.mg-confettis) {
+  position: relative;
+  z-index: 1;
+}
+.mg-fin-milieu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 28px;
+}
+.mg-fin-carte {
+  animation: mg-monte 0.6s ease-out 0.15s both;
+}
+@keyframes mg-monte {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.mg-fin-cartes {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.mg-fin-cartes .mg-carte {
+  width: 58px;
+}
+.mg-confettis {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.mg-confettis i {
+  position: absolute;
+  left: var(--x);
+  top: -12px;
+  width: 8px;
+  height: 8px;
+  background: var(--c);
+  opacity: 0;
+  animation: mg-confetti var(--t) linear var(--d) 1 both;
+}
+@keyframes mg-confetti {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(440px) rotate(var(--r));
+  }
+}
+
+/* ---------- Les passages d'un écran à l'autre : l'écran arrive en glissant un peu, les tuiles l'une après l'autre ---------- */
+.mg-entree,
+.mg-camp,
+.mg-pq,
+.mg-tuile {
+  animation: mg-entree 0.35s ease-out backwards;
+}
+.mg-modes > .mg-tuile:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.mg-modes > .mg-tuile:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.mg-modes > .mg-tuile:nth-child(4) {
+  animation-delay: 0.18s;
+}
+@keyframes mg-entree {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.fx-off :is(.mg-entree, .mg-camp, .mg-pq, .mg-tuile) {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.mg-entree, .mg-camp, .mg-pq, .mg-tuile) {
+    animation: none !important;
+  }
 }

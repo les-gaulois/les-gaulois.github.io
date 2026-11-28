@@ -64,12 +64,14 @@ function Affiche({ largeur, ouvrir }: { largeur: number; ouvrir: (id: JeuDuCasin
       {!cache && <Peinture toile={portrait} classe="cas-affiche-portrait" titre="Le croupier de la roue, un Gaulois" style={`left:${pair((rx - R * 1.9 - portrait.w * 0.55) * 2)}px;top:${pair(hh * 0.22)}px`} />}
       <div class="cas-affiche-texte">
         <Etiquette t="À l'affiche" ton="or" dit="À l'affiche" />
-        <h4 class="cas-titre">La roue du charron</h4>
+        <h4 class="cas-titre">
+          <Mots t="La roue du charron" couleur="or" relief="ombre" plie dit="La roue du charron" />
+        </h4>
         <div class="cas-affiche-ligne">
           <Mots t="36 cases, pas de zéro" plie />
           <Mots t="Rend 100 %" couleur="or" />
         </div>
-        <Bouton ton="or" mot="Jouer" nom="Jouer à la roue du charron" classe="cas-btn-large" onClick={() => ouvrir("roue")} />
+        <Bouton ton="or" icone="jouer" mot="Jouer" nom="Jouer à la roue du charron" classe="cas-btn-large" onClick={() => ouvrir("roue")} />
       </div>
     </div>
   );

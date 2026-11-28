@@ -376,9 +376,9 @@ export default function LaCourse() {
                   <span class="course-vignette">
                     <Peinture toile={vignette} />
                   </span>
-                  <span>
-                    <b>{annonce.familier?.nom ?? `Couloir ${annonce.gagnant + 1}`}</b>
-                    <span>{annonce.rendu > 0 ? `Votre pari paie ${annonce.fois} fois la mise.` : `Votre pari sur le couloir ${annonce.voie + 1} est perdu.`}</span>
+                  <span class="course-carton-mots">
+                    <Mots t={annonce.familier?.nom ?? `Couloir ${annonce.gagnant + 1}`} couleur="encre" plie dit={annonce.familier?.nom} />
+                    <Mots t={annonce.rendu > 0 ? `Votre pari paie ${annonce.fois} fois la mise` : `Votre pari sur le couloir ${annonce.voie + 1} est perdu`} couleur="encre" plie classe="course-carton-ligne" />
                   </span>
                 </div>
                 {annonce.rendu > 0 && (
@@ -437,12 +437,14 @@ export default function LaCourse() {
                   </span>
                   <span class="course-texte">
                     {/* Le nom lu vient de ce que la plaque écrit, complété pour les lecteurs d'écran (`nomDuCouloir`). */}
-                    <span class="course-nom">{f?.nom ?? ""}</span>
+                    <span class="course-nom">{f ? <Mots t={f.nom} couleur="encre" plie dit={f.nom} /> : null}</span>
                     <span class="sr-only">{f ? `, ${detailDuCouloir(v, f.rarete)} ` : `${detailDuCouloir(v, null)} `}</span>
                     <span class="course-fois">
                       <Mots t={`${r.fois} fois`} couleur="encre" muet />
                     </span>
-                    <span class="course-chance">{chanceDuCouloir(v)}</span>
+                    <span class="course-chance">
+                      <Mots t={chanceDuCouloir(v)} couleur="encre" plie dit={chanceDuCouloir(v)} />
+                    </span>
                     {s.montant ? <span class="sr-only">{`. Misé : ${s.montant} statères.`}</span> : null}
                   </span>
                   {s.montant ? <JetonPose montant={s.montant} nouveau={s.nouveau} part={s.part} /> : null}
@@ -452,7 +454,7 @@ export default function LaCourse() {
           </div>
         </div>
         <PanneauDuCroupier croupier={crou} classe="course-croupier" />
-        <Pupitre pupitre={pup} action="Départ" nomAction="Donner le départ" surAction={() => void depart()} classe="course-pupitre" />
+        <Pupitre pupitre={pup} action="Départ" iconeAction="depart" nomAction="Donner le départ" surAction={() => void depart()} classe="course-pupitre" />
       </div>
       <details class="cas-pli cas-panneau jeu-n9 course-regles">
         <summary>

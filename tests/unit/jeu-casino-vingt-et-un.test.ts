@@ -3,10 +3,10 @@ import { OBJETS, POILS } from "../../supabase/functions/code-discord/gaulois";
 import { CH, CL, GESTES_DU_VINGT_ET_UN, HT, LC, LT, TENUES_DES_FIGURES, TENUE_DU_DRUIDE, busteDeFigure, caisse, decor, dos, druide, face, iconesDesGestes, lueurDuVingtEtUn, miseEnPage, placeDesTrois, placesDesCartes, rond, sabot } from "../../src/lib/jeu/casino-vingt-et-un";
 import { SONS_DU_VINGT_ET_UN } from "../../src/lib/jeu/casino-vingt-et-un-sons";
 import { BORDEAUX, Toile } from "../../src/lib/jeu/casino-toile";
-import { conseil, distribuer, jouerUnCoup, coupsPermis, complement, miseeDeLaMain, renduDeLaMain, faitsMontres, tavernierMontre, carteDuNombre, nombreDeLaCarte, type EtatDuVingtEtUn } from "../../src/lib/village/casino/vingt-et-un";
+import { combinaisonDesTrois, conseil, distribuer, jouerUnCoup, coupsPermis, complement, miseeDeLaMain, renduDeLaMain, faitsMontres, tavernierMontre, carteDuNombre, nombreDeLaCarte, type EtatDuVingtEtUn } from "../../src/lib/village/casino/vingt-et-un";
 import type { CarteDuVingtEtUn, FaitDuVingtEtUn, ReponseDuVingtEtUn, TableDuVingtEtUn } from "../../src/lib/village/contrat-casino";
 import { resumeDeLaPartie, resumeDuCoup } from "../../src/lib/village/ecran-casino";
-import { MOTS_DU_DRUIDE, NOMS_DES_GESTES, cartesDites, coupDuVingtEtUn, finDeLaMain, gestesPermis, motsDeLaSuite, motsDesTrois, motsDuRefusEnMain, nomDuGeste, pastille, rubanDuBilan, tableDesGainsDesTrois, troisDites } from "../../src/lib/village/ecran-vingt-et-un";
+import { EXEMPLES_DES_TROIS, MOTS_DU_DRUIDE, NOMS_DES_GESTES, cartesDites, coupDuVingtEtUn, finDeLaMain, gestesPermis, motsDeLaSuite, motsDesTrois, motsDuRefusEnMain, nomDuGeste, pastille, rubanDuBilan, tableDesGainsDesTrois, troisDites } from "../../src/lib/village/ecran-vingt-et-un";
 
 // L'écran du vingt-et-un du casino de « Mon Gaulois » (maquette « Le Palais d'or » de Claude Fable 5.2, validée par le pilote
 // le 22 novembre 2026) : le jeu de cartes gaulois, la mise en page de la table, et ce que l'écran dit de ce que le serveur a
@@ -316,6 +316,13 @@ describe("Trois cartes à l'écran", () => {
 });
 
 describe("la table des gains de Trois cartes", () => {
+  it("montre pour chaque ligne une main qui forme vraiment sa combinaison", () => {
+    for (const l of tableDesGainsDesTrois().lignes) {
+      const [a, b, c] = EXEMPLES_DES_TROIS[l.id];
+      expect(combinaisonDesTrois(a!, b!, c!)).toBe(l.id);
+    }
+  });
+
   it("donne chaque main, ce qu'elle rend et une fois sur combien, du calcul exact", () => {
     const g = tableDesGainsDesTrois();
     expect(g.lignes.map((l) => [l.nom, l.fois, l.uneSur])).toEqual([

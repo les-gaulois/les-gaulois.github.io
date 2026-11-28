@@ -579,7 +579,7 @@ export default function LaRoue() {
             </span>
           </div>
           <div class="roue-gestes">
-            <Bouton ton={rapide ? "or" : "bordeaux"} mot="Tour rapide" nom="Tour rapide : la roue s'arrête en deux secondes" aria-pressed={rapide} onClick={() => setRapide((r) => !r)} />
+            <Bouton ton={rapide ? "or" : "bordeaux"} icone="rapide" mot="Tour rapide" nom="Tour rapide : la roue s'arrête en deux secondes" aria-pressed={rapide} onClick={() => setRapide((r) => !r)} />
           </div>
         </section>
         <PanneauDuCroupier croupier={crou} classe="roue-croupier" />
@@ -695,7 +695,7 @@ export default function LaRoue() {
                 <Mots t="La barre montre où vos jetons gagnent" couleur="creme" plie />
               )}
               <span class="roue-gestes-tapis">
-                <Bouton ton={voisins ? "or" : "bordeaux"} mot="Voisins" nom="Voisins : un jeton sur le numéro et sur ses quatre voisins de roue" aria-pressed={voisins} onClick={() => setVoisins((v) => !v)} />
+                <Bouton ton={voisins ? "or" : "bordeaux"} icone="voisins" mot="Voisins" nom="Voisins : un jeton sur le numéro et sur ses quatre voisins de roue" aria-pressed={voisins} onClick={() => setVoisins((v) => !v)} />
               </span>
             </div>
             <div class="roue-barre" role="img" aria-label={barreDite}>
@@ -705,7 +705,7 @@ export default function LaRoue() {
             </div>
           </div>
         </div>
-        <Pupitre pupitre={pup} action="Lancer" nomAction="Lancer la roue" surAction={() => void lancer()} classe="roue-pupitre" />
+        <Pupitre pupitre={pup} action="Lancer" iconeAction="roue" nomAction="Lancer la roue" surAction={() => void lancer()} classe="roue-pupitre" />
       </div>
       <details class="cas-pli cas-panneau jeu-n9 roue-regles">
         <summary>

@@ -483,6 +483,45 @@
 .vj-panneau > * {
   min-width: 0;
 }
+/* Les cartes du rayon s'affichent sans plateau, à même le paysage du jeu (28 novembre 2026, demande du pilote : « je veux que
+   les cartes s'affichent sans fond »). Les quelques mots posés sur le paysage gardent une bulle du kit, pour se lire. */
+/* `border-image-source` seul : le raccourci `border-image: none` sort vide de la minification, et le navigateur l'ignore. */
+.vj-panneau {
+  border-image-source: none;
+}
+.vj-panneau
+  :is(.vj-mention, .dc-compte, .dc-plaque, .familier-invite, .banniere-description, .livre-apercu > figcaption, .livre-apercu-note, .form-problem, .form-success:not(:empty)) {
+  --src: var(--jeu-s-bulle);
+  --bt: 4;
+  --br: 4;
+  --bb: 6;
+  --bl: 4;
+  width: fit-content;
+  max-width: 100%;
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--bt) * var(--jeu-p)) calc(var(--br) * var(--jeu-p)) calc(var(--bb) * var(--jeu-p)) calc(var(--bl) * var(--jeu-p));
+  border-image: var(--src) var(--bt) var(--br) var(--bb) var(--bl) fill / calc(var(--bt) * var(--jeu-p)) calc(var(--br) * var(--jeu-p)) calc(var(--bb) * var(--jeu-p)) calc(var(--bl) * var(--jeu-p)) stretch;
+  image-rendering: pixelated;
+  padding: 0 calc(2 * var(--jeu-p));
+}
+/* La bulle est crème dans les deux thèmes : une encre fixe, comme au pass et à la forge. */
+.vj-panneau :is(.dc-compte, .dc-plaque, .familier-invite, .banniere-description, .livre-apercu > figcaption, .livre-apercu-note) {
+  margin-inline: auto;
+  color: #0a1230;
+}
+.vj-panneau .familier-invite a {
+  color: #0b3fc4;
+}
+.vj-panneau .form-problem {
+  color: #a8101f;
+}
+.vj-panneau .form-success:not(:empty) {
+  color: #1a6b35;
+}
+:root[data-mode="sombre"] .vj-panneau .vj-mention > i {
+  background-image: var(--i);
+}
 .vj-entete {
   display: flex;
   flex-wrap: wrap;
@@ -508,7 +547,7 @@
   max-width: 100%;
 }
 /* Le nom de la partie du corps est écrit sur sa pastille : il ne sert ici qu'aux lecteurs d'écran. Seulement dans le
-   panneau : « Mes tenues gardées », dessous, garde son titre. */
+   panneau : ce qui est dessous garde son titre. */
 .vestiaire-jeu .vj-panneau .vestiaire-titre {
   position: absolute;
   width: 1px;
@@ -670,7 +709,7 @@
   filter: drop-shadow(0 calc(3 * var(--jeu-p)) 0 var(--jeu-ombre));
 }
 
-/* ---------- La suite : les tenues gardées et la collection, sur leur plateau ---------- */
+/* ---------- La suite : la collection, sur son plateau ---------- */
 
 .vj-suite {
   display: grid;

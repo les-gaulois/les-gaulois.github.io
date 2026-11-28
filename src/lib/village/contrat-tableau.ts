@@ -69,8 +69,8 @@ export interface SaisonDuTableau extends TableauLu {
   fin: string;
   commencee: boolean;
   finie: boolean;
-  /** L'heure du partage de sa cagnotte. */
-  partageLe: string;
+  /** L'heure du partage de sa cagnotte ; null : cagnotte gardée pour le nouveau duel (migration 20261128003000). */
+  partageLe: string | null;
   cagnotte: number;
   parts: PartDeLaSaison[];
 }
@@ -169,8 +169,8 @@ function lireSaison(x: unknown): SaisonDuTableau | null {
   const o = objet(x);
   if (!o) return null;
   const t = lireTableauLu(o);
-  const saison = texte(o.saison), nom = texte(o.nom), debut = jour(o.debut), fin = jour(o.fin), partageLe = instant(o.partage_le), cagnotte = positif(o.cagnotte);
-  if (!t || !saison || !nom || !debut || !fin || !partageLe || cagnotte === null || !Array.isArray(o.parts)) return null;
+  const saison = texte(o.saison), nom = texte(o.nom), debut = jour(o.debut), fin = jour(o.fin), partageLe = o.partage_le === null ? null : instant(o.partage_le), cagnotte = positif(o.cagnotte);
+  if (!t || !saison || !nom || !debut || !fin || (o.partage_le !== null && !partageLe) || cagnotte === null || !Array.isArray(o.parts)) return null;
   const parts: PartDeLaSaison[] = [];
   for (const p of o.parts) {
     const q = objet(p), pl = place(q?.place), pc = positif(q?.pour_cent), m = positif(q?.montant);

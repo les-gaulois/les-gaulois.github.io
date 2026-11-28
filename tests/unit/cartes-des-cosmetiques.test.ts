@@ -1,13 +1,11 @@
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { EMPLACEMENTS_OBJETS, NOMS_EMPLACEMENTS, OBJETS, RARETES_DES_OBJETS } from "../../src/lib/gaulois";
+import { EMPLACEMENTS_OBJETS, NOMS_EMPLACEMENTS, RARETES_DES_OBJETS } from "../../src/lib/gaulois";
 import { TONS_DES_CARTES, caseQuiTient, motDeLaChose, prolongerLaScene, tonsDeLaCarte } from "../../src/lib/jeu/carte-du-cosmetique";
-import { lireEffets } from "../../src/components/village/duel/effets-des-cartes";
 import { accorder } from "../../src/components/village/duel/moteur";
-import { CATALOGUE_DU_DUEL, carte as carteDuMoteur } from "../../supabase/functions/code-discord/duel/index";
-import { FAMILIERS } from "../../src/lib/village/familiers";
 
-// Les cartes des cosmétiques : les tons de chaque rareté, la scène prolongée, et les effets écrits sur la carte, qui viennent
-// du moteur du duel sans être recalculés (le modèle unique du 28 novembre 2026 : carte-du-cosmetique.test.ts).
+// Les cartes des cosmétiques : les tons de chaque rareté, la scène prolongée, et plus aucun effet de l'ancien duel écrit
+// d'office (le modèle unique du 28 novembre 2026 : carte-du-cosmetique.test.ts).
 
 const luminance = (hex: string): number => {
   const [r, v, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
@@ -52,38 +50,11 @@ describe("les cartes des cosmétiques", () => {
     expect(accorder("Se repose 1 manche au lieu de 2.")).toBe("Se repose 1 manche au lieu de 2.");
   });
 
-  it("l'Épée d'or : sa carte du duel, son effet unique, ses mots-clés, sa panoplie et son numéro", () => {
-    const fiche = CATALOGUE_DU_DUEL["epee-or"]!;
-    const effets = lireEffets(`objet/${fiche.e}/epee-or`);
-    expect(effets?.duel).toMatchObject({ role: "frappe", roleNom: "FRAPPE", unique: "Lame du chef" });
-    const gras = effets!.lignes.map((l) => l.gras);
-    expect(gras[0]).toBe("Arme : frappe.");
-    expect(gras).toContain("Perce 3.");
-    expect(gras).toContain("Saigne 2.");
-    expect(effets!.lignes.find((l) => l.ton === "panoplie")?.gras).toContain("L'or du chef");
-    expect(effets!.lignes.find((l) => l.ton === "unique")?.texte).toBe("« Lame du chef »");
-  });
-
-  it("chaque objet du duel a ses effets, et sa force et son prix sont ceux du moteur", () => {
-    for (const [id, fiche] of Object.entries(CATALOGUE_DU_DUEL)) {
-      expect(OBJETS[fiche.e][id], id).toBeDefined();
-      const effets = lireEffets(`objet/${fiche.e}/${id}`);
-      expect(effets?.duel, id).not.toBeNull();
-      const duMoteur = carteDuMoteur(id);
-      expect([effets!.duel!.force, effets!.duel!.cout, effets!.duel!.repos, effets!.duel!.role], id).toEqual([duMoteur.f, duMoteur.c, duMoteur.repos, duMoteur.role]);
-      expect(effets!.duel!.icones.length, id).toBeLessThanOrEqual(3);
+  it("n'écrit plus d'elle-même les effets de l'ancien duel : seulement ceux qu'on lui donne", () => {
+    expect(existsSync("src/components/village/duel/effets-des-cartes.ts")).toBe(false);
+    for (const fichier of ["CarteDeCosmetique.tsx", "DefileDesObjets.tsx", "effets-des-cartes.ts"]) {
+      expect(readFileSync(`src/components/village/${fichier}`, "utf8"), fichier).not.toMatch(/useEffetsDeLaChose|duel\/effets-des-cartes|après avoir servi/);
     }
-  });
-
-  it("un familier n'a que son effet de compagnon ; le reste n'a pas d'effet", () => {
-    const f = FAMILIERS[0]!;
-    const effets = lireEffets(`familier/${f.id}`);
-    expect(effets?.duel).toBeNull();
-    expect(effets?.lignes[0]?.gras).toBe("Compagnon de duel");
-    expect(lireEffets("objet/arme/inconnu")).toBeNull();
-    expect(lireEffets("objet/tete/epee-or")).toBeNull();
-    expect(lireEffets("modele/inconnu")).toBeNull();
-    expect(lireEffets("n'importe quoi")).toBeNull();
   });
 });
 

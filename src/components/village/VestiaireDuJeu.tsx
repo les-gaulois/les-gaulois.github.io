@@ -14,10 +14,10 @@ import {
   ChoixDeLaBanniere,
   ChoixDuFamilier,
   FAMILIER,
+  LaCollection,
   MessagesDuVestiaire,
   PanneDeLInventaire,
   RayonDuCorps,
-  TenuesEtCollection,
   avantLeGaulois,
   estUnRayon,
   useVestiaire,
@@ -45,7 +45,7 @@ import { emplacementDe, jouerUneFois, useEssayage } from "./Essayage";
  * la bannière, qui avaient chacun leur pli au-dessus des rayons. Tout le reste vient du vestiaire d'avant
  * (`useVestiaire` et ses pièces, `src/components/compte/Vestiaire.tsx`), sans rien en retirer : l'essai jusqu'à
  * l'enregistrement, « Au hasard », les couleurs, les Gaulois uniques, « Nouveau », « à vous », « essai », la collection
- * (« 12 sur 62 »), les tenues gardées, le défilé des bannières, et la création du Gaulois à l'inscription, où seuls ses
+ * (« 12 sur 62 »), le défilé des bannières, et la création du Gaulois à l'inscription, où seuls ses
  * six premiers emplacements paraissent. La bourse n'y est plus : la barre du jeu la montre toujours.
  *
  * Depuis le 28 novembre 2026 (demande du pilote : le même défilé que les bannières, les cartes et les cadres), les objets
@@ -315,7 +315,7 @@ export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
         </div>
       </div>
       <div class="vj-suite">
-        <TenuesEtCollection v={v} />
+        <LaCollection v={v} />
       </div>
     </div>
   );
