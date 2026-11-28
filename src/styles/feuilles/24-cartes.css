@@ -824,8 +824,10 @@ button.cc-carte:focus-visible .cc-face {
     grid-template-columns: repeat(auto-fill, 160px);
     gap: 16px 12px;
   }
+  /* Toute la colonne, jamais « auto » : avec ses marges automatiques, la carte prendrait la taille de son contenu, nulle
+     (elle se mesure sur sa largeur). */
   .vestiaire-jeu .vj-cartes .cc-place {
-    width: auto;
+    width: 100%;
   }
   .vestiaire-jeu button.cc-carte {
     touch-action: pan-y;
