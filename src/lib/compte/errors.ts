@@ -263,6 +263,18 @@ export const ERROR_MESSAGES: Record<string, string> = {
   mauvaise_manche: "Cette manche est déjà jouée. Rechargez la page.",
   carte_au_repos: "Cette carte se repose : choisissez-en une autre.",
 
+  // « La main de Gaulois », le nouveau duel de cartes (contrat : `REFUS_DE_LA_MAIN` de src/lib/village/contrat-main.ts,
+  // migration 20261128002000_main_de_gaulois). Il reprend aussi partie_en_cours, duel_inconnu, partie_finie et mauvaise_manche.
+  main_fermee: "La main de Gaulois n'est pas encore ouverte.",
+  paquet_invalide: "Ce paquet est mal formé. Rechargez la page.",
+  paquet_refuse: "Ce paquet ne suit pas les règles : de 20 à 30 cartes, une carte de base trois fois au plus, les autres une seule fois, et trois cartes légendaires, de saison ou divines au plus.",
+  paquet_non_possede: "Une carte de ce paquet n'est plus dans votre garde-robe.",
+  familier_non_possede: "Ce familier n'est pas à vous : choisissez-en un autre.",
+  paquet_inconnu: "Ce paquet n'est pas enregistré. Rechargez la page.",
+  cartes_invalides: "Ces cartes ne sont pas dans votre main. Rechargez la page.",
+  defausse_refusee: "Cette défausse n'est pas permise : une seule par manche, de une à trois cartes.",
+  pose_refusee: "Cette pose prend trop de places pour cette manche.",
+
   // Les salles en direct du duel (contrat : `REFUS_DES_SALLES` de src/lib/village/contrat-salles.ts, migration
   // 20261122001000_duel_salles_en_direct).
   salle_inconnue: "Cette salle n'existe pas. Rechargez la page.",

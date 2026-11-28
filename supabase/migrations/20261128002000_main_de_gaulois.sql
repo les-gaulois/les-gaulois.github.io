@@ -1,6 +1,7 @@
--- « La main de Gaulois », le nouveau duel de cartes de « Mon Gaulois » : le moteur du serveur, version 1 (phase 1 du
--- chantier, 28 novembre 2026). La maquette jouable v21 a été validée par le pilote le 28 novembre 2026 (« Oui, on
--- construit »). « Coup pour coup » reste en ligne à côté : cette migration ne touche à aucune de ses tables ni fonctions.
+-- « La main de Gaulois », le nouveau duel de cartes de « Mon Gaulois » : le moteur du serveur, version 1, et les parties
+-- contre la machine (phases 1 et 2 du chantier, 28 novembre 2026). La maquette jouable v21 a été validée par le pilote le
+-- 28 novembre 2026 (« Oui, on construit »). « Coup pour coup » reste en ligne à côté : cette migration ne touche à aucune de
+-- ses tables ni fonctions.
 --
 -- Le moteur en TypeScript (`supabase/functions/code-discord/duel/main/`) et ces fonctions rendent les mêmes duels au bit
 -- près : `tests/unit/main-parite.test.ts` les compare sur le banc PGlite, duels entiers machine contre machine. Tout est en
@@ -17,7 +18,16 @@
 -- - internal.main_familles : les seize familles, leurs pièces et leur bonus (bloc écrit par scripts/fabriquer-sql-main.ts) ;
 -- - internal.main_cartes : une vue sur internal.duel_cartes, le catalogue de « Coup pour coup », que sa migration tient à
 --   jour après chaque objet ajouté ;
--- - le type internal.main_camp, et les fonctions internal.main_* du moteur.
+-- - le type internal.main_camp, et les fonctions internal.main_* du moteur ;
+-- - internal.main_paquet_de_depart (bloc écrit par scripts/fabriquer-sql-main.ts), les paquets enregistrés des membres
+--   (internal.main_paquets) et leurs parties contre la machine (internal.main_parties) ;
+-- - les fonctions de l'écran (contrat : src/lib/village/contrat-main.ts), réservées à internal.main_permis : tant que
+--   l'interrupteur est fermé, seul le titulaire du don de statères joue, et rien n'est compté, annoncé ni gagné (aucun
+--   statère, aucun pas du pass ; rien ne se gagne encore, même ouvert).
+--
+-- L'ordre d'une manche contre la machine : son début (internal.main_debut_de_manche), la défausse de la machine, sa pose
+-- (gardée face cachée), ta défausse, ta pose, puis internal.main_resoudre. La machine joue donc sans voir ce que tu jettes
+-- ni ce que tu poses. `tests/unit/main-serveur.test.ts` rejoue des parties entières par ces fonctions contre le moteur.
 --
 -- Une carte en jeu est désignée par sa place dans le paquet du camp (de 0 à n - 1). Le camp garde la fiche de chacune
 -- (`cartes`), 28 entiers par place, à partir de place fois 28 plus 1 : rang au catalogue, emplacement (0 arme, 1 tête,
@@ -27,12 +37,6 @@
 -- + 23 voleElan, + 24 antiFatigue, + 25 purge, + 26 muraille, + 27 execute, + 28 infatigable.
 -- Le bonus de l'alliance active (`bonus`), 12 entiers : 1 vie, 2 ravitaillement, 3 défense, 4 usure en moins, 5 usure de
 -- l'autre, 6 transport, 7 fanfare, 8 rage, 9 fusée, 10 armes, 11 armée complète (centièmes), 12 alliance (centièmes).
---
--- À FINIR EN PHASE 2, dans ce même fichier tant qu'il n'est pas collé : la table des parties (camps, graine, manche, issue,
--- pose de la machine gardée face cachée), et les fonctions d'écran, réservées à internal.main_permis : la lecture de la
--- partie (sans la main ni la pose de la machine), commencer contre la machine (son paquet modeste et son familier tirés
--- par internal.main_paquet_modeste et internal.main_familier_de_la_machine), défausser, poser, abandonner. Contre un
--- joueur, la machine se défausse puis pose dès l'ouverture de la manche, avant lui.
 
 /* ---------- L'interrupteur ---------- */
 
@@ -1233,13 +1237,556 @@ begin
   return jsonb_build_object('manches', v_manches, 'graine', v_g, 'camps', jsonb_build_array(to_jsonb(v_c0) - 'cartes', to_jsonb(v_c1) - 'cartes'));
 end $$;
 
+/* ---------- Les paquets des membres ---------- */
+
+-- Le paquet de départ, que tout membre joue sans posséder ses cartes : 20 cartes de base, communes et peu communes.
+-- <main-depart> : écrit par scripts/fabriquer-sql-main.ts ; ne pas modifier à la main.
+create or replace function internal.main_paquet_de_depart() returns text[]
+language sql immutable set search_path = public, pg_temp as $$
+  select array[
+    'fronde', 'pelle-tranchee', 'talkie', 'gourdin', 'entonnoir', 'toque-fourrure', 'canotier', 'chou',
+    'tablier-forgeron', 'tunique-verte', 'pull-tricote', 'veste-kaki', 'sandales', 'chaussettes-trouees', 'mocassins', 'bottes-armee',
+    'braies-courtes', 'braies-vertes', 'braies-losanges', 'kilt-carreaux'
+  ]::text[]
+$$;
+-- </main-depart>
+
+-- Les paquets enregistrés d'un membre : trois places (1 à 3), dont son paquet de défense, celui que la machine jouera
+-- quand un autre membre le défiera (plus tard). Chacun garde son familier.
+create table if not exists internal.main_paquets (
+  user_id uuid not null references public.profiles (user_id) on delete cascade,
+  numero integer not null check (numero between 1 and 3),
+  cartes text[] not null check (cardinality(cartes) between 20 and 30),
+  -- Le familier qui accompagne ce paquet tout le duel ; null : aucun.
+  familier text references internal.familiers (familier),
+  defense boolean not null default false,
+  maj_le timestamptz not null default now(),
+  primary key (user_id, numero)
+);
+create unique index if not exists main_paquets_une_defense on internal.main_paquets (user_id) where defense;
+
+/* ---------- Les parties ---------- */
+
+create table if not exists internal.main_parties (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles (user_id) on delete cascade,
+  contre text not null default 'machine' check (contre in ('machine')),
+  -- La machine d'en face, de la plus facile à la plus dure : 'hasard', 'glouton' ou 'econome'.
+  niveau text not null check (niveau in ('hasard', 'glouton', 'econome')),
+  -- Le paquet joué (0 : le paquet de départ ; 1 à 3 : un paquet enregistré), ses cartes et son familier, fixés au début.
+  numero integer not null check (numero between 0 and 3),
+  paquet text[] not null,
+  familier text,
+  -- Le paquet modeste de la machine et son familier (famille et rareté), tirés par le serveur.
+  paquet_machine text[] not null,
+  familier_machine integer[] not null check (cardinality(familier_machine) = 2),
+  -- Le jeu était ouvert et le compte n'était pas en essai du mode GOD. Rien ne se gagne encore : une migration suivante ne
+  -- récompensera que les parties comptées.
+  compte boolean not null,
+  -- Le jour où la partie a commencé, à l'heure de Paris.
+  jour date not null,
+  -- Les deux camps du moteur : le tien (le camp 0) et celui de la machine (le camp 1).
+  camp_joueur internal.main_camp not null,
+  camp_machine internal.main_camp not null,
+  -- La manche en cours.
+  manche integer not null default 1 check (manche between 1 and 100),
+  -- Le hasard : la graine tirée au début, et celle où il en est. Jamais montrées.
+  graine_depart bigint not null check (graine_depart between 1 and 2147483646),
+  graine bigint not null check (graine between 1 and 2147483646),
+  -- Les masques sur la main de ce qui a été jeté cette manche (par toi, par la machine) et de la pose de la machine,
+  -- gardée face cachée jusqu'à ta pose : jamais montrés, seulement leur nombre de cartes.
+  jete_joueur integer not null default 0,
+  jete_machine integer not null default 0,
+  pose_machine integer not null default 0,
+  -- Les manches jouées : { defausses: [toi, machine], poses: [toi, machine] (masques), rapport (celui du moteur) }.
+  manches jsonb not null default '[]',
+  fini boolean not null default false,
+  -- De ton côté : 1 gagné, -1 perdu, 0 égalité.
+  verdict integer check (verdict in (-1, 0, 1)),
+  abandon boolean not null default false,
+  commence_le timestamptz not null default now(),
+  joue_le timestamptz not null default now(),
+  fini_le timestamptz,
+  check (fini = (verdict is not null)),
+  check (fini = (fini_le is not null))
+);
+create unique index if not exists main_parties_une_en_cours on internal.main_parties (user_id) where not fini;
+create index if not exists main_parties_finies on internal.main_parties (user_id, fini_le desc) where fini;
+
+-- Tables privées : seules les fonctions ci-dessous les lisent ou les écrivent.
+alter table internal.main_paquets enable row level security;
+alter table internal.main_parties enable row level security;
+revoke all on table internal.main_paquets, internal.main_parties from public, anon, authenticated;
+
+/* ---------- Les aides de l'écran ---------- */
+
+-- Le joueur : un compte validé avec son Gaulois, permis par l'interrupteur (internal.main_permis). Sinon une erreur.
+create or replace function internal.main_joueur() returns uuid
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_uid uuid := internal.village_acheteur();
+begin
+  if not internal.main_permis(v_uid) then perform internal.fail('main_fermee'); end if;
+  return v_uid;
+end $$;
+
+-- Le numéro de la machine d'un niveau dans le moteur (0 la gloutonne, 1 l'économe, 2 le hasard) ; null : niveau inconnu.
+create or replace function internal.main_machine_du_niveau(p_niveau text) returns integer
+language sql immutable set search_path = public, pg_temp as $$
+  select case p_niveau when 'glouton' then 0 when 'econome' then 1 when 'hasard' then 2 end
+$$;
+
+-- Le nombre de cartes d'un masque.
+create or replace function internal.main_nombre(p_mask integer) returns integer
+language sql immutable set search_path = public, pg_temp as $$
+  select length(replace(greatest(0, coalesce(p_mask, 0))::bit(32)::text, '0', ''))
+$$;
+
+-- Un paquet en tableau, depuis la liste JSON de l'écran ; null s'il est mal formé (pas une liste de 60 noms d'objets au plus).
+create or replace function internal.main_paquet_lu(p_cartes jsonb) returns text[]
+language plpgsql immutable set search_path = public, pg_temp as $$
+declare
+  v_r text[] := '{}';
+  v_e jsonb;
+begin
+  if p_cartes is null or jsonb_typeof(p_cartes) <> 'array' then return null; end if;
+  if jsonb_array_length(p_cartes) > 60 then return null; end if;
+  for v_e in select x from jsonb_array_elements(p_cartes) as x loop
+    if jsonb_typeof(v_e) <> 'string' or (v_e #>> '{}') !~ '^[a-z][a-z0-9-]{0,39}$' then return null; end if;
+    v_r := v_r || (v_e #>> '{}');
+  end loop;
+  return v_r;
+end $$;
+
+-- Pourquoi ce compte ne peut pas jouer ce paquet avec ce familier, ou null : 'paquet_refuse' (les règles du paquet,
+-- internal.main_refus_du_paquet), 'paquet_non_possede' (une carte qui n'est pas de base et qu'il n'a pas dans sa
+-- garde-robe) ou 'familier_non_possede'.
+create or replace function internal.main_refus_du_paquet_de(p_uid uuid, p_cartes text[], p_familier text) returns text
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  if internal.main_refus_du_paquet(p_cartes) is not null then return 'paquet_refuse'; end if;
+  if exists (
+    select 1 from unnest(p_cartes) as x(objet) join internal.duel_cartes c on c.objet = x.objet
+    where c.rarete <> 'base' and not exists (
+      select 1 from internal.gaulois_inventaire i where i.user_id = p_uid and i.emplacement = c.emplacement and i.objet = c.objet and i.quantite >= 1)
+  ) then
+    return 'paquet_non_possede';
+  end if;
+  if p_familier is not null and (internal.main_familier(p_familier) is null
+    or not exists (select 1 from internal.gaulois_familiers f where f.user_id = p_uid and f.familier = p_familier)) then
+    return 'familier_non_possede';
+  end if;
+  return null;
+end $$;
+
+-- Le familier du paquet de départ : celui que le Gaulois montre, s'il est bien à lui ; sinon aucun.
+create or replace function internal.main_familier_du_depart(p_uid uuid) returns text
+language sql stable security definer set search_path = public, pg_temp as $$
+  select m.familier from internal.gaulois_montre(p_uid) m
+  where m.familier is not null and internal.main_familier(m.familier) is not null
+    and exists (select 1 from internal.gaulois_familiers f where f.user_id = p_uid and f.familier = m.familier)
+$$;
+
+-- Les paquets enregistrés d'un compte, pour l'écran, avec la raison qui empêche de jouer chacun (null : jouable).
+create or replace function internal.main_paquets_json(p_uid uuid) returns jsonb
+language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'numero', p.numero, 'cartes', to_jsonb(p.cartes), 'familier', p.familier, 'defense', p.defense, 'maj_le', p.maj_le,
+      'refus', internal.main_refus_du_paquet_de(p_uid, p.cartes, p.familier)) order by p.numero), '[]'::jsonb)
+  from internal.main_paquets p where p.user_id = p_uid
+$$;
+
+-- Le masque sur la main des places du paquet `p_places` : des cartes de la main, chacune une fois, 8 au plus ; null sinon.
+create or replace function internal.main_masque(p_main integer[], p_places integer[]) returns integer
+language plpgsql immutable set search_path = public, pg_temp as $$
+declare
+  v_m integer := 0;
+  v_p integer;
+  v_i integer;
+begin
+  if p_places is null or coalesce(cardinality(p_places), 0) = 0 or cardinality(p_places) > 8 then return null; end if;
+  foreach v_p in array p_places loop
+    if v_p is null then return null; end if;
+    v_i := array_position(p_main, v_p);
+    if v_i is null or v_i > 30 or (v_m & (1 << (v_i - 1))) <> 0 then return null; end if;
+    v_m := v_m | (1 << (v_i - 1));
+  end loop;
+  return v_m;
+end $$;
+
+-- Ouvre la manche p_num : son début (pioche, ce qui passe d'une manche à l'autre), puis la défausse de la machine et sa
+-- pose, gardée face cachée. Rend les deux camps, la graine, et les masques de la machine (jetées, posées).
+create or replace function internal.main_ouvrir_la_manche(p_cj internal.main_camp, p_cm internal.main_camp, p_num integer, p_g bigint,
+  out o_cj internal.main_camp, out o_cm internal.main_camp, out o_g bigint, out o_jete integer, out o_pose integer)
+language plpgsql stable set search_path = public, pg_temp as $$
+declare
+  v_r record;
+begin
+  v_r := internal.main_debut_de_manche(p_cj, p_cm, p_num, p_g);
+  o_cj := v_r.o_c0;
+  o_cm := v_r.o_c1;
+  o_g := v_r.o_g;
+  o_jete := internal.main_choisir_defausse(o_cm, o_cj);
+  if o_jete <> 0 then
+    v_r := internal.main_defausser(o_cm, o_jete, o_g);
+    o_cm := v_r.o_c;
+    o_g := v_r.o_g;
+  end if;
+  v_r := internal.main_choisir(o_cm, o_cj, o_g);
+  o_pose := v_r.o_mask;
+  o_g := v_r.o_g;
+end $$;
+
+-- Le côté public d'un camp : tout, sauf les fiches de ses cartes, sa pioche (seulement son nombre), sa main et sa défausse
+-- (que l'appelant ajoute, selon le camp).
+create or replace function internal.main_camp_public(p_c internal.main_camp) returns jsonb
+language sql immutable set search_path = public, pg_temp as $$
+  select (to_jsonb(p_c) - 'cartes' - 'pioche' - 'main' - 'defausse' - 'machine')
+    || jsonb_build_object('pioche', coalesce(cardinality(p_c.pioche), 0))
+$$;
+
+-- Une partie, pour l'écran (PartieDeLaMain du contrat). Jamais la graine, ni la main, la pioche ou la défausse de la
+-- machine, ni ce qu'elle a jeté ou posé avant ta pose : seulement combien. Les manches jouées disent les cartes révélées.
+create or replace function internal.main_partie_json(p_id bigint) returns jsonb
+language sql stable security definer set search_path = public, pg_temp as $$
+  select jsonb_build_object(
+    'partie', d.id,
+    'contre', d.contre,
+    'niveau', d.niveau,
+    'numero', d.numero,
+    'compte', d.compte,
+    'manche', d.manche,
+    'fini', d.fini,
+    'verdict', d.verdict,
+    'abandon', d.abandon,
+    'commence_le', d.commence_le,
+    'joue_le', d.joue_le,
+    'fini_le', d.fini_le,
+    'moi', internal.main_camp_public(d.camp_joueur) || jsonb_build_object(
+      'paquet', to_jsonb(d.paquet),
+      'familier', d.familier,
+      'main', to_jsonb(coalesce((d.camp_joueur).main, '{}')),
+      'defausse', to_jsonb(coalesce((d.camp_joueur).defausse, '{}')),
+      'jetees', internal.main_nombre(d.jete_joueur)),
+    'machine', internal.main_camp_public(d.camp_machine) || jsonb_build_object(
+      'familier', to_jsonb(d.familier_machine),
+      'main', coalesce(cardinality((d.camp_machine).main), 0),
+      'defausse', coalesce(cardinality((d.camp_machine).defausse), 0),
+      'jetees', case when d.fini then 0 else internal.main_nombre(d.jete_machine) end,
+      'posees', case when d.fini then 0 else internal.main_nombre(d.pose_machine) end),
+    'manches', coalesce((
+      select jsonb_agg(jsonb_build_object(
+          'jetees', jsonb_build_array(internal.main_nombre((m -> 'defausses' ->> 0)::integer), internal.main_nombre((m -> 'defausses' ->> 1)::integer)),
+          'cartes', jsonb_build_array(
+            (select coalesce(jsonb_agg(d.paquet[x.p::integer + 1] order by x.o), '[]'::jsonb)
+             from jsonb_array_elements_text(m -> 'rapport' -> 'poses' -> 0) with ordinality as x(p, o)),
+            (select coalesce(jsonb_agg(d.paquet_machine[x.p::integer + 1] order by x.o), '[]'::jsonb)
+             from jsonb_array_elements_text(m -> 'rapport' -> 'poses' -> 1) with ordinality as x(p, o))),
+          'rapport', m -> 'rapport') order by e.i)
+      from jsonb_array_elements(d.manches) with ordinality as e(m, i)), '[]'::jsonb))
+  from internal.main_parties d where d.id = p_id
+$$;
+
+-- Finit une partie : son issue (de ton côté). Rien ne se gagne encore, rien ne s'annonce : les pas du pass, le tableau et
+-- l'annonce viendront avec une migration suivante, seulement pour une partie comptée (`compte`).
+create or replace function internal.main_finir(p_id bigint, p_verdict integer, p_abandon boolean) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  update internal.main_parties d
+  set fini = true, verdict = p_verdict, abandon = p_abandon, jete_joueur = 0, jete_machine = 0, pose_machine = 0, fini_le = now()
+  where d.id = p_id and not d.fini;
+end $$;
+
+-- Une partie laissée 24 heures sans rien jouer est perdue par abandon.
+create or replace function internal.main_abandonner_les_vieilles(p_uid uuid) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_id bigint;
+begin
+  for v_id in select d.id from internal.main_parties d where d.user_id = p_uid and not d.fini and d.joue_le < now() - interval '24 hours' loop
+    perform internal.main_finir(v_id, -1, true);
+  end loop;
+end $$;
+
+-- La partie en cours du compte, verrouillée, prête à jouer la manche `p_manche` ; sinon une erreur.
+create or replace function internal.main_partie_a_jouer(p_uid uuid, p_partie bigint, p_manche integer) returns internal.main_parties
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_d internal.main_parties%rowtype;
+begin
+  select * into v_d from internal.main_parties d where d.id = p_partie and d.user_id = p_uid for update;
+  if not found then perform internal.fail('duel_inconnu'); end if;
+  if v_d.fini then perform internal.fail('partie_finie'); end if;
+  if p_manche is distinct from v_d.manche then perform internal.fail('mauvaise_manche'); end if;
+  return v_d;
+end $$;
+
+/* ---------- Pour les membres ---------- */
+
+-- Tout l'écran de « La main de Gaulois » (EtatDeLaMain du contrat).
+create or replace function public.get_main_gaulois() returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_uid uuid;
+  v_detail text;
+begin
+  if internal.limit_exceeded() then return internal.error_json('rate_limited', ''); end if;
+  begin
+    v_uid := internal.main_joueur();
+    perform internal.main_abandonner_les_vieilles(v_uid);
+    return jsonb_build_object(
+      'ok', true,
+      'ouvert', coalesce((select o.ouvert from internal.main_ouverte o where o.id), false),
+      'version', internal.main_version(),
+      'collection', coalesce((
+        select jsonb_agg(c.objet order by c.rang) from internal.duel_cartes c
+        where c.rarete = 'base' or exists (
+          select 1 from internal.gaulois_inventaire i where i.user_id = v_uid and i.emplacement = c.emplacement and i.objet = c.objet and i.quantite >= 1)
+      ), '[]'::jsonb),
+      'familiers', coalesce((
+        select jsonb_agg(f.familier order by f.familier) from internal.gaulois_familiers f
+        where f.user_id = v_uid and internal.main_familier(f.familier) is not null
+      ), '[]'::jsonb),
+      'depart', jsonb_build_object('cartes', to_jsonb(internal.main_paquet_de_depart()), 'familier', internal.main_familier_du_depart(v_uid)),
+      'paquets', internal.main_paquets_json(v_uid),
+      'partie', (select internal.main_partie_json(d.id) from internal.main_parties d where d.user_id = v_uid and not d.fini),
+      'derniere', (select internal.main_partie_json(d.id) from internal.main_parties d where d.user_id = v_uid and d.fini order by d.fini_le desc, d.id desc limit 1),
+      'bilan', (
+        select jsonb_build_object(
+          'victoires', count(*) filter (where d.verdict = 1),
+          'defaites', count(*) filter (where d.verdict = -1),
+          'egalites', count(*) filter (where d.verdict = 0),
+          'abandons', count(*) filter (where d.abandon))
+        from internal.main_parties d where d.user_id = v_uid and d.fini)
+    );
+  exception when sqlstate 'GA001' then
+    get stacked diagnostics v_detail = pg_exception_detail;
+    return internal.error_json(sqlerrm, v_detail);
+  end;
+end $$;
+
+-- Enregistre le paquet `p_numero` (1 à 3) : ses cartes `p_cartes` (une liste JSON de noms d'objets) et son familier
+-- `p_familier` (null : aucun), un paquet que le compte peut jouer. Le premier paquet enregistré devient le paquet de défense.
+create or replace function public.enregistrer_paquet_main_gaulois(p_numero integer, p_cartes jsonb, p_familier text) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_uid uuid;
+  v_cartes text[] := internal.main_paquet_lu(p_cartes);
+  v_refus text;
+  v_detail text;
+begin
+  if internal.limit_exceeded() then return internal.error_json('rate_limited', ''); end if;
+  begin
+    v_uid := internal.main_joueur();
+    perform internal.village_verrou(v_uid);
+    if p_numero is null or p_numero not between 1 and 3 or char_length(coalesce(p_familier, '')) > 64 then perform internal.fail('invalid_request'); end if;
+    if v_cartes is null then perform internal.fail('paquet_invalide'); end if;
+    v_refus := internal.main_refus_du_paquet(v_cartes);
+    if v_refus is not null then perform internal.fail('paquet_refuse', jsonb_build_object('raison', v_refus)); end if;
+    v_refus := internal.main_refus_du_paquet_de(v_uid, v_cartes, p_familier);
+    if v_refus is not null then perform internal.fail(v_refus); end if;
+    insert into internal.main_paquets as p (user_id, numero, cartes, familier) values (v_uid, p_numero, v_cartes, p_familier)
+    on conflict (user_id, numero) do update set cartes = excluded.cartes, familier = excluded.familier, maj_le = now();
+    if not exists (select 1 from internal.main_paquets p where p.user_id = v_uid and p.defense) then
+      update internal.main_paquets p set defense = true where p.user_id = v_uid and p.numero = p_numero;
+    end if;
+    return jsonb_build_object('ok', true, 'paquets', internal.main_paquets_json(v_uid));
+  exception when sqlstate 'GA001' then
+    get stacked diagnostics v_detail = pg_exception_detail;
+    return internal.error_json(sqlerrm, v_detail);
+  end;
+end $$;
+
+-- Fait du paquet enregistré `p_numero` le paquet de défense.
+create or replace function public.choisir_defense_main_gaulois(p_numero integer) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_uid uuid;
+  v_detail text;
+begin
+  if internal.limit_exceeded() then return internal.error_json('rate_limited', ''); end if;
+  begin
+    v_uid := internal.main_joueur();
+    perform internal.village_verrou(v_uid);
+    if not exists (select 1 from internal.main_paquets p where p.user_id = v_uid and p.numero = p_numero) then perform internal.fail('paquet_inconnu'); end if;
+    update internal.main_paquets p set defense = false where p.user_id = v_uid and p.defense and p.numero <> p_numero;
+    update internal.main_paquets p set defense = true where p.user_id = v_uid and p.numero = p_numero;
+    return jsonb_build_object('ok', true, 'paquets', internal.main_paquets_json(v_uid));
+  exception when sqlstate 'GA001' then
+    get stacked diagnostics v_detail = pg_exception_detail;
+    return internal.error_json(sqlerrm, v_detail);
+  end;
+end $$;
+
+-- Commence une partie contre la machine `p_niveau` ('hasard', 'glouton' ou 'econome'), avec le paquet `p_numero` (0 : le
+-- paquet de départ ; 1 à 3 : un paquet enregistré). Le serveur tire la graine au hasard, puis, de cette graine, le paquet
+-- modeste de la machine et son familier, distribue, et ouvre la première manche : la machine jette, puis pose face cachée.
+create or replace function public.commencer_main_gaulois(p_niveau text, p_numero integer) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_uid uuid;
+  v_machine integer := internal.main_machine_du_niveau(p_niveau);
+  v_paquet text[];
+  v_familier text;
+  v_refus text;
+  v_g0 bigint;
+  v_g bigint;
+  v_pm text[];
+  v_fm integer[];
+  v_r record;
+  v_o record;
+  v_id bigint;
+  v_detail text;
+begin
+  if internal.limit_exceeded() then return internal.error_json('rate_limited', ''); end if;
+  begin
+    v_uid := internal.main_joueur();
+    perform internal.village_verrou(v_uid);
+    perform internal.main_abandonner_les_vieilles(v_uid);
+    if exists (select 1 from internal.main_parties d where d.user_id = v_uid and not d.fini) then perform internal.fail('partie_en_cours'); end if;
+    if v_machine is null or p_numero is null or p_numero not between 0 and 3 then perform internal.fail('invalid_request'); end if;
+    if p_numero = 0 then
+      v_paquet := internal.main_paquet_de_depart();
+      v_familier := internal.main_familier_du_depart(v_uid);
+    else
+      select p.cartes, p.familier into v_paquet, v_familier from internal.main_paquets p where p.user_id = v_uid and p.numero = p_numero;
+      if not found then perform internal.fail('paquet_inconnu'); end if;
+      v_refus := internal.main_refus_du_paquet_de(v_uid, v_paquet, v_familier);
+      if v_refus is not null then perform internal.fail(v_refus); end if;
+    end if;
+    v_g0 := 1 + floor(internal.village_hasard() * 2147483646)::bigint;
+    v_r := internal.main_paquet_modeste(v_g0);
+    v_pm := v_r.o_paquet;
+    v_g := v_r.o_g;
+    v_r := internal.main_familier_de_la_machine(v_g);
+    v_fm := array[v_r.o_fam, v_r.o_rang];
+    v_g := v_r.o_g;
+    v_r := internal.main_nouveau_duel(v_paquet, v_pm, array[-1, v_machine], coalesce(internal.main_familier(v_familier), array[-1, 0]) || v_fm, v_g);
+    v_o := internal.main_ouvrir_la_manche(v_r.o_c0, v_r.o_c1, 1, v_r.o_g);
+    insert into internal.main_parties (user_id, niveau, numero, paquet, familier, paquet_machine, familier_machine, compte, jour,
+      camp_joueur, camp_machine, graine_depart, graine, jete_machine, pose_machine)
+    values (v_uid, p_niveau, p_numero, v_paquet, v_familier, v_pm, v_fm,
+      coalesce((select o.ouvert from internal.main_ouverte o where o.id), false) and not internal.duel_en_essai(v_uid),
+      internal.duel_jour(now()), v_o.o_cj, v_o.o_cm, v_g0, v_o.o_g, v_o.o_jete, v_o.o_pose)
+    returning id into v_id;
+    return jsonb_build_object('ok', true, 'partie', internal.main_partie_json(v_id));
+  exception when sqlstate 'GA001' then
+    get stacked diagnostics v_detail = pg_exception_detail;
+    return internal.error_json(sqlerrm, v_detail);
+  end;
+end $$;
+
+-- Ta défausse de la manche `p_manche` : les cartes de ta main aux places `p_places` du paquet (1 à 3, une fois par manche),
+-- jetées, et autant de piochées. La machine a déjà jeté et posé.
+create or replace function public.defausser_main_gaulois(p_partie bigint, p_manche integer, p_places integer[]) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_uid uuid;
+  v_d internal.main_parties%rowtype;
+  v_mask integer;
+  v_refus text;
+  v_r record;
+  v_detail text;
+begin
+  if internal.limit_exceeded() then return internal.error_json('rate_limited', ''); end if;
+  begin
+    v_uid := internal.main_joueur();
+    perform internal.village_verrou(v_uid);
+    perform internal.main_abandonner_les_vieilles(v_uid);
+    v_d := internal.main_partie_a_jouer(v_uid, p_partie, p_manche);
+    v_mask := internal.main_masque((v_d.camp_joueur).main, p_places);
+    if v_mask is null then perform internal.fail('cartes_invalides'); end if;
+    v_refus := internal.main_refus_de_la_defausse(v_d.camp_joueur, v_mask);
+    if v_refus is not null then perform internal.fail('defausse_refusee', jsonb_build_object('raison', v_refus)); end if;
+    v_r := internal.main_defausser(v_d.camp_joueur, v_mask, v_d.graine);
+    update internal.main_parties d set camp_joueur = v_r.o_c, graine = v_r.o_g, jete_joueur = v_mask, joue_le = now() where d.id = v_d.id;
+    return jsonb_build_object('ok', true, 'partie', internal.main_partie_json(v_d.id));
+  exception when sqlstate 'GA001' then
+    get stacked diagnostics v_detail = pg_exception_detail;
+    return internal.error_json(sqlerrm, v_detail);
+  end;
+end $$;
+
+-- Ta pose de la manche `p_manche` : les cartes de ta main aux places `p_places` du paquet. La manche se résout contre la
+-- pose de la machine, gardée face cachée depuis l'ouverture ; puis la manche suivante s'ouvre, ou la partie finit. La
+-- dernière manche de `manches` dit ce qui s'est passé.
+create or replace function public.poser_main_gaulois(p_partie bigint, p_manche integer, p_places integer[]) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_uid uuid;
+  v_d internal.main_parties%rowtype;
+  v_mask integer;
+  v_refus text;
+  v_r record;
+  v_o record;
+  v_manches jsonb;
+  v_gagnant integer;
+  v_detail text;
+begin
+  if internal.limit_exceeded() then return internal.error_json('rate_limited', ''); end if;
+  begin
+    v_uid := internal.main_joueur();
+    perform internal.village_verrou(v_uid);
+    perform internal.main_abandonner_les_vieilles(v_uid);
+    v_d := internal.main_partie_a_jouer(v_uid, p_partie, p_manche);
+    v_mask := internal.main_masque((v_d.camp_joueur).main, p_places);
+    if v_mask is null then perform internal.fail('cartes_invalides'); end if;
+    v_refus := internal.main_refus_de_la_pose(v_d.camp_joueur, v_mask);
+    if v_refus is not null then perform internal.fail('pose_refusee', jsonb_build_object('raison', v_refus)); end if;
+    v_r := internal.main_resoudre(v_d.camp_joueur, v_d.camp_machine, v_d.manche, array[v_mask, v_d.pose_machine], v_d.graine);
+    v_manches := v_d.manches || jsonb_build_array(jsonb_build_object(
+      'defausses', jsonb_build_array(v_d.jete_joueur, v_d.jete_machine), 'poses', jsonb_build_array(v_mask, v_d.pose_machine), 'rapport', v_r.o_rapport));
+    if v_r.o_rapport -> 'fini' <> 'null'::jsonb then
+      update internal.main_parties d
+      set camp_joueur = v_r.o_c0, camp_machine = v_r.o_c1, graine = v_r.o_g, manches = v_manches, joue_le = now()
+      where d.id = v_d.id;
+      v_gagnant := (v_r.o_rapport -> 'fini' ->> 'gagnant')::integer;
+      perform internal.main_finir(v_d.id, case v_gagnant when 0 then 1 when 1 then -1 else 0 end, false);
+    else
+      v_o := internal.main_ouvrir_la_manche(v_r.o_c0, v_r.o_c1, v_d.manche + 1, v_r.o_g);
+      update internal.main_parties d
+      set camp_joueur = v_o.o_cj, camp_machine = v_o.o_cm, graine = v_o.o_g, manches = v_manches, manche = v_d.manche + 1,
+        jete_joueur = 0, jete_machine = v_o.o_jete, pose_machine = v_o.o_pose, joue_le = now()
+      where d.id = v_d.id;
+    end if;
+    return jsonb_build_object('ok', true, 'partie', internal.main_partie_json(v_d.id));
+  exception when sqlstate 'GA001' then
+    get stacked diagnostics v_detail = pg_exception_detail;
+    return internal.error_json(sqlerrm, v_detail);
+  end;
+end $$;
+
+-- Abandonne la partie : elle est perdue.
+create or replace function public.abandonner_main_gaulois(p_partie bigint) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_uid uuid;
+  v_d internal.main_parties%rowtype;
+  v_detail text;
+begin
+  if internal.limit_exceeded() then return internal.error_json('rate_limited', ''); end if;
+  begin
+    v_uid := internal.main_joueur();
+    perform internal.village_verrou(v_uid);
+    select * into v_d from internal.main_parties d where d.id = p_partie and d.user_id = v_uid for update;
+    if not found then perform internal.fail('duel_inconnu'); end if;
+    if v_d.fini then perform internal.fail('partie_finie'); end if;
+    perform internal.main_finir(v_d.id, -1, true);
+    return jsonb_build_object('ok', true, 'partie', internal.main_partie_json(v_d.id));
+  exception when sqlstate 'GA001' then
+    get stacked diagnostics v_detail = pg_exception_detail;
+    return internal.error_json(sqlerrm, v_detail);
+  end;
+end $$;
+
 /* ---------- Les droits ---------- */
 
 do $$
 declare
   v_f text;
 begin
-  revoke all on table internal.main_ouverte, internal.main_familles, internal.main_cartes from public, anon, authenticated;
+  revoke all on table internal.main_ouverte, internal.main_familles, internal.main_cartes, internal.main_paquets, internal.main_parties
+    from public, anon, authenticated;
   foreach v_f in array array[
     'internal.main_version()', 'internal.main_permis(uuid)', 'internal.main_melanger(integer[], bigint)',
     'internal.main_piocher(internal.main_camp, integer, bigint)', 'internal.main_nouveau_camp(text[], integer)',
@@ -1256,11 +1803,29 @@ begin
     'internal.main_resoudre(internal.main_camp, internal.main_camp, integer, integer[], bigint)',
     'internal.main_paquet_modeste(bigint)', 'internal.main_familier_de_la_machine(bigint)', 'internal.main_familier(text)',
     'internal.main_refus_du_paquet(text[])',
-    'internal.main_duel_entier(text[], text[], integer[], integer[], bigint)'
+    'internal.main_duel_entier(text[], text[], integer[], integer[], bigint)',
+    'internal.main_paquet_de_depart()', 'internal.main_joueur()', 'internal.main_machine_du_niveau(text)', 'internal.main_nombre(integer)',
+    'internal.main_paquet_lu(jsonb)', 'internal.main_refus_du_paquet_de(uuid, text[], text)', 'internal.main_familier_du_depart(uuid)',
+    'internal.main_paquets_json(uuid)', 'internal.main_masque(integer[], integer[])',
+    'internal.main_ouvrir_la_manche(internal.main_camp, internal.main_camp, integer, bigint)', 'internal.main_camp_public(internal.main_camp)',
+    'internal.main_partie_json(bigint)', 'internal.main_finir(bigint, integer, boolean)', 'internal.main_abandonner_les_vieilles(uuid)',
+    'internal.main_partie_a_jouer(uuid, bigint, integer)',
+    'public.get_main_gaulois()', 'public.enregistrer_paquet_main_gaulois(integer, jsonb, text)', 'public.choisir_defense_main_gaulois(integer)',
+    'public.commencer_main_gaulois(text, integer)', 'public.defausser_main_gaulois(bigint, integer, integer[])',
+    'public.poser_main_gaulois(bigint, integer, integer[])', 'public.abandonner_main_gaulois(bigint)'
   ] loop
     execute format('revoke all on function %s from public, anon, authenticated', v_f);
   end loop;
 end $$;
+
+-- Les fonctions de l'écran, pour les membres connectés seulement (chacune revérifie le compte et l'interrupteur).
+grant execute on function public.get_main_gaulois() to authenticated;
+grant execute on function public.enregistrer_paquet_main_gaulois(integer, jsonb, text) to authenticated;
+grant execute on function public.choisir_defense_main_gaulois(integer) to authenticated;
+grant execute on function public.commencer_main_gaulois(text, integer) to authenticated;
+grant execute on function public.defausser_main_gaulois(bigint, integer, integer[]) to authenticated;
+grant execute on function public.poser_main_gaulois(bigint, integer, integer[]) to authenticated;
+grant execute on function public.abandonner_main_gaulois(bigint) to authenticated;
 
 /* ---------- La ligne de contrôle ---------- */
 

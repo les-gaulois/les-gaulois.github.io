@@ -11,6 +11,7 @@ import { errorMessage } from "./errors";
 import { setPlayerView } from "./vue-joueur";
 import type { AdversairesDuDuel, ContreQui, EtatDuDuel, MainDuDuel, MainEnregistree, PartieRendue } from "../village/contrat-duel";
 import type { EtatDesSalles } from "../village/contrat-salles";
+import type { EtatDeLaMain, NiveauDeLaMain, NumeroDePaquet, PaquetsDeLaMain, PartieDeLaMainRendue } from "../village/contrat-main";
 import type {
   CoupDeLaCourse, CoupDeLaMachine, CoupDeLaPalissade, CoupDeLaRoue, CoupDesDes, CoupDuVingtEtUn, EtatDuCasino, LectureDuVingtEtUn, MisesDeLaRoue, MisesDesDes,
   ReponseDuVingtEtUn, CoupDuPoker, DonneDuPoker,
@@ -246,6 +247,33 @@ export const duel = {
   jouerManche: (partie: number, manche: number, carte: number): Promise<PartieRendue> => call<PartieRendue>("jouer_manche_duel", { p_partie: partie, p_manche: manche, p_carte: carte }),
   /** Abandonne la partie : elle est perdue. */
   abandonner: (partie: number): Promise<PartieRendue> => call<PartieRendue>("abandonner_duel", { p_partie: partie }),
+};
+
+/**
+ * « La main de Gaulois », le nouveau duel de cartes (migration `20261128002000_main_de_gaulois`, formes des réponses :
+ * `src/lib/village/contrat-main.ts`). Le serveur tire la graine, garde la main, la pioche et la pose de la machine, et ne
+ * montre que combien elle a jeté et posé. Les cartes se désignent par leur place dans le paquet. Un refus devient une
+ * `ServerError` dont le code est dans `REFUS_DE_LA_MAIN`.
+ */
+export const mainDeGaulois = {
+  /** Tout l'écran : collection, familiers, paquets, partie en cours et dernière partie. */
+  etat: (): Promise<EtatDeLaMain> => call<EtatDeLaMain>("get_main_gaulois"),
+  /** Enregistre un des trois paquets (de 20 à 30 objets) et son familier (null : aucun). */
+  enregistrerPaquet: (numero: NumeroDePaquet, cartes: readonly string[], familier: string | null): Promise<PaquetsDeLaMain> =>
+    call<PaquetsDeLaMain>("enregistrer_paquet_main_gaulois", { p_numero: numero, p_cartes: cartes, p_familier: familier }),
+  /** Fait d'un paquet enregistré le paquet de défense. */
+  choisirDefense: (numero: NumeroDePaquet): Promise<PaquetsDeLaMain> => call<PaquetsDeLaMain>("choisir_defense_main_gaulois", { p_numero: numero }),
+  /** Une partie contre la machine, avec le paquet de départ (0) ou un paquet enregistré. */
+  commencer: (niveau: NiveauDeLaMain, numero: 0 | NumeroDePaquet): Promise<PartieDeLaMainRendue> =>
+    call<PartieDeLaMainRendue>("commencer_main_gaulois", { p_niveau: niveau, p_numero: numero }),
+  /** Ta défausse de la manche `manche` : les places de 1 à 3 cartes de ta main. */
+  defausser: (partie: number, manche: number, places: readonly number[]): Promise<PartieDeLaMainRendue> =>
+    call<PartieDeLaMainRendue>("defausser_main_gaulois", { p_partie: partie, p_manche: manche, p_places: places }),
+  /** Ta pose de la manche `manche` : les places des cartes posées ; la réponse dit la manche jouée et la suite. */
+  poser: (partie: number, manche: number, places: readonly number[]): Promise<PartieDeLaMainRendue> =>
+    call<PartieDeLaMainRendue>("poser_main_gaulois", { p_partie: partie, p_manche: manche, p_places: places }),
+  /** Abandonne la partie : elle est perdue. */
+  abandonner: (partie: number): Promise<PartieDeLaMainRendue> => call<PartieDeLaMainRendue>("abandonner_main_gaulois", { p_partie: partie }),
 };
 
 /**

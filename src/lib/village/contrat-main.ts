@@ -1,0 +1,231 @@
+/**
+ * Le contrat de « La main de Gaulois », le nouveau duel de cartes de « Mon Gaulois » (chantier du 28 novembre 2026), entre
+ * l'écran et le serveur. Le serveur décide de tout : il tire la graine, garde la main, la pioche et la pose de la machine,
+ * résout chaque manche en SQL avec le même moteur que `supabase/functions/code-discord/duel/main/` (au bit près). Ce fichier
+ * dit la forme de ses réponses, ses codes de refus et ses chiffres ; les règles sont dans le moteur, que l'écran emploie pour
+ * montrer la combinaison et son score avant de poser (`campDuMoteur`, puis `scoreDe` ou `detailDuScore`).
+ *
+ * Fonctions SQL (migration 20261128002000_main_de_gaulois, appelées par `mainDeGaulois` de `src/lib/compte/api.ts`) :
+ * - `get_main_gaulois()` : tout l'écran d'un coup (`EtatDeLaMain`) ;
+ * - `enregistrer_paquet_main_gaulois(p_numero, p_cartes, p_familier)` : un des trois paquets enregistrés, avec son familier ;
+ *   le premier enregistré devient le paquet de défense (`PaquetsDeLaMain`) ;
+ * - `choisir_defense_main_gaulois(p_numero)` : le paquet de défense (`PaquetsDeLaMain`) ;
+ * - `commencer_main_gaulois(p_niveau, p_numero)` : une partie contre la machine, avec le paquet de départ (0) ou un paquet
+ *   enregistré (1 à 3) ; la première manche est ouverte : la machine a déjà jeté et posé, face cachée (`PartieDeLaMainRendue`) ;
+ * - `defausser_main_gaulois(p_partie, p_manche, p_places)` : ta défausse de la manche (`PartieDeLaMainRendue`) ;
+ * - `poser_main_gaulois(p_partie, p_manche, p_places)` : ta pose ; la manche se résout, la suivante s'ouvre ou la partie
+ *   finit ; la dernière entrée de `manches` dit ce qui s'est passé (`PartieDeLaMainRendue`) ;
+ * - `abandonner_main_gaulois(p_partie)` : la partie est perdue (`PartieDeLaMainRendue`).
+ *
+ * Une carte en jeu se désigne par sa place dans le paquet (de 0 à n - 1) : `paquet[place]` est l'objet. Les places envoyées
+ * doivent être dans ta main, chacune une fois.
+ *
+ * Tant que l'interrupteur `internal.main_ouverte` est faux, seul le titulaire du don de statères (le pilote) voit et joue :
+ * pour tout autre compte, ces fonctions refusent `main_fermee`. Rien ne se gagne encore, même ouvert : aucun statère, aucun
+ * pas du pass, aucune annonce. `compte` dit seulement si la partie pourra l'être (jeu ouvert, pas d'essai du mode GOD).
+ */
+import { JOUEUR, cartesDuPaquet } from "../../../supabase/functions/code-discord/duel/main/index";
+import type { Camp, Rapport } from "../../../supabase/functions/code-discord/duel/main/index";
+
+/** Les machines, de la plus facile à la plus dure. */
+export const NIVEAUX_DE_LA_MAIN = ["hasard", "glouton", "econome"] as const;
+export type NiveauDeLaMain = (typeof NIVEAUX_DE_LA_MAIN)[number];
+/** Le numéro de chaque machine dans le moteur (`GLOUTON`, `ECONOME`, `HASARD`). */
+export const MACHINE_DU_NIVEAU: Readonly<Record<NiveauDeLaMain, number>> = { glouton: 0, econome: 1, hasard: 2 };
+
+/** Les places des paquets enregistrés, et le numéro du paquet de départ (que tout membre joue sans posséder ses cartes). */
+export const PAQUETS_ENREGISTRES = 3;
+export const PAQUET_DE_DEPART = 0;
+export type NumeroDePaquet = 1 | 2 | 3;
+
+/** Une partie laissée sans rien jouer pendant ce temps est perdue par abandon. */
+export const HEURES_AVANT_ABANDON = 24;
+
+/** Ce qui empêche de jouer un paquet enregistré (son `refus`), ou de l'enregistrer. */
+export type RefusDuPaquet = "paquet_refuse" | "paquet_non_possede" | "familier_non_possede";
+
+/** Un paquet enregistré. */
+export interface PaquetEnregistre {
+  numero: NumeroDePaquet;
+  /** Les objets du paquet, de 20 à 30. */
+  cartes: readonly string[];
+  /** Le familier qui l'accompagne tout le duel ; null : aucun. */
+  familier: string | null;
+  /** Le paquet de défense, celui que la machine jouera quand un autre membre te défiera (plus tard). */
+  defense: boolean;
+  maj_le: string;
+  /** Pourquoi il ne se joue plus (une carte vendue, un familier perdu…), ou null. */
+  refus: RefusDuPaquet | null;
+}
+
+/**
+ * Le côté public d'un camp : les champs de `internal.main_camp` (ceux du `Camp` du moteur, en snake_case), sauf les fiches des
+ * cartes, l'ordre de la pioche et qui joue. `bonus` est celui de l'alliance active (`pan`, -1 : aucune), dans l'ordre de
+ * `CHAMPS_DU_BONUS`.
+ */
+export interface CampPublic {
+  vie: number;
+  vie_max: number;
+  elan: number;
+  elan_p: number;
+  gel_p: number;
+  saign: number;
+  bas_uses: number;
+  pan: number;
+  bonus: readonly number[];
+  coup_bonus: number;
+  fusee_faite: boolean;
+  limite: number;
+  moins: number;
+  moins_p: number;
+  perte: number;
+  /** Les défausses qui restent cette manche (0 ou 1). */
+  defausses: number;
+  /** Le familier dans le moteur : sa famille (-1 : aucun, 0 Ferme à 4 Drôles) et son chiffre. */
+  comp: number;
+  comp_n: number;
+  /** Le nombre de cartes de la pioche (jamais leur ordre). */
+  pioche: number;
+}
+
+/** Ton camp : ton paquet, ta main et ta défausse en places du paquet. */
+export interface MonCamp extends CampPublic {
+  paquet: readonly string[];
+  familier: string | null;
+  main: readonly number[];
+  defausse: readonly number[];
+  /** Les cartes que tu as jetées cette manche. */
+  jetees: number;
+}
+
+/** Le camp de la machine : seulement des nombres pour sa main et sa défausse ; ce qu'elle a jeté et posé, en nombre de cartes. */
+export interface CampDeLaMachine extends CampPublic {
+  /** Son familier : sa famille (0 Ferme à 4 Drôles) et sa rareté (0 commun ou 1 peu commun). */
+  familier: readonly [number, number];
+  main: number;
+  defausse: number;
+  /** Les cartes qu'elle a jetées puis posées face cachée cette manche, avant toi (0 quand la partie est finie). */
+  jetees: number;
+  posees: number;
+}
+
+/** Une manche jouée : les cartes jetées (en nombre), les cartes révélées (objets) et le rapport du moteur. */
+export interface MancheDeLaMain {
+  jetees: readonly [number, number];
+  /** Les objets posés, dans l'ordre de `rapport.poses` : les tiens, puis ceux de la machine. */
+  cartes: readonly [readonly string[], readonly string[]];
+  rapport: Rapport;
+}
+
+/** Une partie, en cours ou finie. Le camp 0 du moteur est toujours toi, le camp 1 la machine. */
+export interface PartieDeLaMain {
+  partie: number;
+  contre: "machine";
+  niveau: NiveauDeLaMain;
+  /** Le paquet joué : 0 le paquet de départ, 1 à 3 un paquet enregistré. */
+  numero: number;
+  compte: boolean;
+  /** La manche en cours (la dernière jouée quand la partie est finie). */
+  manche: number;
+  fini: boolean;
+  /** De ton côté : 1 gagné, -1 perdu, 0 égalité ; null tant que la partie dure. */
+  verdict: -1 | 0 | 1 | null;
+  abandon: boolean;
+  commence_le: string;
+  joue_le: string;
+  fini_le: string | null;
+  moi: MonCamp;
+  machine: CampDeLaMachine;
+  manches: readonly MancheDeLaMain[];
+}
+
+export interface BilanDeLaMain {
+  victoires: number;
+  defaites: number;
+  egalites: number;
+  abandons: number;
+}
+
+/** Tout l'écran. */
+export interface EtatDeLaMain {
+  ok: true;
+  ouvert: boolean;
+  /** La version du moteur installée sur le serveur (`VERSION_DE_LA_MAIN`). */
+  version: number;
+  /** Les cartes que le membre peut mettre dans un paquet : ses objets, et les cartes de base que tout le monde a. */
+  collection: readonly string[];
+  /** Ses familiers, ceux que le duel connaît. */
+  familiers: readonly string[];
+  /** Le paquet de départ, et le familier qui l'accompagne (celui que son Gaulois montre, ou aucun). */
+  depart: { cartes: readonly string[]; familier: string | null };
+  paquets: readonly PaquetEnregistre[];
+  /** La partie en cours, ou null. */
+  partie: PartieDeLaMain | null;
+  /** La dernière partie finie, ou null. */
+  derniere: PartieDeLaMain | null;
+  bilan: BilanDeLaMain;
+}
+
+export interface PaquetsDeLaMain {
+  ok: true;
+  paquets: readonly PaquetEnregistre[];
+}
+
+export interface PartieDeLaMainRendue {
+  ok: true;
+  partie: PartieDeLaMain;
+}
+
+/**
+ * Un camp de l'écran rebâti pour le moteur, pour montrer avant de poser ce que le serveur calculera : `scoreDe`,
+ * `detailDuScore`, `allianceDe`, `refusDeLaPose`, `refusDeLaDefausse`. Pour la machine, ni paquet, ni main, ni défausse :
+ * le score d'une pose ne lit d'elle que son territoire. `machine` : `JOUEUR` pour toi, `MACHINE_DU_NIVEAU[niveau]` pour elle.
+ */
+export function campDuMoteur(c: MonCamp | CampDeLaMachine, machine = JOUEUR): Camp {
+  const moi = typeof c.main !== "number" ? (c as MonCamp) : null;
+  return {
+    paquet: moi ? cartesDuPaquet(moi.paquet) : [],
+    pioche: [],
+    main: moi ? [...moi.main] : [],
+    defausse: moi ? [...moi.defausse] : [],
+    vie: c.vie, vieMax: c.vie_max, elan: c.elan, elanP: c.elan_p, gelP: c.gel_p, saign: c.saign, basUses: c.bas_uses, pan: c.pan,
+    coupBonus: c.coup_bonus, fuseeFaite: c.fusee_faite, limite: c.limite, machine, moins: c.moins, moinsP: c.moins_p, perte: c.perte,
+    defausses: c.defausses, comp: c.comp, compN: c.comp_n,
+  };
+}
+
+/**
+ * Les refus propres à la main de Gaulois (leur message en français est dans `src/lib/compte/errors.ts`) ; s'y ajoutent les
+ * refus de tout le site (`not_signed_in`, `suspended`, `not_validated`, `rate_limited`, `no_gaulois`, `invalid_request`). Les
+ * raisons en mots d'un paquet, d'une défausse ou d'une pose refusés sont celles du moteur (`refusDuPaquet`,
+ * `refusDeLaDefausse`, `refusDeLaPose`), que l'écran dit avant d'envoyer.
+ */
+export const REFUS_DE_LA_MAIN = [
+  /** Le jeu n'est pas encore ouvert. */
+  "main_fermee",
+  /** Le paquet envoyé n'est pas une liste de noms d'objets. */
+  "paquet_invalide",
+  /** Le paquet ne suit pas les règles (nombre de cartes, copies, cartes rares). */
+  "paquet_refuse",
+  /** Une carte qui n'est pas de base manque à la garde-robe. */
+  "paquet_non_possede",
+  /** Ce familier n'est pas au membre, ou le duel ne le connaît pas. */
+  "familier_non_possede",
+  /** Ce paquet n'est pas enregistré. */
+  "paquet_inconnu",
+  /** Une partie attend déjà d'être finie. */
+  "partie_en_cours",
+  /** Cette partie n'existe pas, ou n'est pas la tienne. */
+  "duel_inconnu",
+  /** La partie est déjà finie. */
+  "partie_finie",
+  /** Cette manche est déjà jouée (un envoi répété), ou pas encore. */
+  "mauvaise_manche",
+  /** Des places qui ne sont pas dans ta main, en double, ou aucune. */
+  "cartes_invalides",
+  /** Plus de défausse cette manche, ou plus de 3 cartes. */
+  "defausse_refusee",
+  /** Trop de places pour cette manche. */
+  "pose_refusee",
+] as const;
+export type RefusDeLaMain = (typeof REFUS_DE_LA_MAIN)[number];
