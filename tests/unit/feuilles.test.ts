@@ -55,6 +55,11 @@ const PAS_DES_CLASSES: PasUneClasse[] = [
     mots: ["carte", "bilan"],
     raison: "les sortes des faits du vingt-et-un envoyés par le serveur (« carte », « bilan »), comparées à f.t",
   },
+  {
+    fichier: "src/components/village/main-salles/Match.tsx",
+    mots: ["carte"],
+    raison: "le singulier de « a jeté 1 carte » et « a posé 1 carte face cachée », dans le bandeau d'un match des salles de la main de Gaulois",
+  },
 ];
 
 /** Les pages du site (les .astro de src/pages) et leur route, comme `Astro.routePattern`. */

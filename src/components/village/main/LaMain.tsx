@@ -50,7 +50,8 @@ const ecrire = (cle: string, v: string): void => {
   }
 };
 
-type Vue = { kind: "accueil" } | { kind: "jeu"; partie: PartieDeLaMain; cle: number } | { kind: "paquet" };
+type Vue = { kind: "accueil" } | { kind: "jeu"; partie: PartieDeLaMain; cle: number } | { kind: "paquet" } | { kind: "salles" };
+type EcranDesSalles = typeof import("../main-salles/LesSallesDeLaMain").default;
 
 export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: EtatDeLaMain; relire: () => Promise<EtatDeLaMain | null>; carte: CarteDuJoueur | null }) {
   const [etat, setEtat] = useState(etatDuServeur);
@@ -71,6 +72,15 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
   const [bossEnJeu, setBossEnJeu] = useState<{ partie: number; titre: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const racine = useRef<HTMLDivElement>(null);
+  // L'écran des salles ne se charge qu'en y entrant ; s'il ne vient pas, on reste à l'accueil.
+  const [LesSalles, setLesSalles] = useState<EcranDesSalles | null>(null);
+  useEffect(() => {
+    if (vue.kind !== "salles" || LesSalles) return;
+    import("../main-salles/LesSallesDeLaMain").then(
+      (mod) => setLesSalles(() => mod.default),
+      () => setVue({ kind: "accueil" }),
+    );
+  }, [vue.kind, LesSalles]);
 
   const relireTout = async (): Promise<EtatDeLaMain | null> => {
     const e = await relire();
@@ -271,11 +281,49 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
               jouer={() => void commencer()}
               reprendre={() => etat.partie && setVue({ kind: "jeu", partie: etat.partie, cle: Date.now() })}
               abandonner={() => void abandonner()}
-              enPlus={<BossEtEnigmes numero={numero} ouvert={etat.ouvert} enCours={!!etat.partie} onPartie={jouerLaPartie} />}
+              enPlus={
+                <>
+                  <EntreeDesSalles ouvrir={() => setVue({ kind: "salles" })} />
+                  <BossEtEnigmes numero={numero} ouvert={etat.ouvert} enCours={!!etat.partie} onPartie={jouerLaPartie} />
+                </>
+              }
             />
           </>
         )}
       </section>
+      {/* Les salles en direct (phase 4) : leur écran a son en-tête et son retour, et ne se charge qu'en y entrant. */}
+      {vue.kind === "salles" &&
+        (LesSalles ? (
+          <LesSalles
+            retour={() => {
+              setVue({ kind: "accueil" });
+              void relireTout();
+            }}
+            main={etat}
+          />
+        ) : (
+          <p class="dl-attente">Ouverture des salles…</p>
+        ))}
+    </div>
+  );
+}
+
+/* ---------- L'entrée des salles en direct : contre un autre membre, avec ou sans mise ---------- */
+
+function EntreeDesSalles({ ouvrir }: { ouvrir: () => void }) {
+  return (
+    <div class="jeu-panneau jeu-n9 mg-fin mg-accueil-panneau mg-entree-salles" role="group" aria-label="Contre un membre" data-testid="main-entree-salles">
+      <span class="jeu-ruban jeu-n9 jeu-ruban-bleu mg-fin-titre">
+        <Px t="CONTRE UN MEMBRE" couleur="creme" />
+      </span>
+      <span class="mg-px">
+        <Px t="EN DIRECT, AVEC OU SANS MISE" couleur="texte" plie />
+      </span>
+      <div class="mg-fin-boutons">
+        <button type="button" class="jeu-btn jeu-n9" onClick={ouvrir} data-testid="main-vers-salles">
+          <Px t="LES SALLES" couleur="encre" />
+        </button>
+      </div>
     </div>
   );
 }

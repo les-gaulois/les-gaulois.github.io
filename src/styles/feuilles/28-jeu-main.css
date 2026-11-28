@@ -13,9 +13,6 @@
 .village.mg-en-jeu {
   grid-template-columns: minmax(0, 1fr) !important;
 }
-.village.mg-en-jeu > .jeu-menu {
-  display: none;
-}
 /* Le décor : le parchemin de la carte du front sur tout l'écran (plus de paysage), voilé de nuit en thème sombre. */
 .jeu-fond[data-mg-fond] {
   background-color: #e6d4a8;
@@ -1197,4 +1194,9 @@
 .mg-pq-etroit .mg-pq-grille {
   max-height: 75vh;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
+
+/* L'entrée des salles en direct (phase 4), sous le panneau de la machine. */
+.mg-accueil .mg-entree-salles {
+  margin-top: 14px;
 }
