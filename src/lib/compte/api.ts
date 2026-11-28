@@ -12,6 +12,7 @@ import { setPlayerView } from "./vue-joueur";
 import type { AdversairesDuDuel, ContreQui, EtatDuDuel, MainDuDuel, MainEnregistree, PartieRendue } from "../village/contrat-duel";
 import type { EtatDesSalles } from "../village/contrat-salles";
 import type { EtatDeLaMain, NiveauDeLaMain, NumeroDePaquet, PaquetsDeLaMain, PartieDeLaMainRendue } from "../village/contrat-main";
+import type { EtatDesSallesDeLaMain } from "../village/contrat-main-salles";
 import type {
   CoupDeLaCourse, CoupDeLaMachine, CoupDeLaPalissade, CoupDeLaRoue, CoupDesDes, CoupDuVingtEtUn, EtatDuCasino, LectureDuVingtEtUn, MisesDeLaRoue, MisesDesDes,
   ReponseDuVingtEtUn, CoupDuPoker, DonneDuPoker,
@@ -274,6 +275,27 @@ export const mainDeGaulois = {
     call<PartieDeLaMainRendue>("poser_main_gaulois", { p_partie: partie, p_manche: manche, p_places: places }),
   /** Abandonne la partie : elle est perdue. */
   abandonner: (partie: number): Promise<PartieDeLaMainRendue> => call<PartieDeLaMainRendue>("abandonner_main_gaulois", { p_partie: partie }),
+};
+
+/**
+ * Les salles en direct de « La main de Gaulois » (migration `20261129001000_main_de_gaulois_salles`, formes des réponses :
+ * `src/lib/village/contrat-main-salles.ts`). Le serveur apparie, garde la main et la pose de chacun, compte le temps et
+ * résout chaque manche ; chaque appel rend l'état entier, que l'écran relit environ chaque seconde.
+ */
+export const sallesDeLaMain = {
+  /** Tout l'écran des salles ; donne aussi des nouvelles de qui attend. */
+  etat: (): Promise<EtatDesSallesDeLaMain> => call<EtatDesSallesDeLaMain>("get_salles_main_gaulois"),
+  /** Entre dans la salle `mise` (0 : sans mise) avec le paquet `numero` (0 : le paquet de départ) : rejoint le premier qui attend, ou attend. */
+  entrer: (mise: number, numero: 0 | NumeroDePaquet): Promise<EtatDesSallesDeLaMain> =>
+    call<EtatDesSallesDeLaMain>("entrer_salle_main_gaulois", { p_mise: mise, p_numero: numero }),
+  /** Ta défausse de la manche : les places de 1 à 3 cartes de ta main, avant de poser. */
+  defausser: (match: number, manche: number, places: readonly number[]): Promise<EtatDesSallesDeLaMain> =>
+    call<EtatDesSallesDeLaMain>("defausser_salle_main_gaulois", { p_match: match, p_manche: manche, p_places: places }),
+  /** Ta pose de la manche, face cachée : elle reste cachée jusqu'à ce que l'autre pose. */
+  poser: (match: number, manche: number, places: readonly number[]): Promise<EtatDesSallesDeLaMain> =>
+    call<EtatDesSallesDeLaMain>("poser_salle_main_gaulois", { p_match: match, p_manche: manche, p_places: places }),
+  /** Quitte ta salle ; avec `match`, quitte aussi ce match (il est perdu). */
+  quitter: (match: number | null = null): Promise<EtatDesSallesDeLaMain> => call<EtatDesSallesDeLaMain>("quitter_salle_main_gaulois", { p_match: match }),
 };
 
 /**

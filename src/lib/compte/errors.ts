@@ -275,6 +275,12 @@ export const ERROR_MESSAGES: Record<string, string> = {
   defausse_refusee: "Cette défausse n'est pas permise : une seule par manche, de une à trois cartes.",
   pose_refusee: "Cette pose prend trop de places pour cette manche.",
 
+  // Les salles en direct de la main de Gaulois (contrat : `REFUS_DES_SALLES_DE_LA_MAIN` de
+  // src/lib/village/contrat-main-salles.ts, migration 20261129001000_main_de_gaulois_salles). Elles reprennent aussi les
+  // refus des salles du duel, plus bas.
+  bourse_depassee: "Ce paquet dépasse la bourse des salles misées : 28 points au plus, sans familier. Jouez le paquet de départ ou un paquet moins rare.",
+  cartes_deja_posees: "Vos cartes sont déjà posées : on attend l'autre Gaulois.",
+
   // Les salles en direct du duel (contrat : `REFUS_DES_SALLES` de src/lib/village/contrat-salles.ts, migration
   // 20261122001000_duel_salles_en_direct).
   salle_inconnue: "Cette salle n'existe pas. Rechargez la page.",

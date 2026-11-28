@@ -89,6 +89,9 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   // « La main de Gaulois » de « Mon Gaulois » (28 novembre 2026, maquette jouable v21 validée par le pilote) : la carte du
   // front, les camps, la main, la révélation, l'accueil, l'aide, la loupe et « Mon paquet ». Tout sous `.mg-jeu`, classes `mg-…`.
   { fichier: "28-jeu-main.css", pages: ["/village", "/direction"] },
+  // Les salles en direct de « La main de Gaulois » (phase 4, 28 novembre 2026) : le choix du paquet, la main de huit cartes,
+  // les territoires. Tout sous `.ms-salles`, dans l'habillage des salles du duel (`.duel-jeu`).
+  { fichier: "29-jeu-main-salles.css", pages: ["/village", "/direction"] },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */

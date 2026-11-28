@@ -12,6 +12,12 @@
  *
  * Une manche : `debutDeManche` (la pioche, sauf à la première), les défausses (`defausser`), les deux poses, puis
  * `resoudre`. Contre un joueur, le serveur fait jouer la machine d'abord (sa défausse, puis sa pose, face cachée).
+ *
+ * Le hasard d'une vraie partie (migration 20261129001000_main_de_gaulois_salles) : le serveur mélange lui-même les pioches,
+ * au début et à chaque défausse remélangée, avec `internal.village_hasard()`, hors de toute graine, et tire une graine neuve
+ * à l'ouverture de chaque manche, qui ne sert qu'aux tirages de cette manche. Le moteur le refait avec ses options :
+ * `pioches` et `melangeur` de `nouveauDuel`, et la graine de `debutDeManche`. Sans elles, une seule graine fait tout
+ * (l'essai, la parité de la phase 1).
  */
 import {
   ALLIANCE, ANTI_FATIGUE, ARDEUR, ARME, ASSOMME, BAS, BRULE, CIEL, DROLES, ELAN, EPINES, EXECUTE, FERME, FORET, GEL, HAUT,
@@ -65,31 +71,50 @@ export interface Fin {
   gagnant: number;
   manches: number;
 }
+/**
+ * Le mélange d'une défausse quand la pioche d'un camp est vide : rend la nouvelle pioche (les mêmes places, dans l'ordre
+ * tiré par le serveur). Sans lui, la graine du duel la mélange.
+ */
+export type Melangeur = (camp: number, defausse: readonly number[]) => readonly number[];
+
 export interface Duel {
   camps: [Camp, Camp];
   /** La manche en cours (0 avant la première). */
   num: number;
   hasard: Hasard;
   fini: Fin | null;
+  /** Le mélange des défausses par le serveur, hors de la graine (option de `nouveauDuel`). */
+  melangeur?: Melangeur;
 }
 
 const carte = (c: Camp, place: number): CarteDeLaMain => c.paquet[place]!;
 const cartesDuMasque = (c: Camp, mask: number): CarteDeLaMain[] => c.main.filter((_, i) => mask & (1 << i)).map((p) => carte(c, p));
 
-function piocher(c: Camp, n: number, h: Hasard): void {
+/** Les places `ordre`, si ce sont exactement celles de `places` (dans un autre ordre) ; sinon une erreur. */
+function memesPlaces(places: readonly number[], ordre: readonly number[]): number[] {
+  const a = [...places].sort((x, y) => x - y), b = [...ordre].sort((x, y) => x - y);
+  if (a.length !== b.length || a.some((p, i) => p !== b[i])) throw new Error("pioche mélangée fausse");
+  return [...ordre];
+}
+
+function piocher(c: Camp, n: number, h: Hasard, remelanger?: (defausse: readonly number[]) => readonly number[]): void {
   for (let i = 0; i < n; i++) {
     if (!c.pioche.length) {
       if (!c.defausse.length) return;
-      c.pioche = melanger(c.defausse, h);
+      c.pioche = remelanger ? memesPlaces(c.defausse, remelanger(c.defausse)) : melanger(c.defausse, h);
       c.defausse = [];
     }
     c.main.push(c.pioche.pop()!);
   }
 }
+/** Le mélange du camp `ci` par le serveur, s'il y en a un. */
+const remelangeurDu = (G: Duel, ci: number): ((d: readonly number[]) => readonly number[]) | undefined =>
+  G.melangeur && ((d) => G.melangeur!(ci, d));
 
-function nouveauCamp(paquet: readonly CarteDeLaMain[], machine: number, h: Hasard): Camp {
+function nouveauCamp(paquet: readonly CarteDeLaMain[], machine: number, h: Hasard, pioche?: readonly number[]): Camp {
+  const places = paquet.map((_, i) => i);
   return {
-    paquet, pioche: melanger(paquet.map((_, i) => i), h), main: [], defausse: [], vie: R.territoire, vieMax: R.territoire,
+    paquet, pioche: pioche ? memesPlaces(places, pioche) : melanger(places, h), main: [], defausse: [], vie: R.territoire, vieMax: R.territoire,
     elan: 0, elanP: 0, gelP: 0, saign: 0, basUses: 0, pan: -1, coupBonus: 0, fuseeFaite: false, limite: R.pose, machine,
     moins: 0, moinsP: 0, perte: 0, defausses: 0, comp: -1, compN: 0,
   };
@@ -107,30 +132,44 @@ export function poserFamilier(c: Camp, fam: number, rang: number): void {
   }
 }
 
-/** Un duel neuf : les deux paquets mélangés (celui du camp 0 d'abord), puis 8 cartes en main, et les familiers. */
+/**
+ * Un duel neuf : les deux paquets mélangés (celui du camp 0 d'abord), puis 8 cartes en main, et les familiers. Avec
+ * `pioches`, les paquets arrivent déjà mélangés (les places de chaque paquet, dans l'ordre de la pioche, tirée par la fin) ;
+ * avec `melangeur`, les défausses aussi : la graine ne sert plus alors qu'aux tirages des manches.
+ */
 export function nouveauDuel(o: {
   paquets: [readonly CarteDeLaMain[], readonly CarteDeLaMain[]];
   machines: [number, number];
   graine: number;
   familiers?: [[number, number] | null, [number, number] | null];
+  pioches?: [readonly number[], readonly number[]];
+  melangeur?: Melangeur;
 }): Duel {
   const h = hasardDe(o.graine);
-  const camps: [Camp, Camp] = [nouveauCamp(o.paquets[0], o.machines[0], h), nouveauCamp(o.paquets[1], o.machines[1], h)];
-  for (const c of camps) piocher(c, R.main, h);
+  const camps: [Camp, Camp] = [
+    nouveauCamp(o.paquets[0], o.machines[0], h, o.pioches?.[0]),
+    nouveauCamp(o.paquets[1], o.machines[1], h, o.pioches?.[1]),
+  ];
+  const G: Duel = { camps, num: 0, hasard: h, fini: null, ...(o.melangeur ? { melangeur: o.melangeur } : {}) };
+  camps.forEach((c, ci) => piocher(c, R.main, h, remelangeurDu(G, ci)));
   o.familiers?.forEach((f, i) => f && poserFamilier(camps[i]!, f[0], f[1]));
-  return { camps, num: 0, hasard: h, fini: null };
+  return G;
 }
 
-/** Le début d'une manche : la pioche (sauf à la première) et ce qui passe d'une manche à l'autre. Rend les places piochées. */
-export function debutDeManche(G: Duel): [number[], number[]] {
+/**
+ * Le début d'une manche : la pioche (sauf à la première) et ce qui passe d'une manche à l'autre. Rend les places piochées.
+ * Avec `graine`, les tirages de cette manche repartent de cette graine (celle que le serveur tire à chaque manche).
+ */
+export function debutDeManche(G: Duel, graine?: number): [number[], number[]] {
   if (G.fini) throw new Error("duel fini");
+  if (graine !== undefined) G.hasard.graine = hasardDe(graine).graine;
   const num = ++G.num;
   const pioches: [number[], number[]] = [[], []];
   for (const c of G.camps) c.defausses = R.defausses;
   if (num > 1) {
     G.camps.forEach((c, ci) => {
       const avant = c.main.length;
-      piocher(c, Math.min(R.pioche, R.main - avant), G.hasard);
+      piocher(c, Math.min(R.pioche, R.main - avant), G.hasard, remelangeurDu(G, ci));
       pioches[ci] = c.main.slice(avant);
       c.limite = Math.max(R.poseMin, R.pose - c.gelP);
       c.elan = c.elanP;
@@ -149,7 +188,7 @@ export function defausser(G: Duel, ci: number, mask: number): number[] {
   c.main.forEach((p, j) => (mask & (1 << j) ? jetees : garde).push(p));
   c.main = garde;
   const avant = garde.length;
-  piocher(c, jetees.length, G.hasard);
+  piocher(c, jetees.length, G.hasard, remelangeurDu(G, ci));
   c.defausse.push(...jetees);
   c.defausses = Math.max(0, c.defausses - 1);
   return c.main.slice(avant);

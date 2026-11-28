@@ -1,0 +1,143 @@
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- Les salles en direct de « La main de Gaulois » (28 novembre 2026) ---------- */
+/* Phase 4 du chantier (src/components/village/main-salles/). Elles prennent l'habillage des salles du duel (`.duel-jeu`,
+   `dl-…`, `ds-…` : 22-jeu-duel.css et 23-jeu-duel-salles.css) ; ici, seulement ce qui leur est propre : le choix du paquet,
+   la main de huit cartes, les territoires et la manche jouée. Les couleurs viennent des jetons du duel (`--dl-…`), redéfinis
+   pour le thème sombre, et des raretés du site : rien en dur. */
+.ms-salles .ms-paquets {
+  display: grid;
+  gap: calc(3 * var(--jeu-p));
+  margin-bottom: calc(5 * var(--jeu-p));
+}
+.ms-salles .ms-paquet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: calc(2 * var(--jeu-p)) calc(4 * var(--jeu-p));
+  width: 100%;
+  padding: calc(3 * var(--jeu-p)) calc(4 * var(--jeu-p));
+  border: var(--jeu-p) solid var(--dl-filet);
+  background: transparent;
+  color: var(--dl-texte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ms-salles .ms-paquet[aria-checked="true"] {
+  border-color: var(--dl-texte);
+  box-shadow: inset 0 0 0 var(--jeu-p) var(--dl-texte);
+}
+.ms-salles .ms-paquet span {
+  color: var(--dl-doux);
+}
+.ms-salles .ms-paquet:focus-visible,
+.ms-salles .ms-carte:focus-visible {
+  outline: var(--jeu-p) solid var(--jeu-or-focus);
+  outline-offset: calc(2 * var(--jeu-p));
+}
+.ms-salles .ms-raison,
+.ms-salles .ms-paquet .ms-raison {
+  color: var(--dl-alerte);
+}
+.ms-salles .ms-jour,
+.ms-salles .ms-temps,
+.ms-salles .ms-autre,
+.ms-salles .ms-prevu {
+  margin: calc(3 * var(--jeu-p)) 0;
+}
+.ms-salles .ms-temps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(4 * var(--jeu-p));
+}
+.ms-salles .ms-front {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(6 * var(--jeu-p));
+}
+.ms-salles .ms-territoire {
+  display: grid;
+  gap: calc(2 * var(--jeu-p));
+  min-width: 0;
+}
+.ms-salles .ms-territoire-mot {
+  overflow-wrap: anywhere;
+}
+.ms-salles .ms-territoire-tube {
+  display: block;
+  position: relative;
+  height: calc(9 * var(--jeu-p));
+}
+.ms-salles .ms-main {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(3 * var(--jeu-p));
+}
+@media (min-width: 900px) {
+  .ms-salles .ms-main {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+.ms-salles .ms-carte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jeu-p);
+  min-width: 0;
+  min-height: calc(40 * var(--jeu-p));
+  padding: calc(3 * var(--jeu-p));
+  border-top: calc(3 * var(--jeu-p)) solid var(--ms-rarete, var(--dl-filet));
+  color: var(--dl-texte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.09s steps(2);
+}
+.ms-salles .ms-carte[data-r="1"] { --ms-rarete: var(--rarete-commun); }
+.ms-salles .ms-carte[data-r="2"] { --ms-rarete: var(--rarete-peu-commun); }
+.ms-salles .ms-carte[data-r="3"] { --ms-rarete: var(--rarete-epique); }
+.ms-salles .ms-carte[data-r="4"] { --ms-rarete: var(--rarete-mystique); }
+.ms-salles .ms-carte[data-r="5"],
+.ms-salles .ms-carte[data-r="6"] { --ms-rarete: var(--rarete-legendaire); }
+.ms-salles .ms-carte[data-r="7"] { --ms-rarete: var(--rarete-divin); }
+.ms-salles .ms-carte[aria-pressed="true"] {
+  transform: translateY(calc(-3 * var(--jeu-p)));
+  box-shadow: inset 0 0 0 var(--jeu-p) var(--dl-texte);
+}
+.ms-salles .ms-carte:disabled {
+  cursor: default;
+}
+.ms-salles .ms-carte-nom {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.ms-salles .ms-carte-role,
+.ms-salles .ms-carte-rarete {
+  color: var(--dl-doux);
+  font-size: 0.85em;
+}
+.ms-salles .ms-gestes,
+.ms-salles .ms-avertir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(4 * var(--jeu-p));
+  margin: calc(4 * var(--jeu-p)) 0;
+}
+.ms-salles .ms-revele {
+  margin-top: calc(5 * var(--jeu-p));
+}
+.ms-salles .ms-revele p {
+  margin: calc(2 * var(--jeu-p)) 0;
+}
+.ms-salles .ms-quitter {
+  margin-top: calc(6 * var(--jeu-p));
+  padding-top: calc(4 * var(--jeu-p));
+  border-top: var(--jeu-p) solid var(--dl-filet);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ms-salles .ms-carte {
+    transition: none;
+  }
+}

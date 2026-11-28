@@ -9,8 +9,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   CARTES_DE_LA_MAIN, EMPLACEMENTS, JOUEUR, PAQUET_DE_DEPART, cartesDuPaquet, choisir, choisirDefausse, debutDeManche, defausser,
-  familierDeLaMachine, familierDuDuel, hasardDe, nouveauDuel, paquetModeste, refusDeLaDefausse, refusDeLaPose, refusDuPaquet,
-  resoudre, scoreDe,
+  familierDuDuel, hasardDe, nouveauDuel, refusDeLaDefausse, refusDeLaPose, refusDuPaquet, resoudre, scoreDe,
 } from "../../supabase/functions/code-discord/duel/main/index.ts";
 import type { Camp, CarteDeLaMain } from "../../supabase/functions/code-discord/duel/main/index.ts";
 import { FAMILIERS } from "../../supabase/functions/code-discord/familiers/index.ts";
@@ -20,6 +19,7 @@ import { ERROR_MESSAGES, errorMessage } from "../../src/lib/compte/errors";
 import { MACHINE_DU_NIVEAU, REFUS_DE_LA_MAIN, campDuMoteur } from "../../src/lib/village/contrat-main";
 import type { EtatDeLaMain, NiveauDeLaMain, PaquetsDeLaMain, PartieDeLaMain, PartieDeLaMainRendue } from "../../src/lib/village/contrat-main";
 import { baseDeTest, commeMembre, discordDe, migrations, nouveauMembre } from "./banc-pglite";
+import { estUnPaquetModeste, journalDuHasard } from "./main-journal";
 
 const MIGRATION = `${NOM}.sql`;
 let db: PGlite;
@@ -85,19 +85,23 @@ const CLES_DE_LA_MACHINE = ["vie", "vie_max", "elan", "elan_p", "gel_p", "saign"
  */
 async function rejouer(uid: string, niveau: NiveauDeLaMain, numero: number, paquet: readonly string[], familier: [number, number] | null, style: number): Promise<{ partie: PartieDeLaMain; rares: number }> {
   let partie = ok(await commencer(uid, niveau, numero)).partie;
-  const ligne = (await db.query<{ g0: number; pm: string[]; compte: boolean }>(
-    "select graine_depart::integer as g0, paquet_machine as pm, compte from internal.main_parties where id = $1", [partie.partie])).rows[0]!;
-  const h = hasardDe(ligne.g0);
-  const pm = paquetModeste(h);
-  const fm = familierDeLaMachine(h);
-  expect(ligne.pm).toEqual(pm.map((c) => c.id));
-  expect(partie.machine.familier).toEqual(fm);
+  // Le hasard du serveur (migration 20261129001000) : ses pioches mélangées et la graine de chaque manche, que le moteur relit.
+  const j = journalDuHasard(db, "main_parties", partie.partie);
+  await j.relire();
+  const ligne = (await db.query<{ pm: string[] }>("select paquet_machine as pm from internal.main_parties where id = $1", [partie.partie])).rows[0]!;
+  expect(estUnPaquetModeste(ligne.pm)).toBe(true);
+  const pm = cartesDuPaquet(ligne.pm);
+  const fm: [number, number] = [partie.machine.familier[0], partie.machine.familier[1]];
+  expect(fm[0] >= 0 && fm[0] <= 4 && fm[1] >= 0 && fm[1] <= 1).toBe(true);
   expect(partie.moi.paquet).toEqual(paquet);
   expect(partie).toMatchObject({ contre: "machine", niveau, numero, manche: 1, fini: false, verdict: null, manches: [] });
-  const G = nouveauDuel({ paquets: [cartesDuPaquet(paquet), pm], machines: [JOUEUR, MACHINE_DU_NIVEAU[niveau]], graine: h.graine, familiers: [familier, fm] });
+  const G = nouveauDuel({
+    paquets: [cartesDuPaquet(paquet), pm], machines: [JOUEUR, MACHINE_DU_NIVEAU[niveau]], graine: j.graine(1), familiers: [familier, fm],
+    pioches: j.pioches(), melangeur: j.melangeur,
+  });
   let rares = 0;
   for (;;) {
-    debutDeManche(G);
+    debutDeManche(G, j.graine(G.num + 1));
     const jm = choisirDefausse(G.camps[1], G.camps[0]);
     if (jm) defausser(G, 1, jm);
     const posem = choisir(G.camps[1], G.camps[0], G.hasard);
@@ -112,12 +116,13 @@ async function rejouer(uid: string, niveau: NiveauDeLaMain, numero: number, paqu
     expect(scalaires(campDuMoteur(partie.machine, MACHINE_DU_NIVEAU[niveau]))).toEqual(scalaires(elle));
     expect(Object.keys(partie.machine).sort()).toEqual(CLES_DE_LA_MACHINE);
     expect(partie.machine).toMatchObject({ main: elle.main.length, defausse: elle.defausse.length, pioche: elle.pioche.length, jetees: nb(jm), posees: nb(posem) });
-    expect(JSON.stringify(partie)).not.toMatch(/graine|pose_machine|jete_machine/);
+    expect(JSON.stringify(partie)).not.toMatch(/graine|pose_machine|jete_machine|melanges/);
 
     const jete = style < 2 && (G.num + style) % 2 === 0 ? choisirDefausse(moi, elle) : 0;
     if (jete) {
       expect(refusDeLaDefausse(campDuMoteur(partie.moi), jete)).toBeNull();
       partie = ok(await jeter(uid, partie.partie, partie.manche, placesDuMasque(moi, jete))).partie;
+      await j.relire();
       defausser(G, 0, jete);
       expect(partie.moi.main).toEqual(moi.main);
       expect(partie.moi.jetees).toBe(nb(jete));
@@ -132,6 +137,7 @@ async function rejouer(uid: string, niveau: NiveauDeLaMain, numero: number, paqu
     const vue = (await commeMembre<EtatDeLaMain>(db, uid, "select public.get_main_gaulois() as r")).partie;
     expect(vue).toEqual(partie);
     partie = ok(await poser(uid, partie.partie, partie.manche, places)).partie;
+    await j.relire();
     const rapport = resoudre(G, [pose, posem]);
     const derniere = partie.manches.at(-1)!;
     expect(partie.manches.length).toBe(rapport.num);
@@ -151,6 +157,7 @@ async function rejouer(uid: string, niveau: NiveauDeLaMain, numero: number, paqu
   const fin = (await db.query<{ g: number; cj: Record<string, unknown> }>("select graine::integer as g, to_jsonb(camp_joueur) as cj from internal.main_parties where id = $1", [partie.partie])).rows[0]!;
   expect(fin.g).toBe(G.hasard.graine);
   expect(fin.cj.pioche).toEqual(G.camps[0].pioche);
+  expect(j.restants()).toBe(0);
   return { partie, rares };
 }
 
@@ -356,11 +363,14 @@ describe("l'interrupteur et les droits de la main de Gaulois", () => {
   });
 
   it("n'ouvrent aux membres connectés que les fonctions de l'écran, et rien des tables", async () => {
-    const sql = readFileSync(`supabase/migrations/${MIGRATION}`, "utf8");
-    const internes = [...sql.matchAll(/^create or replace function (internal\.main_\w+)\(/gm)].map((m) => m[1]!);
-    const publiques = [...sql.matchAll(/^create or replace function (public\.\w+)\(/gm)].map((m) => m[1]!);
+    // Toutes les migrations de la main de Gaulois (celle-ci, puis le hasard et les salles de 20261129001000…).
+    const sql = migrations().filter((m) => /_main_de_gaulois/.test(m)).map((m) => readFileSync(`supabase/migrations/${m}`, "utf8")).join("\n");
+    const internes = [...new Set([...sql.matchAll(/^create or replace function (internal\.main_\w+)\(/gm)].map((m) => m[1]!))];
+    const publiques = [...new Set([...sql.matchAll(/^create or replace function (public\.\w+)\(/gm)].map((m) => m[1]!))];
     expect(publiques.sort()).toEqual(["public.abandonner_main_gaulois", "public.choisir_defense_main_gaulois", "public.commencer_main_gaulois",
-      "public.defausser_main_gaulois", "public.enregistrer_paquet_main_gaulois", "public.get_main_gaulois", "public.poser_main_gaulois"]);
+      "public.defausser_main_gaulois", "public.defausser_salle_main_gaulois", "public.enregistrer_paquet_main_gaulois",
+      "public.entrer_salle_main_gaulois", "public.get_main_gaulois", "public.get_salles_main_gaulois", "public.poser_main_gaulois",
+      "public.poser_salle_main_gaulois", "public.quitter_salle_main_gaulois"]);
     const droits = (await db.query<{ f: string; anon: boolean; auth: boolean }>(
       `select n.nspname || '.' || p.proname as f, has_function_privilege('anon', p.oid, 'execute') as anon,
          has_function_privilege('authenticated', p.oid, 'execute') as auth
