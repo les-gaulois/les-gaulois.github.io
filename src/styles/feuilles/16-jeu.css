@@ -1053,71 +1053,218 @@
   margin: 0;
 }
 
-/* ---------- Les tuiles du clan dans le hall (28 novembre 2026) ----------
-   Ce qui était au QG entre dans le jeu : « Ensemble », « Pari », « Conseil ». Dès 80 rem, une colonne de trois tuiles à gauche
-   de celles du Gaulois, à leur taille : le hall garde sa hauteur. Plus étroit, une rangée de trois sous celles où l'on joue,
-   dans la même colonne ; sur téléphone, après elles (ordre de la page). */
-.jeu-hall > .jeu-clan {
-  margin-top: calc(6 * var(--jeu-p));
+/* ---------- Le hall « Les bandeaux » (28 novembre 2026) ----------
+   Le QG entré dans le jeu ajoute les tuiles du clan (« Ensemble », « Pari », « Conseil ») ; le pilote a choisi, parmi cinq
+   dispositions de la maquette, « Les bandeaux » : des tuiles de formes variées (Ensemble et le Duel en longs rectangles, la
+   Vitrine en grand carré) et « Mes chiffres » coupé en un panneau par chiffre, sous son ruban.
+   Dès 80 rem, trois colonnes : le clan puis les tuiles du Gaulois à gauche, la carte au milieu, les chiffres puis les tuiles
+   où l'on joue à droite. De 56 à 80 rem, deux colonnes : la carte, les chiffres et le jeu ; le clan et le Gaulois dessous.
+   Sur téléphone, une colonne, dans l'ordre de la page (carte, jouer, clan, Gaulois, chiffres) : le clavier le suit.
+   Chaque groupe de tuiles est une grille de six demi-tuiles ; chaque tuile y prend sa place par son nom (`data-partie`).
+   Seulement quand le hall a les tuiles du clan (un membre validé) : sinon, le hall d'avant. */
+.jeu-carte.jeu-hall:has(> .jeu-clan) {
+  --hall-col: calc(33 * var(--jeu-p));
+  --hall-rang: calc(44 * var(--jeu-p));
 }
-@media (min-width: 56rem) and (max-width: 71.99rem) {
-  .jeu-carte.jeu-hall:has(> .jeu-clan) {
-    grid-template-rows: auto auto auto auto;
-  }
-  .jeu-hall:has(> .jeu-clan) > .jeu-carte-gauche {
-    grid-row: 1 / span 3;
-  }
-  .jeu-hall > .jeu-clan {
-    grid-column: 2;
-    grid-row: 3;
-    align-self: start;
-  }
-  .jeu-hall:has(> .jeu-clan) > .jeu-aile {
-    grid-row: 4;
-  }
+.jeu-carte.jeu-hall:has(> .jeu-clan) > :is(.jeu-aile, .jeu-clan, .jeu-jouer) {
+  display: grid;
+  grid-auto-flow: row;
+  grid-template-columns: repeat(6, var(--hall-col));
+  grid-auto-rows: var(--hall-rang);
+  gap: calc(6 * var(--jeu-p));
+  width: auto;
+  max-width: none;
+  margin: 0;
+  align-self: start;
+  justify-self: center;
+  align-content: start;
 }
-@media (min-width: 72rem) {
-  .jeu-carte.jeu-hall:has(> .jeu-clan) {
-    grid-template-rows: auto auto auto;
-  }
-  .jeu-hall:has(> .jeu-clan) > :is(.jeu-aile, .jeu-carte-gauche) {
-    grid-row: 1 / span 3;
-  }
-  .jeu-hall > .jeu-clan {
-    grid-column: 3;
-    grid-row: 3;
-    align-self: start;
-  }
+.jeu-carte.jeu-hall:has(> .jeu-clan) .jeu-tuile.jeu-btn {
+  width: auto;
+  height: auto;
+  min-height: 0;
+  justify-content: center;
+  padding: calc(3 * var(--jeu-p)) calc(2 * var(--jeu-p)) calc(4 * var(--jeu-p));
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-clan {
+  grid-template-areas: "ensemble ensemble ensemble ensemble ensemble ensemble" "pari pari pari conseil conseil conseil";
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-aile {
+  grid-template-areas: "vitrine vitrine vitrine vitrine gaulois gaulois" "vitrine vitrine vitrine vitrine forge forge" "sentier sentier boutique boutique pochettes pochettes";
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-jouer {
+  grid-template-areas: "duel duel duel duel duel duel" "casino casino casino loterie loterie loterie";
+}
+/* « La main de Gaulois », tant qu'elle n'est visible que du pilote : une tuile de plus sous le Duel. */
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-jouer:has([data-partie="main"]) {
+  grid-template-areas: "duel duel duel duel duel duel" "main main casino casino loterie loterie";
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="gaulois"] {
+  grid-area: gaulois;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="forge"] {
+  grid-area: forge;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="vitrine"] {
+  grid-area: vitrine;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="sentier"] {
+  grid-area: sentier;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="boutique"] {
+  grid-area: boutique;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="pochettes"] {
+  grid-area: pochettes;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="duel"] {
+  grid-area: duel;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="main"] {
+  grid-area: main;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="casino"] {
+  grid-area: casino;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="loterie"] {
+  grid-area: loterie;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="ensemble"] {
+  grid-area: ensemble;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="pari"] {
+  grid-area: pari;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="conseil"] {
+  grid-area: conseil;
+}
+/* Les longs rectangles : l'icône à gauche du mot. Le grand carré : l'icône et le mot en grand. */
+.jeu-carte.jeu-hall:has(> .jeu-clan) :is([data-partie="ensemble"], [data-partie="duel"]) {
+  flex-direction: row;
+  align-items: center;
+  gap: calc(6 * var(--jeu-p));
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) :is([data-partie="ensemble"], [data-partie="duel"]) .jeu-tuile-ic {
+  width: calc(36 * var(--jeu-p));
+  height: calc(36 * var(--jeu-p));
+  margin: 0;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) :is([data-partie="ensemble"], [data-partie="duel"]) > .jeu-px {
+  --jeu-p: 3px;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="vitrine"] {
+  gap: calc(5 * var(--jeu-p));
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="vitrine"] .jeu-tuile-ic {
+  width: calc(64 * var(--jeu-p));
+  height: calc(64 * var(--jeu-p));
+  margin: 0;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="vitrine"] > .jeu-px {
+  --jeu-p: 4px;
+}
+/* « Mes chiffres » en panneaux : un par chiffre, empilés sous le ruban ; la source et l'heure du relevé dessous. */
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres {
+  /* Des panneaux serrés, à deux pixels la case à toutes les tailles : le hall tient dans l'écran. */
+  --jeu-p: 2px;
+  display: grid;
+  gap: calc(5 * var(--jeu-p));
+  align-content: start;
+  align-self: start;
+  margin-top: calc(22 * var(--jeu-p));
+  padding: calc(6 * var(--jeu-p)) 0 0;
+  border: 0;
+  border-image: none;
+  background: none;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres > .jeu-stat {
+  margin: 0;
+  padding: 0 calc(3 * var(--jeu-p));
+  row-gap: calc(2 * var(--jeu-p));
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(7 * var(--jeu-p)) calc(7 * var(--jeu-p)) calc(9 * var(--jeu-p)) calc(7 * var(--jeu-p));
+  border-image-source: var(--jeu-s-panneau);
+  border-image-slice: 12 12 14 12 fill;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres .jeu-stat-dit {
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres > .jeu-chiffres-note {
+  margin: 0;
+  font-size: 0.75rem;
+  padding: calc(2 * var(--jeu-p)) calc(4 * var(--jeu-p));
+  background: color-mix(in srgb, var(--color-surface) 90%, transparent);
 }
 @media (min-width: 80rem) {
   .jeu-carte.jeu-hall:has(> .jeu-clan) {
-    grid-template-columns: auto auto auto minmax(0, calc(176 * var(--jeu-p)));
-    grid-template-rows: auto auto;
+    grid-template-columns: repeat(3, auto);
+    grid-template-rows: none;
+    grid-template-areas: "clan car chif" "aile car chif" "aile car jouer";
+    column-gap: calc(16 * var(--jeu-p));
+    row-gap: calc(10 * var(--jeu-p));
+    align-content: center;
+    justify-content: center;
   }
-  .jeu-hall > .jeu-clan {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-    align-self: center;
-    grid-auto-flow: row;
-    grid-template-columns: calc(66 * var(--jeu-p));
-    gap: calc(10 * var(--jeu-p));
-    width: auto;
-    margin: 0 calc(-10 * var(--jeu-p)) 0 0;
-  }
-  .jeu-hall:has(> .jeu-clan) > .jeu-aile {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-  .jeu-hall:has(> .jeu-clan) > .jeu-carte-gauche {
-    grid-column: 3;
-    grid-row: 1 / span 2;
-  }
-  .jeu-hall:has(> .jeu-clan) > :is(.jeu-chiffres, .jeu-jouer) {
-    grid-column: 4;
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres {
+    width: calc(6 * var(--hall-col) + 30px);
   }
 }
-@media (min-width: 106rem) and (min-height: 58rem) {
+/* Un écran bas (un portable de 768 pixels) : des rangées de tuiles un peu moins hautes, pour que le hall tienne. */
+@media (min-width: 80rem) and (max-height: 51rem) {
   .jeu-carte.jeu-hall:has(> .jeu-clan) {
-    grid-template-columns: auto auto auto minmax(0, calc(176 * var(--chiffres-p)));
+    --hall-rang: calc(40 * var(--jeu-p));
+    row-gap: calc(8 * var(--jeu-p));
+  }
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres {
+    margin-top: calc(20 * var(--jeu-p));
+  }
+}
+@media (min-width: 56rem) and (max-width: 79.99rem) {
+  .jeu-carte.jeu-hall:has(> .jeu-clan) {
+    --hall-col: calc(28 * var(--jeu-p));
+    grid-template-columns: repeat(2, auto);
+    grid-template-rows: none;
+    grid-template-areas: "car chif" "car jouer" "clan aile";
+    column-gap: calc(16 * var(--jeu-p));
+    row-gap: calc(14 * var(--jeu-p));
+    justify-content: center;
+  }
+}
+@media (min-width: 56rem) {
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-carte-gauche {
+    grid-area: car;
+    align-self: center;
+  }
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres {
+    grid-area: chif;
+  }
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-aile {
+    grid-area: aile;
+  }
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-clan {
+    grid-area: clan;
+  }
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-jouer {
+    grid-area: jouer;
+  }
+}
+@media (max-width: 55.99rem) {
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > :is(.jeu-aile, .jeu-clan, .jeu-jouer, .jeu-chiffres) {
+    width: 100%;
+    max-width: calc(200 * var(--jeu-p));
+    justify-self: center;
+  }
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > :is(.jeu-aile, .jeu-clan, .jeu-jouer) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .jeu-carte.jeu-hall:has(> .jeu-clan) :is([data-partie="ensemble"], [data-partie="duel"]) > .jeu-px {
+    --jeu-p: 2px;
+  }
+  .jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="vitrine"] > .jeu-px {
+    --jeu-p: 3px;
   }
 }
