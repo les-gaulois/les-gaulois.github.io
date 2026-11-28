@@ -1,4 +1,7 @@
+import type { ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
+import { useEffect, useRef } from "preact/hooks";
+import { suivreLaCarte } from "../village/lumiere-des-cartes";
 import type { NomDeGrandeIcone } from "../../lib/jeu/icones";
 import type { TabItem } from "../compte/Onglets";
 import { Etiquette, Icone, PetiteIcone, Px } from "./Pixels";
@@ -23,17 +26,36 @@ export interface PartieDuJeu extends TabItem {
   mot: string;
   /** La tuile d'or, plus grande : l'action du hall (le duel). */
   or?: boolean;
+  /** Une image vivante à la place de l'icône (la vitrine : de vrais Gaulois du clan). Décorative. */
+  vignette?: ComponentChildren;
 }
 
+/**
+ * Une tuile du hall, au niveau des cartes des cosmétiques (28 novembre 2026, demande du pilote) : la même lumière
+ * (`suivreLaCarte`) la fait pencher sous le pointeur, glisser un reflet sur son icône et son mot, et flotter l'icône
+ * devant un halo de sa couleur. Au repos, rien ne penche : la tuile reste nette. La lumière ne change aucune valeur.
+ */
 function Tuile({ p, onSelect }: { p: PartieDuJeu; onSelect: (id: string) => void }) {
   const nombre = p.count && p.count.value > 0 ? p.count : null;
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => (ref.current ? suivreLaCarte(ref.current, false) : undefined), []);
   return (
-    <button type="button" class={`jeu-btn ${p.or ? "jeu-tuile-or" : "jeu-btn-clair"} jeu-n9 jeu-tuile`} data-testid={`hall-${p.id}`} data-partie={p.id} onClick={() => onSelect(p.id)}>
-      {p.image ? <i class="jeu-ic jeu-tuile-ic" style={`--i:${p.image}`} aria-hidden="true" /> : p.dessin && <Icone nom={p.dessin} classe="jeu-tuile-ic" />}
+    <button ref={ref} type="button" class={`jeu-btn ${p.or ? "jeu-tuile-or" : "jeu-btn-clair"} jeu-n9 jeu-tuile`} data-testid={`hall-${p.id}`} data-partie={p.id} onClick={() => onSelect(p.id)}>
+      <span class="jeu-tuile-halo" aria-hidden="true" />
+      {p.vignette ? (
+        <span class="jeu-tuile-vignette" aria-hidden="true">
+          {p.vignette}
+        </span>
+      ) : p.image ? (
+        <i class="jeu-ic jeu-tuile-ic" style={`--i:${p.image}`} aria-hidden="true" />
+      ) : (
+        p.dessin && <Icone nom={p.dessin} classe="jeu-tuile-ic" />
+      )}
       {/* Sur l'or, l'écriture est à l'encre ; sur le clair (blanc-gris depuis le 28 novembre 2026), en gris foncé. */}
       <Px t={p.mot} couleur={p.or ? "encre" : "gris"} muet />
       <span class="sr-only">{p.label}</span>
       {nombre && <Etiquette t={nombre.text ?? String(nombre.value)} ton={nombre.tone === "vif" ? "rouge" : "or"} dit={`, ${nombre.words}`} classe={`jeu-tuile-nombre ${nombre.text ? "jeu-tuile-mots" : ""}`} />}
+      <span class="jeu-tuile-lumiere" aria-hidden="true" />
     </button>
   );
 }

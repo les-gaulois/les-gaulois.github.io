@@ -1268,3 +1268,140 @@
     --jeu-p: 3px;
   }
 }
+
+/* ---------- Les tuiles comme des cartes (28 novembre 2026) ----------
+   Demande du pilote : des tuiles au niveau des cartes des cosmétiques. La même lumière (`suivreLaCarte`,
+   lumiere-des-cartes.ts) pose --cc-x, --cc-y et --cc-o sur chaque tuile ; --k en tire la force du geste, nulle au repos :
+   une tuile au repos ne penche pas et reste nette. Sous le pointeur : elle penche, une lumière la suit, l'icône flotte
+   devant un halo de sa couleur, un reflet glisse sur l'icône et sur le mot. Rien ne change une valeur ; en pause ou si
+   l'appareil demande moins d'animations, la tuile ne penche pas. */
+.jeu-tuile {
+  --k: clamp(0, calc((var(--cc-o, 0.55) - 0.55) * 2.2), 1);
+  --tuile-teinte: #9cc2ff;
+  isolation: isolate;
+  transform: perspective(520px) rotateX(calc((var(--cc-y, 0.5) - 0.5) * -12deg * var(--k))) rotateY(calc((var(--cc-x, 0.5) - 0.5) * 14deg * var(--k)));
+}
+@media (hover: hover) {
+  .jeu-tuile.jeu-btn:hover {
+    transform: perspective(520px) rotateX(calc((var(--cc-y, 0.5) - 0.5) * -12deg * var(--k))) rotateY(calc((var(--cc-x, 0.5) - 0.5) * 14deg * var(--k)));
+    translate: 0 calc(-1 * var(--jeu-p));
+  }
+  .jeu-tuile:hover .jeu-tuile-ic {
+    transform: none;
+  }
+}
+.jeu-tuile.jeu-btn:active {
+  transform: none;
+  translate: none;
+}
+.jeu-tuile-halo {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 44%;
+  width: 74%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--tuile-teinte) 60%, transparent) 0, transparent 68%);
+  opacity: calc(0.4 + var(--k) * 0.5);
+  pointer-events: none;
+}
+.jeu-tuile-lumiere {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  background: radial-gradient(circle at calc(var(--cc-x, 0.5) * 100%) calc(var(--cc-y, 0.5) * 100%), rgb(255 255 255 / 0.7), transparent 55%);
+  mix-blend-mode: overlay;
+  opacity: calc(var(--k) * 0.9);
+  pointer-events: none;
+}
+.jeu-tuile .jeu-tuile-ic,
+.jeu-tuile-vignette {
+  position: relative;
+  translate: calc((var(--cc-x, 0.5) - 0.5) * 5 * var(--jeu-p) * var(--k)) calc((var(--cc-y, 0.5) - 0.5) * 5 * var(--jeu-p) * var(--k));
+  filter: drop-shadow(0 calc(2 * var(--jeu-p)) 0 rgb(43 49 64 / 0.22));
+}
+.jeu-tuile > .jeu-px {
+  translate: calc((var(--cc-x, 0.5) - 0.5) * 2 * var(--jeu-p) * var(--k)) calc((var(--cc-y, 0.5) - 0.5) * 2 * var(--jeu-p) * var(--k));
+  filter: drop-shadow(0 var(--jeu-p) 0 rgb(43 49 64 / 0.18));
+}
+/* Le reflet : une bande claire, découpée à la forme de l'icône ou du mot, qui glisse avec la lumière. */
+.jeu-tuile .jeu-tuile-ic::after,
+.jeu-tuile > .jeu-px > i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  -webkit-mask: var(--i) 0 0 / 100% 100% no-repeat;
+  mask: var(--i) 0 0 / 100% 100% no-repeat;
+  background: linear-gradient(112deg, transparent 40%, rgb(255 255 255 / 0.95) 50%, transparent 60%) calc(var(--cc-x, 0.5) * 100%) 0 / 300% 100% no-repeat;
+  opacity: var(--k);
+  pointer-events: none;
+}
+.jeu-tuile > .jeu-px > i {
+  position: relative;
+}
+/* Les tuiles d'or et la grande vitrine : un reflet passe aussi de lui-même, lentement, toutes les huit secondes. */
+:is(.jeu-tuile-or, [data-partie="vitrine"]) .jeu-tuile-ic::before,
+:is(.jeu-tuile-or, [data-partie="vitrine"]) > .jeu-px > i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  -webkit-mask: var(--i) 0 0 / 100% 100% no-repeat;
+  mask: var(--i) 0 0 / 100% 100% no-repeat;
+  background: linear-gradient(112deg, transparent 42%, rgb(255 255 255 / 0.8) 50%, transparent 58%) 100% 0 / 300% 100% no-repeat;
+  animation: jeu-tuile-reflet 8s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes jeu-tuile-reflet {
+  0%,
+  82% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0% 0;
+  }
+}
+.jeu-tuile-vignette {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  line-height: 0;
+}
+/* La couleur du halo de chaque partie. */
+[data-partie="gaulois"] { --tuile-teinte: #2f6bff; }
+[data-partie="forge"] { --tuile-teinte: #f5760f; }
+[data-partie="vitrine"] { --tuile-teinte: #9cc2ff; }
+[data-partie="sentier"] { --tuile-teinte: #3fce6a; }
+[data-partie="boutique"] { --tuile-teinte: #e0263a; }
+[data-partie="pochettes"] { --tuile-teinte: #8b5cf6; }
+[data-partie="main"] { --tuile-teinte: #8b5cf6; }
+[data-partie="casino"] { --tuile-teinte: #e0263a; }
+[data-partie="loterie"] { --tuile-teinte: #ffc61a; }
+[data-partie="pari"] { --tuile-teinte: #ffc61a; }
+[data-partie="conseil"] { --tuile-teinte: #a8682f; }
+[data-partie="ensemble"] { --tuile-teinte: #3fce6a; }
+.jeu-tuile-or {
+  --tuile-teinte: #fffbe6;
+}
+/* Dans les longs rectangles, le halo est derrière l'icône, à gauche du mot. */
+.jeu-carte.jeu-hall:has(> .jeu-clan) :is([data-partie="ensemble"], [data-partie="duel"]) .jeu-tuile-halo {
+  left: 30%;
+  top: 50%;
+  width: 34%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jeu-tuile,
+  .jeu-tuile.jeu-btn:hover {
+    transform: none;
+  }
+  .jeu-tuile .jeu-tuile-ic,
+  .jeu-tuile-vignette,
+  .jeu-tuile > .jeu-px {
+    translate: none;
+  }
+  :is(.jeu-tuile-or, [data-partie="vitrine"]) .jeu-tuile-ic::before,
+  :is(.jeu-tuile-or, [data-partie="vitrine"]) > .jeu-px > i::before {
+    animation: none;
+  }
+}

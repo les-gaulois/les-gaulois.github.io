@@ -33,7 +33,7 @@ import { waitingOthers } from "../../lib/compte/salons";
 import { start as releverLesAppels, subscribe as suivreLesAppels } from "../compte/appels";
 import AppelDansLaBarre from "./clan/AppelDansLaBarre";
 import { ANCRE_CONSEIL, ANCRE_ENSEMBLE, ANCRE_PARI, useLeClan } from "./clan/donnees";
-import { useGauloisDuClan } from "./clan/gaulois";
+import { Foule, useGauloisDuClan } from "./clan/gaulois";
 import JouerEnsemble from "./clan/JouerEnsemble";
 import LeConseil from "./clan/LeConseil";
 import PariDeLaSemaine from "./clan/PariDeLaSemaine";
@@ -315,6 +315,11 @@ export default function VillageApp() {
   const sentierVisible = sentier.etat.kind === "pret" || active === ANCRE_SENTIER;
   // Le tirage du mardi : les jours qui restent, en mots. Le serveur seul tire ; ceci ne fait que compter jusqu'à mardi.
   const avantLeTirage = motsAvantLeTirage(joursAvantLeTirage(new Date()));
+  // La grande tuile de la vitrine montre de vrais Gaulois du clan : le sien au milieu, deux autres de la vitrine autour.
+  const autresDeLaVitrine = gauloisDuClan ? [...gauloisDuClan.values()].filter((g) => !g.moi).slice(0, 2).map((g) => g.nom) : [];
+  const leMien = gauloisDuClan ? ([...gauloisDuClan.values()].find((g) => g.moi)?.nom ?? null) : null;
+  const nomsDeLaVitrine = [autresDeLaVitrine[0], leMien, autresDeLaVitrine[1]].filter((n): n is string => !!n);
+  const vignetteDeLaVitrine = nomsDeLaVitrine.length > 0 ? <Foule noms={nomsDeLaVitrine} n={nomsDeLaVitrine.length} gaulois={gauloisDuClan} echelle={2} /> : null;
   const pronostic = clan.outils?.predictions ?? null;
   const pronosticAPoser = pronostic !== null && predictionToDo(pronostic.placed, predictionClosed(pronostic.closesAt, Date.now()));
   const aVoter = clan.qg ? pollsAwaitingVote(clan.qg.polls) : 0;
@@ -326,6 +331,7 @@ export default function VillageApp() {
     if (onglet.id === ANCRE_DUEL) return { ...onglet, image: urlDeLaPlanche("duel-menu", iconeDuDuel) };
     if (onglet.id === ANCRE_SENTIER && attendent > 0) return { ...onglet, count: { value: attendent, words: `${attendent} ${attendent > 1 ? "objets" : "objet"} à prendre`, tone: "vif" } };
     if (onglet.id === RAYON_POCHETTES && aOuvrir > 0 && !surLesPochettes) return { ...onglet, count: { value: aOuvrir, words: `${aOuvrir} ${aOuvrir > 1 ? "boosters offerts" : "booster offert"} à ouvrir`, tone: "vif" } };
+    if (onglet.id === "vitrine" && vignetteDeLaVitrine) return { ...onglet, vignette: vignetteDeLaVitrine };
     if (onglet.id === ANCRE_LOTERIE) return { ...onglet, count: { value: 1, text: avantLeTirage, words: `tirage ${avantLeTirage === "ce soir" || avantLeTirage === "demain" ? avantLeTirage : `dans ${avantLeTirage}`}` } };
     return onglet;
   });

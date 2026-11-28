@@ -1044,3 +1044,39 @@ button.clan-option:focus-visible {
   font-size: 0.9375rem;
   text-align: center;
 }
+
+/* ---------- Les mots qui brillent (28 novembre 2026) ----------
+   Comme les cartes des cosmétiques : un reflet, découpé à la forme des lettres, passe lentement sur les rubans des
+   panneaux et sur les grands nombres (la cagnotte, les parts d'un vote, le résultat de la semaine), toutes les neuf
+   secondes, l'un après l'autre. Rien ne clignote ; en pause ou si l'appareil demande moins d'animations, rien ne passe. */
+:is(.clan-ruban, .jeu-chiffres > .jeu-ruban) .jeu-px > i,
+:is(.clan-grand, .clan-choix-part, .clan-moyen) > i {
+  position: relative;
+}
+:is(.clan-ruban, .jeu-chiffres > .jeu-ruban) .jeu-px > i::after,
+:is(.clan-grand, .clan-choix-part, .clan-moyen) > i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  -webkit-mask: var(--i) 0 0 / 100% 100% no-repeat;
+  mask: var(--i) 0 0 / 100% 100% no-repeat;
+  background: linear-gradient(112deg, transparent 42%, rgb(255 255 255 / 0.85) 50%, transparent 58%) 100% 0 / 300% 100% no-repeat;
+  animation: jeu-tuile-reflet 9s ease-in-out infinite;
+  pointer-events: none;
+}
+.clan-panneau:nth-child(2) :is(.clan-ruban .jeu-px, .clan-grand, .clan-choix-part) > i::after {
+  animation-delay: 0.7s;
+}
+.clan-panneau:nth-child(3) :is(.clan-ruban .jeu-px, .clan-grand, .clan-choix-part) > i::after {
+  animation-delay: 1.4s;
+}
+.clan-panneau:nth-child(n + 4) :is(.clan-ruban .jeu-px, .clan-grand, .clan-choix-part) > i::after {
+  animation-delay: 2.1s;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.clan-ruban, .jeu-chiffres > .jeu-ruban) .jeu-px > i::after,
+  :is(.clan-grand, .clan-choix-part, .clan-moyen) > i::after {
+    animation: none;
+    opacity: 0;
+  }
+}
