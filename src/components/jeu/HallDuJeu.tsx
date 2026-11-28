@@ -28,10 +28,10 @@ export interface PartieDuJeu extends TabItem {
 function Tuile({ p, onSelect }: { p: PartieDuJeu; onSelect: (id: string) => void }) {
   const nombre = p.count && p.count.value > 0 ? p.count : null;
   return (
-    <button type="button" class={`jeu-btn ${p.or ? "jeu-tuile-or" : "jeu-btn-bleu"} jeu-n9 jeu-tuile`} data-testid={`hall-${p.id}`} onClick={() => onSelect(p.id)}>
+    <button type="button" class={`jeu-btn ${p.or ? "jeu-tuile-or" : "jeu-btn-clair"} jeu-n9 jeu-tuile`} data-testid={`hall-${p.id}`} onClick={() => onSelect(p.id)}>
       {p.image ? <i class="jeu-ic jeu-tuile-ic" style={`--i:${p.image}`} aria-hidden="true" /> : p.dessin && <Icone nom={p.dessin} classe="jeu-tuile-ic" />}
-      {/* Sur l'or, l'écriture est à l'encre ; sur le bleu, crème cernée. */}
-      <Px t={p.mot} couleur={p.or ? "encre" : "creme"} relief={p.or ? "plat" : "cerne"} muet />
+      {/* Sur l'or, l'écriture est à l'encre ; sur le clair (blanc-gris depuis le 28 novembre 2026), en gris foncé. */}
+      <Px t={p.mot} couleur={p.or ? "encre" : "gris"} muet />
       <span class="sr-only">{p.label}</span>
       {nombre && <Etiquette t={nombre.text ?? String(nombre.value)} ton={nombre.tone === "vif" ? "rouge" : "or"} dit={`, ${nombre.words}`} classe={`jeu-tuile-nombre ${nombre.text ? "jeu-tuile-mots" : ""}`} />}
     </button>

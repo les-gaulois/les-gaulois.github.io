@@ -97,6 +97,9 @@ function bouton([bord, clair, corps, bas, tranche]: readonly [string, string, st
 const BOUTONS = {
   or: { repos: [PAL.k, "#fff2a8", "#ffc61a", "#e09a12", "#9c5f0a"], survol: [PAL.k, "#fffbe6", "#ffd84a", "#f0b020", "#9c5f0a"], enfonce: [PAL.k, "#ffd84a", "#e8aa14", "#c8860e", "#9c5f0a"] },
   bleu: { repos: [PAL.k, "#7fa6ff", "#2f55d8", "#2343b4", "#12256e"], survol: [PAL.k, "#b9d4ff", "#3f6dff", "#2a50d0", "#12256e"], enfonce: [PAL.k, "#5f86e8", "#2647b8", "#1d3897", "#12256e"] },
+  // Le bouton clair (28 novembre 2026, demande du pilote : les cases « en écriture noir gris et fond blanc gris », comme
+  // le panneau « Mes chiffres ») : les tuiles du hall et les cases des parties du clan. Écrit en gris foncé.
+  clair: { repos: [PAL.k, "#ffffff", "#e8ecf3", "#cbd2df", "#8a93a8"], survol: [PAL.k, "#ffffff", "#f5f7fb", "#d8dee8", "#8a93a8"], enfonce: [PAL.k, "#f2f4f8", "#dde2eb", "#c3cad8", "#8a93a8"] },
 } as const;
 
 /** Un ruban : une bande, deux queues fendues, le pli dans l'ombre. */
@@ -138,7 +141,7 @@ export const PIECES_EN_NEUF_PARTS: readonly PieceEnNeufParts[] = [
   { nom: "plein-bleu", bords: [3, 1, 2, 1], theme: false, dessin: () => plein(["#b9d4ff", "#3f7dff", "#1a52d9", "#0b3398"]) },
   { nom: "plein-vert", bords: [3, 1, 2, 1], theme: false, dessin: () => plein(["#c9fbcf", "#3fce6a", "#1f9a4b", "#0f6a30"]) },
   { nom: "plein-violet", bords: [3, 1, 2, 1], theme: false, dessin: () => plein(["#e2d6ff", "#8b5cf6", "#6a3fe0", "#3f1fa8"]) },
-  ...(["or", "bleu"] as const).flatMap((teinte) =>
+  ...(["or", "bleu", "clair"] as const).flatMap((teinte) =>
     (["repos", "survol", "enfonce"] as const).map((etat) => ({ nom: `btn-${teinte}-${etat}`, bords: [4, 5, 8, 5] as const, theme: true, dessin: (j: JetonsDesPieces) => bouton(BOUTONS[teinte][etat], etat, j) })),
   ),
   { nom: "ruban", bords: [0, 10, 0, 10], theme: false, dessin: () => ruban(["#ff8a8f", "#e0263a", "#a8101f", "#c01a2c", "#6e0a15"]) },

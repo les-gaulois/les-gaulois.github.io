@@ -758,62 +758,12 @@ button.clan-option:focus-visible {
 }
 
 /* ---------- Les cases claires (28 novembre 2026) ----------
-   Plus de cases bleues dans les écrans du clan (demande du pilote : « écriture noir gris et fond blanc gris », comme le
-   panneau « Mes chiffres ») : une case blanc-gris, cernée de gris foncé, posée sur une ombre d'une case ; son mot en gris
-   presque noir. Elle reste claire dans les deux thèmes, comme les bulles. Choisie (`aria-pressed`) : l'or du kit. */
-.clan-case {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: calc(3 * var(--jeu-p));
-  min-height: calc(18 * var(--jeu-p));
-  margin: 0 0 calc(2 * var(--jeu-p));
-  padding: 0 calc(5 * var(--jeu-p));
-  border: var(--jeu-p) solid #2b3140;
-  background: #eef1f6;
-  box-shadow: 0 calc(2 * var(--jeu-p)) 0 #9aa3b5;
-  color: #2b3140;
-  font: inherit;
-  text-decoration: none;
-  cursor: pointer;
-  transition: translate 0.09s steps(2);
-}
-.clan-case > .jeu-px {
-  margin: 0;
-}
+   Plus de cases bleues (demande du pilote : « écriture noir gris et fond blanc gris », comme « Mes chiffres ») : les
+   boutons des écrans du clan sont le bouton clair du kit (`jeu-btn-clair`, 16-jeu.css), écrit en gris foncé. Une heure
+   s'éclaire aussi quand on survole ses Gaulois. */
 @media (hover: hover) {
-  .clan-case:hover,
-  .clan-creneau:hover .clan-case {
-    background: #ffffff;
-    translate: 0 calc(-1 * var(--jeu-p));
-  }
-}
-.clan-case:active {
-  translate: 0 calc(2 * var(--jeu-p));
-  box-shadow: none;
-}
-.clan-case[aria-pressed="true"] {
-  border-color: #6b4a00;
-  background: #ffe27a;
-  box-shadow: 0 calc(2 * var(--jeu-p)) 0 #c08a10;
-}
-.clan-case:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.clan-case:focus-visible {
-  outline: var(--jeu-p) solid var(--jeu-or-focus);
-  outline-offset: var(--jeu-p);
-}
-.clan-creneau-heure.clan-case {
-  width: 100%;
-  min-width: 0;
-  padding-inline: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  .clan-case {
-    transition: none;
+  .clan-creneau:hover .jeu-btn-clair {
+    --src: var(--jeu-s-btn-clair-survol);
   }
 }
 

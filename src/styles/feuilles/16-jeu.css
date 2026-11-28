@@ -168,6 +168,13 @@
 .jeu-btn-bleu {
   --src: var(--jeu-s-btn-bleu-repos);
 }
+/* Le bouton clair, blanc-gris écrit en gris foncé (28 novembre 2026) : les tuiles du hall, les cases du clan. Choisi : l'or. */
+.jeu-btn-clair {
+  --src: var(--jeu-s-btn-clair-repos);
+}
+.jeu-btn-clair[aria-pressed="true"] {
+  --src: var(--jeu-s-btn-or-repos);
+}
 .jeu-btn > * {
   transition: transform 0.05s steps(1);
 }
@@ -179,6 +186,12 @@
   .jeu-btn-bleu:hover {
     --src: var(--jeu-s-btn-bleu-survol);
   }
+  .jeu-btn-clair:hover {
+    --src: var(--jeu-s-btn-clair-survol);
+  }
+  .jeu-btn-clair[aria-pressed="true"]:hover {
+    --src: var(--jeu-s-btn-or-survol);
+  }
 }
 .jeu-btn:active {
   --src: var(--jeu-s-btn-or-enfonce);
@@ -186,6 +199,9 @@
 }
 .jeu-btn-bleu:active {
   --src: var(--jeu-s-btn-bleu-enfonce);
+}
+.jeu-btn-clair:active {
+  --src: var(--jeu-s-btn-clair-enfonce);
 }
 .jeu-btn:active > * {
   transform: translateY(calc(2 * var(--jeu-p)));

@@ -185,7 +185,7 @@ function Appeler({ appels, mien, maTenue, maintenant, voix, champ }: { appels: A
       <div class="clan-outils clan-heros-pied">
         {/* Texte seul, sans logo ni couleur de Discord (CLAUDE.md, Licences). */}
         {voix && (
-          <a class="clan-case" href={voix} target="_blank" rel="noopener" data-testid="clan-vocal">
+          <a class="jeu-btn jeu-btn-clair jeu-n9 clan-btn" href={voix} target="_blank" rel="noopener" data-testid="clan-vocal">
             <Px t="Le vocal du clan" couleur="gris" muet />
             <span class="sr-only">Rejoindre le vocal du clan (Discord, nouvel onglet)</span>
           </a>
@@ -280,7 +280,7 @@ function CeSoir({ clan, gaulois }: { clan: LeClan; gaulois: GauloisDuClan }) {
               <span class="clan-creneau-foule">
                 <Foule noms={h.faces.map((f) => f.name)} n={h.count} gaulois={gaulois} echelle={2} />
               </span>
-              <span class={`${h.mine ? "jeu-btn jeu-n9" : "clan-case"} clan-creneau-heure`}>
+              <span class={`jeu-btn ${h.mine ? "" : "jeu-btn-clair"} jeu-n9 clan-creneau-heure`}>
                 <Px t={heureEcrite(h.at)} couleur={h.mine ? "encre" : "gris"} muet />
               </span>
               {h.current && <span class="clan-heure-en-cours" aria-hidden="true" />}
@@ -340,7 +340,7 @@ function Evenement({ clan, gaulois }: { clan: LeClan; gaulois: GauloisDuClan }) 
             testid="clan-evenement-je-viens"
           />
           {prochain.url && (
-            <a class="clan-case" href={prochain.url} target="_blank" rel="noopener">
+            <a class="jeu-btn jeu-btn-clair jeu-n9 clan-btn" href={prochain.url} target="_blank" rel="noopener">
               <Px t="Le lien" couleur="gris" muet />
               <span class="sr-only">Le lien de l'événement (nouvel onglet)</span>
             </a>

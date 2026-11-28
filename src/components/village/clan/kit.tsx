@@ -47,8 +47,8 @@ export function Bouton({
   classe?: string;
 }) {
   return (
-    <button type={type} class={`${or ? "jeu-btn jeu-n9 clan-btn" : "clan-case"} ${classe}`} disabled={disabled} aria-pressed={pressed} onClick={onClick} data-testid={testid}>
-      <Px t={mot} couleur={or ? "encre" : "gris"} dit={dit} />
+    <button type={type} class={`jeu-btn ${or ? "" : "jeu-btn-clair"} jeu-n9 clan-btn ${classe}`} disabled={disabled} aria-pressed={pressed} onClick={onClick} data-testid={testid}>
+      <Px t={mot} couleur={or || pressed ? "encre" : "gris"} dit={dit} />
     </button>
   );
 }
