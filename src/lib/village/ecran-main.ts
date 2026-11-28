@@ -122,6 +122,8 @@ export const ROLES_DE_LA_MAIN: readonly { nom: string; texte: string }[] = [
 
 /** Le nom de chaque combinaison, dans l'ordre de `COMBINAISONS`. */
 export const NOMS_DES_COMBINAISONS = ["Sans combinaison", "Assaut groupé", "Assaut groupé", "Alliance", "Armée complète", "Bombe H"] as const;
+/** Ce qui fait chaque combinaison (la règle de `scoreDe` du moteur), dans l'ordre de `COMBINAISONS`. */
+export const RECETTES_DES_COMBINAISONS = ["", "2 du même emplacement", "3 du même emplacement", "Une famille complète", "Un de chaque emplacement", "5 emplacements, 1 famille"] as const;
 
 /** Un multiplicateur en centièmes, en mots : 150 → « 1,5 », 400 → « 4 ». */
 export function enFois(centiemes: number): string {
