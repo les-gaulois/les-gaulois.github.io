@@ -114,8 +114,12 @@ function Ligne({ icone, nom, cote, children, dit, phrase, testid }: { icone: pre
   return (
     <div class="jeu-stat" data-testid={testid}>
       {icone}
-      <Px t={nom} couleur="texte" muet classe="jeu-stat-nom" />
-      {cote && <span class="jeu-stat-cote">{cote}</span>}
+      {/* Le nom et ce qui est à droite sur une ligne qui se replie : sur un téléphone étroit, « Sans prestige » passe sous
+          « Niveau » au lieu de le chevaucher (28 novembre 2026). */}
+      <span class="jeu-stat-tete">
+        <Px t={nom} couleur="texte" muet classe="jeu-stat-nom" />
+        {cote && <span class="jeu-stat-cote">{cote}</span>}
+      </span>
       <div class="jeu-stat-corps" aria-hidden="true">
         {children}
       </div>

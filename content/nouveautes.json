@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-28",
+    "kind": "corrige",
+    "rank": "minor",
+    "title": "« Niveau » lisible sur téléphone",
+    "body": "Dans « Mes chiffres », « Sans prestige » chevauchait « Niveau » sur un téléphone étroit : il passe maintenant à la ligne.",
+    "link": {
+      "href": "/village#ma-carte",
+      "label": "Ma carte"
+    }
+  },
+  {
+    "date": "2026-11-28",
     "kind": "ameliore",
     "title": "Les boutons du jeu autour de la carte",
     "body": "« Ma carte » devient le hall de Mon Gaulois : les boutons sont posés autour de la carte du joueur, le duel en grand bouton d'or. Sur les autres écrans, le bouton « Ma carte » en haut ramène au hall.",

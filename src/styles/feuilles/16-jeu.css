@@ -775,12 +775,18 @@
 .jeu-stat:hover > .jeu-ic {
   transform: translateY(calc(-2 * var(--jeu-p))) scale(1.12);
 }
-.jeu-stat-nom {
-  grid-column: 2;
+/* Le nom et sa valeur de droite (« Record 6 », « Sans prestige ») : côte à côte, ou la valeur sous le nom, à droite, quand
+   la place manque. Une colonne de grille fixe les faisait se chevaucher sur un téléphone étroit. */
+.jeu-stat-tete {
+  grid-column: 2 / span 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: calc(2 * var(--jeu-p)) calc(6 * var(--jeu-p));
+  min-width: 0;
 }
 .jeu-stat-cote {
-  grid-column: 3;
-  justify-self: end;
+  margin-left: auto;
 }
 .jeu-stat-corps {
   grid-column: 2 / span 2;
