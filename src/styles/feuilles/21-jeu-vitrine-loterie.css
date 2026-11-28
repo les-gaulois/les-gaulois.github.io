@@ -26,12 +26,6 @@
 .loterie-jeu {
   padding-top: calc(2 * var(--jeu-p));
 }
-.vitrine-jeu-titre,
-.loterie-jeu-titre {
-  display: flex;
-  justify-content: center;
-  line-height: 0;
-}
 :is(.loterie-jeu-compte, .loterie-jeu-billets, .loterie-jeu-boosters, .loterie-jeu-dernier, .demo-jeu-essai, .demo-jeu-rejoindre, .vitrine-publique) {
   position: relative;
   margin-top: calc(10 * var(--jeu-p));

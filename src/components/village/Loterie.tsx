@@ -814,11 +814,6 @@ export default function LoterieDuMardi({ actif }: { actif: boolean }) {
   const dernier = loterie.dernier ? <DernierTirage key={loterie.dernier.tirage} dernier={loterie.dernier} lots={loterie.lots} nouveau={dernierNouveau} /> : null;
   return (
     <div class="loterie loterie-jeu" data-testid="loterie">
-      <div class="loterie-jeu-titre" aria-hidden="true">
-        <span class="jeu-ruban jeu-n9">
-          <Px t="La loterie du mardi" couleur="creme" relief="ombre" muet />
-        </span>
-      </div>
       {dernierNouveau && dernier}
 
       <CompteARebours heure={loterie.heure} tirage={loterie.tirage} releve={loterie.releve} enAttente={enAttente} />

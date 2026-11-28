@@ -42,13 +42,6 @@
 .forge-jeu > * {
   min-width: 0;
 }
-.pj-titre,
-.fj-titre {
-  display: flex;
-  justify-content: center;
-  margin: 0;
-  line-height: 0;
-}
 :is(.pass-jeu, .forge-jeu) .boutique-jeu-ruban {
   margin: 0;
   line-height: 0;

@@ -31,17 +31,16 @@ import { SOLDE_INCONNU, lireBoutique, lireStateres, motStatere, nombre, quantite
 import { tailleDeLApercu } from "../../lib/village/ecran-familiers";
 import { PLAQUES_CHANGEES } from "../../lib/village/ecran-forge";
 import { boostersDeDepartEnMots } from "../../lib/village/etal";
-import { FAMILIERS, familierDe } from "../../lib/village/familiers";
+import { familierDe } from "../../lib/village/familiers";
 import { lirePlaques, plaqueDe } from "../../lib/village/forge";
 import { lirePochettesGagnees } from "../../lib/village/loterie";
-import { MODELES, tenueAvecModele } from "../../lib/village/modeles";
+import { tenueAvecModele } from "../../lib/village/modeles";
 import { cleDeLObjet, cleDesObjetsVus, ecrireLesVus, faireLePoint, lireLesVus, nouveauxDuRayon } from "../../lib/village/nouveaux-objets";
 import { NOMS_RAYONS, RAYONS, RAYON_CORPS, cadreDuVisage, collectionDuRayon, grosPlan, motsDeLaCollection, rangerLeRayon, visageNu, type Rayon } from "../../lib/village/vestiaire-rayons";
 import { MaBanniere, useDecorDuGaulois } from "../village/Bannieres";
 import type { KitDuDefile } from "../village/kit-du-defile";
 import { Piece } from "../village/BoutiquePixels";
 import { ApercuGaulois, BarreDesRayons, Case, noterLeRetour, useSceneCollee } from "../village/Cases";
-import { LivreDeLaCollection } from "../village/Collection";
 import { MonFamilier, useFamiliers } from "../village/Familiers";
 import { MonCorps, useModeles } from "../village/Modeles";
 import { cleDeLObjet as fondDeLObjet } from "../../lib/village/fonds-objets";
@@ -564,30 +563,6 @@ export function PanneDeLInventaire({ v }: { v: LeVestiaire }) {
   );
 }
 
-/**
- * Ce qui suit le Gaulois et ses rayons : le livre de la collection, dont une ligne de rayon ouvre ce rayon. Les tenues gardées
- * en sont retirées le 28 novembre 2026, à la demande du pilote ; leurs fonctions SQL restent au serveur, sans écran.
- */
-export function LaCollection({ v }: { v: LeVestiaire }) {
-  const { existait, boutique, familiers, modeles } = v;
-  return (
-    <>
-      {/* Le livre de la collection : ce qu'il possède sur ce qui existe, partout. Une ligne de rayon ouvre ce rayon. */}
-      {existait && boutique && (
-        <LivreDeLaCollection
-          inventaire={boutique.inventaire}
-          familiers={familiers.etat.kind === "pret" ? { possedes: familiers.etat.mes.familiers.length, existants: FAMILIERS.length } : null}
-          modeles={modeles.etat.kind === "pret" ? { possedes: modeles.etat.mes.modeles.length, existants: MODELES.length } : null}
-          onRayon={(id) => {
-            v.setRayon(id);
-            document.getElementById(`vestiaire-rayon-${id}`)?.focus();
-          }}
-        />
-      )}
-    </>
-  );
-}
-
 /** Ce que dit l'enregistrement : son refus, sa réussite, et qu'un Gaulois n'existe qu'enregistré. */
 export function MessagesDuVestiaire({ v }: { v: LeVestiaire }) {
   return (
@@ -649,7 +624,6 @@ export default function Vestiaire({ actif }: { actif?: boolean } = {}) {
         <ChoixDuFamilier v={v} />
         {/* La bannière montrée sur /gaulois, comme le familier : pour un Gaulois qui existe. */}
         <ChoixDeLaBanniere v={v} actif={actif} />
-        <LaCollection v={v} />
         <form
           class="vestiaire-choix"
           onSubmit={(e) => {

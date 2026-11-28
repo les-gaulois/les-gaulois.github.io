@@ -565,14 +565,6 @@ function Atelier() {
 
   return (
     <div ref={racine} class="forge-jeu" data-scene={tenueMontree ? "" : undefined} data-testid="forge">
-      {/* Le ruban du titre n'est qu'un dessin : la partie a déjà son titre caché, « La forge » (VillageApp.tsx). */}
-      <div class="fj-titre" aria-hidden="true">
-        <span class="boutique-jeu-ruban">
-          <span class="jeu-ruban jeu-n9">
-            <Px t="La forge" couleur="creme" relief="ombre" muet />
-          </span>
-        </span>
-      </div>
       <div class="fj-corps">
         {tenueMontree && (
           <div class="forge-scene fj-scene jeu-panneau jeu-n9" data-testid="forge-scene">

@@ -1096,13 +1096,6 @@ export default function Boutique({ pochettes = false }: { pochettes?: boolean })
     const nomEssaye = ficheEnEssai?.nom ?? "";
     return (
       <div ref={racine} class="boutique-jeu" data-testid="boutique">
-        <div class="boutique-jeu-titre" aria-hidden="true">
-          <Icone nom="boutique" classe="boutique-jeu-titre-ic" />
-          <span class="jeu-ruban jeu-n9">
-            <Px t="La boutique" couleur="creme" relief="ombre" muet />
-          </span>
-        </div>
-
         <div class="boutique-jeu-haut">
           {tournante && <SelectionDeLaSemaine changeLe={tournante.changeLe} maintenant={maintenant} regle={regleDeLaRotation(tournante.changeLe)} />}
           {bourse && (

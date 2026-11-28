@@ -190,19 +190,10 @@
   transition: filter 0.8s ease;
 }
 
-/* ---------- La salle du palais, son enseigne, le hall ---------- */
+/* ---------- La salle du palais, le hall ---------- */
 
 .casino-jeu.cas-salle {
   position: relative;
-  margin-top: calc(8 * var(--jeu-p));
-}
-.casino-jeu .cas-enseigne {
-  position: absolute;
-  left: 50%;
-  top: calc(-22 * var(--jeu-p));
-  translate: -50% 0;
-  z-index: 3;
-  margin: 0;
 }
 .casino-jeu .cas-hall,
 .casino-jeu .cas-table {
@@ -347,17 +338,6 @@
 :root.fx-off .casino-jeu .cas-decor,
 :root.fx-off .casino-jeu .cas-decor::before {
   animation: none !important;
-}
-.casino-jeu .cas-rang {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: calc(12 * var(--jeu-p)) 0 calc(8 * var(--jeu-p));
-}
-.casino-jeu .cas-trait {
-  flex: 1;
-  height: 2px;
-  background: linear-gradient(90deg, var(--cas-filet), transparent);
 }
 .casino-jeu .cas-grille {
   display: grid;

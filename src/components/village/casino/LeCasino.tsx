@@ -147,8 +147,8 @@ export default function LeCasino({ etatDuServeur, relire }: { etatDuServeur: Eta
   return (
     <ContexteDuCasino.Provider value={casino}>
       <section class="jeu-ecran jeu-n9 cas-ecran cas-salle casino-jeu" aria-labelledby="cas-enseigne" ref={salle} data-testid="casino">
-        <h3 class="jeu-ruban cas-ruban jeu-n9 cas-enseigne" id="cas-enseigne">
-          <Mots t={jeu ? jeu.nom : "Le casino"} couleur="creme" relief="cerne" />
+        <h3 class="sr-only" id="cas-enseigne">
+          {jeu ? jeu.nom : "Le casino"}
         </h3>
         {!jeu && <Hall etat={etat} prets={PRETS} ouvrir={ouvrir} />}
         {jeu && (

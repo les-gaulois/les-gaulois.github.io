@@ -47,8 +47,11 @@ code source, mention d'OpenFront) et le lien de `/village/kit.css` dans `tete`. 
 la loterie) :
 
 - Un cadre : `<div class="jeu-panneau jeu-n9">` (panneau du jeu) ou `jeu-ecran jeu-n9` (fond de page au centre, pour du
-  contenu en lettres du site). Un ruban : `<h3 class="jeu-ruban jeu-n9"><Px t="Mes chiffres" couleur="creme" relief="ombre" /></h3>`
-  (`jeu-ruban-bleu` pour le bleu).
+  contenu en lettres du site). Un ruban : `<h3 class="jeu-ruban jeu-n9"><Px t="Vos billets" couleur="creme" relief="ombre" /></h3>`
+  (`jeu-ruban-bleu` pour le bleu). Jamais un ruban qui redit ce qui se sait déjà : le nom de l'onglet ou du rayon ouvert, de
+  l'écran ou du jeu choisi, ou ce que le contenu dit de lui-même (28 novembre 2026, demande du pilote : la boutique, la forge,
+  le pass, la vitrine, la loterie, le casino, le rayon du vestiaire, « Aujourd'hui », « Mes chiffres » et « Les jeux » ont perdu
+  le leur). Un ruban reste pour distinguer des blocs d'un même écran, un message de jeu ou le titre d'une fenêtre.
 - Un bouton : `<button class="jeu-btn jeu-n9">` (or, l'action) ou `jeu-btn jeu-btn-bleu jeu-n9` ; son texte : `<Px t="Ouvrir"
   couleur="encre" />` sur l'or, `couleur="creme" relief="cerne"` sur le bleu. Le petit bruit et le rebond viennent seuls
   (`src/scripts/jeu.ts`).
@@ -63,7 +66,7 @@ la loterie) :
   (`fx-off`) et « réduire les animations ».
 
 **La boutique en écran de jeu** (21 novembre 2026, `/village#boutique`, maquette validée par le pilote, dessin de Claude
-Fable 5.2) : elle n'est plus posée dans un `jeu-ecran`, elle a ses propres panneaux. Le titre en ruban, la sélection de la
+Fable 5.2) : elle n'est plus posée dans un `jeu-ecran`, elle a ses propres panneaux. Le titre en ruban (retiré le 28 novembre 2026), la sélection de la
 semaine (boutique tournante) et son compte à rebours jusqu'au mardi 21 h 30, la bourse, le marché en images (des cases
 d'objets, une étiquette « À vendre », « Demandé », « À vous »…, le prix en pièce, jamais le nom d'un membre ; « Vendre un
 objet », « Demander » et « Revendre au jeu » en boutons), puis l'essayage à côté des neuf rayons en onglets dessinés et des

@@ -29,10 +29,7 @@
 @media (min-width: 80rem) {
   .vestiaire-jeu {
     grid-template-columns: minmax(0, auto) minmax(0, 1fr);
-    grid-template-areas:
-      "haut panneau"
-      "haut suite";
-    grid-template-rows: auto 1fr;
+    grid-template-areas: "haut panneau";
     align-items: start;
     column-gap: calc(20 * var(--jeu-p));
     padding-top: calc(4 * var(--jeu-p));
@@ -44,9 +41,6 @@
   }
   .vj-panneau {
     grid-area: panneau;
-  }
-  .vj-suite {
-    grid-area: suite;
   }
 }
 
@@ -458,8 +452,7 @@
 
 /* Le plateau, en neuf parts : un trait fin, une face qui laisse à peine passer le fond du jeu. Le ruban du rayon est posé à
    cheval sur son bord. */
-.vj-panneau,
-.vj-suite {
+.vj-panneau {
   border-style: solid;
   border-color: transparent;
   border-width: calc(3 * var(--jeu-p)) calc(3 * var(--jeu-p)) calc(5 * var(--jeu-p));
@@ -527,13 +520,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: calc(4 * var(--jeu-p)) calc(8 * var(--jeu-p));
-  margin-top: calc(-11 * var(--jeu-p));
-}
-.vj-entete > .jeu-ruban {
-  margin: 0;
-}
-.vj-mention {
-  margin-top: calc(14 * var(--jeu-p));
 }
 .vj-cartes {
   display: grid;
@@ -707,26 +693,6 @@
 .vj-fantome .case {
   cursor: grabbing;
   filter: drop-shadow(0 calc(3 * var(--jeu-p)) 0 var(--jeu-ombre));
-}
-
-/* ---------- La suite : la collection, sur son plateau ---------- */
-
-.vj-suite {
-  display: grid;
-  gap: calc(8 * var(--jeu-p));
-  min-width: 0;
-  padding: calc(6 * var(--jeu-p)) calc(7 * var(--jeu-p));
-}
-@media (min-width: 80rem) {
-  .vj-suite {
-    padding: calc(8 * var(--jeu-p)) calc(10 * var(--jeu-p));
-  }
-}
-.vj-suite > * {
-  min-width: 0;
-}
-.vj-suite:empty {
-  display: none;
 }
 
 /* ---------- Le mouvement s'arrête avec la pause et « réduire les animations » ---------- */

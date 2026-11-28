@@ -34,6 +34,17 @@
   {
     "date": "2026-11-28",
     "kind": "ameliore",
+    "rank": "minor",
+    "title": "Moins de titres en trop",
+    "body": "« Ma collection » est retiré du vestiaire. Les rubans qui redisaient le nom de l'onglet ouvert disparaissent : boutique, forge, pass, vitrine, loterie, casino, rayon du vestiaire et « Mes chiffres ».",
+    "link": {
+      "href": "/village#gaulois",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-28",
+    "kind": "ameliore",
     "rank": "staff",
     "title": "Le nouveau duel en mouvement",
     "body": "Encore fermé, seul le pilote le voit : nouvel accueil, compteurs à la révélation, recette des combinaisons, cartes qui glissent, rares qui brillent, nouvelle fin, planche du téléphone.",
