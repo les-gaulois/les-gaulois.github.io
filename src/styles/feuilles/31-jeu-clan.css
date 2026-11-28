@@ -16,7 +16,7 @@
 }
 /* Les bulles du kit (un appel, un choix de vote, une idée) restent claires dans les deux thèmes : leur texte est à l'encre
    marine, son or foncé. */
-:is(.clan-appel, .clan-option, .clan-idee) {
+:is(.clan-appel, .clan-carte-appel, .clan-option, .clan-idee) {
   --clan-or: #8a5a00;
   --color-muted: #3d4a80;
   color: #0a1230;
@@ -24,7 +24,7 @@
 [data-mode="sombre"] .clan-jeu {
   --clan-or: #ffd84a;
 }
-[data-mode="sombre"] .clan-jeu :is(.clan-appel, .clan-option, .clan-idee) {
+[data-mode="sombre"] .clan-jeu :is(.clan-appel, .clan-carte-appel, .clan-option, .clan-idee) {
   --clan-or: #8a5a00;
 }
 .clan-panneau {
@@ -335,6 +335,449 @@ button.clan-option:focus-visible {
 }
 @media (prefers-reduced-motion: reduce) {
   button.clan-option:hover {
+    translate: none;
+  }
+}
+
+/* ---------- Les Gaulois des membres : bustes en pixels, piles de têtes ---------- */
+
+.clan-buste {
+  display: block;
+  flex: none;
+  width: calc(48px * var(--e, 2));
+  height: calc(38px * var(--e, 2));
+  overflow: hidden;
+}
+.clan-buste canvas {
+  display: block;
+  width: calc(48px * var(--e, 2));
+  height: calc(64px * var(--e, 2));
+  image-rendering: pixelated;
+}
+.clan-buste-entier {
+  height: calc(64px * var(--e, 2));
+}
+.clan-buste-tete {
+  width: calc(32px * var(--e, 1));
+  height: calc(26px * var(--e, 1));
+}
+.clan-buste-tete canvas {
+  margin: calc(-7px * var(--e, 1)) 0 0 calc(-8px * var(--e, 1));
+}
+/* Un nom que la vitrine ne connaît pas : une silhouette, jamais le Gaulois d'un autre. */
+.clan-buste-inconnu canvas {
+  filter: brightness(0) opacity(0.3);
+}
+.clan-nom-texte {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.clan-pile {
+  display: inline-flex;
+  align-items: center;
+}
+.clan-pile > .clan-pile-tete + .clan-pile-tete {
+  margin-left: calc(-3px * var(--pe, 2));
+}
+.clan-pile-plus {
+  margin-left: 4px;
+}
+
+/* ---------- L'appel dans la barre du jeu, sur tous ses écrans ---------- */
+
+.jeu-appel {
+  flex: 1 1 auto;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+.jeu-appel:empty {
+  display: none;
+}
+.clan-barre-appel.jeu-btn {
+  align-items: center;
+  gap: calc(3 * var(--jeu-p));
+  padding: 0 calc(5 * var(--jeu-p));
+  max-width: 100%;
+  text-decoration: none;
+}
+.clan-barre-appel > .jeu-px {
+  margin-top: 0;
+}
+.clan-barre-appel .clan-buste-tete {
+  margin-top: calc(-1 * var(--jeu-p));
+}
+.clan-barre-bustes {
+  display: flex;
+}
+.clan-barre-bustes > * + * {
+  margin-left: -14px;
+}
+.clan-barre-nombre {
+  position: absolute;
+  right: calc(-6 * var(--jeu-p));
+  top: calc(-6 * var(--jeu-p));
+}
+@media (min-width: 48rem) {
+  .clan-barre-nombre {
+    display: none;
+  }
+}
+@media (max-width: 47.99rem) {
+  .clan-barre-mot {
+    display: none;
+  }
+  /* Sur téléphone, l'appel passe sur la seconde rangée de la barre, à gauche de la bourse : la première garde ses boutons. */
+  .jeu-appel {
+    order: 3;
+    flex: 0 1 auto;
+    justify-content: flex-start;
+    margin-top: calc(6 * var(--jeu-p));
+  }
+  .jeu-barre:has(.jeu-appel:not(:empty)) .jeu-ressources {
+    flex: 1 1 0;
+  }
+}
+@media (max-width: 29.99rem) {
+  .clan-pas-5 {
+    display: none;
+  }
+}
+
+/* ---------- Ensemble : ceux qui attendent, l'appel du membre ---------- */
+
+.clan-large {
+  grid-column: 1 / -1;
+}
+.clan-cartes-appel {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(210 * var(--jeu-p))), 1fr));
+  gap: calc(6 * var(--jeu-p));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clan-carte-appel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: calc(5 * var(--jeu-p));
+  padding: calc(3 * var(--jeu-p)) calc(4 * var(--jeu-p));
+}
+.clan-carte-appel-corps {
+  display: grid;
+  gap: calc(3 * var(--jeu-p));
+  justify-items: start;
+  min-width: 0;
+}
+.clan-carte-appel-corps > .clan-barre {
+  justify-self: stretch;
+}
+.clan-heros-corps {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: calc(10 * var(--jeu-p));
+}
+.clan-heros-gaulois {
+  position: relative;
+  justify-self: center;
+  margin-right: 72px;
+}
+.clan-heros-cor.jeu-ic {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  right: -64px;
+  top: 22%;
+  rotate: -10deg;
+  transform-origin: 10% 90%;
+}
+.clan-sonne .clan-heros-cor {
+  animation: clan-cor 4.5s ease-in-out infinite;
+}
+@keyframes clan-cor {
+  0%,
+  80%,
+  100% {
+    rotate: -10deg;
+  }
+  86% {
+    rotate: -20deg;
+  }
+  92% {
+    rotate: -4deg;
+  }
+}
+.clan-heros-action {
+  display: grid;
+  gap: calc(5 * var(--jeu-p));
+  justify-items: start;
+  min-width: 0;
+}
+.clan-heros-action > .clan-saisie,
+.clan-heros-action > .clan-barre {
+  justify-self: stretch;
+}
+.clan-champ-grand {
+  min-height: 3rem;
+  font-size: 1.0625rem;
+}
+.clan-heros-pied {
+  padding-top: calc(4 * var(--jeu-p));
+  border-top: 1px dashed color-mix(in srgb, var(--ecriture) 25%, transparent);
+}
+@media (min-width: 48rem) {
+  .clan-btn-grand.jeu-btn {
+    --jeu-p: 3px;
+  }
+}
+@media (max-width: 47.99rem) {
+  .clan-heros-corps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .clan-heros-gaulois .clan-buste {
+    --e: 3 !important;
+  }
+}
+
+/* ---------- Ensemble : « Ce soir je joue », du soir à la nuit ---------- */
+
+.clan-soiree {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(38 * var(--jeu-p)), 1fr));
+  gap: calc(8 * var(--jeu-p)) calc(3 * var(--jeu-p));
+  margin: 0;
+  padding: calc(12 * var(--jeu-p)) calc(4 * var(--jeu-p)) calc(5 * var(--jeu-p));
+  list-style: none;
+  background: linear-gradient(90deg, #ffb46b 0%, #e07a7a 22%, #8a5ca8 45%, #3b3f8f 68%, #0d1a4a 100%);
+  box-shadow: inset 0 0 0 var(--jeu-p) #070b1f;
+}
+.clan-creneau {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(3 * var(--jeu-p));
+  width: 100%;
+  height: 100%;
+  min-height: calc(82 * var(--jeu-p));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.clan-creneau-pile .clan-pile {
+  flex-direction: column-reverse;
+}
+.clan-creneau-pile .clan-pile > .clan-pile-tete + .clan-pile-tete {
+  margin: 0 0 calc(-4px * var(--pe, 2));
+}
+.clan-creneau-pile .clan-pile-plus {
+  margin: 0 0 2px;
+}
+.clan-creneau-heure.jeu-btn {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 0;
+}
+.clan-creneau-pic {
+  position: absolute;
+  z-index: 3;
+  top: calc(-10 * var(--jeu-p));
+  left: 50%;
+  translate: -50% 0;
+}
+@media (hover: hover) {
+  .clan-creneau:hover .clan-creneau-heure {
+    translate: 0 calc(-1 * var(--jeu-p));
+  }
+}
+.clan-creneau:focus-visible {
+  outline: var(--jeu-p) solid var(--jeu-or-focus);
+  outline-offset: var(--jeu-p);
+}
+.clan-heure-en-cours {
+  background: #f6f1e3;
+}
+
+/* ---------- Ensemble : le prochain événement ---------- */
+
+.clan-evenement {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(10 * var(--jeu-p));
+}
+.clan-evenement-date {
+  display: grid;
+  justify-items: center;
+  gap: calc(2 * var(--jeu-p));
+  text-align: center;
+}
+.clan-evenement-corps {
+  display: grid;
+  gap: calc(3 * var(--jeu-p));
+  min-width: 0;
+}
+.clan-evenement-qui {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(4 * var(--jeu-p));
+}
+@media (max-width: 47.99rem) {
+  .clan-evenement {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+}
+
+/* ---------- Pari : le trophée de l'objectif, les jetons, le tas de la cagnotte ---------- */
+
+.clan-objectif {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--jeu-p));
+}
+.clan-objectif-ic.jeu-ic {
+  width: calc(36 * var(--jeu-p));
+  height: calc(36 * var(--jeu-p));
+}
+.clan-objectif-corps {
+  display: grid;
+  flex: 1 1 auto;
+  gap: calc(3 * var(--jeu-p));
+  min-width: 0;
+}
+.clan-pas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(3 * var(--jeu-p));
+}
+.clan-champ-nombre {
+  width: 5.5rem;
+  min-height: 3rem;
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.clan-jeton {
+  display: grid;
+  justify-items: center;
+  gap: calc(2 * var(--jeu-p));
+  margin: 0;
+  padding: calc(3 * var(--jeu-p)) calc(4 * var(--jeu-p));
+  border: var(--jeu-p) solid transparent;
+  background: none;
+  cursor: pointer;
+  transition: translate 0.15s steps(2);
+}
+.clan-jeton .jeu-ic {
+  width: 48px;
+  height: 48px;
+}
+@media (hover: hover) {
+  .clan-jeton:hover {
+    translate: 0 calc(-2 * var(--jeu-p));
+  }
+}
+.clan-jeton-choisi {
+  border-color: #d9a21b;
+  background: color-mix(in srgb, #ffd84a 28%, transparent);
+}
+.clan-jeton:focus-visible {
+  outline: var(--jeu-p) solid var(--jeu-or-focus);
+  outline-offset: var(--jeu-p);
+}
+.clan-pose-mise {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 700;
+}
+.clan-tas {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+}
+.clan-tas > :not(:first-child) {
+  margin-bottom: -34px;
+}
+.clan-cagnotte-chiffre {
+  display: flex;
+  align-items: baseline;
+  gap: calc(4 * var(--jeu-p));
+}
+.clan-mises > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+.clan-mises-nom {
+  overflow-wrap: anywhere;
+}
+.clan-mises-somme {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.clan-gagnants {
+  display: flex;
+  justify-content: center;
+  gap: calc(4 * var(--jeu-p));
+}
+
+/* ---------- Conseil : l'auteur d'une idée par son Gaulois ---------- */
+
+.clan-idee {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: calc(4 * var(--jeu-p));
+}
+.clan-idee > :not(.clan-idee-auteur) {
+  grid-column: 2;
+}
+.clan-idee-auteur {
+  grid-row: 1 / span 4;
+  align-self: start;
+}
+.clan-idee-mienne {
+  filter: drop-shadow(var(--jeu-p) var(--jeu-p) 0 #d9a21b);
+}
+
+/* ---------- L'arrivée d'un écran : les panneaux montent l'un après l'autre, sans rien cacher longtemps ---------- */
+
+.clan-panneau {
+  animation: clan-entree 0.32s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+.clan-panneau:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.clan-panneau:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.clan-panneau:nth-child(n + 4) {
+  animation-delay: 0.18s;
+}
+@keyframes clan-entree {
+  from {
+    opacity: 0;
+    translate: 0 calc(8 * var(--jeu-p));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clan-panneau,
+  .clan-sonne .clan-heros-cor {
+    animation: none;
+  }
+  .clan-jeton,
+  .clan-creneau:hover .clan-creneau-heure {
+    transition: none;
     translate: none;
   }
 }

@@ -1,41 +1,33 @@
+import type { Ref } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { call } from "../../../lib/compte/api";
+import type { PlanHour } from "../../../lib/compte/outils";
+import { counted } from "../../../lib/compte/qg";
 import { planBand, planSpoken } from "../../../lib/compte/qg-ce-soir";
 import { agendaWhen } from "../../../lib/compte/qg-evenements";
-import { endingSoon, pingNotice, remainingLabel, saveCallArgs, savedNotice, sortCalls, waitingLabel } from "../../../lib/compte/qg-salons";
+import { endingSoon, pingNotice, remainingLabel, remainingMinutes, saveCallArgs, savedNotice, sortCalls, waitingLabel } from "../../../lib/compte/qg-salons";
 import { PING_RULE, callKey, lobbyIdOf, lobbyUrl, pingRefusal, type LobbyCall } from "../../../lib/compte/salons";
-import { counted } from "../../../lib/compte/qg";
+import type { Tenue } from "../../../lib/gaulois";
 import { fmtDayAndTime } from "../../../lib/format";
 import { messageOf } from "../../compte/common";
 import { refreshAfterWrite, setSound, start, subscribe, unlockAudio, type AppelsState } from "../../compte/appels";
-import { Etiquette, Px } from "../../jeu/Pixels";
+import { Etiquette, Icone, Px } from "../../jeu/Pixels";
 import type { LeClan } from "./donnees";
-import { Bouton, Panneau, Retour, SansDonnees } from "./kit";
+import { Buste, Nom, Pile, tenueDe, type GauloisDuClan } from "./gaulois";
+import { Barre, Bouton, Panneau, Retour, SansDonnees } from "./kit";
+
+/** La durée d'un appel au serveur (`save_lobby_call`) : 15 minutes. La barre d'un appel se vide en 15 minutes. */
+const DUREE_D_UN_APPEL = 15;
 
 /**
- * « Ensemble » (28 novembre 2026), la première partie du clan, venue du QG : jouer avec les autres Gaulois. Les appels des
- * salons (l'onglet « Salons » du QG : les mêmes fonctions du serveur, le même relevé toutes les 20 secondes, que le pop-up
- * des appels partage, `appels.ts`), « Ce soir je joue » (`set_play_plan`), le lien du vocal et le prochain événement
- * (`set_attendance`). Le site ne lit rien chez OpenFront : un appel, c'est un membre qui colle le lien de son salon.
+ * « Ensemble » (28 novembre 2026), la première partie du clan, venue du QG : jouer avec les autres Gaulois, l'appel d'abord
+ * (« met en avant le call »). Ceux qui attendent dans un salon, chacun par son Gaulois, avec « Rejoindre » ; puis l'appel du
+ * membre, son Gaulois et le cor ; puis « Ce soir je joue » en piles de têtes ; le prochain événement. Les mêmes fonctions du
+ * serveur que le QG (`save_lobby_call`, `set_play_plan`, `set_attendance`) et le même relevé des appels que le pop-up
+ * (`appels.ts`). Le site ne lit rien chez OpenFront : un appel, c'est un membre qui colle le lien de son salon.
  */
-export default function JouerEnsemble({ clan }: { clan: LeClan }) {
-  return (
-    <div class="clan-jeu" data-testid="clan-ensemble">
-      <Appels voix={clan.outils?.voice ?? null} />
-      <CeSoir clan={clan} />
-      <Evenement clan={clan} />
-    </div>
-  );
-}
-
-/** Les appels : ceux qui attendent dans un salon, le sien, et le formulaire pour en lancer un. */
-function Appels({ voix }: { voix: string | null }) {
+export default function JouerEnsemble({ clan, gaulois, maTenue, champ }: { clan: LeClan; gaulois: GauloisDuClan; maTenue: Tenue | null; champ?: Ref<HTMLInputElement> }) {
   const [appels, setAppels] = useState<AppelsState | null>(null);
-  const [lien, setLien] = useState("");
-  const [ping, setPing] = useState(false);
-  const [occupe, setOccupe] = useState(false);
-  const [mauvaisLien, setMauvaisLien] = useState(false);
-  const [dit, setDit] = useState<{ texte: string; probleme: boolean } | null>(null);
   const [, setTic] = useState(0);
   useEffect(() => {
     const fin = subscribe(setAppels);
@@ -46,10 +38,55 @@ function Appels({ voix }: { voix: string | null }) {
       window.clearInterval(minutes);
     };
   }, []);
-
-  const donnees = appels?.data ?? null;
   const maintenant = Date.now() + (appels?.offset ?? 0);
-  const liste = sortCalls(donnees?.calls ?? []);
+  const liste = sortCalls(appels?.data?.calls ?? []);
+  const autres = liste.filter((a) => !a.mine);
+  const mien = liste.find((a) => a.mine) ?? null;
+  return (
+    <div class="clan-jeu" data-testid="clan-ensemble">
+      {autres.length > 0 && (
+        <Panneau id="clan-attendent" titre={autres.length > 1 ? "Ils t'attendent" : "Un Gaulois t'attend"} classe="clan-large" testid="clan-appels">
+          <ul class="clan-cartes-appel" data-testid="clan-appels-liste">
+            {autres.map((a) => (
+              <CarteDAppel key={callKey(a)} appel={a} tenue={tenueDe(gaulois, a.name)} maintenant={maintenant} />
+            ))}
+          </ul>
+        </Panneau>
+      )}
+      <Appeler appels={appels} mien={mien} maTenue={maTenue} maintenant={maintenant} voix={clan.outils?.voice ?? null} champ={champ} />
+      <CeSoir clan={clan} />
+      <Evenement clan={clan} />
+    </div>
+  );
+}
+
+/** Un Gaulois qui attend : son Gaulois en grand, son nom, depuis quand, le temps qui reste en barre, « Rejoindre ». */
+function CarteDAppel({ appel, tenue, maintenant }: { appel: LobbyCall; tenue: Tenue | null; maintenant: number }) {
+  const reste = remainingMinutes(appel.expiresAt, maintenant);
+  return (
+    <li class="clan-carte-appel jeu-bulle jeu-n9" data-testid="clan-appel">
+      <Buste tenue={tenue} echelle={3} />
+      <div class="clan-carte-appel-corps">
+        <Nom nom={appel.name} couleur="marine" auPlus={120} classe="clan-carte-appel-nom" />
+        <p class="clan-note tnum">{waitingLabel(appel.createdAt, maintenant)}</p>
+        {reste !== null && <Barre part={reste / DUREE_D_UN_APPEL} texte={`${reste} min`} teinte={endingSoon(appel.expiresAt, maintenant) ? "violet" : "vert"} />}
+        <a class="jeu-btn jeu-n9 clan-btn clan-btn-grand" href={lobbyUrl(appel.game)} target="_blank" rel="noopener" data-testid="clan-appel-rejoindre">
+          <Px t="Rejoindre" couleur="encre" muet />
+          <span class="sr-only">Rejoindre la partie de {appel.name} (nouvel onglet)</span>
+        </a>
+      </div>
+    </li>
+  );
+}
+
+/** L'appel du membre : son Gaulois et le cor ; le lien à coller et « Appeler le clan », ou son appel en cours. */
+function Appeler({ appels, mien, maTenue, maintenant, voix, champ }: { appels: AppelsState | null; mien: LobbyCall | null; maTenue: Tenue | null; maintenant: number; voix: string | null; champ?: Ref<HTMLInputElement> }) {
+  const [lien, setLien] = useState("");
+  const [ping, setPing] = useState(false);
+  const [occupe, setOccupe] = useState(false);
+  const [mauvaisLien, setMauvaisLien] = useState(false);
+  const [dit, setDit] = useState<{ texte: string; probleme: boolean } | null>(null);
+  const donnees = appels?.data ?? null;
   const sonActif = appels?.soundOn ?? true;
   const attend = occupe || donnees === null;
 
@@ -64,7 +101,6 @@ function Appels({ voix }: { voix: string | null }) {
       setOccupe(false);
     }
   };
-
   const appeler = (): void => {
     const partie = lobbyIdOf(lien);
     if (partie === null) {
@@ -81,72 +117,81 @@ function Appels({ voix }: { voix: string | null }) {
       return pingRefusal(reponse?.ping) ?? savedNotice(reponse);
     });
   };
+  // Un lien qui se lit allume le bouton d'or : il attend le clic, rien ne part tout seul.
+  const lisible = lobbyIdOf(lien) !== null;
+  const reste = mien ? remainingMinutes(mien.expiresAt, maintenant) : null;
+  const resteEcrit = mien ? remainingLabel(mien.expiresAt, maintenant) : null;
 
   return (
-    <Panneau id="clan-appels" titre="Un Gaulois attend" testid="clan-appels">
+    <Panneau id="clan-appel" titre={mien ? "Ton appel est lancé" : "Appeler le clan"} classe="clan-large clan-heros" testid="clan-appel-heros">
       {appels?.problem && <p class="clan-retour clan-retour-probleme">{appels.problem}</p>}
-      {liste.length > 0 && (
-        <ul class="clan-appels" data-testid="clan-appels-liste">
-          {liste.map((a) => (
-            <Appel key={callKey(a)} appel={a} maintenant={maintenant}>
-              {a.mine ? (
-                <>
-                  {donnees?.pingPossible && !a.ping && <Bouton mot="Ping" dit="Ping du rôle sur Discord pour mon appel" disabled={occupe} onClick={() => void faire(async () => pingNotice(await call<{ ping?: unknown }>("ping_lobby_call").then(async (r) => (await refreshAfterWrite(), r))))} testid="clan-appel-ping" />}
-                  <Bouton mot="Retirer" dit="Retirer mon appel" disabled={occupe} onClick={() => void faire(async () => (await call("end_lobby_call"), await refreshAfterWrite(), "Votre appel est retiré."))} testid="clan-appel-retirer" />
-                </>
-              ) : (
-                <a class="jeu-btn jeu-n9 clan-btn" href={lobbyUrl(a.game)} target="_blank" rel="noopener" data-testid="clan-appel-rejoindre">
-                  <Px t="Rejoindre" couleur="encre" muet />
-                  <span class="sr-only">Rejoindre la partie de {a.name} (nouvel onglet)</span>
-                </a>
-              )}
-            </Appel>
-          ))}
-        </ul>
-      )}
-      <form
-        class="clan-appel-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!attend) appeler();
-        }}
-        data-testid="clan-appel-form"
-      >
-        <label for="clan-lien" class="clan-libelle">
-          Vous attendez dans un salon ? Collez son lien
-        </label>
-        <div class="clan-saisie">
-          <input id="clan-lien" class="field clan-champ" inputMode="url" autoComplete="off" spellcheck={false} placeholder="https://openfront.io/game/…" value={lien} aria-invalid={mauvaisLien || undefined} onInput={(e) => setLien(e.currentTarget.value)} />
-          <Bouton mot="Appeler" dit="Prévenir les Gaulois" or type="submit" disabled={attend} testid="clan-appel-envoyer" />
+      <div class="clan-heros-corps">
+        <div class={`clan-heros-gaulois ${mien ? "clan-sonne" : ""}`}>
+          <Buste tenue={maTenue} echelle={4} entier />
+          <Icone nom="cor" classe="clan-heros-cor" />
         </div>
-        {donnees?.pingPossible && (
-          <label class="clan-case">
-            <input type="checkbox" checked={ping} onChange={(e) => setPing(e.currentTarget.checked)} aria-describedby="clan-ping-regle" data-testid="clan-appel-avec-ping" />
-            Ping du rôle sur Discord
-            <span id="clan-ping-regle" class="sr-only">
-              {PING_RULE}
-            </span>
-          </label>
+        {mien ? (
+          <div class="clan-heros-action" data-testid="clan-appel-moi">
+            <p class="clan-titre-texte">Les Gaulois sont prévenus.</p>
+            <p class="clan-note tnum">
+              Lancé {waitingLabel(mien.createdAt, maintenant)}
+              {resteEcrit ? ` · ${resteEcrit}` : ""}
+              {mien.discord ? (mien.ping ? " · parti sur Discord avec le ping du rôle" : " · parti sur Discord") : ""}
+            </p>
+            {reste !== null && <Barre part={reste / DUREE_D_UN_APPEL} texte={`${reste} min`} teinte="vert" />}
+            <div class="clan-outils">
+              {donnees?.pingPossible && !mien.ping && <Bouton mot="Ping du rôle" dit="Ping du rôle sur Discord pour mon appel" disabled={occupe} onClick={() => void faire(async () => pingNotice(await call<{ ping?: unknown }>("ping_lobby_call").then(async (r) => (await refreshAfterWrite(), r))))} testid="clan-appel-ping" />}
+              <Bouton mot="Retirer mon appel" disabled={occupe} onClick={() => void faire(async () => (await call("end_lobby_call"), await refreshAfterWrite(), "Votre appel est retiré."))} testid="clan-appel-retirer" />
+            </div>
+          </div>
+        ) : (
+          <form
+            class="clan-heros-action"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!attend) appeler();
+            }}
+            data-testid="clan-appel-form"
+          >
+            <label for="clan-lien" class="clan-titre-texte">
+              Tu attends dans un salon ? Colle son lien
+            </label>
+            <div class="clan-saisie">
+              <input ref={champ} id="clan-lien" class="field clan-champ clan-champ-grand" inputMode="url" autoComplete="off" spellcheck={false} placeholder="https://openfront.io/game/…" value={lien} aria-invalid={mauvaisLien || undefined} onInput={(e) => setLien(e.currentTarget.value)} />
+              <button type="submit" class={`jeu-btn jeu-n9 clan-btn clan-btn-grand ${lisible ? "clan-pret" : ""}`} disabled={attend} data-testid="clan-appel-envoyer">
+                <Px t={occupe ? "Appel…" : "Appeler le clan"} couleur="encre" dit="Prévenir les Gaulois" />
+              </button>
+            </div>
+            {donnees?.pingPossible && (
+              <label class="clan-case">
+                <input type="checkbox" checked={ping} onChange={(e) => setPing(e.currentTarget.checked)} aria-describedby="clan-ping-regle" data-testid="clan-appel-avec-ping" />
+                Ping du rôle sur Discord
+                <span id="clan-ping-regle" class="sr-only">
+                  {PING_RULE}
+                </span>
+              </label>
+            )}
+            {/* Le site ne peut pas vérifier le mode du salon : cette phrase est le seul garde-fou contre le chacun pour soi public. */}
+            <p class="clan-note">
+              Salons en équipes ou privés seulement. Les membres verront votre pseudo
+              {donnees?.discord ? " ; l'appel part aussi sur le Discord du clan, où le message reste sauf si vous retirez l'appel." : "."}
+            </p>
+          </form>
         )}
-        {/* Le site ne peut pas vérifier le mode du salon : cette phrase est le seul garde-fou contre le chacun pour soi public. */}
-        <p class="clan-note">
-          Salons en équipes ou privés seulement. Les membres verront votre pseudo
-          {donnees?.discord ? " ; l'appel part aussi sur le Discord du clan, où le message reste sauf si vous retirez l'appel." : "."}
-        </p>
-        <p class={`clan-retour ${dit?.probleme ? "clan-retour-probleme" : ""}`} role="status" aria-live="polite">
-          {dit?.texte ?? ""}
-        </p>
-      </form>
-      <div class="clan-outils">
+      </div>
+      <p class={`clan-retour ${dit?.probleme ? "clan-retour-probleme" : ""}`} role="status" aria-live="polite">
+        {dit?.texte ?? ""}
+      </p>
+      <div class="clan-outils clan-heros-pied">
         {/* Texte seul, sans logo ni couleur de Discord (CLAUDE.md, Licences). */}
         {voix && (
           <a class="jeu-btn jeu-btn-bleu jeu-n9 clan-btn" href={voix} target="_blank" rel="noopener" data-testid="clan-vocal">
-            <Px t="Le vocal" couleur="creme" relief="cerne" muet />
+            <Px t="Le vocal du clan" couleur="creme" relief="cerne" muet />
             <span class="sr-only">Rejoindre le vocal du clan (Discord, nouvel onglet)</span>
           </a>
         )}
         <Bouton
-          mot={sonActif ? "Son actif" : "Son coupé"}
+          mot={sonActif ? "Son des appels" : "Son coupé"}
           dit="Son des appels"
           pressed={sonActif}
           onClick={() => {
@@ -160,22 +205,28 @@ function Appels({ voix }: { voix: string | null }) {
   );
 }
 
-function Appel({ appel, maintenant, children }: { appel: LobbyCall; maintenant: number; children: preact.ComponentChildren }) {
-  const depuis = waitingLabel(appel.createdAt, maintenant);
-  const reste = remainingLabel(appel.expiresAt, maintenant);
-  return (
-    <li class={`clan-appel jeu-bulle jeu-n9 ${appel.mine ? "clan-appel-moi" : ""}`} data-testid={appel.mine ? "clan-appel-moi" : "clan-appel"}>
-      <span class="clan-appel-nom">{appel.mine ? "Votre appel" : appel.name}</span>
-      <span class="clan-appel-quand tnum">
-        {depuis}
-        {reste && <span class={endingSoon(appel.expiresAt, maintenant) ? "clan-bientot" : ""}> · {reste}</span>}
-      </span>
-      <span class="clan-appel-actions">{children}</span>
-    </li>
-  );
+/** L'heure pile à Paris, écrite sur son créneau : « 21H ». */
+const HEURE_PARIS = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" });
+const heureEcrite = (iso: string): string => `${HEURE_PARIS.format(new Date(iso)).replace(/\D/g, "")}H`;
+
+/** Son heure déplacée, tout de suite à l'écran : un de moins à l'ancienne, un de plus à la nouvelle. */
+function deplacer(heures: readonly PlanHour[], avant: string | null, vers: string | null): PlanHour[] {
+  const copie = heures.map((h) => ({ ...h }));
+  const ajuster = (at: string, d: number): void => {
+    const h = copie.find((x) => x.at === at);
+    if (h) h.count = Math.max(0, h.count + d);
+    else if (d > 0) copie.push({ at, count: d, faces: [] });
+  };
+  if (avant) ajuster(avant, -1);
+  if (vers) ajuster(vers, 1);
+  return copie.filter((h) => h.count > 0).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
-/** « Ce soir je joue » : l'heure en cours et les onze suivantes ; un clic note son heure, un second la retire. */
+/**
+ * « Ce soir je joue » : l'heure en cours et les onze suivantes, sous un ciel qui va du soir à la nuit. Sur chaque heure, une
+ * pile de petites têtes compte les Gaulois annoncés (le serveur ne donne que leur nombre) ; un clic note son heure, un second
+ * la retire. L'écran change aussitôt, le serveur confirme ensuite.
+ */
 function CeSoir({ clan }: { clan: LeClan }) {
   const [maintenant, setMaintenant] = useState(() => new Date());
   useEffect(() => {
@@ -184,7 +235,7 @@ function CeSoir({ clan }: { clan: LeClan }) {
   }, []);
   if (clan.outils === null) {
     return (
-      <Panneau id="clan-ce-soir" titre="Ce soir je joue" bleu testid="clan-ce-soir">
+      <Panneau id="clan-ce-soir" titre="Ce soir je joue" bleu classe="clan-large" testid="clan-ce-soir">
         <SansDonnees quoi="Le serveur" />
       </Panneau>
     );
@@ -193,27 +244,41 @@ function CeSoir({ clan }: { clan: LeClan }) {
   const heures = planBand(clan.outils.plans, maintenant).filter((h) => h.proposed);
   const plusDeMonde = heures.find((h) => h.peak) ?? null;
   return (
-    <Panneau id="clan-ce-soir" titre="Ce soir je joue" bleu testid="clan-ce-soir">
-      {plusDeMonde && (
-        <p class="clan-phrase" data-testid="clan-ce-soir-pic">
-          Le plus de monde : <strong>{plusDeMonde.current ? "maintenant" : plusDeMonde.label}</strong>, {counted(plusDeMonde.count, "Gaulois", "Gaulois")}.
-        </p>
-      )}
-      <ol class="clan-heures">
+    <Panneau id="clan-ce-soir" titre="Ce soir je joue" bleu classe="clan-large" testid="clan-ce-soir">
+      <p class="clan-phrase">
+        {plusDeMonde ? (
+          <>
+            Le plus de monde : <strong>{plusDeMonde.current ? "maintenant" : plusDeMonde.label}</strong>, {counted(plusDeMonde.count, "Gaulois", "Gaulois")}. Touche ton heure.
+          </>
+        ) : (
+          "Touche l'heure où tu joues : les autres Gaulois la verront."
+        )}
+      </p>
+      <ol class="clan-soiree">
         {heures.map((h) => (
           <li key={h.at}>
             <button
               type="button"
-              class={`clan-heure jeu-btn ${h.mine ? "" : "jeu-btn-bleu"} jeu-n9`}
+              class={`clan-creneau ${h.mine ? "clan-creneau-mien" : ""}`}
               aria-pressed={h.mine}
-              disabled={clan.occupe === "plan"}
               aria-label={planSpoken(h)}
-              onClick={() => void clan.agir("plan", () => call("set_play_plan", { p_at: h.mine ? null : h.at }), h.mine ? "Votre heure est retirée." : "Votre heure est notée.", "outils")}
+              onClick={() => {
+                const avant = clan.outils?.plans.mine ?? null;
+                const vers = h.mine ? null : h.at;
+                void clan.agir("plan", () => call("set_play_plan", { p_at: vers }), h.mine ? "Votre heure est retirée." : "Votre heure est notée.", "outils", {
+                  outils: (o) => ({ ...o, plans: { mine: vers, hours: deplacer(o.plans.hours, avant, vers) } }),
+                });
+              }}
               data-testid="clan-heure"
             >
-              <Px t={heureEcrite(h.at)} couleur={h.mine ? "encre" : "creme"} relief={h.mine ? "plat" : "cerne"} muet />
+              {h.peak && <Etiquette t="Le plus" ton="or" classe="clan-creneau-pic" />}
+              <span class="clan-creneau-pile">
+                <Pile n={h.count} echelle={3} />
+              </span>
+              <span class={`jeu-btn ${h.mine ? "" : "jeu-btn-bleu"} jeu-n9 clan-creneau-heure`}>
+                <Px t={heureEcrite(h.at)} couleur={h.mine ? "encre" : "creme"} relief={h.mine ? "plat" : "cerne"} muet />
+              </span>
               {h.current && <span class="clan-heure-en-cours" aria-hidden="true" />}
-              {h.count > 0 && <Etiquette t={String(h.count)} ton={h.peak ? "rouge" : "or"} classe="clan-heure-nombre" />}
             </button>
           </li>
         ))}
@@ -223,42 +288,47 @@ function CeSoir({ clan }: { clan: LeClan }) {
   );
 }
 
-/** L'heure pile à Paris, écrite sur son bouton : « 21H ». L'heure en cours y est marquée d'un trait. */
-const HEURE_PARIS = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" });
-const heureEcrite = (iso: string): string => `${HEURE_PARIS.format(new Date(iso)).replace(/\D/g, "")}H`;
-
-/** Le prochain événement, s'il y en a un : sa date, qui vient (en nombre) et « Je viens ». */
+/** Le prochain événement, s'il y en a un : sa date, qui vient (en nombre et en têtes) et « Je viens ». */
 function Evenement({ clan }: { clan: LeClan }) {
   const maintenant = Date.now();
   const prochain = clan.qg?.events.find((e) => Date.parse(e.starts_at) > maintenant - 3 * 3_600_000) ?? null;
   if (!prochain) return null;
   const quand = agendaWhen(prochain.starts_at, maintenant);
   return (
-    <Panneau id="clan-evenement" titre="Prochain événement" testid="clan-evenement">
-      <p class="clan-titre-texte">{prochain.title}</p>
-      <p class="clan-phrase tnum">
-        {quand && <strong>{quand.label}</strong>}
-        {quand && " · "}
-        {fmtDayAndTime(prochain.starts_at)}
-      </p>
-      {prochain.description && <p class="clan-note">{prochain.description}</p>}
-      <p class="clan-phrase tnum">{prochain.going > 0 ? `${counted(prochain.going, "Gaulois vient", "Gaulois viennent")}.` : "Soyez le premier à venir."}</p>
-      <div class="clan-outils">
-        <Bouton
-          mot={prochain.mine ? "Je viens" : "Je viens ?"}
-          dit={prochain.mine ? "Je viens (cliquer pour retirer ma présence)" : "Je viens"}
-          or={!prochain.mine}
-          pressed={prochain.mine}
-          disabled={clan.occupe === `evenement-${prochain.id}`}
-          onClick={() => void clan.agir(`evenement-${prochain.id}`, () => call("set_attendance", { p_event: prochain.id, p_going: !prochain.mine }), prochain.mine ? "Votre présence est retirée." : "Votre présence est notée.")}
-          testid="clan-evenement-je-viens"
-        />
-        {prochain.url && (
-          <a class="jeu-btn jeu-btn-bleu jeu-n9 clan-btn" href={prochain.url} target="_blank" rel="noopener">
-            <Px t="Le lien" couleur="creme" relief="cerne" muet />
-            <span class="sr-only">Le lien de l'événement (nouvel onglet)</span>
-          </a>
-        )}
+    <Panneau id="clan-evenement" titre="Prochain événement" classe="clan-large" testid="clan-evenement">
+      <div class="clan-evenement">
+        <div class="clan-evenement-date">
+          {quand && <Px t={quand.label} couleur="or" dit={quand.label} />}
+          <p class="clan-note tnum">{fmtDayAndTime(prochain.starts_at)}</p>
+        </div>
+        <div class="clan-evenement-corps">
+          <p class="clan-titre-texte">{prochain.title}</p>
+          {prochain.description && <p class="clan-note">{prochain.description}</p>}
+          <p class="clan-phrase tnum clan-evenement-qui">
+            <Pile n={prochain.going} auPlus={8} />
+            <span>{prochain.going > 0 ? `${counted(prochain.going, "Gaulois vient", "Gaulois viennent")}.` : "Personne encore."}</span>
+          </p>
+        </div>
+        <div class="clan-outils">
+          <Bouton
+            mot={prochain.mine ? "Je viens" : "Je viens !"}
+            dit={prochain.mine ? "Je viens (cliquer pour retirer ma présence)" : "Je viens"}
+            or={!prochain.mine}
+            pressed={prochain.mine}
+            onClick={() =>
+              void clan.agir(`evenement-${prochain.id}`, () => call("set_attendance", { p_event: prochain.id, p_going: !prochain.mine }), prochain.mine ? "Votre présence est retirée." : "Votre présence est notée.", "qg", {
+                qg: (q) => ({ ...q, events: q.events.map((e) => (e.id === prochain.id ? { ...e, mine: !e.mine, going: Math.max(0, e.going + (e.mine ? -1 : 1)) } : e)) }),
+              })
+            }
+            testid="clan-evenement-je-viens"
+          />
+          {prochain.url && (
+            <a class="jeu-btn jeu-btn-bleu jeu-n9 clan-btn" href={prochain.url} target="_blank" rel="noopener">
+              <Px t="Le lien" couleur="creme" relief="cerne" muet />
+              <span class="sr-only">Le lien de l'événement (nouvel onglet)</span>
+            </a>
+          )}
+        </div>
       </div>
       <Retour clan={clan} cles={["evenement-"]} />
     </Panneau>

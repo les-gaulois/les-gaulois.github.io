@@ -1,24 +1,26 @@
 import { useState } from "preact/hooks";
 import { clan as leClan } from "../../../../config/clan";
 import { call } from "../../../lib/compte/api";
-import { clanGap, clanGoalSentence, clanWeekOf, closesLabel, isOfficialClan, predictionProblem, stakeProblem, stakeValue, weekSpan, type Predictions, type WeeklyGoal } from "../../../lib/compte/outils";
+import { PREDICTION_MAX, clanGap, clanGoalSentence, clanWeekOf, closesLabel, isOfficialClan, predictionProblem, stakeProblem, stakeValue, weekSpan, type Predictions, type WeeklyGoal } from "../../../lib/compte/outils";
 import { PREDICTION_CLOSED, closedSummary, closestWords, mineWords, moneyWords, potWords, predictionClosed, winsGoalState } from "../../../lib/compte/qg-semaine";
 import { fmtCount, fmtDayAndTime, fmtInt } from "../../../lib/format";
 import type { ClanWeekFile } from "../../../lib/semaine-du-clan";
-import { Etiquette, Px } from "../../jeu/Pixels";
+import { Etiquette, Icone, Px } from "../../jeu/Pixels";
+import { Piece } from "../BoutiquePixels";
 import type { LeClan } from "./donnees";
+import { Buste, tenueDe, type GauloisDuClan } from "./gaulois";
 import { Barre, Bouton, Panneau, Retour, SansDonnees } from "./kit";
 
 /** Les jetons de mise proposés d'un clic, bornés par la mise la plus haute du serveur et la bourse du membre. */
-const JETONS = [0, 10, 50, 100, 250, 500, 1_000] as const;
+const JETONS = [10, 50, 100, 250, 500, 1_000] as const;
 
 /**
  * « Pari » (28 novembre 2026), la deuxième partie du clan, venue de « La semaine » du QG : l'objectif fixé par l'équipe
  * gauloise, où en est le clan d'après les données publiques du site, et le pronostic misé en statères de la semaine qui
  * vient (`place_prediction`, une fois, sans retour). Le serveur règle la cagnotte : il ne la redistribue qu'entre les
- * mises ; aucun statère n'est créé.
+ * mises ; aucun statère n'est créé. Les parieurs paraissent par leur Gaulois, les mises en pièces.
  */
-export default function PariDeLaSemaine({ clan }: { clan: LeClan }) {
+export default function PariDeLaSemaine({ clan, gaulois }: { clan: LeClan; gaulois: GauloisDuClan }) {
   if (clan.outils === null) {
     return (
       <div class="clan-jeu" data-testid="clan-pari">
@@ -34,8 +36,8 @@ export default function PariDeLaSemaine({ clan }: { clan: LeClan }) {
     <div class="clan-jeu" data-testid="clan-pari">
       {goal && <Objectif goal={goal} semaine={clan.semaine} />}
       {predictions && <Pronostic clan={clan} p={predictions} />}
-      {predictions && <Cagnotte p={predictions} />}
-      {predictions?.closed[0] && <SemainePassee p={predictions} semaine={clan.semaine} />}
+      {predictions && <Cagnotte p={predictions} gaulois={gaulois} />}
+      {predictions?.closed[0] && <SemainePassee p={predictions} semaine={clan.semaine} gaulois={gaulois} />}
     </div>
   );
 }
@@ -46,18 +48,24 @@ function Objectif({ goal, semaine }: { goal: WeeklyGoal; semaine: ClanWeekFile |
     const etat = semaine ? winsGoalState(goal.wins, clanWeekOf(semaine.weeks, goal.week)) : null;
     return (
       <Panneau id="clan-objectif" titre="Objectif" testid="clan-objectif">
-        <p class="clan-titre-texte">{fmtCount(goal.wins, "victoire")} cette semaine</p>
-        {semaine === undefined ? null : etat && semaine?.until ? (
-          <>
-            <Barre part={etat.share} texte={`${fmtInt(etat.done)} / ${fmtInt(etat.target)}`} teinte={etat.reached ? "vert" : "or"} />
-            <p class="clan-phrase tnum" data-testid="clan-objectif-chiffre">
-              <strong>{etat.mot}</strong> : {fmtInt(etat.done)} sur {fmtInt(etat.target)}.{etat.missing > 0 && !etat.final && ` Encore ${fmtCount(etat.missing, "victoire")}.`}
-            </p>
-            <p class="clan-note tnum">{etat.final ? "Semaine entièrement relevée." : `Parties relevées jusqu'au ${fmtDayAndTime(semaine.until)}.`}</p>
-          </>
-        ) : (
-          <p class="clan-note">Pas de données pour cette semaine.</p>
-        )}
+        <div class="clan-objectif">
+          <Icone nom="victoire" classe="clan-objectif-ic" />
+          <div class="clan-objectif-corps">
+            <p class="clan-titre-texte">{fmtCount(goal.wins, "victoire")} cette semaine</p>
+            {semaine === undefined ? null : etat && semaine?.until ? (
+              <>
+                <Barre part={etat.share} texte={`${fmtInt(etat.done)} / ${fmtInt(etat.target)}`} teinte={etat.reached ? "vert" : "or"} />
+                <p class="clan-phrase tnum" data-testid="clan-objectif-chiffre">
+                  <strong>{etat.mot}</strong>
+                  {etat.missing > 0 && !etat.final ? ` : encore ${fmtCount(etat.missing, "victoire")}.` : "."}
+                </p>
+              </>
+            ) : (
+              <p class="clan-note">Pas de données pour cette semaine.</p>
+            )}
+          </div>
+        </div>
+        {etat && semaine?.until && <p class="clan-note tnum">{etat.final ? "Semaine entièrement relevée." : `Parties relevées jusqu'au ${fmtDayAndTime(semaine.until)}.`}</p>}
       </Panneau>
     );
   }
@@ -79,18 +87,29 @@ function Objectif({ goal, semaine }: { goal: WeeklyGoal; semaine: ClanWeekFile |
   );
 }
 
-/** Le pronostic du membre : posé, il ne change plus ; sinon, le nombre de victoires et la mise, avant la clôture. */
+/**
+ * Le pronostic du membre : posé, il ne change plus ; sinon, le nombre de victoires (au clavier, ou de -5 à +5) et la mise,
+ * en pièces, avant la clôture. Le résultat relevé de la semaine passée est rappelé à côté, sans être proposé d'office.
+ */
 function Pronostic({ clan, p }: { clan: LeClan; p: Predictions }) {
   const [victoires, setVictoires] = useState("");
-  const [mise, setMise] = useState("0");
+  const [mise, setMise] = useState(0);
   const [probleme, setProbleme] = useState<string | null>(null);
   const clos = predictionClosed(p.closesAt, Date.now());
   const plafond = Math.min(p.stakeMax, p.balance);
+  const derniere = p.closed[0]?.result?.outcome === "regle" ? p.closed[0].result.wins : null;
+  const pas = (d: number): void => {
+    const n = /^\d+$/.test(victoires.trim()) ? Number(victoires.trim()) : (derniere ?? 0);
+    setVictoires(String(Math.max(0, Math.min(PREDICTION_MAX, n + d))));
+  };
   const parier = (): void => {
-    const refus = predictionProblem(victoires) ?? stakeProblem(mise, p.balance, p.stakeMax);
+    const refus = predictionProblem(victoires) ?? stakeProblem(String(mise), p.balance, p.stakeMax);
     setProbleme(refus);
     if (refus) return;
-    void clan.agir("pronostic", () => call("place_prediction", { p_week: p.week, p_wins: Number(victoires.trim()), p_stake: stakeValue(mise) }), "Pronostic posé.", "outils");
+    const n = Number(victoires.trim());
+    void clan.agir("pronostic", () => call("place_prediction", { p_week: p.week, p_wins: n, p_stake: stakeValue(String(mise)) }), "Pronostic posé.", "outils", {
+      outils: (o) => (o.predictions ? { ...o, predictions: { ...o.predictions, mine: n, stake: mise, placed: true, count: o.predictions.count + 1, pot: o.predictions.pot + mise, balance: o.predictions.balance - mise, stakes: mise > 0 ? [...o.predictions.stakes, { name: o.me.pseudo ?? "Vous", stake: mise, mine: true }] : o.predictions.stakes } } : o),
+    });
   };
   return (
     <Panneau id="clan-pronostic" titre="Mon pronostic" bleu testid="clan-pronostic">
@@ -98,9 +117,17 @@ function Pronostic({ clan, p }: { clan: LeClan; p: Predictions }) {
       {p.placed && p.mine !== null ? (
         <div class="clan-pose" data-testid="clan-pronostic-pose">
           <Px t={fmtInt(p.mine)} classe="clan-grand" dit={fmtCount(p.mine, "victoire")} />
-          <p class="clan-phrase">
-            Posé, {p.stake ? `avec ${fmtCount(p.stake, "statère")} misé${p.stake > 1 ? "s" : ""}` : "pour l'honneur"}. Il ne change plus.
+          <p class="clan-pose-mise">
+            {p.stake ? (
+              <>
+                <Piece taille={24} echelle={1} />
+                <span class="tnum">{fmtCount(p.stake, "statère")} misé{p.stake > 1 ? "s" : ""}</span>
+              </>
+            ) : (
+              "Pour l'honneur"
+            )}
           </p>
+          <p class="clan-note">Posé : il ne change plus.</p>
         </div>
       ) : clos ? (
         <p class="clan-note">{PREDICTION_CLOSED}</p>
@@ -114,20 +141,37 @@ function Pronostic({ clan, p }: { clan: LeClan; p: Predictions }) {
           data-testid="clan-pronostic-form"
         >
           <label for="clan-victoires" class="clan-libelle">
-            Combien de victoires ?
+            Combien de victoires ?{derniere !== null && <span class="clan-note"> La semaine passée : {fmtInt(derniere)}.</span>}
           </label>
-          <input id="clan-victoires" class="field clan-champ clan-champ-court tnum" inputMode="numeric" autoComplete="off" value={victoires} onInput={(e) => setVictoires(e.currentTarget.value)} data-testid="clan-pronostic-victoires" />
+          <div class="clan-pas">
+            <Bouton mot="-5" dit="Cinq de moins" onClick={() => pas(-5)} classe="clan-pas-5" />
+            <Bouton mot="-1" dit="Une de moins" onClick={() => pas(-1)} />
+            <input id="clan-victoires" class="field clan-champ clan-champ-nombre tnum" inputMode="numeric" autoComplete="off" placeholder="?" value={victoires} onInput={(e) => setVictoires(e.currentTarget.value)} data-testid="clan-pronostic-victoires" />
+            <Bouton mot="+1" dit="Une de plus" onClick={() => pas(1)} />
+            <Bouton mot="+5" dit="Cinq de plus" onClick={() => pas(5)} classe="clan-pas-5" />
+          </div>
           <fieldset class="clan-jetons">
-            <legend class="clan-libelle">Votre mise, en statères</legend>
+            <legend class="clan-libelle">Ta mise</legend>
+            <button type="button" class={`clan-jeton ${mise === 0 ? "clan-jeton-choisi" : ""}`} aria-pressed={mise === 0} onClick={() => setMise(0)} data-testid="clan-jeton-0">
+              <span class="clan-jeton-honneur" aria-hidden="true">
+                <Icone nom="victoire" />
+              </span>
+              <Px t="Honneur" couleur="texte" dit="Pour l'honneur, sans mise" />
+            </button>
             {JETONS.filter((j) => j <= plafond).map((j) => (
-              <Bouton key={j} mot={j === 0 ? "Honneur" : fmtInt(j)} dit={j === 0 ? "Pour l'honneur, sans mise" : fmtCount(j, "statère")} or={stakeValue(mise) === j} pressed={stakeValue(mise) === j} onClick={() => setMise(String(j))} testid={`clan-jeton-${j}`} />
+              <button key={j} type="button" class={`clan-jeton ${mise === j ? "clan-jeton-choisi" : ""}`} aria-pressed={mise === j} onClick={() => setMise(j)} data-testid={`clan-jeton-${j}`}>
+                <Piece taille={24} echelle={2} />
+                <Px t={fmtInt(j)} couleur="texte" dit={fmtCount(j, "statère")} />
+              </button>
             ))}
           </fieldset>
           <p class="clan-note tnum">
-            Votre bourse : {fmtCount(p.balance, "statère")} · ouvert {closesLabel(p.closesAt)}. Une fois posé, il ne change plus.
+            Ta bourse : {fmtCount(p.balance, "statère")} · ouvert {closesLabel(p.closesAt)}. Une fois posé, il ne change plus.
           </p>
           {probleme && <p class="clan-retour clan-retour-probleme">{probleme}</p>}
-          <Bouton mot="Parier" dit="Poser mon pronostic" or type="submit" disabled={clan.occupe === "pronostic"} testid="clan-pronostic-poser" />
+          <button type="submit" class="jeu-btn jeu-n9 clan-btn clan-btn-grand" disabled={clan.occupe === "pronostic"} data-testid="clan-pronostic-poser">
+            <Px t={mise > 0 ? `Parier ${fmtInt(mise)}` : "Parier"} couleur="encre" dit={mise > 0 ? `Poser mon pronostic avec ${fmtCount(mise, "statère")}` : "Poser mon pronostic pour l'honneur"} />
+          </button>
         </form>
       )}
       <Retour clan={clan} cles={["pronostic"]} />
@@ -135,22 +179,35 @@ function Pronostic({ clan, p }: { clan: LeClan; p: Predictions }) {
   );
 }
 
-/** La cagnotte de la semaine ouverte : la somme des mises, et qui a misé combien (jamais son pronostic avant la clôture). */
-function Cagnotte({ p }: { p: Predictions }) {
+/** La cagnotte de la semaine ouverte : la somme des mises en pièces, et qui a misé combien (jamais son pronostic). */
+function Cagnotte({ p, gaulois }: { p: Predictions; gaulois: GauloisDuClan }) {
   const mises = [...p.stakes].sort((a, b) => b.stake - a.stake);
+  // Une pile de pièces qui monte avec la cagnotte : une pièce par tranche de 100 statères, huit au plus. Décorative.
+  const pieces = Math.max(1, Math.min(8, Math.ceil(p.pot / 100)));
   return (
     <Panneau id="clan-cagnotte" titre="La cagnotte" testid="clan-cagnotte">
       <div class="clan-pose">
-        <Px t={fmtInt(p.pot)} couleur="or" classe="clan-grand" dit={fmtCount(p.pot, "statère")} />
-        <Px t={p.pot > 1 ? "statères" : "statère"} couleur="or" muet />
+        <span class="clan-tas" aria-hidden="true">
+          {Array.from({ length: pieces }, (_, i) => (
+            <Piece key={i} taille={24} echelle={2} />
+          ))}
+        </span>
+        <span class="clan-cagnotte-chiffre">
+          <Px t={fmtInt(p.pot)} couleur="or" classe="clan-grand" dit={fmtCount(p.pot, "statère")} />
+          <Px t={p.pot > 1 ? "statères" : "statère"} couleur="or" muet />
+        </span>
         <p class="clan-phrase tnum">{p.count > 0 ? `${fmtCount(p.count, "pronostic")} pour l'instant.` : "Personne n'a encore parié."}</p>
       </div>
       {mises.length > 0 && (
         <ul class="clan-mises" data-testid="clan-mises">
           {mises.map((m) => (
-            <li key={m.name} class={m.mine ? "clan-moi" : ""}>
-              <span>{m.mine ? "Vous" : m.name}</span>
-              <span class="tnum">{m.stake > 0 ? fmtInt(m.stake) : "honneur"}</span>
+            <li key={`${m.name}-${m.mine}`} class={m.mine ? "clan-moi" : ""}>
+              <Buste tenue={tenueDe(gaulois, m.name)} echelle={1} classe="clan-buste-tete" />
+              <span class="clan-mises-nom">{m.mine ? "Vous" : m.name}</span>
+              <span class="clan-mises-somme tnum">
+                <Piece taille={12} echelle={1} />
+                {fmtInt(m.stake)}
+              </span>
             </li>
           ))}
         </ul>
@@ -160,7 +217,7 @@ function Cagnotte({ p }: { p: Predictions }) {
 }
 
 /** La dernière semaine close : le résultat relevé, les plus près, la cagnotte et ce qu'a fait le pronostic du membre. */
-function SemainePassee({ p, semaine }: { p: Predictions; semaine: ClanWeekFile | null | undefined }) {
+function SemainePassee({ p, semaine, gaulois }: { p: Predictions; semaine: ClanWeekFile | null | undefined; gaulois: GauloisDuClan }) {
   const semaineClose = p.closed[0]!;
   const bilan = closedSummary(semaineClose, semaine ? clanWeekOf(semaine.weeks, semaineClose.week) : null);
   const plusPres = closestWords(bilan.closest);
@@ -170,9 +227,18 @@ function SemainePassee({ p, semaine }: { p: Predictions; semaine: ClanWeekFile |
       <p class="clan-titre-texte">
         {weekSpan(semaineClose.week)} <Etiquette t={bilan.etat.mot} ton={bilan.etat.ton === "ok" ? "or" : "bleu"} />
       </p>
+      <div class="clan-pose">
+        <Px t={bilan.wins === null ? "?" : fmtInt(bilan.wins)} classe="clan-grand" dit={bilan.wins === null ? "Pas de données" : fmtCount(bilan.wins, "victoire")} />
+        <p class="clan-note">{bilan.wins === null ? "Pas de données" : "victoires relevées"}</p>
+      </div>
+      {bilan.closest.length > 0 && (
+        <div class="clan-gagnants" aria-hidden="true">
+          {bilan.closest.slice(0, 3).map((g) => (
+            <Buste key={g.name} tenue={tenueDe(gaulois, g.name)} echelle={2} />
+          ))}
+        </div>
+      )}
       <dl class="clan-bilan tnum">
-        <dt>Victoires</dt>
-        <dd>{bilan.wins === null ? "Pas de données" : fmtInt(bilan.wins)}</dd>
         {plusPres && (
           <>
             <dt>{plusPres.label}</dt>

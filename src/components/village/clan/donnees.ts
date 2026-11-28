@@ -27,7 +27,17 @@ export interface LeClan {
   /** Ce que la dernière action a fait, dit aux lecteurs d'écran et sous le bouton. */
   dit: { cle: string; texte: string; probleme: boolean } | null;
   relire: (quoi?: Relecture) => Promise<void>;
-  agir: (cle: string, action: () => Promise<unknown>, fait: string, quoi?: Relecture) => Promise<boolean>;
+  /**
+   * Une action : `local` change l'écran tout de suite (le vote compté, l'heure notée), puis le serveur décide et l'écran se
+   * relit. Un refus relit aussi : ce qui avait changé revient comme le serveur le garde.
+   */
+  agir: (cle: string, action: () => Promise<unknown>, fait: string, quoi?: Relecture, local?: Aussitot) => Promise<boolean>;
+}
+
+/** Ce qu'une action change à l'écran avant la réponse du serveur. */
+export interface Aussitot {
+  qg?: (qg: QgData) => QgData;
+  outils?: (outils: QgTools) => QgTools;
 }
 
 /**
@@ -84,9 +94,11 @@ export function useLeClan(actif: boolean, ouverte: string | null): LeClan {
   }, [actif, surLePari, semaine]);
 
   const agir = useCallback(
-    async (cle: string, action: () => Promise<unknown>, fait: string, quoi: Relecture = "qg"): Promise<boolean> => {
+    async (cle: string, action: () => Promise<unknown>, fait: string, quoi: Relecture = "qg", local?: Aussitot): Promise<boolean> => {
       setOccupe(cle);
       setDit(null);
+      if (local?.qg) setQg((q) => (q ? local.qg!(q) : q));
+      if (local?.outils) setOutils((o) => (o ? local.outils!(o) : o));
       try {
         await action();
         await relire(quoi);
@@ -94,6 +106,7 @@ export function useLeClan(actif: boolean, ouverte: string | null): LeClan {
         return true;
       } catch (e) {
         setDit({ cle, texte: messageOf(e), probleme: true });
+        if (local) await relire(quoi);
         return false;
       } finally {
         setOccupe(null);

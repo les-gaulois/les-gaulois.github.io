@@ -31,7 +31,9 @@ import { pollsAwaitingVote } from "../../lib/compte/qg";
 import { predictionClosed, predictionToDo } from "../../lib/compte/qg-semaine";
 import { waitingOthers } from "../../lib/compte/salons";
 import { start as releverLesAppels, subscribe as suivreLesAppels } from "../compte/appels";
+import AppelDansLaBarre from "./clan/AppelDansLaBarre";
 import { ANCRE_CONSEIL, ANCRE_ENSEMBLE, ANCRE_PARI, useLeClan } from "./clan/donnees";
+import { useGauloisDuClan } from "./clan/gaulois";
 import JouerEnsemble from "./clan/JouerEnsemble";
 import LeConseil from "./clan/LeConseil";
 import PariDeLaSemaine from "./clan/PariDeLaSemaine";
@@ -235,6 +237,13 @@ export default function VillageApp() {
   const membreValide = me !== null && me.signed_in && me.status === "validated";
   const clan = useLeClan(gauloisCree && membreValide, surLeClan ? active : null);
   const clanVisible = !!clan.qg;
+  // Les Gaulois des membres (la vitrine), pour montrer qui appelle, qui a misé, qui propose : lus une fois.
+  const gauloisDuClan = useGauloisDuClan(clanVisible);
+  // « Appeler le clan », depuis la barre : « Ensemble » s'ouvre, le curseur dans le champ du lien.
+  const ouvrirLAppel = (appeler: boolean): void => {
+    ouvrir(ANCRE_ENSEMBLE);
+    if (appeler) window.setTimeout(() => document.getElementById("clan-lien")?.focus(), 120);
+  };
   // Les Gaulois qui attendent dans un salon : le relevé des appels, partagé avec le pop-up (`appels.ts`).
   const [appelsEnAttente, setAppelsEnAttente] = useState(0);
   useEffect(() => {
@@ -310,7 +319,7 @@ export default function VillageApp() {
   const pronosticAPoser = pronostic !== null && predictionToDo(pronostic.placed, predictionClosed(pronostic.closesAt, Date.now()));
   const aVoter = clan.qg ? pollsAwaitingVote(clan.qg.polls) : 0;
   const parties = ONGLETS.filter((onglet) => (onglet.id !== ANCRE_SENTIER || sentierVisible) && (onglet.id !== ANCRE_DUEL || duelVisible) && (onglet.id !== ANCRE_MAIN || mainVisible) && (onglet.id !== ANCRE_CASINO || casinoVisible) && (!CLAN.includes(onglet.id) || clanVisible)).map((onglet): PartieDuJeu => {
-    if (onglet.id === ANCRE_ENSEMBLE && appelsEnAttente > 0) return { ...onglet, count: { value: appelsEnAttente, words: `${appelsEnAttente} ${appelsEnAttente > 1 ? "Gaulois attendent" : "Gaulois attend"} dans un salon`, tone: "vif" } };
+    if (onglet.id === ANCRE_ENSEMBLE && appelsEnAttente > 0) return { ...onglet, or: true, count: { value: appelsEnAttente, words: `${appelsEnAttente} ${appelsEnAttente > 1 ? "Gaulois attendent" : "Gaulois attend"} dans un salon`, tone: "vif" } };
     if (onglet.id === ANCRE_PARI && pronosticAPoser) return { ...onglet, count: { value: 1, text: "Ouvert", words: "pronostic de la semaine ouvert, pas encore posé" } };
     if (onglet.id === ANCRE_CONSEIL && aVoter > 0) return { ...onglet, count: { value: aVoter, words: `${aVoter} ${aVoter > 1 ? "votes" : "vote"} sans votre voix`, tone: "vif" } };
     if (onglet.id === ANCRE_CASINO && casinoNouveau) return { ...onglet, count: { value: 1, text: "Nouveau", words: "nouveau", tone: "vif" } };
@@ -324,6 +333,7 @@ export default function VillageApp() {
   return (
     <div class="village" data-testid="village">
       {!aCreer && <VersLeHall visible={!surMaCarte} onSelect={() => ouvrir(ANCRE_MA_CARTE)} />}
+      {!aCreer && clanVisible && <AppelDansLaBarre gaulois={gauloisDuClan} ouvrir={ouvrirLAppel} />}
       {!aCreer && <RessourcesDuJeu sentier={sentier.etat.kind === "pret" ? sentier.etat.sentier : null} versLePass={() => select(ANCRE_SENTIER)} />}
       {/* Novembre doublé (27 novembre 2026) : le message, une seule fois, à qui a reçu le rattrapage. */}
       {!aCreer && <PointsDoubles actif={gauloisCree} />}
@@ -455,19 +465,19 @@ export default function VillageApp() {
               <h2 id={`${PREFIXE}-onglet-${ANCRE_ENSEMBLE}`} class="sr-only">
                 Jouer ensemble
               </h2>
-              {active === ANCRE_ENSEMBLE && (clan.qg === undefined ? <Loading label="Lecture du clan…" /> : <JouerEnsemble clan={clan} />)}
+              {active === ANCRE_ENSEMBLE && (clan.qg === undefined ? <Loading label="Lecture du clan…" /> : <JouerEnsemble clan={clan} gaulois={gauloisDuClan} maTenue={carte?.tenue ?? null} />)}
             </Partie>
             <Partie sansOnglets prefix={PREFIXE} id={ANCRE_PARI} active={active} slide={slide}>
               <h2 id={`${PREFIXE}-onglet-${ANCRE_PARI}`} class="sr-only">
                 Le pari de la semaine
               </h2>
-              {active === ANCRE_PARI && (clan.outils === undefined ? <Loading label="Lecture du clan…" /> : <PariDeLaSemaine clan={clan} />)}
+              {active === ANCRE_PARI && (clan.outils === undefined ? <Loading label="Lecture du clan…" /> : <PariDeLaSemaine clan={clan} gaulois={gauloisDuClan} />)}
             </Partie>
             <Partie sansOnglets prefix={PREFIXE} id={ANCRE_CONSEIL} active={active} slide={slide}>
               <h2 id={`${PREFIXE}-onglet-${ANCRE_CONSEIL}`} class="sr-only">
                 Le conseil
               </h2>
-              {active === ANCRE_CONSEIL && (clan.qg === undefined ? <Loading label="Lecture du clan…" /> : <LeConseil clan={clan} equipe={(me.rank ?? 0) >= 2} />)}
+              {active === ANCRE_CONSEIL && (clan.qg === undefined ? <Loading label="Lecture du clan…" /> : <LeConseil clan={clan} equipe={(me.rank ?? 0) >= 2} gaulois={gauloisDuClan} />)}
             </Partie>
           </>
         )}

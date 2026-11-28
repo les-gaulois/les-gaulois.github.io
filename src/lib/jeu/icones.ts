@@ -27,6 +27,8 @@ const PETITES = {
   lune: ["................", "................", "......wwww......", ".....wwww.......", "....wwww........", "....www.........", "....www.........", "....wwww........", "....wwwww..w....", ".....wwwwwww....", "......wwwww.....", "................", "................", "................", "................", "................"],
   // Le retour au hall du jeu, « Ma carte » (28 novembre 2026) : une flèche vers la gauche, cernée comme « jouer ».
   hall: ["................", "................", "......kk........", ".....kwk........", "....kwwkkkkkkk..", "...kwwwwwwwwwwk.", "..kwwwwwwwwwwwk.", "...kwWWWWWWWWWk.", "....kwWkkkkkkk..", ".....kWk........", "......kk........", "................", "................", "................", "................", "................"],
+  // L'appel du clan (28 novembre 2026) : un cor dont le son part à droite, dans la barre du jeu.
+  cor: ["................", "................", ".........kkk....", "........kwwwk...", ".......kwwwwk..w", "kkk...kwwwwwk...", "kwwkkkwwwwwwk.w.", "kwwwwwwwwwwwk.w.", "kwWkkkwwwwwwk.w.", "kkk...kwwwwwk...", ".......kwwwwk..w", "........kWWWk...", ".........kkk....", "................", "................", "................"],
   // Dessinée par Claude Fable 5.2 (21 novembre 2026) : un cadre de porte ouvert, et une flèche qui en sort.
   retour: ["................", "................", ".......wwwwww...", ".......w....w...", "....w..w....w...", "...ww.......w...", "..wwwwwwww..w...", "..wwwwwwww..w...", "...ww.......w...", "....w..w....w...", ".......w....w...", ".......WWWWWW...", "................", "................", "................", "................"],
 } as const;
@@ -949,6 +951,22 @@ const GRANDES = {
 
   // ——— Les trois parties du clan, venues du QG (28 novembre 2026) ———
 
+  // Le cor de l'appel (28 novembre 2026) : d'or, l'embouchure en bas à gauche, le pavillon en haut à droite, bagué, un
+  // fanion rouge. Le Gaulois du membre le tient sur l'écran « Ensemble ».
+  cor: faire((g) => {
+    poly(g, [[8, 15], [13, 11], [14, 19], [11, 17], [9, 19]], Rg);
+    R(g, 9, 15, 1, 3, p);
+    poly(g, [[1, 18], [3, 22], [9, 19], [14, 15], [18, 10], [22, 6], [18, 1], [15, 6], [11, 10], [6, 14]], O);
+    lig(g, 3, 18, 8, 15, y, 2);
+    lig(g, 9, 14, 13, 11, y, 2);
+    lig(g, 14, 10, 17, 5, y, 2);
+    ell(g, 19.5, 4, 3.4, 3.4, y);
+    ell(g, 19.5, 4, 2.1, 2.1, o);
+    R(g, 18, 2, 1, 1, Y);
+    lig(g, 6, 14, 9, 18, o, 2);
+    lig(g, 11, 10, 14, 14, o, 2);
+    R(g, 1, 18, 2, 4, M);
+  }),
   // « Ensemble » : trois Gaulois côte à côte, deux derrière (blond en bleu, brun en rouge), un roux devant, cerné pour se détacher.
   ensemble: faire((g) => {
     for (const [cx, cheveux, tunique, ombre] of [

@@ -6,6 +6,7 @@ import { choixEnTete, egaliteEnTete, etatSondage, partEcrite, rangerSondages, te
 import { fmtDate } from "../../../lib/format";
 import { Etiquette } from "../../jeu/Pixels";
 import type { LeClan } from "./donnees";
+import { Buste, tenueDe, type GauloisDuClan } from "./gaulois";
 import { Barre, Bouton, Panneau, Retour, SansDonnees } from "./kit";
 
 /** Les votes fermés montrés d'emblée ; les autres se déplient. */
@@ -18,7 +19,7 @@ const TONS_DES_IDEES: Record<IdeaStatus, "rouge" | "bleu" | "or"> = { open: "ble
  * votes ouverts par l'équipe gauloise (`vote_poll`, on peut changer son choix tant que le vote est ouvert ; personne ne voit
  * qui a voté quoi), puis la boîte à idées (`save_idea`, `support_idea`, `delete_idea` ; l'équipe tranche, `decide_idea`).
  */
-export default function LeConseil({ clan, equipe }: { clan: LeClan; equipe: boolean }) {
+export default function LeConseil({ clan, equipe, gaulois }: { clan: LeClan; equipe: boolean; gaulois: GauloisDuClan }) {
   if (clan.qg === null) {
     return (
       <div class="clan-jeu" data-testid="clan-conseil">
@@ -44,7 +45,7 @@ export default function LeConseil({ clan, equipe }: { clan: LeClan; equipe: bool
           <Retour clan={clan} cles={["vote-"]} />
         </Panneau>
       )}
-      <Idees clan={clan} idees={clan.qg.ideas} equipe={equipe} />
+      <Idees clan={clan} idees={clan.qg.ideas} equipe={equipe} gaulois={gaulois} />
       {fermes.length > 0 && (
         <Panneau id="clan-votes-fermes" titre="Votes passés" bleu testid="clan-votes-fermes">
           <ul class="clan-sondages">
@@ -74,7 +75,6 @@ function Sondage({ s, clan }: { s: QgPoll; clan: LeClan }) {
   const etat = etatSondage(s);
   const reste = s.is_open ? tempsRestant(s.closes_at, Date.now()) : null;
   const tete = s.is_open ? null : choixEnTete(s.counts);
-  const occupe = clan.occupe === `vote-${s.id}`;
   return (
     <li class="clan-sondage" data-testid="clan-sondage">
       <p class="clan-sondage-tete">
@@ -108,7 +108,12 @@ function Sondage({ s, clan }: { s: QgPoll; clan: LeClan }) {
           return (
             <li key={i}>
               {s.is_open ? (
-                <button type="button" class={`clan-option jeu-bulle jeu-n9 ${mien ? "clan-option-or" : ""}`} aria-pressed={mien} aria-disabled={occupe || undefined} onClick={() => !occupe && !mien && void clan.agir(`vote-${s.id}`, () => call("vote_poll", { p_poll: s.id, p_choice: i }), "Vote enregistré.")} data-testid="clan-option">
+                <button type="button" class={`clan-option jeu-bulle jeu-n9 ${mien ? "clan-option-or" : ""}`} aria-pressed={mien} onClick={() =>
+                    !mien &&
+                    void clan.agir(`vote-${s.id}`, () => call("vote_poll", { p_poll: s.id, p_choice: i }), "Vote enregistré.", "qg", {
+                      qg: (q) => ({ ...q, polls: q.polls.map((x) => (x.id === s.id ? { ...x, mine: i, counts: x.counts.map((c, j) => c + (j === i ? 1 : 0) - (j === x.mine ? 1 : 0)) } : x)) }),
+                    })
+                  } data-testid="clan-option">
                   {contenu}
                 </button>
               ) : (
@@ -123,7 +128,7 @@ function Sondage({ s, clan }: { s: QgPoll; clan: LeClan }) {
 }
 
 /** La boîte à idées : proposer (trois à l'étude au plus), soutenir celles des autres, retirer la sienne ; l'équipe tranche. */
-function Idees({ clan, idees, equipe }: { clan: LeClan; idees: readonly QgIdea[]; equipe: boolean }) {
+function Idees({ clan, idees, equipe, gaulois }: { clan: LeClan; idees: readonly QgIdea[]; equipe: boolean; gaulois: GauloisDuClan }) {
   const [texte, setTexte] = useState("");
   const [probleme, setProbleme] = useState<string | null>(null);
   const aLEtude = openIdeas(idees);
@@ -159,7 +164,7 @@ function Idees({ clan, idees, equipe }: { clan: LeClan; idees: readonly QgIdea[]
       {aLEtude.length > 0 && (
         <ul class="clan-idees" data-testid="clan-idees-a-l-etude">
           {aLEtude.map((i) => (
-            <Idee key={i.id} i={i} clan={clan} equipe={equipe} />
+            <Idee key={i.id} i={i} clan={clan} equipe={equipe} gaulois={gaulois} />
           ))}
         </ul>
       )}
@@ -168,7 +173,7 @@ function Idees({ clan, idees, equipe }: { clan: LeClan; idees: readonly QgIdea[]
           <summary>Les {tranchees.length} idées tranchées</summary>
           <ul class="clan-idees">
             {tranchees.map((i) => (
-              <Idee key={i.id} i={i} clan={clan} equipe={false} />
+              <Idee key={i.id} i={i} clan={clan} equipe={false} gaulois={gaulois} />
             ))}
           </ul>
         </details>
@@ -177,11 +182,12 @@ function Idees({ clan, idees, equipe }: { clan: LeClan; idees: readonly QgIdea[]
   );
 }
 
-function Idee({ i, clan, equipe }: { i: QgIdea; clan: LeClan; equipe: boolean }) {
+function Idee({ i, clan, equipe, gaulois }: { i: QgIdea; clan: LeClan; equipe: boolean; gaulois: GauloisDuClan }) {
   const cle = `idee-${i.id}`;
   const occupe = clan.occupe === cle;
   return (
-    <li class={`clan-idee jeu-bulle jeu-n9 ${i.mine ? "clan-moi" : ""}`} data-testid="clan-idee">
+    <li class={`clan-idee jeu-bulle jeu-n9 ${i.mine ? "clan-idee-mienne" : ""}`} data-testid="clan-idee">
+      <Buste tenue={tenueDe(gaulois, i.author)} echelle={2} classe="clan-idee-auteur" />
       <p class="clan-sondage-tete">
         <Etiquette t={IDEA_STATUS_LABELS[i.status]} ton={TONS_DES_IDEES[i.status]} dit={IDEA_STATUS_LABELS[i.status]} />
         <span class="clan-note">
@@ -192,7 +198,11 @@ function Idee({ i, clan, equipe }: { i: QgIdea; clan: LeClan; equipe: boolean })
       {i.staff_note && <p class="clan-note">L'équipe gauloise : {i.staff_note}</p>}
       {i.status === "open" && (
         <div class="clan-outils">
-          {!i.mine && <Bouton mot={i.supported ? "Soutenue" : "Soutenir"} dit={i.supported ? "Retirer mon soutien" : "Soutenir cette idée"} or={!i.supported} pressed={i.supported} disabled={occupe} onClick={() => void clan.agir(cle, () => call("support_idea", { p_idea: i.id, p_on: !i.supported }), i.supported ? "Soutien retiré." : "Soutien noté.")} testid="clan-idee-soutenir" />}
+          {!i.mine && <Bouton mot={i.supported ? "Soutenue" : "Soutenir"} dit={i.supported ? "Retirer mon soutien" : "Soutenir cette idée"} or={!i.supported} pressed={i.supported} onClick={() =>
+                void clan.agir(cle, () => call("support_idea", { p_idea: i.id, p_on: !i.supported }), i.supported ? "Soutien retiré." : "Soutien noté.", "qg", {
+                  qg: (q) => ({ ...q, ideas: q.ideas.map((x) => (x.id === i.id ? { ...x, supported: !x.supported, supports: Math.max(0, x.supports + (x.supported ? -1 : 1)) } : x)) }),
+                })
+              } testid="clan-idee-soutenir" />}
           {i.mine && <Bouton mot="Retirer" dit="Retirer mon idée" disabled={occupe} onClick={() => void clan.agir(cle, () => call("delete_idea", { p_idea: i.id }), "Idée retirée.")} testid="clan-idee-retirer" />}
           {equipe &&
             (["kept", "done", "declined"] as const).map((statut) => (
