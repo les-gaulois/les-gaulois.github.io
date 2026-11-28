@@ -2,6 +2,17 @@
   {
     "date": "2026-11-28",
     "kind": "ameliore",
+    "rank": "staff",
+    "title": "Le nouveau duel en mouvement",
+    "body": "Encore fermé, seul le pilote le voit : nouvel accueil, compteurs à la révélation, recette des combinaisons, cartes qui glissent, rares qui brillent, nouvelle fin, planche du téléphone.",
+    "link": {
+      "href": "/village#duel",
+      "label": "Le duel"
+    }
+  },
+  {
+    "date": "2026-11-28",
+    "kind": "ameliore",
     "title": "Un vestiaire plus net",
     "body": "Les icônes du corps sont redessinées pour mieux se reconnaître, et les cartes du vestiaire s'affichent sans fond, à même le paysage. « Mes tenues gardées » est retiré.",
     "link": {
