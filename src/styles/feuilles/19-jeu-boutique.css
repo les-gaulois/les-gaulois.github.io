@@ -58,13 +58,8 @@
   }
 }
 
-/* ---------- Le titre, en ruban rouge ---------- */
+/* ---------- Les titres en ruban ---------- */
 
-.boutique-jeu-titre {
-  display: flex;
-  justify-content: center;
-  line-height: 0;
-}
 .boutique-jeu-ruban {
   margin: 0;
   line-height: 0;
@@ -885,7 +880,7 @@ button.boutique-jeu-lot-case[aria-pressed="true"] {
 
 /* ---------- Les icônes de la boutique et du marché (21 novembre 2026, dessin de Claude Fable 5.2) ---------- */
 
-/* Devant un ruban (« La boutique », « Le marché », « Essayage ») : la grande icône, à cheval sur le bout du ruban, sans
+/* Devant un ruban (« Le marché », « Essayage ») : la grande icône, à cheval sur le bout du ruban, sans
    changer sa hauteur ni sa place. */
 .boutique-jeu-ruban {
   display: inline-flex;
@@ -895,9 +890,6 @@ button.boutique-jeu-lot-case[aria-pressed="true"] {
   position: relative;
   z-index: 1;
   margin: calc(-6 * var(--jeu-p)) calc(-5 * var(--jeu-p)) calc(-6 * var(--jeu-p)) 0;
-}
-.boutique-jeu-titre {
-  align-items: center;
 }
 
 /* Devant un sous-titre et le titre de la sélection : la même icône, qui ne grossit pas la ligne. */

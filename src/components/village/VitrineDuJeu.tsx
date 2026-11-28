@@ -47,17 +47,6 @@ const SANS_RETOUR = new Set(["not_validated", "suspended", "not_signed_in"]);
 
 type Lecture = { kind: "attente" } | { kind: "lecture" } | { kind: "erreur"; message: string; reessayer: boolean } | { kind: "prete"; gaulois: GauloisVitrine[] };
 
-/** Le titre de la partie, en ruban : un dessin, la partie a déjà son titre caché (`VillageApp.tsx`). */
-function Titre() {
-  return (
-    <div class="vitrine-jeu-titre" aria-hidden="true">
-      <span class="jeu-ruban jeu-n9">
-        <Px t="La vitrine" couleur="creme" relief="ombre" muet />
-      </span>
-    </div>
-  );
-}
-
 /**
  * L'onglet « La vitrine » : lit `get_village` à sa première ouverture, puis discrètement à chaque retour (un membre a pu
  * changer sa tenue, son familier ou sa bannière) ; une relecture qui échoue garde les cartes à l'écran. Le serveur décide de
@@ -88,7 +77,6 @@ export default function VitrineDuJeu({ actif }: { actif: boolean }) {
   if (lecture.kind !== "prete") {
     return (
       <div class="vitrine-jeu" data-testid="vitrine-jeu">
-        <Titre />
         <div class="vitrine-jeu-attente jeu-ecran-cadre jeu-n9">
           {lecture.kind === "erreur" ? <Problem message={lecture.message} onRetry={lecture.reessayer ? () => void lire(false) : undefined} /> : <Loading label="Lecture de la vitrine…" />}
         </div>
@@ -98,7 +86,6 @@ export default function VitrineDuJeu({ actif }: { actif: boolean }) {
   const compte = `${trouves.length} sur ${tous.length}`;
   return (
     <div class="vitrine-jeu" data-testid="vitrine-jeu">
-      <Titre />
       <div class="vitrine-jeu-recherche">
         <label for="vitrine-cherche" class="vitrine-jeu-etiquette">
           <Px t="Chercher un Gaulois" couleur="doux" muet />

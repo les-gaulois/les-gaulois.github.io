@@ -35,7 +35,8 @@ lumières, mêmes sons ; ne pas les changer sans la demande du pilote. Code de C
   `get_casino` (`casino/acces.ts`), et, mise en ligne en deux temps (23 novembre 2026), au seul pilote tant que
   `CASINO_POUR_TOUS` est faux : il essaie la roue avec son vrai compte pendant que les autres jeux sont portés ; la
   constante est passée à vrai le 23 novembre 2026 avec la grande nouveauté : l'onglet paraît à tout compte qui peut jouer (`peut_jouer`). Ses écrans ne se chargent qu'à l'ouverture de sa partie. La salle est un `jeu-ecran` aux
-  matières du palais, son enseigne un ruban bordeaux qui dit le jeu ouvert.
+  matières du palais. Son enseigne en ruban et la ligne « Les jeux » du hall sont retirées le 28 novembre 2026 (demande du
+  pilote : le jeu ouvert se voit) ; le titre reste pour les lecteurs d'écran (`#cas-enseigne`, `sr-only`).
 - **Le hall** (`Hall.tsx`) : les catégories (tables, machines, courses) en boutons bordeaux, l'or pour celle qui est choisie ;
   la bannière « À l'affiche » (le palais, ses colonnes, ses tentures, ses lustres, la grande roue sur sa table, le croupier en
   pied) ; les six vignettes, chacune avec son croupier en médaillon et ce que le jeu rend en moyenne ; « Vos dernières

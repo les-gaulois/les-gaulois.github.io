@@ -1,19 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { EMPLACEMENTS_OBJETS, OBJETS, TENUE_DE_DEPART } from "../../src/lib/gaulois";
-import { LIGNES_DU_LIVRE, lignesDeLaCollection, partPossedee, totalDeLaCollection } from "../../src/lib/village/collection";
-import type { ObjetPossede } from "../../src/lib/village/contrat";
 import { TROP_DE_NOUVEAUX, cleDeLObjet, cleDesObjetsVus, ecrireLesVus, faireLePoint, lireLesVus, nouveauxDuRayon } from "../../src/lib/village/nouveaux-objets";
 import { demanderLeRayon, rayonDemandeUneFois } from "../../src/lib/village/boutique-rayons";
 import { chercherDansLaVitrine, lignesPortees, provenanceDeLObjet } from "../../src/lib/village/vitrine";
 
-// La pastille « Nouveau » du vestiaire, le livre de la collection et la carte de la vitrine ouverte en grand.
+// La pastille « Nouveau » du vestiaire et la carte de la vitrine ouverte en grand.
 
 const payant = (emplacement: (typeof EMPLACEMENTS_OBJETS)[number], rang = 0): string => {
   const trouve = Object.entries(OBJETS[emplacement]).filter(([, o]) => !o.gratuit && o.rarete)[rang];
   if (!trouve) throw new Error(`pas d'objet payant de rang ${rang} dans ${emplacement}`);
   return trouve[0];
 };
-const possede = (emplacement: (typeof EMPLACEMENTS_OBJETS)[number], objet: string): ObjetPossede => ({ emplacement, objet, quantite: 1, origine: "achat", acquis_le: "2026-11-17T10:00:00Z" });
 
 describe("la pastille « Nouveau »", () => {
   it("ne marque rien à la première visite sur un appareil : tout l'inventaire est déjà vu", () => {
@@ -53,43 +50,6 @@ describe("la pastille « Nouveau »", () => {
     const nouveaux = new Set(["tete/a", "tete/b", "haut/c"]);
     expect(nouveauxDuRayon(nouveaux, "tete")).toBe(2);
     expect(nouveauxDuRayon(nouveaux, "bas")).toBe(0);
-  });
-});
-
-describe("le livre de la collection", () => {
-  const inventaire = [possede("tete", payant("tete")), possede("tete", payant("tete", 1)), possede("arme", payant("arme"))];
-  const complet = { inventaire, familiers: { possedes: 3, existants: 100 }, bannieres: { possedes: 1, existants: 60 }, modeles: { possedes: 0, existants: 11 } };
-
-  it("donne une ligne par rayon, puis les familiers, les bannières et les Gaulois uniques", () => {
-    const lignes = lignesDeLaCollection(complet);
-    expect(lignes.map((l) => l.id)).toEqual([...EMPLACEMENTS_OBJETS, "familiers", "bannieres", "modeles"]);
-    expect(lignes).toHaveLength(LIGNES_DU_LIVRE);
-    expect(lignes.find((l) => l.id === "tete")?.possedes).toBe(2);
-    expect(lignes.find((l) => l.id === "arme")?.possedes).toBe(1);
-    expect(lignes.find((l) => l.id === "bas")?.possedes).toBe(0);
-    expect(lignes.find((l) => l.id === "tete")?.rayon).toBe("tete");
-    expect(lignes.find((l) => l.id === "modeles")?.ancre).toBe("gaulois-uniques");
-  });
-
-  it("additionne le tout quand rien ne manque", () => {
-    const lignes = lignesDeLaCollection(complet);
-    const objets = lignes.filter((l) => l.rayon).reduce((somme, l) => somme + l.existants, 0);
-    expect(totalDeLaCollection(lignes)).toEqual({ possedes: 3 + 3 + 1 + 0, existants: objets + 100 + 60 + 11 });
-  });
-
-  it("ne dit ni ligne ni total pour une partie pas encore lue", () => {
-    const lignes = lignesDeLaCollection({ ...complet, bannieres: null });
-    expect(lignes.some((l) => l.id === "bannieres")).toBe(false);
-    expect(totalDeLaCollection(lignes)).toBeNull();
-    expect(lignesDeLaCollection({ inventaire: null, familiers: null, bannieres: null, modeles: null })).toEqual([]);
-  });
-
-  it("dessine une barre qui ne ment pas aux deux bouts", () => {
-    expect(partPossedee({ possedes: 0, existants: 62 })).toBe(0);
-    expect(partPossedee({ possedes: 1, existants: 400 })).toBe(1);
-    expect(partPossedee({ possedes: 31, existants: 62 })).toBe(50);
-    expect(partPossedee({ possedes: 399, existants: 400 })).toBe(99);
-    expect(partPossedee({ possedes: 62, existants: 62 })).toBe(100);
   });
 });
 

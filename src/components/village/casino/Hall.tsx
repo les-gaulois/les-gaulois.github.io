@@ -278,15 +278,6 @@ export function Hall({ etat, prets, ouvrir }: { etat: EtatDuCasino; prets: Reado
       </nav>
       <BandeauDuPlafond />
       <Affiche largeur={largeur} ouvrir={ouvrir} />
-      <div class="cas-rang">
-        <span class="jeu-ruban jeu-ruban-bleu jeu-n9">
-          <Mots t="Les jeux" couleur="creme" relief="cerne" />
-        </span>
-        <span class="cas-trait" />
-        <span>
-          <Mots t={`${visibles.length} ${visibles.length > 1 ? "jeux" : "jeu"}`} couleur="doux" />
-        </span>
-      </div>
       <div class="cas-grille" ref={grilleRef} style={`--cols:${cols}`}>
         {JEUX_DU_HALL.map((jeu, k) => (visibles.includes(jeu) ? <Vignette key={jeu.id} jeu={jeu} k={k} ouvert={prets.has(jeu.id)} ouvrir={ouvrir} /> : null))}
       </div>

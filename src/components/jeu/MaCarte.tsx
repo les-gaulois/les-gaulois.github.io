@@ -275,8 +275,8 @@ export default function MaCarte({
       {jouer}
       {aile}
       <section class="jeu-chiffres jeu-panneau jeu-n9" aria-labelledby="ma-carte-chiffres" data-testid="ma-carte-chiffres">
-        <h3 id="ma-carte-chiffres" class="jeu-ruban jeu-n9">
-          <Px t="Mes chiffres" couleur="creme" relief="ombre" />
+        <h3 id="ma-carte-chiffres" class="sr-only">
+          Mes chiffres
         </h3>
         {lu === "lecture" ? (
           <Loading label="Lecture de vos chiffres…" />

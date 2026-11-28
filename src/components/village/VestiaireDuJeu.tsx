@@ -14,7 +14,6 @@ import {
   ChoixDeLaBanniere,
   ChoixDuFamilier,
   FAMILIER,
-  LaCollection,
   MessagesDuVestiaire,
   PanneDeLInventaire,
   RayonDuCorps,
@@ -299,12 +298,12 @@ export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
         </p>
       </div>
       <div id="vestiaire-panneau" class="vj-panneau" role="tabpanel" aria-labelledby={`vestiaire-rayon-${ouvert}`} data-onglet={ouvert}>
-        <div class="vj-entete">
-          <h3 class="jeu-ruban jeu-n9">
-            <Px t={NOMS_ONGLETS[ouvert]} couleur="creme" relief="ombre" />
-          </h3>
-          {mention && <Px t={mention} couleur="doux" classe="vj-mention" />}
-        </div>
+        {/* Le nom du rayon n'est plus redit en ruban (28 novembre 2026, demande du pilote) : l'onglet le dit déjà. */}
+        {mention && (
+          <div class="vj-entete">
+            <Px t={mention} couleur="doux" classe="vj-mention" />
+          </div>
+        )}
         <PanneDeLInventaire v={v} />
         {/* Les cartes du rayon ouvert : on les attrape ici. */}
         <div ref={cartes} class="vj-cartes" {...essayage}>
@@ -313,9 +312,6 @@ export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
           {ouvert === BANNIERE && <ChoixDeLaBanniere v={v} actif={actif} kit={KIT_DU_DEFILE} />}
           {estUnRayon(ouvert) && ouvert !== RAYON_CORPS && <DefileDuRayon key={ouvert} v={v} emplacement={ouvert} />}
         </div>
-      </div>
-      <div class="vj-suite">
-        <LaCollection v={v} />
       </div>
     </div>
   );

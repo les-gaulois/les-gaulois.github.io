@@ -741,13 +741,7 @@
   position: relative;
   width: 100%;
   max-width: calc(200 * var(--jeu-p));
-  padding: calc(14 * var(--jeu-p)) calc(6 * var(--jeu-p)) calc(4 * var(--jeu-p));
-}
-.jeu-chiffres > .jeu-ruban {
-  position: absolute;
-  left: 50%;
-  top: calc(-22 * var(--jeu-p));
-  translate: -50% 0;
+  padding: calc(6 * var(--jeu-p)) calc(6 * var(--jeu-p)) calc(4 * var(--jeu-p));
 }
 .jeu-chiffres-note {
   margin: calc(6 * var(--jeu-p)) 0 0;

@@ -613,14 +613,6 @@ export default function LeSentier({ sentier: s }: { sentier: Sentier }) {
 
   return (
     <div class="pass-jeu" style={route} data-testid="sentier">
-      {/* Le ruban du titre n'est qu'un dessin : la partie a déjà son titre caché, « Le pass » (VillageApp.tsx). */}
-      <div class="pj-titre" aria-hidden="true">
-        <span class="boutique-jeu-ruban">
-          <span class="jeu-ruban jeu-n9">
-            <Px t="Le pass" couleur="creme" relief="ombre" muet />
-          </span>
-        </span>
-      </div>
       {probleme && (
         <p class="form-problem pj-message" role="alert" data-testid="sentier-probleme">
           {probleme}
@@ -773,10 +765,8 @@ export default function LeSentier({ sentier: s }: { sentier: Sentier }) {
       )}
 
       <section class="pj-jour" aria-labelledby="sentier-aujourdhui">
-        <h3 id="sentier-aujourdhui" class="pj-titre">
-          <span class="jeu-ruban jeu-n9">
-            <Px t="Aujourd'hui" couleur="creme" relief="ombre" />
-          </span>
+        <h3 id="sentier-aujourdhui" class="sr-only">
+          Aujourd'hui
         </h3>
         <div class="pj-grille">
           {saison && sentier.missions.length > 0 && <Missions sentier={sentier} />}
