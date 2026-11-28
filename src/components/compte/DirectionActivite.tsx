@@ -166,7 +166,7 @@ function Bloc({ id, title, aside, testId, children }: { id: string; title: strin
   );
 }
 
-interface Rang {
+export interface Rang {
   label: string;
   value: number;
   /** Écrit à droite à la place du nombre seul (une part : le nombre, puis le pour cent). */
@@ -176,7 +176,7 @@ interface Rang {
 }
 
 /** Des lignes serrées : le rang, le nom, le nombre, et dessous un trait dont la longueur vient de la donnée. */
-function Rangs({ rows, start = 1, numbered = true }: { rows: Rang[]; start?: number; numbered?: boolean }) {
+export function Rangs({ rows, start = 1, numbered = true }: { rows: Rang[]; start?: number; numbered?: boolean }) {
   const List = numbered ? "ol" : "ul";
   return (
     <List class="dir-activite-rangs" start={numbered ? start : undefined}>

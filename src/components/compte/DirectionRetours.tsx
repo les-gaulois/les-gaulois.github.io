@@ -1,0 +1,127 @@
+import { fmtInt } from "../../lib/format";
+import { traitLength } from "../../lib/compte/direction-activite";
+import { NOMS_DES_USAGES, estUnLundi, jourCourtEnMots, jourEnMots, jourEtMoisEnMots, nomDeLArrivee, partEnMots, type RetoursDuVillage } from "../../lib/village/retours";
+import { Colonnes, Rangs } from "./DirectionActivite";
+import { PartieTete } from "./Onglets";
+import { Bloc, Defile } from "./village-kit";
+
+/**
+ * « Qui revient » : en tête de l'onglet Village de la Direction, les jours où chaque Gaulois ouvre « Mon Gaulois »
+ * (`src/lib/village/retours.ts`). Maquette du 28 novembre 2026 : au dessin des autres blocs de l'onglet (la bande de
+ * chiffres, les colonnes de l'activité du site, les tableaux serrés, les listes à trait), sans aucun nom.
+ */
+function Chiffre({ label, value, sub, testId }: { label: string; value: number; sub: string; testId: string }) {
+  return (
+    <div class="dir-village-chiffre" data-testid={testId}>
+      <span class="console-libelle font-semibold text-muted">{label}</span>
+      <span class="console-valeur dir-village-valeur tnum block font-display font-extrabold">{fmtInt(value)}</span>
+      <span class="tnum block text-sm text-muted">{sub}</span>
+    </div>
+  );
+}
+
+export function Retours({ data }: { data: RetoursDuVillage }) {
+  const jours = data.jours;
+  const aujourdhui = jours.find((j) => j.jour === data.aujourdhui);
+  const hier = jours.length >= 2 && jours[jours.length - 1]?.jour === data.aujourdhui ? jours[jours.length - 2] : undefined;
+  const enCours = jours.findIndex((j) => j.jour === data.aujourdhui);
+  const usages = [...data.usages].sort((a, b) => b.gaulois - a.gaulois);
+  const max = Math.max(0, ...usages.map((u) => u.gaulois));
+
+  return (
+    <section class="grid gap-4" aria-labelledby="village-retours-titre" data-testid="village-retours">
+      <PartieTete id="village-retours-titre" title="Qui revient" level={3}>
+        <p>Les jours où chaque Gaulois ouvre Mon Gaulois, notés depuis le {jourEtMoisEnMots(data.depuis)}.</p>
+      </PartieTete>
+
+      <div class="dir-village-chiffres">
+        <Chiffre label="Aujourd'hui" value={aujourdhui?.venus ?? 0} sub={hier ? `Gaulois venus, hier ${fmtInt(hier.venus)}` : "Gaulois venus"} testId="retours-aujourdhui" />
+        <Chiffre label="Ces 7 jours" value={data.septJours} sub={`venus, sur ${fmtInt(data.gaulois)} Gaulois`} testId="retours-semaine" />
+        <Chiffre label="Fidèles" value={data.fideles} sub="venus 6 ou 7 jours sur 7" testId="retours-fideles" />
+        <Chiffre label="Partis" value={data.partis} sub="pas revenus depuis 7 jours" testId="retours-partis" />
+      </div>
+
+      <div class="dir-village-tables" data-retours="">
+        <Bloc id="retours-jours" titre="Gaulois venus par jour" niveau={4} testId="retours-jours">
+          <Colonnes
+            bars={jours.map((j) => ({ key: j.jour, value: j.venus }))}
+            slots={14}
+            current={enCours >= 0 ? enCours : undefined}
+            readout={(i) => {
+              const j = jours[i];
+              if (!j) return "";
+              const mot = j.venus > 1 ? "Gaulois venus" : "Gaulois venu";
+              return `${jourEnMots(j.jour)} : ${fmtInt(j.venus)} ${mot}${j.jour === data.aujourdhui ? ", journée en cours" : ""}`;
+            }}
+            label="Les mêmes chiffres sont dans les cases au-dessus."
+            ticks={new Map(jours.flatMap((j, i) => (estUnLundi(j.jour) ? [[i, jourCourtEnMots(j.jour)] as const] : [])))}
+            testId="retours-lu"
+          />
+        </Bloc>
+
+        <Bloc id="retours-usages" titre="Ce qu'ils ont fait ces 7 jours" niveau={4} testId="retours-usages">
+          <Rangs
+            numbered={false}
+            rows={usages.map((u) => ({
+              label: NOMS_DES_USAGES[u.partie] ?? u.partie,
+              value: u.gaulois,
+              detail: `${fmtInt(u.gaulois)} sur ${fmtInt(data.septJours)}`,
+              length: traitLength(u.gaulois, max),
+            }))}
+          />
+        </Bloc>
+
+        {/* Le tableau des arrivées en dernier : sur toute la largeur dès 48 rem (03-direction.css, « Qui revient »). */}
+        <Bloc id="retours-arrivees" titre="Ils reviennent" niveau={4} testId="retours-arrivees">
+          <Defile label="Ils reviennent">
+            <thead>
+              <tr>
+                <th scope="col">Arrivés</th>
+                <th scope="col" class="dir-village-nombre">
+                  Gaulois
+                </th>
+                <th scope="col" class="dir-village-nombre">
+                  Le lendemain
+                </th>
+                <th scope="col" class="dir-village-nombre">
+                  7 jours après
+                </th>
+                <th scope="col" class="dir-village-nombre">
+                  30 jours après
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.arrivees.map((a) => (
+                <tr key={a.semaine}>
+                  <th scope="row">{nomDeLArrivee(a.semaine, data.depuis)}</th>
+                  <td class="dir-village-nombre">{fmtInt(a.arrives)}</td>
+                  {[a.lendemain, a.septJours, a.trenteJours].map((n, i) => (
+                    <td key={i} class="dir-village-nombre">
+                      {typeof n === "number" ? partEnMots(n, a.arrives) : <span class="text-muted">{partEnMots(n, a.arrives)}</span>}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </Defile>
+        </Bloc>
+      </div>
+
+      <details class="fold">
+        <summary class="font-semibold">Comment lire ces chiffres</summary>
+        <div class="grid gap-3 pb-1 text-muted">
+          <p>
+            Un Gaulois est venu un jour s'il a ouvert Mon Gaulois ce jour-là, à l'heure de Paris : le serveur le note une fois par jour, depuis le {jourEtMoisEnMots(data.depuis)}. Avant, rien n'était noté.
+          </p>
+          <p>
+            Arrivés : la semaine où le Gaulois a été créé. Le lendemain : venu le jour d'après. 7 jours après : venu au moins une fois 7 jours ou plus après sa création ; de même pour 30 jours. Trop tôt : ces jours ne sont pas encore passés. Pas noté : le jeu ne notait pas encore les visites.
+          </p>
+          <p>Fidèles : venus au moins 6 des 7 derniers jours. Partis : créés il y a 7 jours ou plus, et pas venus ces 7 jours.</p>
+          <p>Ce qu'ils ont fait : parmi les Gaulois venus ces 7 jours, combien ont fait chaque chose au moins une fois. Un même Gaulois compte dans plusieurs lignes.</p>
+          <p>Seuls comptent les comptes validés qui ont créé leur Gaulois. Un compte supprimé sort des totaux.</p>
+        </div>
+      </details>
+    </section>
+  );
+}

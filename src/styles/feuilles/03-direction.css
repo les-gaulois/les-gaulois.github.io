@@ -2331,6 +2331,22 @@
   }
 }
 
+/* « Qui revient » (DirectionRetours.tsx, maquette du 28 novembre 2026) : les jours et ce qu'ils ont fait côte à côte,
+   le tableau des arrivées dessous, sur toute la largeur, pour que ses cinq colonnes ne défilent pas. */
+@media (min-width: 48rem) {
+  .dir-village-tables[data-retours] > :first-child {
+    grid-column: auto;
+  }
+  .dir-village-tables[data-retours] > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 72rem) {
+  .dir-village-tables[data-retours] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Les tableaux : le `.dir-table` des pièces communes, sans barre d'outils au-dessus (les titres ne se collent pas), les
    nombres à droite. Ni mot ni nombre ne se coupe : trop large, le tableau défile dans son cadre, jamais la page. */
 .dir-village-cadre {
