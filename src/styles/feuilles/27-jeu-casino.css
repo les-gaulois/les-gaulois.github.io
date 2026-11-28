@@ -791,16 +791,19 @@
   justify-content: flex-end;
 }
 /*
- * Le paiement (28 novembre 2026). Le chiffre de la plaque monte jusqu'à ce qui revient (Croupier.tsx) ; dès qu'il dépasse la
- * mise, une lueur d'or s'ouvre derrière lui, plus large à 3 fois la mise, et à 9 fois des rayons tournent lentement derrière
- * la plaque. Une seule fois, lentement, sans rien qui clignote ; rien sans mouvement.
+ * Le paiement (28 novembre 2026). Quand ce qui revient dépasse la mise, une lueur d'or s'ouvre derrière le chiffre de la
+ * plaque (Croupier.tsx), plus large à 3 fois la mise, et à 9 fois des rayons tournent lentement derrière la plaque. Une seule
+ * fois, lentement, sans rien qui clignote ; rien sans mouvement. Le panneau du croupier les garde chez lui : ils ne font
+ * jamais déborder la page.
  */
+.casino-jeu .cas-croupier {
+  overflow: clip;
+}
 .casino-jeu .cas-resultat {
   position: relative;
   isolation: isolate;
 }
 .casino-jeu .cas-gain-n {
-  --jeu-p: 4px;
   position: relative;
 }
 .casino-jeu .cas-resultat.cas-vu[data-fete] .cas-gain-n::before {
@@ -840,7 +843,7 @@
   margin: -150px 0 0 -150px;
   z-index: -2;
   border-radius: 50%;
-  background: repeating-conic-gradient(rgba(255, 216, 74, 0.34) 0deg 7deg, rgba(255, 216, 74, 0) 7deg 22.5deg);
+  background: repeating-conic-gradient(rgba(255, 216, 74, 0.24) 0deg 7deg, rgba(255, 216, 74, 0) 7deg 22.5deg);
   -webkit-mask: radial-gradient(closest-side, #000 25%, transparent 100%);
   mask: radial-gradient(closest-side, #000 25%, transparent 100%);
   pointer-events: none;
@@ -863,7 +866,40 @@
     transform: rotate(60deg) scale(1.05);
   }
 }
-/* Les statères qui volent de la plaque à la bourse (`verserALaBourse`), et la bourse de la barre qui les reçoit. */
+/*
+ * Les tables des gains en images (28 novembre 2026, demande du pilote : « davantage visuel que de lecture ») : chaque ligne
+ * montre sa main d'exemple en vraies cartes, un point par pixel (45 sur 64), qui se recouvrent en éventail.
+ */
+.casino-jeu .cas-eventail {
+  display: inline-flex;
+  line-height: 0;
+}
+.casino-jeu .cas-eventail canvas {
+  width: 45px !important;
+  height: 64px !important;
+  image-rendering: pixelated;
+  filter: drop-shadow(1px 2px 0 rgb(3 2 10 / 0.45));
+}
+.casino-jeu .cas-eventail canvas + canvas {
+  margin-left: -27px;
+}
+.casino-jeu .cas-eventail-5 canvas + canvas {
+  margin-left: -29px;
+}
+.casino-jeu .cas-g-cartes {
+  grid-area: cartes;
+}
+.casino-jeu .cas-g-nom {
+  grid-area: nom;
+}
+.casino-jeu .cas-g-fois {
+  grid-area: fois;
+}
+.casino-jeu .cas-g-chance {
+  grid-area: chance;
+  justify-self: end;
+}
+/* Les statères qui volent de la plaque à la bourse (`verserALaBourse`), et le bond unique de la bourse au premier arrivé. */
 .cas-vol {
   position: fixed;
   left: 0;
@@ -2707,24 +2743,30 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "cartes cartes"
+    "nom nom"
+    "fois chance";
   gap: 6px 10px;
   align-items: center;
   padding: 10px 12px;
 }
-.casino-jeu .vu-trois-ligne > :first-child {
-  grid-column: 1 / -1;
+.casino-jeu .vu-trois-ligne .cas-g-cartes {
+  justify-self: center;
+  margin-bottom: 4px;
 }
 @container casino (max-width: 1099px) {
   .casino-jeu .vu-trois-gains {
     grid-template-columns: minmax(0, 1fr);
   }
   .casino-jeu .vu-trois-ligne {
-    grid-template-columns: minmax(0, 1fr) 6.5rem 7.5rem;
+    grid-template-columns: auto minmax(0, 1fr) 6.5rem 7.5rem;
+    grid-template-areas: "cartes nom fois chance";
   }
-  .casino-jeu .vu-trois-ligne > :first-child {
-    grid-column: auto;
+  .casino-jeu .vu-trois-ligne .cas-g-cartes {
+    margin-bottom: 0;
   }
-  .casino-jeu .vu-trois-ligne > :not(:first-child) {
+  .casino-jeu .vu-trois-ligne .cas-g-fois {
     justify-self: end;
   }
 }
@@ -2733,16 +2775,15 @@
     padding: 18px;
   }
   .casino-jeu .vu-trois-ligne {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "cartes nom"
+      "cartes fois"
+      "cartes chance";
   }
-  .casino-jeu .vu-trois-ligne > :first-child {
-    grid-column: 1 / -1;
-  }
-  .casino-jeu .vu-trois-ligne > :nth-child(2) {
+  .casino-jeu .vu-trois-ligne .cas-g-fois,
+  .casino-jeu .vu-trois-ligne .cas-g-chance {
     justify-self: start;
-  }
-  .casino-jeu .vu-trois-ligne > :nth-child(3) {
-    justify-self: end;
   }
 }
 .casino-jeu .vu-jeton {
@@ -3056,14 +3097,13 @@
   --src: var(--cas-s-case-feutre);
   border-style: solid;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  gap: 6px 10px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "cartes nom nom"
+    "cartes fois chance";
+  gap: 6px 12px;
   align-items: center;
   padding: 10px 12px;
-}
-.casino-jeu .pk-ligne > :first-child {
-  grid-column: 1 / -1;
 }
 .casino-jeu .pk-regles {
   margin-top: 18px;
@@ -3072,8 +3112,27 @@
   .casino-jeu .pk-gains {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* Une case plus étroite : les cartes au-dessus, le nom, puis ce que rend la main et sa chance sur toute la largeur. */
+  .casino-jeu .pk-ligne {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "cartes cartes"
+      "nom nom"
+      "fois chance";
+  }
 }
 @container casino (max-width: 799px) {
+  .casino-jeu .pk-ligne {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "cartes"
+      "nom"
+      "fois"
+      "chance";
+  }
+  .casino-jeu .pk-ligne .cas-g-chance {
+    justify-self: start;
+  }
   .casino-jeu .pk-salle {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:

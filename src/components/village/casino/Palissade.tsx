@@ -341,7 +341,7 @@ export default function LaPalissade() {
           <div class="cas-compte" title="Sur la table">
             <Pic nom="pile" classe="cas-compte-ic" />
             <span class="cas-total">
-              <Mots t={`${enVol} sur ${limites.plafond}`} couleur="or" p={3} dit={`${enVol} statères sur ${limites.plafond}`} />
+              <Mots t={`${enVol} sur ${limites.plafond}`} couleur="or" p={3} dit={`Sur la table : ${enVol} statères sur ${limites.plafond}`} />
             </span>
           </div>
           <div class="cas-gestes">

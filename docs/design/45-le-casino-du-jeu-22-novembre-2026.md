@@ -44,11 +44,24 @@ lumières, mêmes sons ; ne pas les changer sans la demande du pilote. Code de C
 - **Une seule bourse, celle de la barre.** Un jeu l'annonce en deux temps, avec les nombres du serveur : la mise prise dès la
   réponse (`prendreLaMise`), le gain une fois le résultat montré (`finDeTour`, `solde_apres`). La barre ne montre jamais un
   résultat avant l'animation. En essai GOD, une étiquette « Essai » ; rien n'est misé ni rendu.
-- **Le commun des jeux** : le pupitre (jetons de 10 à 200, « Sur la table n sur 200 », reprendre, tout reprendre, « mêmes
-  mises », le bouton d'or ; il prévient avant le serveur : table, reste du jour, bourse), le croupier (un vrai Gaulois du clan
-  habillé de la garde-robe, cinq visages, son annonce lue aux lecteurs d'écran), la plaque du résultat à cinq niveaux (rien,
-  rendu partiel, mise rendue, gain, grand gain : l'or et le « + » seulement pour un gain ; son chiffre saute), la pluie lente
-  de statères des grands gains, les sons (famille des boosters, rien au-dessus de 7 400 Hz).
+- **Le commun des jeux** : le pupitre (jetons de 10 à 200, une pile de jetons et « n sur 200 », lu « Sur la table : n
+  statères sur 200 », reprendre, tout reprendre, « mêmes mises », le bouton d'or avec l'icône de son geste ; il prévient avant
+  le serveur : table, reste du jour, bourse), le croupier (un vrai Gaulois du clan habillé de la garde-robe, cinq visages, son
+  annonce lue aux lecteurs d'écran), la plaque du résultat à cinq niveaux (rien, rendu partiel, mise rendue, gain, grand
+  gain : l'or et le « + » seulement pour un gain ; son chiffre saute, à sa vraie valeur d'emblée), la pluie lente de statères
+  des grands gains, les sons (famille des boosters, rien au-dessus de 7 400 Hz).
+- **Le paiement (28 novembre 2026, demande du pilote : « des animations qui insistent à payer »)**. Seulement quand ce qui
+  revient dépasse la mise (`feteDuPaiement`, `piecesDuPaiement`) : une lueur d'or s'ouvre derrière le chiffre de la plaque,
+  plus large dès 3 fois la mise, et dès 9 fois des rayons tournent lentement derrière la plaque, une fois ; puis 3 à 16
+  statères volent de la plaque à la bourse de la barre (`verserALaBourse`, lancé par `finDeTour`, une fois par partie). La
+  bourse prend son nouveau solde à l'arrivée du premier, d'un seul bond, pour les yeux et les lecteurs d'écran ensemble ; une
+  mise plus récente l'emporte (`annonceEnAttente`). Rien pour un rendu partiel ni pour la mise rendue, rien en essai GOD, rien
+  sans mouvement, aucun chiffre qui défile. Les boutons d'action portent une icône à côté de leur mot (`Bouton` avec `icone`
+  et `mot`, icône à l'encre sur l'or) ; le titre de l'affiche et les noms et chances de la course sont écrits en pixels.
+- **Les tables des gains en cartes (28 novembre 2026, « davantage visuel que de lecture »)**. Chaque ligne de la table du
+  poker et de celle de « Trois cartes » montre une main d'exemple en vraies cartes, un point par pixel, en éventail
+  (`Eventail`, `EXEMPLES_DU_POKER`, `EXEMPLES_DES_TROIS`) ; un test vérifie que chaque exemple est bien de sa sorte. Les
+  cartes sont décoratives : la ligne garde son nom lu. En case étroite, les cartes passent au-dessus du nom.
 - **Un jeu se met en page d'après sa table**, pas la fenêtre : `.cas-table` est le conteneur `casino` des requêtes de conteneur
   (les largeurs de la maquette, faite pour un cadre : 1 540 px à 1 920, 1 060 à 1 440, 310 à 390).
 - **La roue du charron** (`Roue.tsx`, `casino-roue.ts`) : la roue peinte point par point, sa lumière fixe pendant que les

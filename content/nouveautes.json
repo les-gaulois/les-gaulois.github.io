@@ -1,6 +1,16 @@
 [
   {
     "date": "2026-11-28",
+    "kind": "ameliore",
+    "title": "Le casino paie en grand",
+    "body": "Un vrai gain allume une lueur d'or et fait voler des statères jusqu'à votre bourse. Les tables des gains du poker et de Trois cartes montrent chaque main en cartes, les boutons leur icône.",
+    "link": {
+      "href": "/village#casino",
+      "label": "Le casino"
+    }
+  },
+  {
+    "date": "2026-11-28",
     "kind": "corrige",
     "rank": "minor",
     "title": "« Niveau » lisible sur téléphone",

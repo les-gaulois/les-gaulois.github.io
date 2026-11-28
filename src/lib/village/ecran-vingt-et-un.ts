@@ -109,6 +109,43 @@ export const NOMS_DES_TROIS: Readonly<Record<CombinaisonDesTrois, string>> = {
   enseigne: "Même enseigne",
 };
 
+/**
+ * Une main d'exemple pour chaque ligne de la table des gains de « Trois cartes » (28 novembre 2026, demande du pilote : « que
+ * ça soit davantage visuel que de lecture ») : l'écran la montre en cartes. Chacune forme bien sa combinaison (test).
+ */
+export const EXEMPLES_DES_TROIS: Readonly<Record<CombinaisonDesTrois, readonly CarteDuVingtEtUn[]>> = {
+  // Trois 7 de flammes.
+  "brelan-enseigne": [
+    { r: 6, e: 1 },
+    { r: 6, e: 1 },
+    { r: 6, e: 1 },
+  ],
+  // 8, 9 et 10 de chênes.
+  "suite-enseigne": [
+    { r: 7, e: 3 },
+    { r: 8, e: 3 },
+    { r: 9, e: 3 },
+  ],
+  // Trois rois.
+  brelan: [
+    { r: 12, e: 0 },
+    { r: 12, e: 2 },
+    { r: 12, e: 3 },
+  ],
+  // 4, 5 et 6.
+  suite: [
+    { r: 3, e: 0 },
+    { r: 4, e: 1 },
+    { r: 5, e: 2 },
+  ],
+  // 2, 9 et valet d'épées.
+  enseigne: [
+    { r: 1, e: 2 },
+    { r: 8, e: 2 },
+    { r: 10, e: 2 },
+  ],
+};
+
 /** Une ligne de la table des gains de « Trois cartes » : la main, ce qu'elle rend (mise comprise), une fois sur combien. */
 export interface LigneDesTrois {
   id: CombinaisonDesTrois;

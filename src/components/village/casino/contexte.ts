@@ -4,9 +4,9 @@ import type { Visage } from "../../../lib/jeu/casino-dessins";
 import { SONS } from "../../../lib/jeu/casino-sons";
 import type { CoupDuCasino, EtatDuCasino } from "../../../lib/village/contrat-casino";
 import { niveauDuTour, piecesDuPaiement, type LimitesDuPupitre, type NiveauDuTour } from "../../../lib/village/ecran-casino";
-import { annoncerLeSolde, sansMouvement } from "./commun";
+import { annoncerLeSolde, annonceEnAttente, sansMouvement } from "./commun";
 import type { CroupierDuJeu } from "./Croupier";
-import { ECART_DES_STATERES, pluie, verserALaBourse, VOL_D_UN_STATERE } from "./Pieces";
+import { pluie, verserALaBourse } from "./Pieces";
 
 /**
  * Ce que le casino donne à chaque jeu (`useCasino()`) : l'état lu au serveur, la bourse de la barre, les limites du pupitre,
@@ -27,7 +27,8 @@ export interface Casino {
   /**
    * La fin d'un tour, d'un seul geste, une fois le résultat montré : la barre reçoit le solde du serveur, le son juste joue
    * (rien, rendu partiel, mise rendue, gain, grand gain), le visage du croupier suit, et les statères d'un grand gain
-   * pleuvent devant `scene`. `muet` : tout sauf le son (un jeu qui a le sien pour ce cas). Rend le niveau du tour.
+   * pleuvent devant `scene`. `muet` : tout sauf le son (un jeu qui a le sien pour ce cas). Un vrai gain vole de la plaque à la
+   * bourse (le paiement). Rend le niveau du tour.
    */
   finDeTour(f: { coup: CoupDuCasino; grand?: boolean; croupier?: CroupierDuJeu; scene?: HTMLElement | null; muet?: boolean }): NiveauDuTour;
 }
@@ -43,27 +44,28 @@ export function useCasino(): Casino {
 
 const VISAGES_DU_NIVEAU: Readonly<Record<NiveauDuTour, Visage>> = { perdu: "Clin", partiel: "", rendue: "", gain: "Joie", grand: "Bee" };
 
-/** Le temps entre la fin d'un tour et le départ des statères vers la bourse : la plaque se pose, son chiffre commence à monter. */
+/** Le temps entre la fin d'un tour et le départ des statères vers la bourse : la plaque se pose et son chiffre saute. */
 const AVANT_LE_VOL = 450;
+/** Les parties déjà payées à l'écran, pour toute la page : un jeu qui finit deux fois le même tour ne paie qu'une fois. */
+const PAYEES = new Set<number>();
 
 /** Les gestes de fin de tour, communs à tous les jeux (le casino les relie à son état). */
 export function gestesDeFinDeTour(surCoup: (coup: CoupDuCasino) => void): Pick<Casino, "prendreLaMise" | "finDeTour"> {
-  // Les parties déjà payées à l'écran : un jeu qui finit deux fois le même tour ne fait pas voler deux fois ses statères.
-  const payees = new Set<number>();
   return {
     prendreLaMise(coup) {
       // En essai GOD, rien n'est pris : la bourse ne bouge pas.
       if (!coup.god) annoncerLeSolde(coup.solde_apres - coup.rendu);
     },
     finDeTour({ coup, grand = false, croupier, scene, muet = false }) {
-      // Le paiement (28 novembre 2026) : ce qui revient vole de la plaque à la bourse, et la barre fait monter son chiffre à
-      // l'arrivée des statères. Rien en essai GOD (rien n'est rendu), ni sans mouvement : la barre prend alors le solde net.
-      const pieces = coup.god || payees.has(coup.partie) || sansMouvement() ? 0 : piecesDuPaiement(coup.rendu, coup.mise);
+      // Le paiement (28 novembre 2026) : un vrai gain vole de la plaque du croupier à la bourse, qui prend son nouveau solde à
+      // l'arrivée du premier statère, pour les yeux comme pour les lecteurs d'écran. Sans plaque à l'écran (un jeu quitté en
+      // plein tour), le solde est annoncé sans vol. Rien en essai GOD (rien n'est rendu), ni sans mouvement.
+      const pieces = coup.god || PAYEES.has(coup.partie) || sansMouvement() ? 0 : piecesDuPaiement(coup.rendu, coup.mise);
       if (pieces) {
-        payees.add(coup.partie);
-        if (payees.size > 60) payees.delete(payees.values().next().value!);
-        annoncerLeSolde(coup.solde_apres, { attente: AVANT_LE_VOL + VOL_D_UN_STATERE, duree: (pieces - 1) * ECART_DES_STATERES + 300 });
-        setTimeout(() => verserALaBourse(document.querySelector(".casino-jeu .cas-resultat.cas-vu .cas-gain-n"), pieces), AVANT_LE_VOL);
+        PAYEES.add(coup.partie);
+        if (PAYEES.size > 60) PAYEES.delete(PAYEES.values().next().value!);
+        const annoncer = annonceEnAttente();
+        setTimeout(() => verserALaBourse(document.querySelector(".casino-jeu .cas-resultat.cas-vu .cas-gain-n"), pieces, () => annoncer(coup.solde_apres)), AVANT_LE_VOL);
       } else annoncerLeSolde(coup.solde_apres);
       surCoup(coup);
       const n = niveauDuTour(coup.rendu, coup.mise, grand);

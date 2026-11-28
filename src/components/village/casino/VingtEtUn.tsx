@@ -7,12 +7,12 @@ import { versLaToile, type Toile } from "../../../lib/jeu/casino-toile";
 import { conseil } from "../../../lib/village/casino/vingt-et-un";
 import type { CombinaisonDesTrois, CoupDuVingtEtUn, FaitDuVingtEtUn, ReponseDuVingtEtUn, TableDuVingtEtUn } from "../../../lib/village/contrat-casino";
 import { etatDuPlafond, motsDuRefus, refusDesMemesMises } from "../../../lib/village/ecran-casino";
-import { MOTS_DU_DRUIDE, NOMS_DES_GESTES, REPOS_DU_VINGT_ET_UN, cartesDites, coupDuVingtEtUn, finDeLaMain, gestesPermis, motsDeLaSuite, motsDuRefusEnMain, nomDuGeste, tableDesGainsDesTrois, type GestesPermis } from "../../../lib/village/ecran-vingt-et-un";
+import { MOTS_DU_DRUIDE, NOMS_DES_GESTES, REPOS_DU_VINGT_ET_UN, EXEMPLES_DES_TROIS, cartesDites, coupDuVingtEtUn, finDeLaMain, gestesPermis, motsDeLaSuite, motsDuRefusEnMain, nomDuGeste, tableDesGainsDesTrois, type GestesPermis } from "../../../lib/village/ecran-vingt-et-un";
 import { nombreEcrit } from "../../../lib/jeu/ecriture";
 import { montrer, useJour, useLargeurDuJeu } from "./commun";
 import { useCasino } from "./contexte";
 import { PanneauDuCroupier, useCroupier } from "./Croupier";
-import { Bouton, Mots, Peinture, Pic } from "./Pieces";
+import { Bouton, Eventail, Mots, Peinture, Pic } from "./Pieces";
 import { Pupitre, usePupitre } from "./Pupitre";
 import { SceneDuVingtEtUn } from "./scene-vingt-et-un";
 
@@ -522,9 +522,10 @@ export default function LeVingtEtUn() {
               class={`vu-trois-ligne jeu-n9 cas-halo ${troisVu === undefined ? "" : troisVu === l.id ? "cas-sorti" : "cas-eteint"}`}
               aria-label={`${l.nom} : ${l.fois} fois la mise. Une main sur ${nombreEcrit(l.uneSur)} environ.`}
             >
-              <Mots t={l.nom} couleur="creme" relief="ombre" plie muet />
-              <Mots t={`${l.fois} fois`} couleur="creme" relief="ombre" muet />
-              <Mots t={`1 sur ${nombreEcrit(l.uneSur)}`} couleur="orvif" muet />
+              <Eventail cartes={EXEMPLES_DES_TROIS[l.id]} classe="cas-g-cartes" />
+              <Mots t={l.nom} couleur="creme" relief="ombre" plie muet classe="cas-g-nom" />
+              <Mots t={`${l.fois} fois`} couleur="creme" relief="ombre" muet classe="cas-g-fois" />
+              <Mots t={`1 sur ${nombreEcrit(l.uneSur)}`} couleur="orvif" muet classe="cas-g-chance" />
             </div>
           ))}
           <p class="vu-trois-pied">

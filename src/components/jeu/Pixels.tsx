@@ -1,6 +1,5 @@
 import type { JSX } from "preact";
-import { compteurEnPixels, etiquetteEnPixels, motEnPixels, texteEnPixels, type CouleurDEcriture, type ReliefDEcriture } from "../../lib/jeu/dans-la-page";
-import { enCapitales } from "../../lib/jeu/ecriture";
+import { compteurEnPixels, etiquetteEnPixels, texteEnPixels, type CouleurDEcriture, type ReliefDEcriture } from "../../lib/jeu/dans-la-page";
 import type { NomDeGrandeIcone, NomDePetiteIcone } from "../../lib/jeu/icones";
 import type { TonDEtiquette } from "../../lib/jeu/palette";
 import { NOMS_DES_INSIGNES } from "../../lib/jeu/paliers-de-victoires";
@@ -28,21 +27,6 @@ export function Px({ t, couleur = "texte", relief = "plat", plie = false, dit, m
         <i key={i} aria-hidden="true" style={`--i:${m.clair};--i-sombre:${m.sombre};--w:${m.largeur};--h:${m.hauteur}`} />
       ))}
       {!muet && <span class="sr-only">{dit ?? enPhrase(t)}</span>}
-    </span>
-  );
-}
-
-/**
- * Un nombre en pixels, une image par signe (28 novembre 2026) : le dessin de `Px`, pour un nombre qui roule (le compte d'un
- * gain, la bourse) sans garder une image par valeur montrée. Décoratif : le parent dit le nombre.
- */
-export function PxChiffres({ t, couleur = "texte", relief = "plat", classe = "" }: { t: string; couleur?: CouleurDEcriture; relief?: ReliefDEcriture; classe?: string }) {
-  return (
-    <span class={`jeu-px jeu-px-chiffres ${relief === "cerne" ? "jeu-px-chiffres-cerne" : ""} ${classe}`} aria-hidden="true">
-      {[...enCapitales(t)].map((ch, i) => {
-        const m = motEnPixels(ch, couleur, relief);
-        return <i key={i} style={`--i:${m.clair};--i-sombre:${m.sombre};--w:${m.largeur};--h:${m.hauteur}`} />;
-      })}
     </span>
   );
 }

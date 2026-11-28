@@ -1,6 +1,8 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { statere } from "../../../lib/jeu/casino-dessins";
+import { face } from "../../../lib/jeu/casino-vingt-et-un";
+import type { CarteDuVingtEtUn } from "../../../lib/village/contrat-casino";
 import { grain, jetonDeMise, poseToile, type Toile } from "../../../lib/jeu/casino-toile";
 import { texteEnPixels, type CouleurDEcriture, type ReliefDEcriture } from "../../../lib/jeu/dans-la-page";
 import { SONS } from "../../../lib/jeu/casino-sons";
@@ -73,6 +75,21 @@ export function JetonPose({ montant, nouveau = 0, part = false, coin = "bd", pet
   return <Peinture key={nouveau} toile={toile} classe={`cas-mise cas-coin-${coin} ${petit ? "cas-petit" : ""} ${part ? "cas-part" : ""}`} />;
 }
 
+/**
+ * Un éventail de cartes (28 novembre 2026) : les vraies cartes du vingt-et-un et du poker, un point par pixel, qui se
+ * recouvrent. Il montre la main d'exemple d'une ligne des tables des gains ; décoratif, la ligne dit son nom.
+ */
+export function Eventail({ cartes, classe = "" }: { cartes: readonly CarteDuVingtEtUn[]; classe?: string }) {
+  const toiles = useMemo(() => cartes.map((c) => face(c)), [cartes]);
+  return (
+    <span class={`cas-eventail ${classe}`} aria-hidden="true">
+      {toiles.map((t, i) => (
+        <Peinture key={i} toile={t} />
+      ))}
+    </span>
+  );
+}
+
 /** Un panneau du palais : laque et or la nuit, ivoire et or le jour (le panneau du kit aux matières du casino). */
 export function Panneau({ children, classe = "", ...attrs }: { children?: ComponentChildren; classe?: string } & JSX.HTMLAttributes<HTMLDivElement>) {
   return (
@@ -88,16 +105,23 @@ export const ECART_DES_STATERES = 85;
 
 /**
  * Le paiement (28 novembre 2026) : `n` statères volent du chiffre de la plaque (`depuis`) jusqu'à la bourse de la barre du
- * jeu, en arc, l'un après l'autre ; la bourse les reçoit d'un petit bond, et chacun tinte en y entrant. Ils ne montrent que
- * ce que le serveur a rendu : le solde de la barre est déjà le sien. Rien si les mouvements sont arrêtés, ou si l'un des deux
- * bouts manque.
+ * jeu, en arc, l'un après l'autre. À l'arrivée du premier, `arrivee` (la bourse prend son nouveau solde) et la bourse fait un
+ * seul petit bond ; quelques statères tintent en entrant, espacés. Rien ne vole si les mouvements sont arrêtés ou si l'un des
+ * deux bouts manque : `arrivee` vient alors aussitôt.
  */
-export function verserALaBourse(depuis: Element | null, n: number): void {
+export function verserALaBourse(depuis: Element | null, n: number, arrivee: () => void): void {
+  let arrive = false;
+  const premier = (): void => {
+    if (arrive) return;
+    arrive = true;
+    arrivee();
+  };
   const bourse = document.querySelector<HTMLElement>('[data-testid="jeu-bourse"]');
-  if (!depuis || !bourse || n <= 0 || sansMouvement()) return;
-  const a = depuis.getBoundingClientRect();
-  const b = (bourse.querySelector(".jeu-capsule-image") ?? bourse).getBoundingClientRect();
-  if (!a.width || !b.width) return;
+  const a = depuis?.getBoundingClientRect();
+  const b = bourse ? (bourse.querySelector(".jeu-capsule-image") ?? bourse).getBoundingClientRect() : null;
+  if (!bourse || !a?.width || !b?.width || n <= 0 || sansMouvement()) return premier();
+  // Une page cachée retarde la fin des animations : la bourse ne l'attend pas plus d'un souffle.
+  setTimeout(premier, VOL_D_UN_STATERE + 400);
   const toile = statere(16);
   for (let i = 0; i < n; i++) {
     const c = poseToile(document.createElement("canvas"), toile);
@@ -124,10 +148,17 @@ export function verserALaBourse(depuis: Element | null, n: number): void {
     const vol = c.animate(images, { duration: VOL_D_UN_STATERE, delay: i * ECART_DES_STATERES, easing: "cubic-bezier(0.45, 0, 0.4, 1)", fill: "both" });
     vol.onfinish = () => {
       c.remove();
-      bourse.classList.remove("cas-recoit");
-      void bourse.offsetWidth;
-      bourse.classList.add("cas-recoit");
-      if (i < 10) SONS.piece(0, i);
+      if (i === 0) {
+        premier();
+        bourse.classList.remove("cas-recoit");
+        void bourse.offsetWidth;
+        bourse.classList.add("cas-recoit");
+      }
+      if (i % 4 === 0) SONS.piece(0, i / 4);
+    };
+    vol.oncancel = () => {
+      c.remove();
+      if (i === 0) premier();
     };
     // Une page cachée ou une animation interrompue ne laisse jamais de statère en route.
     setTimeout(() => c.remove(), VOL_D_UN_STATERE + i * ECART_DES_STATERES + 2000);

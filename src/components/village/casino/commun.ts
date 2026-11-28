@@ -73,8 +73,11 @@ export const attendre = (ms: number): Promise<void> => new Promise((ok) => setTi
 /* ---------- La bourse : celle de la barre du jeu ---------- */
 
 let dernierSolde: number | null = null;
+/** Le nombre d'annonces de la bourse depuis l'ouverture de la page, d'où qu'elles viennent (`annonceEnAttente`). */
+let annonces = 0;
 if (typeof window !== "undefined")
   window.addEventListener(SOLDE_ANNONCE, (e) => {
+    annonces++;
     const s = (e as CustomEvent<{ solde?: number }>).detail?.solde;
     if (typeof s === "number") dernierSolde = s;
   });
@@ -83,13 +86,21 @@ if (typeof window !== "undefined")
  * Annonce la bourse à la barre du jeu (`gal:solde`), comme le fait `call` pour toute réponse qui porte `solde`. Le casino
  * l'annonce lui-même, en deux temps, avec les nombres du serveur : la mise prise dès la réponse, le gain une fois le
  * résultat montré (`solde_apres`). La barre ne montre jamais un résultat avant la roue.
- *
- * `roule` (le paiement, 28 novembre 2026) : la barre, qui sait déjà le solde, fait monter son chiffre de l'ancien au nouveau,
- * à l'arrivée des statères qui volent de la plaque (`attente`), en `duree` millisecondes. Le solde lu reste celui du serveur.
  */
-export function annoncerLeSolde(solde: number, roule?: { attente: number; duree: number }): void {
+export function annoncerLeSolde(solde: number): void {
   if (typeof window === "undefined" || !Number.isSafeInteger(solde) || solde < 0) return;
-  window.dispatchEvent(new CustomEvent(SOLDE_ANNONCE, { detail: roule ? { solde, roule } : { solde } }));
+  window.dispatchEvent(new CustomEvent(SOLDE_ANNONCE, { detail: { solde } }));
+}
+
+/**
+ * Une annonce de la bourse pour plus tard (le paiement, 28 novembre 2026 : à l'arrivée du premier statère). Elle ne part pas
+ * si la bourse a été annoncée entre-temps : une mise plus récente porte déjà un solde plus neuf.
+ */
+export function annonceEnAttente(): (solde: number) => void {
+  const n = annonces;
+  return (solde) => {
+    if (annonces === n) annoncerLeSolde(solde);
+  };
 }
 
 /** Suit la bourse de la barre (le dernier solde du serveur), `null` tant qu'on ne la connaît pas. */

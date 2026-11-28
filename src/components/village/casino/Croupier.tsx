@@ -2,9 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { medaillon, type Croupier as NomDuCroupier, type Visage } from "../../../lib/jeu/casino-dessins";
 import { SONS } from "../../../lib/jeu/casino-sons";
 import { nombreEcrit } from "../../../lib/jeu/ecriture";
-import { chiffreDuCompte, dureeDuCompte, feteDuPaiement, niveauDuTour, noteDuNiveau, type NiveauDuTour } from "../../../lib/village/ecran-casino";
-import { PxChiffres } from "../../jeu/Pixels";
-import { sansMouvement, useJour } from "./commun";
+import { feteDuPaiement, niveauDuTour, noteDuNiveau, type NiveauDuTour } from "../../../lib/village/ecran-casino";
+import { useJour } from "./commun";
 import { Mots, Peinture } from "./Pieces";
 
 /**
@@ -91,31 +90,8 @@ export function PanneauDuCroupier({ croupier, classe = "" }: { croupier: Croupie
   }, [etat.tour]);
   const r = etat.resultat;
   const gagne = r !== null && (r.niveau === "gain" || r.niveau === "grand");
-  // Le paiement (28 novembre 2026) : le chiffre de la plaque monte de zéro à ce qui revient, plus longtemps pour un plus beau
-  // gain, et finit toujours sur le nombre du serveur (`chiffreDuCompte`). Sans mouvement, il est là d'emblée.
-  const [compte, setCompte] = useState<number | null>(null);
-  useEffect(() => {
-    if (!r || !etat.vu) return;
-    const duree = dureeDuCompte(r.rendu, r.mise);
-    if (!duree || sansMouvement()) return setCompte(null);
-    setCompte(0);
-    // Le chiffre part avec le saut de la plaque (0,15 seconde) ; une image tous les 45 millisecondes au plus.
-    const t0 = performance.now() + 150;
-    let dernier = -1e9;
-    let image = 0;
-    const pas = (t: number): void => {
-      const k = Math.min(1, Math.max(0, (t - t0) / duree));
-      if (k === 1) return setCompte(null);
-      if (t - dernier >= 45) {
-        dernier = t;
-        setCompte(chiffreDuCompte(r.rendu, k));
-      }
-      image = requestAnimationFrame(pas);
-    };
-    image = requestAnimationFrame(pas);
-    return () => cancelAnimationFrame(image);
-  }, [etat.tour]);
-  const chiffre = r ? (compte ?? r.rendu) : 0;
+  // Le paiement (28 novembre 2026) : un vrai gain allume une lueur d'or derrière son chiffre, plus large dès 3 fois la mise, et
+  // des rayons dès 9 fois (27-jeu-casino.css). Le chiffre, lui, paraît d'emblée à sa vraie valeur.
   const fete = r ? feteDuPaiement(r.rendu, r.mise) : null;
   return (
     <div class={`jeu-n9 cas-panneau cas-croupier ${etroit ? "cas-croupier-etroit" : ""} ${classe}`} ref={ref}>
@@ -136,7 +112,7 @@ export function PanneauDuCroupier({ croupier, classe = "" }: { croupier: Croupie
         {r && (
           <div class="cas-gain">
             <span class="cas-gain-n">
-              <PxChiffres t={gagne ? `+${nombreEcrit(chiffre)}` : nombreEcrit(chiffre)} couleur={gagne ? "or" : r.niveau === "perdu" ? "doux" : "texte"} />
+              <Mots t={gagne ? `+${nombreEcrit(r.rendu)}` : nombreEcrit(r.rendu)} couleur={gagne ? "or" : r.niveau === "perdu" ? "doux" : "texte"} p={4} muet />
             </span>
             <span class="cas-gain-note">
               <Mots t={r.note ?? noteDuNiveau(r.niveau, r.mise)} couleur="doux" muet plie />

@@ -37,6 +37,22 @@ export const SORTES_DU_POKER: readonly SorteDuPoker[] = [
   { id: "royale", nom: "Quinte flush royale", fois: 250, uneSur: 51787 },
 ];
 
+/**
+ * Une main d'exemple pour chaque ligne de la table des gains (28 novembre 2026) : l'écran la montre en cartes. Chacune est
+ * bien de sa sorte (test). Rangs de 0 (as) à 12 (roi), enseignes de 0 à 3.
+ */
+export const EXEMPLES_DU_POKER: Readonly<Record<string, readonly CarteDuPoker[]>> = {
+  royale: [9, 10, 11, 12, 0].map((r) => ({ r, e: 1 })),
+  "quinte-flush": [4, 5, 6, 7, 8].map((r) => ({ r, e: 3 })),
+  carre: [{ r: 8, e: 0 }, { r: 8, e: 1 }, { r: 8, e: 2 }, { r: 8, e: 3 }, { r: 1, e: 0 }],
+  full: [{ r: 12, e: 0 }, { r: 12, e: 1 }, { r: 12, e: 2 }, { r: 3, e: 0 }, { r: 3, e: 3 }],
+  couleur: [1, 5, 8, 10, 12].map((r) => ({ r, e: 0 })),
+  quinte: [{ r: 2, e: 0 }, { r: 3, e: 1 }, { r: 4, e: 2 }, { r: 5, e: 3 }, { r: 6, e: 0 }],
+  brelan: [{ r: 6, e: 0 }, { r: 6, e: 1 }, { r: 6, e: 2 }, { r: 10, e: 3 }, { r: 2, e: 1 }],
+  "deux-paires": [{ r: 4, e: 0 }, { r: 4, e: 2 }, { r: 11, e: 1 }, { r: 11, e: 3 }, { r: 7, e: 0 }],
+  valets: [{ r: 10, e: 1 }, { r: 10, e: 2 }, { r: 1, e: 0 }, { r: 5, e: 3 }, { r: 8, e: 1 }],
+};
+
 /** Ce que le jeu rend joué au mieux, en part de la mise. */
 export const RENDEMENT_DU_POKER = 0.995238;
 

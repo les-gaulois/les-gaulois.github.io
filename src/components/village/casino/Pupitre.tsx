@@ -160,8 +160,8 @@ export function usePupitre({ surRefus }: { surRefus?: (titre: string, sous: stri
 
 /**
  * Le pupitre : `action` (le mot du bouton d'or), `iconeAction` (son icône, à gauche du mot), `nomAction` (son nom entier),
- * `surAction` (le tour). Il se resserre tout
- * seul dans une place étroite (jetons plus petits sous 330 pixels, gestes qui passent à la ligne).
+ * `surAction` (le tour). Il se resserre tout seul dans une place étroite (jetons plus petits sous 330 pixels, gestes qui
+ * passent à la ligne).
  */
 export function Pupitre({ pupitre, action, iconeAction, nomAction, surAction, classe = "" }: { pupitre: PupitreDuJeu; action: string; iconeAction?: string; nomAction?: string; surAction: () => void; classe?: string }) {
   const { limites, etat } = useCasino();
@@ -202,7 +202,7 @@ export function Pupitre({ pupitre, action, iconeAction, nomAction, surAction, cl
       <div class="cas-compte" title="Sur la table">
         <Pic nom="pile" classe="cas-compte-ic" />
         <span class="cas-total">
-          <Mots t={`${total} sur ${limites.plafond}`} couleur="or" p={3} dit={`${total} statères sur ${limites.plafond}`} />
+          <Mots t={`${total} sur ${limites.plafond}`} couleur="or" p={3} dit={`Sur la table : ${total} statères sur ${limites.plafond}`} />
         </span>
       </div>
       <div class="cas-gestes">

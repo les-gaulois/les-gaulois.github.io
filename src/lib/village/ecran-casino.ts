@@ -364,26 +364,13 @@ export function feteDuPaiement(rendu: number, mise: number): FeteDuPaiement | nu
   return rendu >= 9 * mise ? "grand" : rendu >= 3 * mise ? "beau" : "gain";
 }
 
-/** Les statères qui volent de la plaque à la bourse : un pour un rendu partiel, deux pour la mise rendue, de 4 à 16 pour un gain. */
+/**
+ * Les statères qui volent de la plaque à la bourse : seulement pour un vrai gain (plus que la mise), de 3 à 16 selon le
+ * gain. Un rendu partiel ou la mise rendue ne volent pas : rien n'est fêté quand on ne gagne pas.
+ */
 export function piecesDuPaiement(rendu: number, mise: number): number {
-  if (!(rendu > 0) || !(mise > 0)) return 0;
-  if (rendu < mise) return 1;
-  if (rendu === mise) return 2;
+  if (!(mise > 0) || !(rendu > mise)) return 0;
   return Math.min(16, 3 + Math.round(2 * Math.log2(rendu / mise)));
-}
-
-/** Le temps, en millisecondes, que met le chiffre de la plaque à monter jusqu'à ce qui revient : plus long pour un plus beau gain. */
-export function dureeDuCompte(rendu: number, mise: number): number {
-  if (!(rendu > 0) || !(mise > 0)) return 0;
-  if (rendu <= mise) return 450;
-  return Math.round(Math.min(2200, 700 + 300 * Math.log2(rendu / mise)));
-}
-
-/** Le chiffre montré à l'instant `k` (de 0 à 1) du compte : il monte vite, ralentit, et finit exactement sur `rendu`. */
-export function chiffreDuCompte(rendu: number, k: number): number {
-  if (!(k < 1)) return rendu;
-  if (!(k > 0)) return 0;
-  return Math.min(rendu, Math.round(rendu * (1 - (1 - k) ** 3)));
 }
 
 /* ---------- Le pupitre de mise ---------- */

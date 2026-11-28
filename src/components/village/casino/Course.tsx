@@ -443,7 +443,7 @@ export default function LaCourse() {
                       <Mots t={`${r.fois} fois`} couleur="encre" muet />
                     </span>
                     <span class="course-chance">
-                      <Mots t={chanceDuCouloir(v)} couleur="encre" plie />
+                      <Mots t={chanceDuCouloir(v)} couleur="encre" plie dit={chanceDuCouloir(v)} />
                     </span>
                     {s.montant ? <span class="sr-only">{`. Misé : ${s.montant} statères.`}</span> : null}
                   </span>

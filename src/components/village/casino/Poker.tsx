@@ -4,14 +4,14 @@ import { dos, face } from "../../../lib/jeu/casino-vingt-et-un";
 import { SONS_DU_VINGT_ET_UN } from "../../../lib/jeu/casino-vingt-et-un-sons";
 import { versLaToile } from "../../../lib/jeu/casino-toile";
 import { nombreEcrit } from "../../../lib/jeu/ecriture";
-import { SORTES_DU_POKER, conseilDuBarde, type CarteDuPoker } from "../../../lib/village/casino/poker";
+import { EXEMPLES_DU_POKER, SORTES_DU_POKER, conseilDuBarde, type CarteDuPoker } from "../../../lib/village/casino/poker";
 import type { CoupDuCasino, CoupDuPoker, DonneDuPoker } from "../../../lib/village/contrat-casino";
 import { motsDuRefus } from "../../../lib/village/ecran-casino";
 import { Etiquette } from "../../jeu/Pixels";
 import { attendre, montrer, sansMouvement, useLargeurDuJeu } from "./commun";
 import { useCasino } from "./contexte";
 import { PanneauDuCroupier, useCroupier } from "./Croupier";
-import { Bouton, Mots, Pic } from "./Pieces";
+import { Bouton, Eventail, Mots, Pic } from "./Pieces";
 import { Pupitre, usePupitre } from "./Pupitre";
 
 /**
@@ -322,9 +322,10 @@ export default function LePoker() {
         <div class="cas-tapis pk-gains" role="list" aria-label="La table des gains">
           {lignes.map((s) => (
             <div key={s.id} role="listitem" class={`pk-ligne jeu-n9 cas-halo ${sorte === null ? "" : sorte === s.i ? "cas-sorti" : "cas-eteint"}`} aria-label={`${s.nom} : ${s.fois} fois la mise. Une main sur ${nombreEcrit(s.uneSur)} environ, joué au mieux.`}>
-              <Mots t={s.nom} couleur="creme" relief="ombre" muet />
-              <Mots t={`${s.fois} fois`} couleur="creme" relief="ombre" muet />
-              <Mots t={`1 sur ${nombreEcrit(s.uneSur)}`} couleur="orvif" muet />
+              <Eventail cartes={EXEMPLES_DU_POKER[s.id] ?? []} classe="cas-g-cartes cas-eventail-5" />
+              <Mots t={s.nom} couleur="creme" relief="ombre" plie muet classe="cas-g-nom" />
+              <Mots t={`${s.fois} fois`} couleur="creme" relief="ombre" muet classe="cas-g-fois" />
+              <Mots t={`1 sur ${nombreEcrit(s.uneSur)}`} couleur="orvif" muet classe="cas-g-chance" />
             </div>
           ))}
         </div>
