@@ -110,6 +110,20 @@ export default function MonPaquet({ etat, onEtat, jouer }: { etat: EtatDeLaMain;
     changer({ cartes: [...b.cartes.slice(0, i), ...b.cartes.slice(i + 1)] });
     setMessage(null);
   };
+  /** Fait du paquet enregistré choisi le paquet de défense. */
+  const enDefense = async (): Promise<void> => {
+    if (envoi) return;
+    setEnvoi(true);
+    try {
+      const r = await mainDeGaulois.choisirDefense(numero);
+      onEtat({ ...etat, paquets: r.paquets });
+      setMessage(null);
+    } catch (e) {
+      setMessage(sansPoint(errorMessage(e instanceof ServerError ? e.code : "network")));
+    } finally {
+      setEnvoi(false);
+    }
+  };
   const enregistrer = async (): Promise<boolean> => {
     if (refus) {
       setMessage(sansPoint(refus));
@@ -219,7 +233,7 @@ export default function MonPaquet({ etat, onEtat, jouer }: { etat: EtatDeLaMain;
         </div>
         <div class="mg-pq-etat" role="status">
           {pret ? (
-            <span class="mg-pq-dit">
+            <span class="mg-pq-pret">
               <Px t={modifie ? "PAS ENREGISTRÉ" : "PRÊT À JOUER"} couleur="texte" plie />
             </span>
           ) : (
@@ -228,6 +242,18 @@ export default function MonPaquet({ etat, onEtat, jouer }: { etat: EtatDeLaMain;
                 <Px t={t.toUpperCase()} couleur={i ? "doux" : "or"} plie />
               </span>
             ))
+          )}
+          {/* Le paquet de défense (un seul ; le premier enregistré l'est d'abord) : un paquet enregistré tel quel peut le devenir. */}
+          {enregistre && !modifie && (
+            <span class="mg-pq-defense">
+              {enregistre.defense ? (
+                <Px t="PAQUET DE DÉFENSE" couleur="doux" plie />
+              ) : (
+                <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9" aria-disabled={envoi ? "true" : "false"} title="En faire ton paquet de défense" onClick={() => void enDefense()} data-testid="main-en-defense">
+                  <Px t="EN DÉFENSE" couleur="creme" />
+                </button>
+              )}
+            </span>
           )}
         </div>
         <div class="mg-pq-boutons">

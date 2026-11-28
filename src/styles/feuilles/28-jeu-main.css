@@ -1200,3 +1200,15 @@
 .mg-accueil .mg-entree-salles {
   margin-top: 14px;
 }
+
+/* « Mon paquet » : « Prêt à jouer » et le paquet de défense sur une même ligne ; un refus garde sa ligne entière. */
+.mg-pq-etat {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px 10px;
+}
+.mg-pq-etat > .mg-pq-dit {
+  flex: 1 1 100%;
+}
