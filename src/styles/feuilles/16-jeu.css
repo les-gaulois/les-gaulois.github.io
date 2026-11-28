@@ -1097,7 +1097,19 @@
   padding: calc(3 * var(--jeu-p)) calc(2 * var(--jeu-p)) calc(4 * var(--jeu-p));
 }
 .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-clan {
-  grid-template-areas: "ensemble ensemble ensemble ensemble ensemble ensemble" "pari pari pari conseil conseil conseil";
+  grid-template-areas: "pari pari pari conseil conseil conseil";
+}
+/* La tuile « APPEL », seule dans son groupe sous les tuiles du Gaulois : elle prend toute la hauteur de sa rangée, celle
+   des tuiles où l'on joue, pour que les deux colonnes finissent à la même ligne. */
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-hall-appel {
+  display: grid;
+  grid-template-columns: repeat(6, var(--hall-col));
+  grid-template-rows: minmax(var(--hall-rang), 1fr);
+  grid-template-areas: "ensemble ensemble ensemble ensemble ensemble ensemble";
+  gap: calc(6 * var(--jeu-p));
+  align-self: stretch;
+  justify-self: center;
+  margin: 0;
 }
 .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-aile {
   grid-template-areas: "vitrine vitrine vitrine vitrine gaulois gaulois" "vitrine vitrine vitrine vitrine forge forge" "sentier sentier boutique boutique pochettes pochettes";
@@ -1181,8 +1193,8 @@
   gap: calc(5 * var(--jeu-p));
   align-content: start;
   align-self: start;
-  margin-top: calc(22 * var(--jeu-p));
-  padding: calc(6 * var(--jeu-p)) 0 0;
+  margin-top: 0;
+  padding: 0;
   border: 0;
   border-image: none;
   background: none;
@@ -1204,6 +1216,7 @@
   line-height: 1.35;
 }
 .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres > .jeu-chiffres-note {
+  justify-self: end;
   margin: 0;
   font-size: 0.75rem;
   padding: calc(2 * var(--jeu-p)) calc(4 * var(--jeu-p));
@@ -1213,7 +1226,7 @@
   .jeu-carte.jeu-hall:has(> .jeu-clan) {
     grid-template-columns: repeat(3, auto);
     grid-template-rows: none;
-    grid-template-areas: "clan car chif" "aile car chif" "aile car jouer";
+    grid-template-areas: "clan car chif" "aile car chif" "appel car jouer";
     column-gap: calc(16 * var(--jeu-p));
     row-gap: calc(10 * var(--jeu-p));
     align-content: center;
@@ -1230,7 +1243,7 @@
     row-gap: calc(8 * var(--jeu-p));
   }
   .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres {
-    margin-top: calc(20 * var(--jeu-p));
+    margin-top: 0;
   }
 }
 @media (min-width: 56rem) and (max-width: 79.99rem) {
@@ -1238,7 +1251,7 @@
     --hall-col: calc(28 * var(--jeu-p));
     grid-template-columns: repeat(2, auto);
     grid-template-rows: none;
-    grid-template-areas: "car chif" "car jouer" "clan aile";
+    grid-template-areas: "car chif" "car jouer" "clan aile" "appel aile";
     column-gap: calc(16 * var(--jeu-p));
     row-gap: calc(14 * var(--jeu-p));
     justify-content: center;
@@ -1261,14 +1274,17 @@
   .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-jouer {
     grid-area: jouer;
   }
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-hall-appel {
+    grid-area: appel;
+  }
 }
 @media (max-width: 55.99rem) {
-  .jeu-carte.jeu-hall:has(> .jeu-clan) > :is(.jeu-aile, .jeu-clan, .jeu-jouer, .jeu-chiffres) {
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > :is(.jeu-aile, .jeu-clan, .jeu-jouer, .jeu-hall-appel, .jeu-chiffres) {
     width: 100%;
     max-width: calc(200 * var(--jeu-p));
     justify-self: center;
   }
-  .jeu-carte.jeu-hall:has(> .jeu-clan) > :is(.jeu-aile, .jeu-clan, .jeu-jouer) {
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > :is(.jeu-aile, .jeu-clan, .jeu-jouer, .jeu-hall-appel) {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .jeu-carte.jeu-hall:has(> .jeu-clan) :is([data-partie="ensemble"], [data-partie="duel"]) > .jeu-px {
@@ -1442,6 +1458,11 @@
   animation: jeu-tuile-reflet 8s ease-in-out infinite;
   pointer-events: none;
 }
+@media (min-width: 80rem) {
+  .jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="ensemble"] > .jeu-px {
+    --jeu-p: 8px;
+  }
+}
 @media (max-width: 55.99rem) {
   .jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="ensemble"] > .jeu-px {
     --jeu-p: 4px;
@@ -1450,5 +1471,83 @@
 @media (prefers-reduced-motion: reduce) {
   .jeu-tuile-rouge > .jeu-px > i::before {
     animation: none;
+  }
+}
+
+/* ---------- Les panneaux de « Mes chiffres », vivants comme les tuiles (28 novembre 2026) ----------
+   Demande du pilote : « Mes chiffres n'a pas les effets ni la 3D comme le reste ». Chaque panneau suit la même lumière
+   (`suivreLaCarte`, dans MaCarte.tsx) : sous le pointeur, il penche, une lumière le suit, l'icône flotte devant un halo,
+   un reflet glisse sur l'icône et le nom. Au repos, rien ne penche ; rien ne change une valeur. */
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres > .jeu-stat {
+  --k: clamp(0, calc((var(--cc-o, 0.55) - 0.55) * 2.2), 1);
+  isolation: isolate;
+  transform: perspective(700px) rotateX(calc((var(--cc-y, 0.5) - 0.5) * -8deg * var(--k))) rotateY(calc((var(--cc-x, 0.5) - 0.5) * 10deg * var(--k)));
+  transition: translate 0.15s steps(2);
+}
+@media (hover: hover) {
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres > .jeu-stat:hover {
+    translate: 0 calc(-1 * var(--jeu-p));
+  }
+}
+.jeu-stat-halo {
+  display: none;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres .jeu-stat-halo {
+  display: block;
+  position: absolute;
+  z-index: -1;
+  left: calc(12 * var(--jeu-p));
+  top: 50%;
+  width: calc(44 * var(--jeu-p));
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--stat-teinte, #9cc2ff) 55%, transparent) 0, transparent 68%);
+  opacity: calc(0.35 + var(--k) * 0.55);
+  pointer-events: none;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres > [data-testid="ma-carte-victoires"] { --stat-teinte: #ffd84a; }
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres > [data-testid="ma-carte-serie"] { --stat-teinte: #f5760f; }
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres > [data-testid="ma-carte-niveau"] { --stat-teinte: #8b5cf6; }
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres > [data-testid="ma-carte-points"] { --stat-teinte: #2f6bff; }
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres > [data-testid="ma-carte-utilite"] { --stat-teinte: #3fce6a; }
+.jeu-stat-lumiere {
+  display: none;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres .jeu-stat-lumiere {
+  display: block;
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  background: radial-gradient(circle at calc(var(--cc-x, 0.5) * 100%) calc(var(--cc-y, 0.5) * 100%), rgb(255 255 255 / 0.6), transparent 55%);
+  mix-blend-mode: overlay;
+  opacity: calc(var(--k) * 0.9);
+  pointer-events: none;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres > .jeu-stat > .jeu-ic {
+  position: relative;
+  translate: calc((var(--cc-x, 0.5) - 0.5) * 4 * var(--jeu-p) * var(--k)) calc((var(--cc-y, 0.5) - 0.5) * 4 * var(--jeu-p) * var(--k));
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres > .jeu-stat > .jeu-ic::after,
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres .jeu-stat-nom > i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  -webkit-mask: var(--i) 0 0 / 100% 100% no-repeat;
+  mask: var(--i) 0 0 / 100% 100% no-repeat;
+  background: linear-gradient(112deg, transparent 40%, rgb(255 255 255 / 0.9) 50%, transparent 60%) calc(var(--cc-x, 0.5) * 100%) 0 / 300% 100% no-repeat;
+  opacity: var(--k);
+  pointer-events: none;
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres .jeu-stat-nom > i {
+  position: relative;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres > .jeu-stat {
+    transform: none;
+    transition: none;
+  }
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-chiffres > .jeu-stat > .jeu-ic {
+    translate: none;
   }
 }

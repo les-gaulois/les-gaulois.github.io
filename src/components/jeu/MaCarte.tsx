@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { basePath, call } from "../../lib/compte/api";
 import { tenueDuServeur, type Tenue } from "../../lib/gaulois";
 import { cheminDesPaliers, NOMS_DES_INSIGNES } from "../../lib/jeu/paliers-de-victoires";
@@ -13,6 +13,7 @@ import type { CadreDeCarte } from "../../lib/fx/cadres-carte";
 import { Loading, Problem } from "../compte/common";
 import { BANNIERE_CHOISIE } from "../village/Bannieres";
 import { CarteAnimee } from "../village/CarteAnimee";
+import { suivreLaCarte } from "../village/lumiere-des-cartes";
 import InsigneDeSaison from "../village/InsigneDeSaison";
 import { InsignesDuDuelDuMembre } from "../village/duel-tableau/InsigneDuDuel";
 import type { InsigneDuPass } from "../../lib/village/contrat";
@@ -111,8 +112,13 @@ function useChiffres(pseudo: string | null | undefined) {
 
 /** Une ligne de chiffres : icône, nom, ce qui est à droite, puis la barre ou le compteur, et une phrase en lettres du site. */
 function Ligne({ icone, nom, cote, children, dit, phrase, testid }: { icone: preact.ComponentChildren; nom: string; cote?: preact.ComponentChildren; children: preact.ComponentChildren; dit: string; phrase?: string | null; testid: string }) {
+  // Chaque chiffre suit la lumière des cartes, comme les tuiles du hall (28 novembre 2026) : sous le pointeur, son panneau
+  // penche, une lumière le suit et un reflet glisse sur son icône et son nom. Au repos, rien ne penche.
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => (ref.current ? suivreLaCarte(ref.current, false) : undefined), []);
   return (
-    <div class="jeu-stat" data-testid={testid}>
+    <div ref={ref} class="jeu-stat" data-testid={testid}>
+      <span class="jeu-stat-halo" aria-hidden="true" />
       {icone}
       {/* Le nom et ce qui est à droite sur une ligne qui se replie : sur un téléphone étroit, « Sans prestige » passe sous
           « Niveau » au lieu de le chevaucher (28 novembre 2026). */}
@@ -129,6 +135,7 @@ function Ligne({ icone, nom, cote, children, dit, phrase, testid }: { icone: pre
           {phrase}
         </p>
       )}
+      <span class="jeu-stat-lumiere" aria-hidden="true" />
     </div>
   );
 }
@@ -233,6 +240,7 @@ export default function MaCarte({
   aile,
   jouer,
   clan,
+  appel,
 }: {
   carte: CarteDuJoueur | null;
   pseudo: string | null | undefined;
@@ -247,13 +255,15 @@ export default function MaCarte({
   jouer?: preact.ComponentChildren;
   /** Le hall : les tuiles du clan (ce qui était au QG), sous celles où l'on joue. */
   clan?: preact.ComponentChildren;
+  /** Le hall : la tuile « APPEL », sous les tuiles du Gaulois. */
+  appel?: preact.ComponentChildren;
 }) {
   const { lu, points, relire } = useChiffres(pseudo);
   const fond = carte?.banniere ? `--banniere:url("${basePath()}/bannieres/${carte.banniere}.png")` : undefined;
   const releve = lu !== "lecture" && lu.kind === "lus" ? lu.liste : null;
   return (
     <div class={`jeu-carte ${aile || jouer ? "jeu-hall" : ""}`} data-testid="ma-carte">
-      {/* L'ordre de la page est celui du téléphone (carte, jouer, clan, tuiles du Gaulois, chiffres) : le clavier le suit. */}
+      {/* L'ordre de la page est celui du téléphone (carte, jouer, clan, tuiles du Gaulois, appel, chiffres) : le clavier le suit. */}
       <div class="jeu-carte-gauche">
         {carte === null ? (
           <Loading label="Lecture de votre carte…" />
@@ -278,18 +288,24 @@ export default function MaCarte({
       {jouer}
       {clan}
       {aile}
+      {appel}
       <section class="jeu-chiffres jeu-panneau jeu-n9" aria-labelledby="ma-carte-chiffres" data-testid="ma-carte-chiffres">
-        <h3 id="ma-carte-chiffres" class="jeu-ruban jeu-n9">
-          <Px t="Mes chiffres" couleur="creme" relief="ombre" />
+        {/* Le titre ne s'affiche plus (demande du pilote, 28 novembre 2026) : les lecteurs d'écran l'entendent encore. */}
+        <h3 id="ma-carte-chiffres" class="sr-only">
+          Mes chiffres
         </h3>
         {lu === "lecture" ? (
           <Loading label="Lecture de vos chiffres…" />
         ) : lu.kind === "lus" ? (
           <>
             <MesChiffres c={lu.chiffres} points={points} utiliteLe={lu.utilite} />
-            <p class="jeu-chiffres-note" data-testid="ma-carte-source">
-              Les parties sous le tag de « {pseudo} », comme sur sa fiche{releve ? `, relevées le ${fmtDateTime(releve)}` : ""}.
-            </p>
+            {/* Plus de phrase sur la source (demande du pilote, 28 novembre 2026) : la date du relevé seule, qui doit rester
+                visible (CLAUDE.md, Données). */}
+            {releve && (
+              <p class="jeu-chiffres-note" data-testid="ma-carte-source">
+                Relevé du {fmtDateTime(releve)}
+              </p>
+            )}
           </>
         ) : lu.kind === "illisible" ? (
           <Problem message="Les chiffres ne répondent pas pour l'instant." onRetry={relire} />

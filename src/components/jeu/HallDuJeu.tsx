@@ -103,6 +103,21 @@ export function ClanDuHall({ parties, onSelect }: { parties: readonly PartieDuJe
 }
 
 /**
+ * La tuile « APPEL », seule dans son groupe (28 novembre 2026, demande du pilote) : sous les tuiles du Gaulois, en bas de
+ * la colonne de gauche, à la hauteur des tuiles où l'on joue.
+ */
+export function AppelDuHall({ parties, onSelect }: { parties: readonly PartieDuJeu[]; onSelect: (id: string) => void }) {
+  if (parties.length === 0) return null;
+  return (
+    <nav class="jeu-hall-appel" aria-label="L'appel du clan" data-testid="hall-appel">
+      {parties.map((p) => (
+        <Tuile key={p.id} p={p} onSelect={onSelect} />
+      ))}
+    </nav>
+  );
+}
+
+/**
  * Le retour au hall, dans la barre du jeu (`#jeu-vers-hall` de BarreDuJeu.astro), à côté du logo : sur tous les écrans sauf
  * « Ma carte ». La barre reste en haut de l'écran : le bouton se voit même au bas d'une longue partie (la boutique).
  */

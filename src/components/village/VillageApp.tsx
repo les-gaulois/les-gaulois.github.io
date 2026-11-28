@@ -7,7 +7,7 @@ import { Partie, useTabs } from "../compte/Onglets";
 import { Loading, useMe } from "../compte/common";
 import Vestiaire from "../compte/Vestiaire";
 import MaCarte, { useCarteDuJoueur } from "../jeu/MaCarte";
-import { AileDuHall, ClanDuHall, JouerDuHall, VersLeHall, type PartieDuJeu } from "../jeu/HallDuJeu";
+import { AileDuHall, AppelDuHall, ClanDuHall, JouerDuHall, VersLeHall, type PartieDuJeu } from "../jeu/HallDuJeu";
 import { RessourcesDuJeu } from "../jeu/RessourcesDuJeu";
 import { ANCRE_MARCHE, RAYON_POCHETTES } from "../../lib/village/boutique-rayons";
 import { ANCRE_BANNIERES } from "../../lib/village/ecran-bannieres";
@@ -369,7 +369,8 @@ export default function VillageApp() {
                 versLeVestiaire={() => ouvrir("gaulois")}
                 aile={<AileDuHall parties={dans(AILE)} onSelect={ouvrir} />}
                 jouer={<JouerDuHall parties={dans(JOUER)} onSelect={ouvrir} />}
-                clan={<ClanDuHall parties={dans(CLAN)} onSelect={ouvrir} />}
+                clan={<ClanDuHall parties={dans([ANCRE_PARI, ANCRE_CONSEIL])} onSelect={ouvrir} />}
+                appel={<AppelDuHall parties={dans([ANCRE_ENSEMBLE])} onSelect={ouvrir} />}
               />
             )}
           </Partie>
