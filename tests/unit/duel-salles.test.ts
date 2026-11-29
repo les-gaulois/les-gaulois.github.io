@@ -595,11 +595,22 @@ describe("les salles en direct, avec mise", () => {
     });
 
     it("bornent les relectures à 150 par minute, à part de la limite des autres fonctions", async () => {
+      // Le serveur compte par minute d'horloge : une série qui passe d'une minute à la suivante repart de zéro. Sous la
+      // charge de l'intégration continue, les 151 appels peuvent durer assez pour que cela arrive (échec du 29 novembre
+      // 2026) : la série recommence alors, et la règle se vérifie sur 151 appels d'une même minute.
+      const minute = async () => une<string>("select date_trunc('minute', now())::text as r");
+      for (let essai = 0; ; essai++) {
+        await db.query("delete from internal.duel_salle_appels where true");
+        const debut = await minute();
+        const reponses: Reponse[] = [];
+        for (let i = 0; i < 151; i++) reponses.push(await commeMembre<Reponse>(db, g, "select public.get_salles_duel() as r"));
+        if ((await minute()) !== debut && essai < 3) continue;
+        for (const r of reponses.slice(0, 150)) expect(r).toMatchObject({ ok: true });
+        expect(reponses[150]).toMatchObject({ ok: false, error: "rate_limited" });
+        break;
+      }
       await db.query("delete from internal.duel_salle_appels where true");
-      for (let i = 0; i < 150; i++) expect(await commeMembre<Reponse>(db, g, "select public.get_salles_duel() as r")).toMatchObject({ ok: true });
-      expect(await commeMembre<Reponse>(db, g, "select public.get_salles_duel() as r")).toMatchObject({ ok: false, error: "rate_limited" });
-      await db.query("delete from internal.duel_salle_appels where true");
-    });
+    }, 120_000);
   });
 
   it("refusent les salles aux visiteurs, et la file des victoires aux membres", async () => {
