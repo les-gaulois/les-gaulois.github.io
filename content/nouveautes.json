@@ -1,6 +1,16 @@
 [
   {
     "date": "2026-11-29",
+    "kind": "ameliore",
+    "title": "Le duel se joue dans l'arène",
+    "body": "La main de Gaulois quitte le parchemin pour une arène blanche : du sable, des palissades, la machine en rouge, vous en bleu, un mur de château autour. Les mots de la planche sont partis.",
+    "link": {
+      "href": "/village#duel",
+      "label": "Le duel"
+    }
+  },
+  {
+    "date": "2026-11-29",
     "kind": "retire",
     "rank": "minor",
     "title": "Un seul bouton pour appeler le clan",

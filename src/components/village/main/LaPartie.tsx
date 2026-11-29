@@ -58,7 +58,8 @@ import {
 } from "../../../../supabase/functions/code-discord/duel/main/index";
 import { sansMouvement } from "../casino/commun";
 import { CarteDuCompagnon, CarteDuDuel, Dos, MaCarteDuDuel, TENUE_DE_LA_MACHINE } from "./CartesDeLaMain";
-import { BH, BW, FRONT_Y, SH, SW, U, Z, dessinerLaCarte, type Zone } from "./carte-du-front";
+import { dessinerLArene } from "./arene";
+import { BH, BW, SH, U, Z, type Zone } from "./carte-du-front";
 
 /* ---------- Ce que la partie reçoit ---------- */
 
@@ -450,7 +451,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       comptees: [0, 0],
       eclats: new Set(),
       lignes: [{ t: "LA RÉVÉLATION", c: "or", cl: "mg-combi-nom" }],
-      ruban: pluriel(avant.machine.posees, "POSÉE", "POSÉES"),
+      ruban: "",
       rubanCle: 0,
       vies: [...r.vieAvant] as [number, number],
       maxs: [avant.moi.vie_max, avant.machine.vie_max],
@@ -664,7 +665,6 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       ));
   const usure = usureDe(num, cm, ca);
   const usureSuivante = usureDe(num + 1, cm, ca);
-  const motUsure = usure ? `USURE : ${usure}` : usureSuivante ? "USURE À LA PROCHAINE" : `USURE À LA ${REGLES.usureDebut}E`;
 
   /* ---------- Les morceaux ---------- */
   const carteEnJeu = (place: number, id: string, o: { posee?: boolean; ou?: string; k?: number; camp?: 0 | 1 } = {}): JSX.Element => {
@@ -703,11 +703,6 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       {enfant}
     </div>
   );
-  const grave = (t: string, z: Zone, classe = ""): JSX.Element => (
-    <span class={`mg-grave ${classe}`} style={{ left: px(z.x), top: px(z.y) }}>
-      <Px t={t} couleur="encre" />
-    </span>
-  );
 
   const tas = (z: typeof Z.moi | typeof Z.machine, nPioche: number, nDefausse: number, dessus: string | null): JSX.Element[] => [
     place(
@@ -723,7 +718,6 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       </>,
       "pioche",
     ),
-    grave("PIOCHE", { x: z.pioche.x + SW / 2, y: z.pioche.y + SH + 3 }, "mg-sous"),
     place(
       z.defausse,
       "mg-defausse",
@@ -739,7 +733,6 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       </>,
       "defausse",
     ),
-    grave("DÉFAUSSE", { x: z.defausse.x + SW / 2, y: z.defausse.y + SH + 3 }, "mg-sous"),
   ];
 
   const camp = (qui: "moi" | "machine"): JSX.Element => {
@@ -980,15 +973,16 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     const c = mesPosees[i];
     return c ? carteEnJeu(c.place, c.id, { posee: true, ou: `c0-${i}`, k: i, camp: 0 }) : null;
   };
+  // Le ruban de la machine ne paraît que pendant la révélation (sa force, sa combinaison, son score). Avant, ses dos posés
+  // disent combien elle en a posé (29 novembre 2026, demande du pilote : plus de « N POSÉES ») : la phrase reste pour un
+  // lecteur d'écran.
   const ruban = (style?: JSX.CSSProperties): JSX.Element | null =>
-    phase === "fin" ? null : (
-      <span key={`r${s?.rubanCle ?? 0}`} class={`jeu-ruban jeu-n9 mg-posees ${s && s.rubanCle ? "mg-tombe" : ""}`} style={style}>
-        <Px
-          t={s ? s.ruban : pluriel(machinePosees, "POSÉE", "POSÉES") + (machineJetees ? `, ${pluriel(machineJetees, "JETÉE", "JETÉES")}` : "")}
-          couleur="creme"
-          dit={s ? undefined : `La machine a posé ${machinePosees === 1 ? "une carte" : `${machinePosees} cartes`} face cachée${machineJetees ? ` et en a jeté ${machineJetees}` : ""}`}
-        />
+    phase === "fin" ? null : s?.ruban ? (
+      <span key={`r${s.rubanCle}`} class={`jeu-ruban jeu-n9 mg-posees ${s.rubanCle ? "mg-tombe" : ""}`} style={style}>
+        <Px t={s.ruban} couleur="creme" />
       </span>
+    ) : s ? null : (
+      <span class="sr-only">{`La machine a posé ${machinePosees === 1 ? "une carte" : `${machinePosees} cartes`} face cachée${machineJetees ? ` et en a jeté ${machineJetees}` : ""}.`}</span>
     );
   // Sur un téléphone : pas de planche réduite, les deux poses en grand, l'une au-dessus de l'autre.
   const tel = (
@@ -1004,9 +998,6 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       </div>
       <div class="mg-tel-front">
         {ruban()}
-        <span class="mg-tel-mots">
-          <Px t={`MANCHE ${num}, ${motUsure}`} couleur="doux" plie muet />
-        </span>
       </div>
       <div class="mg-tel-rang">
         {Z.moi.pose.map((_, i) =>
@@ -1034,7 +1025,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
   );
   const table = (
     <div class={`mg-table ${ouvert ? "mg-renfort-ouvert" : ""}`} role="group" aria-label="La planche de jeu" style={`--k:${k.toFixed(4)}`}>
-      <span class="mg-bois" style={{ backgroundImage: urlDeLaPlanche("mg-carte-du-front", dessinerLaCarte) }} aria-hidden="true" />
+      <span class="mg-bois" style={{ backgroundImage: urlDeLaPlanche("mg-arene", dessinerLArene) }} aria-hidden="true" />
       {/* La machine : sa pose cachée, sa défausse et sa pioche. */}
       {Z.machine.pose.map((z, i) =>
         place(
@@ -1047,11 +1038,8 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       {tas(Z.machine, vue.machine.pioche, vue.machine.defausse, dessusMachine)}
       {!mesure.etroite && camp("machine")}
       {ruban({ left: px(BW / 2), top: px(16 + SH + 1) })}
-      {grave(`MANCHE ${num}`, { x: 214, y: FRONT_Y }, "mg-centre-mot")}
-      {grave(motUsure, { x: 420, y: FRONT_Y }, "mg-centre-mot")}
       {/* Toi : ta pose (le renfort ouvre la 6e place), ta pioche et ta défausse. */}
       {Z.moi.pose.map((z, i) => place(z, `mg-place-moi ${i === 5 ? "mg-renfort" : ""}`, contenuMoi(i), `t${i}`))}
-      {!mesPosees[5] && grave("RENFORT", { x: Z.moi.pose[5]!.x + SW / 2, y: Z.moi.pose[5]!.y + SH / 2 }, "mg-centre-mot mg-mot-renfort")}
       {tas(Z.moi, vue.moi.pioche, vue.moi.defausse.length, dessusMoi)}
       {!mesure.etroite && camp("moi")}
       {s?.coup && (

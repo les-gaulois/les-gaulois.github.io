@@ -24,7 +24,7 @@ import { iconeDuDuel } from "../duel/dessins-ecran";
 import AccueilDuDuel from "./AccueilDuDuel";
 import { TuileDesEnigmes, TuileDuBoss } from "./BossEtEnigmes";
 import { BANNIERE_DE_LA_MACHINE } from "./CartesDeLaMain";
-import { decorDuFront } from "./carte-du-front";
+import { decorDeLArene } from "./arene";
 import LaPartie, { type JoueurDeLaMain } from "./LaPartie";
 import MonPaquet from "./MonPaquet";
 import { EntreeDuDirect, RegarderLeMatch } from "./RegarderLeMatch";
@@ -105,7 +105,7 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
   useEffect(() => {
     const fond = document.querySelector<HTMLElement>("[data-jeu-fond]");
     if (!fond) return;
-    fond.style.backgroundImage = urlDeLaPlanche("mg-decor-du-front", decorDuFront);
+    fond.style.backgroundImage = urlDeLaPlanche("mg-decor-arene", decorDeLArene);
     fond.dataset["mgFond"] = "";
     return () => {
       fond.style.removeProperty("background-image");

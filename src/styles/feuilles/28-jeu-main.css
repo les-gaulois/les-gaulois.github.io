@@ -1,8 +1,9 @@
 /* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
 @reference "./01-socle.css";
 /* ---------- « La main de Gaulois » de « Mon Gaulois » (28 novembre 2026) ---------- */
-/* Le nouveau duel de cartes, repris de la maquette jouable v21 validée par le pilote : la carte du front, peinte en cases
-   (src/components/village/main/carte-du-front.ts), ses emplacements au format des cartes, les deux camps (Ma carte, le
+/* Le nouveau duel de cartes, repris de la maquette jouable v21 validée par le pilote : la planche peinte en cases (l'arène
+   de la grande porte depuis le 29 novembre 2026, src/components/village/main/arene.ts, sur la géométrie de
+   carte-du-front.ts), ses emplacements au format des cartes, les deux camps (Ma carte, le
    familier compagnon, la bande de territoire), le panneau des combinaisons, la main rangée et colorée par famille, la
    révélation, la fin, l'aide, la loupe et « Mon paquet ». Les pièces viennent du kit du jeu (cadres, rubans, tubes, panneaux,
    boutons, icônes) et du modèle unique des cartes (24-cartes.css). Tout sous `.mg-jeu`, classes `mg-…`, dans `.duel-jeu`
@@ -13,9 +14,9 @@
 .village.mg-en-jeu {
   grid-template-columns: minmax(0, 1fr) !important;
 }
-/* Le décor : le parchemin de la carte du front sur tout l'écran (plus de paysage), voilé de nuit en thème sombre. */
+/* Le décor : le mur blanc de l'arène sur tout l'écran (plus de paysage), voilé de nuit en thème sombre. */
 .jeu-fond[data-mg-fond] {
-  background-color: #e6d4a8;
+  background-color: #f2f4f9;
   background-repeat: repeat;
   background-size: 640px 400px;
   background-position: 0 0;
@@ -28,7 +29,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at center, transparent 55%, rgb(120 84 40 / 0.35));
+  background: radial-gradient(ellipse at center, transparent 55%, rgb(74 85 120 / 0.2));
 }
 :root[data-mode="sombre"] .jeu-fond[data-mg-fond]::after {
   background: linear-gradient(rgb(7 11 31 / 0.62), rgb(7 11 31 / 0.62));
@@ -105,27 +106,6 @@
   position: absolute;
   width: 104px;
   height: 146px;
-}
-/* Les mots de la carte : sur un cartouche de parchemin cerclé d'encre. */
-.mg-grave {
-  position: absolute;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  pointer-events: none;
-  padding: 3px 7px 2px;
-  border: 2px solid #46301a;
-  border-radius: 3px;
-  background: rgb(242 229 192 / 0.95);
-  box-shadow: 0 2px 0 rgb(70 48 26 / 0.35);
-}
-.mg-centre-mot {
-  transform: translate(-50%, -50%);
-}
-.mg-mot-renfort {
-  opacity: 0.8;
-}
-.mg-renfort-ouvert .mg-mot-renfort {
-  opacity: 1;
 }
 .mg-posees {
   position: absolute;
@@ -1186,7 +1166,7 @@
 }
 
 /* ---------- L'accueil (refait le 28 novembre 2026, « c'est moche ») : ton camp à gauche, les modes en tuiles à droite ---------- */
-/* Tout tient sur un écran, sur le parchemin de la carte du front ; chaque tuile montre une vraie carte du jeu. */
+/* Tout tient sur un écran, devant le mur de l'arène ; chaque tuile montre une vraie carte du jeu. */
 .mg-camp {
   display: grid;
   grid-template-columns: 270px minmax(0, 1fr);
@@ -1511,7 +1491,6 @@
   position: static;
   transform: none;
 }
-.mg-tel-mots,
 .mg-tel-tas {
   --jeu-p: 1.8px;
 }
