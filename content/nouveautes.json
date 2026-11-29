@@ -1,5 +1,15 @@
 [
   {
+    "date": "2026-11-30",
+    "kind": "nouveau",
+    "title": "La peinture de guède dans le vestiaire",
+    "body": "Ton Gaulois peut porter une peinture de guède, comme dans la cinématique du duel : une bande bleue sur les yeux. Elle est gratuite, à la place « Cicatrice » du vestiaire.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
     "date": "2026-11-29",
     "kind": "nouveau",
     "title": "La main de Gaulois : les cinématiques à l'encre",

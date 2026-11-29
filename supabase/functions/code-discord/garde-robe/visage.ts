@@ -481,4 +481,28 @@ export const LOT_VISAGE: readonly ObjetDuLot[] = [
       ],
     },
   },
+  // La peinture de guède (29 novembre 2026, demandée par le pilote après la cinématique « Encre et éclats ») : une bande
+  // bleue sur les yeux, de x 13 à 34 (le gros plan du visage du vestiaire garde 22 cases au plus), percée à la place des
+  // yeux de toutes les formes (union de leurs cases, gauche x 16-21, droite x 26-31), et deux coulures au bord de la bande,
+  // de chaque côté. Proche de la peinture de la cinématique (`peindre` de cine/moteur.ts), pas case pour case.
+  // Barbe, cheveux et casque passent par-dessus.
+  {
+    emplacement: "cicatrice",
+    id: "peinture-guede",
+    nom: "Peinture de guède",
+    rarete: null,
+    gratuit: true,
+    couleurs: { q: "#4f86e8", p: "#2f5fa8", P: "#1f4278" },
+    dessin: {
+      y: 19,
+      lignes: [
+        ".............qqq......qqqq......qqq.............",
+        ".............pppp....pppppp.....ppp.............",
+        ".............pppp....pppppp....pppp.............",
+        ".............PPPP....PPPPPP....PPPP.............",
+        ".............P.P................P.P.............",
+        ".............P....................P.............",
+      ],
+    },
+  },
 ];
