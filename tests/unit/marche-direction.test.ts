@@ -65,6 +65,16 @@ describe("la lecture du tableau du marché", () => {
     expect(t.dernieresVentes[1]?.horsRayon).toBeNull();
   });
 
+  it("lit aussi les cadres et les effets (29 novembre 2026), sous leur nom", () => {
+    const t = lireMarcheDeLaDirection({
+      ...REPONSE,
+      plus_offerts: [{ emplacement: "cadre", objet: "corde", nombre: 2, prix: 150 }, { emplacement: "carte", objet: "inconnue", nombre: 1, prix: 10 }],
+      dernieres_ventes: [{ le: "2026-11-29T10:00:00+00:00", emplacement: "carte", objet: "arc-en-ciel", prix: 180, prix_boutique: 200, voie: "offre", hors_rayon: false }],
+    })!;
+    expect(t.plusOfferts.map((o) => [o.emplacement, o.nom, o.rarete])).toEqual([["cadre", "Corde", "commun"]]);
+    expect(t.dernieresVentes).toEqual([expect.objectContaining({ emplacement: "carte", nom: "Arc-en-ciel", prix: 180, prixBoutique: 200, horsRayon: false })]);
+  });
+
   it("refuse une réponse qui n'a pas sa forme", () => {
     expect(lireMarcheDeLaDirection(null)).toBeNull();
     expect(lireMarcheDeLaDirection({ ok: false, error: "forbidden" })).toBeNull();

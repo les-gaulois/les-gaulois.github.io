@@ -6,8 +6,9 @@
  * style `04-poste.css`) et vingt-trois animations en pixels (`src/lib/fx/finitions-carte.ts`).
  *
  * Les règles, décidées par le serveur (migration `20261117001200_cartes_du_gaulois.sql`, docs/DIRECTION.md, « Le rayon
- * Cartes ») : une finition s'achète à la boutique au prix d'une bannière de sa rareté, en un seul exemplaire ; jamais au
- * marché, en pochette ni à la revente. Le membre en montre une, ou aucune : sans choix, sa carte du podium porte la
+ * Cartes ») : une finition s'achète à la boutique au prix d'une bannière de sa rareté, en un seul exemplaire ; jamais à la
+ * revente. Depuis le 29 novembre 2026, elle sort aussi du booster des effets (`boosters-cosmetiques.ts`) : un exemplaire déjà
+ * à soi y est un double, qui se vend au marché. Le membre en montre une, ou aucune : sans choix, sa carte du podium porte la
  * finition de sa place. La liste ci-dessous et celle du serveur sont les mêmes : un test les compare.
  */
 import type { RareteDeBanniere } from "../../../supabase/functions/code-discord/bannieres/commun.ts";

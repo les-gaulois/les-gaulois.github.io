@@ -98,7 +98,7 @@ export interface BoutiqueTournante {
  * Une demande d'achat : un membre cherche un objet, à un prix entier de 1 statère au prix de la boutique ; ses statères sont
  * mis de côté jusqu'au service, au retrait ou à la fin. `acheteur` : le nom du compte au QG, comme le vendeur d'une offre.
  */
-export interface DemandeDuMarche extends RefObjet {
+export interface DemandeDuMarche extends RefDuMarche {
   id: number;
   prix: number;
   acheteur: string;
@@ -110,6 +110,30 @@ export interface DemandeDuMarche extends RefObjet {
 export interface RefObjet {
   emplacement: Emplacement;
   objet: string;
+}
+
+/**
+ * Les cadres et les effets au marché (29 novembre 2026, migration 20261130000200_marche_des_cadres_et_des_effets) : un cadre
+ * est l'emplacement `cadre` (`cadres.ts`), un effet, une finition de la carte du membre, l'emplacement `carte`
+ * (`cartes.ts`, le mot du journal des statères). Seuls leurs doubles se vendent ; le premier exemplaire reste dans la
+ * collection.
+ */
+export type GenreDuMarche = "cadre" | "carte";
+export const GENRES_DU_MARCHE: readonly GenreDuMarche[] = ["cadre", "carte"];
+export type EmplacementDuMarche = Emplacement | GenreDuMarche;
+
+/** Une chose du marché : un objet de la garde-robe, un cadre ou un effet. */
+export interface RefDuMarche {
+  emplacement: EmplacementDuMarche;
+  objet: string;
+}
+
+/** Un double d'un cadre ou d'un effet de l'appelant, qui peut partir au marché, et son plafond (`prix_max`). */
+export interface DoubleDuMarche {
+  emplacement: GenreDuMarche;
+  objet: string;
+  nombre: number;
+  prix_max: number;
 }
 
 /** Une ligne de l'inventaire : un objet payant possédé, en combien d'exemplaires, et d'où vient le dernier. */
@@ -167,7 +191,7 @@ export type RefusBoutique = "not_validated" | "no_gaulois" | "unknown_objet" | "
  * Une offre du marché. `vendeur` : le nom du compte au QG, pour tout vendeur (choix du pilote, 14 novembre 2026 : personne ne
  * décide de se montrer ou non au village). `a_moi` : c'est l'offre de l'appelant.
  */
-export interface OffreDuMarche extends RefObjet {
+export interface OffreDuMarche extends RefDuMarche {
   id: number;
   prix: number;
   vendeur: string;
@@ -191,11 +215,13 @@ export interface Marche {
   demandes?: DemandeDuMarche[];
   demandes_max?: number;
   mis_de_cote?: number;
+  /** Depuis la migration 20261130000200 : les doubles de cadres et d'effets de l'appelant. */
+  doubles?: DoubleDuMarche[];
 }
 
 /** `servir_demande(p_id)` : le marché à jour, et ce qui vient d'être vendu. */
 export interface DemandeServie extends Marche {
-  vendu: RefObjet & { prix: number };
+  vendu: RefDuMarche & { prix: number };
 }
 
 /**
@@ -237,7 +263,9 @@ export type RefusMarche =
   | "demandes_du_jour"
   | "demande_fermee"
   | "demande_a_soi"
-  | "mode_god";
+  | "mode_god"
+  // Les cadres et les effets (migration 20261130000200) : `pas_de_double`, seul l'exemplaire de la collection est là.
+  | "pas_de_double";
 
 /**
  * Un Gaulois de la place du village. `nom` : le nom du compte au QG. `moi` : celui de l'appelant.

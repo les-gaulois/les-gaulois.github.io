@@ -371,6 +371,16 @@
 .marche-vignette {
   image-rendering: pixelated;
 }
+/* Un cadre ou un effet : son image fixe, celle de son rayon, en petit (29 novembre 2026). */
+.marche-vignette-image {
+  display: block;
+  width: 100%;
+}
+.marche-vignette-image > canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
 @media (max-width: 47.99rem) {
   .marche-historique-ligne {
     grid-template-columns: calc(20 * var(--jeu-p)) minmax(0, 1fr) auto;

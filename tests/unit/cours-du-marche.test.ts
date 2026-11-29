@@ -133,6 +133,28 @@ describe("la lecture des réponses du serveur", () => {
     expect(lu.objets).toEqual([]);
   });
 
+  it("lit les cadres et les effets (29 novembre 2026) : leur cours, leur fiche, ses doubles", () => {
+    const lu = lireCoursDuMarche({ ...COURS, objets: [{ emplacement: "cadre", objet: "corde", prix_boutique: 200, ventes: [{ jour: "2026-11-29", prix: 150 }], offres: 1, meilleure_offre: 180, demandes: 0, exemplaires: 4, en_rayon: true }, ...COURS.objets] })!;
+    expect(lu.objets).toEqual([expect.objectContaining({ emplacement: "cadre", objet: "corde", prixBoutique: 200, meilleureOffre: 180, exemplaires: 4, enRayon: true })]);
+    const fiche = lireFicheDuCours({ ok: true, emplacement: "carte", objet: "arc-en-ciel", prix_boutique: 200, jours_en_rayon: ["2026-11-29"], offres: [], demandes: [{ prix: 120, nombre: 1 }], demande: { id: 7, prix: 120 }, possede: 3, vendables: 2 })!;
+    expect(fiche).toMatchObject({ objet: { emplacement: "carte", objet: "arc-en-ciel" }, prixBoutique: 200, demande: { id: 7, prix: 120 }, possede: 3, vendables: 2 });
+    expect(lireFicheDuCours({ ok: true, emplacement: "carte", objet: "inconnue", prix_boutique: 200 })).toBeNull();
+    const miens = lireMesEchanges({
+      ok: true,
+      solde: 300,
+      mis_de_cote: 0,
+      offres: [{ id: 3, emplacement: "cadre", objet: "corde", prix: 180, expire_le: "2026-12-13T10:00:00+00:00" }],
+      demandes: [],
+      historique: [{ jour: "2026-11-29", emplacement: "carte", objet: "arc-en-ciel", prix: 150, sens: "achat" }],
+      doubles: [{ emplacement: "cadre", objet: "corde", nombre: 1, prix_max: 200 }],
+    })!;
+    expect(miens.offres).toEqual([expect.objectContaining({ nom: "Corde", prix: 180 })]);
+    expect(miens.historique).toEqual([expect.objectContaining({ nom: "Arc-en-ciel", sens: "achat" })]);
+    expect(miens.doubles).toEqual([expect.objectContaining({ objet: "corde", quantite: 1, prixMax: 200 })]);
+    // Un serveur d'avant : aucun double.
+    expect(lireMesEchanges({ ok: true, solde: 0, mis_de_cote: 0 })!.doubles).toEqual([]);
+  });
+
   it("refuse une réponse illisible ou un refus", () => {
     expect(lireCoursDuMarche(null)).toBeNull();
     expect(lireCoursDuMarche({ ok: false, error: "not_validated" })).toBeNull();

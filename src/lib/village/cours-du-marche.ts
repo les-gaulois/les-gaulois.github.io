@@ -4,11 +4,12 @@
  * 20261129008000_marche_cours_et_ordres_croises) et ses mots. Le serveur relit les ventes des 30 derniers jours dans les
  * tables du marché, sans aucun nom de membre et au jour près, jamais à l'heure ; ici, seulement la lecture, les tendances en
  * mots et la place des points des courbes, lisses depuis le soir du 29 novembre 2026 (`CourbeDuCours.tsx`). Le cours ne change aucun prix du jeu : la boutique, la revente et les plafonds
- * restent ceux de `contrat.ts`.
+ * restent ceux de `contrat.ts`. Depuis la migration 20261130000200, les cadres et les effets y passent aussi, par leurs
+ * doubles (`choseDuMarche`, `lireDoubles`).
  */
 import { ORDRE_RARETES, type Rarete } from "../gaulois";
-import type { OffreDuMarche, RefObjet } from "./contrat";
-import { objetDuMarche, type ObjetDuMarche } from "./ecran-marche";
+import type { OffreDuMarche, RefDuMarche } from "./contrat";
+import { choseDuMarche, lireDoubles, type ChoseDuMarche, type DoubleLisible } from "./ecran-marche";
 
 /** Une vente au marché : son jour (`AAAA-MM-JJ`, heure de Paris) et son prix. */
 export interface VenteDuCours {
@@ -17,7 +18,7 @@ export interface VenteDuCours {
 }
 
 /** Le cours d'un objet échangé ou en vente : ses ventes, ses médianes sur deux semaines, le meilleur de son carnet. */
-export interface CoursDUnObjet extends RefObjet {
+export interface CoursDUnObjet extends RefDuMarche {
   /** Son prix à la boutique, le plus haut permis au marché ; `null` : le serveur ne l'a pas dit. */
   prixBoutique: number | null;
   /** Ventes des 30 derniers jours, au jour, de la plus ancienne à la plus récente. */
@@ -50,7 +51,7 @@ export interface OrdreAPrendre {
 
 /** La fiche d'un objet : ses jours en rayon (pour les bandes de sa courbe), son carnet, et ce que l'appelant en a. */
 export interface FicheDuCours {
-  objet: RefObjet;
+  objet: RefDuMarche;
   prixBoutique: number;
   /** Les jours des 30 derniers où l'objet était en rayon à la boutique (`AAAA-MM-JJ`). */
   joursEnRayon: string[];
@@ -58,7 +59,10 @@ export interface FicheDuCours {
   /** L'offre la moins chère et la demande la plus chère d'un autre membre. */
   offre: OrdreAPrendre | null;
   demande: OrdreAPrendre | null;
-  /** Ce que l'appelant en a, et combien peuvent partir au marché (ni le seul porté, ni un venu du marché). */
+  /**
+   * Ce que l'appelant en a, et combien peuvent partir au marché : pour un objet, ni le seul porté, ni un venu du marché ;
+   * pour un cadre ou un effet, ses doubles, jamais l'exemplaire de sa collection.
+   */
   possede: number;
   vendables: number;
 }
@@ -82,15 +86,19 @@ export interface CoursDuMarche {
 }
 
 /** Un ordre ouvert de l'appelant : son numéro, l'objet, son prix, sa fin. */
-export type MonOrdre = ObjetDuMarche & { id: number; prix: number; expireLe: string };
+export type MonOrdre = ChoseDuMarche & { id: number; prix: number; expireLe: string };
 
-/** Mes échanges, à son seul titulaire : son solde, ses ordres ouverts, ce qu'il a acheté ou vendu. */
+/**
+ * Mes échanges, à son seul titulaire : son solde, ses ordres ouverts, ce qu'il a acheté ou vendu, et ses doubles de cadres et
+ * d'effets, qui peuvent partir au marché (aucun pour un serveur d'avant la migration 20261130000200).
+ */
 export interface MesEchanges {
   solde: number;
   misDeCote: number;
   offres: MonOrdre[];
   demandes: MonOrdre[];
-  historique: (ObjetDuMarche & VenteDuCours & { sens: "achat" | "vente" })[];
+  historique: (ChoseDuMarche & VenteDuCours & { sens: "achat" | "vente" })[];
+  doubles: DoubleLisible[];
 }
 
 /** Un ordre qui s'est croisé aussitôt (`demander_au_marche`, `vendre_au_marche`) : son sens et son prix. */
@@ -125,7 +133,7 @@ function lireOrdreAPrendre(v: unknown): OrdreAPrendre | null {
   return id !== null && prix !== null && prix > 0 ? { id, prix } : null;
 }
 
-/** La réponse de `get_cours_du_marche`, relue. `null` : illisible. Un objet hors du catalogue du marché est sauté. */
+/** La réponse de `get_cours_du_marche`, relue. `null` : illisible. Une chose hors du catalogue du marché (objet, cadre, effet) est sautée. */
 export function lireCoursDuMarche(reponse: unknown): CoursDuMarche | null {
   if (!estObjet(reponse) || reponse["ok"] !== true) return null;
   const s = reponse["semaine"];
@@ -139,7 +147,7 @@ export function lireCoursDuMarche(reponse: unknown): CoursDuMarche | null {
   });
   const parJour = liste(reponse["par_jour"]).flatMap((x) => (estObjet(x) && estJour(x["jour"]) ? [{ jour: x["jour"], ventes: entier(x["ventes"]) ?? 0, stateres: entier(x["stateres"]) ?? 0 }] : []));
   const objets = liste(reponse["objets"]).flatMap((x): CoursDUnObjet[] => {
-    if (!estObjet(x) || !objetDuMarche(x["emplacement"], x["objet"])) return [];
+    if (!estObjet(x) || !choseDuMarche(x["emplacement"], x["objet"])) return [];
     return [
       {
         emplacement: x["emplacement"] as CoursDUnObjet["emplacement"],
@@ -163,11 +171,11 @@ export function lireCoursDuMarche(reponse: unknown): CoursDuMarche | null {
 
 /** La réponse de `get_cours_d_un_objet`, relue. `null` : illisible. */
 export function lireFicheDuCours(reponse: unknown): FicheDuCours | null {
-  if (!estObjet(reponse) || reponse["ok"] !== true || !objetDuMarche(reponse["emplacement"], reponse["objet"])) return null;
+  if (!estObjet(reponse) || reponse["ok"] !== true || !choseDuMarche(reponse["emplacement"], reponse["objet"])) return null;
   const prixBoutique = entier(reponse["prix_boutique"]);
   if (prixBoutique === null || prixBoutique < 1) return null;
   return {
-    objet: { emplacement: reponse["emplacement"] as RefObjet["emplacement"], objet: reponse["objet"] as string },
+    objet: { emplacement: reponse["emplacement"] as RefDuMarche["emplacement"], objet: reponse["objet"] as string },
     prixBoutique,
     joursEnRayon: liste(reponse["jours_en_rayon"]).filter(estJour),
     carnet: { offres: lireCarnet(reponse["offres"]), demandes: lireCarnet(reponse["demandes"]) },
@@ -187,19 +195,19 @@ export function lireMesEchanges(reponse: unknown): MesEchanges | null {
   const ordres = (v: unknown): MonOrdre[] =>
     liste(v).flatMap((x) => {
       if (!estObjet(x)) return [];
-      const o = objetDuMarche(x["emplacement"], x["objet"]);
+      const o = choseDuMarche(x["emplacement"], x["objet"]);
       const id = entier(x["id"]);
       const prix = entier(x["prix"]);
       return o && id !== null && prix !== null && estDate(x["expire_le"]) ? [{ ...o, id, prix, expireLe: x["expire_le"] }] : [];
     });
   const historique = liste(reponse["historique"]).flatMap((x) => {
     if (!estObjet(x) || !estJour(x["jour"]) || (x["sens"] !== "achat" && x["sens"] !== "vente")) return [];
-    const o = objetDuMarche(x["emplacement"], x["objet"]);
+    const o = choseDuMarche(x["emplacement"], x["objet"]);
     const prix = entier(x["prix"]);
     const sens: "achat" | "vente" = x["sens"] === "achat" ? "achat" : "vente";
     return o && prix !== null ? [{ ...o, jour: x["jour"], prix, sens }] : [];
   });
-  return { solde, misDeCote, offres: ordres(reponse["offres"]), demandes: ordres(reponse["demandes"]), historique };
+  return { solde, misDeCote, offres: ordres(reponse["offres"]), demandes: ordres(reponse["demandes"]), historique, doubles: lireDoubles(reponse["doubles"]) };
 }
 
 /**
@@ -208,7 +216,7 @@ export function lireMesEchanges(reponse: unknown): MesEchanges | null {
  * (`get_marche`, qui nomme déjà le vendeur de chaque offre, choix du pilote du 14 novembre 2026), à prix égal la plus
  * ancienne, et combien d'autres offres l'attendent. `null` : personne ne le vend.
  */
-export function vendeurDeLObjet<O extends OffreDuMarche>(offres: readonly O[], ref: RefObjet): { offre: O; autres: number } | null {
+export function vendeurDeLObjet<O extends OffreDuMarche>(offres: readonly O[], ref: RefDuMarche): { offre: O; autres: number } | null {
   const siennes = offres.filter((o) => o.emplacement === ref.emplacement && o.objet === ref.objet);
   if (siennes.length === 0) return null;
   const offre = siennes.reduce((meilleure, o) => (o.prix < meilleure.prix || (o.prix === meilleure.prix && o.id < meilleure.id) ? o : meilleure));

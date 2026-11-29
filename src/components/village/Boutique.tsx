@@ -32,7 +32,7 @@ import {
   pochetteDemandeeUneFois,
   rayonDemandeUneFois,
 } from "../../lib/village/boutique-rayons";
-import type { MaBoutique, PochetteFamiliersReponse, PochetteGagnee, PochetteReponse, PochetteStateresReponse, RefObjet } from "../../lib/village/contrat";
+import type { MaBoutique, PochetteFamiliersReponse, PochetteGagnee, PochetteReponse, PochetteStateresReponse, RefDuMarche, RefObjet } from "../../lib/village/contrat";
 import { lirePochettesGagnees } from "../../lib/village/loterie";
 import { demandeLesBannieres } from "../../lib/village/ecran-bannieres";
 import { avecUnExemplaire, lireAchat, lireBoutique, lirePochette, lireStateres, manque, messageDuRefus, objetPayant, prixDeLObjet, quantitePossedee, raisonBoutiqueFermee, stateres } from "../../lib/village/ecran-boutique";
@@ -53,6 +53,7 @@ import {
   raisonDeLOffre,
   raisonDeNePasDemander,
   type DemandeLisible,
+  type DoubleLisible,
   type MarcheLu,
   type ObjetDuMarche,
   type OffreLisible,
@@ -81,6 +82,8 @@ import { BoutonDesBoosters, PaquetEnImage, StateresEnPixels } from "./KitDesBoos
 import { DialoguePochette, Pochette } from "./Pochette";
 import { DialoguePochetteBannieres, FicheDesBannieres } from "./PochetteBannieres";
 import { DialogueFamiliers, PochetteFamiliers } from "./PochetteFamiliers";
+import { DialogueCosmetique, FicheDesCosmetiques, useBoostersCosmetiques } from "./PochetteCosmetiques";
+import { GENRE_DE_LA_SORTE, type GenreCosmetique } from "../../lib/village/boosters-cosmetiques";
 import { DialogueStateres, PochetteStateres, usePochetteStateres } from "./PochetteStateres";
 import { DefileDesObjets, type ObjetDuDefile } from "./DefileDesObjets";
 import { SectionDesCadres } from "./Cadres";
@@ -232,7 +235,7 @@ function ChoixDuDouble({ demande, marcheOuvert, rendu, onServir, onVendre, onRev
 type Etat = { kind: "lecture" } | { kind: "erreur"; message: string } | { kind: "pret"; enregistree: Tenue | null };
 /** Le marché des membres : fermé à un compte pas encore validé (la phrase du serveur), en panne, ou lu. */
 type EtatDuMarche = { kind: "lecture" } | { kind: "ferme"; message: string } | { kind: "panne"; message: string } | { kind: "pret"; marche: MarcheLu };
-type Fenetre = { kind: "achat"; emplacement: Emplacement; id: string; prix: number } | { kind: "pochette" } | { kind: "familiers" } | { kind: "stateres" } | { kind: "modeles" } | { kind: "modele"; id: string; prix: number } | { kind: "offre"; offre: OffreLisible } | { kind: "vente"; initial?: RefObjet } | { kind: "revente"; initial?: RefObjet } | { kind: "demande"; objet: ObjetDuMarche } | { kind: "choix-demande" } | { kind: "servir"; demande: DemandeLisible } | null;
+type Fenetre = { kind: "achat"; emplacement: Emplacement; id: string; prix: number } | { kind: "pochette" } | { kind: "familiers" } | { kind: "stateres" } | { kind: "modeles" } | { kind: "cosmetique"; genre: GenreCosmetique } | { kind: "modele"; id: string; prix: number } | { kind: "offre"; offre: OffreLisible } | { kind: "vente"; initial?: RefDuMarche } | { kind: "revente"; initial?: RefObjet } | { kind: "demande"; objet: ObjetDuMarche } | { kind: "choix-demande" } | { kind: "servir"; demande: DemandeLisible } | null;
 /** Le dernier objet reçu (boutique, pochette ou marché) : il se porte d'un clic. */
 type Acquis = RefObjet & { porte: boolean };
 /** Le dernier familier sorti de la pochette des familiers : il se montre d'un clic. */
@@ -358,6 +361,14 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
   const [acquis, setAcquis] = useState<Acquis | null>(null);
   const familiers = useFamiliers();
   const pochetteStateres = usePochetteStateres();
+  // Les boosters des cadres et des effets (29 novembre 2026) : lus à la première ouverture de « Les boosters ».
+  const cosmetiques = useBoostersCosmetiques();
+  const lireLesCosmetiques = cosmetiques.lire;
+  const cosmetiquesLus = cosmetiques.etat.kind !== "lecture";
+  useEffect(() => {
+    if (pochettes && !cosmetiquesLus) void lireLesCosmetiques();
+  }, [pochettes, cosmetiquesLus, lireLesCosmetiques]);
+  const genreSurLEtal = pochetteSurLEtal === "cadres" || pochetteSurLEtal === "effets" ? GENRE_DE_LA_SORTE[pochetteSurLEtal] : null;
   const [familierRecu, setFamilierRecu] = useState<FamilierRecu | null>(null);
   const modeles = useModeles();
   // Le Gaulois unique que le Gaulois essaie : jamais en même temps qu'un objet.
@@ -772,7 +783,8 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
 
   // Vendre et demander passent par les ordres qui se croisent seuls (29 novembre 2026, « Le marché ») : une demande ou une
   // offre déjà là au bon prix fait la vente aussitôt.
-  const vendre = async (objet: PossedeLisible, prix: number) => {
+  // Un objet de l'inventaire, ou un double d'un cadre ou d'un effet (29 novembre 2026, migration 20261130000200).
+  const vendre = async (objet: Pick<PossedeLisible | DoubleLisible, "emplacement" | "objet" | "nom">, prix: number) => {
     const reponse = await agir("vendre_au_marche", { p_emplacement: objet.emplacement, p_objet: objet.objet, p_prix: prix }, true);
     if (!reponse) return;
     const croise = lireCroisement(reponse);
@@ -938,7 +950,7 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
   const achat = fenetre?.kind === "achat" ? objetPayant(fenetre.emplacement, fenetre.id) : null;
   // Ce que les fenêtres du marché lisent de la boutique déjà lue (ses prix, l'inventaire avec le nom de chaque objet).
   const pourLeMarche = boutique && lireBoutiqueDuMarche(boutique);
-  const pochetteOuverte = fenetre?.kind === "pochette" || fenetre?.kind === "familiers" || fenetre?.kind === "stateres" || fenetre?.kind === "modeles";
+  const pochetteOuverte = fenetre?.kind === "pochette" || fenetre?.kind === "familiers" || fenetre?.kind === "stateres" || fenetre?.kind === "modeles" || fenetre?.kind === "cosmetique";
 
   // Le Gaulois unique à l'essai : ce qu'on peut en faire, son prix, et ce qui empêche de l'acheter.
   const modeleEnEssai = modeles.mes ? modeleParId(essaiModele) : null;
@@ -1018,6 +1030,37 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
           />
         </PochetteGagneeIci.Provider>
       )}
+      {fenetre?.kind === "cosmetique" && cosmetiques.mes && (
+        <DialogueCosmetique
+          genre={fenetre.genre}
+          prix={cosmetiques.mes.prix}
+          solde={soldeConnu ?? cosmetiques.mes.solde}
+          valeurs={cosmetiques.mes.valeurs}
+          tenue={tenue}
+          ouvrir={async () => {
+            const issue = await cosmetiques.ouvrir(fenetre.genre, cosmetiques.mes?.prix ?? 0);
+            if (issue.ok) {
+              setBoutique((b) => b && { ...b, solde: issue.valeur.solde });
+              setSolde(issue.valeur.solde);
+            }
+            return issue;
+          }}
+          onVendre={(recu) => {
+            // Le double part à la fenêtre de vente du marché, une fois le marché relu : elle trouve le double dans ses `doubles`,
+            // que le marché lu avant l'ouverture du booster ne connaît pas encore.
+            void lireLeMarche(true).then((lu) => {
+              if (!lu) return;
+              setProblemeFenetre(null);
+              setFenetre({ kind: "vente", initial: { emplacement: recu.genre, objet: recu.chose } });
+            });
+            void cosmetiques.lire();
+          }}
+          onFermer={() => {
+            fermerLaFenetre();
+            void cosmetiques.lire();
+          }}
+        />
+      )}
       {fenetre?.kind === "stateres" && pochetteStateres.ma && (
         <PochetteGagneeIci.Provider value={Boolean(gagnees.stateres)}>
           <DialogueStateres ma={pochetteStateres.ma} solde={soldeConnu ?? pochetteStateres.ma.solde} ouvrir={() => puisRelire(ouvrirPochetteStateres(pochetteStateres.ma?.prix ?? 0))} onFermer={fermerLaFenetre} />
@@ -1053,7 +1096,7 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
       )}
       {fenetre?.kind === "revente" && revente && <DialogueRevente revente={revente} occupe={occupe} probleme={problemeFenetre} initial={fenetre.initial ?? null} onRevendre={(objet, nom) => void revendre(objet, nom)} onFermer={fermerLaFenetre} />}
       {fenetre?.kind === "vente" && marcheLu && (
-        <DialogueVente boutique={pourLeMarche} offresOuvertes={miennes.length} offresMax={marcheLu.offresMax} occupe={occupe} probleme={problemeFenetre} initial={fenetre.initial ?? null} onVendre={(objet, prix) => void vendre(objet, prix)} onFermer={fermerLaFenetre} />
+        <DialogueVente boutique={pourLeMarche} doubles={marcheLu.doubles} offresOuvertes={Math.max(miennes.length, marcheLu.mesOffresOuvertes)} offresMax={marcheLu.offresMax} occupe={occupe} probleme={problemeFenetre} initial={fenetre.initial ?? null} onVendre={(objet, prix) => void vendre(objet, prix)} onFermer={fermerLaFenetre} />
       )}
       {fenetre?.kind === "demande" && marcheLu && pourLeMarche && (
         <DialogueDemande
@@ -1843,7 +1886,7 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
                     <span>Offerts ou gagnés à la loterie, à ouvrir sans rien payer : {gagneesEnMots.join(", ")}.</span>
                   </p>
                 )}
-                {/* Les cinq boosters en cartes qui défilent (29 novembre 2026, à la place de l'étal) : celui du milieu montre sa
+                {/* Les sept boosters en cartes qui défilent (29 novembre 2026, à la place de l'étal) : celui du milieu montre sa
                     carte dessous, seule. */}
                 <DefileDesBoosters
                   choisie={pochetteSurLEtal}
@@ -1853,6 +1896,8 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
                     stateres: pochetteStateres.ma?.prix ?? null,
                     familiers: familiers.mes?.pochette.prix ?? null,
                     bannieres: prixDesBannieres,
+                    cadres: cosmetiques.mes?.prix ?? null,
+                    effets: cosmetiques.mes?.prix ?? null,
                     modeles: modeles.etat.kind === "pret" ? modeles.etat.mes.pochette.prix : null,
                   }}
                   dessins={{
@@ -1860,6 +1905,8 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
                     stateres: <PaquetEnImage sorte="stateres" classe="bst-defile-paquet" />,
                     familiers: <PaquetEnImage sorte="familiers" classe="bst-defile-paquet" />,
                     bannieres: <PaquetEnImage sorte="bannieres" classe="bst-defile-paquet" />,
+                    cadres: <PaquetEnImage sorte="cadres" classe="bst-defile-paquet" />,
+                    effets: <PaquetEnImage sorte="effets" classe="bst-defile-paquet" />,
                     modeles: <PaquetEnImage sorte="modeles" classe="bst-defile-paquet" />,
                   }}
                   onChoisir={setPochetteChoisie}
@@ -1876,6 +1923,16 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
                 {pochetteSurLEtal === "stateres" && pochetteStateres.etat.kind === "panne" && (
                   <div data-testid="pochette-stateres-panne">
                     <Problem message="Le booster de statères ne répond pas pour l'instant." onRetry={() => void pochetteStateres.lire()} />
+                  </div>
+                )}
+                {genreSurLEtal && cosmetiques.mes && (
+                  <div class="pochettes-tiers" data-seule="" data-testid="pochettes-tiers">
+                    <FicheDesCosmetiques key={genreSurLEtal} genre={genreSurLEtal} mes={cosmetiques.mes} solde={soldeConnu ?? cosmetiques.mes.solde} onOuvrir={() => setFenetre({ kind: "cosmetique", genre: genreSurLEtal })} />
+                  </div>
+                )}
+                {genreSurLEtal && cosmetiques.etat.kind === "panne" && (
+                  <div data-testid="boosters-cosmetiques-panne">
+                    <Problem message="Ce booster ne répond pas pour l'instant." onRetry={() => void cosmetiques.lire()} />
                   </div>
                 )}
                 {pochetteSurLEtal === "familiers" && familiers.etat.kind === "panne" && (

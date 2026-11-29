@@ -5,8 +5,10 @@
  */
 import { EMPLACEMENTS_OBJETS, OBJETS, ORDRE_RARETES, RARETES, aUnPrix, type Emplacement, type Rarete } from "../gaulois";
 import { ERROR_MESSAGES } from "../compte/errors";
+import { cadreParId } from "./cadres";
+import { finitionParId } from "./cartes";
 import { stateres } from "./ecran-boutique";
-import type { DemandeDuMarche, MaBoutique, Marche, ObjetPossede, OffreDuMarche, RefObjet, RefusMarche } from "./contrat";
+import type { DemandeDuMarche, GenreDuMarche, MaBoutique, Marche, ObjetPossede, OffreDuMarche, RefDuMarche, RefObjet, RefusMarche } from "./contrat";
 
 /** Un objet payant du catalogue, avec ce qu'il faut pour dessiner sa case. */
 export interface ObjetDuMarche {
@@ -16,8 +18,61 @@ export interface ObjetDuMarche {
   rarete: Rarete;
 }
 
+/**
+ * Un cadre (`cadre`) ou un effet, une finition de la carte (`carte`), au marché depuis le 29 novembre 2026 (migration
+ * 20261130000200) : seuls ses doubles se vendent.
+ */
+export interface CosmetiqueDuMarche {
+  emplacement: GenreDuMarche;
+  objet: string;
+  nom: string;
+  rarete: Rarete;
+}
+
+/** Une chose du marché : un objet de la garde-robe, un cadre ou un effet. */
+export type ChoseDuMarche = ObjetDuMarche | CosmetiqueDuMarche;
+
+/** Un cadre ou un effet ? Les deux genres du marché qui ne sont pas des objets de la garde-robe. */
+export const estCosmetique = <T extends Pick<RefDuMarche, "emplacement">>(chose: T): chose is T & { emplacement: GenreDuMarche } => chose.emplacement === "cadre" || chose.emplacement === "carte";
+
+/** Un cadre de la carte (et non un effet) ? */
+export const estUnCadre = (chose: Pick<RefDuMarche, "emplacement">): boolean => chose.emplacement === "cadre";
+
+/** La clé de la scène d'un cadre ou d'un effet sur la carte des cosmétiques : celle de son rayon (`cadre/…`, `finition/…`). */
+export const cleDuCosmetique = (chose: Pick<RefDuMarche, "emplacement" | "objet">): string => `${estUnCadre(chose) ? "cadre" : "finition"}/${chose.objet}`;
+
+/** Les mots de l'écran : « cadre » et « effet » (jamais « finition » ni « carte » au marché). */
+export const NOMS_DES_GENRES: Readonly<Record<GenreDuMarche, { un: string; des: string }>> = { cadre: { un: "Cadre", des: "Cadres" }, carte: { un: "Effet", des: "Effets" } };
+
+/** Le cadre ou l'effet que désignent un genre et un identifiant ; `null` s'il n'est pas au catalogue. */
+export function cosmetiqueDuMarche(emplacement: unknown, objet: unknown): CosmetiqueDuMarche | null {
+  if (typeof objet !== "string") return null;
+  const fiche = emplacement === "cadre" ? cadreParId(objet) : emplacement === "carte" ? finitionParId(objet) : null;
+  if (!fiche || !(ORDRE_RARETES as readonly string[]).includes(fiche.rarete)) return null;
+  return { emplacement: emplacement as GenreDuMarche, objet: fiche.id, nom: fiche.nom, rarete: fiche.rarete as Rarete };
+}
+
+/** La chose du marché que désignent un emplacement et un identifiant : un objet payant, un cadre ou un effet ; sinon `null`. */
+export const choseDuMarche = (emplacement: unknown, objet: unknown): ChoseDuMarche | null => objetDuMarche(emplacement, objet) ?? cosmetiqueDuMarche(emplacement, objet);
+
+/** Un double d'un cadre ou d'un effet de l'appelant, lisible : combien, et le plus haut prix permis (`prixMax`). */
+export type DoubleLisible = CosmetiqueDuMarche & { quantite: number; prixMax: number };
+
+/** Les doubles d'une réponse du serveur (`doubles` de `get_marche` ou `get_mes_echanges`) ; un serveur d'avant : aucun. */
+export function lireDoubles(brut: unknown): DoubleLisible[] {
+  if (!Array.isArray(brut)) return [];
+  return brut.flatMap((ligne): DoubleLisible[] => {
+    if (ligne === null || typeof ligne !== "object") return [];
+    const d = ligne as Record<string, unknown>;
+    const chose = cosmetiqueDuMarche(d["emplacement"], d["objet"]);
+    return chose && entier(d["nombre"]) && d["nombre"] >= 1 && entier(d["prix_max"]) && d["prix_max"] >= 1 ? [{ ...chose, quantite: d["nombre"], prixMax: d["prix_max"] }] : [];
+  });
+}
+
 /** Une offre dont l'objet est au catalogue. */
 export type OffreLisible = OffreDuMarche & ObjetDuMarche;
+/** Une offre dont le cadre ou l'effet est au catalogue. */
+export type OffreDeCosmetique = OffreDuMarche & CosmetiqueDuMarche;
 /** Une demande dont l'objet est au catalogue. */
 export type DemandeLisible = DemandeDuMarche & ObjetDuMarche;
 /** Une ligne de l'inventaire dont l'objet est au catalogue. */
@@ -41,14 +96,22 @@ export function objetDuMarche(emplacement: unknown, objet: unknown): ObjetDuMarc
  * Le marché relu : son solde, ses offres lisibles, dans l'ordre du serveur. `null` : la réponse n'a pas la forme du contrat.
  * `demandes` : les demandes d'achat lisibles, la plus chère d'abord ; `null` pour un serveur d'avant la migration
  * 20261119000100, qui n'en connaît pas : l'écran ne les montre pas. `misDeCote` : les statères de ses demandes ouvertes.
+ * `offres` et `demandes` : les objets de la garde-robe seulement, ceux que la boutique sait dessiner et essayer ; les cadres
+ * et les effets ont leur écran, « Le marché » (`cours-du-marche.ts`). `mesOffresOuvertes` : toutes ses offres ouvertes,
+ * cadres et effets compris, celles que compte la limite des offres. `doubles` : ses doubles de cadres et d'effets, qui
+ * peuvent partir au marché (aucun pour un serveur d'avant la migration 20261130000200). `offresDeCosmetiques` : les offres
+ * lisibles de cadres et d'effets, pour le bandeau du vendeur de l'écran « Le marché ».
  */
 export interface MarcheLu {
   solde: number;
   offres: OffreLisible[];
+  offresDeCosmetiques: OffreDeCosmetique[];
   offresMax: number;
+  mesOffresOuvertes: number;
   demandes: DemandeLisible[] | null;
   demandesMax: number;
   misDeCote: number;
+  doubles: DoubleLisible[];
 }
 
 export function lireMarche(reponse: unknown): MarcheLu | null {
@@ -56,14 +119,21 @@ export function lireMarche(reponse: unknown): MarcheLu | null {
   const brut = reponse as Partial<Marche> & Record<string, unknown>;
   if (!entier(brut.solde) || brut.solde < 0 || !Array.isArray(brut.offres) || !entier(brut.offres_max)) return null;
   const offres: OffreLisible[] = [];
+  const offresDeCosmetiques: OffreDeCosmetique[] = [];
+  let mesOffresOuvertes = 0;
   for (const ligne of brut.offres as unknown[]) {
     if (ligne === null || typeof ligne !== "object") continue;
     const o = ligne as Record<string, unknown>;
+    if (!entier(o["id"]) || !entier(o["prix"]) || o["prix"] < 1 || typeof o["vendeur"] !== "string" || typeof o["expire_le"] !== "string") continue;
+    const offre = { id: o["id"], prix: o["prix"], vendeur: o["vendeur"], a_moi: o["a_moi"] === true, expire_le: o["expire_le"] };
     const objet = objetDuMarche(o["emplacement"], o["objet"]);
-    if (!objet || !entier(o["id"]) || !entier(o["prix"]) || o["prix"] < 1 || typeof o["vendeur"] !== "string" || typeof o["expire_le"] !== "string") continue;
-    offres.push({ ...objet, id: o["id"], prix: o["prix"], vendeur: o["vendeur"], a_moi: o["a_moi"] === true, expire_le: o["expire_le"] });
+    const cosmetique = objet ? null : cosmetiqueDuMarche(o["emplacement"], o["objet"]);
+    if (objet) offres.push({ ...objet, ...offre });
+    else if (cosmetique) offresDeCosmetiques.push({ ...cosmetique, ...offre });
+    else continue;
+    if (offre.a_moi) mesOffresOuvertes++;
   }
-  return { solde: brut.solde, offres, offresMax: brut.offres_max, ...lireDemandes(brut) };
+  return { solde: brut.solde, offres, offresDeCosmetiques, offresMax: brut.offres_max, mesOffresOuvertes, ...lireDemandes(brut), doubles: lireDoubles(brut["doubles"]) };
 }
 
 /** Les demandes d'une réponse du marché ; un serveur qui n'en dit rien : `demandes` à `null`. */
@@ -181,7 +251,7 @@ export function examinerAchat(
   miennes: readonly Pick<OffreDuMarche, "emplacement" | "objet">[] = [],
 ): ExamenAchat {
   const soldeApres = solde - offre.prix;
-  const meme = (p: Pick<ObjetPossede, "emplacement" | "objet">) => p.emplacement === offre.emplacement && p.objet === offre.objet;
+  const meme = (p: RefDuMarche) => p.emplacement === offre.emplacement && p.objet === offre.objet;
   if (miennes.some(meme)) return { soldeApres, refus: "deja_en_vente", manque: 0 };
   if (inventaire?.some(meme)) return { soldeApres, refus: "deja_possede", manque: 0 };
   if (soldeApres < 0) return { soldeApres, refus: "solde_insuffisant", manque: -soldeApres };
@@ -250,6 +320,7 @@ export const MESSAGES_DU_MARCHE: Readonly<Record<RefusMarche, string>> = {
   demande_fermee: ERROR_MESSAGES["demande_fermee"]!,
   demande_a_soi: ERROR_MESSAGES["demande_a_soi"]!,
   mode_god: ERROR_MESSAGES["mode_god"]!,
+  pas_de_double: "Seul un double part au marché : le premier exemplaire reste dans votre collection.",
 };
 
 /** Les mots du marché pour un refus ; `null` : ce n'est pas un refus du marché, le message courant du refus convient. */

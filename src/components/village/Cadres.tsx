@@ -30,7 +30,7 @@ const ILLISIBLE = "La réponse du serveur est illisible. Rechargez la page.";
 const RARETES_DES_CADRES = ["commun", "peu-commun", "epique", "mystique", "legendaire"] as const;
 
 /** L'image fixe d'un cadre, à la forme de la carte du défilé qui le montre. */
-function VignetteDuCadre({ cadre, banniere }: { cadre: IdDeCadre; banniere: HTMLImageElement | null }) {
+export function VignetteDuCadre({ cadre, banniere }: { cadre: IdDeCadre; banniere: HTMLImageElement | null }) {
   const toile = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (toile.current) peindreLaVignetteDuCadre(toile.current, cadre, banniere);

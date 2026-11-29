@@ -6,8 +6,8 @@ import { objetsADemander } from "../../lib/village/boutique-jeu";
 import { motsDeLaClasse, regleDeLaRevente, type MaRevente, type ObjetRevendable } from "../../lib/village/revente";
 import { stateres } from "../../lib/village/ecran-boutique";
 import { MARCHE_DUREE_JOURS } from "../../lib/village/contrat";
-import { MESSAGES_DU_MARCHE, examinerAchat, lirePrix, raisonDeLOffre, seVend, type BoutiqueLue, type DemandeLisible, type ObjetDuMarche, type OffreLisible, type PossedeLisible } from "../../lib/village/ecran-marche";
-import type { RefObjet } from "../../lib/village/contrat";
+import { MESSAGES_DU_MARCHE, examinerAchat, lirePrix, raisonDeLOffre, seVend, type BoutiqueLue, type DemandeLisible, type DoubleLisible, type ObjetDuMarche, type OffreLisible, type PossedeLisible } from "../../lib/village/ecran-marche";
+import type { RefDuMarche, RefObjet } from "../../lib/village/contrat";
 import { Problem } from "../compte/common";
 import { CaseObjet, Prix } from "./MarcheCase";
 
@@ -128,12 +128,21 @@ export function DialogueAchat({
   );
 }
 
+/** Ce qui se met en vente : un objet de l'inventaire, ou un double d'un cadre ou d'un effet (29 novembre 2026). */
+export type ChoseAVendre = PossedeLisible | DoubleLisible;
+
+/** Le plus haut prix d'une chose à vendre : le prix de l'objet à la boutique, ou celui du rayon du cadre ou de l'effet, que le serveur a dit. */
+const plafondDe = (chose: ChoseAVendre, boutique: BoutiqueLue | null): number => ("prixMax" in chose ? chose.prixMax : (boutique?.prix[chose.rarete] ?? 0));
+
 /**
- * Vendre : choisir un objet de son inventaire, puis fixer un prix, de 1 statère au prix de la boutique. La règle des offres
- * (combien, combien de temps) est dite ici, une fois.
+ * Vendre : choisir un objet de son inventaire ou un double d'un cadre ou d'un effet, puis fixer un prix, de 1 statère au prix
+ * de la boutique (de son rayon, pour un cadre ou un effet). La règle des offres (combien, combien de temps) est dite ici,
+ * une fois. `doubles` : ses doubles de cadres et d'effets (`get_marche`) ; seul un double part, jamais le premier
+ * exemplaire, celui de la collection.
  */
 export function DialogueVente({
   boutique,
+  doubles = [],
   offresOuvertes,
   offresMax,
   occupe,
@@ -143,25 +152,27 @@ export function DialogueVente({
   onFermer,
 }: {
   boutique: BoutiqueLue | null;
+  doubles?: readonly DoubleLisible[];
   offresOuvertes: number;
   offresMax: number;
   occupe: boolean;
   probleme: string | null;
-  /** L'objet déjà choisi : un double qui sort d'une pochette (19 novembre 2026). */
-  initial?: RefObjet | null;
-  onVendre: (objet: PossedeLisible, prix: number) => void;
+  /** La chose déjà choisie : un double qui sort d'une pochette (19 novembre 2026) ou d'un booster des cadres ou des effets. */
+  initial?: RefDuMarche | null;
+  onVendre: (objet: ChoseAVendre, prix: number) => void;
   onFermer: () => void;
 }) {
-  const choixDeDepart = initial && boutique ? (boutique.inventaire.find((o) => o.emplacement === initial.emplacement && o.objet === initial.objet && seVend(o)) ?? null) : null;
-  const [choix, setChoix] = useState<PossedeLisible | null>(choixDeDepart);
-  const [texte, setTexte] = useState(choixDeDepart && boutique ? String(boutique.prix[choixDeDepart.rarete]) : "");
+  const meme = (a: RefDuMarche, b: RefDuMarche) => a.emplacement === b.emplacement && a.objet === b.objet;
+  const choixDeDepart: ChoseAVendre | null = initial && boutique ? (boutique.inventaire.find((o) => meme(o, initial) && seVend(o)) ?? doubles.find((d) => meme(d, initial)) ?? null) : null;
+  const [choix, setChoix] = useState<ChoseAVendre | null>(choixDeDepart);
+  const [texte, setTexte] = useState(choixDeDepart ? String(plafondDe(choixDeDepart, boutique)) : "");
   const [prixRefuse, setPrixRefuse] = useState(false);
   const champ = useRef<HTMLInputElement>(null);
-  const plafond = choix && boutique ? boutique.prix[choix.rarete] : 0;
+  const plafond = choix ? plafondDe(choix, boutique) : 0;
 
-  const choisir = (objet: PossedeLisible) => {
+  const choisir = (objet: ChoseAVendre) => {
     setChoix(objet);
-    setTexte(String(boutique?.prix[objet.rarete] ?? ""));
+    setTexte(String(plafondDe(objet, boutique) || ""));
     setPrixRefuse(false);
   };
   // Le champ du prix paraît sous les objets : il prend le focus, pour un prix à taper tout de suite.
@@ -170,11 +181,12 @@ export function DialogueVente({
   }, [choix]);
 
   const plein = offresOuvertes >= offresMax;
-  const vide = boutique !== null && boutique.inventaire.length === 0;
+  const vide = boutique !== null && boutique.inventaire.length === 0 && doubles.length === 0;
   return (
     <Dialogue titre="Vendre un objet" onFermer={onFermer}>
       <p class="marche-regle" data-testid="marche-regle">
         {fmtInt(offresMax)} offres au plus, {MARCHE_DUREE_JOURS} jours chacune. Un objet acheté au marché ne se remet pas en vente.
+        {doubles.length > 0 && " D'un cadre ou d'un effet, seul un double part : le premier reste dans votre collection."}
       </p>
       {boutique === null ? (
         <p class="form-problem" role="alert">
@@ -213,6 +225,11 @@ export function DialogueVente({
                 </span>
               ),
             )}
+            {doubles.map((d) => (
+              <button key={`${d.emplacement}-${d.objet}`} type="button" class="marche-choix-case" aria-pressed={choix !== null && meme(choix, d)} onClick={() => choisir(d)} data-testid="marche-double">
+                <CaseObjet objet={d} quantite={d.quantite} mention={d.quantite > 1 ? undefined : "1 double"} />
+              </button>
+            ))}
           </div>
           {choix && (
             <div class="marche-champ">

@@ -7,8 +7,9 @@
  *
  * Les règles, décidées par le serveur (migration `20261117001600_cadres_des_cartes.sql`, docs/DIRECTION.md, « Le rayon
  * Cadres ») : les mêmes que pour les finitions du rayon « Cartes ». Un cadre s'achète à la boutique au prix d'une bannière
- * de sa rareté, en un seul exemplaire ; jamais au marché, en pochette ni à la revente, et pas d'achat pendant un essai en
- * mode GOD. Le membre en montre un, ou aucun. La liste ci-dessous et celle du serveur sont les mêmes : un test les compare.
+ * de sa rareté, en un seul exemplaire ; jamais à la revente, et pas d'achat pendant un essai en mode GOD. Depuis le 29
+ * novembre 2026, il sort aussi du booster des cadres (`boosters-cosmetiques.ts`) : un exemplaire déjà à soi y est un double,
+ * qui se vend au marché. Le membre en montre un, ou aucun. La liste ci-dessous et celle du serveur sont les mêmes : un test les compare.
  * Les raretés sont une proposition de Claude, à changer si le pilote le demande.
  */
 import type { RareteDeBanniere } from "../../../supabase/functions/code-discord/bannieres/commun.ts";

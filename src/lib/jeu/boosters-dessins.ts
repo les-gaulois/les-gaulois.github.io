@@ -7,7 +7,11 @@
  * - `stateres` : vert, bande d'or, médaillon rond, une pièce frappée du cheval ;
  * - `familiers` : vert d'eau, bande orange, médaillon à deux oreilles, une empreinte de patte ;
  * - `bannieres` : violet, bande rose, médaillon en étendard pendu à sa hampe, à queue d'aronde ;
- * - `modeles` (Gaulois uniques) : encre et gris, bande d'argent, médaillon à pans coupés, une bête cornue dans la lune.
+ * - `modeles` (Gaulois uniques) : encre et gris, bande d'argent, médaillon à pans coupés, une bête cornue dans la lune ;
+ * - `cadres` (29 novembre 2026, dessin de Claude Opus 5.5) : cuivre, bande bleue, un cadre d'or à fleurons d'angle, son
+ *   liseré de couleurs et la comète qui en fait le tour, une petite carte au milieu ;
+ * - `effets` (29 novembre 2026, dessin de Claude Opus 5.5) : fuchsia, bande cyan, médaillon rond à reflets holographiques
+ *   en biais et trois éclats.
  *
  * L'anatomie est fixe, l'animation en dépend : rangées 0 à 9, la bande de déchirure dentelée (que l'animation coupe en
  * quatre morceaux de 15 colonnes) ; rangées 10 à 77, le corps (colonnes 2 à 57, bord d'encre aux colonnes 2 et 57) ;
@@ -20,7 +24,7 @@
 import { Planche, R, rr, grille, poly, ell, lig } from "./planche";
 import { PAL } from "./palette";
 
-export type SorteDeBooster = "surprise" | "stateres" | "familiers" | "bannieres" | "modeles" | "loterie";
+export type SorteDeBooster = "surprise" | "stateres" | "familiers" | "bannieres" | "cadres" | "effets" | "modeles" | "loterie";
 
 export const BOOSTER_LARGEUR = 60;
 export const BOOSTER_HAUTEUR = 88;
@@ -49,6 +53,8 @@ const ROBES: Readonly<Record<SorteDeBooster, Robe>> = {
   stateres: { haut: "#23a352", corps: "#1a8f45", trame: "#137538", bas: "#0c5a2a", fond: "#063a19", reflet: "#7fe09a", eclat: "#c9fbcf", bordClair: "#c9fbcf", bordDoux: "#8ee6a6", bande: ["#fffbe6", "#f6f1e3", "#cfc9b8"], filet: "#ffc61a" },
   familiers: { haut: "#1298a6", corps: "#0e8795", trame: "#0a6f7d", bas: "#075866", fond: "#043842", reflet: "#86e6ea", eclat: "#d2f9f8", bordClair: "#d2f9f8", bordDoux: "#93e4e8", bande: ["#ffb866", "#f5760f", "#b54a08"], filet: "#f6f1e3" },
   bannieres: { haut: "#7f52f2", corps: "#6c41e2", trame: "#5631c8", bas: "#3f1fa8", fond: "#2a1278", reflet: "#b9a0ff", eclat: "#e2d6ff", bordClair: "#e2d6ff", bordDoux: "#bda8ff", bande: ["#ff9ac6", "#e8408f", "#a3175c"], filet: "#f6f1e3" },
+  cadres: { haut: "#e0742a", corps: "#cc6420", trame: "#ad4f15", bas: "#8a3c0d", fond: "#561f04", reflet: "#ffb27a", eclat: "#ffe0c4", bordClair: "#ffe0c4", bordDoux: "#ffbd8c", bande: ["#8fd3ff", "#2f8fe0", "#145a9e"], filet: "#f6f1e3" },
+  effets: { haut: "#e0388f", corps: "#cc2a7e", trame: "#a81c66", bas: "#83104e", fond: "#4f0730", reflet: "#ff9ccb", eclat: "#ffd6ea", bordClair: "#ffd6ea", bordDoux: "#ffa6d0", bande: ["#c9fbf6", "#3fe0d0", "#139c92"], filet: "#f6f1e3" },
   loterie: { haut: "#cf2c40", corps: "#bb1d32", trame: "#9c1227", bas: "#7c0a1d", fond: "#4a0510", reflet: "#ff8f98", eclat: "#ffd3d6", bordClair: "#ffd3d6", bordDoux: "#ff9aa2", bande: ["#fff2a8", "#ffc61a", "#b97a0c"], filet: "#f6f1e3" },
   modeles: { haut: "#343e68", corps: "#283158", trame: "#1d2546", bas: "#131a34", fond: "#080c1c", reflet: "#6a769f", eclat: "#aab4d2", bordClair: "#aab4d2", bordDoux: "#77829f", bande: ["#eef2fc", "#aab3cf", "#6f7ba3"], filet: "#3a4468" },
 };
@@ -252,6 +258,91 @@ function medaillonBannieres(g: Planche): void {
   }
 }
 
+/* ---------- Cadres : le cadre à fleurons ---------- */
+
+/** Les couleurs du liseré, dans l'ordre où la comète les parcourt. */
+const LISERE = ["#ff5a6a", "#ffc61a", "#7fe09a", "#86e6ea", "#b9a0ff"] as const;
+
+function medaillonCadres(g: Planche): void {
+  cadre(g, 3, "#140a24", "#0c0618");
+  // Le liseré : un filet de couleurs le long de la fenêtre, de case en case, et la comète qui en fait le tour.
+  const tour: [number, number][] = [];
+  for (let x = X + 18; x <= X + 37; x++) tour.push([x, 34]);
+  for (let y = 35; y <= 47; y++) tour.push([X + 37, y]);
+  for (let x = X + 36; x >= X + 18; x--) tour.push([x, 47]);
+  for (let y = 46; y >= 35; y--) tour.push([X + 18, y]);
+  tour.forEach(([x, y], i) => R(g, x, y, 1, 1, LISERE[Math.floor(i / 4) % LISERE.length]!));
+  const comete = 22;
+  for (const [d, coul] of [[0, PAL.Y], [-1, "#ffffff"], [-2, PAL.q], [-3, PAL.y]] as const) {
+    const [x, y] = tour[comete + d]!;
+    R(g, x, y, 1, 1, coul);
+  }
+  // La petite carte du milieu : son bord d'encre, sa face crème, un ciel, une colline et la plaque d'or du nom.
+  rr(g, X + 23, 36, 11, 11, 1, PAL.k);
+  R(g, X + 24, 37, 9, 9, PAL.w);
+  R(g, X + 25, 38, 7, 4, PAL.B);
+  R(g, X + 25, 38, 7, 1, PAL.c);
+  R(g, X + 25, 41, 7, 2, PAL.g);
+  R(g, X + 27, 40, 3, 1, PAL.G);
+  R(g, X + 25, 44, 7, 1, PAL.O);
+  R(g, X + 26, 44, 3, 1, PAL.y);
+  // Les quatre fleurons d'angle : un losange d'or cerné sur chaque coin du cadre.
+  for (const [x, y] of [
+    [X + 12, 28],
+    [X + 43, 28],
+    [X + 12, 53],
+    [X + 43, 53],
+  ] as const) {
+    const losange = (r: number, coul: string): void =>
+      poly(
+        g,
+        [
+          [x + 0.5, y + 0.5 - r],
+          [x + 0.5 + r, y + 0.5],
+          [x + 0.5, y + 0.5 + r],
+          [x + 0.5 - r, y + 0.5],
+        ],
+        coul,
+      );
+    losange(4, PAL.k);
+    losange(3, PAL.y);
+    losange(1.5, PAL.O);
+    R(g, x, y - 2, 1, 1, PAL.Y);
+  }
+}
+
+/* ---------- Effets : le reflet holographique ---------- */
+
+/** Les bandes du reflet, en biais dans le médaillon. */
+const HOLO = ["#ff5a9e", "#ffb866", "#fff2a8", "#7fe09a", "#3fe0d0", "#8fb6ff", "#b9a0ff"] as const;
+/** Un éclat à quatre branches, cerné d'encre, de 11 cases. */
+const ECLAT = [".....k.....", "....kwk....", "....kwk....", "...kwYwk...", ".kkwYYYwkk.", "kwwYYYYYwwk", ".kkwYYYwkk.", "...kwYwk...", "....kwk....", "....kwk....", ".....k....."];
+const PETIT_ECLAT = ["..w..", "..Y..", "wYYYw", "..Y..", "..w.."];
+
+function medaillonEffets(g: Planche): void {
+  const cx = X + 28;
+  const cy = 41;
+  ell(g, cx, cy, 14, 14, PAL.k);
+  ell(g, cx, cy, 13, 13, PAL.o);
+  ell(g, cx - 0.5, cy - 0.5, 12.5, 12.5, PAL.y);
+  ell(g, cx, cy, 11, 11, PAL.O);
+  ell(g, cx, cy, 10, 10, PAL.k);
+  // Le disque : un fond de nuit, tramé de bandes de couleur en biais, plus claires vers le haut à gauche.
+  for (let y = Math.floor(cy - 9); y <= Math.ceil(cy + 9); y++)
+    for (let x = Math.floor(cx - 9); x <= Math.ceil(cx + 9); x++) {
+      const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+      if (d > 9) continue;
+      const bande = HOLO[Math.floor((x - X + y) / 2) % HOLO.length]!;
+      const pleine = x + y < cx + cy + 3;
+      R(g, x, y, 1, 1, pleine || (x + y) % 2 === 0 ? bande : "#2a0a3e");
+    }
+  // Les trois éclats : un grand au milieu, deux petits.
+  const pal = { k: PAL.k, w: PAL.w, Y: "#ffffff" };
+  g.drawImage(grille(ECLAT, pal), cx - 6, cy - 6);
+  g.drawImage(grille(PETIT_ECLAT, pal), cx + 2, cy - 9);
+  g.drawImage(grille(PETIT_ECLAT, pal), cx - 8, cy + 3);
+}
+
 /* ---------- Gaulois uniques : la bête dans la lune ---------- */
 
 const BETE = [
@@ -338,6 +429,8 @@ const MEDAILLONS: Readonly<Record<SorteDeBooster, (g: Planche) => void>> = {
   stateres: medaillonStateres,
   familiers: medaillonFamiliers,
   bannieres: medaillonBannieres,
+  cadres: medaillonCadres,
+  effets: medaillonEffets,
   modeles: medaillonModeles,
   loterie: medaillonLoterie,
 };
@@ -351,8 +444,8 @@ export function booster(sorte: SorteDeBooster): Planche {
   return g;
 }
 
-/** Les cinq sortes de booster, dans l'ordre de l'étal. */
-export const SORTES_DE_BOOSTER: readonly SorteDeBooster[] = ["surprise", "stateres", "familiers", "bannieres", "modeles"];
+/** Les sept sortes de booster, dans l'ordre de l'étal. */
+export const SORTES_DE_BOOSTER: readonly SorteDeBooster[] = ["surprise", "stateres", "familiers", "bannieres", "cadres", "effets", "modeles"];
 /** Le booster de loterie du jour : il ne s'achète pas, et n'est donc pas à l'étal. */
 export const SORTE_DE_LOTERIE = "loterie" as const;
 

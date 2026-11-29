@@ -31,6 +31,11 @@ describe("le marché du village, côté serveur", () => {
     codes.add("objet_grave");
     // Les demandes d'achat (migration 20261119000100) ont leurs refus, et le mode GOD (20261116000900) le sien.
     for (const m of lire("20261119000100_marche_tournant_et_demandes").matchAll(/internal\.fail\('([a-z_]+)'/g)) codes.add(m[1]!);
+    // Les cadres et les effets (migration 20261130000200) : un double seul part, refus de internal.cosmetique_retirer_double
+    // (migration 20261130000100).
+    expect(lire("20261130000100_boosters_des_cadres_et_des_effets")).toContain("perform internal.fail('pas_de_double');");
+    expect(lire("20261130000200_marche_des_cadres_et_des_effets")).toContain("perform internal.cosmetique_retirer_double(v_uid, p_emplacement, p_objet);");
+    codes.add("pas_de_double");
     expect(Object.keys(MESSAGES_DU_MARCHE).filter((c) => !codes.has(c))).toEqual([]);
   });
 

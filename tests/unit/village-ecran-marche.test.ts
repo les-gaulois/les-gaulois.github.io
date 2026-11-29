@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { OBJETS } from "../../src/lib/gaulois";
 import { ERROR_MESSAGES } from "../../src/lib/compte/errors";
 import { PRIX_PAR_RARETE } from "../../src/lib/village/contrat";
 import type { RefusMarche } from "../../src/lib/village/contrat";
 import {
   MESSAGES_DU_MARCHE,
+  NOMS_DES_GENRES,
+  choseDuMarche,
+  cosmetiqueDuMarche,
+  estCosmetique,
   examinerAchat,
   finDeLOffre,
   lireBoutique,
+  lireDoubles,
   lireMarche,
   lirePrix,
   mesOffres,
@@ -73,6 +79,64 @@ describe("la lecture du marché", () => {
     ]);
     expect(lireBoutique({ ok: true, prix: { commun: 100 }, inventaire: [] })).toBeNull();
     expect(lireBoutique({ ok: true, prix: PRIX_PAR_RARETE })).toBeNull();
+  });
+});
+
+describe("les cadres et les effets au marché (29 novembre 2026)", () => {
+  it("reconnaît un cadre et un effet du catalogue, et eux seuls, nommés « cadre » et « effet »", () => {
+    expect(cosmetiqueDuMarche("cadre", "corde")).toEqual({ emplacement: "cadre", objet: "corde", nom: "Corde", rarete: "commun" });
+    expect(cosmetiqueDuMarche("carte", "arc-en-ciel")).toEqual({ emplacement: "carte", objet: "arc-en-ciel", nom: "Arc-en-ciel", rarete: "commun" });
+    for (const [e, o] of [["cadre", "inconnu"], ["carte", "corde"], ["banniere", "corde"], ["tete", "casque-or"], ["cadre", 3]] as const) expect(cosmetiqueDuMarche(e, o), `${e}/${o}`).toBeNull();
+    expect(choseDuMarche("cadre", "corde")?.nom).toBe("Corde");
+    // Le nom du catalogue de la garde-robe, quel qu'il soit (renommé le 30 novembre 2026).
+    expect(choseDuMarche("tete", "casque-or")?.nom).toBe(OBJETS.tete["casque-or"]!.nom);
+    // Un objet de la garde-robe reste un objet : objetDuMarche ne connaît ni cadre ni effet.
+    expect(objetDuMarche("cadre", "corde")).toBeNull();
+    expect(estCosmetique({ emplacement: "carte" })).toBe(true);
+    expect(estCosmetique({ emplacement: "tete" })).toBe(false);
+    expect(NOMS_DES_GENRES.cadre.un).toBe("Cadre");
+    expect(NOMS_DES_GENRES.carte.un).toBe("Effet");
+  });
+
+  it("lit les doubles de l'appelant et saute ce qui est mal formé", () => {
+    const lus = lireDoubles([
+      { emplacement: "cadre", objet: "corde", nombre: 2, prix_max: 200 },
+      { emplacement: "carte", objet: "arc-en-ciel", nombre: 1, prix_max: 200 },
+      { emplacement: "cadre", objet: "inconnu", nombre: 1, prix_max: 200 },
+      { emplacement: "tete", objet: "casque-or", nombre: 1, prix_max: 2500 },
+      { emplacement: "cadre", objet: "bois", nombre: 0, prix_max: 200 },
+      { emplacement: "cadre", objet: "bois", nombre: 1 },
+      null,
+    ]);
+    expect(lus).toEqual([
+      { emplacement: "cadre", objet: "corde", nom: "Corde", rarete: "commun", quantite: 2, prixMax: 200 },
+      { emplacement: "carte", objet: "arc-en-ciel", nom: "Arc-en-ciel", rarete: "commun", quantite: 1, prixMax: 200 },
+    ]);
+    expect(lireDoubles(undefined)).toEqual([]);
+  });
+
+  it("le marché de la boutique garde ses offres d'objets, compte toutes les siennes, et dit les doubles", () => {
+    const marche = lireMarche({
+      ...MARCHE,
+      offres: [...MARCHE.offres, offre(9, "cadre", "corde", 150, true), offre(10, "carte", "arc-en-ciel", 100), offre(11, "cadre", "inconnu", 10, true)],
+      doubles: [{ emplacement: "cadre", objet: "corde", nombre: 1, prix_max: 200 }],
+    })!;
+    expect(marche.offres.map((o) => o.id)).toEqual([1, 2, 3, 4]);
+    // Les offres de cadres et d'effets à part, pour le bandeau du vendeur de « Le marché ».
+    expect(marche.offresDeCosmetiques.map((o) => [o.id, o.nom, o.vendeur, o.a_moi])).toEqual([
+      [9, "Corde", "Vendeur 9", true],
+      [10, "Arc-en-ciel", "Vendeur 10", false],
+    ]);
+    // L'offre 2 (une hache) et l'offre 9 (un cadre) sont à soi ; l'offre 11, d'un cadre inconnu, ne compte pas.
+    expect(marche.mesOffresOuvertes).toBe(2);
+    expect(marche.doubles).toEqual([expect.objectContaining({ objet: "corde", quantite: 1, prixMax: 200 })]);
+    // Un serveur d'avant : aucun double.
+    expect(lireMarche(MARCHE)!.doubles).toEqual([]);
+    expect(lireMarche(MARCHE)!.mesOffresOuvertes).toBe(1);
+  });
+
+  it("dit en mots le refus d'un exemplaire qui n'est pas un double", () => {
+    expect(messageDuMarche("pas_de_double")).toMatch(/double/);
   });
 });
 
@@ -161,6 +225,8 @@ describe("les refus du marché", () => {
     "demande_fermee",
     "demande_a_soi",
     "mode_god",
+    // Les cadres et les effets (29 novembre 2026) : seuls leurs doubles se vendent.
+    "pas_de_double",
   ];
 
   it("ont chacun leur message, en français, sans signe à la place d'un mot", () => {

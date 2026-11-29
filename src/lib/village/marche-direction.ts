@@ -5,7 +5,7 @@
  */
 import { ORDRE_RARETES, type Rarete } from "../gaulois";
 import { fmtInt } from "../format";
-import { objetDuMarche, type ObjetDuMarche } from "./ecran-marche";
+import { choseDuMarche, type ChoseDuMarche } from "./ecran-marche";
 
 /** Les chiffres d'une période, tirés du journal des statères. */
 export interface PeriodeDuMarche {
@@ -62,17 +62,20 @@ export interface SemaineDuMarche {
   demandes: number;
 }
 
-/** Un objet compté : les plus demandés (avec la meilleure demande), les plus en vente (avec l'offre la moins chère). */
-export type ObjetCompte = ObjetDuMarche & { nombre: number; prix: number };
+/**
+ * Une chose comptée, objet, cadre ou effet (depuis le 29 novembre 2026) : les plus demandées (avec la meilleure demande), les
+ * plus en vente (avec l'offre la moins chère).
+ */
+export type ObjetCompte = ChoseDuMarche & { nombre: number; prix: number };
 
-export interface VenteDuMarche extends ObjetDuMarche {
+export type VenteDuMarche = ChoseDuMarche & {
   le: string;
   prix: number;
   prixBoutique: number | null;
   voie: "offre" | "demande";
   /** L'objet n'était pas en rayon à l'heure de la vente ; `null` : vente d'avant la rotation, quand tout était en rayon. */
   horsRayon: boolean | null;
-}
+};
 
 export interface MarcheDeLaDirection {
   luLe: string;
@@ -121,7 +124,7 @@ function lireObjetsComptes(brut: unknown): ObjetCompte[] {
   if (!Array.isArray(brut)) return [];
   return brut.flatMap((ligne) => {
     if (!estObjet(ligne)) return [];
-    const objet = objetDuMarche(ligne["emplacement"], ligne["objet"]);
+    const objet = choseDuMarche(ligne["emplacement"], ligne["objet"]);
     const nombre = entier(ligne["nombre"]);
     const prix = entier(ligne["prix"]);
     return objet && nombre !== null && prix !== null ? [{ ...objet, nombre, prix }] : [];
@@ -189,7 +192,7 @@ export function lireMarcheDeLaDirection(reponse: unknown): MarcheDeLaDirection |
   const d = estObjet(reponse["delais_30"]) ? reponse["delais_30"] : {};
   const dernieresVentes: VenteDuMarche[] = (Array.isArray(reponse["dernieres_ventes"]) ? reponse["dernieres_ventes"] : []).flatMap((ligne: unknown) => {
     if (!estObjet(ligne)) return [];
-    const objet = objetDuMarche(ligne["emplacement"], ligne["objet"]);
+    const objet = choseDuMarche(ligne["emplacement"], ligne["objet"]);
     const le = date(ligne["le"]);
     const prix = entier(ligne["prix"]);
     const voie = ligne["voie"];

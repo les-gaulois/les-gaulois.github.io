@@ -1,15 +1,23 @@
-import type { PochetteGagnee } from "./contrat";
+import { POCHETTES_GAGNEES, type PochetteGagnee } from "./contrat";
 
 /**
  * L'étal des pochettes (17 novembre 2026, choisi par le pilote parmi trois exemples posés sur la vraie page : « B, une à
- * la fois ») : en tête de l'onglet « Les pochettes », les cinq pochettes posées sur un étal devant la bannière du membre.
+ * la fois ») : en tête de l'onglet « Les pochettes », les pochettes posées sur un étal devant la bannière du membre.
  * L'étal sert de menu : la pochette choisie se soulève, et seule sa carte s'affiche dessous, avec tout ce qu'elle avait
  * (chances, règles, album au survol, bouton ; l'ouverture dans sa fenêtre). Rien ici ne décide d'un droit ni d'un prix : le serveur le fait.
  */
 
-/** Les pochettes de l'étal, de gauche à droite : l'ordre où elles étaient empilées dans l'onglet. */
-export const POCHETTES_DE_L_ETAL = ["surprise", "stateres", "familiers", "bannieres", "modeles"] as const satisfies readonly PochetteGagnee[];
+/**
+ * Les pochettes de l'étal, de gauche à droite : l'ordre où elles étaient empilées dans l'onglet, et depuis le 29 novembre
+ * 2026 les boosters des cadres et des effets (`boosters-cosmetiques.ts`), qui ne se gagnent ni à la loterie ni aux paliers.
+ */
+export const POCHETTES_DE_L_ETAL = ["surprise", "stateres", "familiers", "bannieres", "cadres", "effets", "modeles"] as const;
 export type PochetteDeLEtal = (typeof POCHETTES_DE_L_ETAL)[number];
+
+/** Les boosters offerts ou gagnés de ce genre, à ouvrir sans payer : jamais pour les cadres et les effets. */
+export function gagneesDe(gagnees: Readonly<Partial<Record<PochetteGagnee, number>>>, id: PochetteDeLEtal): number {
+  return (POCHETTES_GAGNEES as readonly string[]).includes(id) ? (gagnees[id as PochetteGagnee] ?? 0) : 0;
+}
 
 /** Le nom court d'une pochette, sur son étiquette : il tient sous la pochette, même sur un téléphone. */
 export const NOMS_SUR_L_ETAL: Readonly<Record<PochetteDeLEtal, string>> = {
@@ -17,6 +25,8 @@ export const NOMS_SUR_L_ETAL: Readonly<Record<PochetteDeLEtal, string>> = {
   stateres: "Statères",
   familiers: "Familiers",
   bannieres: "Bannières",
+  cadres: "Cadres",
+  effets: "Effets",
   modeles: "Uniques",
 };
 
@@ -26,6 +36,8 @@ export const NOMS_ENTIERS: Readonly<Record<PochetteDeLEtal, string>> = {
   stateres: "Le booster de statères",
   familiers: "Le booster des familiers",
   bannieres: "Le booster des bannières",
+  cadres: "Le booster des cadres",
+  effets: "Le booster des effets",
   modeles: "Le booster des Gaulois uniques",
 };
 
@@ -34,7 +46,7 @@ export const NOMS_ENTIERS: Readonly<Record<PochetteDeLEtal, string>> = {
  * sinon la pochette surprise.
  */
 export function pochetteDOuverture(gagnees: Readonly<Partial<Record<PochetteGagnee, number>>>): PochetteDeLEtal {
-  return POCHETTES_DE_L_ETAL.find((id) => (gagnees[id] ?? 0) > 0) ?? "surprise";
+  return POCHETTES_DE_L_ETAL.find((id) => gagneesDe(gagnees, id) > 0) ?? "surprise";
 }
 
 /** « 2 offerts », « 1 offert » : les boosters de ce genre offerts (loterie, palier de victoires), sur l'étiquette ; `null` sans aucun. */
@@ -49,6 +61,8 @@ const NOMS_EN_PHRASE: Readonly<Record<PochetteDeLEtal, { un: string; des: string
   stateres: { un: "un booster de statères", des: "boosters de statères" },
   familiers: { un: "un booster des familiers", des: "boosters des familiers" },
   bannieres: { un: "un booster des bannières", des: "boosters des bannières" },
+  cadres: { un: "un booster des cadres", des: "boosters des cadres" },
+  effets: { un: "un booster des effets", des: "boosters des effets" },
   modeles: { un: "un booster des Gaulois uniques", des: "boosters des Gaulois uniques" },
 };
 
@@ -66,7 +80,7 @@ export function boostersDeDepartEnMots(nombre: number | undefined, valide: boole
 /** Les boosters gagnés à la loterie qui restent à ouvrir, en mots : « 2 boosters surprises », « un booster de statères ». */
 export function boostersGagnesEnMots(bons: Readonly<Partial<Record<PochetteGagnee, number>>>): string[] {
   return POCHETTES_DE_L_ETAL.flatMap((cle) => {
-    const n = bons[cle] ?? 0;
+    const n = gagneesDe(bons, cle);
     return n < 1 ? [] : [n === 1 ? NOMS_EN_PHRASE[cle].un : `${n} ${NOMS_EN_PHRASE[cle].des}`];
   });
 }

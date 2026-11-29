@@ -46,6 +46,7 @@ Ce document est découpé en parties depuis le 26 novembre 2026, pour qu'une ses
   - [Le rayon Cartes](direction/30-le-rayon-cartes.md)
   - [La commande /macarte](direction/31-la-commande-macarte.md)
   - [Le rayon Cadres](direction/32-le-rayon-cadres.md)
+  - [Les boosters des cadres et des effets](direction/32-1-les-boosters-des-cadres-et-des-effets.md)
   - [La revente au jeu](direction/33-la-revente-au-jeu.md)
   - [La boutique tournante et les demandes d'achat](direction/34-la-boutique-tournante-et-les-demandes-d-achat.md)
   - [Le tableau du marché](direction/35-le-tableau-du-marche.md)

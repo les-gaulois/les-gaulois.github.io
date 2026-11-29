@@ -250,6 +250,17 @@ const PETITES_ROBES: Readonly<Record<Exclude<SorteDeBooster, "loterie">, PetiteR
     embleme: ["kkkkkkkkk", "kYyyyyyOk", "kkkkkkkkk", ".kyfffOk.", ".kyfpfOk.", ".kyfffOk.", ".kyOkyOk.", ".kkk.kkk."],
     pal: { f: "#1d0f55", p: "#ff9ac6" },
   },
+  // Le cadre d'or et sa petite carte (29 novembre 2026, booster des cadres).
+  cadres: {
+    haut: "#e0742a", corps: "#cc6420", trame: "#ad4f15", fond: "#561f04", clair: "#ffe0c4", bande: ["#8fd3ff", "#2f8fe0"],
+    embleme: ["kkkkkkkkk", "kyOOOOOyk", "kOkkkkkOk", "kOkwwwkOk", "kOkwBwkOk", "kOkwgwkOk", "kOkkkkkOk", "kyOOOOOyk", "kkkkkkkkk"],
+  },
+  // Le médaillon aux reflets et son éclat (29 novembre 2026, booster des effets).
+  effets: {
+    haut: "#e0388f", corps: "#cc2a7e", trame: "#a81c66", fond: "#4f0730", clair: "#ffd6ea", bande: ["#c9fbf6", "#3fe0d0"],
+    embleme: ["..kkkkk..", ".kOyyyOk.", "kOpqwqcOk", "kyqwwwqyk", "kywwYwwyk", "kyqwwwqyk", "kOcqwqpOk", ".kOyyyOk.", "..kkkkk.."],
+    pal: { p: "#ff5a9e", c: "#3fe0d0" },
+  },
   // La bête devant la lune.
   modeles: {
     haut: "#343e68", corps: "#283158", trame: "#1d2546", fond: "#080c1c", clair: "#aab4d2", bande: ["#eef2fc", "#aab3cf"],

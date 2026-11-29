@@ -1171,3 +1171,18 @@
 .bst-carte.bst-a-la-vraie .bst-c-corps {
   clip-path: none;
 }
+
+/* Le cadre ou l'effet sorti d'un booster des cadres ou des effets (29 novembre 2026, maquette validée par le pilote) : la
+   carte du Gaulois qui le porte, entière et animée, dans l'image de la carte des cosmétiques, sur sa bannière assombrie. */
+.cc-image-pleine:has(.bst-cosmetique) {
+  container-type: size;
+}
+.bst-cosmetique {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background: linear-gradient(rgb(10 18 48 / 0.6), rgb(10 18 48 / 0.6)), var(--banniere, none) center / cover, #0a1230;
+}
+.bst-cosmetique .dc-membre {
+  --px: min(100cqw / 48, 100cqh / 80);
+}

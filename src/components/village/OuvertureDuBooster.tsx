@@ -15,6 +15,8 @@ export const NOMS_DES_BOOSTERS: Readonly<Record<SorteDeBooster, string>> = {
   stateres: "Booster de statères",
   familiers: "Booster des familiers",
   bannieres: "Booster des bannières",
+  cadres: "Booster des cadres",
+  effets: "Booster des effets",
   modeles: "Booster des Gaulois uniques",
   loterie: "Booster de loterie",
 };

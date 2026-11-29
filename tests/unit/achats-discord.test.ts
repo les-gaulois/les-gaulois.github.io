@@ -110,6 +110,23 @@ describe("la réponse du serveur", () => {
     expect(lireReponseDesAchats({ ok: true, jusqu_a: 300, achats: [ligne(bon), ...mauvais] })).toEqual({ etat: "lu", jusqu_a: 300, inconnus: mauvais.length, achats: [bon] });
   });
 
+  it("annonce un effet acheté au marché, saute un cadre et un effet sorti d'un booster sans les compter (29 novembre 2026)", () => {
+    const base = { compte: 7, nom: "Brennos", discord: null, le: "2026-11-29T20:05:00+00:00" };
+    const lue = lireReponseDesAchats({
+      ok: true,
+      jusqu_a: 5,
+      achats: [
+        { ...base, id: 1, nature: "marche_achat", emplacement: "carte", objet: "radar" },
+        { ...base, id: 2, nature: "marche_achat", emplacement: "cadre", objet: "corde" },
+        { ...base, id: 3, nature: "pochette", emplacement: "cadre", objet: "bois" },
+        { ...base, id: 4, nature: "achat", emplacement: "cadre", objet: "corde" },
+        { ...base, id: 5, nature: "pochette", emplacement: "carte", objet: "supernova" },
+      ],
+    })!;
+    expect(lue.achats.map((a) => [a.id, a.nature, a.emplacement, a.objet])).toEqual([[1, "marche_achat", "carte", "radar"]]);
+    expect(lue.inconnus).toBe(0);
+  });
+
   it("le nom Discord : remis d'aplomb, sans « @ » ; absent (ancienne fonction), vide, sans lettre ou comme une adresse : null", () => {
     const bon = achat(PAR_RARETE[1]!, { id: 8 });
     const lire = (discord: unknown) => lireReponseDesAchats({ ok: true, jusqu_a: 8, achats: [{ ...ligne(bon), discord }] })!.achats[0]!.discord;

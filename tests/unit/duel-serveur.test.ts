@@ -119,8 +119,10 @@ const enJson = (c: Camp) => ({ e: campEnEntiers(c), c: mainEnEntiers(c.main), t:
 describe("les données du duel sur le serveur", () => {
   // Rapide seul (moins d'une seconde), mais il relit toutes les migrations pendant que les bancs PGlite chargent le poste.
   it("sont les blocs que fabrique le moteur, dans la dernière migration qui porte chacun", { timeout: LONG }, () => {
+    // Chaque migration lue une fois, pas une fois par bloc : sous la charge de toute la série, la relecture dépassait le délai.
+    const textes = migrations().map((m) => [m, readFileSync(new URL(m, DOSSIER_DES_MIGRATIONS), "utf8")] as const);
     for (const [nom, bloc] of Object.entries(blocsSqlDuDuel())) {
-      const derniere = migrations().filter((m) => readFileSync(new URL(m, DOSSIER_DES_MIGRATIONS), "utf8").includes(`-- <duel-${nom}>`)).at(-1);
+      const derniere = textes.filter(([, t]) => t.includes(`-- <duel-${nom}>`)).at(-1)?.[0];
       expect(derniere, nom).toBeDefined();
       const texte = texteDeMigration(derniere!);
       expect(texte.slice(texte.indexOf(`-- <duel-${nom}>`), texte.indexOf(`-- </duel-${nom}>`) + `-- </duel-${nom}>`.length), nom).toBe(bloc);

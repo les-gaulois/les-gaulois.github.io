@@ -213,7 +213,13 @@ const nomPropre = (nom: string) =>
     .join("")
     .trim();
 
-/** La réponse du serveur, relue. `null` : illisible. Une ligne mal formée, ou d'un objet que ce code ne connaît pas, est sautée et comptée. */
+/** Les cadres et les effets du marché : connus, mais pas annoncés (`lireReponseDuMarche`). */
+export const GENRES_SANS_ANNONCE: readonly string[] = ["cadre", "carte"];
+
+/**
+ * La réponse du serveur, relue. `null` : illisible. Une ligne mal formée, ou d'un objet que ce code ne connaît pas, est sautée
+ * et comptée ; celle d'un cadre ou d'un effet est sautée sans être comptée.
+ */
 export function lireReponseDuMarche(data: unknown): Extract<LectureDuMarche, { etat: "lu" }> | null {
   const reponse = ReponseDuServeur.safeParse(data);
   if (!reponse.success) return null;
@@ -222,6 +228,9 @@ export function lireReponseDuMarche(data: unknown): Extract<LectureDuMarche, { e
   const lire = (sorte: SorteDAnnonce, brut: unknown) => {
     const ligne = LigneDuServeur.safeParse(brut);
     if (!ligne.success) return void inconnus++;
+    // Un cadre ou un effet (au marché depuis le 29 novembre 2026, migration 20261130000200) : l'image des annonces ne sait
+    // dessiner que les objets de la garde-robe. Il n'est pas annoncé, sans être compté comme inconnu.
+    if (GENRES_SANS_ANNONCE.includes(ligne.data.emplacement)) return;
     const emplacement = (EMPLACEMENTS_OBJETS as readonly string[]).find((e) => e === ligne.data.emplacement) as Emplacement | undefined;
     const fiche = emplacement ? OBJETS[emplacement]?.[ligne.data.objet] : undefined;
     const nom = nomPropre(ligne.data.nom);

@@ -62,6 +62,11 @@ const PAS_DES_CLASSES: PasUneClasse[] = [
     mots: ["carte"],
     raison: "le singulier de « a jeté 1 carte » et « a posé 1 carte face cachée », dans le bandeau d'un match des salles de la main de Gaulois",
   },
+  {
+    fichier: "src/components/village/PochetteCosmetiques.tsx",
+    mots: ["carte"],
+    raison: "le genre « carte » d'un effet reçu d'un booster, comparé à recu.genre",
+  },
 ];
 
 /** Les pages du site (les .astro de src/pages) et leur route, comme `Astro.routePattern`. */

@@ -31,7 +31,7 @@ const ILLISIBLE = "La réponse du serveur est illisible. Rechargez la page.";
 const RARETES_DES_CARTES = ["commun", "peu-commun", "epique", "mystique", "legendaire"] as const;
 
 /** L'image fixe d'une finition sur la carte du membre, devant sa bannière : les cartes voisines du défilé. */
-function VignetteDeLaFinition({ finition, banniere }: { finition: FinitionDuRayon; banniere: HTMLImageElement | null }) {
+export function VignetteDeLaFinition({ finition, banniere }: { finition: FinitionDuRayon; banniere: HTMLImageElement | null }) {
   const toile = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (toile.current) peindreLaVignette(toile.current, finition, banniere);

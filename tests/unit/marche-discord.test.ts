@@ -76,6 +76,19 @@ describe("la lecture des offres et demandes", () => {
     expect(lireReponseDuMarche({ ok: false })).toBeNull();
   });
 
+  it("saute un cadre ou un effet du marché (29 novembre 2026) sans le compter comme inconnu", () => {
+    const lu = lireReponseDuMarche({
+      ok: true,
+      offres_jusqu_a: 14,
+      demandes_jusqu_a: 6,
+      offres: [ligne(13, "cadre", "corde", 150), ligne(14, "tete", "casque-or", 1800)],
+      demandes: [ligne(6, "carte", "arc-en-ciel", 120)],
+    })!;
+    expect(lu.annonces.map(cleDAnnonce)).toEqual(["o14"]);
+    expect(lu.inconnus).toBe(0);
+    expect(lu.offresJusquA).toBe(14);
+  });
+
   it("ne lit rien sans réglage, signale une fonction absente sans fuite de clé", async () => {
     expect((await lireLeMarche(null, null, {})).etat).toBe("sans-reglage");
     const absente = await lireLeMarche(1, 1, { SUPABASE_URL: "https://p.test", SUPABASE_SECRET_KEY: "sb_secret_abcdef" }, async () => {

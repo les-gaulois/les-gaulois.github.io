@@ -20,7 +20,7 @@ import type { Camp, IdDeCompagnon, IdDeLieu, MainParEmplacement, OptionsDuCamp }
 import { hasardDEssai } from "../../src/lib/village/essai-duel";
 import { SALLES_DU_DUEL, gainDuGagnant, partDeLaCagnotte } from "../../src/lib/village/contrat-salles";
 import { CADENAS_DU_MODE_GOD, lireLesSalles, raisonDuCadenas } from "../../src/lib/village/ecran-salles";
-import { baseDeTest, commeMembre, discordDe, migrations, nouveauMembre } from "./banc-pglite";
+import { baseDeTest, commeMembre, discordDe, migrations, nouveauMembre, texteDeMigration } from "./banc-pglite";
 
 const LONG = 300_000;
 let db: PGlite;
@@ -31,6 +31,16 @@ const une = async <T>(sql: string, params: unknown[] = []): Promise<T> => (await
 beforeAll(async () => {
   db = await baseDeTest();
 }, LONG);
+
+/** La sauvegarde (public.export_site) telle qu'une migration la définit. */
+function sauvegardeDe(migration: string): string {
+  const t = texteDeMigration(migration);
+  const debut = t.indexOf("create or replace function public.export_site()");
+  return t.slice(debut, t.indexOf("$$;", debut) + 3);
+}
+/** La migration des salles, et la dernière qui a remplacé la sauvegarde (une migration suivante peut l'avoir fait). */
+const MIGRATION_DES_SALLES = "20261122001000_duel_salles_en_direct.sql";
+const DERNIERE_SAUVEGARDE = migrations().filter((m) => texteDeMigration(m).includes("create or replace function public.export_site()")).at(-1)!;
 afterAll(async () => {
   await db?.close();
 });
@@ -506,7 +516,8 @@ describe("les salles en direct, avec mise", () => {
     await expect(db.query("update internal.duel_cagnotte_mouvements set montant = 1 where true")).rejects.toThrow(/ne se modifie pas/);
     await expect(db.query("update internal.duel_cagnottes set montant = 0 where true")).rejects.toThrow(/que par son journal/);
     const sauvegarde = await une<Record<string, unknown>>("select public.export_site() as r");
-    expect(sauvegarde.version).toBe(13);
+    // Version 13 depuis les salles ; une migration suivante peut l'avoir montée en gardant leurs clés.
+    expect(sauvegarde.version).toBeGreaterThanOrEqual(13);
     expect(sauvegarde).toHaveProperty("duel_cagnotte_mouvements");
     expect(sauvegarde).toHaveProperty("duel_matchs_en_cours", []);
     expect(sauvegarde).toHaveProperty("marche_demandes");
@@ -631,7 +642,15 @@ describe("les salles en direct, avec mise", () => {
     ok(await entrer(c, 1000));
     const avant = await somme();
     const n = await une<number>("select count(*)::int as r from internal.duel_matchs");
-    const r = await db.exec(texteAColler());
+    // Le fichier des salles ne se recolle que sur leur sauvegarde (version 13) : il refuse de faire revenir en arrière une
+    // sauvegarde plus récente. Celle des salles est remise le temps de l'essai, puis la dernière.
+    await db.exec(sauvegardeDe(MIGRATION_DES_SALLES));
+    let r: Awaited<ReturnType<typeof db.exec>>;
+    try {
+      r = await db.exec(texteAColler());
+    } finally {
+      await db.exec(sauvegardeDe(DERNIERE_SAUVEGARDE));
+    }
     expect((r.at(-1)!.rows[0] as { controle: string }).controle).toBe(ATTENDU.replace("fermé", "ouvert"));
     expect(await une<number>("select count(*)::int as r from internal.duel_matchs")).toBe(n);
     expect(await somme()).toBe(avant);

@@ -105,6 +105,8 @@ export const BANNIERE = "banniere";
 export const MODELE = "modele";
 /** Une finition de carte achetée au rayon « Cartes » (« carte/<identifiant> » au journal, migration `20261117001200_cartes_du_gaulois`). */
 export const CARTE = "carte";
+/** Un cadre de la carte (« cadre/<identifiant> » au journal) : connu, mais pas encore dessiné par le robot, il n'est pas annoncé. */
+export const CADRE_SANS_ANNONCE = "cadre";
 export type EmplacementDAchat = EmplacementDObjet | typeof FAMILIER | typeof BANNIERE | typeof MODELE | typeof CARTE;
 
 /** Un objet reçu par un Gaulois, tel que le robot l'annonce. */
@@ -393,6 +395,12 @@ export function lireReponseDesAchats(data: unknown): Extract<LectureDesAchats, {
   let inconnus = 0;
   for (const brut of reponse.data.achats) {
     const ligne = LigneDuServeur.safeParse(brut);
+    // Un cadre de la carte (« cadre/<identifiant> », boutique, booster ou marché) : ce code ne le dessine pas, il n'est pas
+    // annoncé, sans être compté comme inconnu.
+    if (ligne.success && ligne.data.emplacement === CADRE_SANS_ANNONCE) continue;
+    // Un effet (finition de carte) sorti du booster des effets (nature « pochette », « carte/<identifiant> », migration
+    // 20261130000100) : une ouverture de booster de ce genre n'est pas annoncée, sans être comptée comme inconnue.
+    if (ligne.success && ligne.data.emplacement === CARTE && ligne.data.nature === "pochette") continue;
     const nom = ligne.success ? nomPropre(ligne.data.nom) : "";
     const emplacement = ligne.success ? ([...EMPLACEMENTS_OBJETS, FAMILIER, BANNIERE, MODELE, CARTE] as readonly string[]).find((e) => e === ligne.data.emplacement) : undefined;
     // Un familier ne sort que de la pochette des familiers, une bannière que de la boutique ou, pour un trésor, de la
@@ -401,8 +409,9 @@ export function lireReponseDesAchats(data: unknown): Extract<LectureDesAchats, {
     const familierHorsPochette = emplacement === FAMILIER && ligne.success && ligne.data.nature !== "pochette";
     const banniereHorsBoutique = emplacement === BANNIERE && ligne.success && !banniereBienVenue(ligne.data.nature, ligne.data.objet);
     const modeleAuMarche = emplacement === MODELE && ligne.success && ligne.data.nature === "marche_achat";
-    // Une finition de carte ne s'achète qu'à la boutique, et n'est annoncée que si son image fixe est là.
-    const carteHorsBoutique = emplacement === CARTE && ligne.success && (ligne.data.nature !== "achat" || vignetteDeLaCarte(ligne.data.objet) === null);
+    // Une finition de carte s'achète à la boutique ou, depuis le 29 novembre 2026, au marché (le double d'un membre,
+    // migration 20261130000200), et n'est annoncée que si son image fixe est là.
+    const carteHorsBoutique = emplacement === CARTE && ligne.success && ((ligne.data.nature !== "achat" && ligne.data.nature !== "marche_achat") || vignetteDeLaCarte(ligne.data.objet) === null);
     if (!ligne.success || !emplacement || !nom || familierHorsPochette || banniereHorsBoutique || modeleAuMarche || carteHorsBoutique || !choseDe({ emplacement: emplacement as EmplacementDAchat, objet: ligne.data.objet })) {
       inconnus++;
       continue;

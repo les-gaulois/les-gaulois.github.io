@@ -5,7 +5,9 @@ import { fmtInt } from "../../../lib/format";
 import { EMPLACEMENTS_OBJETS, NOMS_EMPLACEMENTS, RARETES, vignetteDeLObjet, type Emplacement, type Rarete, type Tenue } from "../../../lib/gaulois";
 import { TONS } from "../../../lib/jeu/boosters";
 import { PAL } from "../../../lib/jeu/palette";
-import { MARCHE_DEMANDES_MAX, MARCHE_OFFRES_MAX } from "../../../lib/village/contrat";
+import { CADRES } from "../../../lib/village/cadres";
+import { CARTES } from "../../../lib/village/cartes";
+import { GENRES_DU_MARCHE, MARCHE_DEMANDES_MAX, MARCHE_OFFRES_MAX, type EmplacementDuMarche, type GenreDuMarche } from "../../../lib/village/contrat";
 import {
   bandesDeJours,
   colonne,
@@ -31,7 +33,19 @@ import {
   type Sens,
 } from "../../../lib/village/cours-du-marche";
 import { stateres } from "../../../lib/village/ecran-boutique";
-import { lireMarche, messageDuMarche, objetDuMarche, type ObjetDuMarche, type OffreLisible } from "../../../lib/village/ecran-marche";
+import {
+  NOMS_DES_GENRES,
+  choseDuMarche,
+  cleDuCosmetique,
+  cosmetiqueDuMarche,
+  estCosmetique,
+  lireMarche,
+  messageDuMarche,
+  type ChoseDuMarche,
+  type DoubleLisible,
+  type OffreDeCosmetique,
+  type OffreLisible,
+} from "../../../lib/village/ecran-marche";
 import { cleDeLObjet } from "../../../lib/village/fonds-objets";
 import type { PointDuTrait } from "../../../lib/village/trace-lisse";
 import { echelleEntiere } from "../../../lib/village/vestiaire-rayons";
@@ -43,7 +57,7 @@ import { CarteDeCosmetique } from "../CarteDeCosmetique";
 import { Buste, Nom, tenueDe, useGauloisDuClan } from "../clan/gaulois";
 import { DefileDeCartes, piedDuDefile, type CarteDuDefile } from "../DefileDeCartes";
 import { IconeDeRarete } from "../IconeDeRarete";
-import { CaseObjet } from "../MarcheCase";
+import { CaseObjet, ImageDuCosmetique } from "../MarcheCase";
 import { CourbeDuCours, eclaircir, type ProprietesDeLaCourbe } from "./CourbeDuCours";
 
 /**
@@ -59,20 +73,52 @@ import { CourbeDuCours, eclaircir, type ProprietesDeLaCourbe } from "./CourbeDuC
  * offres. Le nom vient de `get_marche`, qui nomme le vendeur de chaque offre ouverte depuis le 14 novembre 2026 (choix du
  * pilote) ; le Gaulois, de la vitrine, par ce nom (`useGauloisDuClan` : un nom porté deux fois montre une silhouette). Les
  * courbes deviennent des écrans de cours lisses (`CourbeDuCours.tsx`) ; elles et les prix restent sans nom.
+ *
+ * Depuis la migration 20261130000200, les cadres et les effets (les finitions de la carte) y passent aussi, par leurs seuls
+ * doubles : deux rayons de plus, « Cadres » et « Effets », qui montrent tout leur catalogue pour qu'on puisse demander ce
+ * que personne ne vend encore, et, dans « Mes échanges », les doubles qu'on peut vendre.
  */
 
 /** La couleur d'une rareté sur l'écran marine des courbes : le bord de ses cases (`TONS` des boosters), éclairci. */
 const couleurDe = (rarete: Rarete): string => eclaircir(TONS[rarete][2], 0.22);
-const ICONE_RAYON = { tete: "rayon-tete", haut: "rayon-haut", bas: "rayon-bas", pieds: "rayon-pieds", arme: "rayon-arme" } as const;
+const ICONE_RAYON = { tete: "rayon-tete", haut: "rayon-haut", bas: "rayon-bas", pieds: "rayon-pieds", arme: "rayon-arme", cadre: "rayon-cadres", carte: "rayon-cartes" } as const;
 /** Les barres des ventes par jour : le bleu du jeu, éclairci pour l'écran marine ; aujourd'hui, en or. */
 const BLEU_DES_VENTES = eclaircir(PAL.B, 0.18);
 /** Les colonnes laissées au bord droit de la grande courbe pour le dernier prix, comme l'axe d'un écran de cours. */
 const GOUTTIERE = 24;
 
 type Volet = "objets" | "prix" | "miens";
-type Lisible = CoursDUnObjet & ObjetDuMarche;
+/**
+ * Une chose du marché et son cours. `connu` : le serveur l'a dans son cours (échangée, en vente ou cherchée) ; sinon, un
+ * cadre ou un effet du catalogue que personne n'échange encore, montré dans son rayon pour être demandé ou vendu : rien de
+ * son cours n'est inventé (aucune vente, pas d'exemplaires dits).
+ */
+type Lisible = CoursDUnObjet & ChoseDuMarche & { connu: boolean };
 /** Une offre ouverte du marché, nommée par le serveur, et la tenue de son vendeur dans la vitrine (`null` : une silhouette). */
-type Vendeur = OffreLisible & { tenue: Tenue | null };
+type Vendeur = (OffreLisible | OffreDeCosmetique) & { tenue: Tenue | null };
+
+/** Les cadres et les effets du catalogue, dans l'ordre de leur rayon. */
+const CATALOGUE: Readonly<Record<GenreDuMarche, readonly { id: string }[]>> = { cadre: CADRES, carte: CARTES };
+
+/** Le cours d'un cadre ou d'un effet que le serveur n'a pas : aucune vente, aucun ordre ; son rayon ne tourne pas. */
+function sansCours(chose: ChoseDuMarche): Lisible {
+  return { ...chose, prixBoutique: null, ventes: [], prix7: null, prixAvant: null, meilleureOffre: null, offres: 0, meilleureDemande: null, demandes: 0, exemplaires: 0, enRayon: true, revientLe: null, connu: false };
+}
+
+/** La chose et son cours, tels que le serveur les a ; un cadre ou un effet qu'il n'a pas, sans cours. */
+function lisibleDe(cours: CoursDuMarche, chose: ChoseDuMarche): Lisible {
+  const suite = cours.objets.find((o) => o.emplacement === chose.emplacement && o.objet === chose.objet);
+  return suite ? { ...suite, ...chose, connu: true } : sansCours(chose);
+}
+
+/** Le mot de la place d'une chose : l'emplacement d'un objet (« Tête »), « Cadre » ou « Effet ». */
+const placeDe = (chose: ChoseDuMarche): string => (estCosmetique(chose) ? NOMS_DES_GENRES[chose.emplacement].un : NOMS_EMPLACEMENTS[chose.emplacement]);
+
+/** « 1 double à vous », « 3 doubles à vous » ; rien sans double. */
+const motDesDoubles = (n: number): string | undefined => (n > 1 ? `${fmtInt(n)} doubles à vous` : n === 1 ? "1 double à vous" : undefined);
+
+/** Le rang d'une carte : les plus échangées d'abord. */
+const activite = (o: Lisible): number => o.ventes.length + o.offres + o.demandes;
 /** Ce que l'écran dit après un geste : une réussite, ou le refus du serveur. */
 type Dit = { texte: string; probleme: boolean } | null;
 
@@ -115,9 +161,17 @@ function Tendance({ avant, apres, points = false }: { avant: number | null; apre
   );
 }
 
-/** La petite image d'un objet, en cases nettes. */
-function Vignette({ objet, place = 40 }: { objet: ObjetDuMarche; place?: number }) {
-  const v = useMemo(() => vignetteDeLObjet(objet.emplacement, objet.objet), [objet.emplacement, objet.objet]);
+/** La petite image d'un objet, en cases nettes ; d'un cadre ou d'un effet, son image fixe en petit. */
+function Vignette({ objet, place = 40 }: { objet: ChoseDuMarche; place?: number }) {
+  const v = useMemo(() => (estCosmetique(objet) ? null : vignetteDeLObjet(objet.emplacement, objet.objet)), [objet]);
+  if (estCosmetique(objet)) {
+    const chose = cosmetiqueDuMarche(objet.emplacement, objet.objet);
+    return chose ? (
+      <span class="marche-vignette marche-vignette-image" aria-hidden="true">
+        <ImageDuCosmetique chose={chose} />
+      </span>
+    ) : null;
+  }
   if (!v) return null;
   return <Pixels largeur={v.largeur} hauteur={v.hauteur} cases={v.cases} echelle={echelleEntiere(v.largeur, v.hauteur, place, 6)} class="marche-vignette" />;
 }
@@ -221,10 +275,10 @@ function BandeauDuVendeur({ cours, vendeurs, maintenant }: { cours: Lisible; ven
  * Ce que dit une carte du défilé aux lecteurs d'écran : d'abord ce qu'elle écrit, dans son ordre (le nom, l'emplacement, la
  * rareté, « hors rayon », le prix ou son mot), puis sa dernière vente et son vendeur.
  */
-function motsDeLaCarte(cours: Lisible, carte: CarteDuDefile, vendeurs: readonly Vendeur[] | null, maintenant: number, aujourdhui: string): string {
+function motsDeLaCarte(cours: Lisible, carte: CarteDuDefile, vendeurs: readonly Vendeur[] | null, maintenant: number, aujourdhui: string, doubles = 0): string {
   const dernier = derniereVente(cours);
   const pied = carte.prix !== null ? stateres(carte.prix) : (carte.mot ?? "").toLowerCase();
-  const mots = [cours.nom, NOMS_EMPLACEMENTS[cours.emplacement].toLowerCase(), RARETES[cours.rarete].nom.toLowerCase(), cours.enRayon ? null : "hors rayon", pied, dernier ? `dernière vente ${jourEnMots(dernier.jour, aujourdhui)}` : "pas de vente ces 30 jours"];
+  const mots = [cours.nom, placeDe(cours).toLowerCase(), RARETES[cours.rarete].nom.toLowerCase(), cours.enRayon ? null : "hors rayon", motDesDoubles(doubles) ?? null, pied, dernier ? `dernière vente ${jourEnMots(dernier.jour, aujourdhui)}` : "pas de vente ces 30 jours"];
   if (vendeurs) {
     const v = vendeurDeLObjet(vendeurs, cours);
     if (v) mots.push(`${v.offre.a_moi ? "votre offre" : `vendu par ${v.offre.vendeur}`} à ${stateres(v.offre.prix)}, encore ${finDeLOrdre(v.offre.expire_le, maintenant).toLowerCase()}`, v.autres > 0 ? `et ${v.autres} ${v.autres > 1 ? "autres offres" : "autre offre"}` : null);
@@ -260,35 +314,50 @@ function SousLaCarte({ cours, vendeurs, onOuvrir }: { cours: Lisible; vendeurs: 
 /**
  * Le volet « Les objets » : les rayons, puis les cartes qui défilent (29 novembre 2026, demande du pilote : « que les cartes
  * du marché défilent comme le reste du jeu »), les plus échangées d'abord, chacune sous le bandeau de son vendeur. Un appui
- * sur la carte du milieu, ou « Voir son cours », ouvre sa fiche.
+ * sur la carte du milieu, ou « Voir son cours », ouvre sa fiche. « Tout » et les rayons d'objets montrent ce que le marché
+ * échange ; les rayons Cadres et Effets montrent tout leur catalogue, les échangés d'abord, puis ceux dont l'appelant a des
+ * doubles (`doubles`, les siens), pour demander ce que personne ne vend encore ou mettre un double en vente.
  */
-function LesObjets({ cours, vendeurs, onOuvrir }: { cours: CoursDuMarche; vendeurs: readonly Vendeur[] | null; onOuvrir: (o: Lisible) => void }) {
-  const [rayon, setRayon] = useState<Emplacement | null>(null);
+function LesObjets({ cours, vendeurs, doubles, onOuvrir }: { cours: CoursDuMarche; vendeurs: readonly Vendeur[] | null; doubles: readonly DoubleLisible[]; onOuvrir: (o: Lisible) => void }) {
+  const [rayon, setRayon] = useState<EmplacementDuMarche | null>(null);
   const [vue, setVue] = useState<string | null>(null);
   const maintenant = Date.now();
   const lisibles = useMemo(
     () =>
       cours.objets
-        .flatMap((o) => {
-          const fiche = objetDuMarche(o.emplacement, o.objet);
-          return fiche ? [{ ...o, ...fiche }] : [];
+        .flatMap((o): Lisible[] => {
+          const fiche = choseDuMarche(o.emplacement, o.objet);
+          return fiche ? [{ ...o, ...fiche, connu: true }] : [];
         })
-        .sort((p, q) => q.ventes.length + q.offres + q.demandes - (p.ventes.length + p.offres + p.demandes)),
+        .sort((p, q) => activite(q) - activite(p)),
     [cours],
   );
-  const montres = lisibles.filter((o) => !rayon || o.emplacement === rayon);
+  const doublesDe = (o: ChoseDuMarche): number => (estCosmetique(o) ? (doubles.find((d) => d.emplacement === o.emplacement && d.objet === o.objet)?.quantite ?? 0) : 0);
+  const montres = useMemo(() => {
+    if (!rayon || !estCosmetique({ emplacement: rayon })) return lisibles.filter((o) => !rayon || o.emplacement === rayon);
+    const genre = rayon as GenreDuMarche;
+    const combien = (id: string) => doubles.find((d) => d.emplacement === genre && d.objet === id)?.quantite ?? 0;
+    return CATALOGUE[genre]
+      .flatMap((c) => {
+        const chose = cosmetiqueDuMarche(genre, c.id);
+        return chose ? [lisibleDe(cours, chose)] : [];
+      })
+      .sort((p, q) => activite(q) - activite(p) || combien(q.objet) - combien(p.objet));
+  }, [rayon, lisibles, cours, doubles]);
   const parId = new Map<string, Lisible>(montres.map((o) => [`${o.emplacement}/${o.objet}`, o]));
   const cartes = montres.map((o): CarteDuDefile => {
     const dernier = derniereVente(o);
+    const n = doublesDe(o);
     const carte: CarteDuDefile = {
       id: `${o.emplacement}/${o.objet}`,
       nom: o.nom,
       rarete: o.rarete,
       prix: dernier?.prix ?? (vendeurs === null ? o.meilleureOffre : null),
-      mot: dernier ? null : o.offres > 0 ? "En vente" : "Cherché",
-      marque: o.enRayon ? null : "Hors rayon",
+      mot: dernier ? null : o.offres > 0 ? "En vente" : o.demandes > 0 || o.connu ? "Cherché" : "Pas de vente",
+      // Un cadre ou un effet n'est jamais hors du rayon : la marque dit ses doubles.
+      marque: !o.enRayon ? "Hors rayon" : n > 1 ? `${fmtInt(n)} doubles` : n === 1 ? "1 double" : null,
     };
-    return { ...carte, dit: motsDeLaCarte(o, carte, vendeurs, maintenant, cours.aujourdhui) };
+    return { ...carte, dit: motsDeLaCarte(o, carte, vendeurs, maintenant, cours.aujourdhui, n) };
   });
   const milieu = (vue !== null ? parId.get(vue) : undefined) ?? montres[0];
   const carte = (c: CarteDuDefile) => {
@@ -297,16 +366,21 @@ function LesObjets({ cours, vendeurs, onOuvrir }: { cours: CoursDuMarche; vendeu
     return (
       <div class="marche-dc">
         {vendeurs && <BandeauDuVendeur cours={o} vendeurs={vendeurs} maintenant={maintenant} />}
-        <CarteDeCosmetique nom={o.nom} rarete={o.rarete} cle={cleDeLObjet(o.emplacement, o.objet)} dessin={vignetteDeLObjet(o.emplacement, o.objet)} pied={piedDuDefile(c)} sansBoite />
+        {estCosmetique(o) ? (
+          <CarteDeCosmetique nom={o.nom} rarete={o.rarete} cle={cleDuCosmetique(o)} dessin={null} effets={null} type={placeDe(o)} imagePleine image={<ImageDuCosmetique chose={o} />} pied={piedDuDefile(c)} sansBoite />
+        ) : (
+          <CarteDeCosmetique nom={o.nom} rarete={o.rarete} cle={cleDeLObjet(o.emplacement, o.objet)} dessin={vignetteDeLObjet(o.emplacement, o.objet)} pied={piedDuDefile(c)} sansBoite />
+        )}
       </div>
     );
   };
+  const nomDuRayon = (e: EmplacementDuMarche): string => (estCosmetique({ emplacement: e }) ? NOMS_DES_GENRES[e as GenreDuMarche].des : NOMS_EMPLACEMENTS[e as Emplacement]);
   return (
     <section class="marche-objets jeu-panneau jeu-n9" aria-label="Les objets du marché" data-testid="marche-objets">
       <div class="marche-filtre" role="group" aria-label="Montrer un rayon">
         <BoutonDuJeu t="Tout" bleu={rayon !== null} presse={rayon === null} onClick={() => setRayon(null)} />
-        {EMPLACEMENTS_OBJETS.map((e) => (
-          <BoutonDuJeu key={e} t={NOMS_EMPLACEMENTS[e]} bleu={rayon !== e} presse={rayon === e} icone={ICONE_RAYON[e]} onClick={() => setRayon(rayon === e ? null : e)} />
+        {[...EMPLACEMENTS_OBJETS, ...GENRES_DU_MARCHE].map((e) => (
+          <BoutonDuJeu key={e} t={nomDuRayon(e)} bleu={rayon !== e} presse={rayon === e} icone={ICONE_RAYON[e]} testid={estCosmetique({ emplacement: e }) ? `marche-rayon-${e}` : undefined} onClick={() => setRayon(rayon === e ? null : e)} />
         ))}
       </div>
       {montres.length > 0 ? (
@@ -322,7 +396,7 @@ function LesObjets({ cours, vendeurs, onOuvrir }: { cours: CoursDuMarche; vendeu
               if (o) onOuvrir(o);
             }}
             forme="objet"
-            label={rayon ? `Le marché, ${NOMS_EMPLACEMENTS[rayon].toLowerCase()}` : "Le marché"}
+            label={rayon ? `Le marché, ${nomDuRayon(rayon).toLowerCase()}` : "Le marché"}
             carte={carte}
             testid="marche-cartes"
           >
@@ -412,7 +486,10 @@ function FicheDeLObjet({
   const H = 52;
   const [confirme, setConfirme] = useState<"achat" | "vente" | null>(null);
   const [saisie, setSaisie] = useState<"demande" | "vente" | null>(null);
-  const prixBoutique = fiche?.prixBoutique ?? prixMaxDe(cours);
+  // Le prix de la boutique, le plus haut permis : celui que le serveur a dit. Sans lui (un cadre ou un effet que personne
+  // n'échange encore, avant sa fiche), il ne s'écrit pas et ne se trace pas : la courbe prend seulement son échelle des ventes.
+  const prixConnu = fiche?.prixBoutique ?? cours.prixBoutique;
+  const prixBoutique = prixConnu ?? prixMaxDe(cours);
   // Après chaque geste, la fiche se relit : la confirmation et le prix en cours d'écriture s'effacent avec l'ancienne.
   useEffect(() => {
     setConfirme(null);
@@ -429,7 +506,7 @@ function FicheDeLObjet({
   }, [fiche, cours, depuis, a, max, prixBoutique]);
   const dernier = cours.ventes[cours.ventes.length - 1] ?? null;
   const mots: MotDePlanche[] = [
-    { x: 3, y: dessin.plafond - 4, aGauche: true, contenu: <span class="ec-mot ec-mot-boutique">Boutique {fmtInt(prixBoutique)}</span> },
+    ...(prixConnu !== null ? [{ x: 3, y: dessin.plafond - 4, aGauche: true, contenu: <span class="ec-mot ec-mot-boutique">Boutique {fmtInt(prixConnu)}</span> }] : []),
     ...dessin.bandes.filter((b) => b.a - b.de >= 24).map((b) => ({ x: Math.round((b.de + b.a) / 2), y: H - 5, secondaire: true, contenu: <span class="ec-mot">En rayon</span> })),
   ];
   const offre = fiche?.offre ?? null;
@@ -438,6 +515,9 @@ function FicheDeLObjet({
   const demande = fiche?.demande ?? null;
   const possede = (fiche?.possede ?? 0) > 0;
   const vendable = (fiche?.vendables ?? 0) > 0;
+  // Un cadre ou un effet : seul un double part, jamais l'exemplaire de la collection.
+  const cosmetique = estCosmetique(cours);
+  const leVotre = cosmetique ? "un double" : "le vôtre";
   const nombreOffres = fiche ? fiche.carnet.offres.reduce((s, l) => s + l.nombre, 0) : cours.offres;
   const nombreDemandes = fiche ? fiche.carnet.demandes.reduce((s, l) => s + l.nombre, 0) : cours.demandes;
   const depart = saisie === "demande" ? (offre?.prix ?? dernier?.prix ?? prixBoutique) : (demande?.prix ?? dernier?.prix ?? prixBoutique);
@@ -452,7 +532,7 @@ function FicheDeLObjet({
       <div class="marche-fiche-corps">
         <div class="marche-fiche-carte">
           <span class="marche-case">
-            <CaseObjet objet={cours} mention={`${fmtInt(cours.exemplaires)} dans le clan`} />
+            <CaseObjet objet={cours} mention={cours.connu ? `${fmtInt(cours.exemplaires)} dans le clan` : undefined} />
           </span>
           {!cours.enRayon && <Etiquette t="Hors rayon" ton="or" dit={cours.revientLe ? `pas à la boutique avant ${jourEnMots(cours.revientLe.slice(0, 10), a)}` : "pas à la boutique cette semaine"} />}
         </div>
@@ -462,7 +542,7 @@ function FicheDeLObjet({
             hauteur: H,
             titre: cours.ventes.length > 0 ? `Prix de « ${cours.nom} » depuis ${jourEnMots(depuis, a)} : ${cours.ventes.map((v) => `${fmtInt(v.prix)} ${jourEnMots(v.jour, a)}`).join(", ")}.` : `« ${cours.nom} » ne s'est pas encore vendu au marché.`,
             bandes: dessin.bandes,
-            lignes: [{ rangee: dessin.plafond, couleur: PAL.O, pointille: true }],
+            lignes: prixConnu !== null ? [{ rangee: dessin.plafond, couleur: PAL.O, pointille: true }] : [],
             traits: [{ points: dessin.jours.map((p) => [p.x, p.y] as const), couleur: neon, epais: true, aire: true, jusqua: placeDuJour(a, depuis, a, L) }],
             pieces: dessin.pieces,
             grandePiece: dessin.derniere ? [dessin.derniere.x, dessin.derniere.y] : null,
@@ -497,17 +577,19 @@ function FicheDeLObjet({
           <Geste titre="Vendre" prix={demande?.prix ?? null} nombre={nombreDemandes > 1 ? `${nombreDemandes} le cherchent` : nombreDemandes === 1 ? "1 le cherche" : "Personne ne le cherche"}>
             {!possede ? (
               <Px t="Vous ne l'avez pas" couleur="doux" plie />
+            ) : !vendable && cosmetique ? (
+              <Px t="Seul un double part" couleur="doux" plie dit="Seul un double part au marché : le premier exemplaire reste dans votre collection" />
             ) : !vendable ? (
               <Px t="Le vôtre ne peut pas partir" couleur="doux" plie dit="Le vôtre ne peut pas partir : porté seul, gravé à la forge, ou acheté au marché" />
             ) : confirme === "vente" && demande ? (
               <>
-                <BoutonDuJeu t={`Recevoir ${fmtInt(demande.prix)}`} icone="action-vendre" disabled={occupe} dit={`Confirmer : vendre le vôtre pour ${stateres(demande.prix)}`} onClick={() => onPrendre("vente", demande.id, demande.prix)} />
+                <BoutonDuJeu t={`Recevoir ${fmtInt(demande.prix)}`} icone="action-vendre" disabled={occupe} dit={`Confirmer : vendre ${leVotre} pour ${stateres(demande.prix)}`} onClick={() => onPrendre("vente", demande.id, demande.prix)} />
                 <BoutonDuJeu t="Non" bleu onClick={() => setConfirme(null)} />
               </>
             ) : (
               <>
-                {demande && <BoutonDuJeu t="Vendre" icone="action-vendre" disabled={occupe} dit={`Vendre le vôtre au plus offrant, ${stateres(demande.prix)}`} onClick={() => setConfirme("vente")} />}
-                <BoutonDuJeu t="Mon prix" bleu icone="action-vendre" disabled={occupe} dit="Mettre le vôtre en vente à votre prix" onClick={() => setSaisie("vente")} />
+                {demande && <BoutonDuJeu t="Vendre" icone="action-vendre" disabled={occupe} dit={`Vendre ${leVotre} au plus offrant, ${stateres(demande.prix)}`} onClick={() => setConfirme("vente")} />}
+                <BoutonDuJeu t="Mon prix" bleu icone="action-vendre" disabled={occupe || prixConnu === null} dit={`Mettre ${leVotre} en vente à votre prix`} onClick={() => setSaisie("vente")} />
               </>
             )}
           </Geste>
@@ -586,8 +668,11 @@ function LesPrix({ cours }: { cours: CoursDuMarche }) {
   );
 }
 
-/** Le volet « Mes échanges », à son seul titulaire : ses offres, ses demandes, ce qu'il a acheté ou vendu. */
-function Miens({ miens, aujourdhui, occupe, onRetirer }: { miens: MesEchanges; aujourdhui: string; occupe: boolean; onRetirer: (sorte: "offre" | "demande", o: MonOrdre) => void }) {
+/**
+ * Le volet « Mes échanges », à son seul titulaire : ses offres, ses demandes, ce qu'il a acheté ou vendu, et ses doubles de
+ * cadres et d'effets, qui peuvent partir au marché (`onVendre` ouvre leur fiche).
+ */
+function Miens({ miens, aujourdhui, occupe, onRetirer, onVendre }: { miens: MesEchanges; aujourdhui: string; occupe: boolean; onRetirer: (sorte: "offre" | "demande", o: MonOrdre) => void; onVendre: (d: DoubleLisible) => void }) {
   const maintenant = Date.now();
   const Ordre = ({ o, sorte }: { o: MonOrdre; sorte: "offre" | "demande" }) => (
     <li class="marche-ordre">
@@ -603,6 +688,24 @@ function Miens({ miens, aujourdhui, occupe, onRetirer }: { miens: MesEchanges; a
   return (
     <section class="marche-miens jeu-panneau jeu-n9" aria-label="Mes échanges" data-testid="marche-miens">
       {rien && <Px t="Rien d'échangé ces 30 derniers jours" couleur="doux" plie classe="marche-vide" />}
+      {miens.doubles.length > 0 && (
+        <>
+          <SousTitre t="Mes doubles à vendre" icone="action-vendre">
+            <span class="boutique-jeu-compte tnum">{fmtInt(miens.doubles.reduce((s, d) => s + d.quantite, 0))}</span>
+          </SousTitre>
+          <ul class="marche-ordres" data-testid="marche-doubles">
+            {miens.doubles.map((d) => (
+              <li key={`${d.emplacement}/${d.objet}`} class="marche-ordre">
+                <span class="marche-case">
+                  <CaseObjet objet={d} mention={motDesDoubles(d.quantite)} />
+                </span>
+                <Px t={`Jusqu'à ${fmtInt(d.prixMax)}`} couleur="doux" dit={`Jusqu'à ${stateres(d.prixMax)}, le prix de son rayon`} />
+                <BoutonDuJeu t="Vendre" icone="action-vendre" disabled={occupe} dit={`Vendre un double de « ${d.nom} »`} onClick={() => onVendre(d)} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {miens.offres.length > 0 && (
         <>
           <SousTitre t="Je vends" icone="action-vendre">
@@ -659,7 +762,7 @@ export function LeMarche() {
   const [fiche, setFiche] = useState<FicheDuCours | null>(null);
   const [dit, setDit] = useState<Dit>(null);
   const [occupe, setOccupe] = useState(false);
-  const [offres, setOffres] = useState<OffreLisible[] | null>(null);
+  const [offres, setOffres] = useState<(OffreLisible | OffreDeCosmetique)[] | null>(null);
   // Le Gaulois de chaque vendeur, retrouvé dans la vitrine par son nom (lue une fois par page).
   const gaulois = useGauloisDuClan();
   const vendeurs = useMemo<Vendeur[] | null>(() => offres?.map((o) => ({ ...o, tenue: tenueDe(gaulois, o.vendeur) })) ?? null, [offres, gaulois]);
@@ -688,7 +791,8 @@ export function LeMarche() {
   const lireVendeurs = useCallback(async () => {
     try {
       const lu = lireMarche(await call<unknown>("get_marche"));
-      if (lu) setOffres(lu.offres);
+      // Les offres d'objets, puis celles de cadres et d'effets (migration 20261130000200).
+      if (lu) setOffres([...lu.offres, ...lu.offresDeCosmetiques]);
     } catch {
       // Le bandeau attend la prochaine lecture ; les dernières offres lues restent.
     }
@@ -721,7 +825,7 @@ export function LeMarche() {
     void lireVendeurs();
     if (ouvert && cours) {
       const suite = cours.objets.find((o) => o.emplacement === ouvert.emplacement && o.objet === ouvert.objet);
-      const nouveau = suite ? { ...ouvert, ...suite } : ouvert;
+      const nouveau = suite ? { ...ouvert, ...suite, connu: true } : ouvert;
       setOuvert(nouveau);
       void lireLaFiche(nouveau);
     }
@@ -741,11 +845,13 @@ export function LeMarche() {
     }
   };
 
+  /** Où attend ce qu'on vient de recevoir : un objet au vestiaire, un cadre ou un effet dans sa collection. */
+  const ouIlAttend = (chose: ChoseDuMarche): string => (estCosmetique(chose) ? "Il est dans votre collection, pour votre carte." : "Il vous attend au vestiaire.");
   const prendre = (sens: "achat" | "vente", id: number, prix: number) => {
     if (!ouvert) return;
     const nom = ouvert.nom;
     void (sens === "achat"
-      ? agir("acheter_offre", { p_id: id }, () => `« ${nom} » est à vous, pour ${stateres(prix)}. Il vous attend au vestiaire.`)
+      ? agir("acheter_offre", { p_id: id }, () => `« ${nom} » est à vous, pour ${stateres(prix)}. ${ouIlAttend(ouvert)}`)
       : agir("servir_demande", { p_id: id }, () => `« ${nom} » est vendu : vous recevez ${stateres(prix)}.`));
   };
   const proposer = (sens: "demande" | "vente", prix: number) => {
@@ -764,7 +870,7 @@ export function LeMarche() {
   };
   const retirer = (sorte: "offre" | "demande", o: MonOrdre) => {
     void (sorte === "offre"
-      ? agir("retirer_offre", { p_id: o.id }, () => `« ${o.nom} » est revenu dans votre inventaire.`)
+      ? agir("retirer_offre", { p_id: o.id }, () => (estCosmetique(o) ? `« ${o.nom} » vous revient, en double.` : `« ${o.nom} » est revenu dans votre inventaire.`))
       : agir("retirer_demande", { p_id: o.id }, () => `Vous ne demandez plus « ${o.nom} » : ${stateres(o.prix)} reviennent dans votre bourse.`));
   };
 
@@ -833,12 +939,23 @@ export function LeMarche() {
         (ouvert ? (
           <FicheDeLObjet key={`${ouvert.emplacement}/${ouvert.objet}`} cours={ouvert} fiche={fiche} vendeurs={vendeurs} depuis={cours.depuis} aujourdhui={cours.aujourdhui} occupe={occupe} onFermer={() => setOuvert(null)} onPrendre={prendre} onProposer={proposer} />
         ) : (
-          <LesObjets cours={cours} vendeurs={vendeurs} onOuvrir={ouvrir} />
+          <LesObjets cours={cours} vendeurs={vendeurs} doubles={miens?.doubles ?? []} onOuvrir={ouvrir} />
         ))}
       {volet === "prix" && <LesPrix cours={cours} />}
       {volet === "miens" &&
         (miens ? (
-          <Miens miens={miens} aujourdhui={cours.aujourdhui} occupe={occupe} onRetirer={retirer} />
+          <Miens
+            miens={miens}
+            aujourdhui={cours.aujourdhui}
+            occupe={occupe}
+            onRetirer={retirer}
+            onVendre={(d) => {
+              setVolet("objets");
+              // Le prix d'aujourd'hui du double, que le serveur a dit avec lui : la fiche l'écrit avant d'avoir lu son cours.
+              const lisible = lisibleDe(cours, { emplacement: d.emplacement, objet: d.objet, nom: d.nom, rarete: d.rarete });
+              ouvrir({ ...lisible, prixBoutique: lisible.prixBoutique ?? d.prixMax });
+            }}
+          />
         ) : (
           <section class="marche-miens jeu-panneau jeu-n9" aria-label="Mes échanges">
             <Px t={miensEnPanne ?? "Lecture de vos échanges"} couleur={miensEnPanne ? "texte" : "doux"} plie classe="marche-vide" />
