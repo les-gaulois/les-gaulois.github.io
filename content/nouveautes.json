@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-29",
+    "kind": "corrige",
+    "rank": "staff",
+    "title": "Le duel ne reste plus vide",
+    "body": "Si l'écran du nouveau duel ne peut pas s'afficher, il le dit, avec la cause et un bouton pour réessayer, au lieu de rester vide sur son décor.",
+    "link": {
+      "href": "/village#duel",
+      "label": "Le duel"
+    }
+  },
+  {
+    "date": "2026-11-29",
     "kind": "nouveau",
     "rank": "top",
     "title": "La grande table : le poker en direct",

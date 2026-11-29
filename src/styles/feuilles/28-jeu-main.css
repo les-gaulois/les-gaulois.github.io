@@ -1675,3 +1675,20 @@
   height: auto;
   padding: 20px;
 }
+
+/* ---------- Le garde du duel (GardeDuDuel.tsx) : une panne d'affichage dite en clair, au lieu d'un écran vide ---------- */
+.mg-garde {
+  position: static;
+  width: auto;
+  max-width: 640px;
+  height: auto;
+  margin: 24px auto;
+  padding: 20px;
+}
+.mg-garde-detail {
+  display: block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+  color: var(--ecriture);
+}

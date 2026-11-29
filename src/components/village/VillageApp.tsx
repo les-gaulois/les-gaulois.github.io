@@ -25,6 +25,7 @@ import VitrineDuJeu from "./VitrineDuJeu";
 import { ANCRE_DUEL, useAccesAuDuel } from "./duel/acces";
 import { ANCRE_CASINO, casinoDejaVu, noterCasinoVu, useCasinoDuServeur } from "./casino/acces";
 import { ANCRE_MAIN, useMainDuServeur } from "./main/acces";
+import { GardeDuDuel } from "./main/GardeDuDuel";
 import { pollsAwaitingVote } from "../../lib/compte/qg";
 import { predictionClosed, predictionToDo } from "../../lib/compte/qg-semaine";
 import { waitingOthers } from "../../lib/compte/salons";
@@ -378,7 +379,9 @@ export default function VillageApp() {
             {surLeDuel &&
               (nouveauDuel && main.etat ? (
                 LaMain ? (
-                  <LaMain etat={main.etat} relire={main.relire} carte={carte} />
+                  <GardeDuDuel>
+                    <LaMain etat={main.etat} relire={main.relire} carte={carte} />
+                  </GardeDuDuel>
                 ) : (
                   <Loading label="Préparation du duel…" />
                 )
