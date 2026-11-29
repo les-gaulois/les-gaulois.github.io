@@ -378,16 +378,8 @@
   pointer-events: none;
   opacity: 0;
 }
-.vj-emplacement[aria-selected="true"]::before,
-.vj-emplacement[data-cible]::before {
+.vj-emplacement[aria-selected="true"]::before {
   opacity: 1;
-}
-.vj-emplacement[data-cible] .vj-emplacement-image {
-  transform: translateY(calc(-2 * var(--jeu-p)));
-}
-.vj-emplacement[data-cible]::before {
-  /* Une respiration lente, en quelques pas de pixel : rien qui saute ni clignote (« animations calmes »). */
-  animation: vj-vise 2.6s steps(4, jump-none) infinite alternate;
 }
 /* L'éclat d'un essai : la tenue à l'écran n'est pas encore enregistrée à cet emplacement. */
 .vj-emplacement[data-essai]::after {
@@ -425,46 +417,7 @@
     transform: none;
   }
 }
-@keyframes vj-vise {
-  from {
-    scale: 1;
-  }
-  to {
-    scale: 1.08;
-  }
-}
 
-/* La prise : le viseur se pose autour du Gaulois pour dire où lâcher la carte ; il se resserre quand elle est au-dessus. */
-.vj-gaulois::before {
-  content: "";
-  position: absolute;
-  z-index: 3;
-  inset: calc(-5 * var(--jeu-p)) calc(-5 * var(--jeu-p)) calc(-2 * var(--jeu-p));
-  border: calc(6 * var(--jeu-p)) solid transparent;
-  border-image: var(--jeu-v-viseur) 6 / calc(6 * var(--jeu-p)) stretch;
-  image-rendering: pixelated;
-  pointer-events: none;
-  opacity: 0;
-}
-.vj-scene[data-attente] .vj-gaulois::before {
-  opacity: 1;
-  animation: vj-attend 2.6s steps(3, jump-none) infinite alternate;
-}
-.vj-scene[data-survol] .vj-gaulois::before {
-  inset: calc(-2 * var(--jeu-p)) calc(-2 * var(--jeu-p)) 0;
-  animation: none;
-}
-.vj-scene[data-survol] .gaulois-cadre {
-  filter: brightness(1.08);
-}
-@keyframes vj-attend {
-  from {
-    inset: calc(-5 * var(--jeu-p)) calc(-5 * var(--jeu-p)) calc(-2 * var(--jeu-p));
-  }
-  to {
-    inset: calc(-7 * var(--jeu-p)) calc(-7 * var(--jeu-p)) calc(-4 * var(--jeu-p));
-  }
-}
 
 /* ---------- Les actions sous le Gaulois ---------- */
 
@@ -638,21 +591,6 @@
   }
 }
 
-/* Les cartes : une rangée qui défile de côté sur téléphone (le doigt qui part vers le haut prend la carte), une grille sur un
-   grand écran (le doigt qui part de côté la prend). La rangée va jusqu'aux bords du plateau. */
-.vestiaire-jeu .vj-cartes .cases {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: calc(5 * var(--jeu-p));
-  margin: 0 calc(-1 * var(--vj-marge));
-  padding: calc(4 * var(--jeu-p)) var(--vj-marge) calc(5 * var(--jeu-p));
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  scroll-padding-inline: var(--vj-marge);
-  scrollbar-width: thin;
-}
 .vestiaire-jeu .case {
   flex: none;
   width: calc(58 * var(--jeu-p));
@@ -676,20 +614,6 @@
 }
 .vestiaire-jeu .case .plaque-coin {
   top: 3.75rem;
-}
-@media (min-width: 80rem) {
-  .vestiaire-jeu .vj-cartes .cases {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(calc(58 * var(--jeu-p)), 1fr));
-    gap: calc(6 * var(--jeu-p)) calc(5 * var(--jeu-p));
-    margin: 0;
-    padding: calc(2 * var(--jeu-p)) 0 0;
-    overflow: visible;
-  }
-  .vestiaire-jeu .vj-cartes .case {
-    width: auto;
-    touch-action: pan-y;
-  }
 }
 /* Le survol soulève la carte, le clic l'enfonce : plus d'anneau autour d'elle. */
 .vestiaire-jeu .case:hover {
@@ -730,26 +654,10 @@
   outline: calc(2 * var(--jeu-p)) solid var(--jeu-or-focus);
   outline-offset: var(--jeu-p);
 }
-.vestiaire-jeu .case[data-prise] {
-  opacity: 0.3;
-}
-
-/* La carte qui suit le pointeur, posée sur la page (Essayage.tsx) : la même carte, sans la mise en page du vestiaire. */
-.vestiaire-jeu.vj-fantome {
-  display: block;
-  max-width: none;
-  padding: 0;
-}
-.vj-fantome .case {
-  cursor: grabbing;
-  filter: drop-shadow(0 calc(3 * var(--jeu-p)) 0 var(--jeu-ombre));
-}
 
 /* ---------- Le mouvement s'arrête avec la pause et « réduire les animations » ---------- */
 
-:root.fx-off .vj-emplacement.vj-recoit .vj-emplacement-image,
-:root.fx-off .vj-emplacement[data-cible]::before,
-:root.fx-off .vj-scene[data-attente] .vj-gaulois::before {
+:root.fx-off .vj-emplacement.vj-recoit .vj-emplacement-image {
   animation: none;
 }
 :root.fx-off .vj-emplacement-image,
@@ -757,9 +665,7 @@
   transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .vj-emplacement.vj-recoit .vj-emplacement-image,
-  .vj-emplacement[data-cible]::before,
-  .vj-scene[data-attente] .vj-gaulois::before {
+  .vj-emplacement.vj-recoit .vj-emplacement-image {
     animation: none;
   }
   .vj-emplacement-image,

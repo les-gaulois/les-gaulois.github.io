@@ -1833,7 +1833,7 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
                 </div>
               </div>
             )}
-            {/* Les pochettes : l'étal, puis la carte de celle qui y est choisie ; celles des bannières et des Gaulois
+            {/* Les pochettes : les boosters qui défilent, puis la carte de celui du milieu ; celles des bannières et des Gaulois
                 uniques viennent de leurs sections, juste dessous. Une fonction en panne n'emporte pas les autres pochettes. */}
             {rayon === RAYON_POCHETTES && (
               <>

@@ -192,8 +192,9 @@ function Couleur(props: Choix) {
 function Visage(props: Choix & { emplacement: EmplacementDuVisage }) {
   const { emplacement, tenue } = props;
   const nu = visageNu(tenue);
-  // 24 cases : la carte agrandit la tête deux fois (`placerLaChose`), là où les 40 cases d'une coupe restent à une fois.
-  const cartes = Object.entries(OBJETS[emplacement]).map(([id, objet]) => carteDuTrait(id, objet, portrait(changerObjet(nu, emplacement, id), 6, 24), fondDeLObjet(emplacement, id), etatDeLaCase(props, emplacement, id)));
+  // 24 cases, des rangées 9 à 32 (la langue tirée et le menton compris) : la carte agrandit la tête deux fois
+  // (`placerLaChose`), là où les 40 cases d'une coupe restent à une fois.
+  const cartes = Object.entries(OBJETS[emplacement]).map(([id, objet]) => carteDuTrait(id, objet, portrait(changerObjet(nu, emplacement, id), 9, 24), fondDeLObjet(emplacement, id), etatDeLaCase(props, emplacement, id)));
   return <DefileDuChoix titre={NOMS_EMPLACEMENTS[emplacement]} cle={emplacement} cartes={cartes} aLEcran={objetPorte(tenue, emplacement)} mettre={mettreLaCle(props, emplacement, (id) => changerObjet(tenue, emplacement, id))} />;
 }
 
@@ -570,6 +571,7 @@ export function RayonDuCorps({ v, pastille, apresLEssai }: { v: LeVestiaire; pas
         <MonCorps
           etat={modeles.etat}
           tenue={tenue}
+          enregistree={v.enregistree}
           onChange={(suite) => {
             v.changer(suite);
             apresLEssai?.();

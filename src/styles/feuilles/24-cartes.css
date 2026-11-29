@@ -769,36 +769,6 @@ button.cc-carte:focus-visible .cc-face {
     justify-content: start;
   }
 }
-/* Au vestiaire du jeu, sous 80 rem : la rangée qui défile sous le Gaulois, les cartes à leur largeur ; le doigt qui part
-   vers le haut prend la carte (Essayage.tsx), celui qui part de côté fait défiler. */
-.vestiaire-jeu .vj-cartes .cc-place {
-  flex: none;
-  /* 160 pixels, un peu plus quand le vestiaire grandit sur un grand écran (18-jeu-vestiaire.css). */
-  width: max(160px, calc(60 * var(--jeu-p)));
-  scroll-snap-align: start;
-}
-.vestiaire-jeu button.cc-carte {
-  touch-action: pan-x;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  cursor: grab;
-}
-@media (min-width: 80rem) {
-  .vestiaire-jeu .vj-cartes .cases.cc-grille {
-    grid-template-columns: repeat(auto-fill, max(160px, calc(60 * var(--jeu-p))));
-    gap: 16px 12px;
-  }
-  /* Toute la colonne, jamais « auto » : avec ses marges automatiques, la carte prendrait la taille de son contenu, nulle
-     (elle se mesure sur sa largeur). */
-  .vestiaire-jeu .vj-cartes .cc-place {
-    width: 100%;
-  }
-  .vestiaire-jeu button.cc-carte {
-    touch-action: pan-y;
-  }
-}
-
 /* La pause, de la page ou de la fenêtre d'un booster (`bst-fige`) : la lumière ne bouge plus (lumiere-des-cartes.ts), le
    devant s'arrête. Moins d'animations : rien ne penche ni ne glisse, la lumière se pose où elle est. */
 :root.fx-off .cc-devant,

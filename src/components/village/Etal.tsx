@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { NOMS_ENTIERS, NOMS_SUR_L_ETAL, POCHETTES_DE_L_ETAL, motsDesGagnees, type PochetteDeLEtal } from "../../lib/village/etal";
+import { stateres } from "../../lib/village/ecran-boutique";
 import { Prix } from "./BoutiquePixels";
 import { DefileDeCartes, type CarteDuDefile } from "./DefileDeCartes";
 
@@ -32,7 +33,8 @@ export function DefileDesBoosters({
       prix: prix[id],
       mot: null,
       marque: null,
-      enPlus: [motsDesGagnees(gagnees[id])].filter((m): m is string => m !== null),
+      // Un booster n'a pas de rareté : sans ses propres mots, la carte se dirait « gratuite ».
+      dit: [NOMS_ENTIERS[id], prix[id] !== null ? stateres(prix[id]) : null, motsDesGagnees(gagnees[id])].filter((m): m is string => m !== null).join(", "),
     }),
   );
   const choisir = (id: string): void => {

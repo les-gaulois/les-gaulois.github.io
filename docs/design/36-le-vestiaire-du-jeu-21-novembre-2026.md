@@ -8,7 +8,7 @@ corps, l'arme, le familier, la bannière), et les cartes du rayon ouvert, les ca
 (`Case` de `Cases.tsx`, que le pilote aime : à affiner, pas à changer). Depuis le 28 novembre 2026 (demande du pilote : le
 même défilé que les bannières, les cartes et les cadres), les objets de la tête, du haut, du bas, des pieds et de l'arme
 défilent en grandes cartes (`DefileDesObjets.tsx`) : la carte du milieu est ce que le Gaulois porte, celle qu'un geste y
-amène passe sur lui en essai. Le glisser ci-dessous ne vaut plus que pour le corps et le familier.
+amène passe sur lui en essai. Depuis le 29 novembre 2026 (demande du pilote : « je veux que du défilement de gauche à droite pour tout »), le corps, chaque trait, la couleur des cheveux (sa propre pastille, icône `trait-couleur`) et le familier défilent aussi : le glisser décrit ci-dessous est retiré (`Essayage.tsx` ne garde que l'emplacement qui brille), avec son viseur et sa carte fantôme. Sur un grand écran, tout le vestiaire grandit (`--jeu-p` à 3 puis 4 px).
 
 - **Les emplacements sont les onglets** des rayons d'avant (mêmes identifiants, `vestiaire-rayon-<rayon>`, flèches, Début
   et Fin), plus le familier et la bannière, qui avaient leur pli au-dessus des rayons. Chacun montre ce qu'il porte, dans le

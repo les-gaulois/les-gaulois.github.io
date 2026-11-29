@@ -100,12 +100,15 @@ const HUMAIN_ID = "humain";
  * défilent de gauche à droite (29 novembre 2026, demande du pilote : « du défilement de gauche à droite pour tout ») : celui
  * qu'on amène au milieu s'essaie.
  */
-export function MonCorps({ etat, tenue, onChange, onRelire }: { etat: EtatDesModeles; tenue: Tenue; onChange: (tenue: Tenue) => void; onRelire: () => void }) {
+export function MonCorps({ etat, tenue, enregistree, onChange, onRelire }: { etat: EtatDesModeles; tenue: Tenue; enregistree: Tenue | null; onChange: (tenue: Tenue) => void; onRelire: () => void }) {
   if (etat.kind === "lecture") return null;
   const porte = modeleDuGaulois(tenue);
   const possedes = etat.kind === "pret" ? modelesPossedes(etat.mes) : [];
   // Un modèle porté reste à l'écran même si la liste ne répond pas : on peut toujours revenir à l'humain.
   const choix = porte && !possedes.some((modele) => modele.id === porte.id) ? [porte, ...possedes] : possedes;
+  // « Porté » : le corps enregistré ; « Essai » : celui qui est à l'écran sans l'être encore.
+  const enregistre = enregistree ? (modeleDuGaulois(enregistree)?.id ?? HUMAIN_ID) : (porte?.id ?? HUMAIN_ID);
+  const marque = (id: string): string | null => (id === enregistre ? "Porté" : id === (porte?.id ?? HUMAIN_ID) ? "Essai" : null);
   const mettre = (id: string): void => {
     const voulu = id === HUMAIN_ID ? null : id;
     if (voulu !== (porte?.id ?? null)) onChange(tenueAvecModele(tenue, voulu));
@@ -119,10 +122,10 @@ export function MonCorps({ etat, tenue, onChange, onRelire }: { etat: EtatDesMod
         <DefileDesObjets
           objets={[
             // L'humain en carte, comme les Gaulois uniques (29 novembre 2026, demande du pilote) : le Gaulois du membre en entier.
-            { id: HUMAIN_ID, objet: HUMAIN, vignette: apercuDuModele(tenue, null), fond: FOND_HUMAIN, prix: null, mot: null, marque: porte === null ? "Porté" : null, carte: { pose: "sol", type: "Corps" } },
+            { id: HUMAIN_ID, objet: HUMAIN, vignette: apercuDuModele(tenue, null), fond: FOND_HUMAIN, prix: null, mot: null, marque: marque(HUMAIN_ID), essai: marque(HUMAIN_ID) === "Essai", carte: { pose: "sol", type: "Corps" } },
             ...choix.map((modele): ObjetDuDefile => {
               const carte = carteDuModele(modele);
-              return { id: modele.id, objet: ficheDe(modele.nom, modele.rarete), vignette: carte.dessin ? { ...carte.dessin, cases: [...carte.dessin.cases] } : null, fond: carte.cle, prix: null, mot: null, marque: porte?.id === modele.id ? "Porté" : null, carte: { pose: carte.pose ?? "sol", type: carte.type ?? "Gaulois unique" } };
+              return { id: modele.id, objet: ficheDe(modele.nom, modele.rarete), vignette: carte.dessin ? { ...carte.dessin, cases: [...carte.dessin.cases] } : null, fond: carte.cle, prix: null, mot: null, marque: marque(modele.id), essai: marque(modele.id) === "Essai", carte: { pose: carte.pose ?? "sol", type: carte.type ?? "Gaulois unique" } };
             }),
           ]}
           choisie={porte?.id ?? HUMAIN_ID}

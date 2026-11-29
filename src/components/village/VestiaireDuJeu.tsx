@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { OBJETS, modeleDuGaulois, objetPorte, vignetteDeLObjet, type Emplacement, type Vignette } from "../../lib/gaulois";
 import type { DecorDeBanniere } from "../../lib/village/decor-banniere";
 import { tailleDeLApercu, vignetteDuFamilier } from "../../lib/village/ecran-familiers";
@@ -29,13 +29,13 @@ import { Pixels, peindre } from "./BoutiquePixels";
 import { KIT_DU_DEFILE } from "./BoutiqueDuJeu";
 import { ApercuGaulois } from "./Cases";
 import { DefileDesFamiliers } from "./DefileDesFamiliers";
-import { emplacementDe, jouerUneFois, useEssayage } from "./Essayage";
+import { emplacementDe, jouerUneFois } from "./Essayage";
 
 /**
  * Le vestiaire du jeu « Mon Gaulois » (`/village#gaulois`, 21 novembre 2026, maquette validée par le pilote) : le Gaulois du
- * membre en grand devant sa bannière, ses huit emplacements autour de lui, et dessous les cartes du rayon ouvert. On
- * attrape une carte et on la lâche sur le Gaulois (`useEssayage`, Essayage.tsx) : elle vole vers son emplacement, le
- * Gaulois change de tenue et saute. Un clic, Entrée ou Espace sur la carte font la même chose.
+ * membre en grand devant sa bannière, ses huit emplacements autour de lui, et à côté les cartes du rayon ouvert, qui
+ * défilent de gauche à droite (29 novembre 2026, partout) : celle qu'un geste amène au milieu passe sur le Gaulois en
+ * essai, et son emplacement brille. Le glisser d'une carte sur le Gaulois est parti avec les grilles de cartes.
  *
  * Les emplacements sont les onglets des rayons d'avant (mêmes identifiants, `vestiaire-rayon-<rayon>`), plus le familier et
  * la bannière, qui avaient chacun leur pli au-dessus des rayons. Tout le reste vient du vestiaire d'avant
@@ -185,15 +185,9 @@ function Emplacement({ vue, ouvert, onChoisir, onClavier }: { vue: VueDEmplaceme
 
 export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
   const v = useVestiaire(actif);
-  // L'essayage : les cartes du rayon ouvert se lâchent sur le Gaulois. La bannière se choisit dans son défilé, sans rien
-  // glisser. La phrase dite aux lecteurs d'écran quand une carte arrive.
-  const zone = useRef<HTMLDivElement>(null);
-  const cartes = useRef<HTMLDivElement>(null);
-  const [annonce, setAnnonce] = useState("");
   // Le familier et la bannière ne se montrent qu'à côté d'un Gaulois qui existe : rien pendant l'inscription.
   const ordre = [...A_GAUCHE, ...A_DROITE].filter((id) => v.existait || (id !== FAMILIER && id !== BANNIERE));
   const ouvert: OngletDuVestiaire = ordre.includes(v.rayon) ? v.rayon : RAYON_CORPS;
-  const essayage = useEssayage({ panneau: cartes, zone, cible: ouvert === BANNIERE ? null : ouvert, annoncer: setAnnonce });
 
   const attente = avantLeGaulois(v);
   if (attente) return attente;
@@ -212,7 +206,7 @@ export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
     <div class="vestiaire-jeu" data-testid="vestiaire">
       <div class="vj-haut">
         {/* La scène : le Gaulois devant sa bannière, ses emplacements autour. C'est là qu'on lâche une carte. */}
-        <div ref={zone} class="vj-scene" data-familier={tailleDeLApercu(familiers.montre) ?? undefined} data-testid="vestiaire-scene">
+        <div class="vj-scene" data-familier={tailleDeLApercu(familiers.montre) ?? undefined} data-testid="vestiaire-scene">
           <div class="vj-gaulois">
             <span class="vj-lueur" aria-hidden="true" />
             <ApercuGaulois tenue={v.tenue} familier={familiers.montre} decor={v.decor} class="vj-apercu" />
@@ -240,9 +234,6 @@ export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
         <div class="vj-messages">
           <MessagesDuVestiaire v={v} />
         </div>
-        <p class="sr-only" role="status" data-testid="vestiaire-annonce">
-          {annonce}
-        </p>
       </div>
       <div id="vestiaire-panneau" class="vj-panneau" role="tabpanel" aria-labelledby={`vestiaire-rayon-${ouvert}`} data-onglet={ouvert}>
         {/* Le nom du rayon n'est plus redit en ruban (28 novembre 2026, demande du pilote) : l'onglet le dit déjà. */}
@@ -252,8 +243,8 @@ export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
           </div>
         )}
         <PanneDeLInventaire v={v} />
-        {/* Les cartes du rayon ouvert : on les attrape ici. */}
-        <div ref={cartes} class="vj-cartes" {...essayage}>
+        {/* Les cartes du rayon ouvert, qui défilent. */}
+        <div class="vj-cartes">
           {ouvert === RAYON_CORPS && <RayonDuCorps v={v} pastille={PastilleEnIcone} apresLEssai={() => jouerUneFois(emplacementDe(RAYON_CORPS), "vj-recoit", 700)} />}
           {ouvert === FAMILIER && v.existait && <DefileDesFamiliers {...choixDuFamilier(v)} />}
           {ouvert === BANNIERE && <ChoixDeLaBanniere v={v} actif={actif} kit={KIT_DU_DEFILE} />}

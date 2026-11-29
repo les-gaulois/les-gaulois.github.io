@@ -46,6 +46,8 @@ export interface CarteDuDefile {
   marque: string | null;
   /** Ce que les coins de l'image montrent en plus (« Nouveau », « en vente », le texte d'une plaque), pour les lecteurs d'écran. */
   enPlus?: readonly string[];
+  /** Ce que la carte dit aux lecteurs d'écran quand ce n'est pas une chose à rareté (un booster) : à la place de ses mots. */
+  dit?: string;
 }
 
 /**
@@ -64,6 +66,7 @@ export function bruitDuJeu(nom: NomDeSon, retard = 0): void {
 
 /** Ce qu'une carte dit aux lecteurs d'écran. */
 function motsDeLaCarte(c: CarteDuDefile): string {
+  if (c.dit) return c.dit;
   const pied = c.prix !== null ? `${nombre(c.prix)} statères` : (c.mot ?? "");
   return [c.nom, c.rarete ? RARETES_DES_OBJETS[c.rarete].nom.toLowerCase() : "gratuit", pied.toLowerCase(), c.marque?.toLowerCase(), ...(c.enPlus ?? [])].filter(Boolean).join(", ");
 }
