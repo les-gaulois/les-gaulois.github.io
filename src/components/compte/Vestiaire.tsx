@@ -21,6 +21,7 @@ import {
   vignetteDeLObjet,
   type Emplacement,
   type EmplacementDuVisage,
+  type Objet,
   type Tenue,
   type Vignette,
 } from "../../lib/gaulois";
@@ -41,7 +42,7 @@ import { MaBanniere, useDecorDuGaulois } from "../village/Bannieres";
 import type { KitDuDefile } from "../village/kit-du-defile";
 import { Piece } from "../village/BoutiquePixels";
 import { ApercuGaulois, BarreDesRayons, Case, noterLeRetour, useSceneCollee } from "../village/Cases";
-import { MonFamilier, useFamiliers } from "../village/Familiers";
+import { DefileDesFamiliers, MonFamilier, useFamiliers } from "../village/Familiers";
 import { MonCorps, useModeles } from "../village/Modeles";
 import { cleDeLObjet as fondDeLObjet } from "../../lib/village/fonds-objets";
 import { CodeLogin, DiscordButton, Loading, Problem, Success, codeLoginShown, messageOf, useMe } from "./common";
@@ -59,15 +60,17 @@ function portrait(tenue: Tenue, haut: number): Vignette {
   return { largeur: cote, hauteur: cote, cases };
 }
 
-/** Une pastille de couleur, son nom à côté : la couleur n'est jamais le seul repère. */
-function Pastille({ nom, couleur, choisie, onClick }: { nom: string; couleur: string; choisie: boolean; onClick: () => void }) {
-  return (
-    <button type="button" class="vestiaire-teinte" aria-pressed={choisie} onClick={onClick}>
-      <span class="vestiaire-teinte-rond" style={{ background: couleur }} aria-hidden="true" />
-      {nom}
-    </button>
-  );
-}
+/**
+ * Une teinte en carte (la peau, la couleur des cheveux ; 29 novembre 2026, demande du pilote : « transforme ça en carte »,
+ * « pareil pour les couleurs ») : gratuite, sans rareté, son nom écrit sur la carte, jamais la couleur seule.
+ */
+const teinte = (nom: string): Objet => ({ nom, dessin: null, couleurs: {}, rarete: null, gratuit: true });
+
+/** Le fond d'une couleur des cheveux : une clé à elle, pour que sa carte dise « Couleur » et non un emplacement. */
+const fondDeLaTeinte = (id: string): string => `teinte/${id}`;
+
+/** La coupe montrée sur les cartes des couleurs : celle du Gaulois, ou des cheveux longs sous une tête rasée. */
+const coupeDesTeintes = (tenue: Tenue): string => (OBJETS.cheveux[tenue["cheveux"] ?? ""]?.dessin ? (tenue["cheveux"] ?? "longs") : "longs");
 
 interface Choix {
   tenue: Tenue;
@@ -107,8 +110,9 @@ function Partie({ emplacement, children }: { emplacement: Emplacement; children:
   );
 }
 
-/** La peau : une pastille par couleur. Sous un Gaulois unique, elle ne se voit pas : une ligne le dit, sans pastille. */
-function Peau({ tenue, onChange }: Choix) {
+/** La peau : une carte par couleur, le visage du Gaulois dessus. Sous un Gaulois unique, elle ne se voit pas : une ligne le dit. */
+function Peau(props: Choix) {
+  const { tenue, onChange } = props;
   if (modeleDuGaulois(tenue)) {
     return (
       <Partie emplacement="peau">
@@ -120,30 +124,48 @@ function Peau({ tenue, onChange }: Choix) {
   }
   return (
     <Partie emplacement="peau">
-      <div class="vestiaire-pastilles" role="group" aria-labelledby="vestiaire-peau">
+      <div class="cases cc-grille" role="group" aria-labelledby="vestiaire-peau">
         {Object.entries(PEAUX).map(([id, peau]) => (
-          <Pastille key={id} nom={peau.nom} couleur={peau.couleurs.s} choisie={tenue["peau"] === id} onClick={() => onChange(changerObjet(tenue, "peau", id))} />
+          <Case key={id} objet={teinte(peau.nom)} vignette={portrait(changerObjet(tenue, "peau", id), 2)} fond={fondDeLObjet("peau", id)} pose="bas" {...etatDeLaCase(props, "peau", id)} onClick={() => onChange(changerObjet(tenue, "peau", id))} />
         ))}
       </div>
     </Partie>
   );
 }
 
-/** Les cheveux ou la barbe : une case par coupe, avec le visage du Gaulois ; pour les cheveux, leur couleur dessous. */
+/**
+ * Les cheveux ou la barbe : une carte par coupe, avec le visage du Gaulois ; pour les cheveux, une carte par couleur
+ * dessous, la coupe du Gaulois teinte de cette couleur.
+ */
 function Poils(props: Choix & { emplacement: "cheveux" | "barbe" }) {
-  const { emplacement, tenue, onChange } = props;
+  const { emplacement, tenue, enregistree, onChange } = props;
+  const coupe = coupeDesTeintes(tenue);
   return (
     <Partie emplacement={emplacement}>
-      <div class="cases" role="group" aria-labelledby={`vestiaire-${emplacement}`}>
+      <div class="cases cc-grille" role="group" aria-labelledby={`vestiaire-${emplacement}`}>
         {Object.entries(OBJETS[emplacement]).map(([id, objet]) => (
-          <Case key={id} objet={objet} vignette={portrait(changerObjet(tenue, emplacement, id), emplacement === "cheveux" ? 2 : 8)} {...etatDeLaCase(props, emplacement, id)} onClick={() => onChange(changerObjet(tenue, emplacement, id))} />
+          <Case key={id} objet={objet} vignette={portrait(changerObjet(tenue, emplacement, id), emplacement === "cheveux" ? 2 : 8)} fond={fondDeLObjet(emplacement, id)} pose="bas" {...etatDeLaCase(props, emplacement, id)} onClick={() => onChange(changerObjet(tenue, emplacement, id))} />
         ))}
       </div>
       {emplacement === "cheveux" && (
-        <div class="vestiaire-pastilles" role="group" aria-label="Couleur des cheveux et de la barbe">
-          {Object.entries(POILS).map(([id, poils]) => (
-            <Pastille key={id} nom={poils.nom} couleur={poils.couleurs.h} choisie={tenue[TEINTE_CHEVEUX] === id} onClick={() => onChange({ ...tenue, [TEINTE_CHEVEUX]: id })} />
-          ))}
+        <div class="cases cc-grille vestiaire-teintes" role="group" aria-label="Couleur des cheveux et de la barbe" data-testid="vestiaire-teintes">
+          {Object.entries(POILS).map(([id, poils]) => {
+            const aLEcran = tenue[TEINTE_CHEVEUX] === id;
+            const porte = enregistree ? enregistree[TEINTE_CHEVEUX] === id : aLEcran;
+            return (
+              <Case
+                key={id}
+                objet={teinte(poils.nom)}
+                vignette={portrait({ ...tenue, cheveux: coupe, [TEINTE_CHEVEUX]: id }, 2)}
+                fond={fondDeLaTeinte(id)}
+                pose="bas"
+                chose={{ type: "Couleur" }}
+                portee={porte}
+                essayee={aLEcran && !porte}
+                onClick={() => onChange({ ...tenue, [TEINTE_CHEVEUX]: id })}
+              />
+            );
+          })}
         </div>
       )}
     </Partie>
@@ -541,10 +563,19 @@ export function RayonDesObjets({ v, emplacement }: { v: LeVestiaire; emplacement
   return <Objets key={emplacement} emplacement={emplacement} {...v.choix} />;
 }
 
-/** Le choix du familier montré, pour un Gaulois qui existe. `plie` : dans son pli (la page d'avant), ou ses cartes seules. */
-export function ChoixDuFamilier({ v, plie = true }: { v: LeVestiaire; plie?: boolean }) {
+/** Ce que le choix du familier montré reçoit du vestiaire. */
+const choixDuFamilier = (v: LeVestiaire) => ({ etat: v.familiers.etat, occupe: v.occupeFamilier, probleme: v.problemeFamilier, annonce: v.annonceFamilier, onChoisir: (id: string | null) => void v.choisirLeFamilier(id), onRelire: () => void v.familiers.lire() });
+
+/** Le choix du familier montré, pour un Gaulois qui existe : dans son pli (« Mon compte »). */
+export function ChoixDuFamilier({ v }: { v: LeVestiaire }) {
   if (!v.existait) return null;
-  return <MonFamilier etat={v.familiers.etat} occupe={v.occupeFamilier} probleme={v.problemeFamilier} annonce={v.annonceFamilier} onChoisir={(id) => void v.choisirLeFamilier(id)} onRelire={() => void v.familiers.lire()} plie={plie} />;
+  return <MonFamilier {...choixDuFamilier(v)} />;
+}
+
+/** Le choix du familier montré, pour un Gaulois qui existe : dans le défilé du vestiaire du jeu. */
+export function DefileDuFamilier({ v }: { v: LeVestiaire }) {
+  if (!v.existait) return null;
+  return <DefileDesFamiliers {...choixDuFamilier(v)} />;
 }
 
 /** La bannière montrée sur /gaulois et le défilé de ses bannières, pour un Gaulois qui existe. */

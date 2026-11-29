@@ -22,6 +22,26 @@
   {
     "date": "2026-11-29",
     "kind": "ameliore",
+    "title": "Le vestiaire en cartes",
+    "body": "Coupes, barbes, couleurs, peau et corps humain sont des cartes. Les familiers défilent comme les autres rayons, et le vestiaire grandit sur un grand écran.",
+    "link": {
+      "href": "/village#gaulois",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
+    "title": "La forge en cartes qui défilent",
+    "body": "Les objets à fondre et à graver défilent en cartes. Plus d'onglets de rareté : le creuset prend la rareté du premier objet posé.",
+    "link": {
+      "href": "/village#forge",
+      "label": "La forge"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
     "title": "Le duel se joue dans l'arène",
     "body": "La main de Gaulois quitte le parchemin pour une arène blanche : du sable, des palissades, la machine en rouge, vous en bleu, un mur de château autour. Les mots de la planche sont partis.",
     "link": {

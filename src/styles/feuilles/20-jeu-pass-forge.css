@@ -1146,7 +1146,7 @@
   place-items: center;
   box-sizing: border-box;
   width: 6.25rem;
-  min-height: 8rem;
+  aspect-ratio: 70 / 98;
   border: 8px solid transparent;
   border-radius: 0;
   border-image: var(--fj-place) 4 fill / 8px stretch;
@@ -1185,6 +1185,18 @@
 .forge-jeu :is(.fusion-recu-hasard, .fusion-compte) {
   color: var(--color-muted);
 }
+/* Sous le défilé des objets (29 novembre 2026) : le bouton de la carte du milieu, et pourquoi elle ne se pose pas. */
+.forge-jeu .fj-poser {
+  display: grid;
+  justify-items: center;
+  gap: calc(3 * var(--jeu-p));
+  margin-top: calc(4 * var(--jeu-p));
+  text-align: center;
+}
+/* Un objet posé dans le creuset : sa carte, à la taille d'une place ; la place vide a la forme d'une carte. */
+.forge-jeu .fj-places > li > .cc-place {
+  width: 6.25rem;
+}
 .forge-jeu .fj-action {
   display: grid;
   justify-items: center;
@@ -1213,7 +1225,7 @@
   filter: none;
 }
 @media (max-width: 479px) {
-  .forge-jeu .fj-place-vide {
+  .forge-jeu :is(.fj-place-vide, .fj-places > li > .cc-place) {
     width: 5.25rem;
   }
   .forge-jeu .fj-places {

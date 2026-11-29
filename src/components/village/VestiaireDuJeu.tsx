@@ -12,7 +12,7 @@ import {
   BANNIERE,
   CLES_DU_CORPS,
   ChoixDeLaBanniere,
-  ChoixDuFamilier,
+  DefileDuFamilier,
   FAMILIER,
   MessagesDuVestiaire,
   PanneDeLInventaire,
@@ -308,7 +308,7 @@ export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
         {/* Les cartes du rayon ouvert : on les attrape ici. */}
         <div ref={cartes} class="vj-cartes" {...essayage}>
           {ouvert === RAYON_CORPS && <RayonDuCorps v={v} pastille={PastilleEnIcone} />}
-          {ouvert === FAMILIER && <ChoixDuFamilier v={v} plie={false} />}
+          {ouvert === FAMILIER && <DefileDuFamilier v={v} />}
           {ouvert === BANNIERE && <ChoixDeLaBanniere v={v} actif={actif} kit={KIT_DU_DEFILE} />}
           {estUnRayon(ouvert) && ouvert !== RAYON_CORPS && <DefileDuRayon key={ouvert} v={v} emplacement={ouvert} />}
         </div>

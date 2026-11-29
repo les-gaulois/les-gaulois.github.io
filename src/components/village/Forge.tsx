@@ -16,7 +16,6 @@ import {
   ficheDeLObjet,
   heureDeLaPartie,
   lignesDeLaPlaque,
-  motsDeLaPlaque,
   nomDeLObjet,
   objetChoisi,
   partieChoisie,
@@ -28,11 +27,11 @@ import { cleDeLObjet as fondDeLObjet } from "../../lib/village/fonds-objets";
 import { MESSAGES_DE_LA_FORGE, lireMaForge, messageDeLaForge } from "../../lib/village/forge";
 import { CodeLogin, DiscordButton, Loading, Problem, codeLoginShown, useMe } from "../compte/common";
 import { Etiquette, Icone, Px } from "../jeu/Pixels";
-import { PetitePlaque, Pixels } from "./BoutiquePixels";
+import { Pixels } from "./BoutiquePixels";
 import { BoutonDuJeu, PrixDuJeu, Ruban, SousTitre } from "./BoutiqueDuJeu";
 import { useDecorDuGaulois } from "./Bannieres";
 import { ApercuGaulois } from "./Cases";
-import { CarteDeCosmetique } from "./CarteDeCosmetique";
+import { DefileDesObjets, type ObjetDuDefile } from "./DefileDesObjets";
 import { Fusion } from "./Fusion";
 import { BoutonDesBoosters, CompteDuBooster, FenetreDuBooster, RefusDuBooster, ResteEnPixels } from "./KitDesBoosters";
 
@@ -82,38 +81,35 @@ function GrandePlaque({ texte, legende, echelle = 8, testid }: { texte: string |
   );
 }
 
-/** La case d'un objet de la forge : la carte des cosmétiques, avec « porté » et la petite plaque s'il est gravé. */
-function CaseDeLaForge({ objet, onChoisir }: { objet: ObjetGravable; onChoisir: () => void }) {
-  const fiche = ficheDeLObjet(objet);
-  const vignette = vignetteDeLObjet(objet.emplacement, objet.objet);
-  const plaque = objet.gravure?.texte ?? null;
-  const fond = fondDeLObjet(objet.emplacement, objet.objet);
+/**
+ * Les objets à graver, en cartes qui défilent de gauche à droite (29 novembre 2026, demande du pilote : « pareil pour la
+ * forge »), comme au vestiaire : « Porté », « Gravé » et la petite plaque sur la carte, le texte de la plaque sous la
+ * bande. Un appui sur la carte du milieu, ou le bouton dessous, ouvre l'établi.
+ */
+function DefileDeLaGravure({ objets, onChoisir }: { objets: readonly ObjetGravable[]; onChoisir: (cle: string) => void }) {
+  const [milieu, setMilieu] = useState<string | null>(null);
+  const cartes = objets.map((o): ObjetDuDefile => {
+    const fiche = ficheDeLObjet(o);
+    return {
+      id: cleDeLObjet(o),
+      objet: { dessin: null, couleurs: {}, gratuit: false, ...fiche, nom: nomDeLObjet(o), rarete: fiche?.rarete ?? null },
+      vignette: vignetteDeLObjet(o.emplacement, o.objet),
+      fond: fondDeLObjet(o.emplacement, o.objet),
+      prix: null,
+      mot: o.gravure ? "Gravé" : null,
+      marque: o.porte ? "Porté" : null,
+      plaque: o.gravure?.texte ?? null,
+    };
+  });
+  const choisie = cartes.some((c) => c.id === milieu) ? milieu : (cartes[0]?.id ?? null);
   return (
-    <CarteDeCosmetique
-      nom={nomDeLObjet(objet)}
-      rarete={fiche?.rarete ?? null}
-      cle={fond}
-      dessin={vignette}
-      bouton={{
-        class: "forge-case",
-        "data-cle": cleDeLObjet(objet),
-        "data-grave": plaque ? "" : undefined,
-        "data-testid": "forge-objet",
-        title: plaque ? motsDeLaPlaque(plaque) : undefined,
-        onClick: onChoisir,
-      }}
-      marques={
-        <>
-          {objet.porte && (
-            <span class="case-marque">
-              <span class="sr-only">, </span>porté
-            </span>
-          )}
-          {plaque && <PetitePlaque />}
-        </>
-      }
-      dit={plaque && <span class="sr-only">. {motsDeLaPlaque(plaque)}</span>}
-    />
+    <DefileDesObjets objets={cartes} choisie={choisie} onChoisir={setMilieu} onActiver={onChoisir} label="Vos objets à graver" testid="forge-objets">
+      {choisie && (
+        <div class="forge-action fj-poser">
+          <BoutonDuJeu t="Graver cet objet" onClick={() => onChoisir(choisie)} testid="forge-choisir" />
+        </div>
+      )}
+    </DefileDesObjets>
   );
 }
 
@@ -447,11 +443,7 @@ function Atelier() {
               {tete}
               <SousTitre t="Choisissez un objet" id="forge-objets" />
               {objets.length > 0 ? (
-                <div class="cases forge-cases" role="group" aria-labelledby="forge-objets" data-testid="forge-objets">
-                  {objets.map((o) => (
-                    <CaseDeLaForge key={cleDeLObjet(o)} objet={o} onChoisir={() => choisir(cleDeLObjet(o))} />
-                  ))}
-                </div>
+                <DefileDeLaGravure objets={objets} onChoisir={choisir} />
               ) : (
                 <p class="forge-mot" data-testid="forge-sans-objet">
                   Seuls les objets à rareté se gravent :{" "}

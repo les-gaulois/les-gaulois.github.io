@@ -773,7 +773,8 @@ button.cc-carte:focus-visible .cc-face {
    vers le haut prend la carte (Essayage.tsx), celui qui part de côté fait défiler. */
 .vestiaire-jeu .vj-cartes .cc-place {
   flex: none;
-  width: 160px;
+  /* 160 pixels, un peu plus quand le vestiaire grandit sur un grand écran (18-jeu-vestiaire.css). */
+  width: max(160px, calc(60 * var(--jeu-p)));
   scroll-snap-align: start;
 }
 .vestiaire-jeu button.cc-carte {
@@ -785,7 +786,7 @@ button.cc-carte:focus-visible .cc-face {
 }
 @media (min-width: 80rem) {
   .vestiaire-jeu .vj-cartes .cases.cc-grille {
-    grid-template-columns: repeat(auto-fill, 160px);
+    grid-template-columns: repeat(auto-fill, max(160px, calc(60 * var(--jeu-p))));
     gap: 16px 12px;
   }
   /* Toute la colonne, jamais « auto » : avec ses marges automatiques, la carte prendrait la taille de son contenu, nulle

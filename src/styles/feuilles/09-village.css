@@ -422,11 +422,11 @@
 }
 /* Au clavier, la case qui prend le focus ne reste pas cachée sous ce qui est collé : la barre des rayons en haut (et le
    Gaulois, sur téléphone), l'enregistrement en bas. */
-.vestiaire-panneau :is(.case, .vestiaire-teinte, .filtre) {
+.vestiaire-panneau :is(.case, .cc-carte, .filtre) {
   scroll-margin-block: 11.5rem 8rem;
 }
 @media (max-width: 767px) and (min-height: 560px) {
-  .vestiaire-panneau :is(.case, .vestiaire-teinte, .filtre) {
+  .vestiaire-panneau :is(.case, .cc-carte, .filtre) {
     scroll-margin-top: calc(9rem + var(--vestiaire-scene, 13.5rem));
   }
 }
@@ -509,11 +509,6 @@
 .vestiaire-titre {
   font-size: 1.0625rem;
   font-weight: 700;
-}
-.vestiaire-pastilles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.625rem;
 }
 /* Le petit titre des cases de la boutique : elles se regardent et s'essaient, elles ne se portent qu'une fois achetées. */
 .vestiaire-boutique {
@@ -769,40 +764,6 @@
   }
 }
 
-/* Une couleur à choisir : sa pastille et son nom, la couleur n'est jamais le seul repère. La choisie est pleine, de la couleur de l'écriture. */
-.vestiaire-teinte {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.5rem;
-  padding: 0.25rem 0.875rem 0.25rem 0.375rem;
-  border: 1px solid var(--color-line);
-  border-radius: 999px;
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--color-muted);
-  cursor: pointer;
-  transition:
-    color 0.15s,
-    background-color 0.15s,
-    border-color 0.15s;
-}
-.vestiaire-teinte:hover {
-  color: var(--ecriture);
-  border-color: var(--ecriture);
-}
-.vestiaire-teinte[aria-pressed="true"] {
-  color: var(--color-navy);
-  background: var(--ecriture);
-  border-color: var(--ecriture);
-}
-.vestiaire-teinte-rond {
-  width: 1.75rem;
-  height: 1.75rem;
-  flex: none;
-  border: 2px solid var(--color-line-strong);
-  border-radius: 999px;
-}
 /* L'enregistrement, au bout des choix. Dès que la tenue a changé, la barre reste collée en bas de l'écran : le bouton est
    à portée de main où qu'on soit dans les cases. */
 .vestiaire-envoi {
