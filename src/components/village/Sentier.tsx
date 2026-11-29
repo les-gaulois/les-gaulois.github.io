@@ -787,7 +787,7 @@ export default function LeSentier({ sentier: s }: { sentier: Sentier }) {
 
       {saison && !saison.finie && (
         <p class="pj-note pj-releve" data-testid="sentier-releve">
-          Les parties sont relevées toutes les 5 minutes environ{sentier.releve ? `, la dernière fois le ${instant(sentier.releve)}` : ""}. Une journée se valide jusqu'au lendemain soir.
+          Les parties sont relevées toutes les 5 minutes environ{sentier.releve ? `, la dernière fois le ${instant(sentier.releve)}` : ""}. Une journée se valide encore pendant 7 jours.
         </p>
       )}
 
