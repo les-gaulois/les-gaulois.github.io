@@ -1,5 +1,5 @@
 /**
- * « Qui revient » (migration 20261129004500_village_retours, maquette validée par le pilote le 28 novembre 2026) : la
+ * « Qui revient » (migration 20261129007000_village_retours, maquette validée par le pilote le 28 novembre 2026) : la
  * lecture de la réponse et ses mots (`src/lib/village/retours.ts`), puis, sur le banc PGlite de toutes les migrations du
  * dépôt, le fichier à coller collé après toutes les autres et la fonction jouée sur des membres d'essai dont les jours de
  * visite sont connus : chaque chiffre de l'écran est vérifié à la main, les droits aussi (officiers et au-dessus).

@@ -1,6 +1,28 @@
 [
   {
     "date": "2026-11-29",
+    "kind": "nouveau",
+    "rank": "top",
+    "title": "Le nouveau duel : la main de Gaulois",
+    "body": "Le duel change : un paquet de 20 à 30 cartes de votre garde-robe, jusqu'à 5 posées face cachée par manche. Battre un membre en salle rapporte un jeton de 100 statères, 6 par jour au plus.",
+    "link": {
+      "href": "/village#duel",
+      "label": "Le duel"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "nouveau",
+    "rank": "staff",
+    "title": "Qui revient dans Mon Gaulois",
+    "body": "En tête de l'onglet Village de la Direction : les Gaulois venus chaque jour, les fidèles, les partis, combien reviennent après leur arrivée et ce qu'ils font dans le jeu. Des totaux, sans aucun nom.",
+    "link": {
+      "href": "/direction#village",
+      "label": "La Direction"
+    }
+  },
+  {
+    "date": "2026-11-29",
     "kind": "corrige",
     "rank": "staff",
     "title": "Le duel s'ouvre de nouveau",
@@ -105,17 +127,6 @@
     "link": {
       "href": "/village#casino",
       "label": "Le casino"
-    }
-  },
-  {
-    "date": "2026-11-28",
-    "kind": "nouveau",
-    "rank": "staff",
-    "title": "Qui revient dans Mon Gaulois",
-    "body": "En tête de l'onglet Village de la Direction : les Gaulois venus chaque jour, les fidèles, les partis, combien reviennent après leur arrivée et ce qu'ils font dans le jeu. Des totaux, sans aucun nom.",
-    "link": {
-      "href": "/direction#village",
-      "label": "La Direction"
     }
   },
   {

@@ -13,7 +13,7 @@ Demande du pilote, 28 novembre 2026, après une analyse de « Mon Gaulois » qui
 - Ce qu'ils ont fait ces 7 jours : parmi les Gaulois venus, combien ont acheté un booster, ouvert leur booster de loterie, pris un palier du pass, habillé leur Gaulois, joué un duel, joué au casino, acheté à la boutique, gravé ou fusionné à la forge, vendu, acheté ou demandé au marché.
 - Ils reviennent : par semaine d'arrivée (jour de création du Gaulois), combien sont revenus le lendemain, puis 7 et 30 jours après ou plus tard. Chaque part se lit « 6 sur 8 » : parmi les Gaulois dont ce jour est déjà passé. « Trop tôt » : il n'est passé pour aucun. « Pas noté » : le lendemain des arrivées d'avant le premier jour noté.
 
-**D'où viennent les chiffres** (`get_village_retours`, migration `20261129004500_village_retours.sql`, qui ne fait que lire).
+**D'où viennent les chiffres** (`get_village_retours`, migration `20261129007000_village_retours.sql`, qui ne fait que lire).
 
 - Un Gaulois est venu un jour s'il a ouvert « Mon Gaulois » ce jour-là, à l'heure de Paris : `internal.sentier_visites`, que `get_mon_sentier` coche une fois par jour, et que le jeu appelle dès que le Gaulois existe, quel que soit l'onglet. Seulement pendant une saison du pass : la première date du 17 novembre 2026, et une saison suivante doit toujours s'ajouter avant la fin de la précédente, sinon les jours sans saison seraient comptés comme des absences.
 - Seuls comptent les comptes validés qui ont créé leur Gaulois (`internal.retours_gaulois()`), et leurs visites (`internal.retours_venues()`). Un compte supprimé sort des totaux.

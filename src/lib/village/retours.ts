@@ -1,7 +1,7 @@
 /**
  * Qui revient dans « Mon Gaulois » : le bloc du haut de l'onglet Village de la Direction (28 novembre 2026, sur la
  * maquette validée par le pilote : « Oui, construis-le »), lu par `get_village_retours` (migration
- * `20261129004500_village_retours.sql`).
+ * `20261129007000_village_retours.sql`).
  *
  * Le serveur compte les jours de visite du jeu : `internal.sentier_visites`, une ligne par compte et par jour de Paris,
  * cochée à l'ouverture de « Ma carte » (`get_mon_sentier`) depuis le 17 novembre 2026, et seulement pour un compte validé

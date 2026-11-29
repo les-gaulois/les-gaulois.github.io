@@ -8,7 +8,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-export const VERSION = "20261129004500";
+export const VERSION = "20261129007000";
 export const NOM = `${VERSION}_village_retours`;
 export const FICHIER = ".cache/a-coller-village-retours.sql";
 /** Le début de la dernière ligne quand tout est installé ; suivent le nombre de Gaulois et le premier jour noté. */
