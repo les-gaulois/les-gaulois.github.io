@@ -93,6 +93,11 @@ interface Choix {
   onChange: (tenue: Tenue) => void;
   /** Après un essai venu du défilé : le vestiaire du jeu fait briller l'emplacement qui reçoit. */
   apresLEssai?: (() => void) | undefined;
+  /**
+   * Un appui sur la carte du milieu du défilé, avec la tenue qu'elle donne : le vestiaire du jeu l'enregistre (29 novembre
+   * 2026, demande du pilote : « que ça enregistre juste en cliquant sur la carte »). Un geste ne fait qu'essayer.
+   */
+  activer?: ((suite: Tenue) => void) | undefined;
 }
 
 /** La case d'un objet de la tenue : portée (la coche, ce qui est enregistré) ou en essai (à l'écran, pas encore enregistré). */
@@ -124,7 +129,7 @@ function carteDuTrait(id: string, objet: Objet, vignette: Vignette, fond: string
  * Un choix du vestiaire en cartes qui défilent de gauche à droite (29 novembre 2026, demande du pilote : « je veux que du
  * défilement de gauche à droite pour tout ») : la carte amenée au milieu s'essaie sur le Gaulois, comme un objet.
  */
-function DefileDuChoix({ titre, cle, cartes, aLEcran, mettre }: { titre: string; cle: string; cartes: readonly ObjetDuDefile[]; aLEcran: string | undefined; mettre: (id: string) => void }) {
+function DefileDuChoix({ titre, cle, cartes, aLEcran, mettre }: { titre: string; cle: string; cartes: readonly ObjetDuDefile[]; aLEcran: string | undefined; mettre: (id: string, active?: boolean) => void }) {
   // Un choix à l'écran qui n'est pas (encore) dans la liste : la bande se pose sur la première carte, sans rien changer.
   const choisie = cartes.some((c) => c.id === aLEcran) ? (aLEcran ?? null) : (cartes[0]?.id ?? null);
   return (
@@ -132,17 +137,20 @@ function DefileDuChoix({ titre, cle, cartes, aLEcran, mettre }: { titre: string;
       <p id={`vestiaire-${cle}`} class="nom-champ vestiaire-titre">
         {titre}
       </p>
-      <DefileDesObjets objets={cartes} choisie={choisie} onChoisir={() => undefined} onGeste={mettre} onActiver={mettre} label={titre} testid="vestiaire-corps-defile" />
+      <DefileDesObjets objets={cartes} choisie={choisie} onChoisir={() => undefined} onGeste={(id) => mettre(id)} onActiver={(id) => mettre(id, true)} label={titre} testid="vestiaire-corps-defile" />
     </div>
   );
 }
 
 /** Ce qu'un choix du corps fait de la carte amenée au milieu : il change la tenue à l'écran, puis le dit au jeu. */
-function mettreLaCle({ tenue, onChange, apresLEssai }: Choix, cle: string, valeur: (id: string) => Tenue): (id: string) => void {
-  return (id) => {
-    if (tenue[cle] === id) return;
-    onChange(valeur(id));
-    apresLEssai?.();
+function mettreLaCle({ tenue, onChange, apresLEssai, activer }: Choix, cle: string, valeur: (id: string) => Tenue): (id: string, active?: boolean) => void {
+  return (id, active = false) => {
+    const suite = tenue[cle] === id ? tenue : valeur(id);
+    if (suite !== tenue) {
+      onChange(suite);
+      apresLEssai?.();
+    }
+    if (active) activer?.(suite);
   };
 }
 
@@ -204,7 +212,7 @@ function Visage(props: Choix & { emplacement: EmplacementDuVisage }) {
  * boutique (l'onglet « La boutique » de `/village`), plus ici, depuis le 15 novembre 2026.
  */
 function Objets(props: Choix & { emplacement: Emplacement }) {
-  const { emplacement, tenue, enregistree, boutique, plaques, nouveaux, onVu, onChange, apresLEssai } = props;
+  const { emplacement, tenue, enregistree, boutique, plaques, nouveaux, onVu, onChange, apresLEssai, activer } = props;
   const possede = (id: string): number => (boutique ? quantitePossedee(boutique.inventaire, emplacement, id) : 0);
   const liste = rangerLeRayon(OBJETS[emplacement], possede).aMoi;
   const aLEcran = objetPorte(tenue, emplacement);
@@ -228,15 +236,18 @@ function Objets(props: Choix & { emplacement: Emplacement }) {
   // Un objet porté qui n'est pas (encore) dans la liste, l'inventaire en lecture : la bande se pose sur la première carte,
   // sans rien changer au Gaulois.
   const choisie = liste.some(([id]) => id === aLEcran) ? aLEcran : (liste[0]?.[0] ?? null);
-  const mettre = (id: string): void => {
+  const mettre = (id: string, active = false): void => {
     onVu?.(cleDeLObjet({ emplacement, objet: id }));
-    if (id === aLEcran) return;
-    onChange(changerObjet(tenue, emplacement, id));
-    apresLEssai?.();
+    const suite = id === aLEcran ? tenue : changerObjet(tenue, emplacement, id);
+    if (suite !== tenue) {
+      onChange(suite);
+      apresLEssai?.();
+    }
+    if (active) activer?.(suite);
   };
   return (
     <div class="vestiaire-rayon" data-testid={`vestiaire-${emplacement}`}>
-      <DefileDesObjets objets={objets} choisie={choisie} onChoisir={() => undefined} onGeste={mettre} onActiver={mettre} label={NOMS_EMPLACEMENTS[emplacement]} testid="vestiaire-defile" />
+      <DefileDesObjets objets={objets} choisie={choisie} onChoisir={() => undefined} onGeste={(id) => mettre(id)} onActiver={(id) => mettre(id, true)} label={NOMS_EMPLACEMENTS[emplacement]} testid="vestiaire-defile" />
     </div>
   );
 }
@@ -390,13 +401,13 @@ export function useVestiaire(actif: boolean | undefined) {
     setProbleme(null);
   };
 
-  const enregistrer = async () => {
+  const enregistrer = async (suite: Tenue = tenue) => {
     const premiereFois = etat.kind === "pret" && !etat.enregistree;
     setOccupe(true);
     setProbleme(null);
     setReussite(null);
     try {
-      const enregistree = tenueDuServeur(await call<unknown>("enregistrer_mon_gaulois", { p_tenue: tenue }));
+      const enregistree = tenueDuServeur(await call<unknown>("enregistrer_mon_gaulois", { p_tenue: suite }));
       setEtat({ kind: "pret", enregistree });
       // Le script du Gaulois compagnon (src/scripts/compagnon.ts), absent du village, garde la tenue annoncée par
       // « gal:gaulois-enregistre » pour les pages suivantes.
@@ -547,9 +558,9 @@ export function avantLeGaulois(v: LeVestiaire): JSX.Element | null {
 export type PastilleDuCorps = (p: { partie: PartieDuCorps; nom: string; choisie: boolean; choisir: () => void }) => JSX.Element;
 
 /** Le rayon du corps : une partie à la fois, sous ses pastilles. */
-export function RayonDuCorps({ v, pastille, apresLEssai }: { v: LeVestiaire; pastille?: PastilleDuCorps; apresLEssai?: () => void }) {
+export function RayonDuCorps({ v, pastille, apresLEssai, activer }: { v: LeVestiaire; pastille?: PastilleDuCorps; apresLEssai?: () => void; activer?: (suite: Tenue) => void }) {
   const { partieOuverte, tenue, modeles } = v;
-  const choix: Choix = { ...v.choix, apresLEssai };
+  const choix: Choix = { ...v.choix, apresLEssai, activer };
   return (
     <>
       {/* Une partie du corps à la fois (17 novembre 2026) : empilées, elles faisaient plus de quatre écrans, et le
@@ -576,6 +587,7 @@ export function RayonDuCorps({ v, pastille, apresLEssai }: { v: LeVestiaire; pas
             v.changer(suite);
             apresLEssai?.();
           }}
+          onActiver={activer}
           onRelire={() => void modeles.lire()}
         />
       )}
@@ -588,8 +600,8 @@ export function RayonDuCorps({ v, pastille, apresLEssai }: { v: LeVestiaire; pas
 }
 
 /** Le rayon d'un emplacement d'objets, en cartes qui défilent. `apresLEssai` : ce que fait le jeu quand un objet s'essaie. */
-export function RayonDesObjets({ v, emplacement, apresLEssai }: { v: LeVestiaire; emplacement: Emplacement; apresLEssai?: () => void }) {
-  return <Objets key={emplacement} emplacement={emplacement} {...v.choix} apresLEssai={apresLEssai} />;
+export function RayonDesObjets({ v, emplacement, apresLEssai, activer }: { v: LeVestiaire; emplacement: Emplacement; apresLEssai?: () => void; activer?: (suite: Tenue) => void }) {
+  return <Objets key={emplacement} emplacement={emplacement} {...v.choix} apresLEssai={apresLEssai} activer={activer} />;
 }
 
 /** Ce que le choix du familier montré reçoit du vestiaire (le pli de « Mon compte », le défilé du vestiaire du jeu). */

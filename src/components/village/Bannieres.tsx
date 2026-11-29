@@ -556,6 +556,11 @@ export function SectionDesBannieres({
             cartes={cartesDuDefile}
             choisie={vue.id}
             onChoisir={voir}
+            // Un appui sur une bannière à soi, au milieu, la met sur /gaulois (29 novembre 2026, demande du pilote :
+            // « que ça enregistre juste en cliquant sur la carte »). Les autres gardent leurs boutons.
+            onActiver={(id) => {
+              if (!occupe && lib.etatDeLaBanniere(id, mes) === "a-moi") void montrerIci(id);
+            }}
             forme="banniere"
             label="Les bannières"
             carte={(c, milieu) => <CarteDeBanniereCouchee lib={lib} carte={c} essai={milieu && essai ? { tenue, familier } : null} />}

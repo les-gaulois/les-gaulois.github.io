@@ -26,10 +26,13 @@
   min-width: 0;
 }
 /* Sur un grand écran, le Gaulois reste en vue à gauche pendant qu'on parcourt les cartes à droite : une carte se lâche
-   toujours sur lui. Plus étroit, les cartes passent dessous, en une rangée : il reste en vue aussi. */
+   toujours sur lui. Plus étroit, les cartes passent dessous, en une rangée : il reste en vue aussi. Les deux colonnes sont
+   centrées dans la page (29 novembre 2026, demande du pilote : « recentre correctement la page »), les cartes sur 72 rem au
+   plus. */
 @media (min-width: 80rem) {
   .vestiaire-jeu {
-    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 72rem);
+    justify-content: center;
     grid-template-areas: "haut panneau";
     align-items: start;
     column-gap: calc(20 * var(--jeu-p));
@@ -106,12 +109,12 @@
   min-height: calc(4 * var(--vj-rang) + 12 * var(--jeu-p));
   padding: 0 calc(var(--vj-case) + var(--vj-ecart));
 }
-/* Sur un grand écran, les noms des emplacements dépassent de leur case : l'écart leur laisse la place. */
+/* Sur un grand écran, un peu plus d'air entre les emplacements et la carte. */
 @media (min-width: 64rem) {
   .vj-scene {
     --vj-px: 4px;
-    --vj-ecart: calc(13 * var(--jeu-p));
-    --vj-rang: calc(var(--vj-case) + 9 * var(--jeu-p));
+    --vj-ecart: calc(8 * var(--jeu-p));
+    --vj-rang: calc(var(--vj-case) + 6 * var(--jeu-p));
   }
 }
 .vj-gaulois {
@@ -310,17 +313,22 @@
     transform: translateY(calc(-1 * var(--jeu-p)));
   }
 }
-/* Le nom de l'emplacement, en pixels : sur un grand écran seulement, cerné de la couleur de la page pour se lire sur toute
-   bannière. Sur téléphone, le ruban du rayon ouvert le dit, et les lecteurs d'écran l'ont toujours. */
-.vj-emplacement-nom {
-  display: none;
+/* L'icône de l'emplacement, pâle, à la place de son nom écrit (29 novembre 2026, demande du pilote : « un petit logo
+   discret, faible opacité, clairement visible ») : elle remplit la case vide, et disparaît dès qu'un cosmétique y est posé
+   (VestiaireDuJeu.tsx ne la pose plus). Le nom reste pour les lecteurs d'écran et dans la bulle du survol. */
+.vj-emplacement .vj-emplacement-icone {
+  position: absolute;
+  z-index: 2;
+  filter: none;
+  pointer-events: none;
 }
-@media (min-width: 64rem) {
-  .vj-emplacement-nom {
-    display: inline-flex;
-    filter: drop-shadow(var(--jeu-p) 0 0 var(--color-navy)) drop-shadow(calc(-1 * var(--jeu-p)) 0 0 var(--color-navy)) drop-shadow(0 var(--jeu-p) 0 var(--color-navy))
-      drop-shadow(0 calc(-1 * var(--jeu-p)) 0 var(--color-navy));
-  }
+.vj-emplacement[data-vide] .vj-emplacement-icone {
+  top: calc(2 * var(--jeu-p));
+  left: 50%;
+  width: calc(var(--vj-case) - 7 * var(--jeu-p));
+  height: calc(var(--vj-case) - 7 * var(--jeu-p));
+  translate: -50% 0;
+  opacity: 0.35;
 }
 /* Le viseur : quatre équerres d'or autour de l'emplacement ouvert, et de celui que vise la carte tenue. */
 .vj-emplacement::before {
@@ -475,6 +483,7 @@
 }
 .vj-entete {
   display: flex;
+  justify-content: center;
   flex-wrap: wrap;
   align-items: center;
   gap: calc(4 * var(--jeu-p)) calc(8 * var(--jeu-p));
@@ -640,6 +649,7 @@
 /* Sept boutons du kit à icône seule, à la place des mots : la grande icône de la partie, debout sur le bouton, dépasse du
    haut comme les icônes du menu. D'or, la partie ouverte. Sur une ligne quand la place le permet. */
 .vestiaire-jeu .vj-panneau .vestiaire-parties {
+  justify-content: center;
   gap: calc(4 * var(--jeu-p)) calc(3 * var(--jeu-p));
   /* La place de l'icône qui dépasse du premier rang. */
   padding-top: calc(13 * var(--jeu-p));
@@ -655,6 +665,15 @@
   bottom: calc(4 * var(--jeu-p));
   margin-left: calc(-12 * var(--jeu-p));
   pointer-events: none;
+}
+/* Les autres parties, pâles comme les icônes des emplacements (29 novembre 2026) : la partie ouverte seule en pleine couleur. */
+.vj-partie[aria-pressed="false"] > .jeu-ic {
+  opacity: 0.55;
+}
+@media (hover: hover) {
+  .vj-partie:hover > .jeu-ic {
+    opacity: 1;
+  }
 }
 /* La partie ouverte : son icône un cran plus haut, comme l'onglet ouvert du menu. */
 .vj-partie[aria-pressed="true"] > .jeu-ic {

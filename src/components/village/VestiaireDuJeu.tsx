@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "preact/hooks";
 import { basePath } from "../../lib/compte/api";
 import { motionAllowed } from "../../lib/fx/motion";
-import { OBJETS, modeleDuGaulois, objetPorte, vignetteDeLObjet, type Emplacement, type Tenue, type Vignette } from "../../lib/gaulois";
+import { OBJETS, memeTenue, modeleDuGaulois, objetPorte, vignetteDeLObjet, type Emplacement, type Tenue, type Vignette } from "../../lib/gaulois";
 import type { DecorDeBanniere } from "../../lib/village/decor-banniere";
 import { decrireLApercu, vignetteDuFamilier } from "../../lib/village/ecran-familiers";
 import type { Familier } from "../../lib/village/familiers";
@@ -60,6 +60,21 @@ import { emplacementDe, jouerUneFois } from "./Essayage";
 const A_GAUCHE: readonly OngletDuVestiaire[] = ["tete", "haut", "bas", "pieds"];
 const A_DROITE: readonly OngletDuVestiaire[] = [RAYON_CORPS, "arme", FAMILIER, BANNIERE];
 const NOMS_ONGLETS: Readonly<Record<OngletDuVestiaire, string>> = { ...NOMS_RAYONS, [FAMILIER]: "Familier", [BANNIERE]: "Bannière" };
+/**
+ * L'icône de chaque emplacement, pâle, à la place de son nom écrit (29 novembre 2026, demande du pilote : « un petit logo
+ * discret, faible opacité, clairement visible ») : elle remplit la case vide et disparaît dès qu'un cosmétique y est posé
+ * (« je veux pas deux icônes dans la même case »).
+ */
+const ICONES_DES_EMPLACEMENTS: Readonly<Record<OngletDuVestiaire, NomDeGrandeIcone>> = {
+  tete: "rayon-tete",
+  haut: "rayon-haut",
+  bas: "rayon-bas",
+  pieds: "rayon-pieds",
+  [RAYON_CORPS]: "trait-corps",
+  arme: "rayon-arme",
+  [FAMILIER]: "rayon-familier",
+  [BANNIERE]: "rayon-banniere",
+};
 /** La place, en pixels, du dessin dans un emplacement : il s'y agrandit d'un nombre entier de fois. */
 const PLACE_EMPLACEMENT = 44;
 
@@ -156,6 +171,7 @@ function Emplacement({ vue, ouvert, onChoisir, onClavier }: { vue: VueDEmplaceme
       data-cote={vue.cote}
       data-rarete={vue.rarete ?? "aucune"}
       data-essai={vue.essai ? "" : undefined}
+      data-vide={vue.decor || vue.dessin ? undefined : ""}
       aria-selected={ouvert}
       aria-controls="vestiaire-panneau"
       tabIndex={ouvert ? 0 : -1}
@@ -173,7 +189,8 @@ function Emplacement({ vue, ouvert, onChoisir, onClavier }: { vue: VueDEmplaceme
           <span class="case-rien" />
         )}
       </span>
-      <Px t={nom} couleur="texte" muet classe="vj-emplacement-nom" />
+      {/* Une seule image par case : l'icône pâle de l'emplacement, tant qu'il ne porte rien. */}
+      {!vue.decor && !vue.dessin && <Icone nom={ICONES_DES_EMPLACEMENTS[vue.id]} classe="vj-emplacement-icone" />}
       <span class="sr-only">
         {nom}
         {mots ? ` : ${mots}` : ""}
@@ -235,6 +252,12 @@ export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
   if (attente) return attente;
 
   const { enregistree, familiers } = v;
+  // Un appui sur la carte du milieu enregistre la tenue qu'elle donne ; un geste ne fait qu'essayer. Rien à envoyer si elle
+  // est déjà l'enregistrée, ni pendant un enregistrement, ni à la création du Gaulois, qui garde son bouton.
+  const activer = (suite: Tenue): void => {
+    if (!enregistree || v.occupe || memeTenue(suite, enregistree)) return;
+    void v.enregistrer(suite);
+  };
   const auClavier = (e: KeyboardEvent, index: number): void => {
     // Deux colonnes d'emplacements : les quatre flèches passent de l'un à l'autre, dans l'ordre des onglets.
     const suivant = ordre[tabKeyTarget(e.key, index, ordre.length, true) ?? tabKeyTarget(e.key, index, ordre.length, false) ?? -1];
@@ -260,19 +283,15 @@ export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
             ))}
           </div>
         </div>
-        <div class="vj-actions">
-          <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9" onClick={v.auHasard} data-testid="vestiaire-hasard">
-            <Px t="Au hasard" couleur="creme" relief="cerne" />
-          </button>
-          {v.change && enregistree && (
-            <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9" onClick={v.annuler} data-testid="vestiaire-annuler">
-              <Px t="Annuler" couleur="creme" relief="cerne" dit="Annuler l'essai" />
+        {/* Plus de « Au hasard » ni d'« Enregistrer » (29 novembre 2026, demande du pilote) : un appui sur la carte du milieu
+            enregistre. Seule la création du Gaulois garde son bouton. */}
+        {!enregistree && (
+          <div class="vj-actions">
+            <button type="button" class="jeu-btn jeu-n9" disabled={v.occupe || !v.change} onClick={() => void v.enregistrer()} data-testid="vestiaire-enregistrer">
+              <Px t={v.occupe ? "Enregistrement" : "Créer mon Gaulois"} couleur="encre" dit={v.occupe ? "Enregistrement…" : "Créer mon Gaulois"} />
             </button>
-          )}
-          <button type="button" class="jeu-btn jeu-n9" disabled={v.occupe || !v.change} onClick={() => void v.enregistrer()} data-testid="vestiaire-enregistrer">
-            <Px t={v.occupe ? "Enregistrement" : enregistree ? "Enregistrer" : "Créer mon Gaulois"} couleur="encre" dit={v.occupe ? "Enregistrement…" : enregistree ? "Enregistrer ma tenue" : "Créer mon Gaulois"} />
-          </button>
-        </div>
+          </div>
+        )}
         <div class="vj-messages">
           <MessagesDuVestiaire v={v} />
         </div>
@@ -287,10 +306,10 @@ export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
         <PanneDeLInventaire v={v} />
         {/* Les cartes du rayon ouvert, qui défilent. */}
         <div class="vj-cartes">
-          {ouvert === RAYON_CORPS && <RayonDuCorps v={v} pastille={PastilleEnIcone} apresLEssai={() => jouerUneFois(emplacementDe(RAYON_CORPS), "vj-recoit", 700)} />}
+          {ouvert === RAYON_CORPS && <RayonDuCorps v={v} pastille={PastilleEnIcone} apresLEssai={() => jouerUneFois(emplacementDe(RAYON_CORPS), "vj-recoit", 700)} activer={activer} />}
           {ouvert === FAMILIER && v.existait && <DefileDesFamiliers {...choixDuFamilier(v)} />}
           {ouvert === BANNIERE && <ChoixDeLaBanniere v={v} actif={actif} kit={KIT_DU_DEFILE} />}
-          {estUnRayon(ouvert) && ouvert !== RAYON_CORPS && <RayonDesObjets key={ouvert} v={v} emplacement={ouvert} apresLEssai={() => jouerUneFois(emplacementDe(ouvert), "vj-recoit", 700)} />}
+          {estUnRayon(ouvert) && ouvert !== RAYON_CORPS && <RayonDesObjets key={ouvert} v={v} emplacement={ouvert} apresLEssai={() => jouerUneFois(emplacementDe(ouvert), "vj-recoit", 700)} activer={activer} />}
         </div>
       </div>
     </div>

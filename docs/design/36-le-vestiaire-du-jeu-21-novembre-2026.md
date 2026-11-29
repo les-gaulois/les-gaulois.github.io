@@ -12,6 +12,11 @@ même défilé que les bannières, les cartes et les cadres), les objets de la t
 défilent en grandes cartes (`DefileDesObjets.tsx`) : la carte du milieu est ce que le Gaulois porte, celle qu'un geste y
 amène passe sur lui en essai. Depuis le 29 novembre 2026 (demande du pilote : « je veux que du défilement de gauche à droite pour tout »), le corps, chaque trait, la couleur des cheveux (sa propre pastille, icône `trait-couleur`) et le familier défilent aussi : le glisser décrit ci-dessous est retiré (`Essayage.tsx` ne garde que l'emplacement qui brille), avec son viseur et sa carte fantôme. Sur un grand écran, tout le vestiaire grandit (`--jeu-p` à 3 puis 4 px).
 
+Le même jour (demande du pilote) : une icône pâle remplit chaque emplacement vide, à la place de son nom écrit, et disparaît
+dès qu'un cosmétique y est posé. Plus de « Au hasard » ni d'« Enregistrer » : un geste du défilé essaie, un appui sur la
+carte du milieu enregistre, une bannière à soi se met sur /gaulois ; seule la création du Gaulois garde son bouton. Les deux
+colonnes sont centrées dans la page.
+
 - **Les emplacements sont les onglets** des rayons d'avant (mêmes identifiants, `vestiaire-rayon-<rayon>`, flèches, Début
   et Fin), plus le familier et la bannière, qui avaient leur pli au-dessus des rayons. Chacun montre ce qu'il porte, dans le
   cadre de sa rareté, « Nouveau » en billet doré, et son essai (`data-essai`). La collection du rayon (« 12 sur 62 ») est

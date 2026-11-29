@@ -2,6 +2,16 @@
   {
     "date": "2026-11-29",
     "kind": "ameliore",
+    "title": "Le vestiaire enregistre d'une touche",
+    "body": "Touche la carte du milieu du défilé pour l'enregistrer : plus de bouton « Enregistrer » ni « Au hasard ». Chaque case porte une petite icône à la place de son nom, et l'écran est recentré.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
     "title": "La main de Gaulois a ses sons",
     "body": "Chaque effet de carte a son propre son : le gong, l'enclume, le plouf, le meuh, l'explosion… Les combos, les pièges, les fronts et les fins de duel aussi. Le réglage du son du jeu les coupe.",
     "link": {

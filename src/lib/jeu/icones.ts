@@ -1047,6 +1047,15 @@ const GRANDES = {
     R(g, 11, 12, 1, 1, Y);
     R(g, 13, 14, 1, 1, O);
   }),
+  // Le familier (29 novembre 2026, l'emplacement du vestiaire sans nom écrit) : une patte, ses quatre doigts et son coussinet.
+  "rayon-familier": faire((g) => {
+    ell(g, 12, 15.5, 5.6, 4.6, M);
+    ell(g, 12, 14.5, 4.4, 3.2, N);
+    for (const [x, yy] of [[5.5, 9.5], [9.5, 5.5], [14.5, 5.5], [18.5, 9.5]] as const) {
+      ell(g, x, yy, 2.3, 2.7, M);
+      R(g, Math.round(x) - 1, Math.round(yy) - 2, 1, 1, N);
+    }
+  }),
   // Dessinée par Claude Fable 5.2 (21 novembre 2026) : une tête de bête violette, oreilles dressées, yeux d'or, une étincelle.
   "rayon-uniques": faire((g) => {
     poly(g, [[2, 2], [8, 7], [16, 7], [22, 2], [22, 12], [18, 18], [14, 22], [10, 22], [6, 18], [2, 12]], V);

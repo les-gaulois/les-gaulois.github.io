@@ -100,7 +100,7 @@ const HUMAIN_ID = "humain";
  * défilent de gauche à droite (29 novembre 2026, demande du pilote : « du défilement de gauche à droite pour tout ») : celui
  * qu'on amène au milieu s'essaie.
  */
-export function MonCorps({ etat, tenue, enregistree, onChange, onRelire }: { etat: EtatDesModeles; tenue: Tenue; enregistree: Tenue | null; onChange: (tenue: Tenue) => void; onRelire: () => void }) {
+export function MonCorps({ etat, tenue, enregistree, onChange, onActiver, onRelire }: { etat: EtatDesModeles; tenue: Tenue; enregistree: Tenue | null; onChange: (tenue: Tenue) => void; /** Un appui sur la carte du milieu : le vestiaire du jeu enregistre la tenue qu'elle donne. */ onActiver?: ((tenue: Tenue) => void) | undefined; onRelire: () => void }) {
   if (etat.kind === "lecture") return null;
   const porte = modeleDuGaulois(tenue);
   const possedes = etat.kind === "pret" ? modelesPossedes(etat.mes) : [];
@@ -109,9 +109,11 @@ export function MonCorps({ etat, tenue, enregistree, onChange, onRelire }: { eta
   // « Porté » : le corps enregistré ; « Essai » : celui qui est à l'écran sans l'être encore.
   const enregistre = enregistree ? (modeleDuGaulois(enregistree)?.id ?? HUMAIN_ID) : (porte?.id ?? HUMAIN_ID);
   const marque = (id: string): string | null => (id === enregistre ? "Porté" : id === (porte?.id ?? HUMAIN_ID) ? "Essai" : null);
-  const mettre = (id: string): void => {
+  const mettre = (id: string, active = false): void => {
     const voulu = id === HUMAIN_ID ? null : id;
-    if (voulu !== (porte?.id ?? null)) onChange(tenueAvecModele(tenue, voulu));
+    const suite = voulu !== (porte?.id ?? null) ? tenueAvecModele(tenue, voulu) : tenue;
+    if (suite !== tenue) onChange(suite);
+    if (active) onActiver?.(suite);
   };
   return (
     <div class="vestiaire-emplacement uniques-corps" data-testid="vestiaire-corps">
@@ -130,8 +132,8 @@ export function MonCorps({ etat, tenue, enregistree, onChange, onRelire }: { eta
           ]}
           choisie={porte?.id ?? HUMAIN_ID}
           onChoisir={() => undefined}
-          onGeste={mettre}
-          onActiver={mettre}
+          onGeste={(id) => mettre(id)}
+          onActiver={(id) => mettre(id, true)}
           label="Corps"
           testid="vestiaire-corps-defile"
         />
