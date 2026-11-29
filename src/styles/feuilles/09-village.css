@@ -1975,10 +1975,6 @@ main:has(.album) {
   width: 100%;
   min-width: 0;
 }
-.familier-montrer {
-  white-space: normal;
-  text-wrap: balance;
-}
 .familier-revelation {
   display: grid;
   place-items: center;

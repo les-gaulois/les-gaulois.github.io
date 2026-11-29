@@ -12,6 +12,17 @@
   {
     "date": "2026-11-29",
     "kind": "ameliore",
+    "rank": "minor",
+    "title": "Le familier se montre d'une touche",
+    "body": "Sous le défilé des familiers, le bouton « Le montrer » est retiré : touche la carte du milieu pour montrer ton familier à côté de ton Gaulois.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
     "title": "Ton Gaulois tient son arme comme il faut",
     "body": "Chaque arme a sa prise : la lance touche le sol, la hache se pose sur son manche, l'épée se tient sous sa garde, le bouclier par sa poignée. Le poing serre vraiment le manche.",
     "link": {
