@@ -19,13 +19,14 @@ import {
   libresParRarete,
   messageDeLaFusion,
   objetsDeLaRarete,
-  poser,
+  poserOuRecommencer,
   rareteDeDepart,
   rareteDuCreuset,
   rareteSuivante,
   regleDeLaRarete,
+  recommenceLeCreuset,
+  refusDeLaPose,
   reprendre,
-  resteAPoser,
   type Creuset,
 } from "../../lib/village/fusion";
 import { echelleEntiere } from "../../lib/village/vestiaire-rayons";
@@ -187,25 +188,17 @@ function carteAFondre(objet: ObjetAFondre, creuset: Creuset): ObjetDuDefile {
     vignette: vignetteDeLObjet(objet.emplacement, objet.objet),
     fond: fondDeLObjet(objet.emplacement, objet.objet),
     prix: null,
-    mot: exemplaires(objet.quantite),
+    // Un exemplaire porté ou gravé reste au membre : la carte dit combien se donnent.
+    mot: objet.libres < objet.quantite ? `${objet.libres} libre${objet.libres > 1 ? "s" : ""} sur ${objet.quantite}` : exemplaires(objet.quantite),
     marque: motDesPoses(dansLeCreuset(creuset, objet)),
   };
-}
-
-/** Pourquoi la carte du milieu ne se pose pas dans le creuset ; `null` : elle se pose. */
-function raisonDuMilieu(objet: ObjetAFondre, creuset: Creuset, fusion: FusionDeLaForge): string | null {
-  // Un objet d'une autre rareté recommence le creuset : seul ce qui est de sa rareté compte.
-  const base = rareteDuCreuset(creuset) === objet.rarete ? creuset : [];
-  if (creusetPlein(base, fusion)) return "Le creuset est plein.";
-  if (resteAPoser(base, objet) > 0) return null;
-  return objet.libres === 0 ? "Votre Gaulois le porte, ou il est gravé : il reste à vous." : "Tous ses exemplaires libres sont déjà dans le creuset.";
 }
 
 /**
  * L'atelier de fusion : le creuset, puis tous les objets qui se fondent, en cartes qui défilent de gauche à droite (29
  * novembre 2026, demande du pilote : « je veux que les cosmétiques ressemblent à des cartes et qu'il y ait un défilement
  * de gauche à droite », sans les onglets des raretés). La rareté fondue est celle du creuset, ou, creuset vide, celle de la
- * carte du milieu ; poser un objet d'une autre rareté recommence le creuset.
+ * carte du milieu ; poser un objet d'une autre rareté recommence le creuset, et le bouton le dit avant l'appui.
  */
 export function Fusion({ fusion, onForge, onRelire }: { fusion: FusionDeLaForge; onForge: (forge: MaForge) => void; onRelire: () => Promise<void> }) {
   const [milieu, setMilieu] = useState<string | null>(null);
@@ -249,15 +242,16 @@ export function Fusion({ fusion, onForge, onRelire }: { fusion: FusionDeLaForge;
   const plein = creusetPlein(creuset, fusion);
   const manque = fusion.nombre - creuset.length;
   const chaudron = casesDuChaudron(Math.min(1, creuset.length / fusion.nombre));
-  const raison = plein ? null : libres[rarete] < fusion.nombre ? `Il faut ${fusion.nombre} objets de cette rareté à donner : vous en avez ${libres[rarete]}.` : `Posez encore ${manque} ${manque > 1 ? "objets" : "objet"}.`;
-  const refus = auMilieu ? raisonDuMilieu(auMilieu, creuset, fusion) : null;
+  // Ce qui manque au creuset ; une rareté sans assez d'objets, le refus de la carte du milieu le dit, en la nommant.
+  const raison = plein || libres[rarete] < fusion.nombre ? null : `Posez encore ${manque} ${manque > 1 ? "objets" : "objet"}.`;
+  const refus = auMilieu ? refusDeLaPose(creuset, auMilieu, fusion) : null;
+  const recommence = auMilieu !== null && refus === null && recommenceLeCreuset(creuset, auMilieu);
 
   const poserDansLeCreuset = (objet: ObjetAFondre): void => {
-    const base = rareteDuCreuset(creuset) === objet.rarete ? creuset : [];
-    const suite = poser(base, objet, fusion);
-    if (suite.length === base.length) return;
+    if (refusDeLaPose(creuset, objet, fusion) !== null) return;
+    if (recommenceLeCreuset(creuset, objet)) setAnnonce(`Le creuset recommence avec ${nomDeLObjet(objet)} : les objets posés sont repris.`);
     sonDuCreuset();
-    setCreuset(suite);
+    setCreuset(poserOuRecommencer(creuset, objet, fusion));
   };
 
   const fondre = async (donnes: Creuset): Promise<Issue<FusionReponse>> => {
@@ -348,18 +342,18 @@ export function Fusion({ fusion, onForge, onRelire }: { fusion: FusionDeLaForge;
           onChoisir={setMilieu}
           onActiver={(id) => {
             const objet = tous.find((o) => cleDeLObjet(o) === id);
-            if (objet && !raisonDuMilieu(objet, creuset, fusion)) poserDansLeCreuset(objet);
+            if (objet) poserDansLeCreuset(objet);
           }}
           label="Vos objets à fondre"
           testid="fusion-objets"
         >
           <div class="forge-action fj-poser">
-            <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9" disabled={refus !== null} aria-describedby={refus ? "fusion-refus" : undefined} onClick={() => poserDansLeCreuset(auMilieu)} data-testid="fusion-poser">
-              <Px t="Poser dans le creuset" couleur="creme" relief="cerne" dit="Poser dans le creuset" />
+            <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9" disabled={refus !== null} aria-describedby={refus || recommence ? "fusion-refus" : undefined} onClick={() => poserDansLeCreuset(auMilieu)} data-testid="fusion-poser">
+              <Px t={recommence ? "Recommencer le creuset" : "Poser dans le creuset"} couleur="creme" relief="cerne" dit={recommence ? "Recommencer le creuset avec cet objet" : "Poser dans le creuset"} />
             </button>
-            {refus && (
+            {(refus ?? recommence) && (
               <p id="fusion-refus" class="forge-raison fj-raison" data-testid="fusion-refus">
-                {refus}
+                {refus ?? `Les objets «${String.fromCharCode(0xa0)}${RARETES[rarete].nom}${String.fromCharCode(0xa0)}» posés sont repris : celui-ci commence un nouveau creuset.`}
               </p>
             )}
           </div>

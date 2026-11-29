@@ -510,6 +510,10 @@
   font-size: 1.0625rem;
   font-weight: 700;
 }
+/* Les couleurs des cheveux, sous les coupes : un écart entre les deux grilles de cartes. */
+.vestiaire-emplacement > .vestiaire-teintes {
+  margin-top: 0.75rem;
+}
 /* Le petit titre des cases de la boutique : elles se regardent et s'essaient, elles ne se portent qu'une fois achetées. */
 .vestiaire-boutique {
   margin-top: 0.25rem;

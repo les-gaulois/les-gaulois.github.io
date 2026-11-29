@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ERROR_MESSAGES } from "../../src/lib/compte/errors";
-import { EMPLACEMENTS_OBJETS, OBJETS, ORDRE_RARETES, ORDRE_RARETES_DES_OBJETS, RARETES_DES_OBJETS, RARETE_DIVINE, type Emplacement, type Rarete } from "../../src/lib/gaulois";
+import { EMPLACEMENTS_OBJETS, OBJETS, ORDRE_RARETES, ORDRE_RARETES_DES_OBJETS, RARETES, RARETES_DES_OBJETS, RARETE_DIVINE, type Emplacement, type Rarete } from "../../src/lib/gaulois";
 import { chanceDeLObjet, chancesEffectives, lireMaBoutique, lirePochette, objetPayant, objetsDeLaPochette, prixDeLObjet } from "../../src/lib/village/boutique";
 import { CHANCES_DU_TIRAGE, CHANCES_POCHETTE, LEGENDAIRES_POUR_UN_DIVIN, OBJETS_POUR_UNE_FUSION, PRIX_PAR_RARETE, PRIX_POCHETTE, chancesAvecLeDivin, type FusionDeLaForge, type ObjetAFondre } from "../../src/lib/village/contrat";
 import { objetDuMarche } from "../../src/lib/village/ecran-marche";
@@ -19,10 +19,13 @@ import {
   messageDeLaFusion,
   objetsDeLaRarete,
   poser,
+  poserOuRecommencer,
   rareteDeDepart,
   rareteDuCreuset,
   rareteSuivante,
   regleDeLaRarete,
+  recommenceLeCreuset,
+  refusDeLaPose,
   reprendre,
   resteAPoser,
   type Creuset,
@@ -301,6 +304,24 @@ describe("la fusion à la forge", () => {
     expect(poser([E, E, E], E, FUSION)).toHaveLength(3);
     expect(reprendre(creuset, 0)).toEqual([A, B]);
     expect(rareteDuCreuset([])).toBeNull();
+  });
+
+  it("recommence le creuset avec un objet d'une autre rareté, et dit pourquoi un objet ne se pose pas", () => {
+    expect(recommenceLeCreuset([], E)).toBe(false);
+    expect(recommenceLeCreuset([A], B)).toBe(false);
+    expect(recommenceLeCreuset([A, B], E)).toBe(true);
+    expect(poserOuRecommencer([A, B], E, FUSION)).toEqual([E]);
+    expect(poserOuRecommencer([A], B, FUSION)).toEqual([A, B]);
+    // Un creuset plein d'une autre rareté recommence aussi.
+    expect(poserOuRecommencer([A, A, B], E, FUSION)).toEqual([E]);
+    expect(refusDeLaPose([], A, FUSION)).toBeNull();
+    expect(refusDeLaPose([A, A, B], E, FUSION)).toBeNull();
+    expect(refusDeLaPose([A, A, B], B, FUSION)).toBe("Le creuset est plein.");
+    expect(refusDeLaPose([A, A], A, FUSION)).toBe("Tous ses exemplaires libres sont déjà dans le creuset.");
+    expect(refusDeLaPose([], { ...B, libres: 0 }, { nombre: 3, objets: [A, { ...B, libres: 0 }, { ...A, objet: communB, libres: 1 }] })).toBe("Votre Gaulois le porte, ou il est gravé : il reste à vous.");
+    // Une rareté qui n'a pas de quoi faire une fusion : le refus la nomme, avec le compte.
+    const seul: ObjetAFondre = { ...E, quantite: 1, libres: 1 };
+    expect(refusDeLaPose([], seul, { nombre: 3, objets: [A, seul] })).toBe(`Il faut 3 objets « ${RARETES.epique.nom} » à donner : vous en avez 1.`);
   });
 
   it("reprend du creuset ce qui ne vaut plus après une relecture de la forge", () => {

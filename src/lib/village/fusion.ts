@@ -114,6 +114,28 @@ export function libresParRarete(fusion: Pick<FusionDeLaForge, "objets">): Record
   return comptes;
 }
 
+/**
+ * Poser cet objet recommence-t-il le creuset ? Oui s'il y a déjà des objets d'une autre rareté (29 novembre 2026 : sans
+ * onglets de rareté, la carte du milieu du défilé choisit la rareté, et rien n'est fondu avant « Fondre »).
+ */
+export const recommenceLeCreuset = (creuset: Creuset, objet: Pick<ObjetAFondre, "rarete">): boolean => creuset.length > 0 && rareteDuCreuset(creuset) !== objet.rarete;
+
+/** Le creuset après la pose de cet objet : à la suite des autres, ou seul dans un creuset recommencé. */
+export const poserOuRecommencer = (creuset: Creuset, objet: ObjetAFondre, fusion: Pick<FusionDeLaForge, "nombre">): Creuset => poser(recommenceLeCreuset(creuset, objet) ? [] : creuset, objet, fusion);
+
+/**
+ * Pourquoi cet objet ne se pose pas dans le creuset, en mots ; `null` : il se pose. Sa rareté n'a pas assez d'exemplaires
+ * libres pour une fusion, le creuset est plein, ou tous ses exemplaires libres y sont déjà.
+ */
+export function refusDeLaPose(creuset: Creuset, objet: ObjetAFondre, fusion: Pick<FusionDeLaForge, "nombre" | "objets">): string | null {
+  const libres = libresParRarete(fusion)[objet.rarete];
+  if (libres < fusion.nombre) return `Il faut ${fusion.nombre} objets «${NBSP}${RARETES[objet.rarete].nom}${NBSP}» à donner : vous en avez ${libres}.`;
+  const base = recommenceLeCreuset(creuset, objet) ? [] : creuset;
+  if (creusetPlein(base, fusion)) return "Le creuset est plein.";
+  if (resteAPoser(base, objet) > 0) return null;
+  return objet.libres === 0 ? "Votre Gaulois le porte, ou il est gravé : il reste à vous." : "Tous ses exemplaires libres sont déjà dans le creuset.";
+}
+
 /** La rareté à montrer d'abord : la plus courante qui a de quoi faire une fusion ; à défaut, la plus courante qui a un objet ; sinon `null`. */
 export function rareteDeDepart(fusion: FusionDeLaForge): Rarete | null {
   const libres = libresParRarete(fusion);

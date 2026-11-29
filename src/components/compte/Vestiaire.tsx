@@ -42,7 +42,7 @@ import { MaBanniere, useDecorDuGaulois } from "../village/Bannieres";
 import type { KitDuDefile } from "../village/kit-du-defile";
 import { Piece } from "../village/BoutiquePixels";
 import { ApercuGaulois, BarreDesRayons, Case, noterLeRetour, useSceneCollee } from "../village/Cases";
-import { DefileDesFamiliers, MonFamilier, useFamiliers } from "../village/Familiers";
+import { MonFamilier, useFamiliers } from "../village/Familiers";
 import { MonCorps, useModeles } from "../village/Modeles";
 import { cleDeLObjet as fondDeLObjet } from "../../lib/village/fonds-objets";
 import { CodeLogin, DiscordButton, Loading, Problem, Success, codeLoginShown, messageOf, useMe } from "./common";
@@ -563,19 +563,13 @@ export function RayonDesObjets({ v, emplacement }: { v: LeVestiaire; emplacement
   return <Objets key={emplacement} emplacement={emplacement} {...v.choix} />;
 }
 
-/** Ce que le choix du familier montré reçoit du vestiaire. */
-const choixDuFamilier = (v: LeVestiaire) => ({ etat: v.familiers.etat, occupe: v.occupeFamilier, probleme: v.problemeFamilier, annonce: v.annonceFamilier, onChoisir: (id: string | null) => void v.choisirLeFamilier(id), onRelire: () => void v.familiers.lire() });
+/** Ce que le choix du familier montré reçoit du vestiaire (le pli de « Mon compte », le défilé du vestiaire du jeu). */
+export const choixDuFamilier = (v: LeVestiaire) => ({ etat: v.familiers.etat, occupe: v.occupeFamilier, probleme: v.problemeFamilier, annonce: v.annonceFamilier, onChoisir: (id: string | null) => void v.choisirLeFamilier(id), onRelire: () => void v.familiers.lire() });
 
 /** Le choix du familier montré, pour un Gaulois qui existe : dans son pli (« Mon compte »). */
 export function ChoixDuFamilier({ v }: { v: LeVestiaire }) {
   if (!v.existait) return null;
   return <MonFamilier {...choixDuFamilier(v)} />;
-}
-
-/** Le choix du familier montré, pour un Gaulois qui existe : dans le défilé du vestiaire du jeu. */
-export function DefileDuFamilier({ v }: { v: LeVestiaire }) {
-  if (!v.existait) return null;
-  return <DefileDesFamiliers {...choixDuFamilier(v)} />;
 }
 
 /** La bannière montrée sur /gaulois et le défilé de ses bannières, pour un Gaulois qui existe. */
