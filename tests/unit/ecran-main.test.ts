@@ -26,6 +26,7 @@ import {
   refusDeLAjout,
   sansPoint,
   texteDuBonus,
+  texteDuCompagnon,
   usureDe,
 } from "../../src/lib/village/ecran-main";
 
@@ -139,5 +140,17 @@ describe("écran de la main de Gaulois : la main", () => {
     expect(refusDeLAjout([base, base, base, base], refusDuPaquet, PAQUET_MIN)).toMatch(/3 fois au plus/);
     const quatre = CARTES_DE_LA_MAIN.filter((c) => c.rare).slice(0, 4).map((c) => c.id);
     expect(refusDeLAjout(quatre, refusDuPaquet, PAQUET_MIN)).toMatch(/3 cartes légendaires/);
+  });
+});
+
+describe("écran de la main de Gaulois : le familier inconnu", () => {
+  it("le bonus d'un familier connu se dit ; un familier inconnu du moteur ne fait pas tomber l'écran (29 novembre 2026)", () => {
+    expect(texteDuCompagnon(0, 0)).toMatch(/territoire/);
+    expect(texteDuCompagnon(4, 4)).toMatch(/chance/);
+    expect(texteDuCompagnon(-1, 0)).toBeNull();
+    expect(texteDuCompagnon(5, 0)).toBeNull();
+    expect(texteDuCompagnon(3, 5)).toBeNull();
+    expect(texteDuCompagnon(3, null)).toBeNull();
+    expect(texteDuCompagnon(null, 0)).toBeNull();
   });
 });

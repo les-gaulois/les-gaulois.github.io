@@ -226,7 +226,8 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     if (p.partie.manches.length || p.partie.fini) return;
     const b: Bulle[] = [];
     if (coteDuMien && coteDuMien[0] === FERME) b.push({ cle: cles.current++, ou: "f0", texte: signe(REGLES.familiers[FERME]![coteDuMien[1]]!), ton: "force" });
-    if (partie.machine.familier[0] === FERME) b.push({ cle: cles.current++, ou: "f1", texte: signe(REGLES.familiers[FERME]![partie.machine.familier[1]]!), ton: "force" });
+    const fermeMachine = partie.machine.familier[0] === FERME ? REGLES.familiers[FERME]![partie.machine.familier[1]] : undefined;
+    if (fermeMachine !== undefined) b.push({ cle: cles.current++, ou: "f1", texte: signe(fermeMachine), ton: "force" });
     if (!b.length) return;
     setBullesDuDebut(b);
     const t = window.setTimeout(() => setBullesDuDebut([]), sansMouvement() ? 1 : 2600);
@@ -1229,7 +1230,7 @@ function Loupe({
 }: {
   racine: { current: HTMLElement | null };
   familiers: { moi: Familier | null; machine: Familier | null };
-  textes: { moi: string | null; machine: string };
+  textes: { moi: string | null; machine: string | null };
   joueur: JoueurDeLaMain;
   banniereDeLaMachine: string;
 }) {

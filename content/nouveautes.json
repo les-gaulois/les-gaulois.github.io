@@ -3,6 +3,17 @@
     "date": "2026-11-29",
     "kind": "corrige",
     "rank": "staff",
+    "title": "Le duel s'ouvre de nouveau",
+    "body": "Le nouveau duel ne tombe plus en panne quand le familier de la machine lui est inconnu : la partie s'ouvre, et ce familier ne s'affiche simplement pas.",
+    "link": {
+      "href": "/village#duel",
+      "label": "Le duel"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "corrige",
+    "rank": "staff",
     "title": "Le duel ne reste plus vide",
     "body": "Si l'écran du nouveau duel ne peut pas s'afficher, il le dit, avec la cause et un bouton pour réessayer, au lieu de rester vide sur son décor.",
     "link": {

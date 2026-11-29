@@ -252,8 +252,13 @@ export const PARTS: Readonly<Record<string, string>> = {
 
 /* ---------- Les familiers ---------- */
 
-/** La famille et la rareté d'un familier dans le moteur, en mots : son bonus de compagnon. */
-export const texteDuCompagnon = (fam: number, rang: number): string => texteDuFamilier(fam, rang);
+/**
+ * La famille et la rareté d'un familier dans le moteur, en mots : son bonus de compagnon ; null pour une famille ou une
+ * rareté que le moteur ne connaît pas (le serveur peut en rendre une, par exemple aucun familier : -1). Ne lève jamais :
+ * le 29 novembre 2026, un familier de la machine inconnu a laissé l'écran du duel vide.
+ */
+export const texteDuCompagnon = (fam: number | null | undefined, rang: number | null | undefined): string | null =>
+  typeof fam === "number" && typeof rang === "number" && REGLES.familiers[fam]?.[rang] !== undefined ? texteDuFamilier(fam, rang) : null;
 /** La famille d'un familier du moteur (0 Ferme à 4 Drôles), en mots. */
 export const nomDeLaFamilleDuFamilier = (fam: number): string => FAMILLES_DE_FAMILIERS[fam] ?? "";
 /** La rareté d'un familier du moteur (0 commun à 4 légendaire). */
