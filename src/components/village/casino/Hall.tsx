@@ -120,7 +120,7 @@ function Vignette({ jeu, k, ouvert, ouvrir }: { jeu: JeuDuHall; k: number; ouver
 }
 
 /** La ligne du jour, sous les règles : ce qui empêche de jouer s'il y a quelque chose, sinon ce qui a été misé aujourd'hui. */
-function etatDuJour(etat: EtatDuCasino): string {
+export function etatDuJour(etat: EtatDuCasino): string {
   if (!etat.ouvert) return "Le casino est fermé pour l'instant";
   if (!etat.peut_jouer) return "Votre compte attend sa validation";
   if (etat.god) return "Essai : rien n'est misé";
@@ -130,7 +130,7 @@ function etatDuJour(etat: EtatDuCasino): string {
 }
 
 /** « Vos dernières parties » : les six plus récentes du compte, lues au serveur, avec leur mise, leur rendu et leur solde. */
-function Parties({ etat }: { etat: EtatDuCasino }) {
+export function Parties({ etat }: { etat: EtatDuCasino }) {
   const j = useJour();
   const lignes = etat.parties.slice(0, 6);
   return (
@@ -181,7 +181,7 @@ const pourCent = (v: number): string => `${UNE_DECIMALE.format(v)} %`;
  * depuis sa première partie, en tout et jeu par jeu, à côté de ce que chaque jeu rend en moyenne (`bilan` de `get_casino`,
  * essais du mode GOD exclus). À lui seul : rien d'un autre compte, aucun classement. Rien tant qu'il n'a pas joué.
  */
-function Bilan({ etat }: { etat: EtatDuCasino }) {
+export function Bilan({ etat }: { etat: EtatDuCasino }) {
   const j = useJour();
   const b = etat.bilan;
   if (!b || !b.parties) return null;
@@ -253,6 +253,70 @@ function Bilan({ etat }: { etat: EtatDuCasino }) {
   );
 }
 
+/** Les catégories du hall : chacune filtre les jeux montrés. */
+export function Categories({ cat, choisir }: { cat: CategorieDuCasino; choisir: (c: CategorieDuCasino) => void }) {
+  return (
+    <nav class="cas-cats" aria-label="Catégories de jeux">
+      {CATEGORIES_DU_CASINO.map((c) => {
+        const n = jeuxDeLaCategorie(c.id).length;
+        return (
+          <button key={c.id} type="button" class="jeu-btn jeu-n9 cas-btn-bordeaux cas-cat" aria-pressed={c.id === cat} aria-label={`${c.nom}, ${n} ${n > 1 ? "jeux" : "jeu"}`} onClick={() => choisir(c.id)}>
+            <Pic nom={c.icone} />
+            <Mots t={`${c.nom} ${n}`} couleur="creme" relief="cerne" muet classe="cas-mot-bordeaux" />
+            <Mots t={`${c.nom} ${n}`} couleur="encre" muet classe="cas-mot-or" />
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** « Le jeu juste » : les trois promesses du casino. */
+export function JeuJuste() {
+  return (
+    <ul class="jeu-n9 cas-panneau cas-juste" aria-label="Le jeu juste">
+      {(
+        [
+          ["bouclier", "Le serveur tire d'abord"],
+          ["balance", "Les jeux rendent la mise en moyenne"],
+          ["piece", "Des statères, rien d'autre"],
+        ] as const
+      ).map(([ic, t]) => (
+        <li key={ic}>
+          <Pic nom={ic} />
+          <Mots t={t} plie />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Les règles du casino, en pli. */
+export function ReglesDuCasino({ etat }: { etat: EtatDuCasino }) {
+  return (
+    <details class="cas-pli jeu-n9 cas-panneau">
+      <summary>
+        <Pic nom="livre" />
+        <Mots t="Les règles du casino" plie />
+        <span class="cas-chev">
+          <Pic nom="chevron" />
+        </span>
+      </summary>
+      <ul>
+        <li>On joue en statères, gagnés avec le clan. Ils ne s'achètent pas et ne se retirent pas.</li>
+        <li>Chaque jeu rend en moyenne exactement la mise. Le vingt-et-un rend 99,4 % et le poker 99,5 %, joués au mieux ; Trois cartes, la mise à côté du vingt-et-un, exactement la mise.</li>
+        <li>Le serveur tire le résultat d'abord. L'animation le montre, elle ne le change jamais.</li>
+        <li>Jetons de {etat.jetons.join(", ").replace(/, (\d+)$/, " et $1")} statères, {etat.mise_au_plus} au plus sur une table.</li>
+        {etat.plafond === null ? (
+          <li>Pas de limite par jour : seule la bourse compte.</li>
+        ) : (
+          <li>{nombreEcrit(etat.plafond)} statères misés au plus par jour, tous jeux ensemble.</li>
+        )}
+      </ul>
+    </details>
+  );
+}
+
 /**
  * La grande table dans le hall (28 novembre 2026, « le direct de la partie affiché directement dans le casino ») : la partie
  * en direct à la place de l'affiche de la roue, qui reste dans la grille. `ouvrir` mène à son écran entier (le fil de la
@@ -275,18 +339,7 @@ export function Hall({ etat, prets, ouvrir, direct }: { etat: EtatDuCasino; pret
   const visibles = jeuxDeLaCategorie(cat);
   return (
     <div class="cas-hall">
-      <nav class="cas-cats" aria-label="Catégories de jeux">
-        {CATEGORIES_DU_CASINO.map((c) => {
-          const n = jeuxDeLaCategorie(c.id).length;
-          return (
-            <button key={c.id} type="button" class="jeu-btn jeu-n9 cas-btn-bordeaux cas-cat" aria-pressed={c.id === cat} aria-label={`${c.nom}, ${n} ${n > 1 ? "jeux" : "jeu"}`} onClick={() => setCat(c.id)}>
-              <Pic nom={c.icone} />
-              <Mots t={`${c.nom} ${n}`} couleur="creme" relief="cerne" muet classe="cas-mot-bordeaux" />
-              <Mots t={`${c.nom} ${n}`} couleur="encre" muet classe="cas-mot-or" />
-            </button>
-          );
-        })}
-      </nav>
+      <Categories cat={cat} choisir={setCat} />
       <BandeauDuPlafond />
       {direct ? (
         <div class="gt-dans-le-hall">
@@ -307,40 +360,8 @@ export function Hall({ etat, prets, ouvrir, direct }: { etat: EtatDuCasino; pret
           <Parties etat={etat} />
         </section>
         <div class="cas-colonne">
-          <ul class="jeu-n9 cas-panneau cas-juste" aria-label="Le jeu juste">
-            {(
-              [
-                ["bouclier", "Le serveur tire d'abord"],
-                ["balance", "Les jeux rendent la mise en moyenne"],
-                ["piece", "Des statères, rien d'autre"],
-              ] as const
-            ).map(([ic, t]) => (
-              <li key={ic}>
-                <Pic nom={ic} />
-                <Mots t={t} plie />
-              </li>
-            ))}
-          </ul>
-          <details class="cas-pli jeu-n9 cas-panneau">
-            <summary>
-              <Pic nom="livre" />
-              <Mots t="Les règles du casino" plie />
-              <span class="cas-chev">
-                <Pic nom="chevron" />
-              </span>
-            </summary>
-            <ul>
-              <li>On joue en statères, gagnés avec le clan. Ils ne s'achètent pas et ne se retirent pas.</li>
-              <li>Chaque jeu rend en moyenne exactement la mise. Le vingt-et-un rend 99,4 % et le poker 99,5 %, joués au mieux ; Trois cartes, la mise à côté du vingt-et-un, exactement la mise.</li>
-              <li>Le serveur tire le résultat d'abord. L'animation le montre, elle ne le change jamais.</li>
-              <li>Jetons de {etat.jetons.join(", ").replace(/, (\d+)$/, " et $1")} statères, {etat.mise_au_plus} au plus sur une table.</li>
-              {etat.plafond === null ? (
-                <li>Pas de limite par jour : seule la bourse compte.</li>
-              ) : (
-                <li>{nombreEcrit(etat.plafond)} statères misés au plus par jour, tous jeux ensemble.</li>
-              )}
-            </ul>
-          </details>
+          <JeuJuste />
+          <ReglesDuCasino etat={etat} />
           <div class="cas-remise">
             <Pic nom="sablier" />
             <Mots t={etatDuJour(etat)} couleur="doux" plie />

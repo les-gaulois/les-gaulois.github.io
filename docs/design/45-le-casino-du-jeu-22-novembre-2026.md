@@ -42,6 +42,20 @@ lumières, mêmes sons ; ne pas les changer sans la demande du pilote. Code de C
   pied) ; les six vignettes, chacune avec son croupier en médaillon et ce que le jeu rend en moyenne ; « Vos dernières
   parties », les six plus récentes du compte lues au serveur (mise, rendu, solde de la partie) ; le jeu juste en trois lignes, les
   règles en pli, et ce qui a été misé aujourd'hui, lu au serveur (sur le plafond du jour tant qu'il y en avait un : aucun depuis le 27 novembre 2026). Jamais rien d'un autre compte.
+- **Le hall sur un écran, en défilé** (`HallUnePage.tsx`, `34-jeu-casino-une-page.css`, 29 novembre 2026). Demande du
+  pilote : « un casino qui défile de gauche à droite avec le direct intégré dedans, je veux que tout tienne sur une page, sur
+  un écran » ; il a choisi le défilé parmi trois maquettes (ruban, galerie, défilé) faites du vrai code, puis fait retirer la
+  ligne des catégories et des règles. Dès 64 × 50 rem : la salle prend la hauteur de l'écran sous la barre ; la carte du milieu
+  en grand, ses voisines à 80 % et plus pâles, comme le défilé du vestiaire ; la grande table en direct d'abord (sa colonne :
+  le croupier, puis l'action de la file au-dessus de la liste), une carte par jeu (la peinture de sa vignette à deux fois sa
+  taille, le croupier en pied, ce qu'il rend, son nom, « Jouer »), puis « Mon casino » (la ligne du jour, vos dernières
+  parties, votre bilan, le jeu juste, les règles en pli ; seule partie qui défile en hauteur). Molette verticale : une carte
+  par cran ; flèches, clavier, doigt, et les points dessous (« En direct », les médaillons des croupiers, le livre). Un appui
+  sur une carte de côté l'amène au milieu sans rien ouvrir ; la molette laisse défiler une liste qui défile en hauteur (la
+  file, « Mon casino »). Tant que la table n'a pas répondu, ni sa carte ni son point. De retour d'un jeu, sa carte est au milieu. Assis à la table, sa
+  carte s'élargit pour le pupitre ; quand c'est son tour de parler ou que la file l'appelle, la table revient au milieu.
+  Plus petit (téléphone, fenêtre basse), le hall d'avant, qui défile en hauteur. Les Gaulois attablés suivent aussi la hauteur
+  de la salle (×3 dès 1 400 × 600, ×2 dès 720 × 250).
 - **Une seule bourse, celle de la barre.** Un jeu l'annonce en deux temps, avec les nombres du serveur : la mise prise dès la
   réponse (`prendreLaMise`), le gain une fois le résultat montré (`finDeTour`, `solde_apres`). La barre ne montre jamais un
   résultat avant l'animation. En essai GOD, une étiquette « Essai » ; rien n'est misé ni rendu.
@@ -174,7 +188,7 @@ lumières, mêmes sons ; ne pas les changer sans la demande du pilote. Code de C
 | `src/lib/jeu/casino-scene.ts` | Ce qu'une scène animée demande à la page (images, surfaces, pinceau) ; la page le donne par `casino/images.ts` |
 | `src/lib/jeu/casino-sons.ts` | Les sons du casino |
 | `src/lib/village/ecran-casino.ts` | Les jeux du hall, la lecture de `get_casino`, les résumés, les mots des refus, le niveau d'un tour, le pupitre |
-| `src/components/village/casino/` | `LeCasino.tsx` (la salle ; les jeux dans `JEUX_OUVERTS`), `Hall.tsx`, les jeux (`Roue.tsx`, `VingtEtUn.tsx` et sa table `scene-vingt-et-un.ts`, `Machine.tsx`, `Des.tsx`, `Course.tsx`, `Palissade.tsx`, avec `images.ts` pour les images de leurs scènes), et le commun : `contexte.ts` (`useCasino`), `Pupitre.tsx`, `Croupier.tsx`, `Pieces.tsx`, `commun.ts`, `serveur.ts` et `acces.ts` (la lecture de `get_casino` pour le menu). Les coups passent par `casino.*` de `src/lib/compte/api.ts` ; les règles (numéros rouges, ordre de la roue, paris) viennent de `src/lib/village/casino/` |
+| `src/components/village/casino/` | `LeCasino.tsx` (la salle ; les jeux dans `JEUX_OUVERTS`), `Hall.tsx` et `HallUnePage.tsx` (le hall sur un écran, en défilé), les jeux (`Roue.tsx`, `VingtEtUn.tsx` et sa table `scene-vingt-et-un.ts`, `Machine.tsx`, `Des.tsx`, `Course.tsx`, `Palissade.tsx`, avec `images.ts` pour les images de leurs scènes), et le commun : `contexte.ts` (`useCasino`), `Pupitre.tsx`, `Croupier.tsx`, `Pieces.tsx`, `commun.ts`, `serveur.ts` et `acces.ts` (la lecture de `get_casino` pour le menu). Les coups passent par `casino.*` de `src/lib/compte/api.ts` ; les règles (numéros rouges, ordre de la roue, paris) viennent de `src/lib/village/casino/` |
 | `src/styles/feuilles/27-jeu-casino.css` | Tout sous `.casino-jeu`, classes `cas-…` (commun et hall) et `<jeu>-…` |
 
 **Ajouter un jeu** : un composant dans `src/components/village/casino/` (racine `cas-jeu <jeu>-jeu`, `useCasino`,

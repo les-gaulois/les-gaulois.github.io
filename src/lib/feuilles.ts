@@ -104,6 +104,9 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   // « Le marché » (maquette du 29 novembre 2026) : les échanges entre Gaulois à part de la boutique, la cote, les courbes
   // en cases, le carnet. Classes `marche-…`, sous `.marche-jeu`.
   { fichier: "33-jeu-marche.css", pages: ["/village", "/direction"] },
+  // Le hall du casino sur un seul écran (29 novembre 2026) : la table en direct et les jeux en défilé, de gauche à droite.
+  // Sous `.casino-jeu`, classes `cas-up-…` (`HallUnePage.tsx`).
+  { fichier: "34-jeu-casino-une-page.css", pages: ["/village", "/direction"] },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */

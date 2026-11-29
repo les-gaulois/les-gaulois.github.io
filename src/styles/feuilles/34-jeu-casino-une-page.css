@@ -1,0 +1,289 @@
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- Le hall du casino sur un seul écran, en défilé (29 novembre 2026) ---------- */
+/* Demande du pilote : « un casino qui défile de gauche à droite avec le direct intégré dedans, tout sur une page, sur un
+   écran » ; il a choisi le défilé parmi trois maquettes. `.cas-une-page` sur la salle, `.cas-up` sur le hall
+   (`HallUnePage.tsx`) : la salle prend la hauteur de l'écran sous la barre du jeu ; la carte du milieu en grand, ses voisines
+   plus petites et plus pâles (`--e`, `--o`, posées par le défilé) ; rien ne défile en hauteur, sauf « Mon casino ». */
+
+.casino-jeu.cas-une-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--jeu-barre-h) - 34 * var(--jeu-p));
+  min-height: 560px;
+}
+.casino-jeu .cas-up {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--jeu-p));
+  padding: calc(3 * var(--jeu-p)) calc(2 * var(--jeu-p)) 0;
+}
+.casino-jeu .cas-up > * {
+  flex: none;
+  min-height: 0;
+}
+
+/* --- La grande table, à la hauteur de sa carte (comme en grand écran) --- */
+.casino-jeu .cas-up .gt-dans-le-hall {
+  margin-bottom: 0;
+  min-height: 0;
+}
+.casino-jeu .cas-up .gt-dans-le-hall > .gt-jeu,
+.casino-jeu .cas-up .gt-dans-le-hall .gt-scene:not(:fullscreen, .gt-grand) {
+  height: 100%;
+  min-height: 0;
+}
+.casino-jeu .cas-up .gt-dans-le-hall .gt-scene:not(:fullscreen, .gt-grand) {
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: calc(3 * var(--jeu-p));
+}
+.casino-jeu .cas-up .gt-dans-le-hall .gt-scene:not(:fullscreen, .gt-grand) .gt-corps {
+  grid-template-columns: minmax(0, 1fr) clamp(330px, 28%, 360px);
+  height: 100%;
+  min-height: 0;
+  align-items: stretch;
+}
+.casino-jeu .cas-up .gt-dans-le-hall .gt-scene:not(:fullscreen, .gt-grand) .gt-centre {
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+.casino-jeu .cas-up .gt-dans-le-hall .gt-scene:not(:fullscreen, .gt-grand) .gt-salle {
+  aspect-ratio: auto;
+  height: 100%;
+}
+/* Sa colonne : le croupier, puis la file, qui prend le reste ; l'action de la file d'abord, la liste défile dessous. */
+.casino-jeu .cas-up .gt-dans-le-hall .gt-scene:not(:fullscreen, .gt-grand) .gt-cote {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: calc(11 * var(--jeu-p));
+  min-height: 0;
+}
+.casino-jeu .cas-up .gt-dans-le-hall .gt-scene:not(:fullscreen, .gt-grand) .gt-file {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  align-self: start;
+  max-height: 100%;
+}
+.casino-jeu .cas-up .gt-dans-le-hall .gt-scene:not(:fullscreen, .gt-grand) .gt-file > :is(.gt-dit, .jeu-btn, .gt-appel) {
+  order: -1;
+  flex: none;
+}
+.casino-jeu .cas-up .gt-dans-le-hall .gt-scene:not(:fullscreen, .gt-grand) .gt-file > .gt-liste {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cas-filet) transparent;
+}
+
+/* --- Le défilé, ses flèches posées sur ses bords, ses points dessous --- */
+.casino-jeu .cas-up-cadre {
+  flex: 1 1 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: calc(3 * var(--jeu-p));
+  min-width: 0;
+}
+.casino-jeu .cas-up-rail {
+  position: relative;
+  min-height: 0;
+  container: cas-up-rail / inline-size;
+}
+.casino-jeu .cas-up-bande {
+  --carte: clamp(720px, 70cqi, 1220px);
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding: 4px calc((100cqi - var(--carte)) / 2) 10px;
+}
+.casino-jeu .cas-up-bande::-webkit-scrollbar {
+  display: none;
+}
+.casino-jeu .cas-up-bande:focus-visible {
+  outline: var(--jeu-p) solid var(--jeu-or-focus);
+  outline-offset: 2px;
+}
+.casino-jeu .cas-up-fleche {
+  position: absolute;
+  top: 50%;
+  z-index: 30;
+  translate: 0 -50%;
+}
+.casino-jeu .cas-up-fleche[data-sens="-1"] {
+  left: -6px;
+}
+.casino-jeu .cas-up-fleche[data-sens="1"] {
+  right: -6px;
+}
+.casino-jeu .cas-up-fleche svg {
+  width: 16px;
+  height: 16px;
+}
+/* Au bout du défilé, la flèche reste un bouton (le focus du clavier ne se perd pas), pâlie, comme au vestiaire. */
+.casino-jeu .cas-up-fleche[aria-disabled="true"] {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* Une carte : la grande table, un jeu, « Mon casino ». */
+.casino-jeu .cas-up-carte {
+  flex: none;
+  width: var(--carte);
+  height: 100%;
+  min-height: 0;
+  margin-inline: calc(var(--carte) * -0.045);
+  scroll-snap-align: center;
+  transform: scale(var(--e, 1));
+  opacity: var(--o, 1);
+  z-index: 1;
+}
+.casino-jeu .cas-up-carte[data-milieu] {
+  z-index: 2;
+}
+.casino-jeu .cas-up-carte:not([data-milieu]) {
+  cursor: pointer;
+}
+.casino-jeu .cas-up-carte:not([data-milieu]) > * {
+  pointer-events: none;
+}
+/* La table tant qu'elle n'a pas répondu (ou si elle ne répond pas) : ni carte ni point, comme dans le hall d'avant. */
+.casino-jeu .cas-up-carte-direct:not(:has(.gt-jeu)),
+.casino-jeu .cas-up:not(:has(.cas-up-carte-direct .gt-jeu)) .cas-up-point[data-cle="direct"] {
+  display: none;
+}
+/* Le grand écran de secours de la table (navigateur sans plein écran) : rien autour ne lui sert de cadre. */
+.casino-jeu .cas-up-carte:has(.gt-grand) {
+  transform: none;
+  opacity: 1;
+  z-index: 40;
+}
+.casino-jeu .cas-up-rail:has(.gt-grand) {
+  container-type: normal;
+}
+/* Assis à la table, on joue au poker : sa carte s'élargit, pour la table et le pupitre. */
+.casino-jeu .cas-up-carte-direct:has(.gt-pupitre) {
+  width: min(1760px, calc(100cqi - 80px));
+}
+.casino-jeu .cas-up-carte:is(.cas-up-carte-direct, .cas-up-carte-moi) {
+  padding: 10px 14px 12px;
+  background: var(--cas-page);
+  outline: 2px solid var(--cas-filet);
+}
+
+/* La carte d'un jeu : sa peinture en grand, le croupier en pied à gauche, le nom et « Jouer » sur un panneau. */
+.casino-jeu .cas-up-grande {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  line-height: 0;
+}
+.casino-jeu .cas-up-grande .cas-up-fond {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+}
+.casino-jeu .cas-up-grande .cas-up-croupier {
+  position: absolute;
+  left: 5%;
+  bottom: 0;
+  z-index: 1;
+  width: 216px !important;
+  height: 296px !important;
+}
+.casino-jeu .cas-up-grande-texte {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: min(60%, 640px);
+  padding: 16px 22px 18px;
+  line-height: normal;
+}
+.casino-jeu .cas-up-grande-texte h4 {
+  margin: 0;
+  line-height: 0;
+}
+
+/* « Mon casino » : deux colonnes (parties, bilan), la ligne du jour, le jeu juste et les règles en travers. */
+.casino-jeu .cas-up-moi {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-content: start;
+  gap: calc(8 * var(--jeu-p));
+  height: 100%;
+  padding: calc(4 * var(--jeu-p)) 4px 4px;
+}
+.casino-jeu .cas-up-moi-titre {
+  margin: 0;
+  line-height: 0;
+}
+.casino-jeu .cas-up-moi > :is(.cas-up-moi-titre, .cas-remise, .cas-juste, .cas-pli) {
+  grid-column: 1 / -1;
+}
+.casino-jeu .cas-up-moi > .cas-juste {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+}
+.casino-jeu .cas-up-moi .cas-bilan {
+  margin: 0;
+}
+.casino-jeu .cas-up-interne {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cas-filet) transparent;
+}
+
+/* Les points : « En direct », les croupiers, « Mon casino ». */
+.casino-jeu .cas-up-points {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.casino-jeu .cas-up-point {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 2px;
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  opacity: 0.8;
+  cursor: pointer;
+  line-height: 0;
+}
+.casino-jeu .cas-up-point[aria-current="true"] {
+  opacity: 1;
+  outline: 2px solid var(--cas-or);
+  outline-offset: 2px;
+}
+.casino-jeu .cas-up-point:focus-visible {
+  outline: var(--jeu-p) solid var(--jeu-or-focus);
+}
+.casino-jeu .cas-up-point canvas {
+  width: 48px !important;
+  height: 48px !important;
+}
+:root:not([data-mode="sombre"]) .casino-jeu .cas-up-point .jeu-pic {
+  filter: brightness(0.25) sepia(1) hue-rotate(10deg) saturate(3);
+}

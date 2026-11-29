@@ -8,6 +8,7 @@ import { Etiquette } from "../../jeu/Pixels";
 import { PANNE_DU_CASINO, useBourse, useEveilDuSon, useJour } from "./commun";
 import { ContexteDuCasino, gestesDeFinDeTour, type Casino } from "./contexte";
 import { Hall } from "./Hall";
+import { HallUnePage, useUnePage } from "./HallUnePage";
 import { Bouton, Mots, Peinture } from "./Pieces";
 import LesDes from "./Des";
 import LaMachine from "./Machine";
@@ -131,7 +132,8 @@ export default function LeCasino({ etatDuServeur, relire }: { etatDuServeur: Eta
     if (ouvert || direct) {
       window.scrollTo(0, 0);
       el.querySelector<HTMLElement>(".cas-retour")?.focus({ preventScroll: true });
-    } else if (dernierOuvert.current) el.querySelector<HTMLElement>(`.cas-vignette[data-jeu="${dernierOuvert.current}"]`)?.focus({ preventScroll: true });
+    } else if (dernierOuvert.current)
+      el.querySelector<HTMLElement>(`.cas-vignette[data-jeu="${dernierOuvert.current}"], .cas-up-grande[data-jeu="${dernierOuvert.current}"] button`)?.focus({ preventScroll: true });
   }, [ouvert, direct]);
 
   const casino = useMemo((): Casino => {
@@ -148,25 +150,27 @@ export default function LeCasino({ etatDuServeur, relire }: { etatDuServeur: Eta
 
   const jeu = ouvert ? jeuDuHall(ouvert) : null;
   const Jeu = ouvert ? JEUX_OUVERTS[ouvert] : undefined;
+  // Le hall sur un écran, en défilé (29 novembre 2026), dès que l'écran est assez grand ; sinon le hall d'avant, qui défile.
+  const unePage = useUnePage() && !jeu && !direct;
+  const versLaTable = {
+    ouvrir: (): void => {
+      SONS.entree();
+      dernierOuvert.current = null;
+      setDirect(true);
+    },
+  };
   return (
     <ContexteDuCasino.Provider value={casino}>
-      <section class="jeu-ecran jeu-n9 cas-ecran cas-salle casino-jeu" aria-labelledby="cas-enseigne" ref={salle} data-testid="casino">
+      <section class={`jeu-ecran jeu-n9 cas-ecran cas-salle casino-jeu ${unePage ? "cas-une-page" : ""}`} aria-labelledby="cas-enseigne" ref={salle} data-testid="casino">
         <h3 class="sr-only" id="cas-enseigne">
           {direct ? "La grande table" : jeu ? jeu.nom : "Le casino"}
         </h3>
-        {!jeu && !direct && (
-          <Hall
-            etat={etat}
-            prets={PRETS}
-            ouvrir={ouvrir}
-            direct={{
-              ouvrir: () => {
-                SONS.entree();
-                setDirect(true);
-              },
-            }}
-          />
-        )}
+        {!jeu && !direct &&
+          (unePage ? (
+            <HallUnePage etat={etat} prets={PRETS} ouvrir={ouvrir} direct={versLaTable} revenir={dernierOuvert.current} />
+          ) : (
+            <Hall etat={etat} prets={PRETS} ouvrir={ouvrir} direct={versLaTable} />
+          ))}
         {direct && (
           <div class="cas-table">
             <div class="cas-table-tete">

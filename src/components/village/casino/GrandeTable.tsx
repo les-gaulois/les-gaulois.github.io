@@ -440,8 +440,9 @@ function Salle({ e, decalage, maintenant, etroit, vitrine }: { e: EtatDeLaTable;
     versLaToile(fond.current, peindreLaSalle(pair(w) / 2, pair(h) / 2, j, etroit));
     versLaToile(plateau.current, peindreLaGrandeTable(pair(w) / 2, pair(h) / 2, j, etroit));
   }, [w, h, j, etroit]);
-  // Les Gaulois en pixels entiers : deux fois plus grands sur un ordinateur, trois fois en grand écran.
-  const s = w >= 1400 ? 3 : w >= 720 ? 2 : 1;
+  // Les Gaulois en pixels entiers : deux fois plus grands sur un ordinateur, trois fois en grand écran. Une salle plus
+  // basse que la moitié de sa largeur (le hall sur un écran) les garde à la taille de sa hauteur.
+  const s = w >= 1400 && h >= 600 ? 3 : w >= 720 && h >= 250 ? 2 : 1;
 
   const forme = formeDeLaTable(etroit);
   const centre: Point = { x: forme.cx * 100, y: forme.cy * 100 };

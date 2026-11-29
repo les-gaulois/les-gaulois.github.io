@@ -2,6 +2,16 @@
   {
     "date": "2026-11-29",
     "kind": "ameliore",
+    "title": "Le casino sur un seul écran",
+    "body": "Sur un grand écran, le casino tient sur l'écran : la grande table en direct, les sept jeux et « Mon casino » défilent de gauche à droite en grandes cartes. Plus petit, rien ne change.",
+    "link": {
+      "href": "/village#casino",
+      "label": "Le casino"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
     "rank": "minor",
     "title": "Les boosters sans le Gaulois",
     "body": "L'écran des boosters ne montre plus le Gaulois : les boosters prennent toute la largeur.",
