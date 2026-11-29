@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-29",
+    "kind": "corrige",
+    "rank": "minor",
+    "title": "Les bombes reviennent dans le journal",
+    "body": "Le journal « Entre Gaulois » de Revoir une partie montre de nouveau les bombes lancées. Les parties de la semaine sont refilmées peu à peu pour les retrouver.",
+    "link": {
+      "href": "/revoir",
+      "label": "Revoir une partie"
+    }
+  },
+  {
+    "date": "2026-11-29",
     "kind": "nouveau",
     "title": "Les exploits des Gaulois dans le hall",
     "body": "À droite de « Ma carte », le vrai replay des victoires de la semaine, au moment où un Gaulois élimine un joueur et lui prend le plus d'or. Les scènes s'enchaînent seules.",

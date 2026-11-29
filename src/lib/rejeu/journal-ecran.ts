@@ -44,7 +44,7 @@ export const CODES = {
   embargoLeve: 13,
 } as const;
 export const CODE_MAX = 13;
-/** Les bombes dont le lancement est noté, dans l'ordre de `BOMBES_NOTEES` de entree.ts. */
+/** Les bombes dont le lancement est noté, dans l'ordre de `BOMBES_NOTEES` de scripts/rejeu-openfront/artillerie.ts. */
 export const BOMBES = ["une bombe atomique", "une bombe H", "une MIRV"] as const;
 
 /** Le camp d'un joueur du journal, vu des Gaulois. */

@@ -1,6 +1,7 @@
 /**
- * Le compte des cases ennemies détruites par les bombes, pour le programme de rejeu (`entree.ts`), dans son propre fichier
- * pour être essayé sans le moteur du jeu (tests/unit/artillerie-rejeu.test.ts). Construit avec lui, comme lui : rien du site
+ * Les bombes au rejeu, pour le programme de rejeu (`entree.ts`) : les bombes lancées, notées au journal « Entre Gaulois »
+ * (`bombesLancees`), et le compte des cases ennemies détruites (`Artillerie`). Dans leur propre fichier pour être essayés
+ * sans le moteur du jeu (tests/unit/artillerie-rejeu.test.ts). Construit avec lui, comme lui : rien du site
  * n'est importé ici. Le moteur est reconstruit quand ce fichier change (`versionDeLEntree`, scripts/rejeu-commun.ts).
  *
  * Ce que le moteur d'OpenFront fait d'une bombe (https://github.com/openfrontio/OpenFrontIO, AGPL-3.0, © OpenFront and
@@ -16,6 +17,51 @@
  */
 const BOMBES_QUI_EXPLOSENT = ["Atom Bomb", "Hydrogen Bomb", "MIRV Warhead"];
 const EXPLOSIONS_DE_LA_FICHE = ["abomb", "hbomb", "mirvw"];
+/** Les bombes dont le lancement est noté au journal, dans les noms du moteur et l'ordre de `BOMBES` (journal-ecran.ts) : la MIRV, pas ses ogives. */
+export const BOMBES_NOTEES = ["Atom Bomb", "Hydrogen Bomb", "MIRV"];
+const GENRES_SUIVIS = new Set([...BOMBES_QUI_EXPLOSENT, ...BOMBES_NOTEES]);
+
+/**
+ * Les bombes encore dans le jeu à cette étape, en une seule lecture, partagée par le journal et le compte des cases. Les
+ * unités de chaque joueur, lues dans sa propre liste : celle du jeu entier se recopie à chaque appel, et sa liste par
+ * genre se refait dès qu'une unité change, presque à chaque étape. Deux lectures complètes par étape allongeaient
+ * nettement le rejeu (mesuré le 29 novembre 2026).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function bombesEnJeu(jeu: any): any[] {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const bombes: any[] = [];
+  for (const joueur of jeu.allPlayers()) {
+    if (typeof joueur?.units !== "function") continue;
+    for (const u of joueur.units()) if (GENRES_SUIVIS.has(u.type())) bombes.push(u);
+  }
+  return bombes;
+}
+
+/**
+ * Les bombes parties depuis l'étape d'avant, lues dans l'état du jeu (`units()`) : le moteur ne les annonce plus dans
+ * `updates[Unit]`, qu'il donne en tableau compact depuis l'automne 2026 (le journal n'en voyait plus aucune, vu le
+ * 29 novembre 2026). Pour chacune : le petit numéro du lanceur, celui du joueur qui tient la case visée au moment du
+ * lancement (0 : personne), et son genre (rang dans `BOMBES_NOTEES`). `vues` : les numéros déjà notés, complété ici.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function bombesLancees(jeu: any, vues: Set<number>, bombes: readonly any[] = bombesEnJeu(jeu)): { lanceur: number; cible: number; genre: number }[] {
+  const parties: { lanceur: number; cible: number; genre: number }[] = [];
+  for (const u of bombes) {
+    const genre = BOMBES_NOTEES.indexOf(u.type());
+    if (genre < 0 || !u.isActive() || vues.has(u.id())) continue;
+    vues.add(u.id());
+    let cible = 0;
+    try {
+      const visee = u.targetTile?.();
+      if (typeof visee === "number") cible = Number(jeu.ownerID(visee));
+    } catch {
+      cible = 0;
+    }
+    parties.push({ lanceur: Number(u.owner().smallID()), cible, genre });
+  }
+  return parties;
+}
 /**
  * Les cases ennemies détruites par les bombes de chaque joueur (idée d'un membre retenue au conseil, 29 novembre 2026 : le
  * rôle « Artilleur », pour celui qui a « explosé le plus de territoire ennemi à l'aide d'atom, d'hydro et de MIRV »). Le
@@ -73,9 +119,9 @@ export class Artillerie {
     return this.equipes.get(n);
   }
 
-  /** Une étape du moteur, une fois jouée : ses bombes arrivées, puis ses cases changées. */
+  /** Une étape du moteur, une fois jouée : ses bombes arrivées, puis ses cases changées. `bombes` : celles du jeu à cette étape. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  noter(gu: any) {
+  noter(gu: any, bombes?: readonly any[]) {
     if (!this.valable) return;
     try {
       // Les bombes vues en vol qui ne sont plus dans le jeu : arrivées, elles ont explosé à cette étape.
@@ -95,8 +141,8 @@ export class Artillerie {
         }
         boum.push({ lanceur, x: this.jeu.x(centre), y: this.jeu.y(centre), r2: rayon * rayon });
       }
-      // Les bombes parties à cette étape. Toutes les unités, sans filtre : sa forme a changé d'une version du jeu à l'autre.
-      for (const u of this.jeu.units()) if (BOMBES_QUI_EXPLOSENT.includes(u.type()) && u.isActive() && !this.enVol.has(u.id())) this.enVol.set(u.id(), u);
+      // Les bombes parties à cette étape, parmi celles du jeu (`bombesEnJeu`, lu sans filtre : sa forme change avec le jeu).
+      for (const u of bombes ?? bombesEnJeu(this.jeu)) if (BOMBES_QUI_EXPLOSENT.includes(u.type()) && u.isActive() && !this.enVol.has(u.id())) this.enVol.set(u.id(), u);
       const changee = (ref: number) => {
         const avant = this.proprios[ref];
         if (avant === undefined) {

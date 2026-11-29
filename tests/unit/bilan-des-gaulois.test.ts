@@ -179,6 +179,11 @@ describe("les parties à refaire pour leur bilan", () => {
     expect(partiesARefilmer(s, fait, now)).toEqual([]);
     const avant = { ...fait, films: [{ partie: "avec", debut: "2026-11-16T11:00:00Z", octets: 1000, journal: true, pseudos: 2 as const }] };
     expect(partiesARefilmer(s, avant, now).map((p) => p.gameId)).toEqual(["avec"]);
+    // Un bilan d'avant la lecture des bombes dans l'état du jeu (29 novembre 2026) : refait une fois, pour les bombes du
+    // journal et l'artillerie.
+    const sansBombes = { ...fait, films: [{ partie: "avec", debut: "2026-11-16T11:00:00Z", octets: 1000, journal: true, pseudos: 2 as const, bilan: true as const }] };
+    expect(fait.films[0]).toMatchObject({ bombes: true });
+    expect(partiesARefilmer(s, sansBombes, now).map((p) => p.gameId)).toEqual(["avec"]);
     expect(nomDuBilan("abc")).toBe("abc.bilan.json");
     expect(nomDuBilan("../x")).toBeNull();
   });

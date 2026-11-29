@@ -13,7 +13,8 @@
  *
  * Il note aussi les faits de la partie tels que le moteur les annonce (`GameUpdateType`, packages/engine-api/src/game/
  * GameUpdates.ts) : les dons réussis de troupes et d'or (`DonateEvent`), les éliminations (`ConquestEvent`), les bombes
- * lancées (une unité « Atom Bomb », « Hydrogen Bomb » ou « MIRV » vue pour la première fois, `Unit`), les émojis (`Emoji`),
+ * lancées (une unité « Atom Bomb », « Hydrogen Bomb » ou « MIRV » vue pour la première fois dans l'état du jeu,
+ * `bombesLancees` de ./artillerie.ts), les émojis (`Emoji`),
  * les cibles désignées (`TargetPlayer`), les messages rapides (`DisplayChatEvent` : la clé de la phrase, jamais un texte
  * libre), les alliances demandées, acceptées, refusées, rompues ou finies, et les embargos. Chacun : l'étape, son code (voir
  * `CODES`, src/lib/rejeu/journal-ecran.ts), les petits numéros des joueurs, puis un montant ou un texte, dans `faits` de
@@ -44,7 +45,7 @@ import { WireGameStartInfoSchema } from "@openfront/shared/WireSchemas";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { Artillerie } from "./artillerie";
+import { Artillerie, bombesEnJeu, bombesLancees } from "./artillerie";
 
 /** Le moteur écrit beaucoup pendant une partie (« cannot build Nuke »…) : rien de cela n'a d'intérêt ici. */
 const raison = console.error.bind(console);
@@ -62,8 +63,6 @@ const PAS_FILM_MIN = 10;
 
 /** Comme `FAITS_MAX` de src/lib/rejeu/journal-ecran.ts. */
 const FAITS_MAX = 20_000;
-/** Les bombes dont le lancement est noté, dans les noms du moteur et l'ordre de `BOMBES` (journal-ecran.ts). */
-const BOMBES_NOTEES = ["Atom Bomb", "Hydrogen Bomb", "MIRV"];
 /** Un joueur tel que le moteur le désigne dans une annonce : son identifiant (un texte) ou son petit numéro (un nombre). */
 type Repere = string | number;
 
@@ -221,7 +220,14 @@ async function rejouer(fichePath: string, carteDir: string, sortie: string, film
       if (attendue === hu.hash) retrouvees++;
       else ecart ??= `empreinte différente au tour ${hu.tick}`;
     }
-    artillerie?.noter(gu);
+    // Les bombes du jeu à cette étape, lues une fois pour le journal et pour le compte des cases. `null` : illisibles.
+    let bombes: unknown[] | null = null;
+    try {
+      bombes = jeuEnCours ? bombesEnJeu(jeuEnCours) : null;
+    } catch {
+      bombes = null;
+    }
+    artillerie?.noter(gu, bombes ?? undefined);
     if (faitsVus !== null && faitsVus.length <= FAITS_MAX) {
       const noter = (code: number, joueurs: Repere[], valeur?: number, texte?: string) => faitsVus.push({ etape, code, joueurs, valeur, texte });
       const annonces = (type: unknown) => (typeof type === "number" ? (gu.updates[type] ?? []) : []);
@@ -230,18 +236,12 @@ async function rejouer(fichePath: string, carteDir: string, sortie: string, film
         noter(d.donationType === "gold" ? 1 : 0, [String(d.senderId), String(d.recipientId)], Number(d.amount));
       }
       for (const c of annonces(T.ConquestEvent)) noter(2, [String(c.conquerorId), String(c.conqueredId)], Number(c.gold));
-      for (const u of annonces(T.Unit)) {
-        const genre = BOMBES_NOTEES.indexOf(u.unitType);
-        if (genre < 0 || !u.isActive || bombesVues.has(u.id)) continue;
-        bombesVues.add(u.id);
-        // Sur qui elle tombe : le propriétaire de la case visée au moment du lancement, 0 pour personne.
-        let cible = 0;
-        try {
-          if (jeuEnCours && typeof u.targetTile === "number") cible = Number(jeuEnCours.ownerID(u.targetTile));
-        } catch {
-          cible = 0;
-        }
-        noter(3, [Number(u.ownerID), cible], genre);
+      // Les bombes parties à cette étape, lues dans l'état du jeu (`bombesLancees`) : sur qui elle tombe, le propriétaire de
+      // la case visée au moment du lancement, 0 pour personne.
+      try {
+        if (jeuEnCours && bombes) for (const b of bombesLancees(jeuEnCours, bombesVues, bombes)) noter(3, [b.lanceur, b.cible], b.genre);
+      } catch {
+        // Un moteur qui ne donne pas ses unités ainsi : pas de bombe notée, le reste du journal demeure.
       }
       for (const e of annonces(T.Emoji)) {
         const m = e.emoji;

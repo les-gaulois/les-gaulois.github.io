@@ -278,11 +278,16 @@ describe("le lecteur du jeu et le journal", () => {
   it("le programme de rejeu note les faits que le moteur annonce, dans la limite et aux codes que le site relit", () => {
     const entree = readFileSync("scripts/rejeu-openfront/entree.ts", "utf8");
     expect(entree).toContain(`const FAITS_MAX = ${FAITS_MAX.toLocaleString("en-US").replace(/,/g, "_")};`);
-    for (const [type, code] of [["DonateEvent", "d.donationType === \"gold\" ? 1 : 0"], ["ConquestEvent", String(CODES.elimination)], ["Unit", String(CODES.bombe)], ["Emoji", String(CODES.emoji)], ["TargetPlayer", String(CODES.cible)], ["DisplayChatEvent", String(CODES.message)], ["AllianceRequest", String(CODES.allianceDemandee)], ["BrokeAlliance", String(CODES.allianceRompue)], ["AllianceExpired", String(CODES.allianceFinie)]] as const) {
+    for (const [type, code] of [["DonateEvent", "d.donationType === \"gold\" ? 1 : 0"], ["ConquestEvent", String(CODES.elimination)], ["Emoji", String(CODES.emoji)], ["TargetPlayer", String(CODES.cible)], ["DisplayChatEvent", String(CODES.message)], ["AllianceRequest", String(CODES.allianceDemandee)], ["BrokeAlliance", String(CODES.allianceRompue)], ["AllianceExpired", String(CODES.allianceFinie)]] as const) {
       const passage = entree.slice(entree.indexOf(`annonces(T.${type})`));
       expect(passage.slice(0, passage.indexOf("noter(") + 60), type).toContain(`noter(${code},`);
     }
     expect(entree).toContain(`noter(a.accepted ? ${CODES.allianceAcceptee} : ${CODES.allianceRefusee},`);
-    expect(entree).toContain('const BOMBES_NOTEES = ["Atom Bomb", "Hydrogen Bomb", "MIRV"];');
+    // Les bombes lancées ne viennent plus des annonces d'unités, que le moteur ne donne plus ainsi : de l'état du jeu
+    // (`bombesLancees`, scripts/rejeu-openfront/artillerie.ts, essayé dans artillerie-rejeu.test.ts).
+    expect(entree).not.toContain("annonces(T.Unit)");
+    const bombes = entree.slice(entree.indexOf("bombesLancees(jeuEnCours"));
+    expect(bombes.slice(0, bombes.indexOf("noter(") + 60)).toContain(`noter(${CODES.bombe},`);
+    expect(readFileSync("scripts/rejeu-openfront/artillerie.ts", "utf8")).toContain('export const BOMBES_NOTEES = ["Atom Bomb", "Hydrogen Bomb", "MIRV"];');
   });
 });

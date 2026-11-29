@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Artillerie } from "../../scripts/rejeu-openfront/artillerie";
+import { Artillerie, BOMBES_NOTEES, bombesLancees } from "../../scripts/rejeu-openfront/artillerie";
+import { BOMBES } from "../../src/lib/rejeu/journal-ecran";
 
 /** Une unité telle que le moteur d'OpenFront la donne : ses méthodes, et son état qui reste une fois retirée du jeu. */
 interface FausseUnite {
@@ -44,15 +45,19 @@ function partie() {
     ownerID: (r: number) => proprio[r]!,
     playerBySmallID: (n: number) => ({ team: () => equipes.get(n) ?? null }),
     config: () => ({ nukeMagnitudes: (type: string) => ({ inner: 1, outer: type === "Hydrogen Bomb" ? 4 : 2 }) }),
-    allPlayers: () => [1, 2, 3, 4].map((n) => ({ smallID: () => n, clientID: () => `c${n}` })),
-    // Le jeu ne donne que les unités encore là ; le même objet d'une étape à l'autre.
-    units: () =>
-      unites
-        .filter((u) => u.active)
-        .map((u) => {
-          if (!objets.has(u)) objets.set(u, enObjet(u));
-          return objets.get(u)!;
-        }),
+    // Chaque joueur ne donne que ses unités encore là ; le même objet d'une étape à l'autre.
+    allPlayers: () =>
+      [1, 2, 3, 4].map((n) => ({
+        smallID: () => n,
+        clientID: () => `c${n}`,
+        units: () =>
+          unites
+            .filter((u) => u.active && u.lanceur === n)
+            .map((u) => {
+              if (!objets.has(u)) objets.set(u, enObjet(u));
+              return objets.get(u)!;
+            }),
+      })),
   };
   // Le joueur 3 tient les rangées 0 à 6, son coéquipier 4 la rangée 7, le coéquipier 2 du lanceur la rangée 8.
   for (let r = 0; r < L * L; r++) proprio[r] = r < 70 ? 3 : r < 80 ? 4 : r < 90 ? 2 : 0;
@@ -154,5 +159,35 @@ describe("les cases ennemies détruites par les bombes, au rejeu", () => {
     const a = new Artillerie(p.jeu);
     a.noter(p.etape([[p.ref(0, 0), 1]]));
     expect(a.resultat(fiche({ c1: {} }))).toEqual([]);
+  });
+});
+
+describe("les bombes lancées, notées au journal d'après l'état du jeu", () => {
+  it("note chaque bombe une fois, au lancement, avec le joueur qui tient la case visée ; pas les ogives d'une MIRV", () => {
+    const p = partie();
+    const vues = new Set<number>();
+    p.lancer({});
+    p.lancer({ lanceur: 3, genre: "Hydrogen Bomb", cible: p.ref(5, 8) });
+    p.lancer({ genre: "MIRV", cible: p.ref(0, 9) });
+    p.lancer({ genre: "MIRV Warhead" });
+    // Dans une même étape, joueur par joueur, comme le moteur range ses unités.
+    expect(bombesLancees(p.jeu, vues)).toEqual([
+      { lanceur: 1, cible: 3, genre: 0 },
+      // La case visée n'est à personne.
+      { lanceur: 1, cible: 0, genre: 2 },
+      { lanceur: 3, cible: 2, genre: 1 },
+    ]);
+    // Encore en vol à l'étape suivante : déjà notées.
+    expect(bombesLancees(p.jeu, vues)).toEqual([]);
+    p.lancer({ cible: p.ref(2, 7) });
+    expect(bombesLancees(p.jeu, vues)).toEqual([{ lanceur: 1, cible: 4, genre: 0 }]);
+  });
+
+  it("garde l'ordre des bombes du journal du site", () => {
+    expect(BOMBES_NOTEES).toHaveLength(BOMBES.length);
+    expect(BOMBES_NOTEES[0]).toBe("Atom Bomb");
+    expect(BOMBES[0]).toBe("une bombe atomique");
+    expect(BOMBES_NOTEES[2]).toBe("MIRV");
+    expect(BOMBES[2]).toBe("une MIRV");
   });
 });
