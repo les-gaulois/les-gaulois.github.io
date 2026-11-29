@@ -1,11 +1,13 @@
 /**
  * Qui revient dans « Mon Gaulois » : le bloc du haut de l'onglet Village de la Direction (28 novembre 2026, sur la
  * maquette validée par le pilote : « Oui, construis-le »), lu par `get_village_retours` (migration
- * `20261129007000_village_retours.sql`).
+ * `20261129007000_village_retours.sql` ; `20261129007100_village_retours_main.sql` y fait compter « La main de Gaulois »
+ * dans « Joué un duel », à son ouverture du 29 novembre 2026).
  *
  * Le serveur compte les jours de visite du jeu : `internal.sentier_visites`, une ligne par compte et par jour de Paris,
- * cochée à l'ouverture de « Ma carte » (`get_mon_sentier`) depuis le 17 novembre 2026, et seulement pour un compte validé
- * qui a créé son Gaulois. Avant ce jour, rien n'était noté : l'écran le dit (« pas noté »), il ne l'invente pas.
+ * cochée par `get_mon_sentier`, que le jeu appelle dès que le Gaulois existe, quel que soit l'onglet, depuis le 17 novembre
+ * 2026. Seuls les comptes validés sont comptés, au moment du calcul. Avant ce jour, rien n'était noté : l'écran le dit
+ * (« pas noté »), il ne l'invente pas.
  * Des totaux seulement, sans aucun nom, comme le reste de l'onglet.
  */
 import { fmtInt } from "../format";

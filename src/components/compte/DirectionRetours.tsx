@@ -91,10 +91,29 @@ export function Retours({ data }: { data: RetoursDuVillage }) {
               const mot = j.venus > 1 ? "Gaulois venus" : "Gaulois venu";
               return `${jourEnMots(j.jour)} : ${fmtInt(j.venus)} ${mot}${j.jour === data.aujourdhui ? ", journée en cours" : ""}`;
             }}
-            label="Les mêmes chiffres sont dans les cases au-dessus."
+            label="Les mêmes chiffres, jour par jour, sont dans le tableau qui suit."
             ticks={new Map(jours.flatMap((j, i) => (estUnLundi(j.jour) ? [[i, jourCourtEnMots(j.jour)] as const] : [])))}
             testId="retours-lu"
           />
+          <details class="fold dir-activite-repli" data-testid="retours-jour-par-jour">
+            <summary class="text-sm font-semibold">Jour par jour</summary>
+            <table class="data-table tnum w-full text-sm">
+              <thead>
+                <tr>
+                  <th scope="col">Jour</th>
+                  <th scope="col">Gaulois venus</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...jours].reverse().map((j) => (
+                  <tr key={j.jour}>
+                    <th scope="row">{j.jour === data.aujourdhui ? `${jourEnMots(j.jour)}, journée en cours` : jourEnMots(j.jour)}</th>
+                    <td>{fmtInt(j.venus)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
         </Bloc>
 
         <Bloc id="retours-usages" titre="Ce qu'ils ont fait ces 7 jours" niveau={4} testId="retours-usages">
@@ -155,9 +174,15 @@ export function Retours({ data }: { data: RetoursDuVillage }) {
           <p>
             Arrivés : la semaine où le Gaulois a été créé. Le lendemain : venu le jour d'après, compté une fois ce jour fini. 7 jours après : venu au moins une fois 7 jours ou plus après sa création ; de même pour 30 jours. « 6 sur 8 » : 6 revenus parmi les 8 dont le jour est déjà passé. Trop tôt : ce jour n'est encore passé pour aucun. Pas noté : le jeu ne notait pas encore les visites.
           </p>
+          <p>
+            Arrivés avant le {jourEtMoisEnMots(data.depuis)} : seules leurs visites depuis ce jour sont lues. Un Gaulois revenu chaque jour avant, puis plus jamais, compte comme pas revenu.
+          </p>
           <p>Fidèles : venus au moins 6 des 7 derniers jours. Partis : créés il y a 7 jours ou plus, et pas venus ces 7 jours.</p>
           <p>
             Ce qu'ils ont fait : parmi les Gaulois venus ces 7 jours, combien ont fait chaque chose au moins une fois. Un même Gaulois compte dans plusieurs lignes. Un booster offert (départ, palier, lot de la loterie) s'ouvre sans trace datée : seuls les boosters payés comptent. Le casino en mode GOD ne compte pas.
+          </p>
+          <p>
+            Habillé son Gaulois : sa tenue enregistrée ces 7 jours ; un Gaulois créé dans la semaine y compte. Joué un duel : Coup pour coup ou la main de Gaulois, contre la machine, le boss du jour ou un membre ; une partie de la main qui ne compte pas, en essai du mode GOD, n'y est pas.
           </p>
           <p>Seuls comptent les comptes validés qui ont créé leur Gaulois. Un compte supprimé sort des totaux.</p>
         </div>
