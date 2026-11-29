@@ -605,6 +605,10 @@ button.dons-heure:focus-visible {
 .bilan [data-axe="soutien"] {
   --bilan-ton: var(--color-win);
 }
+/* L'artillerie en vert (demande du pilote, 29 novembre 2026 : « met artilleur en vert au lieu de marron ») : le vert des réussites. */
+.bilan [data-axe="artillerie"] {
+  --bilan-ton: var(--color-ok);
+}
 .bilan-icone {
   flex: none;
   width: 1.25rem;
@@ -835,6 +839,10 @@ button.dons-heure:focus-visible {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.375rem;
 }
+/* Quatre cases avec l'artillerie : deux par rangée, la carte n'en a pas la place pour quatre côte à côte. */
+.bilan-axes[data-colonnes="4"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .bilan-axes > div {
   display: grid;
   align-content: start;
@@ -905,14 +913,6 @@ button.dons-heure:focus-visible {
 .bilan-icone-titre {
   width: 1.125rem;
   height: 1.125rem;
-}
-/* Les cases détruites par ses bombes, sous l'utilité : la bombe à l'orange des pertes, la ligne en gras pour l'Artilleur. */
-.bilan-bombes {
-  --bilan-ton: var(--color-loss);
-  font-weight: 600;
-}
-.bilan-bombes[data-titre] {
-  font-weight: 800;
 }
 /* Les boutons qui retrient les cartes : par utilité, ou par la part d'un axe. Enfoncé : l'ordre en cours. */
 .bilan-tris {

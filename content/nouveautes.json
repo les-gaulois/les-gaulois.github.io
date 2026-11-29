@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-29",
+    "kind": "ameliore",
+    "rank": "minor",
+    "title": "L'artillerie a sa colonne",
+    "body": "Sur l'image « Les plus utiles » et le bilan d'une partie, une 4e colonne en vert : la part de chacun dans les cases ennemies détruites par les bombes. Elle ne compte pas dans l'utilité.",
+    "link": {
+      "href": "/revoir",
+      "label": "Revoir une partie"
+    }
+  },
+  {
+    "date": "2026-11-29",
     "kind": "nouveau",
     "rank": "top",
     "title": "Le marché a son écran",

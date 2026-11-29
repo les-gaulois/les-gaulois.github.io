@@ -21,7 +21,7 @@ import { fmtInt } from "./format";
 import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import { mapLabel } from "./map-names";
 import { MAX_CONTENT } from "./paliers-franchis-discord";
-import { AXES, bilanDeLaPartie, NOM_DE_L_AXE, NOM_DU_TITRE, rangsDesScores, scoresDuBilan, type Axe, type Bilan, type Titre } from "./rejeu/bilan";
+import { bilanDeLaPartie, NOM_DE_LA_COLONNE, NOM_DU_TITRE, rangsDesScores, scoresDuBilan, TITRES, type Bilan, type Titre } from "./rejeu/bilan";
 import { nomsPubliables } from "./rejeu/film-brut";
 import { pseudoEnPartie } from "./rejeu/journal";
 import { siteLink } from "./salon-discord";
@@ -34,6 +34,8 @@ export const TITRE_DE_L_UTILITE = "Les plus utiles";
 /** Ce que vaut 100, et ce que le score ne mesure pas : dit sur l'image, dans sa description et dans le texte de secours. */
 export const NOTE_DE_LA_MOYENNE = "100 d'utilité : la part moyenne d'un Gaulois de la partie.";
 export const NOTE_DES_LIMITES = "La place de départ, les dons reçus et une élimination précoce pèsent sur ce score.";
+/** Sous une image qui montre l'artillerie : elle se lit comme un axe, sans compter dans l'utilité. */
+export const NOTE_DE_L_ARTILLERIE = "L'artillerie ne compte pas dans l'utilité.";
 /** Un Gaulois dont aucun nom ne peut s'écrire : comme sur la page de la partie. */
 export const SANS_NOM = "Un Gaulois";
 
@@ -90,8 +92,13 @@ export interface LigneDUtilite {
   id: string | null;
   /** 100 : la part moyenne d'un Gaulois de la partie. */
   utilite: number;
-  /** Chaque axe à la même échelle ; `null` : rien à partager sur cet axe dans cette partie. */
-  axes: Record<Axe, number | null>;
+  /**
+   * Chaque axe, puis l'artillerie, à la même échelle que l'utilité ; `null` : rien à partager dans cette partie, ou des cases
+   * détruites qui n'y sont pas comptées.
+   */
+  axes: Record<Titre, number | null>;
+  /** Les cases ennemies détruites par ses bombes ; `null` : pas comptées pour cette partie (ce n'est pas zéro). */
+  detruites: number | null;
   /** Ses titres de la partie : Trésorier, Fer de lance, Ravitailleur, où il est seul premier, et Artilleur. */
   titres: Titre[];
 }
@@ -115,18 +122,31 @@ export function lignesDUtilite(bilan: Bilan, members: StoredMembers | null): Lig
     if (s.utilite === null || rang === null || rang === undefined) return [];
     const memes = g.nom !== null && !g.enPartie ? membres.filter((m) => m.nom === g.nom) : [];
     const seul = memes.length === 1 && bilan.gaulois.filter((x) => x.nom === g.nom && !x.enPartie).length === 1;
-    const axe = (a: Axe) => (s.parts[a] === null ? null : Math.round(s.parts[a] * n * 100));
-    return [{ rang, nom: g.nom, id: seul ? memes[0]!.id : null, utilite: s.utilite, axes: { economie: axe("economie"), combat: axe("combat"), soutien: axe("soutien") }, titres: [...s.titres] }];
+    const axe = (a: Titre) => (s.parts[a] === null ? null : Math.round(s.parts[a] * n * 100));
+    return [
+      {
+        rang,
+        nom: g.nom,
+        id: seul ? memes[0]!.id : null,
+        utilite: s.utilite,
+        axes: { economie: axe("economie"), combat: axe("combat"), soutien: axe("soutien"), artillerie: axe("artillerie") },
+        detruites: g.detruites ?? null,
+        titres: [...s.titres],
+      },
+    ];
   });
   if (lignes.length === 0) return null;
   // Le tri garde l'ordre du bilan à utilité égale.
   return lignes.sort((a, b) => b.utilite - a.utilite);
 }
 
-/** « économie 107, combat 154, soutien 175 » : seulement les axes comptés. */
+/** « économie 107, combat 154, soutien 175, artillerie 300 » : seulement les colonnes comptées. */
 export function axesEnMots(ligne: LigneDUtilite): string {
-  return AXES.flatMap((a) => (ligne.axes[a] === null ? [] : [`${NOM_DE_L_AXE[a].toLocaleLowerCase("fr")} ${fmtInt(ligne.axes[a])}`])).join(", ");
+  return TITRES.flatMap((a) => (ligne.axes[a] === null ? [] : [`${NOM_DE_LA_COLONNE[a].toLocaleLowerCase("fr")} ${fmtInt(ligne.axes[a])}`])).join(", ");
 }
+
+/** L'artillerie est comptée pour cette partie : l'image lui donne une colonne, et ses notes disent qu'elle ne compte pas. */
+export const artillerieDesLignes = (lignes: readonly LigneDUtilite[]): boolean => lignes.some((l) => l.detruites !== null);
 
 /** « Trésorier, Fer de lance, Artilleur » ; vide sans titre. */
 export const titresEnMots = (ligne: LigneDUtilite) => ligne.titres.map((t) => NOM_DU_TITRE[t]).join(", ");
@@ -152,7 +172,7 @@ export function utilityContent(partie: PartieDeLUtilite, lignes: readonly LigneD
       }),
       ...(rest > 0 ? [`… et ${fmtInt(rest)} ${rest > 1 ? "autres Gaulois" : "autre Gaulois"}`] : []),
       `[Revoir la partie](<${revoirLaPartie(site, partie.id)}>) · [${TITRE_DE_L_UTILITE}](<${siteLink(site, PAGE_DES_UTILES)}>)`,
-      `-# ${NOTE_DE_LA_MOYENNE} ${NOTE_DES_LIMITES}`,
+      `-# ${NOTE_DE_LA_MOYENNE} ${NOTE_DES_LIMITES}${artillerieDesLignes(lignes) ? ` ${NOTE_DE_L_ARTILLERIE}` : ""}`,
     ].join("\n");
   };
   let written = lignes.length;

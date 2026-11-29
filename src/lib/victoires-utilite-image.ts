@@ -1,8 +1,11 @@
 /**
  * L'image du score d'utilité d'une victoire (`victoires-utilite.ts`) : l'en-tête des autres images du robot, puis une ligne
  * par Gaulois de la partie, le plus utile d'abord. Sur chaque ligne : son rang, son Gaulois du village et son nom, ses titres
- * de la partie (Trésorier, Fer de lance, Ravitailleur, Artilleur), son utilité en grand, puis ses trois axes, chacun avec sa
- * barre, aux couleurs de la page de la partie : l'or de l'économie, le rouge du combat, le bleu du soutien, l'orange des bombes.
+ * de la partie (Trésorier, Fer de lance, Ravitailleur, Artilleur), son utilité en grand, puis ses trois axes et, quand les
+ * cases détruites par les bombes sont comptées, l'artillerie (demande du pilote, 29 novembre 2026 : « une autre colonne pour
+ * artilleur »), qui ne compte pas dans l'utilité. Chaque colonne a son nom, son nombre dessous et sa barre, aux couleurs de
+ * la page de la partie : l'or de l'économie, le rouge du combat, le bleu du soutien, le vert de l'artillerie. Le nom au-dessus
+ * du nombre, et non plus à côté : quatre colonnes tiennent ainsi dans la place de trois.
  *
  * Une barre va de 0 au double de la part moyenne : son trait du milieu est cette moyenne, 100. Un axe où il n'y a rien à
  * partager n'a ni nombre ni barre : ce n'est pas zéro. L'image dit ce que vaut 100 et ce que le score ne mesure pas.
@@ -10,11 +13,11 @@
 import { fmtInt } from "./format";
 import { AUCUN_GAULOIS, type GauloisParJoueur } from "./gaulois-joueurs";
 import { BUST_CUT, HEAD_CUT, movedSprite, placeSprite, spriteRect, tenueOf, type SpritePlacement } from "./gaulois-sprite";
-import { CARD_COLORS as C, drawnWidth, fitted, LOGO, MARGIN, pageFoot, pageHead, renderGazetteCard, type CardRect, type CardText, type GazetteCard, type GazetteFonts, type Measure } from "./gazette-image";
+import { CARD_COLORS as C, drawnWidth, fitted, fittedDrawn, LOGO, MARGIN, pageFoot, pageHead, renderGazetteCard, type CardRect, type CardText, type GazetteCard, type GazetteFonts, type Measure } from "./gazette-image";
 import { mapLabel } from "./map-names";
-import { AXES, NOM_DE_L_AXE, NOM_DU_TITRE, type Axe, type Titre } from "./rejeu/bilan-ecran";
+import { AXES, NOM_DE_LA_COLONNE, NOM_DU_TITRE, TITRES, type Axe, type Titre } from "./rejeu/bilan-ecran";
 import { fittedAlt, shownAddress } from "./salon-discord";
-import { axesEnMots, NOTE_DE_LA_MOYENNE, NOTE_DES_LIMITES, PAGE_DES_UTILES, partieEnMots, SANS_NOM, TITRE_DE_L_UTILITE, titresEnMots, type LigneDUtilite, type PartieDeLUtilite } from "./victoires-utilite";
+import { artillerieDesLignes, axesEnMots, NOTE_DE_L_ARTILLERIE, NOTE_DE_LA_MOYENNE, NOTE_DES_LIMITES, PAGE_DES_UTILES, partieEnMots, SANS_NOM, TITRE_DE_L_UTILITE, titresEnMots, type LigneDUtilite, type PartieDeLUtilite } from "./victoires-utilite";
 import { victoryTitle } from "./victoires-discord";
 import { victoryWhen } from "./victoires-image";
 
@@ -26,23 +29,34 @@ export const LIGNES_HAUTES_MAX = 5;
 
 /** Les couleurs des trois axes, celles de la page de la partie dans le thème sombre (`--color-warn`, `--color-danger`, `--color-win`). */
 export const TON_DE_L_AXE: Record<Axe, string> = { economie: "#FFC857", combat: "#FF6B6B", soutien: "#4C86F5" };
-/** La couleur de chaque titre : celle de son axe ; l'Artilleur, celle de ses bombes sur la page de la partie (`--color-loss`). */
-export const TON_DU_TITRE: Record<Titre, string> = { ...TON_DE_L_AXE, artillerie: "#D9742E" };
+/**
+ * La couleur de chaque colonne et de son titre : celle de son axe ; l'artillerie en vert (demande du pilote, 29 novembre
+ * 2026 : « met artilleur en vert au lieu de marron »), un vert aussi vif que les trois autres : le vert pâle de sa case sur
+ * la page de la partie (`--color-ok`) paraissait délavé à côté d'eux.
+ */
+export const TON_DU_TITRE: Record<Titre, string> = { ...TON_DE_L_AXE, artillerie: "#4ADE80" };
 
 /** Ce que dit le pied de l'image : d'où viennent les nombres. */
 export const NOTE_DE_LA_SOURCE = "D'après la fiche de la partie et son rejeu";
 /** Sous les lignes : comment lire une barre. */
 export const NOTE_DES_BARRES = "Le trait au milieu de chaque barre : cette moyenne.";
 
-/** Les mesures d'une ligne : hautes jusqu'à `LIGNES_HAUTES_MAX` Gaulois, basses au-delà. */
-const HAUTE = { height: 70, gap: 7, inset: 9, rang: 28, nom: 29, nomSeul: 45, nomAvecTitres: 32, titres: 15, titresY: 55, utilite: 42, utiliteY: 49, mot: 20, axe: 15, valeur: 24, texteY: 31, barreY: 44, barre: 8, cut: BUST_CUT } as const;
-const BASSE = { height: 62, gap: 8, inset: 8, rang: 23, nom: 25, nomSeul: 40, nomAvecTitres: 29, titres: 13, titresY: 49, utilite: 36, utiliteY: 44, mot: 17, axe: 13, valeur: 21, texteY: 28, barreY: 40, barre: 6, cut: HEAD_CUT } as const;
+/**
+ * Les mesures d'une ligne : hautes jusqu'à `LIGNES_HAUTES_MAX` Gaulois, basses au-delà. Dans une colonne : le nom sur
+ * `axeY`, le nombre sur `valeurY`, la barre à `barreY`.
+ */
+const HAUTE = { height: 70, gap: 7, inset: 9, rang: 28, nom: 29, nomSeul: 45, nomAvecTitres: 32, titres: 15, titresY: 55, utilite: 42, utiliteY: 49, mot: 20, axe: 13, axeY: 21, valeur: 22, valeurY: 45, barreY: 52, barre: 8, cut: BUST_CUT } as const;
+const BASSE = { height: 62, gap: 8, inset: 8, rang: 23, nom: 25, nomSeul: 40, nomAvecTitres: 29, titres: 13, titresY: 49, utilite: 36, utiliteY: 44, mot: 17, axe: 12, axeY: 18, valeur: 19, valeurY: 39, barreY: 45, barre: 6, cut: HEAD_CUT } as const;
 
 const RANG_WIDTH = 60;
-/** Les trois axes, à droite de la ligne : leur largeur, l'écart entre deux, et l'air jusqu'au bord. */
+/**
+ * Les colonnes, à droite de la ligne : la largeur d'une colonne quand il y en a trois, l'écart entre deux, et l'air jusqu'au
+ * bord. Trois ou quatre, elles prennent la même place : celle du nom et de ses titres ne change pas.
+ */
 const AXE_WIDTH = 138;
 const AXE_GAP = 14;
 const AXE_BORD = 16;
+const ZONE_DES_COLONNES = AXES.length * AXE_WIDTH + (AXES.length - 1) * AXE_GAP;
 /** La place gardée à l'utilité, entre le nom et les axes. */
 const UTILITE_WIDTH = 190;
 /** L'air de chaque côté de la colonne des Gaulois, entre le rang et les noms. */
@@ -70,8 +84,11 @@ export function largeurDeBarre(valeur: number, largeur = AXE_WIDTH): number {
  */
 export function utilityCard(partie: PartieDeLUtilite, lignes: readonly LigneDUtilite[], tag: string, siteUrl: string, measure: Measure, gaulois: GauloisParJoueur = AUCUN_GAULOIS, cardWidth = WIDTH): GazetteCard {
   const CONTENT_WIDTH = cardWidth - 2 * MARGIN;
-  // Une image plus large donne sa largeur en plus aux barres des trois axes.
-  const axeWidth = AXE_WIDTH + Math.floor((cardWidth - WIDTH) / AXES.length);
+  // Les trois axes, et l'artillerie quand les cases détruites sont comptées pour cette partie.
+  const artillerie = artillerieDesLignes(lignes);
+  const colonnes: readonly Titre[] = artillerie ? TITRES : AXES;
+  // Une image plus large donne sa largeur en plus aux barres des colonnes.
+  const axeWidth = Math.floor((ZONE_DES_COLONNES - (colonnes.length - 1) * AXE_GAP) / colonnes.length) + Math.floor((cardWidth - WIDTH) / colonnes.length);
   const head = pageHead({ path: PAGE_DES_UTILES, title: TITRE_DE_L_UTILITE, kicker: `${victoryTitle(tag)} · ${mapLabel(partie.map)}`, period: `${victoryWhen(partie)}, heure de Paris` }, measure);
   const rects: CardRect[] = [...head.rects];
   const texts: CardText[] = [...head.texts];
@@ -80,7 +97,7 @@ export function utilityCard(partie: PartieDeLUtilite, lignes: readonly LigneDUti
   const tracked: Measure = (text, font, size) => drawnWidth({ text, font, size, tracking: TRACKING }, measure);
 
   const right = MARGIN + CONTENT_WIDTH;
-  const axesLeft = right - AXE_BORD - (AXES.length * axeWidth + (AXES.length - 1) * AXE_GAP);
+  const axesLeft = right - AXE_BORD - (colonnes.length * axeWidth + (colonnes.length - 1) * AXE_GAP);
   const utiliteRight = axesLeft - 28;
   // Les Gaulois du village, en buste, dans une colonne entre le rang et le nom : le bas posé sur le bord de la ligne, l'axe du
   // corps de tous sur la même verticale. La colonne a la largeur du plus large, arme comprise ; sans aucun Gaulois, pas de colonne.
@@ -131,21 +148,22 @@ export function utilityCard(partie: PartieDeLUtilite, lignes: readonly LigneDUti
     const motWidth = Math.ceil(measure(mot, "body", m.mot));
     texts.push({ ...fitted(fmtInt(ligne.utilite), "onciale", m.utilite, m.utilite - 16, UTILITE_WIDTH - motWidth - 10, measure), x: utiliteRight - motWidth - 10, y: y + m.utiliteY, font: "onciale", color: C.WHITE, anchor: "end" });
 
-    // Les trois axes : le nom à gauche, le nombre à droite, la barre dessous.
-    AXES.forEach((a, k) => {
+    // Les colonnes : le nom, le nombre dessous, puis la barre.
+    colonnes.forEach((a, k) => {
       const x = axesLeft + k * (axeWidth + AXE_GAP);
       const valeur = ligne.axes[a];
       const premier = ligne.titres.includes(a);
-      texts.push({ text: NOM_DE_L_AXE[a].toLocaleUpperCase("fr"), x, y: y + m.texteY, size: m.axe, font: "monoStrong", color: C.MUTED, tracking: TRACKING });
+      const nom = fittedDrawn({ text: NOM_DE_LA_COLONNE[a].toLocaleUpperCase("fr"), font: "monoStrong", tracking: TRACKING }, m.axe, m.axe - 3, axeWidth, measure);
+      texts.push({ ...nom, x, y: y + m.axeY, font: "monoStrong", color: C.MUTED, tracking: TRACKING });
       if (valeur === null) {
-        // Rien à partager sur cet axe : un tiret, sans barre. Ce n'est pas zéro.
-        texts.push({ text: "–", x: x + axeWidth, y: y + m.texteY, size: m.valeur, font: "body", color: C.MUTED, anchor: "end" });
+        // Rien à partager dans cette colonne : un tiret, sans barre. Ce n'est pas zéro.
+        texts.push({ text: "–", x, y: y + m.valeurY, size: m.valeur, font: "body", color: C.MUTED });
         return;
       }
-      texts.push({ text: fmtInt(valeur), x: x + axeWidth, y: y + m.texteY, size: m.valeur, font: "onciale", color: premier ? TON_DE_L_AXE[a] : C.WHITE, anchor: "end" });
+      texts.push({ ...fitted(fmtInt(valeur), "onciale", m.valeur, m.valeur - 6, axeWidth, measure), x, y: y + m.valeurY, font: "onciale", color: premier ? TON_DU_TITRE[a] : C.WHITE });
       rects.push({ x, y: y + m.barreY, width: axeWidth, height: m.barre, radius: Math.floor(m.barre / 2), color: C.SURFACE_2 });
       const pleine = largeurDeBarre(valeur, axeWidth);
-      if (pleine > 0) rects.push({ x, y: y + m.barreY, width: pleine, height: m.barre, radius: Math.floor(m.barre / 2), color: TON_DE_L_AXE[a] });
+      if (pleine > 0) rects.push({ x, y: y + m.barreY, width: pleine, height: m.barre, radius: Math.floor(m.barre / 2), color: TON_DU_TITRE[a] });
       // Le trait de la moyenne, au milieu, un peu plus haut que la barre.
       rects.push({ x: x + Math.round(axeWidth / 2) - 1, y: y + m.barreY - 3, width: 2, height: m.barre + 6, radius: 0, color: C.WHITE });
     });
@@ -153,7 +171,7 @@ export function utilityCard(partie: PartieDeLUtilite, lignes: readonly LigneDUti
 
   // Sous les lignes : ce que vaut 100, comment lire une barre, et ce que le score ne mesure pas.
   const rowsBottom = head.bottom + lignes.length * (m.height + m.gap) - m.gap;
-  const notes = [`${NOTE_DE_LA_MOYENNE} ${NOTE_DES_BARRES}`, NOTE_DES_LIMITES];
+  const notes = [`${NOTE_DE_LA_MOYENNE} ${NOTE_DES_BARRES}`, artillerie ? `${NOTE_DES_LIMITES} ${NOTE_DE_L_ARTILLERIE}` : NOTE_DES_LIMITES];
   notes.forEach((note, i) => texts.push({ ...fitted(note, "body", 21, 15, CONTENT_WIDTH, measure), x: MARGIN, y: rowsBottom + 34 + i * 27, font: "body", color: C.MUTED }));
   const height = rowsBottom + 34 + (notes.length - 1) * 27 + 10 + FOOTER_HEIGHT;
   texts.push(...pageFoot(shownAddress(siteUrl, PAGE_DES_UTILES), NOTE_DE_LA_SOURCE, height - 24, measure, cardWidth).texts);
@@ -177,6 +195,7 @@ export function utilityImageAlt(partie: PartieDeLUtilite, lignes: readonly Ligne
       ...(rest > 0 ? [`Et ${fmtInt(rest)} ${rest > 1 ? "autres Gaulois" : "autre Gaulois"}.`] : []),
       NOTE_DE_LA_MOYENNE,
       NOTE_DES_LIMITES,
+      ...(artillerieDesLignes(lignes) ? [NOTE_DE_L_ARTILLERIE] : []),
     ].join(" "),
   );
 }
