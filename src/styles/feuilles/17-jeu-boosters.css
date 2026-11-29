@@ -596,11 +596,103 @@
   image-rendering: pixelated;
 }
 
-/* Le paquet sur sa carte du défilé des boosters (29 novembre 2026) : toute la hauteur de l'image, à ses proportions. */
+/* Les boosters qui défilent (29 novembre 2026, demande du pilote : « une belle animation du booster qui défile ») : le paquet
+   seul, sans carte, son nom et son prix dessous. Celui du milieu flotte lentement en se balançant à peine, et un reflet
+   le traverse de temps en temps, seulement sur ses pixels (le paquet sert de masque). Rien ne clignote ; à l'arrêt avec la
+   pause du site et pour qui réduit les animations. */
+.bst-defile-place {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: end;
+  gap: 0.375rem;
+}
 .bst-defile-paquet {
+  position: relative;
   width: auto;
-  height: 92%;
+  height: 100%;
   aspect-ratio: 60 / 88;
+  filter: drop-shadow(0 10px 8px rgb(10 18 48 / 0.35));
+  transition: transform 0.5s ease;
+}
+.bst-defile-paquet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 42%, color-mix(in srgb, var(--sur-couleur) 60%, transparent) 50%, transparent 58%) 160% 0 / 260% 100% no-repeat;
+  -webkit-mask: var(--i) 0 0 / 100% 100% no-repeat;
+  mask: var(--i) 0 0 / 100% 100% no-repeat;
+  opacity: 0;
+}
+.dc-carte[aria-selected="true"] .bst-defile-paquet {
+  animation: bst-flotte 4.8s ease-in-out infinite;
+}
+.dc-carte[aria-selected="true"] .bst-defile-paquet::after {
+  opacity: 1;
+  animation: bst-reflet 7s ease-in-out 1s infinite;
+}
+@keyframes bst-flotte {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-4%) rotate(1.5deg);
+  }
+}
+@keyframes bst-reflet {
+  0%,
+  70% {
+    background-position: 160% 0;
+  }
+  100% {
+    background-position: -60% 0;
+  }
+}
+.bst-defile-nom {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--ecriture);
+  color: var(--color-navy);
+  font-weight: 800;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.bst-defile-nom .bst-defile-prix {
+  color: inherit;
+  font-size: 0.8125rem;
+}
+.bst-defile-offert {
+  position: absolute;
+  top: 0.25rem;
+  right: 0;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-red);
+  color: var(--sur-couleur);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+/* Sur un grand écran, les paquets grandissent : une case du dessin pour trois pixels. */
+@media (min-width: 64rem) and (min-height: 50rem) {
+  .bst-defile .dc-bande {
+    --dc-fx: 3px;
+  }
+}
+:root.fx-off .bst-defile-paquet,
+:root.fx-off .bst-defile-paquet::after {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-carte[aria-selected="true"] .bst-defile-paquet,
+  .dc-carte[aria-selected="true"] .bst-defile-paquet::after {
+    animation: none;
+  }
 }
 
 /* Les boosters gagnés à la loterie, en tête de l'écran. */

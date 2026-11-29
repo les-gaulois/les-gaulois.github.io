@@ -1,14 +1,14 @@
 import type { ComponentChildren } from "preact";
 import { NOMS_ENTIERS, NOMS_SUR_L_ETAL, POCHETTES_DE_L_ETAL, motsDesGagnees, type PochetteDeLEtal } from "../../lib/village/etal";
 import { Prix } from "./BoutiquePixels";
-import { CarteDeCosmetique } from "./CarteDeCosmetique";
 import { DefileDeCartes, type CarteDuDefile } from "./DefileDeCartes";
 
 /**
- * Les boosters en cartes qui défilent de gauche à droite (29 novembre 2026, demande du pilote : « je veux que du défilement
- * de gauche à droite pour tout », « pareil pour les boosters »), à la place de l'étal du 17 novembre 2026. Le booster amené
- * au milieu est celui qui est choisi : l'onglet ne montre dessous que sa carte, comme avant. Chaque carte dit son nom, son
- * prix quand il est lu, et combien ont été offerts ou gagnés à la loterie.
+ * Les boosters qui défilent de gauche à droite (29 novembre 2026, demande du pilote : « je veux que du défilement de gauche
+ * à droite pour tout », puis « je veux pas de cartes pour les boosters mais une belle animation du booster qui défile »), à
+ * la place de l'étal du 17 novembre 2026 : le paquet seul, sans carte autour. Celui du milieu flotte doucement et un reflet
+ * le traverse de temps en temps (17-jeu-boosters.css) ; il est le booster choisi, et l'onglet ne montre dessous que sa
+ * carte, comme avant. Le nom, le prix et les boosters offerts se lisent dans sa carte et pour les lecteurs d'écran.
  */
 export function DefileDesBoosters({
   choisie,
@@ -54,17 +54,18 @@ export function DefileDesBoosters({
           if (!id) return null;
           const gagnee = motsDesGagnees(gagnees[id]);
           return (
-            <CarteDeCosmetique
-              nom={NOMS_SUR_L_ETAL[id]}
-              rarete={null}
-              cle={`booster/${id}`}
-              dessin={null}
-              type="Booster"
-              image={dessins[id]}
-              sansBoite
-              marques={gagnee && <span class="case-nouveau">{gagnee}</span>}
-              pied={["Booster", gagnee ?? "", c.prix !== null ? <Prix montant={c.prix} class="dc-prix" /> : ""]}
-            />
+            <span class="bst-defile-place">
+              {dessins[id]}
+              <span class="bst-defile-nom" aria-hidden="true">
+                {NOMS_SUR_L_ETAL[id]}
+                {c.prix !== null && <Prix montant={c.prix} class="bst-defile-prix" />}
+              </span>
+              {gagnee && (
+                <span class="bst-defile-offert" aria-hidden="true">
+                  {gagnee}
+                </span>
+              )}
+            </span>
           );
         }}
       />
