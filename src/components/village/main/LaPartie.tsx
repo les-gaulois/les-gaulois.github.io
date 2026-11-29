@@ -54,6 +54,7 @@ import {
 } from "../../../lib/village/ecran-main";
 import {
   CARTE_DE_LA_MAIN,
+  FAMILLES,
   CIEL,
   FERME,
   REGLES,
@@ -69,6 +70,7 @@ import {
   effetsDeLaPose,
 } from "../../../../supabase/functions/code-discord/duel/main/index";
 import { sansMouvement } from "../casino/commun";
+import { SONS, reveillerLesSons } from "./sons-de-la-main";
 import { CarteDuCompagnon, CarteDuDuel, Dos, MaCarteDuDuel, TENUE_DE_LA_MACHINE } from "./CartesDeLaMain";
 import { dessinerLArene } from "./arene";
 import { BH, BW, FRONT_Y, SH, U, Z, type Zone } from "./carte-du-front";
@@ -355,17 +357,30 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     return () => cancelAnimationFrame(id);
   }, [nouvelles]);
 
+  useEffect(() => {
+    document.addEventListener("pointerdown", reveillerLesSons);
+    document.addEventListener("keydown", reveillerLesSons);
+    const front = p.partie.fini ? undefined : window.setTimeout(() => SONS.front(p.partie.moi.front), 500);
+    return () => {
+      window.clearTimeout(front);
+      document.removeEventListener("pointerdown", reveillerLesSons);
+      document.removeEventListener("keydown", reveillerLesSons);
+    };
+  }, []);
+
   const basculer = (place: number): void => {
     if (envoi) return;
     if (phase === "jeter") {
       if (ajeter.includes(place)) setAjeter(ajeter.filter((x) => x !== place));
       else if (ajeter.length >= REGLES.defausseMax) return setMessage(`${REGLES.defausseMax} cartes au plus`);
       else setAjeter([...ajeter, place]);
+      SONS.clic();
       setMessage(null);
       return;
     }
     if (phase !== "choix") return;
     if (pose.includes(place)) {
+      SONS.retour();
       noterLesVols();
       setPose(pose.filter((x) => x !== place));
       setMessage(null);
@@ -374,6 +389,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     const m = masqueDesPlaces(cm.main, [...pose, place]);
     const refus = m > 0 ? refusDeLaPose(cm, m) : "Choisis au moins une carte de ta main.";
     if (refus) return setMessage(sansPoint(refus));
+    SONS.prise();
     noterLesVols();
     setPose([...pose, place]);
     setMessage(null);
@@ -407,6 +423,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     if (refus) return setMessage(sansPoint(refus));
     setEnvoi(true);
     const parties = ajeter.slice();
+    SONS.jete();
     setJetees(parties);
     try {
       const [r] = await Promise.all([mainDeGaulois.defausser(partie.partie, partie.manche, parties), attendre(380)]);
@@ -430,6 +447,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     if (!pose.length) return setMessage("Choisis au moins une carte");
     const refus = masque > 0 ? refusDeLaPose(cm, masque) : "Choisis au moins une carte de ta main.";
     if (refus) return setMessage(sansPoint(refus));
+    SONS.pose();
     if (aide !== null) {
       setAide(null);
       p.onAideVue();
@@ -493,12 +511,16 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       bulles.current = [...bulles.current, { cle: cles.current++, ou, texte, ton }];
     };
     const encore = (): boolean => vivant.current && spec.current === s;
+    // Les sons de la révélation : seulement quand elle prend son temps (ni « passer », ni pause, ni « réduire les
+    // animations », où tout arrive d'un coup) ; le son du résultat, lui, part toujours.
+    const sonore = (): boolean => !vite.current && !sansMouvement();
 
     // Les cartes de la machine, une à une.
     for (let k = 0; k < P1.length; k++) {
       await attendre(320);
       if (!encore()) return;
       s.faces = k + 1;
+      if (sonore()) SONS.revele();
       montrer();
     }
     // La révélation en annonces, une à la fois, en gros au milieu de la planche, chacune sur son fond animé.
@@ -525,6 +547,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
         const fm = k < P0.length ? (d[0]?.forces[k]?.force ?? 10) : null;
         const fa = k < P1.length ? (d[1]?.forces[k]?.force ?? 10) : null;
         window.setTimeout(() => fx.compterLesCartes({ moi: fm, machine: fa }), 30);
+        if (sonore()) SONS.compte(k);
       }
       await attendre(vite.current ? 0 : 300);
       if (!encore()) return;
@@ -535,6 +558,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     const base: [number, number] = [enCours[0], enCours[1]];
     // 1. Ta combinaison et sa force.
     if (P0.length && d[0]) {
+      if (sonore()) SONS.combinaison(r.combinaisons[0]);
       if (!(await annoncer([{ t: nom0.toUpperCase(), ton: "or" }, { t: `FORCE ${d[0].somme} FOIS ${enFois(multTotal(d[0]))}`, ton: "creme" }, { t: `SCORE ${enCours[0]}`, ton: "score" }], 1200))) return;
     }
     // 2. La chaîne : un multiplicateur à la fois, sa carte allumée seule.
@@ -548,6 +572,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       s.eclats = new Set([`c0-${k}`]);
       secouer(e.double || (CARTE_DE_LA_MAIN.get(P0[k]!.id)?.rar ?? 0) >= 5);
       { const carte = P0[k]!, texte = `FOIS ${enFois(e.fois)}`, double = e.double; window.setTimeout(() => fx.effetDeCarte(carte, texte, double), 40); }
+      if (sonore()) SONS.carte(FAMILLES[P0[k]!.fam]?.id ?? null, P0[k]!.slot, e.double, maillons);
       const l = [{ t: `FOIS ${enFois(e.fois)}`, ton: e.double ? "or" : "rouge" }, { t: `SCORE ${enCours[0]}`, ton: e.double ? "score-arc" : "score" }];
       if (maillons >= 2) l.push({ t: `COMBO DE ${maillons}`, ton: "or" });
       if (!(await annoncer(l, Math.max(520, 1000 - 90 * maillons), e.double ? "fois-or" : "fois"))) return;
@@ -559,12 +584,14 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     for (let i = 0; i < 2; i++) if (r.farces[i as 0 | 1]) enCours[i] = enCours[i]! * 2;
     if (r.farces[0]) {
       window.setTimeout(() => fx.feuDArtifice(200), 40);
+      if (sonore()) SONS.farce();
       if (!(await annoncer([{ t: "LA FARCE DES DRÔLES", ton: "or" }, { t: "TON SCORE DOUBLÉ", ton: "creme" }, { t: `SCORE ${enCours[0]}`, ton: "score-arc" }], 1200, "fois-or"))) return;
     }
     // 3. Le gros combo, juste après la chaîne.
     if (produit[0] >= 300) {
       secouer(produit[0] >= 800);
       { const pr = produit[0]!, sc = enCours[0]!; window.setTimeout(() => { fx.feuDArtifice(pr); fx.secousse(sc); }, 40); }
+      if (sonore()) SONS.combo(produit[0] >= 2000 ? 3 : produit[0] >= 800 ? 2 : 1);
       if (!(await annoncer([{ t: produit[0] >= 2000 ? "COMBO DÉCHAÎNÉ" : produit[0] >= 800 ? "GROS COMBO" : "BEAU COMBO", ton: "or" }, { t: `SCORE ${enCours[0]}`, ton: "score-arc" }], 1200, "combo", produit[0] >= 2000 ? 3 : produit[0] >= 800 ? 2 : 1))) return;
     }
     // 4. Les pièges : une annonce pour les tiens, une pour ceux d'en face (dans l'ordre où le moteur les joue).
@@ -580,6 +607,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       s.eclats = new Set(ceux.flatMap((pg) => [`c${camp}-${pg.k}`, `c${o}-${pg.carte}`]));
       secouer(true);
       window.setTimeout(() => fx.pirates(camp === 0), 40);
+      if (sonore()) SONS.piege(camp === 0);
       const vols = ceux.map((pg) => `FOIS ${enFois(pg.fois)}`).join(" ET ");
       const l = camp === 0
         ? [{ t: ceux.length > 1 ? "TES PIÈGES" : "TON PIÈGE", ton: "violet" }, { t: `TU VOLES ${vols}`, ton: "creme" }, { t: `SCORE ${enCours[0]}`, ton: "score-arc" }]
@@ -588,6 +616,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     }
     // 5. La machine, en une annonce.
     s.eclats = new Set(P1.map((_, k) => `c1-${k}`));
+    if (sonore()) SONS.machine();
     if (!(await annoncer([{ t: "LA MACHINE", ton: "rouge" }, { t: P1.length ? `${nom1.toUpperCase()} : ${r.scores[1]}` : "RIEN DE POSÉ", ton: "creme" }], 1200, "machine"))) return;
     z.annonce = null;
     s.rubanCle++;
@@ -603,6 +632,10 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     s.lignes = [];
     (s as unknown as { resultat: unknown }).resultat = { titre: titreDuResultat, scores: `${r.scores[0]} CONTRE ${r.scores[1]}`, w };
     if (w === 0) window.setTimeout(() => fx.victoire(), 60);
+    if (r.fini) SONS.fin(r.fini.gagnant === 0 ? 1 : r.fini.gagnant === 1 ? -1 : 0);
+    else if (w >= 0) SONS.coup(r.degats, w === 0);
+    else if (r.melee) SONS.melee();
+    else SONS.egalite();
     if (w >= 0) { const sc = r.scores[w] ?? 0; window.setTimeout(() => fx.secousse(sc), 60); }
     montrer();
     const noter = (t: string): void => {
@@ -639,6 +672,8 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       s.deltas = [...s.deltas] as Spectacle["deltas"];
       s.deltas[m.camp as 0 | 1] = { t: signe(m.n), gain: m.n > 0 };
       noter(`${QUI[m.camp as 0 | 1]} : ${(CAUSES[m.cause] ?? m.cause).toUpperCase()} ${signe(m.n)}`);
+      if (sonore() && m.cause === "usure") SONS.usure(Math.round(-m.n / 8));
+      else if (sonore() && m.cause === "pillage") SONS.pillage();
       montrer();
       await attendre(560);
       if (!encore()) return;
@@ -673,6 +708,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     bulles.current = [];
     setMessage(null);
     setPose([]);
+    SONS.front(partie.moi.front);
     setPhase("choix");
   };
   // La manche suivante vient seule, sans « Suite » (29 novembre 2026) ; le bouton la fait venir tout de suite, et en pause ou
@@ -926,6 +962,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
               onBlur={() => montrerLIdee([])}
               onClick={() => {
                 if (phase !== "choix" || envoi) return;
+                SONS.clic();
                 montrerLIdee([]);
                 noterLesVols();
                 setPose(x.places.slice());

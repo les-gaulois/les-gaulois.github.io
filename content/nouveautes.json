@@ -2,6 +2,16 @@
   {
     "date": "2026-11-29",
     "kind": "ameliore",
+    "title": "La main de Gaulois a ses sons",
+    "body": "Chaque effet de carte a son propre son : le gong, l'enclume, le plouf, le meuh, l'explosion… Les combos, les pièges, les fronts et les fins de duel aussi. Le réglage du son du jeu les coupe.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
     "title": "Le vestiaire montre ta vraie carte",
     "body": "Au milieu du vestiaire, ton Gaulois en essai est sur ta carte, avec ta bannière, ton cadre et ta finition. Les huit icônes du corps montrent le même buste, chacune avec sa partie en couleur.",
     "link": {

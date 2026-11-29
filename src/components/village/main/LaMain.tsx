@@ -26,6 +26,7 @@ import { TuileDesEnigmes, TuileDuBoss } from "./BossEtEnigmes";
 import { BANNIERE_DE_LA_MACHINE } from "./CartesDeLaMain";
 import { decorDeLArene } from "./arene";
 import { ambiance } from "./fx";
+import { reveillerLesSons } from "./sons-de-la-main";
 import LaPartie, { type JoueurDeLaMain } from "./LaPartie";
 import MonPaquet from "./MonPaquet";
 import { EntreeDuDirect, RegarderLeMatch } from "./RegarderLeMatch";
@@ -114,6 +115,16 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
       finirLAmbiance();
       fond.style.removeProperty("background-image");
       delete fond.dataset["mgFond"];
+    };
+  }, []);
+
+  // Les sons du duel se réveillent dès le premier geste dans l'accueil (le navigateur n'en joue aucun avant).
+  useEffect(() => {
+    document.addEventListener("pointerdown", reveillerLesSons);
+    document.addEventListener("keydown", reveillerLesSons);
+    return () => {
+      document.removeEventListener("pointerdown", reveillerLesSons);
+      document.removeEventListener("keydown", reveillerLesSons);
     };
   }, []);
 
