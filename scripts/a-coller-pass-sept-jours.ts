@@ -19,7 +19,7 @@ const entete = `-- LE PASS PLUS JUSTE (29 novembre 2026), à coller en un seul f
 -- les missions et défis de la saison que les faits gardés prouvent sont rendus une fois.
 --
 -- À coller EN ENTIER dans l'éditeur SQL de Supabase (SQL Editor), puis « Run ». Il contient la seule migration ${NOM}.sql,
--- notée comme appliquée. Il remplace quatre fonctions et ajoute des pas aux comptes ; il n'efface rien et ne change aucun
+-- notée comme appliquée. Il remplace deux fonctions, en ajoute deux, et ajoute des pas aux comptes ; il n'efface rien et ne change aucun
 -- solde ni aucun objet. Collé une seconde fois, il ne change rien de plus.
 -- Il suppose le pass déjà installé : sinon, il s'arrête sans rien changer.
 -- La dernière ligne doit commencer par « ${ATTENDU} ».

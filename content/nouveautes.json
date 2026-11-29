@@ -2,6 +2,17 @@
   {
     "date": "2026-11-29",
     "kind": "ameliore",
+    "rank": "top",
+    "title": "Le pass compte tes missions pendant 7 jours",
+    "body": "Les missions et le défi du clan comptent pendant 7 jours. Ceux que le serveur prouve encore depuis le 17 novembre sont rendus : 1 520 XP pour 31 Gaulois. Une grosse journée ne gonfle plus le défi.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
     "title": "Le vestiaire enregistre d'une touche",
     "body": "Touche la carte du milieu du défilé pour l'enregistrer : plus de bouton « Enregistrer » ni « Au hasard ». Chaque case porte une petite icône à la place de son nom, et l'écran est recentré.",
     "link": {

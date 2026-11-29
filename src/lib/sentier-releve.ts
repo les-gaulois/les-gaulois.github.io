@@ -5,7 +5,8 @@
  *
  * - Les parties qui ont rapporté des points sont déjà au serveur, avec leurs Gaulois, par la relecture des statères
  *   (`stateres-releve.ts`). Celle-ci ajoute les autres parties jouées sous le tag du clan contre des joueurs, perdues ou sans
- *   point, commencées depuis hier à minuit, à Paris : le serveur valide une mission pour aujourd'hui et pour hier.
+ *   point, commencées depuis hier à minuit, à Paris ; gardées 8 jours, elles valident une mission pendant la semaine
+ *   (aujourd'hui et les sept jours d'avant, depuis le 29 novembre 2026).
  * - Pour chacune, le détail public de la partie donne les Gaulois présents, comme pour les statères ; leur `publicID` est
  *   aussitôt remplacé par son empreinte SHA-256. Aucun identifiant n'est écrit ni affiché.
  * - Au plus `MAX_PARTIES` détails par passage, des plus récents aux plus anciens, et au plus `MAX_LECTURE_MS` de lecture.
