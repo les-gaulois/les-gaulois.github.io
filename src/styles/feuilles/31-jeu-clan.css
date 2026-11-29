@@ -504,6 +504,11 @@ button.clan-option:focus-visible {
   flex-wrap: wrap;
   gap: calc(3 * var(--jeu-p));
 }
+/* Le vocal choisi se voit aussi sans la couleur : un cadre de l'écriture autour du bouton d'or. */
+.clan-vocal[aria-pressed="true"] {
+  outline: calc(1 * var(--jeu-p)) solid var(--ecriture);
+  outline-offset: calc(1 * var(--jeu-p));
+}
 .clan-heros-corps {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

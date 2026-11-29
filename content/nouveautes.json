@@ -2,6 +2,17 @@
   {
     "date": "2026-11-29",
     "kind": "nouveau",
+    "rank": "top",
+    "title": "L'appel du clan se fait en vocal",
+    "body": "Choisis le vocal où tu attends, puis « Appeler le clan ». Discord reçoit « Rejoignez @toi en Vocal 1 », et « Rejoindre » ouvre ce vocal. Le lien d'un salon OpenFront ne se colle plus.",
+    "link": {
+      "href": "/village#ensemble",
+      "label": "L'appel du clan"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "nouveau",
     "title": "Un nouveau rôle : l'Artilleur",
     "body": "Le score d'utilité d'une victoire nomme aussi l'Artilleur : le Gaulois qui a détruit le plus de cases ennemies avec ses bombes atomiques, H et MIRV. Une idée retenue au conseil.",
     "link": {

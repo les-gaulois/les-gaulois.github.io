@@ -90,13 +90,11 @@ export function waitingLabel(createdAt: string, now: number): string | null {
 }
 
 /**
- * Les arguments de `save_lobby_call`. Plus de format à choisir (migration `20261110000100_appels_sans_format.sql`) : le lien
- * suffit. `p_ping` n'est envoyé que coché : la page marche aussi avec un serveur d'avant la migration
- * `20261111000200_appels_discord_ping_au_choix.sql`, qui ne connaît pas ce paramètre.
+ * Les arguments de `save_lobby_call` : le vocal choisi, seul, depuis que l'appel se fait en vocal (migration
+ * `20261129009000_appels_en_vocal.sql`). `p_ping` n'est envoyé que coché.
  */
-export function saveCallArgs(game: string | null, ping: boolean, vocal: string | null = null): { p_game: string | null; p_format: null; p_ping?: true; p_vocal?: string } {
-  // `p_vocal` ne part que choisi : sans lui, l'appel reste celui d'avant les appels en vocal.
-  return { p_game: game, p_format: null, ...(ping ? { p_ping: true as const } : {}), ...(vocal !== null ? { p_vocal: vocal } : {}) };
+export function saveCallArgs(vocal: string, ping: boolean): { p_vocal: string; p_ping?: true } {
+  return ping ? { p_vocal: vocal, p_ping: true } : { p_vocal: vocal };
 }
 
 /**

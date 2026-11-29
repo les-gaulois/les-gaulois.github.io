@@ -1,15 +1,15 @@
 import { createPortal } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { remainingMinutes, sortCalls } from "../../../lib/compte/qg-salons";
-import { lobbyUrl, vocalUrl } from "../../../lib/compte/salons";
+import { joinUrl } from "../../../lib/compte/salons";
 import { start, subscribe, type AppelsState } from "../../compte/appels";
 import { Etiquette, PetiteIcone, Px } from "../../jeu/Pixels";
 import { Buste, Nom, tenueDe, type GauloisDuClan } from "./gaulois";
 
 /**
  * L'appel du clan dans la barre du jeu (28 novembre 2026, « met en avant le call ») : sur tous les écrans de « Mon
- * Gaulois », au milieu de la barre (`#jeu-appel` de BarreDuJeu.astro). Un Gaulois attend dans un salon : son Gaulois et
- * « Rejoindre », d'un clic vers la partie ; plusieurs : leur nombre, qui ouvre « Ensemble ». Son propre appel : les minutes
+ * Gaulois », au milieu de la barre (`#jeu-appel` de BarreDuJeu.astro). Un Gaulois attend en vocal : son Gaulois et
+ * « Rejoindre », d'un clic vers son vocal ; plusieurs : leur nombre, qui ouvre « Ensemble ». Son propre appel : les minutes
  * qui restent. Personne : rien (29 novembre 2026, « il y a déjà le gros bouton rouge appel » : la tuile « Appel » du hall).
  * Le même relevé que le pop-up des appels (`appels.ts`), toutes les 20 secondes ; le site ne lit rien chez OpenFront.
  */
@@ -36,7 +36,7 @@ export default function AppelDansLaBarre({ gaulois, ouvrir }: { gaulois: Gaulois
   if (autres.length === 1) {
     const a = autres[0]!;
     contenu = (
-      <a class="jeu-btn jeu-n9 clan-barre-appel clan-barre-appel-or" href={a.vocal ? vocalUrl(a.vocal) : lobbyUrl(a.game ?? "")} target="_blank" rel="noopener" data-testid="barre-appel-rejoindre">
+      <a class="jeu-btn jeu-n9 clan-barre-appel clan-barre-appel-or" href={joinUrl(a)} target="_blank" rel="noopener" data-testid="barre-appel-rejoindre">
         <Buste tenue={tenueDe(gaulois, a.name)} echelle={1} classe="clan-buste-tete" />
         <Px t="Rejoindre" couleur="encre" muet classe="clan-barre-mot" />
         <Nom nom={a.name} couleur="encre" auPlus={60} classe="clan-barre-mot" />
@@ -55,7 +55,7 @@ export default function AppelDansLaBarre({ gaulois, ouvrir }: { gaulois: Gaulois
         </span>
         <Px t={`${autres.length} t'attendent`} couleur="encre" muet classe="clan-barre-mot" />
         <Etiquette t={String(autres.length)} classe="clan-barre-nombre" />
-        <span class="sr-only">{autres.length} Gaulois attendent dans un salon : les voir</span>
+        <span class="sr-only">{autres.length} Gaulois attendent : les voir</span>
       </button>
     );
   } else if (mien) {

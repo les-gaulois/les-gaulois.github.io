@@ -1,6 +1,6 @@
 /**
- * Les appels aux salons, au QG : un membre validé qui attend dans un salon d'OpenFront colle le lien que le jeu lui donne
- * pour inviter ses amis, et les membres validés connectés sont prévenus, sur les pages du site. Le site ne lit rien chez OpenFront :
+ * Les appels du clan : un membre validé dit dans quel vocal du Discord du clan il attend (depuis le 29 novembre 2026 ;
+ * avant, il collait le lien de son salon d'OpenFront), et les membres validés connectés sont prévenus, sur les pages du site. Le site ne lit rien chez OpenFront :
  * il refait seulement l'adresse du salon à partir de son identifiant. Le serveur (`save_lobby_call`, `get_lobby_calls`)
  * refait chaque contrôle ; ici, de quoi lire sa réponse sans rien inventer.
  */
@@ -73,8 +73,8 @@ export function seatsNote(format: LobbyFormat | null): string | null {
 }
 
 /**
- * Un salon vocal public du Discord du clan (« Vocal 1 »), tel que le robot l'a relevé : son identifiant et son nom. Un appel
- * peut dire « je suis dans ce vocal, rejoignez-moi » (demande d'un membre, 29 novembre 2026), avec ou sans lien de salon.
+ * Un vocal du Discord du clan (« Vocal 1 »), de la liste du serveur (`internal.appel_vocaux`) : son identifiant et son nom.
+ * Depuis le 29 novembre 2026, un appel dit « je suis dans ce vocal, rejoignez-moi » (idée d'un membre).
  */
 export interface Vocal {
   id: string;
@@ -101,6 +101,12 @@ export function vocalOf(raw: unknown): Vocal | null {
 
 /** Le lien qui ouvre un salon vocal du clan dans Discord (l'application, ou le site de Discord). */
 export const vocalUrl = (vocal: Pick<Vocal, "id">): string => `https://discord.com/channels/${GUILD_ID}/${vocal.id}`;
+
+/**
+ * Où mène « Rejoindre » : le vocal de l'appel, ou, pour un appel lancé avant le 29 novembre 2026, son salon d'OpenFront.
+ * Un appel lu par `parseLobbyCalls` a toujours l'un ou l'autre.
+ */
+export const joinUrl = (call: Pick<LobbyCall, "game" | "vocal">): string => (call.vocal ? vocalUrl(call.vocal) : lobbyUrl(call.game ?? ""));
 
 export interface LobbyCall {
   id: number;
@@ -131,7 +137,7 @@ export interface LobbyCalls {
   discord: boolean;
   /** Un rôle est réglé : un appel peut demander un ping. */
   pingPossible: boolean;
-  /** Les salons vocaux publics du serveur, du dernier relevé du robot, dans l'ordre de Discord. Vide : pas d'appel en vocal. */
+  /** Les vocaux où l'on peut appeler (`internal.appel_vocaux`), dans l'ordre de Discord. Vide : un serveur d'avant l'appel en vocal. */
   vocaux: Vocal[];
   calls: LobbyCall[];
 }
@@ -217,12 +223,8 @@ export function waitingOthers(calls: readonly Pick<LobbyCall, "mine">[]): number
   return calls.filter((call) => !call.mine).length;
 }
 
-/** Où attend celui qui appelle : « en vocal (Vocal 1) », « dans un salon Trios », ou les deux. */
-export function ouIlAttend(call: Pick<LobbyCall, "format" | "game" | "vocal">): string {
-  const enVocal = call.vocal ? `en vocal (${call.vocal.nom})` : null;
-  const enSalon = call.game !== null ? `dans ${salonOf(call.format)}` : null;
-  return [enVocal, enSalon].filter((x) => x !== null).join(" et ") || `dans ${salonOf(call.format)}`;
-}
+/** Où attend celui qui appelle : « en vocal (Vocal 1) », ou « dans un salon Trios » pour un appel d'avant le vocal. */
+export const ouIlAttend = (call: Pick<LobbyCall, "format" | "vocal">): string => (call.vocal ? `en vocal (${call.vocal.nom})` : `dans ${salonOf(call.format)}`);
 
 /** Le texte d'un appel pour celui qui l'a lancé : « Vous attendez dans un salon Trios. » */
 export const ownCallSentence = (call: Pick<LobbyCall, "format" | "game" | "vocal">): string => `Vous attendez ${ouIlAttend(call)}.`;
