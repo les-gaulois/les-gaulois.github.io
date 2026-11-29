@@ -906,6 +906,14 @@ button.dons-heure:focus-visible {
   width: 1.125rem;
   height: 1.125rem;
 }
+/* Les cases détruites par ses bombes, sous l'utilité : la bombe à l'orange des pertes, la ligne en gras pour l'Artilleur. */
+.bilan-bombes {
+  --bilan-ton: var(--color-loss);
+  font-weight: 600;
+}
+.bilan-bombes[data-titre] {
+  font-weight: 800;
+}
 /* Les boutons qui retrient les cartes : par utilité, ou par la part d'un axe. Enfoncé : l'ordre en cours. */
 .bilan-tris {
   display: flex;

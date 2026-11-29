@@ -12,7 +12,11 @@
  *     les éliminations (`conquests` : humains, nations, robots). Le sens de chaque case est celui du jeu
  *     (`src/core/StatsSchemas.ts` d'OpenFront, lu le 17 novembre 2026 ; aucun code n'en est repris) ;
  *   - les dons donnés, que la fiche ne compte pas : le moteur du jeu les annonce pendant le rejeu du robot
- *     (`faits` de la description, codes `donTroupes` et `donOr` de `journal-ecran.ts`), au montant vraiment parti.
+ *     (`faits` de la description, codes `donTroupes` et `donOr` de `journal-ecran.ts`), au montant vraiment parti ;
+ *   - les cases ennemies détruites par ses bombes atomiques, H et MIRV, comptées au rejeu et vérifiées sur la fiche
+ *     (`bombardes` de la description, `Artillerie` de scripts/rejeu-openfront/artillerie.ts) : absentes d'un rejeu plus
+ *     ancien, d'un compte qui ne se vérifie pas ou mal écrit, et alors aucun Gaulois n'en a (pas de données, ce n'est pas
+ *     zéro) ; le reste du bilan ne dépend pas d'elles.
  * Rien n'est estimé. Le calcul du score est dans `bilan-ecran.ts`.
  *
  * Qui y est : les joueurs au tag du clan de la partie (`clients`), nommés comme dans le journal « Entre Gaulois » : le pseudo
@@ -35,14 +39,18 @@ export const Bilan = z.object({
   gaulois: z
     .array(
       z
-        .object({ nom: z.string().regex(NOM_PERMIS).nullable(), enPartie: z.boolean(), or: Entier, attaque: Entier, prises: Entier, eliminations: Entier, troupesDonnees: Entier, orDonne: Entier })
+        .object({ nom: z.string().regex(NOM_PERMIS).nullable(), enPartie: z.boolean(), or: Entier, attaque: Entier, prises: Entier, eliminations: Entier, troupesDonnees: Entier, orDonne: Entier, detruites: Entier.optional() })
         .strict()
         .refine((g) => !(g.enPartie && g.nom === null), "pseudo de partie sans nom"),
     )
     .min(1)
-    .max(GAULOIS_MAX),
+    .max(GAULOIS_MAX)
+    .refine((g) => g.every((x) => x.detruites === undefined) || g.every((x) => x.detruites !== undefined), "cases détruites comptées pour une partie des Gaulois seulement"),
 });
 export type Bilan = z.infer<typeof Bilan>;
+
+/** Les cases ennemies détruites par les bombes de chaque joueur, telles que le rejeu les écrit : `[petit numéro, cases]`. */
+const Bombardes = z.array(z.tuple([z.number().int().min(0), Entier])).max(5_000);
 
 /** Un nombre de la fiche : le jeu les écrit en texte (de grands entiers). Tout ce qui n'en est pas un compte pour zéro. */
 function nombre(v: unknown): number {
@@ -102,6 +110,9 @@ export function bilanDeLaPartie(metaTexte: string, partie: PartieDuBilan): Bilan
   if (notes === undefined) return null;
   const faits = FaitsBruts.safeParse(notes);
   if (!faits.success) throw new Error("faits au mauvais format");
+  // Un compte des bombes mal écrit vaut un compte absent : le titre manque, le score d'utilité reste.
+  const bombardes = Bombardes.safeParse((brut as { bombardes?: unknown }).bombardes);
+  const detruites = bombardes.success ? new Map(bombardes.data) : null;
 
   // Un Gaulois sans stats dans la fiche (jamais apparu sur la carte) n'entre pas au bilan : pas de données, ce n'est pas zéro.
   const aDesStats = (client: string) => typeof partie.stats.get(client) === "object" && partie.stats.get(client) !== null;
@@ -126,7 +137,14 @@ export function bilanDeLaPartie(metaTexte: string, partie: PartieDuBilan): Bilan
       const public_ = publiable && NOM_PERMIS.test(publiable) && !publiable.startsWith("[") ? publiable : null;
       const porte = public_ === null ? pseudoEnPartie(partie.pseudos.get(j.client!)) : null;
       const d = donnes.get(j.n)!;
-      return { nom: public_ ?? porte, enPartie: public_ === null && porte !== null, ...statsDuJoueur(partie.stats.get(j.client!)), troupesDonnees: Math.min(d.troupes, Number.MAX_SAFE_INTEGER), orDonne: Math.min(d.or, Number.MAX_SAFE_INTEGER) };
+      return {
+        nom: public_ ?? porte,
+        enPartie: public_ === null && porte !== null,
+        ...statsDuJoueur(partie.stats.get(j.client!)),
+        troupesDonnees: Math.min(d.troupes, Number.MAX_SAFE_INTEGER),
+        orDonne: Math.min(d.or, Number.MAX_SAFE_INTEGER),
+        ...(detruites ? { detruites: detruites.get(j.n) ?? 0 } : {}),
+      };
     }),
   });
 }

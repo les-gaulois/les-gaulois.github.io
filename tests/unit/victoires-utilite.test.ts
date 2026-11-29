@@ -9,7 +9,7 @@ import { ApiVictoryGame, type StoredMembers, type StoredSession } from "../../sr
 import { MAX_UTILITY_TRIES, mergeStates, PAUSE_MS, readVictoryGame, utilitiesToRetry, UTILITY_PAUSE_MS, UTILITY_RETRY_MS, victoryPass, VictoryState, type UtilityOutcome, type VictoryPassDeps } from "../../src/lib/victoires";
 import { bilanDeLaVictoire, lignesDUtilite, NOTE_DE_LA_MOYENNE, NOTE_DES_LIMITES, sendUtility, utilityContent, utilityPayload, type LigneDUtilite } from "../../src/lib/victoires-utilite";
 import { auCadreDeDiscord, CADRE_DISCORD } from "../../src/lib/victoires-image";
-import { largeurDeBarre, LIGNES_HAUTES_MAX, NOTE_DE_LA_SOURCE, renderUtilityCard, TON_DE_L_AXE, utilityCard, utilityImageAlt } from "../../src/lib/victoires-utilite-image";
+import { largeurDeBarre, LIGNES_HAUTES_MAX, NOTE_DE_LA_SOURCE, renderUtilityCard, TON_DE_L_AXE, TON_DU_TITRE, utilityCard, utilityImageAlt } from "../../src/lib/victoires-utilite-image";
 
 const WEBHOOK = "https://discord.com/api/webhooks/123456/abc-DEF_123";
 const SITE = "https://x.test/";
@@ -274,6 +274,15 @@ describe("l'image du score d'utilité", () => {
         expect(fin).toBeLessThan(nombre.x - fonts.width(nombre.text, "onciale", nombre.size));
       }
     }
+  });
+  it("l'Artilleur s'écrit sous le nom, à l'orange des bombes, et dans le texte de secours et la description", () => {
+    const fonts = new GazetteFonts(process.cwd());
+    const l = ligne({ titres: ["combat", "artillerie"] });
+    const card = utilityCard(PARTIE_ANNONCEE, [l, ligne({ rang: 2, nom: "Passant" })], "GAL", SITE, fonts.width);
+    expect(card.texts.find((t) => t.text === "ARTILLEUR")?.color).toBe(TON_DU_TITRE.artillerie);
+    expect(card.texts.find((t) => t.text === "FER DE LANCE")?.color).toBe(TON_DE_L_AXE.combat);
+    expect(plain(utilityContent(PARTIE_ANNONCEE, [l], "GAL", SITE))).toContain("· Fer de lance, Artilleur");
+    expect(utilityImageAlt(PARTIE_ANNONCEE, [l], "GAL")).toContain("(Fer de lance, Artilleur)");
   });
   it("remplit le cadre de Discord comme l'image de la victoire : 1 200 de large pour cinq Gaulois, plus large au-delà", () => {
     const ratio = CADRE_DISCORD.width / CADRE_DISCORD.height;

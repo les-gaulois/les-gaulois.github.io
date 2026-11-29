@@ -20,6 +20,9 @@
  * `<sortie>.json` (voir `FaitsBruts`, src/lib/rejeu/journal.ts). Un moteur qui n'annonce pas les dons, ou une partie de plus
  * de `FAITS_MAX` faits, n'a pas de `faits` : le site n'en montre alors aucun. Aucun nom ici non plus.
  *
+ * Il compte enfin les cases ennemies détruites par les bombes de chaque joueur (`Artillerie`, ./artillerie.ts : le rôle
+ * « Artilleur » du score d'utilité), dans `bombardes` de `<sortie>.json` : absent quand le compte ne se vérifie pas.
+ *
  * Appelle le moteur d'OpenFront (https://github.com/openfrontio/OpenFrontIO, AGPL-3.0, © OpenFront and Contributors) :
  * createGameRunner (packages/engine/src/GameRunner.ts), decompressGameRecord et toWireGameStartInfo
  * (packages/shared/src/SharedUtil.ts), WireGameStartInfoSchema (packages/shared/src/WireSchemas.ts). La façon de rejouer une
@@ -41,6 +44,7 @@ import { WireGameStartInfoSchema } from "@openfront/shared/WireSchemas";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { Artillerie } from "./artillerie";
 
 /** Le moteur écrit beaucoup pendant une partie (« cannot build Nuke »…) : rien de cela n'a d'intérêt ici. */
 const raison = console.error.bind(console);
@@ -207,6 +211,7 @@ async function rejouer(fichePath: string, carteDir: string, sortie: string, film
   let jeuEnCours: any = null;
   const faitsVus: { etape: number; code: number; joueurs: Repere[]; valeur?: number; texte?: string }[] | null = typeof T.DonateEvent === "number" ? [] : null;
   const bombesVues = new Set<number>();
+  let artillerie: Artillerie | null = null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const partie = await createGameRunner(depart as any, undefined, map, (gu: any) => {
     if ("errMsg" in gu) return;
@@ -216,6 +221,7 @@ async function rejouer(fichePath: string, carteDir: string, sortie: string, film
       if (attendue === hu.hash) retrouvees++;
       else ecart ??= `empreinte différente au tour ${hu.tick}`;
     }
+    artillerie?.noter(gu);
     if (faitsVus !== null && faitsVus.length <= FAITS_MAX) {
       const noter = (code: number, joueurs: Repere[], valeur?: number, texte?: string) => faitsVus.push({ etape, code, joueurs, valeur, texte });
       const annonces = (type: unknown) => (typeof type === "number" ? (gu.updates[type] ?? []) : []);
@@ -256,6 +262,12 @@ async function rejouer(fichePath: string, carteDir: string, sortie: string, film
     }
   });
   jeuEnCours = partie.game;
+  // Un compte qui ne peut pas commencer ne fait rien : la carte de fin et le film n'en dépendent pas.
+  try {
+    artillerie = new Artillerie(partie.game);
+  } catch {
+    artillerie = null;
+  }
   const film = filmer ? new Film(partie.game, derniere) : null;
   for (const tour of turns) {
     if (tour.turnNumber > derniere) break;
@@ -306,7 +318,9 @@ async function rejouer(fichePath: string, carteDir: string, sortie: string, film
     }
   }
   const descriptionDuFilm = film ? { facteur: film.facteur, largeur: film.largeur, hauteur: film.hauteur, pas: film.pas, images: film.images, unites: UNITES_FILMEES } : undefined;
-  const meta = { format: 1, partie: fiche.info.gameID, commit: fiche.gitCommit, largeur, hauteur, tours: derniere + 1, toursFiche: turns.length, empreintes: retrouvees, joueurs, film: descriptionDuFilm, faits };
+  // Les cases ennemies détruites par les bombes de chaque joueur : `[petit numéro, cases]`, seulement si le compte se vérifie.
+  const bombardes = artillerie?.resultat(fiche);
+  const meta = { format: 1, partie: fiche.info.gameID, commit: fiche.gitCommit, largeur, hauteur, tours: derniere + 1, toursFiche: turns.length, empreintes: retrouvees, joueurs, film: descriptionDuFilm, faits, bombardes };
   writeFileSync(`${sortie}.bin.gz`, gzipSync(octets, { level: 9 }));
   if (film) writeFileSync(`${sortie}.film.bin.gz`, gzipSync(film.enOctets(), { level: 9 }));
   writeFileSync(`${sortie}.json`, JSON.stringify(meta));
