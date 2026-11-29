@@ -7,11 +7,14 @@
  * Le serveur (migration 20261129002000_main_de_gaulois_boss, table `internal.main_boss`, bloc écrit par
  * `scripts/fabriquer-sql-main-boss.ts`) fait foi. Le territoire en plus a été réglé par l'essai
  * (`scripts/essai-main-boss.ts`) : un joueur de bon sens (la machine économe) avec le paquet de départ et un familier commun ou
- * peu commun doit gagner contre le boss à peu près la part de `CIBLES_DES_BOSS`, selon la rareté du Gaulois unique.
+ * peu commun doit gagner contre le boss à peu près la part de `CIBLES_DES_BOSS`, selon la rareté du Gaulois unique. Réglé de
+ * nouveau pour la version 2 des règles (29 novembre 2026, migration 20261129010000_main_de_gaulois_v2) : les paquets à thème
+ * multiplient bien plus qu'avant, avec le nouveau paquet de départ : certains boss partent avec moins de territoire (un
+ * chiffre négatif).
  */
 import { BOSS, CIBLES_DES_BOSS, ORDRE_DES_BOSS } from "../contenu/boss.ts";
 import type { RareteDUnique } from "../../modeles/modele.ts";
-import { ECONOME, GLOUTON } from "./moteur.ts";
+import { ECONOME } from "./moteur.ts";
 import type { Duel } from "./moteur.ts";
 import { FAMILLES, cartesDuPaquet, familierDuDuel, refusDuPaquet } from "./regles.ts";
 import type { CarteDeLaMain } from "./regles.ts";
@@ -27,7 +30,7 @@ export interface BossDeLaMain {
   paquet: readonly string[];
   /** Son familier (un familier de la garde-robe). */
   familier: string;
-  /** Le territoire qu'il a en plus au départ (et autant de maximum). */
+  /** Le territoire qu'il a en plus au départ (et autant de maximum) ; en moins quand il est négatif. */
   territoire: number;
   /** La machine qui le joue : l'économe, ou la gloutonne pour un boss trop fort même sans territoire en plus. */
   machine: number;
@@ -47,7 +50,7 @@ interface Fiche {
 /** Les paquets à thème, de l'arme au bas, et le territoire en plus réglé par l'essai. */
 const FICHES: Readonly<Record<string, Fiche>> = {
   lezard: {
-    rarete: "commun", theme: "mer", familier: "tortue-des-mares", territoire: 15,
+    rarete: "commun", theme: "mer", familier: "tortue-des-mares", territoire: 0,
     paquet: [
       "fronde", "lance", "javelot", "canne-peche", "epee-courte", "bandeau", "chapeau-pluie", "chapeau-pecheur", "casque-cuir",
       "cuirasse-ecailles", "vareuse-pecheur", "pelerine-pluie", "gilet-sauvetage", "bottes-ecailles", "bottes-pluie", "bottes-pecheur",
@@ -55,7 +58,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   loup: {
-    rarete: "commun", theme: "sauvage", familier: "loup-gris", territoire: 10,
+    rarete: "commun", theme: "sauvage", familier: "loup-gris", territoire: -65,
     paquet: [
       "epee-courte", "hache", "coutelas", "dague", "gourdin", "bois-cerf", "chapeau-berger", "bonnet-pompon", "cache-oreilles",
       "veste-peau", "manteau-fourrure", "gilet-berger", "gambison", "bottes-fourrees", "bottes-neige", "chaussettes-trouees", "mocassins",
@@ -63,7 +66,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   sanglier: {
-    rarete: "commun", theme: "cuisine", familier: "sanglier-des-chenaies", territoire: 15, machine: GLOUTON,
+    rarete: "commun", theme: "cuisine", familier: "sanglier-des-chenaies", territoire: 125,
     paquet: [
       "saucisson", "jambon", "poele", "rouleau-patisserie", "louche", "baton-marche", "marmite", "calot-boulanger", "passoire",
       "barrette-mineur", "tablier-boulanger", "gilet-berger", "pull-tricote", "gilet-laine", "bottes-cavalier", "sabots-bois",
@@ -71,7 +74,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   axolotl: {
-    rarete: "peu-commun", theme: "mer", familier: "loutre-de-riviere", territoire: 0,
+    rarete: "peu-commun", theme: "mer", familier: "loutre-de-riviere", territoire: 5,
     paquet: [
       "canne-peche", "trident", "fronde", "lance", "sceptre-bois-flotte", "chapeau-pluie", "chapeau-pecheur", "bocal-poisson", "tricorne",
       "vareuse-pecheur", "pelerine-pluie", "maillot-marin", "gilet-sauvetage", "bottes-pluie", "bottes-pecheur", "espadrilles",
@@ -79,7 +82,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   corbeau: {
-    rarete: "peu-commun", theme: "plumes", familier: "corbeau-freux", territoire: 35,
+    rarete: "peu-commun", theme: "plumes", familier: "corbeau-freux", territoire: -25,
     paquet: [
       "plume-or", "arc", "arbalete", "fronde", "casque-plumet", "toque-paon", "nid-oiseau", "capuche", "manteau-plumes", "cape-capuche",
       "cape-voyage", "chemise", "bottes-plumes", "guetres", "bottes-lacees", "mocassins", "jupe-plumes", "braies-courtes", "braies-grises",
@@ -87,7 +90,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   squelette: {
-    rarete: "peu-commun", theme: "fete", familier: "feu-follet", territoire: 0,
+    rarete: "peu-commun", theme: "fete", familier: "feu-follet", territoire: -45,
     paquet: [
       "sucre-orge", "balai", "epee-bois", "lanterne", "citrouille", "chapeau-fete", "couronne-papier", "dragon-fete", "armure-os",
       "tunique-fete", "deguisement-ours", "costume-poulet", "chaussettes-trouees", "sabots-bois", "souliers-boucle", "pantoufles-lapin",
@@ -95,7 +98,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   givre: {
-    rarete: "epique", theme: "neige", familier: "hermine-blanche", territoire: 65,
+    rarete: "epique", theme: "neige", familier: "hermine-blanche", territoire: 90,
     paquet: [
       "epee-longue", "hache-double", "lance", "fleau-armes", "harpe-or", "cache-oreilles", "toque-fourrure", "chapka", "couronne-givre",
       "manteau-fourrure", "manteau-hermine", "gambison", "plastron-cuir", "bottes-fourrees", "bottes-neige", "patins-glace",
@@ -111,7 +114,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   magma: {
-    rarete: "mystique", theme: "forge", familier: "salamandre-de-feu", territoire: 20,
+    rarete: "mystique", theme: "forge", familier: "salamandre-de-feu", territoire: 85,
     paquet: [
       "torche", "marteau-forgeron", "marteau-guerre", "epee-flamboyante", "lanterne", "lunettes-forgeron", "candelabre-or",
       "barrette-mineur", "cone", "tablier-forgeron", "armure-dragon", "gilet-cuir-cloute", "plastron-cuir", "bottes-fer",
@@ -119,7 +122,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   ovni: {
-    rarete: "mystique", theme: "fusee", familier: "hibou-de-cristal", territoire: 75,
+    rarete: "mystique", theme: "fusee", familier: "hibou-de-cristal", territoire: 65,
     paquet: [
       "lance-patates", "telecommande-de-tir", "parapluie", "rateau", "soucoupe-curieuse", "ogive", "abat-jour", "entonnoir",
       "nuage-orage", "tunique-etoilee", "cape-etoilee", "blouse-peintre", "chemise-jabot", "bottes-ressorts", "espadrilles", "guetres",
@@ -127,7 +130,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   dragon: {
-    rarete: "legendaire", theme: "or", familier: "phenix", territoire: 40,
+    rarete: "legendaire", theme: "or", familier: "phenix", territoire: 55,
     paquet: [
       "epee-or", "torche", "epee-flamboyante", "hache-double", "casque-or", "heaume", "casque", "dragon-fete", "armure-dragon",
       "cotte-mailles", "plastron-fer", "tunique-brodee", "bottes-ecarlates", "bottes-eperons", "bottes-ecailles", "bottes-cavalier",

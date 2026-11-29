@@ -47,11 +47,12 @@ export const MATCHS_MISES_PAR_JOUR = 10;
 /**
  * La bourse égale des salles misées (décision du pilote du 27 novembre 2026) : un paquet de 28 points au plus, ce que vaut
  * le paquet de départ, et aucun familier. Les points d'une carte selon sa rareté (base, commune, peu commune, épique,
- * mystique, légendaire, de saison, divine). Dans la salle sans mise, la collection compte pleinement. L'essai :
- * `scripts/essai-main-de-gaulois-salles.ts`.
+ * mystique, légendaire, de saison, divine), réglés de nouveau pour la version 2 des règles (29 novembre 2026) : une
+ * légendaire, de saison ou divine coûte bien plus, deux au plus tiennent dans la bourse. Dans la salle sans mise, la
+ * collection compte pleinement. L'essai : `scripts/essai-main-de-gaulois-salles.ts`.
  */
 export const BOURSE_DE_SALLE = 28;
-export const POINTS_DE_BOURSE: readonly number[] = [0, 1, 2, 3, 4, 5, 5, 5];
+export const POINTS_DE_BOURSE: readonly number[] = [0, 1, 2, 4, 6, 12, 13, 14];
 
 /**
  * Les jetons (choix du pilote du 27 novembre 2026, règle « Statères » de CLAUDE.md validée le 28 novembre 2026) : 100

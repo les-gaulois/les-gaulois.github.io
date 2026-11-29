@@ -9,12 +9,25 @@
  * ta pose), les deux camps (Ma carte, le familier compagnon, la bande de territoire), le panneau des combinaisons, « Poser »,
  * « Défausser », puis ta main, rangée et colorée par famille. Sur un téléphone, les camps passent au-dessus et au-dessous de
  * la planche, le panneau et la main dessous. La pause de l'en-tête et « réduire les animations » rendent tout immédiat.
+ *
+ * Version 2 des règles (29 novembre 2026, maquette des combos validée par le pilote : « Oui, construis ») : le front de la
+ * manche sur la rivière ; les combinaisons proposées en boutons colorés, qui lèvent leurs cartes dans la main ; la révélation
+ * en annonces, une à la fois, au milieu de la planche, chacune sur son fond animé (`Fond.tsx`) : ta combinaison, chaque
+ * multiplicateur de carte (son effet en relief, `fx.ts` et `fx3d.ts`), la farce des Drôles, le combo, les pièges, la
+ * machine ; puis le résultat au milieu, et la manche suivante qui vient seule. Aucune animation ne change une valeur : les
+ * chiffres sont ceux du moteur et du rapport du serveur.
  */
 import type { ComponentChildren, JSX } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Px } from "../../jeu/Pixels";
 import { ServerError, mainDeGaulois } from "../../../lib/compte/api";
+import * as fx from "./fx";
+import { Fond, type GenreDeFond } from "./Fond";
+/** Les cartes d'une combinaison survolée se lèvent dans la main. */
+function montrerLIdee(places: readonly number[]): void {
+  for (const el of document.querySelectorAll<HTMLElement>(".mg-main .mg-carte")) el.classList.toggle("mg-dans-idee", places.includes(Number(el.dataset["vol"])));
+}
 import { errorMessage } from "../../../lib/compte/errors";
 import { urlDeLaPlanche, type CouleurDEcriture } from "../../../lib/jeu/dans-la-page";
 import type { Tenue } from "../../../lib/gaulois";
@@ -24,9 +37,9 @@ import { MACHINE_DU_NIVEAU, campDuMoteur, type MancheDeLaMain, type PartieDeLaMa
 import {
   CAUSES,
   COULEURS_DES_FAMILLES,
+  FRONTS_EN_MOTS,
   NOMS_DES_COMBINAISONS,
   RECETTES_DES_COMBINAISONS,
-  PARTS,
   combinaisonsDeLaMain,
   enFois,
   famillesEnJeu,
@@ -36,7 +49,6 @@ import {
   nomDeLaFamilleDuFamilier,
   rareteDuFamilier,
   sansPoint,
-  texteDuBonus,
   texteDuCompagnon,
   usureDe,
 } from "../../../lib/village/ecran-main";
@@ -46,7 +58,6 @@ import {
   FERME,
   REGLES,
   VIF,
-  bonusDe,
   cartesDuPaquet,
   detailDuScore,
   familierDuDuel,
@@ -55,11 +66,12 @@ import {
   refusDeLaPose,
   scoreDe,
   type DetailDuScore,
+  effetsDeLaPose,
 } from "../../../../supabase/functions/code-discord/duel/main/index";
 import { sansMouvement } from "../casino/commun";
 import { CarteDuCompagnon, CarteDuDuel, Dos, MaCarteDuDuel, TENUE_DE_LA_MACHINE } from "./CartesDeLaMain";
 import { dessinerLArene } from "./arene";
-import { BH, BW, SH, U, Z, type Zone } from "./carte-du-front";
+import { BH, BW, FRONT_Y, SH, U, Z, type Zone } from "./carte-du-front";
 
 /* ---------- Ce que la partie reçoit ---------- */
 
@@ -89,7 +101,7 @@ export interface ProprietesDeLaPartie {
 }
 
 type Phase = "choix" | "jeter" | "revele" | "apres" | "fin";
-type Ton = "force" | "fois" | "chance";
+type Ton = string;
 interface Bulle {
   cle: number;
   /** `c0-2` : la 3e carte posée de ton camp ; `f1` : le familier de la machine. */
@@ -131,6 +143,15 @@ const px = (cases: number): string => `${cases * U}px`;
 const pluriel = (n: number, un: string, plusieurs: string): string => `${n} ${n > 1 ? plusieurs : un}`;
 /** Le multiplicateur total d'un détail (combinaison et familier), en centièmes. */
 const multTotal = (d: DetailDuScore): number => Math.floor((d.mult * d.fois) / 100);
+/** La secousse de la planche quand un gros effet tombe (rien avec « réduire les animations » ni la pause). */
+function secouer(fort: boolean): void {
+  if (sansMouvement()) return;
+  const el = document.querySelector<HTMLElement>(".mg-socle");
+  if (!el) return;
+  el.classList.remove("mg-secousse", "mg-secousse-forte");
+  void el.offsetWidth;
+  el.classList.add(fort ? "mg-secousse-forte" : "mg-secousse");
+}
 
 /** Le familier montré pour la machine : un de sa famille et de sa rareté (le serveur ne dit que celles-ci). */
 function familierDeLaMachine(fam: number, rang: number, partie: number): Familier | null {
@@ -143,9 +164,9 @@ function familierDeLaMachine(fam: number, rang: number, partie: number): Familie
 /* ---------- L'aide au premier lancement ---------- */
 
 const ETAPES = [
-  { titre: "CHOISIS TES CARTES", texte: "Prends 1 à 5 cartes de ta main. Même emplacement, même famille ou une de chaque : ton score est multiplié.", ici: "main" },
-  { titre: "POSE-LES", texte: "La machine pose face cachée. On retourne tout : le plus gros score frappe l'autre.", ici: "boutons" },
-  { titre: "TON FAMILIER T'AIDE", texte: "Son bonus vaut tout le duel. Les cartes rares peuvent doubler ton score. Vide le territoire de la machine pour gagner.", ici: "moi" },
+  { titre: "CHOISIS TES CARTES", texte: "Prends 1 à 5 cartes de ta main. Même emplacement, même famille ou une de chaque : ton score est multiplié, puis chaque carte le multiplie encore, plus quand sa condition tient.", ici: "main" },
+  { titre: "POSE-LES", texte: "La machine pose face cachée. On retourne tout : un piège vole le plus gros multiplicateur d'en face, puis le plus gros score frappe. Deux scores trop proches : mêlée, chacun perd.", ici: "boutons" },
+  { titre: "TON FAMILIER T'AIDE", texte: "Son bonus vaut tout le duel. Chaque manche a son front, qui change une règle. Vide le territoire de la machine pour gagner.", ici: "moi" },
 ] as const;
 
 /* ---------- La partie ---------- */
@@ -480,72 +501,95 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       s.faces = k + 1;
       montrer();
     }
-    // Les forces montent, carte par carte, des deux côtés.
+    // La révélation en annonces, une à la fois, en gros au milieu de la planche, chacune sur son fond animé.
     await attendre(300);
     if (!encore()) return;
     const nom0 = NOMS_DES_COMBINAISONS[r.combinaisons[0]] ?? "";
     const nom1 = NOMS_DES_COMBINAISONS[r.combinaisons[1]] ?? "";
-    const somme: [number, number] = [0, 0];
-    const compteurs = (force: number, fois: string | null): Ligne => ({ t: fois ? `FORCE ${force} FOIS ${fois}` : `FORCE ${force}`, c: "texte", cl: "mg-cpts", cpt: { force, fois } });
-    s.lignes = [{ t: nom0.toUpperCase(), c: "or", cl: "mg-combi-nom mg-tampon", id: `n${nom0}` }, compteurs(0, null)];
-    s.ruban = "FORCE 0";
-    montrer();
+    const E = [effetsDeLaPose(P0, c0, c1, r.combinaisons[0]), effetsDeLaPose(P1, c1, c0, r.combinaisons[1])] as const;
+    const z = s as unknown as { annonce: { l: { t: string; ton: string }[]; cle: number; genre: string; niveau: number } | null };
+    const annoncer = async (l: { t: string; ton: string }[], ms: number, genre = "combinaison", niveau = 1): Promise<boolean> => {
+      z.annonce = { l, cle: cles.current++, genre, niveau };
+      montrer();
+      await attendre(vite.current ? 0 : ms);
+      return encore();
+    };
+    s.lignes = [];
+    s.ruban = "";
+    // Les cartes comptent : elles s'allument une à une, sans texte.
     for (let k = 0; k < Math.max(P0.length, P1.length); k++) {
-      await attendre(200);
-      if (!encore()) return;
-      for (let i = 0; i < 2; i++) {
-        const f = d[i]?.forces[k];
-        const x = (i ? P1 : P0)[k];
-        if (!f || !x) continue;
-        somme[i as 0 | 1] += f.force;
-        s.comptees[i] = k + 1;
-        s.eclats.add(`c${i}-${k}`);
-        const plus = REGLES.rareteForce[x.rar] ?? 0;
-        if (plus) bulle(`c${i}-${k}`, signe(plus), "force");
-        else if (r.chances[i as 0 | 1].includes(k)) bulle(`c${i}-${k}`, "FOIS 2", "chance");
+      s.eclats = new Set();
+      for (let i = 0; i < 2; i++) if (k < (i ? P1 : P0).length) { s.comptees[i] = k + 1; s.eclats.add(`c${i}-${k}`); }
+      montrer();
+      {
+        const fm = k < P0.length ? (d[0]?.forces[k]?.force ?? 10) : null;
+        const fa = k < P1.length ? (d[1]?.forces[k]?.force ?? 10) : null;
+        window.setTimeout(() => fx.compterLesCartes({ moi: fm, machine: fa }), 30);
       }
-      s.lignes = [s.lignes[0]!, compteurs(somme[0], null)];
-      s.ruban = `FORCE ${somme[1]}`;
-      montrer();
-    }
-    // Les bonus des cartes et de la pose entière : force d'avance, usine, embargo, navire de guerre…
-    const parts = new Map<string, number>();
-    for (const x of [...(d[0]?.forces.flatMap((f) => f.parts.filter((q) => q.quoi !== "base")) ?? []), ...(d[0]?.extras ?? [])]) parts.set(x.quoi, (parts.get(x.quoi) ?? 0) + x.n);
-    if (parts.size || d[1]?.extras.length) {
-      await attendre(300);
+      await attendre(vite.current ? 0 : 300);
       if (!encore()) return;
-      s.lignes = [s.lignes[0]!, compteurs(d[0]?.somme ?? 0, null)];
-      const dits = [...parts].filter(([, n]) => n).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 2);
-      if (dits.length) s.lignes.push({ t: dits.map(([q, n]) => `${(PARTS[q] ?? q).toUpperCase()} ${signe(n)}`).join(", "), c: "doux", cl: "mg-combi-detail", plie: true });
-      s.ruban = `FORCE ${d[1]?.somme ?? 0}`;
-      // Le familier de la forêt : sa force pour un assaut groupé.
-      for (let i = 0; i < 2; i++) {
-        const x = d[i]?.extras.find((e) => e.quoi === "familier");
-        if (x) bulle(`f${i}`, signe(x.n), "force");
+    }
+    const scoreAvantFois = (i: number): number => { const di = d[i]; return di ? Math.floor((Math.max(0, di.somme) * di.mult * di.fois) / 10000) : 0; };
+    const enCours: [number, number] = [scoreAvantFois(0), scoreAvantFois(1)];
+    const produit: [number, number] = [100, 100];
+    const base: [number, number] = [enCours[0], enCours[1]];
+    // 1. Ta combinaison et sa force.
+    if (P0.length && d[0]) {
+      if (!(await annoncer([{ t: nom0.toUpperCase(), ton: "or" }, { t: `FORCE ${d[0].somme} FOIS ${enFois(multTotal(d[0]))}`, ton: "creme" }, { t: `SCORE ${enCours[0]}`, ton: "score" }], 1200))) return;
+    }
+    // 2. La chaîne : un multiplicateur à la fois, sa carte allumée seule.
+    let maillons = 0;
+    for (let k = 0; k < P0.length; k++) {
+      const e = E[0][k];
+      if (!e || e.piege) continue;
+      produit[0] = Math.floor((produit[0]! * e.fois) / 100);
+      enCours[0] = Math.floor((base[0]! * produit[0]!) / 100);
+      maillons++;
+      s.eclats = new Set([`c0-${k}`]);
+      secouer(e.double || (CARTE_DE_LA_MAIN.get(P0[k]!.id)?.rar ?? 0) >= 5);
+      { const carte = P0[k]!, texte = `FOIS ${enFois(e.fois)}`, double = e.double; window.setTimeout(() => fx.effetDeCarte(carte, texte, double), 40); }
+      const l = [{ t: `FOIS ${enFois(e.fois)}`, ton: e.double ? "or" : "rouge" }, { t: `SCORE ${enCours[0]}`, ton: e.double ? "score-arc" : "score" }];
+      if (maillons >= 2) l.push({ t: `COMBO DE ${maillons}`, ton: "or" });
+      if (!(await annoncer(l, Math.max(520, 1000 - 90 * maillons), e.double ? "fois-or" : "fois"))) return;
+    }
+    // La machine fait sa chaîne sans annonce ; ses cartes restent allumées.
+    for (let k = 0; k < P1.length; k++) { const e = E[1][k]; if (e && !e.piege) produit[1] = Math.floor((produit[1]! * e.fois) / 100); }
+    enCours[1] = Math.floor((base[1]! * produit[1]!) / 100);
+    // La farce des Drôles : le score doublé (celui de la machine sans annonce), avant les pièges, comme le moteur.
+    for (let i = 0; i < 2; i++) if (r.farces[i as 0 | 1]) enCours[i] = enCours[i]! * 2;
+    if (r.farces[0]) {
+      window.setTimeout(() => fx.feuDArtifice(200), 40);
+      if (!(await annoncer([{ t: "LA FARCE DES DRÔLES", ton: "or" }, { t: "TON SCORE DOUBLÉ", ton: "creme" }, { t: `SCORE ${enCours[0]}`, ton: "score-arc" }], 1200, "fois-or"))) return;
+    }
+    // 3. Le gros combo, juste après la chaîne.
+    if (produit[0] >= 300) {
+      secouer(produit[0] >= 800);
+      { const pr = produit[0]!, sc = enCours[0]!; window.setTimeout(() => { fx.feuDArtifice(pr); fx.secousse(sc); }, 40); }
+      if (!(await annoncer([{ t: produit[0] >= 2000 ? "COMBO DÉCHAÎNÉ" : produit[0] >= 800 ? "GROS COMBO" : "BEAU COMBO", ton: "or" }, { t: `SCORE ${enCours[0]}`, ton: "score-arc" }], 1200, "combo", produit[0] >= 2000 ? 3 : produit[0] >= 800 ? 2 : 1))) return;
+    }
+    // 4. Les pièges : une annonce pour les tiens, une pour ceux d'en face (dans l'ordre où le moteur les joue).
+    const pieges = r.pieges ?? [];
+    for (const camp of [0, 1]) {
+      const ceux = pieges.filter((pg) => pg.camp === camp);
+      if (!ceux.length) continue;
+      const o = 1 - camp;
+      for (const pg of ceux) {
+        enCours[o] = Math.floor((enCours[o]! * 100) / pg.fois);
+        enCours[camp] = Math.floor((enCours[camp]! * pg.fois) / 100);
       }
-      montrer();
+      s.eclats = new Set(ceux.flatMap((pg) => [`c${camp}-${pg.k}`, `c${o}-${pg.carte}`]));
+      secouer(true);
+      window.setTimeout(() => fx.pirates(camp === 0), 40);
+      const vols = ceux.map((pg) => `FOIS ${enFois(pg.fois)}`).join(" ET ");
+      const l = camp === 0
+        ? [{ t: ceux.length > 1 ? "TES PIÈGES" : "TON PIÈGE", ton: "violet" }, { t: `TU VOLES ${vols}`, ton: "creme" }, { t: `SCORE ${enCours[0]}`, ton: "score-arc" }]
+        : [{ t: ceux.length > 1 ? "PIÈGES EN FACE" : "PIÈGE EN FACE", ton: "violet" }, { t: `ON TE VOLE ${vols}`, ton: "creme" }, { t: `SCORE ${enCours[0]}`, ton: "score" }];
+      if (!(await annoncer(l, 1500, "piege"))) return;
     }
-    // Le multiplicateur tombe, et celui du familier des légendes quand on est derrière.
-    await attendre(380);
-    if (!encore()) return;
-    for (let i = 0; i < 2; i++) {
-      const di = d[i];
-      if (di && di.fois !== 100) bulle(`f${i}`, `FOIS ${enFois(di.fois)}`, "fois");
-    }
-    const sansDouble = [d[0]?.score ?? 0, d[1]?.score ?? 0];
-    s.lignes = [s.lignes[0]!, compteurs(d[0]?.somme ?? 0, enFois(d[0] ? multTotal(d[0]) : 100)), ...s.lignes.slice(2), { t: `SCORE ${sansDouble[0]}`, c: "texte", cl: "mg-combi-score mg-tombe", cle: cles.current++ }];
-    s.ruban = P1.length ? `${nom1.toUpperCase()}, FOIS ${enFois(d[1] ? multTotal(d[1]) : 100)} : ${sansDouble[1]}` : "RIEN DE POSÉ";
-    montrer();
-    // La chance des cartes rares et la farce du familier drôle : le score double, une fois par chance.
-    const doubles = [0, 1].map((i) => r.chances[i as 0 | 1].length + (r.farces[i as 0 | 1] ? 1 : 0));
-    if (doubles[0] || doubles[1]) {
-      await attendre(520);
-      if (!encore()) return;
-      for (let i = 0; i < 2; i++) if (r.farces[i as 0 | 1]) bulle(`f${i}`, "FOIS 2", "chance");
-      if (doubles[0]) s.lignes = [...s.lignes, { t: `${doubles[0] > 1 ? `FOIS ${2 ** doubles[0]}` : "DOUBLÉ"} : ${r.scores[0]}`, c: "or", cl: "mg-combi-score mg-tombe", cle: cles.current++ }];
-      if (doubles[1]) s.ruban = `LA MACHINE : ${doubles[1] > 1 ? `FOIS ${2 ** doubles[1]}` : "DOUBLÉ"} : ${r.scores[1]}`;
-      montrer();
-    }
+    // 5. La machine, en une annonce.
+    s.eclats = new Set(P1.map((_, k) => `c1-${k}`));
+    if (!(await annoncer([{ t: "LA MACHINE", ton: "rouge" }, { t: P1.length ? `${nom1.toUpperCase()} : ${r.scores[1]}` : "RIEN DE POSÉ", ton: "creme" }], 1200, "machine"))) return;
+    z.annonce = null;
     s.rubanCle++;
     montrer();
     await attendre(650);
@@ -555,10 +599,11 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     bulles.current = [];
     // Le coup part.
     const w = r.gagnant;
-    s.lignes = [
-      { t: w === 0 ? "TU GAGNES" : w === 1 ? "LA MACHINE GAGNE" : "ÉGALITÉ", c: "or", cl: "mg-combi-nom" },
-      { t: `${r.scores[0]} CONTRE ${r.scores[1]}`, c: "texte", cl: "mg-combi-score" },
-    ];
+    const titreDuResultat = w === 0 ? "TU GAGNES" : w === 1 ? "LA MACHINE GAGNE" : r.melee ? "MÊLÉE : CHACUN PERD" : "ÉGALITÉ";
+    s.lignes = [];
+    (s as unknown as { resultat: unknown }).resultat = { titre: titreDuResultat, scores: `${r.scores[0]} CONTRE ${r.scores[1]}`, w };
+    if (w === 0) window.setTimeout(() => fx.victoire(), 60);
+    if (w >= 0) { const sc = r.scores[w] ?? 0; window.setTimeout(() => fx.secousse(sc), 60); }
     montrer();
     const noter = (t: string): void => {
       s.journal = [...s.journal, t];
@@ -630,6 +675,15 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     setPose([]);
     setPhase("choix");
   };
+  // La manche suivante vient seule, sans « Suite » (29 novembre 2026) ; le bouton la fait venir tout de suite, et en pause ou
+  // sans animations (WCAG 2.2.1), elle attend le bouton.
+  const suiteRef = useRef(suite);
+  suiteRef.current = suite;
+  useEffect(() => {
+    if (phase !== "apres" || sansMouvement()) return;
+    const t = window.setTimeout(() => suiteRef.current(), 2600);
+    return () => window.clearTimeout(t);
+  }, [phase]);
 
   const leBouton = (): void => {
     if (phase === "jeter") void jeter();
@@ -691,7 +745,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     const presse = o.posee || (phase === "jeter" && ajeter.includes(place));
     const fiche = ficheDeLaMain(id);
     return (
-      <div key={`p${place}`} class={classes} data-loupe={`o:${id}`} data-vol={place} data-rar={c && (REGLES.rareteChance[c.rar] ?? 0) > 0 ? "chance" : undefined} data-fam={fam ?? undefined} data-fx={eclat ? (fiche?.rarete ?? "base") : undefined} style={fam !== null ? `--fam:${couleurDe.get(fam)}` : undefined}>
+      <div key={`p${place}`} class={classes} data-loupe={`o:${id}`} data-vol={place} data-fam={fam ?? undefined} data-fx={eclat ? (fiche?.rarete ?? "base") : undefined} style={fam !== null ? `--fam:${couleurDe.get(fam)}` : undefined}>
         <CarteDuDuel id={id} bouton={{ onClick: () => basculer(place), "aria-pressed": presse ? "true" : "false", "data-place": String(place) }} />
         {o.ou && bullesDe(o.ou)}
       </div>
@@ -739,7 +793,6 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     const i = qui === "moi" ? 0 : 1;
     const f = qui === "moi" ? monFamilier : familierMachine;
     const texte = qui === "moi" ? texteMien : texteMachine;
-    const pan = qui === "moi" ? vue.moi.pan : vue.machine.pan;
     const v = Math.max(0, vies[i]!);
     const max = maxs[i]!;
     const banniere = qui === "moi" ? p.joueur.banniere : p.banniereDeLaMachine;
@@ -785,11 +838,6 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
             </span>
           </div>
         </div>
-        {pan >= 0 && (
-          <span class="mg-allie" title={texteDuBonus(bonusDe(pan))}>
-            <Px t={`ALLIANCE : ${nomDeLaFamille(pan).toUpperCase()}`} couleur="texte" plie />
-          </span>
-        )}
       </div>
     );
   };
@@ -837,7 +885,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
 
   /* ---------- Le bouton ---------- */
   const bleu = phase === "revele";
-  const motDuBouton = phase === "jeter" ? "JETER" : phase === "choix" ? "POSER" : phase === "revele" ? "PASSER" : "SUITE";
+  const motDuBouton = phase === "jeter" ? "JETER" : phase === "choix" ? "POSER" : phase === "revele" ? "PASSER" : "MANCHE SUIVANTE";
   const ditDuBouton = phase === "jeter" ? "Jeter les cartes marquées" : phase === "choix" ? "Poser" : phase === "revele" ? "Passer la révélation" : partie.fini ? "Voir la fin du duel" : "Manche suivante";
   const boutonGris = envoi || (phase === "choix" && !pose.length) || (phase === "jeter" && !ajeter.length);
   const reste = partie.moi.defausses;
@@ -869,21 +917,26 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
             <button
               key={x.places.join()}
               type="button"
-              class="mg-idee"
+              class={`mg-idee mg-idee-c${x.nom.startsWith("Alliance") ? 3 : Math.max(0, NOMS_DES_COMBINAISONS.indexOf(x.nom as never))}`}
               aria-label={`Poser ${x.nom.toLowerCase()}, ${x.score}`}
               title="Choisir ces cartes"
+              onMouseEnter={() => montrerLIdee(x.places)}
+              onMouseLeave={() => montrerLIdee([])}
+              onFocus={() => montrerLIdee(x.places)}
+              onBlur={() => montrerLIdee([])}
               onClick={() => {
                 if (phase !== "choix" || envoi) return;
+                montrerLIdee([]);
                 noterLesVols();
                 setPose(x.places.slice());
                 setMessage(null);
               }}
             >
               <span class="mg-idee-nom">
-                <Px t={x.nom.toUpperCase()} couleur="doux" plie muet />
+                <Px t={x.nom.toUpperCase()} couleur="creme" relief="ombre" muet />
               </span>
               <span class="mg-idee-score">
-                <Px t={String(x.score)} couleur="texte" muet />
+                <Px t={String(x.score)} couleur="creme" relief="ombre" muet />
               </span>
             </button>
           ))}
@@ -932,7 +985,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
         return (
           <div key={`g${f.fam}`} class="mg-groupe" style={`--fam:${f.couleur}`} role="group" aria-label={`${nom}, ${f.n} sur ${f.pieces} pièces`}>
             {cs.map((x) => carteEnJeu(x, idDe(x)))}
-            <span class={`mg-groupe-nom ${f.prete ? "mg-groupe-pret" : ""}`} title={`${nom} : ${f.n} sur ${f.pieces} pièces pour l'alliance. ${texteDuBonus(bonusDe(f.fam))}`}>
+            <span class={`mg-groupe-nom ${f.prete ? "mg-groupe-pret" : ""}`} title={`${nom} : ${f.n} sur ${f.pieces} pièces pour l'alliance.`}>
               <Px t={f.prete ? `${nom.toUpperCase()} : ALLIANCE` : `${nom.toUpperCase()} ${f.n} SUR ${f.pieces}`} couleur="encre" plie muet />
             </span>
           </div>
@@ -976,8 +1029,44 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
   // Le ruban de la machine ne paraît que pendant la révélation (sa force, sa combinaison, son score). Avant, ses dos posés
   // disent combien elle en a posé (29 novembre 2026, demande du pilote : plus de « N POSÉES ») : la phrase reste pour un
   // lecteur d'écran.
+  const resultat = (s as unknown as { resultat?: { titre: string; scores: string; w: number } } | null)?.resultat ?? null;
+  const annonce = (s as unknown as { annonce?: { l: { t: string; ton: string }[]; cle: number; genre?: GenreDeFond; niveau?: number } | null } | null)?.annonce ?? null;
+  const COULEUR_DE_L_ANNONCE: Record<string, CouleurDEcriture> = { or: "orvif", rouge: "rouge", creme: "creme", violet: "epique" };
+  const leResultat = (style?: JSX.CSSProperties): JSX.Element | null =>
+    phase === "fin" ? null : annonce ? (
+      <div key={`a${annonce.cle}`} class="mg-resultat mg-annonce" style={style} role="status" aria-live="polite" aria-label={annonce.l.map((x) => x.t).join(", ").toLowerCase()}>
+        <Fond genre={annonce.genre ?? "combinaison"} niveau={annonce.niveau ?? 1} />
+        {annonce.l.map((x, i) => {
+          if (x.ton !== "score" && x.ton !== "score-arc") return <Px key={i} t={x.t} couleur={COULEUR_DE_L_ANNONCE[x.ton] ?? "creme"} relief="cerne" muet classe={i === 0 ? "mg-resultat-titre" : ""} />;
+          const mots = x.t.split(" "), nombre = mots.pop() ?? "";
+          return (
+            <span key={i} class="mg-ligne-score">
+              {mots.length > 0 && <Px t={mots.join(" ")} couleur="creme" relief="cerne" muet />}
+              <span class="mg-nombre">
+                {[...nombre].map((ch, j) => (
+                  <Px key={j} t={ch} couleur={x.ton === "score-arc" ? (fx.COULEURS_DES_CHIFFRES[j % fx.COULEURS_DES_CHIFFRES.length] as CouleurDEcriture) : "creme"} relief="cerne" muet classe={`mg-chiffre mg-chiffre-${j % 8} ${x.ton === "score-arc" ? "mg-chiffre-arc" : ""}`} />
+                ))}
+              </span>
+            </span>
+          );
+        })}
+      </div>
+    ) : !resultat ? null : (
+      <div class={`mg-resultat ${resultat.w === 0 ? "mg-resultat-gagne" : resultat.w === 1 ? "mg-resultat-perdu" : ""}`} style={style} role="status" aria-live="polite" aria-label={`${resultat.titre}, ${resultat.scores}`.toLowerCase()}>
+        <Fond genre={resultat.w === 0 ? "victoire" : resultat.w === 1 ? "defaite" : "egalite"} />
+        <Px t={resultat.titre} couleur="creme" relief="cerne" muet classe="mg-resultat-titre" />
+        <Px t={resultat.scores} couleur="creme" relief="cerne" muet />
+      </div>
+    );
+  const fr = FRONTS_EN_MOTS[s ? s.manche.rapport.front : partie.moi.front];
+  const leFront = (style?: JSX.CSSProperties): JSX.Element | null =>
+    phase === "fin" || !fr || s ? null : (
+      <span class="jeu-ruban jeu-n9 mg-front-plaque" style={style} role="note" title={`${fr.nom} : ${fr.texte}`} aria-label={`Front de la manche : ${fr.nom.toLowerCase()}. ${fr.texte}`}>
+        <Px t={fr.bref} couleur="creme" />
+      </span>
+    );
   const ruban = (style?: JSX.CSSProperties): JSX.Element | null =>
-    phase === "fin" ? null : s?.ruban ? (
+    phase === "fin" || resultat || annonce ? null : s?.ruban ? (
       <span key={`r${s.rubanCle}`} class={`jeu-ruban jeu-n9 mg-posees ${s.rubanCle ? "mg-tombe" : ""}`} style={style}>
         <Px t={s.ruban} couleur="creme" />
       </span>
@@ -997,6 +1086,8 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
         )}
       </div>
       <div class="mg-tel-front">
+        {leResultat()}
+        {leFront()}
         {ruban()}
       </div>
       <div class="mg-tel-rang">
@@ -1038,6 +1129,8 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       {tas(Z.machine, vue.machine.pioche, vue.machine.defausse, dessusMachine)}
       {!mesure.etroite && camp("machine")}
       {ruban({ left: px(BW / 2), top: px(16 + SH + 1) })}
+      {leFront({ left: px(14), top: px(16 + SH + 1) })}
+      {leResultat({ left: px(BW / 2), top: px(FRONT_Y) })}
       {/* Toi : ta pose (le renfort ouvre la 6e place), ta pioche et ta défausse. */}
       {Z.moi.pose.map((z, i) => place(z, `mg-place-moi ${i === 5 ? "mg-renfort" : ""}`, contenuMoi(i), `t${i}`))}
       {tas(Z.moi, vue.moi.pioche, vue.moi.defausse.length, dessusMoi)}
@@ -1276,48 +1369,26 @@ function Loupe({
     const [sorte, id] = vue.quoi.split(":") as [string, string];
     if (sorte === "o") {
       const f = ficheDeLaMain(id);
-      contenu = (
-        <>
-          <div class="mg-carte mg-cc">
-            <CarteDuDuel id={id} largeur={vue.l} />
-          </div>
-          {f?.nomDeFamille && (
-            <div class="mg-loupe-famille">
-              <b>
-                {f.nomDeFamille} : {f.pieces} pièces font l'alliance
-              </b>
-              <span>{f.bonus}</span>
-            </div>
-          )}
-        </>
-      );
+      contenu = f ? (
+        <div class="mg-carte mg-cc">
+          <CarteDuDuel id={id} largeur={vue.l} />
+        </div>
+      ) : null;
     } else if (sorte === "f") {
       const f = familiers.moi?.id === id ? familiers.moi : familiers.machine?.id === id ? familiers.machine : null;
       const texte = familiers.moi?.id === id ? textes.moi : textes.machine;
       if (f && texte)
         contenu = (
-          <>
-            <div class="mg-carte mg-cc">
-              <CarteDuCompagnon familier={f} texte={texte} largeur={vue.l} />
-            </div>
-            <div class="mg-loupe-famille">
-              <b>{f.nom} : son bonus vaut tout le duel</b>
-              <span>{texte}</span>
-            </div>
-          </>
+          <div class="mg-carte mg-cc">
+            <CarteDuCompagnon familier={f} texte={texte} largeur={vue.l} />
+          </div>
         );
     } else if (sorte === "m") {
       const moi = id === "moi";
       contenu = (
-        <>
-          <div class="mg-macarte mg-macarte-grande">
-            <MaCarteDuDuel tenue={moi ? joueur.tenue : TENUE_DE_LA_MACHINE} banniere={moi ? joueur.banniere : banniereDeLaMachine} finition={moi ? joueur.finition : null} nom={moi ? "TOI" : "MACHINE"} />
-          </div>
-          <div class="mg-loupe-famille">
-            <b>{moi ? "Ta carte" : "La carte de la machine"}</b>
-            <span>{moi ? "Ses chiffres restent sur « Ma carte »." : "La machine joue contre toi."}</span>
-          </div>
-        </>
+        <div class="mg-macarte mg-macarte-grande">
+          <MaCarteDuDuel tenue={moi ? joueur.tenue : TENUE_DE_LA_MACHINE} banniere={moi ? joueur.banniere : banniereDeLaMachine} finition={moi ? joueur.finition : null} nom={moi ? "TOI" : "MACHINE"} />
+        </div>
       );
     }
   }

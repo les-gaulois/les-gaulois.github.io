@@ -92,14 +92,15 @@ const scalaires = (c: Camp): Record<string, unknown> => ({
 });
 
 const CLES_DE_LA_MACHINE = ["vie", "vie_max", "elan", "elan_p", "gel_p", "saign", "bas_uses", "pan", "bonus", "coup_bonus", "fusee_faite",
-  "limite", "moins", "moins_p", "perte", "defausses", "comp", "comp_n", "pioche", "familier", "main", "defausse", "jetees", "posees"].sort();
+  "limite", "moins", "moins_p", "perte", "defausses", "comp", "comp_n", "pioche", "familier", "main", "defausse", "jetees", "posees",
+  "num", "front", "issue"].sort();
 
 /**
  * Joue une partie entière par les fonctions de l'écran, et la même par le moteur, dans le même ordre. `style` change ta façon
  * de jouer : 0 jette une manche sur deux et pose la meilleure ; 1 jette l'autre manche sur deux ; 2 ne jette jamais et pose
  * parfois une seule carte. Rend la partie finie et le nombre de tirages rares vus.
  */
-async function rejouer(uid: string, niveau: NiveauDeLaMain, numero: number, paquet: readonly string[], familier: [number, number] | null, style: number): Promise<{ partie: PartieDeLaMain; rares: number }> {
+async function rejouer(uid: string, niveau: NiveauDeLaMain, numero: number, paquet: readonly string[], familier: [number, number] | null, style: number): Promise<{ partie: PartieDeLaMain; rares: number; pieges: number }> {
   let partie = ok(await commencer(uid, niveau, numero)).partie;
   // Le hasard du serveur (migration 20261129001000) : ses pioches mélangées et la graine de chaque manche, que le moteur relit.
   const j = journalDuHasard(db, "main_parties", partie.partie);
@@ -115,7 +116,7 @@ async function rejouer(uid: string, niveau: NiveauDeLaMain, numero: number, paqu
     paquets: [cartesDuPaquet(paquet), pm], machines: [JOUEUR, MACHINE_DU_NIVEAU[niveau]], graine: j.graine(1), familiers: [familier, fm],
     pioches: j.pioches(), melangeur: j.melangeur,
   });
-  let rares = 0;
+  let rares = 0, pieges = 0;
   for (;;) {
     debutDeManche(G, j.graine(G.num + 1));
     const jm = choisirDefausse(G.camps[1], G.camps[0]);
@@ -160,10 +161,13 @@ async function rejouer(uid: string, niveau: NiveauDeLaMain, numero: number, paqu
     expect(derniere.rapport).toEqual(json(rapport));
     expect(derniere.jetees).toEqual([nb(jete), nb(jm)]);
     expect(derniere.cartes).toEqual([rapport.poses[0].map((p) => paquet[p]), rapport.poses[1].map((p) => pm[p]!.id)]);
-    // le score montré avant de poser est celui du serveur, avant ses tirages (la farce des Drôles, les cartes rares)
+    // le score montré avant de poser est celui du serveur, avant la farce des Drôles et les pièges (version 2)
     const doubles = (rapport.farces[0] ? 1 : 0) + rapport.chances[0].length;
-    expect(prevu * 2 ** doubles).toBe(rapport.scores[0]);
+    let attendu = prevu * 2 ** doubles;
+    for (const pg of rapport.pieges) attendu = pg.camp === 0 ? Math.floor((attendu * pg.fois) / 100) : Math.floor((attendu * 100) / pg.fois);
+    expect(attendu).toBe(rapport.scores[0]);
     rares += doubles + (rapport.farces[1] ? 1 : 0) + rapport.chances[1].length;
+    pieges += rapport.pieges.length;
     if (G.fini) {
       expect(partie).toMatchObject({ fini: true, abandon: false, verdict: G.fini.gagnant === 0 ? 1 : G.fini.gagnant === 1 ? -1 : 0 });
       expect(partie.machine).toMatchObject({ jetees: 0, posees: 0 });
@@ -174,13 +178,13 @@ async function rejouer(uid: string, niveau: NiveauDeLaMain, numero: number, paqu
   expect(fin.g).toBe(G.hasard.graine);
   expect(fin.cj.pioche).toEqual(G.camps[0].pioche);
   expect(j.restants()).toBe(0);
-  return { partie, rares };
+  return { partie, rares, pieges };
 }
 
 describe("la main de Gaulois jouée par l'écran", () => {
   it("rend, partie après partie, le même duel que le moteur rejoué dans le même ordre", async () => {
     // Le hasard du serveur fixé par une graine : le nombre de manches des quatre parties ne dépend plus du tirage du jour.
-    await db.query("insert into public.t_hasard_fixe (graine) values ('main-serveur')");
+    await db.query("insert into public.t_hasard_fixe (graine) values ('main-serveur-15')");
     try {
       await quatreParties();
       // le hasard fixé a bien servi : sans lui, le serveur aurait tiré dans le vrai hasard
@@ -193,14 +197,14 @@ describe("la main de Gaulois jouée par l'écran", () => {
 
   async function quatreParties(): Promise<void> {
     const legendaire = FAMILIERS.find((f) => familierDuDuel(f.id)?.[1] === 4)!.id;
-    const drole = FAMILIERS.find((f) => familierDuDuel(f.id)?.[0] === 4)!.id;
+    const drole = FAMILIERS.find((f) => familierDuDuel(f.id)?.[0] === 4 && familierDuDuel(f.id)?.[1] === 4)!.id;
     const riche = paquetRiche(hasardDe(77)), autre = paquetRiche(hasardDe(4242));
     await donner(titulaire, [...riche, ...autre], legendaire);
     await donner(titulaire, [], drole);
     ok(await enregistrer(titulaire, 1, riche.map((c) => c.id), legendaire));
     ok(await enregistrer(titulaire, 2, autre.map((c) => c.id), drole));
 
-    let manches = 0, rares = 0;
+    let manches = 0, rares = 0, pieges = 0;
     const parties: [NiveauDeLaMain, number, readonly string[], [number, number] | null, number][] = [
       ["econome", 0, PAQUET_DE_DEPART, null, 0],
       ["glouton", 1, riche.map((c) => c.id), familierDuDuel(legendaire), 1],
@@ -212,13 +216,16 @@ describe("la main de Gaulois jouée par l'écran", () => {
       expect(r.partie.compte).toBe(false);
       manches += r.partie.manches.length;
       rares += r.rares;
+      pieges += r.pieges;
     }
-    // Avec la graine « main-serveur » : toujours 42 manches et 7 tirages rares. Plus de 30 manches, pour que la comparaison
-    // couvre beaucoup de manches : si un changement du serveur ou du moteur change ces nombres, les remesurer sans passer
-    // sous 30 manches ni à 0 tirage rare (au besoin, une autre graine).
+    // Avec la graine « main-serveur-15 » (version 2 des règles, nouveau paquet de départ) : toujours 43 manches, 1 tirage rare
+    // (la farce des Drôles) et 66 pièges qui prennent. Plus de 30 manches, pour que la comparaison couvre beaucoup de manches : si un changement du
+    // serveur ou du moteur change ces nombres, les remesurer sans passer sous 30 manches ni à 0 tirage rare ou piège (au
+    // besoin, une autre graine).
     expect(manches).toBeGreaterThan(30);
     expect(rares).toBeGreaterThan(0);
-    expect([manches, rares]).toEqual([42, 7]);
+    expect(pieges).toBeGreaterThan(0);
+    expect([manches, rares, pieges]).toEqual([43, 1, 66]);
     const e = ok(await etat(titulaire));
     expect(e.partie).toBeNull();
     expect(e.derniere).toMatchObject({ fini: true, niveau: "econome", numero: 1 });
@@ -229,7 +236,7 @@ describe("la main de Gaulois jouée par l'écran", () => {
   it("montre la collection, les familiers, le paquet de départ et les paquets", async () => {
     const uid = await nouveauMembre(db);
     const e0 = ok(await commeMembre<Reponse<EtatDeLaMain>>(db, titulaire, "select public.get_main_gaulois() as r"));
-    expect(e0).toMatchObject({ ouvert: false, version: 1, depart: { cartes: [...PAQUET_DE_DEPART] } });
+    expect(e0).toMatchObject({ ouvert: false, version: 2, depart: { cartes: [...PAQUET_DE_DEPART] } });
     expect(e0.paquets.map((p) => [p.numero, p.defense, p.refus])).toEqual([[1, true, null], [2, false, null]]);
     // un membre neuf : les cartes de base, aucun familier ; le familier de départ est celui que son Gaulois montre
     await db.query("update internal.main_ouverte set ouvert = true where id");

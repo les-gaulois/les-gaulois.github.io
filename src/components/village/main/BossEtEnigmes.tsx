@@ -14,7 +14,7 @@ import { ServerError, mainDeGauloisBoss } from "../../../lib/compte/api";
 import { errorMessage } from "../../../lib/compte/errors";
 import type { NumeroDePaquet, PartieDeLaMain } from "../../../lib/village/contrat-main";
 import { ceQuIlResteAGagner, type GainsDeLaMain } from "../../../lib/village/contrat-main-boss";
-import { CAUSES, nomDeLaFamille, sansPoint } from "../../../lib/village/ecran-main";
+import { CAUSES, FRONTS_EN_MOTS, nomDeLaFamille, sansPoint } from "../../../lib/village/ecran-main";
 import {
   ENIGMES, NIVEAUX_DES_ENIGMES, indiceDe, jouerLEnigme, lireLesEnigmesReussies, nomDeLaCombinaison, noterLEnigmeReussie,
   refusDeLaPoseDEnigme, scoreDeLEnigme, scoreDeLaMachine, type CampDEnigme, type EnigmeDeLaMain,
@@ -31,9 +31,11 @@ import { Tuile } from "./AccueilDuDuel";
 import { CarteDuDuel } from "./CartesDeLaMain";
 
 /** Ce qui compte de la situation d'un camp, en mots : seulement ce qui n'est pas nul. */
-function situation(c: CampDEnigme): string[] {
+function situation(c: CampDEnigme, a: CampDEnigme): string[] {
   const l: string[] = [];
-  if (c.pan >= 0) l.push(`Alliance : ${nomDeLaFamille(c.pan)}`);
+  if (c.issue > 0) l.push("A gagné la manche d'avant");
+  if (c.issue < 0) l.push("A perdu la manche d'avant");
+  if (c.vie <= REGLES.dosAuMur && c.vie < a.vie) l.push("Dos au mur : le score compte fois 1,5");
   if (c.elan) l.push(`Force d'avance : ${c.elan}`);
   if (c.coupBonus) l.push(`Fusée : ${c.coupBonus} de force`);
   if (c.moins) l.push(`Embargo : ${c.moins} de force en moins`);
@@ -93,13 +95,14 @@ function Enigme({ e, rang, fermer, reussie }: { e: EnigmeDeLaMain; rang: number;
         <p class="mgb-but">
           Manche {e.manche}
           {usure ? ", l'usure frappe" : ""}. Trouve la pose qui fait tomber la machine cette manche, sans tomber toi-même.
+          {FRONTS_EN_MOTS[e.front] ? ` Front : ${FRONTS_EN_MOTS[e.front]!.nom.toLowerCase()}, ${FRONTS_EN_MOTS[e.front]!.texte.toLowerCase()}` : ""}
         </p>
         <section class="mgb-camp" aria-label="La machine">
           <h3 class="mgb-tete">
             La machine : {e.machine.vie} de territoire. Elle pose {e.machine.cartes.length} carte{e.machine.cartes.length > 1 ? "s" : ""}, {machine[0]} de score
             {machine[1] ? ` (${nomDeLaCombinaison(machine[1]).toLowerCase()})` : ""}.
           </h3>
-          {situation(e.machine).length > 0 && <p class="mgb-situation">{situation(e.machine).join(". ")}.</p>}
+          {situation(e.machine, e.toi).length > 0 && <p class="mgb-situation">{situation(e.machine, e.toi).join(". ")}.</p>}
           <div class="mgb-cartes">
             {e.machine.cartes.map((id, i) => (
               <div key={i} class="mgb-carte">
@@ -112,7 +115,7 @@ function Enigme({ e, rang, fermer, reussie }: { e: EnigmeDeLaMain; rang: number;
           <h3 class="mgb-tete">
             Toi : {e.toi.vie} de territoire, {e.toi.limite} places au plus.
           </h3>
-          {situation(e.toi).length > 0 && <p class="mgb-situation">{situation(e.toi).join(". ")}.</p>}
+          {situation(e.toi, e.machine).length > 0 && <p class="mgb-situation">{situation(e.toi, e.machine).join(". ")}.</p>}
           <div class="mgb-cartes">
             {e.toi.cartes.map((id, i) => (
               <div key={i} class={`mgb-carte ${choix.includes(i) ? "mgb-choisie" : ""}`}>

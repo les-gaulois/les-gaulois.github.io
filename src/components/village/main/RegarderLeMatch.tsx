@@ -323,9 +323,12 @@ export function RegarderLeMatch({ match, retour }: { match: number; retour: () =
       : ouverte
         ? `MANCHE ${m.manche} : ${reste} S POUR POSER`
         : `MANCHE ${m.manche} S'OUVRE`;
-  // Le coup de la dernière manche : qui frappe, et de combien ; un coup tout arrêté par la défense se dit comme dans la partie.
+  // Le coup de la dernière manche : qui frappe, et de combien ; sans gagnant, une mêlée (version 2 : deux scores à un dixième
+  // l'un de l'autre, égaux compris).
   const coup = (x: NonNullable<typeof d>): string =>
-    x.gagnant < 0 ? "ÉGALITÉ, PERSONNE NE FRAPPE" : x.degats > 0 ? `${nom(x.gagnant as 0 | 1)} FRAPPE DE ${x.degats}` : "LA DÉFENSE ARRÊTE LE COUP";
+    x.gagnant < 0
+      ? "MÊLÉE, CHACUN PERD"
+      : `${nom(x.gagnant as 0 | 1)} FRAPPE DE ${x.degats}`;
   const resultat = d && !r ? `MANCHE ${d.num} : ${coup(d)}` : r && r.coup && d ? coup(d) : null;
   const panneau = (
     <div class="mg-hud" style={tel ? undefined : { left: px(Z.moi.hud.x), top: px(Z.moi.hud.y + 6) }}>

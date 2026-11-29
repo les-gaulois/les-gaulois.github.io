@@ -3,7 +3,9 @@
  * moteur, sans rien décider. Le serveur tire, garde et résout tout (`contrat-main.ts`) ; ce fichier dit les cartes en mots
  * (rôle, effets en mots d'OpenFront, famille et son bonus, rareté), propose les combinaisons de la main, range la main par
  * famille et compte ce que l'écran annonce avant de poser. Les mots sont ceux de la maquette jouable v21 validée par le
- * pilote le 28 novembre 2026 ; les chiffres viennent des règles du moteur (`REGLES`, `FAMILLES`).
+ * pilote le 28 novembre 2026 ; les chiffres viennent des règles du moteur (`REGLES`, `FAMILLES`). Depuis la version 2 des
+ * règles (29 novembre 2026), une carte dit son effet et son emplacement, plus de rôle ni de mots-clés ; les fronts ont leurs
+ * mots (`FRONTS_EN_MOTS`).
  */
 import {
   CARTE_DE_LA_MAIN,
@@ -14,10 +16,14 @@ import {
   RANGS_DE_FAMILIERS,
   RARETES,
   REGLES,
+  FRONTS,
+  PIEGE,
   bonusDe,
   cartesDuPaquet,
+  effetEnBref,
   refusDeLaPose,
   scoreDe,
+  texteDeLEffet as texteDeLEffetDeLaCarte,
   texteDeLaRarete,
   texteDuFamilier,
   type BonusDeFamille,
@@ -111,14 +117,20 @@ export function texteDeLEffet(mot: Mot, n: number): string {
   }
 }
 
-/** Les rôles : un par emplacement (`EMPLACEMENTS`), leur nom et ce qu'ils font. */
-export const ROLES_DE_LA_MAIN: readonly { nom: string; texte: string }[] = [
-  { nom: "Attaque", texte: "Frappe de toute sa force." },
-  { nom: "Commandement", texte: "Coupe 1 du ravitaillement d'en face, sinon 1 de son transport. Te coûte 1 de territoire." },
-  { nom: "Défense", texte: `Si tu perds la manche, arrête ${Math.floor(REGLES.force / REGLES.defenseDiviseur)}.` },
-  { nom: "Transport", texte: "1 de force en plus à ta manche suivante." },
-  { nom: "Ravitaillement", texte: `Te rend ${REGLES.ravitaillement} de territoire la 1re fois, ${REGLES.ravitaillement - 1} la 2e, puis plus rien.` },
+/** Le nom de chaque emplacement (`EMPLACEMENTS`) : depuis la version 2 des règles, il ne fait que les combinaisons. */
+export const NOMS_DES_EMPLACEMENTS: readonly string[] = ["Arme", "Tête", "Haut", "Pieds", "Bas"];
+
+/** Les fronts d'une manche (`FRONTS` du moteur), dans leur ordre : le nom, ce qui change, et en bref pour le ruban. */
+export const FRONTS_EN_MOTS: readonly { nom: string; texte: string; bref: string }[] = [
+  { nom: "Calme", texte: "Rien ne change.", bref: "FRONT CALME" },
+  { nom: "Guerre totale", texte: "Le coup compte double.", bref: "GUERRE TOTALE : COUP DOUBLE" },
+  { nom: "Bombardement", texte: `Le coup frappe ${REGLES.bombardement} de plus par arme du gagnant.`, bref: `BOMBARDEMENT : PLUS ${REGLES.bombardement} PAR ARME` },
+  { nom: "Assaut général", texte: "Les assauts groupés comptent une fois de plus.", bref: "ASSAUT GÉNÉRAL : PLUS 1 FOIS" },
+  { nom: "Pillage", texte: "Le gagnant reprend la moitié du coup en territoire.", bref: "PILLAGE : MOITIÉ REPRISE" },
+  { nom: "Petite troupe", texte: `${REGLES.petiteTroupe} places au plus.`, bref: `PETITE TROUPE : ${REGLES.petiteTroupe} CARTES` },
+  { nom: "Mobilisation", texte: "Une place de plus.", bref: "MOBILISATION : PLUS 1 PLACE" },
 ];
+if (FRONTS_EN_MOTS.length !== FRONTS.length) throw new Error("fronts en mots incomplets");
 
 /** Le nom de chaque combinaison, dans l'ordre de `COMBINAISONS`. */
 export const NOMS_DES_COMBINAISONS = ["Sans combinaison", "Assaut groupé", "Assaut groupé", "Alliance", "Armée complète", "Bombe H"] as const;
@@ -163,10 +175,13 @@ export interface FicheDeLaMain {
   emplacement: (typeof EMPLACEMENTS)[number];
   nom: string;
   rarete: (typeof RARETES)[number];
-  /** La force écrite sur la carte : 10, et le navire de guerre. Le bonus de la rareté est à part (`rareteTexte`). */
+  /** La force écrite sur la carte : 10, et 25 de plus pour une légendaire, de saison ou divine (version 2). */
   force: number;
+  /** Le nom de son emplacement (`NOMS_DES_EMPLACEMENTS`), et son effet en mots puis en bref (« Fois 1,25 », « Piège »). */
   role: string;
   roleTexte: string;
+  effetBref: string;
+  piege: boolean;
   effets: readonly { mot: Mot; nom: string; texte: string }[];
   /** La famille : son rang (-1 : aucune), son nom, ses pièces pour l'alliance et son bonus. */
   famille: number;
@@ -202,9 +217,11 @@ export function ficheDeLaMain(id: string): FicheDeLaMain | null {
       emplacement,
       nom: nomDeLObjet(emplacement, id),
       rarete: RARETES[c.rar]!,
-      force: REGLES.force + REGLES.navire * (c.k[MOTS_INDEX.get("lourd")!] ?? 0),
-      role: ROLES_DE_LA_MAIN[c.slot]!.nom,
-      roleTexte: ROLES_DE_LA_MAIN[c.slot]!.texte,
+      force: REGLES.force + REGLES.navire * (c.k[MOTS_INDEX.get("lourd")!] ?? 0) + REGLES.forceDeLEffet[c.rar]!,
+      role: NOMS_DES_EMPLACEMENTS[c.slot]!,
+      roleTexte: texteDeLEffetDeLaCarte(c),
+      effetBref: effetEnBref(c),
+      piege: c.effet === PIEGE,
       effets,
       famille: c.fam,
       nomDeFamille: c.fam >= 0 ? nomDeLaFamille(c.fam) : null,
@@ -232,6 +249,8 @@ export const CAUSES: Readonly<Record<string, string>> = {
   bas: "Ravitaillement",
   saigne: "Encerclement",
   usure: "Usure",
+  melee: "La mêlée",
+  pillage: "Le pillage",
 };
 
 /** Les parts d'une force ou d'un score (`detailDuScore` du moteur), en mots. */
@@ -248,6 +267,7 @@ export const PARTS: Readonly<Record<string, string>> = {
   plein: "Usine",
   rarete: "Rareté",
   familier: "Familier",
+  effet: "Effet de la carte",
 };
 
 /* ---------- Les familiers ---------- */

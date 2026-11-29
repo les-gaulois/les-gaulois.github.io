@@ -1,15 +1,16 @@
 /**
  * Le moteur de « La main de Gaulois » (`supabase/functions/code-discord/duel/main/`), en TypeScript seul : le hasard, les
- * cartes et les familles, le paquet, le score, la machine et le duel entier. La comparaison au serveur est dans
- * `main-parite.test.ts`.
+ * cartes et les familles, le paquet, le score (version 2 : l'effet de chaque carte, les pièges, les fronts, dos au mur, le
+ * coup et la mêlée), la machine et le duel entier. La comparaison au serveur est dans `main-parite.test.ts`.
  */
 import { describe, expect, it } from "vitest";
 import {
-  BAS, CARTES_DE_LA_MAIN, DROLES, ECONOME, FAMILLES, FAMILLES_DE_FAMILIERS, FERME, GLOUTON, HASARD, LEGENDES,
-  MOTS, MOTS_A_UN, PAQUET_DE_DEPART, REGLES, allianceDe, bonusDe, cartesDuPaquet, chance, choisir, choisirDefausse,
-  debutDeManche, defausser, detailDuScore, duelEntier, entier, familierDeLaMachine, familierDuDuel, hasardDe, meilleurePose,
-  melanger, nouveauDuel, paquetModeste, placesDeLaPose, poserFamilier, refusDeLaDefausse, refusDeLaPose, refusDuPaquet,
-  resoudre, scoreDe, texteDeLaRarete, texteDuFamilier,
+  ASSAUT_GENERAL, BOMBARDEMENT, CALME, CARTES_DE_LA_MAIN, CONDITIONS, DROLES, ECONOME, FAMILLES, FAMILLES_DE_FAMILIERS, FERME,
+  FRONTS, GLOUTON, GUERRE_TOTALE, HASARD, LEGENDES, MOBILISATION, MOTS, PAQUET_DE_DEPART, PETITE_TROUPE, PIEGE, PILLAGE, REGLES,
+  allianceDe, cartesDuPaquet, chance, choisir, choisirDefausse, debutDeManche, defausser, detailDuScore, duelEntier,
+  effetEnBref, effetDeLaCarte, entier, familierDeLaMachine, familierDuDuel, hasardDe, meilleurePose, melanger, nouveauDuel,
+  paquetModeste, placesDeLaPose, poserFamilier, refusDeLaDefausse, refusDeLaPose, refusDuPaquet, resoudre, scoreDe,
+  texteDeLEffet, texteDeLaRarete, texteDuFamilier,
 } from "../../supabase/functions/code-discord/duel/main/index.ts";
 import type { Camp, CarteDeLaMain, Duel } from "../../supabase/functions/code-discord/duel/main/index.ts";
 import { PANOPLIES } from "../../supabase/functions/code-discord/duel/effets.ts";
@@ -18,14 +19,24 @@ import { FAMILIERS } from "../../supabase/functions/code-discord/familiers/index
 import { graineEparpillee, paquetRiche } from "../../scripts/essai-main-de-gaulois.ts";
 
 const base = (slot: number): CarteDeLaMain => CARTES_DE_LA_MAIN.find((c) => c.rar === 0 && c.slot === slot)!;
+/** Une carte d'essai : la carte de base de cet emplacement, avec cet effet (un piège par défaut), cette rareté, sans famille. */
+const carte = (slot: number, effet = PIEGE, rar = 0, fam = -1): CarteDeLaMain =>
+  ({ ...base(slot), id: `essai-${slot}-${effet}-${rar}-${fam}`, rar, effet, fam, pieces: fam >= 0 ? FAMILLES[fam]!.pieces : 0, rare: rar >= 5 });
+const COND = (nom: (typeof CONDITIONS)[number]): number => CONDITIONS.indexOf(nom);
 
-/** Un camp d'essai : ce paquet, tout en main, rien d'autre. */
+/** Un camp d'essai : ce paquet, tout en main, rien d'autre ; la manche 1, front calme. */
 function campDe(paquet: CarteDeLaMain[], o: Partial<Camp> = {}): Camp {
   return {
-    paquet, pioche: [], main: paquet.map((_, i) => i), defausse: [], vie: 200, vieMax: 200, elan: 0, elanP: 0, gelP: 0, saign: 0,
+    paquet, pioche: [], main: paquet.map((_, i) => i), defausse: [], vie: 230, vieMax: 230, elan: 0, elanP: 0, gelP: 0, saign: 0,
     basUses: 0, pan: -1, coupBonus: 0, fuseeFaite: false, limite: 5, machine: ECONOME, moins: 0, moinsP: 0, perte: 0, defausses: 1,
-    comp: -1, compN: 0, ...o,
+    comp: -1, compN: 0, num: 1, front: CALME, issue: 0, ...o,
   };
+}
+/** Une manche d'essai entre ces deux camps (tout posé par défaut), au front et à la manche donnés. */
+function manche(c: Camp, a: Camp, o: { front?: number; num?: number; masks?: [number, number] } = {}) {
+  for (const x of [c, a]) { x.front = o.front ?? CALME; x.num = o.num ?? 1; }
+  const G: Duel = { camps: [c, a], num: o.num ?? 1, hasard: hasardDe(3), fini: null };
+  return resoudre(G, o.masks ?? [(1 << c.main.length) - 1, (1 << a.main.length) - 1]);
 }
 const toutes = (c: Camp): CarteDeLaMain[] => c.main.map((p) => c.paquet[p]!);
 
@@ -87,15 +98,22 @@ describe("le hasard de la main de Gaulois", () => {
 });
 
 describe("les cartes et les familles", () => {
-  it("lisent tout le catalogue du duel, les mots ordinaires à 1 au plus", () => {
+  it("lisent tout le catalogue du duel, sans mots-clés, chacune avec son effet", () => {
     expect(CARTES_DE_LA_MAIN.length).toBeGreaterThanOrEqual(270);
     CARTES_DE_LA_MAIN.forEach((c, i) => {
       expect(c.rang).toBe(i + 1);
       expect(c.k).toHaveLength(MOTS.length);
-      for (const m of MOTS_A_UN) expect(c.k[MOTS.indexOf(m)]).toBeLessThanOrEqual(1);
+      expect(c.k.every((v) => v === 0)).toBe(true);
       expect(c.rare).toBe(c.rar >= 5);
       if (c.fam >= 0) expect(c.pieces).toBe(FAMILLES[c.fam]!.pieces);
+      expect(c.effet).toBe(effetDeLaCarte(c.id, c.rar));
+      expect(c.effet >= PIEGE && c.effet < CONDITIONS.length).toBe(true);
+      if (c.rar > 4) expect(c.effet).not.toBe(PIEGE);
     });
+    // chaque condition sert, et à peu près une carte sur trois de la base au mystique est un piège
+    for (let k = 0; k < CONDITIONS.length; k++) expect(CARTES_DE_LA_MAIN.some((c) => c.effet === k), CONDITIONS[k]).toBe(true);
+    const ordinaires = CARTES_DE_LA_MAIN.filter((c) => c.rar <= 4);
+    expect(ordinaires.filter((c) => c.effet === PIEGE).length / ordinaires.length).toBeGreaterThan(0.25);
   });
   it("ont les pièces des panoplies du catalogue, et assez de cartes pour une alliance", () => {
     expect(FAMILLES.map((f) => f.id)).toEqual(Object.keys(PANOPLIES));
@@ -112,10 +130,14 @@ describe("les cartes et les familles", () => {
     }
     expect(familierDuDuel("inconnu")).toBeNull();
   });
-  it("disent les bonus en mots", () => {
-    expect(texteDeLaRarete(0)).toBe("4 de force en plus");
-    expect(texteDeLaRarete(4)).toBe("1 chance sur 10 de doubler le score");
-    expect(texteDeLaRarete(7)).toBe("1 chance sur 5 de doubler le score");
+  it("disent les effets et les bonus en mots", () => {
+    for (let r = 0; r < 8; r++) expect(texteDeLaRarete(r)).toBeNull();
+    expect(texteDeLEffet(carte(0, PIEGE))).toBe("Piège : vole le plus gros multiplicateur d’en face.");
+    expect(effetEnBref(carte(0, PIEGE))).toBe("Piège");
+    expect(texteDeLEffet(carte(0, COND("paire"), 3))).toBe("Le score compte fois 1,75 ; fois 2,5 avec une autre arme.");
+    expect(effetEnBref(carte(0, COND("paire"), 3))).toBe("Fois 1,75");
+    expect(texteDeLEffet(carte(3, COND("seule"), 7))).toBe("Plus 25 de force. Le score compte fois 2,5 ; fois 4 si ce sont tes seuls pieds.");
+    expect(texteDeLEffet(carte(1, COND("tot"), 0))).toBe("Le score compte fois 1,15 ; fois 1,25 aux manches 1 à 3.");
     expect(texteDuFamilier(FERME, 4)).toBe("26 de territoire en plus au départ");
     expect(texteDuFamilier(LEGENDES, 0)).toBe("Quand tu es derrière : fois 1,05");
     expect(texteDuFamilier(LEGENDES, 4)).toBe("Quand tu es derrière : fois 1,1");
@@ -157,30 +179,55 @@ describe("le paquet", () => {
 });
 
 describe("le score", () => {
-  it("compte la force et les combinaisons, en centièmes arrondis vers le bas", () => {
+  it("compte la force, les combinaisons et l'effet de chaque carte, en centièmes arrondis vers le bas", () => {
     const a = campDe([]);
-    // deux cartes de base du même emplacement : (10 + 4) fois 2, assaut groupé fois 2
-    expect(scoreDe([base(0), base(0)], campDe([]), a)).toEqual([56, 1]);
-    expect(scoreDe([base(0), base(0), base(0)], campDe([]), a)).toEqual([126, 2]);
-    // une carte de chaque emplacement : 70, armée complète fois 4
-    const armee = [0, 1, 2, 3, 4].map(base);
-    expect(scoreDe(armee, campDe([]), a)).toEqual([280, 4]);
-    // le familier des légendes, quand on est derrière : fois 1,05
-    expect(scoreDe(armee, campDe([], { comp: LEGENDES, compN: 105, vie: 150 }), a)).toEqual([294, 4]);
-    expect(scoreDe(armee, campDe([], { comp: LEGENDES, compN: 105, vie: 200 }), a)).toEqual([280, 4]);
-    // la troupe en alliance : l'armée complète compte fois 5
-    expect(scoreDe(armee, campDe([], { pan: FAMILLES.findIndex((f) => f.id === "armee") }), a)).toEqual([350, 4]);
+    // deux pièges du même emplacement : 20 de force, assaut groupé fois 2, aucun multiplicateur de carte
+    expect(scoreDe([carte(0), carte(0)], campDe([]), a)).toEqual([40, 1]);
+    expect(scoreDe([carte(0), carte(0), carte(0)], campDe([]), a)).toEqual([90, 2]);
+    // une carte de chaque emplacement : 50, armée complète fois 4
+    const armee = [0, 1, 2, 3, 4].map((s) => carte(s));
+    expect(scoreDe(armee, campDe([]), a)).toEqual([200, 4]);
+    // deux cartes de base « avec une autre arme » : fois 1,25 chacune (40, puis fois 1,25 deux fois : 156 centièmes) ; « seule » : fois 1,15
+    expect(scoreDe([carte(0, COND("paire")), carte(0, COND("paire"))], campDe([]), a)).toEqual([62, 1]);
+    expect(scoreDe([carte(0, COND("seule")), carte(0, COND("seule"))], campDe([]), a)).toEqual([52, 1]);
+    // une légendaire seule, « 3 cartes ou moins » : 10 plus 25 de force, fois 3,25
+    expect(scoreDe([carte(1, COND("petite"), 5)], campDe([]), a)).toEqual([113, 0]);
+    // le familier des légendes, quand on est derrière : fois 1,05 ; dos au mur (60 ou moins, et derrière) : fois 1,5 de plus
+    expect(scoreDe(armee, campDe([], { comp: LEGENDES, compN: 105, vie: 150 }), a)).toEqual([210, 4]);
+    expect(scoreDe(armee, campDe([], { comp: LEGENDES, compN: 105, vie: 230 }), a)).toEqual([200, 4]);
+    expect(scoreDe(armee, campDe([], { vie: 60 }), a)).toEqual([300, 4]);
+    expect(scoreDe(armee, campDe([], { vie: 61 }), a)).toEqual([200, 4]);
+    expect(scoreDe(armee, campDe([], { comp: LEGENDES, compN: 105, vie: 60 }), a)).toEqual([314, 4]);
+    // l'assaut général : les assauts groupés comptent une fois de plus
+    expect(scoreDe([carte(0), carte(0)], campDe([], { front: ASSAUT_GENERAL }), a)).toEqual([60, 1]);
+    // les alliances ne donnent plus de bonus
+    expect(scoreDe(armee, campDe([], { pan: FAMILLES.findIndex((f) => f.id === "armee") }), a)).toEqual([200, 4]);
     expect(scoreDe([], campDe([]), a)).toEqual([0, 0]);
+  });
+  it("tient chaque condition au bon moment", () => {
+    const a = campDe([]), seul = (cond: string, o: Partial<Camp> = {}, n = 1): number =>
+      scoreDe([carte(0, COND(cond as (typeof CONDITIONS)[number]), 4), ...[1, 2, 3, 4].slice(0, n - 1).map((s) => carte(s))], campDe([], o), a)[0];
+    // un mystique : fois 3 quand sa condition tient, fois 2 sinon
+    expect(seul("derriere", { vie: 100 })).toBe(30);
+    expect(seul("derriere")).toBe(20);
+    expect(seul("devant", { vie: 231, vieMax: 231 })).toBe(30);
+    expect(seul("gagne", { issue: 1 })).toBe(30);
+    expect(seul("gagne", { issue: -1 })).toBe(20);
+    expect(seul("perdu", { issue: -1 })).toBe(30);
+    expect(seul("tard", { num: 6 })).toBe(30);
+    expect(seul("tard", { num: 5 })).toBe(20);
+    expect(seul("tot", { num: 3 })).toBe(30);
+    expect(seul("impaire", { num: 7 })).toBe(30);
+    expect(seul("paire-manche", { num: 8 })).toBe(30);
+    expect(seul("quatre", {}, 4)).toBe(120);
+    expect(seul("pleine", {}, 5)).toBe(600);
+    expect(seul("pleine", {}, 4)).toBe(80);
   });
   it("arrondit l'alliance vers le bas (fois 1,5)", () => {
     const fer = FAMILLES.findIndex((f) => f.id === "fer");
-    const trois = CARTES_DE_LA_MAIN.filter((c) => c.fam === fer && c.k.every((v, i) => i === MOTS.indexOf("lourd") || v === 0 || MOTS_A_UN.includes(MOTS[i]!)));
-    const pose: CarteDeLaMain[] = [];
-    for (const c of trois) if (pose.length < 3 && !pose.some((x) => x.slot === c.slot)) pose.push(c);
-    expect(pose).toHaveLength(3);
+    const pose = [0, 1, 2].map((s) => carte(s, PIEGE, 1, fer));
     const c = campDe([]), a = campDe([]);
-    const force = pose.reduce((s, x) => s + 10 + x.k[MOTS.indexOf("lourd")]! + REGLES.rareteForce[x.rar]!, 0) + c.elan;
-    expect(scoreDe(pose, c, a)).toEqual([Math.floor((force * 150) / 100), 3]);
+    expect(scoreDe(pose, c, a)).toEqual([45, 3]);
     expect(allianceDe(pose, c)).toBe(fer);
   });
   it("donne le même score dans son détail", () => {
@@ -202,7 +249,9 @@ describe("la machine", () => {
         for (let m = 1; m < 1 << n; m++) {
           if (refusDeLaPose(c, m)) continue;
           const P = c.main.filter((_, i) => m & (1 << i)).map((p) => c.paquet[p]!);
-          const s = scoreDe(P, c, a)[0], pl = placesDeLaPose(P);
+          const sc = scoreDe(P, c, a)[0], pl = placesDeLaPose(P);
+          // la machine compte voler : 60 centièmes de son score par piège posé
+          const s = sc + Math.floor((sc * P.filter((x) => x.effet === PIEGE).length * 60) / 100);
           if (s > best || (s === best && pl < bestPlaces)) { best = s; bestMask = m; bestPlaces = pl; }
         }
         expect(meilleurePose(c, a, 0)).toBe(bestMask);
@@ -239,8 +288,8 @@ describe("la manche et le duel", () => {
   it("donne à la ferme son territoire, et le rapport tombe juste", () => {
     let manches = 0;
     const G0 = nouveauDuel({ paquets: [cartesDuPaquet(PAQUET_DE_DEPART), cartesDuPaquet(PAQUET_DE_DEPART)], machines: [ECONOME, ECONOME], graine: 7, familiers: [[FERME, 4], null] });
-    expect(G0.camps[0].vie).toBe(226);
-    expect(G0.camps[1].vie).toBe(200);
+    expect(G0.camps[0].vie).toBe(256);
+    expect(G0.camps[1].vie).toBe(230);
     for (const etape of manchesDEssai(40)) {
       const { G, avant } = etape;
       for (let ci = 0; ci < 2; ci++) {
@@ -251,8 +300,7 @@ describe("la manche et le duel", () => {
       etape.jouee = true;
       for (let i = 0; i < 2; i++) {
         const bouge = r.mouvements.filter((x) => x.camp === i).reduce((s, x) => s + x.n, 0);
-        const famille = r.alliances.filter((x) => x.camp === i).reduce((s, x) => s + bonusDe(x.fam).vie, 0);
-        expect(r.vieApres[i]).toBe(Math.min(avant[i]!.vieMax, r.vieAvant[i]! + bouge) + famille);
+        expect(r.vieApres[i]).toBe(Math.min(avant[i]!.vieMax, r.vieAvant[i]! + bouge));
       }
       // ce qui a été posé est passé à la défausse
       expect(G.camps[0].defausse.slice(-r.poses[0].length)).toEqual(r.poses[0]);
@@ -275,25 +323,68 @@ describe("la manche et le duel", () => {
     expect(total / 200).toBeGreaterThan(8);
     expect(total / 200).toBeLessThan(14);
   });
-  it("double parfois le score : la farce des Drôles et la chance des cartes rares", () => {
+  it("double parfois le score : la farce des Drôles, plus jamais la chance des cartes rares", () => {
     let farces = 0, chances = 0;
     for (let g = 0; g < 60; g++) {
       const rp = hasardDe(graineEparpillee(g + 9));
       const { manches } = duelEntier({ paquets: [paquetRiche(rp), paquetModeste(rp)], machines: [ECONOME, ECONOME], graine: graineEparpillee(g + 77), familiers: [[DROLES, 4], [DROLES, 0]] });
       for (const m of manches) {
         farces += m.rapport.farces.filter(Boolean).length;
-        chances += m.rapport.chances[0].length;
+        chances += m.rapport.chances[0].length + m.rapport.chances[1].length;
       }
     }
     expect(farces).toBeGreaterThan(0);
-    expect(chances).toBeGreaterThan(0);
+    expect(chances).toBe(0);
   });
-  it("garde les ravitaillements : 2 la première fois, 1 la deuxième, puis plus rien", () => {
-    const c = campDe([base(BAS), base(BAS), base(BAS)]), a = campDe([base(0)]);
-    const G: Duel = { camps: [c, a], num: 1, hasard: hasardDe(3), fini: null };
-    const r = resoudre(G, [0b111, 0b1]);
-    expect(r.mouvements.filter((x) => x.camp === 0 && x.cause === "bas").reduce((s, x) => s + x.n, 0)).toBe(3);
-    expect(c.basUses).toBe(3);
+  it("fait voler par un piège le plus gros multiplicateur d'en face", () => {
+    // ton piège contre une épique seule, « 3 cartes ou moins » (fois 2,5) : 10 contre 25, puis 25 contre 10
+    const r = manche(campDe([carte(0)]), campDe([carte(1, COND("petite"), 3)]));
+    expect(r.pieges).toEqual([{ camp: 0, k: 0, carte: 0, fois: 250 }]);
+    expect(r.scores).toEqual([25, 10]);
+    expect(r.gagnant).toBe(0);
+    // le coup : la force de la combinaison (rien : 10), plus 25 fois l'écart divisé par le score du gagnant
+    expect(r.degats).toBe(10 + Math.floor((25 * 15) / 25));
+    expect(r.vieApres).toEqual([230, 230 - 25]);
+    // deux pièges ne volent pas deux fois la même carte ; un piège sans multiplicateur en face ne prend rien
+    const r2 = manche(campDe([carte(0), carte(1)]), campDe([carte(2, COND("petite"), 3), carte(3, COND("petite"), 1)]));
+    expect(r2.pieges).toEqual([{ camp: 0, k: 0, carte: 0, fois: 250 }, { camp: 0, k: 1, carte: 1, fois: 150 }]);
+    expect(manche(campDe([carte(0)]), campDe([carte(1)])).pieges).toEqual([]);
+  });
+  it("fait une mêlée d'une manche serrée : chacun perd la moitié de la force de la combinaison d'en face", () => {
+    const r = manche(campDe([carte(0), carte(0)]), campDe([carte(1)]), { masks: [0b11, 0b1] });
+    // 40 contre 10 : pas une mêlée
+    expect(r.melee).toBe(false);
+    const m = manche(campDe([carte(0), carte(0)]), campDe([carte(1), carte(1)]));
+    expect(m.melee).toBe(true);
+    expect(m.gagnant).toBe(-1);
+    expect(m.mouvements).toEqual([{ camp: 0, n: -10, cause: "melee" }, { camp: 1, n: -10, cause: "melee" }]);
+  });
+  it("change le coup selon le front : guerre totale, bombardement, pillage", () => {
+    // une arme épique seule contre une tête de base « dès la manche 6 » (fois 1,15) : 25 contre 11, 10 plus 14 de coup
+    const pose = (): [Camp, Camp] => [campDe([carte(0, COND("petite"), 3)]), campDe([carte(1, COND("tard"))])];
+    expect(manche(...pose()).scores).toEqual([25, 11]);
+    expect(manche(...pose()).degats).toBe(24);
+    expect(manche(...pose(), { front: GUERRE_TOTALE }).degats).toBe(48);
+    expect(manche(...pose(), { front: BOMBARDEMENT }).degats).toBe(24 + 8);
+    const p = manche(...pose(), { front: PILLAGE });
+    expect(p.mouvements).toEqual([{ camp: 1, n: -24, cause: "coup" }, { camp: 0, n: 12, cause: "pillage" }]);
+    // 70 au plus : une bombe H (50) et un gros écart (plus 24) frapperaient 74
+    const fer = FAMILLES.findIndex((x) => x.id === "fer");
+    const fort = manche(campDe([0, 1, 2, 3, 4].map((s) => carte(s, PIEGE, 1, fer))), campDe([carte(1, COND("tard"))]));
+    expect(fort.combinaisons[0]).toBe(5);
+    expect(fort.degats).toBe(REGLES.plafond);
+  });
+  it("lit le front dans la graine de la manche, sans tirage, et y règle les places", () => {
+    const vus = new Set<number>();
+    for (let g = 1; g < 400; g += 5) {
+      const G = nouveauDuel({ paquets: [cartesDuPaquet(PAQUET_DE_DEPART), cartesDuPaquet(PAQUET_DE_DEPART)], machines: [ECONOME, ECONOME], graine: 5 });
+      debutDeManche(G, g);
+      expect(G.hasard.graine).toBe(g);
+      expect(G.camps.map((c) => [c.front, c.num])).toEqual([[g % 7, 1], [g % 7, 1]]);
+      expect(G.camps[0].limite).toBe(g % 7 === PETITE_TROUPE ? 3 : g % 7 === MOBILISATION ? 6 : 5);
+      vus.add(g % 7);
+    }
+    expect(vus.size).toBe(FRONTS.length);
   });
   it("pose le familier choisi, et refuse un familier inconnu", () => {
     const c = campDe([]);
@@ -302,13 +393,11 @@ describe("la manche et le duel", () => {
     expect(() => poserFamilier(c, 5, 0)).toThrow();
     expect(() => poserFamilier(c, 0, 5)).toThrow();
   });
-  it("refuse une pose trop large, sauf renfort", () => {
+  it("refuse une pose trop large, sauf à la mobilisation", () => {
     const c = campDe([0, 0, 1, 1, 2, 2].map(base));
     expect(refusDeLaPose(c, 0b111111)).toBe("5 places au plus cette manche.");
     expect(refusDeLaPose(c, 0b11111)).toBeNull();
     expect(refusDeLaPose(c, 0)).toBe("Choisis au moins une carte de ta main.");
-    const vif = CARTES_DE_LA_MAIN.find((x) => x.k[MOTS.indexOf("vif")]! > 0 && !x.k[MOTS.indexOf("lourd")])!;
-    const c2 = campDe([vif, ...[0, 0, 1, 1, 2].map(base)]);
-    expect(refusDeLaPose(c2, 0b111111)).toBeNull();
+    expect(refusDeLaPose(campDe([0, 0, 1, 1, 2, 2].map(base), { limite: 6 }), 0b111111)).toBeNull();
   });
 });

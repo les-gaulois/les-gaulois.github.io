@@ -39,6 +39,12 @@ export const COULEURS_D_ECRITURE = {
   orvif: "#ffd84a",
   encre: "#231503",
   rouge: "#e0263a",
+  // Les chiffres multicolores des combos de la main de Gaulois (29 novembre 2026), cernés d'encre sur la planche ; le vert
+  // reste la voix de la machine, jamais un chiffre.
+  cyan: "#3fe0ff",
+  magenta: "#ff5fd8",
+  orange: "#ff9a2e",
+  violet: "#b98cff",
   marine: "#0a1230",
   // Les cases claires des parties du clan (28 novembre 2026), comme « Mes chiffres » : un gris presque noir.
   gris: "#2b3140",

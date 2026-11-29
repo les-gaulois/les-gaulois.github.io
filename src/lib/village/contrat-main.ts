@@ -86,6 +86,10 @@ export interface CampPublic {
   comp_n: number;
   /** Le nombre de cartes de la pioche (jamais leur ordre). */
   pioche: number;
+  /** La manche en cours, son front (rang dans `FRONTS`) et l'issue de la manche d'avant (1 gagnée, -1 perdue, 0 aucune). */
+  num: number;
+  front: number;
+  issue: number;
 }
 
 /** Ton camp : ton paquet, ta main et ta défausse en places du paquet. */
@@ -190,7 +194,7 @@ export function campDuMoteur(c: MonCamp | CampDeLaMachine, machine = JOUEUR): Ca
     defausse: moi ? [...moi.defausse] : [],
     vie: c.vie, vieMax: c.vie_max, elan: c.elan, elanP: c.elan_p, gelP: c.gel_p, saign: c.saign, basUses: c.bas_uses, pan: c.pan,
     coupBonus: c.coup_bonus, fuseeFaite: c.fusee_faite, limite: c.limite, machine, moins: c.moins, moinsP: c.moins_p, perte: c.perte,
-    defausses: c.defausses, comp: c.comp, compN: c.comp_n,
+    defausses: c.defausses, comp: c.comp, compN: c.comp_n, num: c.num ?? 0, front: c.front ?? 0, issue: c.issue ?? 0,
   };
 }
 

@@ -25,6 +25,7 @@ import AccueilDuDuel from "./AccueilDuDuel";
 import { TuileDesEnigmes, TuileDuBoss } from "./BossEtEnigmes";
 import { BANNIERE_DE_LA_MACHINE } from "./CartesDeLaMain";
 import { decorDeLArene } from "./arene";
+import { ambiance } from "./fx";
 import LaPartie, { type JoueurDeLaMain } from "./LaPartie";
 import MonPaquet from "./MonPaquet";
 import { EntreeDuDirect, RegarderLeMatch } from "./RegarderLeMatch";
@@ -107,7 +108,10 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
     if (!fond) return;
     fond.style.backgroundImage = urlDeLaPlanche("mg-decor-arene", decorDeLArene);
     fond.dataset["mgFond"] = "";
+    // L'arène vivante (version 2, 29 novembre 2026) : les flammes des braseros du décor, le vent sur les étendards.
+    const finirLAmbiance = ambiance();
     return () => {
+      finirLAmbiance();
       fond.style.removeProperty("background-image");
       delete fond.dataset["mgFond"];
     };

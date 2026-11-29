@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { BOSS_DE_LA_MAIN, bossDuJourDeLaMain, cartesDuBoss, rangDuBossDuJour } from "../../supabase/functions/code-discord/duel/main/boss";
 import { bossDuJour } from "../../supabase/functions/code-discord/duel/contenu/boss";
 import { RARETES_DES_MODELES } from "../../supabase/functions/code-discord/modeles/index";
-import { refusDuPaquet } from "../../supabase/functions/code-discord/duel/main/index";
+import { REGLES, refusDuPaquet } from "../../supabase/functions/code-discord/duel/main/index";
 import {
   ENIGMES, indiceDe, jouerLEnigme, plusGrosScore, posesDeLEnigme, refusDeLEnigme, refusDeLaPoseDEnigme, scoreDeLEnigme,
 } from "../../src/lib/village/main-enigmes";
@@ -37,8 +37,11 @@ describe("les énigmes de la main de Gaulois", () => {
     expect(jouerLEnigme(e, plusGrosScore(e)).gagne).toBe(false);
     expect(refusDeLaPoseDEnigme(e, [0, 1, 2, 3, 4, 5].slice(0, e.toi.cartes.length))).not.toBeNull();
     expect(refusDeLaPoseDEnigme(e, [])).not.toBeNull();
-    const [score] = scoreDeLEnigme(e, e.solution);
-    expect(score).toBe(jouerLEnigme(e, e.solution).rapport.scores[0]);
+    // le score montré est celui d'avant les pièges (version 2), qui le multiplient ou le divisent
+    const [score] = scoreDeLEnigme(e, e.solution), r = jouerLEnigme(e, e.solution).rapport;
+    let attendu = score;
+    for (const pg of r.pieges) attendu = pg.camp === 0 ? Math.floor((attendu * pg.fois) / 100) : Math.floor((attendu * 100) / pg.fois);
+    expect(attendu).toBe(r.scores[0]);
   });
 });
 
@@ -49,7 +52,8 @@ describe("les boss du jour de la main de Gaulois", () => {
       expect(refusDuPaquet(b.paquet), b.id).toBeNull();
       expect(b.rarete, b.id).toBe(RARETES_DES_MODELES[b.id]);
       expect(cartesDuBoss(b).length, b.id).toBe(b.paquet.length);
-      expect(b.territoire).toBeGreaterThanOrEqual(0);
+      expect(b.territoire).toBeGreaterThanOrEqual(-200);
+      expect(REGLES.territoire + b.territoire).toBeGreaterThan(100);
     }
   });
 

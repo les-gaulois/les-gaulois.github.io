@@ -31,12 +31,15 @@ import {
 } from "../../src/lib/village/ecran-main";
 
 describe("écran de la main de Gaulois : les cartes en mots", () => {
-  it("chaque carte du catalogue a sa fiche : force 10 (11 pour un navire de guerre), un rôle, ses effets nommés", () => {
+  it("chaque carte du catalogue a sa fiche : force 10 (35 pour une ultra rare), son emplacement, son effet, plus de mots-clés", () => {
     for (const c of CARTES_DE_LA_MAIN) {
       const f = ficheDeLaMain(c.id);
       expect(f, c.id).not.toBeNull();
-      expect(f!.force).toBe(10 + c.k[MOTS.indexOf("lourd")]!);
-      expect(f!.role.length).toBeGreaterThan(0);
+      expect(f!.force).toBe(c.rar >= 5 ? 35 : 10);
+      expect(f!.role).toBe(["Arme", "Tête", "Haut", "Pieds", "Bas"][c.slot]);
+      expect(f!.roleTexte).toMatch(c.effet === -1 ? /^Piège : / : /fois [0-9]/);
+      expect(f!.effetBref).toMatch(c.effet === -1 ? /^Piège$/ : /^Fois [0-9]/);
+      expect(f!.effets).toEqual([]);
       expect(f!.nom.length).toBeGreaterThan(0);
       for (const e of f!.effets) {
         expect(e.nom).toBe(NOMS_DES_EFFETS[e.mot]);
@@ -51,26 +54,8 @@ describe("écran de la main de Gaulois : les cartes en mots", () => {
     expect(ficheDeLaMain("pas-un-objet")).toBeNull();
   });
 
-  it("le bonus de chaque famille redit celui de la maquette v21 validée", () => {
-    const v21: Record<string, string> = {
-      forge: "Tes attaques ont 1 de force en plus.",
-      mer: "Ton ravitaillement rend 1 de plus.",
-      cuisine: "Ton ravitaillement rend 1 de plus.",
-      armee: "L'armée complète compte fois 5.",
-      neige: "L'usure te coûte 1 de moins.",
-      bronze: "Ta défense arrête 2 de plus.",
-      fer: "Ta défense arrête 1 de plus.",
-      fete: "3 de territoire en plus, et autant de plus au maximum.",
-      plumes: "Chaque transport donne 1 de force de plus.",
-      fanfare: "Une manche gagnée donne 1 de force en plus à la suivante.",
-      sauvage: "1 de force en plus quand tu as moins de territoire que l'autre.",
-      or: "Les alliances comptent fois 2.",
-      introuvable: "3 de territoire en plus, et autant de plus au maximum.",
-      vache: "Ton ravitaillement rend 1 de plus.",
-      atomique: "L'usure te coûte 1 de moins, et 2 de plus à l'autre.",
-      fusee: "Ta pose suivante a 5 de force en plus, une fois par duel.",
-    };
-    FAMILLES.forEach((f, i) => expect(texteDuBonus(bonusDe(i)), f.id).toBe(v21[f.id]));
+  it("ne donne plus de bonus aux familles (version 2 des règles)", () => {
+    FAMILLES.forEach((f, i) => expect(texteDuBonus(bonusDe(i)), f.id).toBe(""));
   });
 
   it("écrit les multiplicateurs en mots", () => {
@@ -123,12 +108,13 @@ describe("écran de la main de Gaulois : la main", () => {
     expect(famillesEnJeu([deux[0]!, une])).toEqual([]);
   });
 
-  it("compte l'usure de la manche avec les familles", () => {
+  it("compte l'usure de la manche", () => {
     expect(usureDe(11, { pan: -1 }, { pan: -1 })).toBe(0);
     expect(usureDe(12, { pan: -1 }, { pan: -1 })).toBe(8);
     expect(usureDe(13, { pan: -1 }, { pan: -1 })).toBe(16);
+    // les familles ne changent plus l'usure (version 2)
     const neige = FAMILLES.findIndex((f) => f.id === "neige"), atomique = FAMILLES.findIndex((f) => f.id === "atomique");
-    expect(usureDe(12, { pan: neige }, { pan: atomique })).toBe(8 - 1 + 2);
+    expect(usureDe(12, { pan: neige }, { pan: atomique })).toBe(8);
   });
 
   it("un paquet court accepte un ajout permis et refuse une seconde copie", () => {

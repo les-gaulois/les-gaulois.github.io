@@ -1,8 +1,8 @@
 /**
  * Fabrique les énigmes de « La main de Gaulois » (`src/lib/village/main-enigmes-liste.ts`) depuis de vrais duels entre deux
  * machines économes, avec le moteur du site :
- * - des paquets de 20 cartes tirés au hasard, 4 par emplacement, sans carte à chance (de la base à l'épique), et des
- *   familiers sans les Drôles ;
+ * - des paquets de 20 cartes tirés au hasard, 4 par emplacement, de la base à l'épique, et des familiers sans les Drôles
+ *   (aucune chance ne joue alors : depuis la version 2 des règles, seule la farce des Drôles est un tirage) ;
  * - une manche par duel, tirée au hasard : une fois les défausses faites et la pose de la machine choisie, on essaie toutes
  *   les poses permises de ta main ; le territoire de la machine devient l'une des trois plus grosses pertes qu'elles lui
  *   feraient (le reste de la situation est celui du vrai duel), et l'on garde l'énigme si peu de poses gagnent alors ;
@@ -40,13 +40,14 @@ function campDe(G: Duel, ci: number, cartes: readonly number[]): CampDEnigme {
   return {
     cartes: cartes.map((p) => c.paquet[p]!.id), vie: c.vie, vieMax: c.vieMax, elan: c.elan, pan: c.pan, coupBonus: c.coupBonus,
     fuseeFaite: c.fuseeFaite, limite: c.limite, moins: c.moins, saign: c.saign, basUses: c.basUses, perte: c.perte, comp: c.comp, compN: c.compN,
+    issue: c.issue,
   };
 }
 
 type Candidate = EnigmeDeLaMain & { ratio: number; comb: number };
 const candidats: Candidate[] = [];
 
-for (let d = 0; d < Number(process.env.DUELS ?? 600); d++) {
+for (let d = 0; d < Number(process.env.DUELS ?? 4000); d++) {
   const rp = hasardDe(graineEparpillee(d * 7 + 3));
   const familiers: [[number, number], [number, number]] = [[entier(rp, 4), entier(rp, 5)], [entier(rp, 4), entier(rp, 5)]];
   const G = nouveauDuel({ paquets: [paquetSansChance(rp), paquetSansChance(rp)], machines: [ECONOME, ECONOME], graine: graineEparpillee(d * 31 + 11), familiers });
@@ -62,7 +63,7 @@ for (let d = 0; d < Number(process.env.DUELS ?? 600); d++) {
     // une manche par duel, tirée au hasard dès la troisième
     if (G.num === mancheEssayee && moi.main.length >= 6 && poseMachine) {
       const e0: EnigmeDeLaMain = {
-        id: "", niveau: 1, manche: G.num, toi: campDe(G, 0, moi.main),
+        id: "", niveau: 1, manche: G.num, front: moi.front, toi: campDe(G, 0, moi.main),
         machine: campDe(G, 1, G.camps[1].main.filter((_, i) => poseMachine & (1 << i))),
         solution: [], gagnantes: 0, permises: 0,
       };
@@ -119,7 +120,7 @@ for (const niveau of [1, 2, 3] as const) {
   pris.sort((a, b) => b.ratio - a.ratio);
   pris.forEach((c, i) => {
     choisies.push({
-      id: `${["", "facile", "moyenne", "rusee"][niveau]}-${i + 1}`, niveau: c.niveau, manche: c.manche, toi: c.toi, machine: c.machine,
+      id: `${["", "facile", "moyenne", "rusee"][niveau]}-${i + 1}`, niveau: c.niveau, manche: c.manche, front: c.front, toi: c.toi, machine: c.machine,
       solution: c.solution, gagnantes: c.gagnantes, permises: c.permises,
     });
   });

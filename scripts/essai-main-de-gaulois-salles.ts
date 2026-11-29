@@ -2,7 +2,8 @@
  * L'essai de la bourse égale des salles misées de « La main de Gaulois » (phase 4, 28 novembre 2026) : un paquet de
  * 28 points au plus, ce que vaut le paquet de départ (`POINTS_DE_BOURSE`, `BOURSE_DE_SALLE` de
  * `src/lib/village/contrat-main-salles.ts`), et aucun familier. Avec 30 points, la même première ligne donnait 55,9.
- * Deux machines économes, deux graines de N duels par ligne, les côtés alternent, comme `essai-main-de-gaulois.ts`.
+ * Deux machines économes, deux graines de N duels par ligne, les côtés alternent, comme `essai-main-de-gaulois.ts`, et une
+ * graine neuve à chaque manche, comme le serveur.
  *
  * Les lignes :
  * - le paquet le plus rare tenu dans la bourse (3 cartes légendaires, de saison ou divines si elles y tiennent, puis des
@@ -11,6 +12,11 @@
  * - le même avec un familier légendaire de la ferme : ce que la bourse empêche en n'en laissant aucun ;
  * - le paquet de départ avec un familier commun contre le paquet de départ sans familier : pourquoi aucun familier.
  * Borne voulue par le pilote : rien au-dessus de 55 fois sur 100 sans se retoucher.
+ *
+ * Version 2 des règles (29 novembre 2026), nouveau paquet de départ et points [0, 1, 2, 4, 6, 12, 13, 14] (N=1000) : le plus
+ * rare dans la bourse 56,0 (61,4 avec les anciens points) ; avec un familier légendaire de la ferme 63,1 ; un paquet de
+ * communes et peu communes 52. Le nombre de pièges pèse plus que la rareté : un paquet d'épiques et de cartes de base en
+ * gagne encore 58 à 60, quels que soient les points des épiques (essayés de 4 à 6).
  *
  * Usage : `npx tsx scripts/essai-main-de-gaulois-salles.ts` (N=1000 par graine ; `N=200` pour un essai rapide). Rien n'est écrit.
  */
@@ -68,7 +74,8 @@ function serie(a: Cote, b: Cote, graine: number, n: number): { gagne: number; ma
     const [dx, dy] = g % 2 ? [paquetDe(b), pa] : [pa, paquetDe(b)];
     const G = nouveauDuel({ paquets: [dx, dy], machines: [ECONOME, ECONOME], graine: graineEparpillee(graine * 7919 + g), familiers: [x.familier, y.familier] });
     while (!G.fini) {
-      debutDeManche(G);
+      // une graine neuve à chaque manche, comme le serveur (le front de la manche s'y lit)
+      debutDeManche(G, graineEparpillee(graine * 104729 + g * 211 + G.num + 1));
       for (let ci = 0; ci < 2; ci++) {
         const m = choisirDefausse(G.camps[ci]!, G.camps[1 - ci]!);
         if (m) defausser(G, ci, m);

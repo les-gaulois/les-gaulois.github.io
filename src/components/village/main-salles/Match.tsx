@@ -1,8 +1,9 @@
 import type { JSX } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import {
-  CARTE_DE_LA_MAIN, COMBINAISONS, cartesDuPaquet, refusDeLaDefausse, refusDeLaPose, scoreDe,
+  CARTE_DE_LA_MAIN, COMBINAISONS, cartesDuPaquet, effetEnBref, enFois, refusDeLaDefausse, refusDeLaPose, scoreDe,
 } from "../../../../supabase/functions/code-discord/duel/main/index";
+import { FRONTS_EN_MOTS, NOMS_DES_EMPLACEMENTS } from "../../../lib/village/ecran-main";
 import { campDeSalleDuMoteur } from "../../../lib/village/contrat-main-salles";
 import type { MatchDeLaMain } from "../../../lib/village/contrat-main-salles";
 import { cartesDeMonCote, nomDeLaCarte, nomDeLaSalle, rapportDeMonCote } from "../../../lib/village/ecran-main-salles";
@@ -13,8 +14,6 @@ import { Refus } from "../duel-salles/Hall";
 import { TeteDesSalles } from "../duel-salles/pieces";
 import type { LienDesSallesDeLaMain } from "./serveur";
 
-/** Le rôle de chaque emplacement, en mots d'OpenFront (règles du 26 novembre 2026). */
-const ROLES = ["Attaque", "Commandement", "Défense", "Transport", "Ravitaillement"] as const;
 const RARETES_EN_MOTS = ["De base", "Commune", "Peu commune", "Épique", "Mystique", "Légendaire", "De saison", "Divine"] as const;
 /** Le nom des combinaisons, dans l'ordre de `COMBINAISONS`. */
 const NOMS_DES_COMBINAISONS: Readonly<Record<(typeof COMBINAISONS)[number], string>> = {
@@ -22,7 +21,7 @@ const NOMS_DES_COMBINAISONS: Readonly<Record<(typeof COMBINAISONS)[number], stri
 };
 const nomDeLaCombinaison = (n: number): string => NOMS_DES_COMBINAISONS[COMBINAISONS[n] ?? "rien"];
 
-/** Une carte de ta main : son nom, son rôle et sa rareté en mots ; un clic la choisit. */
+/** Une carte de ta main : son nom, son emplacement et son effet en bref (version 2), sa rareté en mots ; un clic la choisit. */
 function CarteDeTaMain({ id, choisie, gele, onClick }: { id: string; choisie: boolean; gele: boolean; onClick: () => void }) {
   const c = CARTE_DE_LA_MAIN.get(id);
   return (
@@ -38,7 +37,7 @@ function CarteDeTaMain({ id, choisie, gele, onClick }: { id: string; choisie: bo
       }}
     >
       <span class="ms-carte-nom">{nomDeLaCarte(id)}</span>
-      <span class="ms-carte-role">{c ? ROLES[c.slot] : ""}</span>
+      <span class="ms-carte-role">{c ? `${NOMS_DES_EMPLACEMENTS[c.slot]}, ${effetEnBref(c).toLowerCase()}` : ""}</span>
       <span class="ms-carte-rarete">{c ? RARETES_EN_MOTS[c.rar] : ""}</span>
     </button>
   );
@@ -111,6 +110,7 @@ export function MatchEnDirect({ match: m, lien, retour }: { match: MatchDeLaMain
       </div>
       <p class="ms-temps" role="status" data-testid="main-salles-temps">
         <Px t={`Manche ${m.manche}`} couleur="texte" />
+        {FRONTS_EN_MOTS[m.moi.front] && <span>{`Front : ${FRONTS_EN_MOTS[m.moi.front]!.nom.toLowerCase()}, ${FRONTS_EN_MOTS[m.moi.front]!.texte.toLowerCase()}`}</span>}
         <span>
           {temps.phase === "revelation" ? "La manche s'ouvre…" : temps.phase === "echu" ? "Temps écoulé." : `${temps.secondes} secondes pour poser.`}
         </span>
@@ -131,7 +131,7 @@ export function MatchEnDirect({ match: m, lien, retour }: { match: MatchDeLaMain
         </p>
       ) : (
         <p class="ms-prevu" data-testid="main-salles-prevu">
-          {choisies.length ? `${nomDeLaCombinaison(combinaison)} : ${score} de score avant les chances.` : "Choisis tes cartes."}
+          {choisies.length ? `${nomDeLaCombinaison(combinaison)} : ${score} de score avant les pièges.` : "Choisis tes cartes."}
         </p>
       )}
       <div class="ms-gestes">
@@ -169,10 +169,16 @@ export function MatchEnDirect({ match: m, lien, retour }: { match: MatchDeLaMain
           </div>
           <p>{`Toi : ${rapport.scores[0]} (${nomDeLaCombinaison(rapport.combinaisons[0])}) avec ${revelees[0].map(nomDeLaCarte).join(", ")}.`}</p>
           <p>{`${nomDeLAutre} : ${rapport.scores[1]} (${nomDeLaCombinaison(rapport.combinaisons[1])}) avec ${revelees[1].map(nomDeLaCarte).join(", ")}.`}</p>
+          {[0, 1].map((camp) => {
+            const vols = (rapport.pieges ?? []).filter((p) => p.camp === camp).map((p) => `fois ${enFois(p.fois)}`);
+            return vols.length ? <p key={camp}>{camp === 0 ? `Tes pièges volent ${vols.join(" et ")}.` : `Les pièges de ${nomDeLAutre} te volent ${vols.join(" et ")}.`}</p> : null;
+          })}
           <p>
             {rapport.gagnant < 0
-              ? "Égalité : personne ne frappe."
-              : `${rapport.gagnant === 0 ? "Tu frappes" : `${nomDeLAutre} frappe`} : ${rapport.degats} de territoire en moins${rapport.defense ? ` après ${rapport.defense} de défense` : ""}.`}
+              ? rapport.melee
+                ? "Mêlée : les scores sont trop proches, chacun perd du territoire."
+                : "Égalité : personne ne frappe."
+              : `${rapport.gagnant === 0 ? "Tu frappes" : `${nomDeLAutre} frappe`} : ${rapport.degats} de territoire en moins.`}
           </p>
         </div>
       )}

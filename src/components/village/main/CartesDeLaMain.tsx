@@ -1,9 +1,10 @@
 /**
  * Les cartes de « La main de Gaulois » : le modèle unique du site (`CarteDeCosmetique`, 28 novembre 2026), aux règles du
- * nouveau duel, comme sur la maquette jouable v21 validée : force 10, le rôle de l'emplacement, les effets en mots
- * d'OpenFront, le bonus de la rareté et celui de la famille ; ni énergie ni repos, que la carte n'écrit plus. Les familiers en
- * carte du même modèle, avec leur bonus de compagnon ; le dos du duel pour une carte cachée ; « Ma carte », la vraie carte
- * du membre (`CarteAnimee`), sans aucun de ses chiffres.
+ * nouveau duel. Depuis la version 2 (29 novembre 2026, maquette des combos validée par le pilote) : sa force, son
+ * emplacement, son effet (son multiplicateur et sa condition, ou piège) et sa famille (les pièces de l'alliance) ; plus de
+ * rôle, de mots-clés ni de bonus de rareté ou de famille. Les familiers en carte du même modèle, avec leur bonus de
+ * compagnon ; le dos du duel pour une carte cachée ; « Ma carte », la vraie carte du membre (`CarteAnimee`), sans aucun de
+ * ses chiffres.
  */
 import { CarteDeCosmetique } from "../CarteDeCosmetique";
 import { CarteAnimee } from "../CarteAnimee";
@@ -16,6 +17,7 @@ import { cleDeLObjet } from "../../../lib/village/fonds-objets";
 import type { Familier } from "../../../lib/village/familiers";
 import type { FinitionDuRayon } from "../../../lib/village/cartes";
 import { ficheDeLaMain } from "../../../lib/village/ecran-main";
+import { CATALOGUE_DU_DUEL } from "../../../../supabase/functions/code-discord/duel/catalogue";
 
 /** La tuile de chaque rôle : celle du duel actuel pour le même emplacement (un dessin ; le nom vient du nouveau duel). */
 const TUILE: Readonly<Record<string, keyof typeof ROLES>> = { arme: "frappe", tete: "tete", haut: "garde", pieds: "elan", bas: "souffle" };
@@ -23,19 +25,20 @@ const urlDuRole = (t: keyof typeof ROLES): string => urlDeLaPlanche(`duel-role|$
 const urlDuMot = (mot: string): string => urlDeLaPlanche(`duel-mot|${mot}|false`, () => iconeDeMot(mot, false));
 
 const EFFETS = new Map<string, EffetsDeCarte | null>();
-/** Ce que la carte d'un objet écrit : son rôle, ses effets, sa rareté et sa famille. */
+/**
+ * Ce que la carte d'un objet écrit : son effet (le nom de son effet unique dans « Coup pour coup » quand il en a un, sinon
+ * « Effet » ou « Piège ») et sa famille ; sur sa face, sa force, son emplacement et son effet en bref.
+ */
 export function effetsDeLaCarte(id: string): EffetsDeCarte | null {
   if (EFFETS.has(id)) return EFFETS.get(id) ?? null;
   const f = ficheDeLaMain(id);
   let effets: EffetsDeCarte | null = null;
   if (f) {
     const t = TUILE[f.emplacement]!;
-    const lignes: LigneDEffet[] = [
-      { icone: urlDuRole(t), cases: 15, gras: f.role, texte: f.roleTexte, ton: null },
-      ...f.effets.map((e): LigneDEffet => ({ icone: urlDuMot(e.mot), cases: 11, gras: e.nom, texte: e.texte, ton: null })),
-    ];
-    if (f.rareteTexte) lignes.push({ icone: null, cases: 11, gras: "Rareté", texte: `${f.rareteTexte}.`, ton: null });
-    if (f.nomDeFamille && f.bonus) lignes.push({ icone: null, cases: 11, gras: f.nomDeFamille, texte: `${f.pieces} pièces font l'alliance. ${f.bonus}`, ton: "panoplie" });
+    const unique = (CATALOGUE_DU_DUEL as Record<string, { u?: string }>)[id]?.u ?? null;
+    const icone = urlDuMot(f.piege ? "voleElan" : "elan");
+    const lignes: LigneDEffet[] = [{ icone, cases: 11, gras: unique ?? (f.piege ? "Piège" : "Effet"), texte: f.roleTexte, ton: "unique" }];
+    if (f.nomDeFamille) lignes.push({ icone: null, cases: 11, gras: f.nomDeFamille, texte: `${f.pieces} pièces font l'alliance.`, ton: "panoplie" });
     effets = {
       duel: {
         role: t,
@@ -43,7 +46,7 @@ export function effetsDeLaCarte(id: string): EffetsDeCarte | null {
         couleurDuRole: ROLES[t].fonce,
         urlDuRole: urlDuRole(t),
         force: f.force,
-        icones: f.effets.slice(0, 3).map((e) => ({ url: urlDuMot(e.mot), nom: e.nom })),
+        icones: [{ url: icone, nom: f.effetBref }],
         unique: null,
         numero: f.numero,
         total: f.total,

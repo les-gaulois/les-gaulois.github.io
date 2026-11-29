@@ -106,7 +106,8 @@ export function rapportDeMonCote(r: Rapport, cote: 0 | 1): Rapport {
     poses: paire(r.poses), scores: paire(r.scores), combinaisons: paire(r.combinaisons), gagnant: camp(r.gagnant),
     mouvements: r.mouvements.map((m) => ({ ...m, camp: camp(m.camp) })), vieAvant: paire(r.vieAvant), vieApres: paire(r.vieApres),
     alliances: r.alliances.map((a) => ({ ...a, camp: camp(a.camp) })), usure: paire(r.usure), farces: paire(r.farces),
-    chances: paire(r.chances), fini: r.fini && { ...r.fini, gagnant: camp(r.fini.gagnant) },
+    chances: paire(r.chances), pieges: (r.pieges ?? []).map((p) => ({ ...p, camp: camp(p.camp) })),
+    fini: r.fini && { ...r.fini, gagnant: camp(r.fini.gagnant) },
   };
 }
 

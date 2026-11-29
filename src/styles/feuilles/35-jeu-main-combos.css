@@ -1,0 +1,122 @@
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- La main de Gaulois : les combos de la version 2 (29 novembre 2026) ---------- */
+/* La maquette des combos validée par le pilote : la secousse de la planche, le front de la manche sur la rivière, le
+   résultat et les annonces au milieu, leurs fonds animés, les chiffres qui claquent, les combinaisons en boutons colorés,
+   la main qui flotte, l'arrière-plan vivant de l'arène et les scènes en relief des effets de carte. Sous l'écran de la
+   main (28-jeu-main.css), classes `mg-…`. Aucune animation ne change une valeur ; « réduire les animations » et la pause
+   de l'en-tête (`:root.fx-off`) les coupent toutes. */
+
+/* La planche secouée quand un gros effet tombe. */
+.mg-socle.mg-secousse { animation: mg-secousse 0.32s ease-out; }
+.mg-socle.mg-secousse-forte { animation: mg-secousse-forte 0.45s ease-out; }
+@keyframes mg-secousse { 0%, 100% { translate: 0 0; } 25% { translate: -3px 1px; } 50% { translate: 3px -1px; } 75% { translate: -2px 0; } }
+@keyframes mg-secousse-forte { 0%, 100% { translate: 0 0; } 15% { translate: -6px 2px; } 35% { translate: 5px -3px; } 55% { translate: -4px 2px; } 75% { translate: 2px -1px; } }
+
+/* Le front de la manche : un ruban d'une ligne dans la rivière, à gauche, plus petit que celui de la machine. */
+.mg-front-plaque { position: absolute; z-index: 4; transform: scale(.8); transform-origin: left top; }
+.mg-tel-front .mg-front-plaque { position: static; transform: none; zoom: .7; max-width: 100%; }
+
+/* Le résultat de la manche et les annonces de la révélation, au milieu de la planche : les lettres crème cernées se
+   lisent sur la carte ; une annonce à la fois, la première ligne en grand, qui arrive d'un bond. */
+.mg-resultat { position: absolute; z-index: 6; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: calc(3 * var(--jeu-p)); pointer-events: none; white-space: nowrap; isolation: isolate; animation: mg-resultat-arrive .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.mg-resultat .mg-resultat-titre { zoom: 1.6; }
+.mg-tel-front .mg-resultat { position: relative; transform: none; }
+.mg-annonce { animation: mg-resultat-arrive .38s cubic-bezier(.2, 1.6, .4, 1) both; }
+.mg-annonce .mg-resultat-titre { zoom: 1.9; }
+/* L'entrée d'une annonce : un petit bug d'écran (les couleurs se décalent un instant), sur le texte seulement. */
+.mg-annonce > :not(canvas) { animation: mg-annonce-bug .32s steps(4) both; }
+@keyframes mg-resultat-arrive { 0% { opacity: 0; scale: .6; } 100% { opacity: 1; scale: 1; } }
+@keyframes mg-annonce-bug { 0% { filter: drop-shadow(4px 0 #ff5fd8) drop-shadow(-4px 0 #3fe0ff); } 50% { filter: drop-shadow(-3px 0 #ff5fd8) drop-shadow(3px 0 #3fe0ff); } 100% { filter: none; } }
+
+/* Le fond animé derrière chaque annonce (Fond.tsx) : une toile de gros pixels, translucide, fondue sur ses bords, sous le
+   texte ; elle arrive en douceur, les grands moments plus présents. */
+.mg-fond { position: absolute; left: 50%; top: 50%; width: min(720px, 96vw); aspect-ratio: 16 / 9; translate: -50% -50%; z-index: -1; pointer-events: none; image-rendering: pixelated; --o: .92; opacity: var(--o);
+  -webkit-mask-image: radial-gradient(closest-side, #000 50%, transparent 100%); mask-image: radial-gradient(closest-side, #000 50%, transparent 100%);
+  animation: mg-fond-arrive .45s ease-out both; }
+.mg-fond-fois-or, .mg-fond-victoire { --o: .9; }
+.mg-fond-defaite, .mg-fond-egalite { --o: .7; }
+@keyframes mg-fond-arrive { 0% { opacity: 0; scale: .7; } 100% { opacity: var(--o); scale: 1; } }
+
+/* Les chiffres d'une annonce : ils claquent en arrivant, l'un après l'autre ; en couleurs, ils font aussi leur vague. */
+.mg-ligne-score { display: inline-flex; align-items: flex-end; gap: calc(4 * var(--jeu-p)); }
+.mg-nombre { display: inline-flex; gap: calc(1 * var(--jeu-p)); zoom: 1.35; }
+.mg-chiffre { display: inline-block; animation: mg-chiffre-claque .34s cubic-bezier(.2, 1.9, .4, 1) both; }
+.mg-chiffre.mg-chiffre-arc { animation: mg-chiffre-claque .34s cubic-bezier(.2, 1.9, .4, 1) both, mg-vague .7s ease-in-out .4s 2; }
+.mg-chiffre-1 { animation-delay: .05s, .45s; } .mg-chiffre-2 { animation-delay: .1s, .5s; } .mg-chiffre-3 { animation-delay: .15s, .55s; }
+.mg-chiffre-4 { animation-delay: .2s, .6s; } .mg-chiffre-5 { animation-delay: .25s, .65s; } .mg-chiffre-6 { animation-delay: .3s, .7s; } .mg-chiffre-7 { animation-delay: .35s, .75s; }
+@keyframes mg-chiffre-claque { 0% { scale: 2.2; opacity: 0; rotate: -12deg; } 70% { scale: .9; opacity: 1; rotate: 4deg; } 100% { scale: 1; rotate: 0deg; } }
+@keyframes mg-vague { 0%, 100% { translate: 0 0; } 40% { translate: 0 calc(-5 * var(--jeu-p)); } }
+
+/* Le bug des cartes introuvables : la planche tremble en décalant ses couleurs, des lignes d'écran passent. */
+.mg-socle.mg-bug { animation: mg-bug .65s steps(8) both; }
+.mg-socle.mg-bug::after { content: ""; position: absolute; inset: 0; z-index: 30; pointer-events: none; background: repeating-linear-gradient(0deg, rgb(92 255 122 / .10) 0 2px, transparent 2px 5px); animation: mg-lignes .65s linear both; }
+@keyframes mg-bug { 0%, 100% { translate: 0 0; filter: none; } 20% { translate: 4px 0; filter: drop-shadow(3px 0 #ff5fd8) drop-shadow(-3px 0 #3fe0ff); } 45% { translate: -5px 1px; } 70% { translate: 3px -1px; filter: drop-shadow(-3px 0 #ff5fd8) drop-shadow(3px 0 #3fe0ff); } }
+@keyframes mg-lignes { from { opacity: 1; background-position: 0 0; } to { opacity: 0; background-position: 0 40px; } }
+
+/* La frappée est plus haute que les petites capitales : le panneau de la planche la montre un peu plus petite pour tenir. */
+.mg-combi .jeu-px { zoom: .8; }
+
+/* Les combinaisons proposées : de vrais boutons, une couleur par genre (écriture crème, contraste 5,5 à 8,5 sur chaque
+   fond), qui arrivent l'un après l'autre ; le meilleur luit doucement ; au survol, ses cartes se lèvent dans la main. */
+.mg-idee { --combi: #4a5266; display: grid; grid-template-columns: 1fr auto; align-items: center; justify-items: start; width: 100%; gap: 0 12px; margin: 0 0 2px; padding: 2px 10px 3px; border: 2px solid rgb(246 241 227 / .45); border-radius: 6px; background: var(--combi); box-shadow: 0 3px 0 rgb(7 11 31 / .45); transition: transform .12s ease, filter .12s ease; animation: mg-idee-arrive .4s cubic-bezier(.2, 1.6, .4, 1) both; }
+.mg-idee-c1, .mg-idee-c2 { --combi: #17693a; }
+.mg-idee-c3 { --combi: #5a2596; }
+.mg-idee-c4 { --combi: #a81d2f; }
+.mg-idee-c5 { --combi: #8a5a00; }
+.mg-idee:nth-of-type(2) { animation-delay: .08s; } .mg-idee:nth-of-type(3) { animation-delay: .16s; }
+.mg-idee:first-of-type { animation: mg-idee-arrive .4s cubic-bezier(.2, 1.6, .4, 1) both, mg-idee-lueur 2.6s ease-in-out .5s infinite; }
+.mg-idee:hover, .mg-idee:focus-visible { border-color: #ffd84a; filter: brightness(1.15); transform: translateY(-1px); outline: none; }
+.mg-idee:active { transform: translateY(2px); box-shadow: 0 1px 0 rgb(7 11 31 / .45); }
+.mg-idee-nom { display: grid; justify-items: start; gap: 1px; }
+@keyframes mg-idee-arrive { 0% { opacity: 0; translate: -18px 0; scale: .9; } 100% { opacity: 1; translate: 0 0; scale: 1; } }
+@keyframes mg-idee-lueur { 0%, 100% { box-shadow: 0 3px 0 rgb(7 11 31 / .45), 0 0 0 0 rgb(255 216 74 / 0); } 50% { box-shadow: 0 3px 0 rgb(7 11 31 / .45), 0 0 0 4px rgb(255 216 74 / .55); } }
+.mg-main .mg-carte.mg-dans-idee .cc-carte { translate: 0 -14px; outline: 3px solid #ffd84a; outline-offset: 2px; transition: translate .18s ease; }
+
+/* La main flotte doucement, chaque carte à son rythme (arrêtée au survol) ; une carte posée claque dans sa case. */
+.mg-main .mg-carte:not(.mg-arrive) { animation: mg-flotte 3.4s ease-in-out infinite; }
+.mg-main .mg-carte:not(.mg-arrive):nth-child(2n) { animation-duration: 3.9s; animation-delay: -1.1s; }
+.mg-main .mg-carte:not(.mg-arrive):nth-child(3n) { animation-duration: 3.1s; animation-delay: -2.2s; }
+.mg-main .mg-carte:hover { animation-play-state: paused; }
+@keyframes mg-flotte { 0%, 100% { translate: 0 0; rotate: 0deg; } 50% { translate: 0 -4px; rotate: .7deg; } }
+.mg-carte.mg-posee { animation: mg-claque .3s cubic-bezier(.2, 1.7, .4, 1) both; }
+@keyframes mg-claque { 0% { scale: 1.3; rotate: -5deg; } 100% { scale: 1; rotate: 0deg; } }
+
+/* L'arrière-plan vivant (ambiance de fx.ts) : flammes des braseros, lueur, braises en petites flammes de pixels, reflet de
+   vent sur les étendards, poussière. */
+.mg-ambiance { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.mg-brasero { position: absolute; width: 0; height: 0; }
+.mg-flamme { position: absolute; left: -10px; bottom: 0; width: 20px; height: 22px; transform-origin: 50% 100%; image-rendering: pixelated;
+  background: radial-gradient(ellipse 45% 60% at 50% 88%, #fff1a8 0 30%, #ffd84a 31% 48%, #ff9a2e 49% 70%, rgb(242 112 63 / .85) 71% 86%, transparent 87%);
+  animation: mg-flamme 1s steps(5) infinite var(--d); }
+.mg-lueur { position: absolute; left: -46px; bottom: -40px; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle, rgb(255 170 60 / .32), rgb(255 170 60 / 0) 70%); animation: mg-lueur 3.2s ease-in-out infinite var(--d); }
+.mg-braise { position: absolute; left: -1px; bottom: 14px; width: 2px; height: 2px; background: #fff1a8; opacity: 0; animation: mg-braise 3s linear infinite;
+  box-shadow: 0 -2px 0 #ffd84a, 0 -4px 0 #ff9a2e, -2px 0 0 #ff9a2e, 2px 0 0 #ff9a2e, 0 2px 0 #ff5a1f, -2px 2px 0 rgb(255 90 31 / .6), 2px 2px 0 rgb(255 90 31 / .6); }
+.mg-braise:nth-of-type(3) { --x: -9px; animation-delay: calc(var(--d) - 1s); animation-duration: 3.4s; }
+.mg-braise:nth-of-type(4) { --x: 7px; animation-delay: calc(var(--d) - 2s); }
+.mg-braise:nth-of-type(5) { --x: -3px; animation-delay: calc(var(--d) - .4s); animation-duration: 2.6s; }
+.mg-vent { position: absolute; width: 32px; height: 38px; background: linear-gradient(180deg, rgb(246 241 227 / 0), rgb(246 241 227 / .24), rgb(246 241 227 / 0)); animation: mg-vent 6s ease-in-out infinite var(--d); }
+.mg-poussiere { position: absolute; width: 3px; height: 3px; background: rgb(150 165 200 / .7); opacity: 0; animation: mg-poussiere var(--t) linear infinite var(--d); }
+@keyframes mg-flamme { 0% { transform: scale(1, 1) translateX(0); } 25% { transform: scale(1.06, 1.18) translateX(-1px); } 50% { transform: scale(.96, .92) translateX(1px); } 75% { transform: scale(1.04, 1.1) translateX(0); } 100% { transform: scale(1, 1) translateX(0); } }
+@keyframes mg-lueur { 0%, 100% { opacity: .65; scale: 1; } 50% { opacity: 1; scale: 1.12; } }
+@keyframes mg-braise { 0% { opacity: 0; translate: 0 0; } 15% { opacity: 1; } 100% { opacity: 0; translate: var(--x, 4px) -70px; } }
+@keyframes mg-vent { 0% { opacity: 0; translate: 0 0; } 30% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; translate: 0 70px; } }
+@keyframes mg-poussiere { 0% { opacity: 0; translate: 0 0; } 15% { opacity: .8; } 85% { opacity: .8; } 100% { opacity: 0; translate: var(--x) -260px; } }
+
+/* La scène en relief d'un effet de carte (fx3d.ts) : de vrais gros pixels. */
+.mg-scene-3d { image-rendering: pixelated; }
+
+/* Rien ne bouge avec « réduire les animations » ; la pause de l'en-tête fige tout. */
+@media (prefers-reduced-motion: reduce) {
+  .mg-socle.mg-secousse, .mg-socle.mg-secousse-forte, .mg-resultat, .mg-annonce, .mg-annonce > :not(canvas), .mg-fond, .mg-chiffre,
+  .mg-socle.mg-bug, .mg-socle.mg-bug::after, .mg-idee, .mg-idee:first-of-type, .mg-main .mg-carte, .mg-carte.mg-posee, .mg-ambiance * { animation: none !important; }
+  .mg-idee { transition: none; }
+  .mg-idee:hover, .mg-idee:active { transform: none; }
+  .mg-main .mg-carte.mg-dans-idee .cc-carte { translate: none; }
+  .mg-braise, .mg-poussiere, .mg-vent, .mg-scene-3d { display: none; }
+}
+:root.fx-off .mg-socle, :root.fx-off .mg-resultat, :root.fx-off .mg-annonce, :root.fx-off .mg-annonce > :not(canvas), :root.fx-off .mg-fond,
+:root.fx-off .mg-chiffre, :root.fx-off .mg-socle.mg-bug::after, :root.fx-off .mg-idee, :root.fx-off .mg-idee:first-of-type,
+:root.fx-off .mg-main .mg-carte, :root.fx-off .mg-carte.mg-posee { animation: none !important; }
+:root.fx-off .mg-ambiance * { animation-play-state: paused !important; }
+:root.fx-off .mg-scene-3d { display: none; }

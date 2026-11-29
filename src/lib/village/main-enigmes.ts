@@ -32,14 +32,17 @@ export interface CampDEnigme {
   /** Le familier : sa famille (-1 aucun, jamais les Drôles) et son chiffre. */
   comp: number;
   compN: number;
+  /** La manche d'avant : 1 gagnée, -1 perdue, 0 aucune. */
+  issue: number;
 }
 
 export interface EnigmeDeLaMain {
   id: string;
   /** 1 facile, 2 moyenne, 3 rusée (le plus gros score ne gagne pas). */
   niveau: 1 | 2 | 3;
-  /** La manche (l'usure frappe dès la 12e). */
+  /** La manche (l'usure frappe dès la 12e) et son front (rang dans `FRONTS`). */
   manche: number;
+  front: number;
   toi: CampDEnigme;
   /** La machine : `cartes` est sa pose, montrée face visible. */
   machine: CampDEnigme;
@@ -54,18 +57,18 @@ export const ENIGMES = ENIGMES_DE_LA_MAIN;
 export const enigmeParId = (id: string): EnigmeDeLaMain | null => ENIGMES.find((e) => e.id === id) ?? null;
 
 /** Un camp du moteur, rebâti depuis l'énigme : ses cartes sont toute sa main, dans l'ordre. */
-export function campDeLEnigme(c: CampDEnigme, machine: number): Camp {
+export function campDeLEnigme(c: CampDEnigme, machine: number, manche: number, front: number): Camp {
   const paquet = cartesDuPaquet(c.cartes);
   return {
     paquet, pioche: [], main: paquet.map((_, i) => i), defausse: [], vie: c.vie, vieMax: c.vieMax, elan: c.elan, elanP: 0, gelP: 0,
     saign: c.saign, basUses: c.basUses, pan: c.pan, coupBonus: c.coupBonus, fuseeFaite: c.fuseeFaite, limite: c.limite, machine,
-    moins: c.moins, moinsP: 0, perte: c.perte, defausses: 0, comp: c.comp, compN: c.compN,
+    moins: c.moins, moinsP: 0, perte: c.perte, defausses: 0, comp: c.comp, compN: c.compN, num: manche, front, issue: c.issue,
   };
 }
 
 /** Le duel de l'énigme, prêt à résoudre la manche (une graine quelconque : aucune chance n'y joue). */
 export function duelDeLEnigme(e: EnigmeDeLaMain): Duel {
-  return { camps: [campDeLEnigme(e.toi, JOUEUR), campDeLEnigme(e.machine, ECONOME)], num: e.manche, hasard: hasardDe(1), fini: null };
+  return { camps: [campDeLEnigme(e.toi, JOUEUR, e.manche, e.front), campDeLEnigme(e.machine, ECONOME, e.manche, e.front)], num: e.manche, hasard: hasardDe(1), fini: null };
 }
 
 /** Le masque sur ta main d'une liste de rangs (0 à 7). */

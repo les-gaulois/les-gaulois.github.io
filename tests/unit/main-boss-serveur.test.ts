@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import { BOSS_DE_LA_MAIN, bossDuJourDeLaMain, cartesDuBoss, familierDuBoss, poserLeBoss } from "../../supabase/functions/code-discord/duel/main/boss";
-import { JOUEUR, PAQUET_DE_DEPART, cartesDuPaquet, choisir, choisirDefausse, debutDeManche, defausser, nouveauDuel, resoudre } from "../../supabase/functions/code-discord/duel/main/index";
+import { JOUEUR, PAQUET_DE_DEPART, REGLES, cartesDuPaquet, choisir, choisirDefausse, debutDeManche, defausser, nouveauDuel, resoudre } from "../../supabase/functions/code-discord/duel/main/index";
 import { journalDuHasard } from "./main-journal";
 import { blocDansLaMigration } from "../../scripts/fabriquer-sql-main";
 import { blocSqlDesBoss } from "../../scripts/fabriquer-sql-main-boss";
@@ -56,13 +56,12 @@ const sources = async (uid: string): Promise<string[]> =>
   (await db.query<{ s: string }>("select source as s from internal.sentier_gains where user_id = $1 and jour = internal.duel_jour(now()) and source like 'duel/%' order by source", [uid])).rows.map((r) => r.s);
 
 describe("le boss du jour sur le serveur", () => {
-  it("la migration recopie le bloc des boss écrit depuis boss.ts", () => {
-    const sql = readFileSync(`supabase/migrations/${MIGRATION}`, "utf8").replace(/\r\n/g, "\n");
+  it("la dernière migration qui porte le bloc des boss le recopie depuis boss.ts", () => {
+    const avecBloc = migrations().filter((m) => readFileSync(`supabase/migrations/${m}`, "utf8").includes("-- <main-boss>"));
+    // la phase 5, puis la version 2 des règles, qui règle de nouveau leur territoire en plus
+    expect(avecBloc).toEqual([MIGRATION, "20261129010000_main_de_gaulois_v2.sql"]);
+    const sql = readFileSync(`supabase/migrations/${avecBloc.at(-1)!}`, "utf8").replace(/\r\n/g, "\n");
     expect(blocDansLaMigration(sql, "boss")).toBe(blocSqlDesBoss());
-    // Aucune migration d'après ne réécrit le boss : celle-ci reste la sienne.
-    const apres = migrations().filter((m) => m > MIGRATION);
-    for (const m of apres) expect(readFileSync(`supabase/migrations/${m}`, "utf8"), m).not.toMatch(/main_boss|boss_du_jour/i);
-    expect(migrations()).toContain(MIGRATION);
   });
 
   it("le même boss que le TypeScript, chaque jour", async () => {
@@ -82,7 +81,7 @@ describe("le boss du jour sur le serveur", () => {
     expect(r.partie).toMatchObject({ contre: "machine", niveau: boss.machine === 1 ? "econome" : "glouton", numero: 0, compte: false, manche: 1 });
     expect(r.partie.machine.familier).toEqual(familierDuBoss(boss));
     const ferme = familierDuBoss(boss)[0] === 0 ? [15, 17, 20, 23, 26][familierDuBoss(boss)[1]]! : 0;
-    expect(r.partie.machine.vie_max).toBe(200 + boss.territoire + ferme);
+    expect(r.partie.machine.vie_max).toBe(REGLES.territoire + boss.territoire + ferme);
     const ligne = (await db.query<{ pm: string[]; boss: string }>("select paquet_machine as pm, boss from internal.main_parties where id = $1", [r.partie.partie])).rows[0]!;
     expect(ligne).toEqual({ pm: boss.paquet, boss: boss.id });
     expect((ok(await gains(titulaire)) as GainsDeLaMain).en_cours).toEqual({ partie: r.partie.partie, boss: boss.id });
@@ -222,7 +221,7 @@ describe("le boss du jour sur le serveur", () => {
   });
 
   it("le fichier à coller s'installe sur une base qui a les phases 1, 2 et 4, deux fois, et dit sa version", async () => {
-    const base = await baseDeTest({ sauf: [MIGRATION] });
+    const base = await baseDeTest({ sauf: migrations().filter((m) => m >= MIGRATION) });
     for (let i = 0; i < 2; i++) {
       const r = await base.exec(texteAColler());
       expect(r.at(-1)?.rows[0], `passage ${i + 1}`).toEqual({ controle: ATTENDU });

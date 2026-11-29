@@ -1,7 +1,9 @@
 /**
  * Le moteur de « La main de Gaulois », en entiers : le moteur de la maquette v21 (28 novembre 2026), réduit au réglage v21
  * et porté pour que le serveur le refasse au bit près (`internal.main_*`, migration 20261128002000_main_de_gaulois, comparée
- * à ce fichier par `tests/unit/main-parite.test.ts`). Rien d'autre ne change que les nombres à virgule et le hasard :
+ * à ce fichier par `tests/unit/main-parite.test.ts`), puis la version 2 des règles (29 novembre 2026, migration
+ * 20261129010000_main_de_gaulois_v2 : l'effet de chaque carte, les pièges, les fronts, dos au mur, le coup selon l'écart et
+ * la mêlée ; plus de mots-clés, de rôles ni de bonus de famille). Rien d'autre ne change que les nombres à virgule et le hasard :
  * - les multiplicateurs sont en centièmes et le score s'arrondit une seule fois, vers le bas, à la fin ;
  * - les réserves (trois quarts de l'usure) s'arrondissent vers le bas, comme dans la maquette ;
  * - les tirages (mélanges, machine du hasard, chances des raretés, farce des Drôles) suivent la graine de Park et Miller.
@@ -20,9 +22,8 @@
  * (l'essai, la parité de la phase 1).
  */
 import {
-  ALLIANCE, ANTI_FATIGUE, ARDEUR, ARME, ASSOMME, BAS, BRULE, CIEL, DROLES, ELAN, EPINES, EXECUTE, FERME, FORET, GEL, HAUT,
-  INARRETABLE, INFATIGABLE, LEGENDES, LOURD, MURAILLE, NOMBRE_DE_FAMILLES, PERCE, PIEDS, PLEIN, PURGE, RAGE, REGAL, REGLES as R,
-  REMPART, REVEIL, SAIGNE, TETE, VAMPIRE, VIF, VOLE_ELAN, bonusDe, chance, entier, hasardDe, melanger,
+  ARDEUR, ARME, ASSAUT_GENERAL, BOMBARDEMENT, CIEL, DROLES, FERME, FORET, FRONTS, GUERRE_TOTALE, LEGENDES, LOURD, MOBILISATION,
+  NOMBRE_DE_FAMILLES, PETITE_TROUPE, PIEGE, PILLAGE, REGLES as R, VIF, chance, entier, hasardDe, melanger,
 } from "./regles.ts";
 import type { CarteDeLaMain, Hasard } from "./regles.ts";
 
@@ -64,6 +65,11 @@ export interface Camp {
   /** Le familier : sa famille (-1 : aucun) et son chiffre (`REGLES.familiers`). */
   comp: number;
   compN: number;
+  /** La manche en cours (0 avant la première) et son front (rang dans `FRONTS`), les mêmes pour les deux camps. */
+  num: number;
+  front: number;
+  /** La manche d'avant : 1 gagnée, -1 perdue, 0 aucune, égalité ou mêlée. */
+  issue: number;
 }
 
 export interface Fin {
@@ -116,7 +122,7 @@ function nouveauCamp(paquet: readonly CarteDeLaMain[], machine: number, h: Hasar
   return {
     paquet, pioche: pioche ? memesPlaces(places, pioche) : melanger(places, h), main: [], defausse: [], vie: R.territoire, vieMax: R.territoire,
     elan: 0, elanP: 0, gelP: 0, saign: 0, basUses: 0, pan: -1, coupBonus: 0, fuseeFaite: false, limite: R.pose, machine,
-    moins: 0, moinsP: 0, perte: 0, defausses: 0, comp: -1, compN: 0,
+    moins: 0, moinsP: 0, perte: 0, defausses: 0, comp: -1, compN: 0, num: 0, front: 0, issue: 0,
   };
 }
 
@@ -157,15 +163,20 @@ export function nouveauDuel(o: {
 }
 
 /**
- * Le début d'une manche : la pioche (sauf à la première) et ce qui passe d'une manche à l'autre. Rend les places piochées.
- * Avec `graine`, les tirages de cette manche repartent de cette graine (celle que le serveur tire à chaque manche).
+ * Le début d'une manche : son front (la graine où en est le hasard, modulo 7, sans tirage : le serveur tire une graine neuve
+ * à chaque manche), la pioche (sauf à la première) et ce qui passe d'une manche à l'autre. Rend les places piochées. Avec
+ * `graine`, les tirages de cette manche repartent de cette graine (celle que le serveur tire à chaque manche).
  */
 export function debutDeManche(G: Duel, graine?: number): [number[], number[]] {
   if (G.fini) throw new Error("duel fini");
   if (graine !== undefined) G.hasard.graine = hasardDe(graine).graine;
-  const num = ++G.num;
+  const num = ++G.num, front = G.hasard.graine % FRONTS.length;
   const pioches: [number[], number[]] = [[], []];
-  for (const c of G.camps) c.defausses = R.defausses;
+  for (const c of G.camps) {
+    c.defausses = R.defausses;
+    c.num = num;
+    c.front = front;
+  }
   if (num > 1) {
     G.camps.forEach((c, ci) => {
       const avant = c.main.length;
@@ -178,6 +189,10 @@ export function debutDeManche(G: Duel, graine?: number): [number[], number[]] {
       c.moins = c.moinsP;
       c.moinsP = 0;
     });
+  }
+  for (const c of G.camps) {
+    if (front === PETITE_TROUPE) c.limite = Math.min(c.limite, R.petiteTroupe);
+    else if (front === MOBILISATION) c.limite++;
   }
   return pioches;
 }
@@ -216,62 +231,107 @@ export function refusDeLaPose(c: Camp, mask: number): string | null {
 
 /** Le multiplicateur du familier des légendes, en centièmes, quand on a moins de territoire que l'autre. */
 export const foisDuFamilier = (c: Camp, a: Camp): number => (c.comp === LEGENDES && c.vie < a.vie ? c.compN : 100);
+/** Dos au mur : 60 de territoire ou moins, et derrière. */
+export const dosAuMur = (c: Camp, a: Camp): boolean => c.vie <= R.dosAuMur && c.vie < a.vie;
+/** Ce que le camp multiplie à tout score, en centièmes : son familier des légendes, puis fois 1,5 dos au mur. */
+export function foisDuCamp(c: Camp, a: Camp): number {
+  const f = foisDuFamilier(c, a);
+  return dosAuMur(c, a) ? Math.floor((f * R.foisDosAuMur) / 100) : f;
+}
 /** La force en plus d'une pose qui fait un assaut groupé (familier de la forêt). */
 export const assautDuFamilier = (c: Camp): number => (c.comp === FORET ? c.compN : 0);
-/** Les multiplicateurs du camp, en centièmes : ceux de la règle, ou ceux de son alliance. */
+/** Les multiplicateurs des combinaisons, en centièmes : ceux de la règle, une fois de plus aux assauts groupés pendant l'assaut général. */
 export function multiplicateursDe(c: Camp): number[] {
-  const M = R.fois.slice(), b = bonusDe(c.pan);
-  if (b.foisAlliance) M[ALLIANCE] = b.foisAlliance;
-  if (b.foisArmee) M[4] = b.foisArmee;
+  const M = R.fois.slice();
+  if (c.front === ASSAUT_GENERAL) {
+    M[1]! += 100;
+    M[2]! += 100;
+  }
   return M;
 }
-/** La force d'une carte posée. */
-function forceDeLaCarte(x: CarteDeLaMain, c: Camp, derriere: boolean, atomique: boolean): number {
-  let f = R.force + R.navire * x.k[LOURD]! + (derriere ? x.k[RAGE]! : 0) + (atomique ? x.k[EXECUTE]! : 0);
-  if (x.slot === ARME) f += bonusDe(c.pan).armes;
-  return f + R.rareteForce[x.rar]!;
+/** Les cartes d'une pose par emplacement. */
+export function parEmplacement(P: readonly CarteDeLaMain[]): number[] {
+  const n = [0, 0, 0, 0, 0];
+  for (const x of P) n[x.slot]!++;
+  return n;
 }
-/** Ce qui s'ajoute à toute pose du camp : la force d'avance, la fusée, moins l'embargo, et la rage de son alliance. */
-function forceDuCamp(c: Camp, derriere: boolean): number {
-  return c.elan + c.coupBonus - c.moins + (derriere ? bonusDe(c.pan).rage : 0);
-}
-/** Le score arrondi vers le bas : la force, fois le multiplicateur, fois celui du familier, en centièmes. */
-const arrondi = (force: number, mult: number, fois: number): number => Math.floor((Math.max(0, force) * mult * fois) / 10000);
-
-/** Le score d'une pose et sa combinaison (rang dans `COMBINAISONS`). Une pose vide vaut 0. */
-export function scoreDe(P: readonly CarteDeLaMain[], c: Camp, a: Camp): [number, number] {
-  if (!P.length) return [0, 0];
-  const derriere = c.vie < a.vie, atomique = a.vie <= R.seuilAtomique;
-  let sum = forceDuCamp(c, derriere), W = 0, nPl = 0;
-  const parSlot = [0, 0, 0, 0, 0], fc = new Array<number>(NOMBRE_DE_FAMILLES).fill(0), pf = fc.slice(), fs = fc.slice(), pieces = fc.slice();
+/** La combinaison d'une pose (rang dans `COMBINAISONS`). */
+export function combinaisonDe(P: readonly CarteDeLaMain[], c: Camp): number {
+  const fc = new Array<number>(NOMBRE_DE_FAMILLES).fill(0), fs = fc.slice(), pieces = fc.slice();
   for (const x of P) {
-    sum += forceDeLaCarte(x, c, derriere, atomique);
-    parSlot[x.slot]!++;
-    if (x.fam >= 0) {
-      fc[x.fam]!++;
-      fs[x.fam]! |= 1 << x.slot;
-      pieces[x.fam] = x.pieces;
-    }
-    if (x.k[ARDEUR]! > 0) {
-      W++;
-      if (x.fam >= 0) pf[x.fam]!++;
-    }
-    if (x.k[PLEIN]! > 0) nPl++;
+    if (x.fam < 0) continue;
+    fc[x.fam]!++;
+    fs[x.fam]! |= 1 << x.slot;
+    pieces[x.fam] = x.pieces;
   }
-  sum += R.usine * nPl;
   let dist = 0, maxc = 0;
-  for (const v of parSlot) if (v) { dist++; if (v > maxc) maxc = v; }
-  if (maxc >= 2) sum += assautDuFamilier(c);
+  for (const v of parEmplacement(P)) if (v) { dist++; if (v > maxc) maxc = v; }
   const M = multiplicateursDe(c);
   let lab = 0, mult = M[0]!;
   if (maxc >= 3 && M[2]! >= mult) { lab = 2; mult = M[2]!; } else if (maxc === 2 && M[1]! >= mult) { lab = 1; mult = M[1]!; }
   for (let f = 0; f < NOMBRE_DE_FAMILLES; f++) {
     if (!fc[f]) continue;
-    if (fc[f]! >= R.portMin && fc[f]! + W - pf[f]! >= pieces[f]! && M[3]! >= mult) { lab = 3; mult = M[3]!; }
+    if (fc[f]! >= R.portMin && fc[f]! >= pieces[f]! && M[3]! >= mult) { lab = 3; mult = M[3]!; }
     if (fs[f] === 31 && M[5]! >= mult) { lab = 5; mult = M[5]!; }
   }
-  if (dist === 5 && M[4]! > mult) { lab = 4; mult = M[4]!; }
-  return [arrondi(sum, mult, foisDuFamilier(c, a)), lab];
+  return dist === 5 && M[4]! > mult ? 4 : lab;
+}
+
+/**
+ * Si la condition `cond` (rang dans `CONDITIONS`) tient pour la carte `x` de la pose `P`, de combinaison `lab` et de cartes
+ * par emplacement `parSlot`.
+ */
+export function conditionTenue(cond: number, x: CarteDeLaMain, P: readonly CarteDeLaMain[], parSlot: readonly number[], lab: number, c: Camp, a: Camp): boolean {
+  switch (cond) {
+    case 0: return lab === 1 || lab === 2;
+    case 1: return c.vie < a.vie;
+    case 2: return c.vie > a.vie;
+    case 3: return parSlot[x.slot]! >= 2;
+    case 4: return parSlot[x.slot] === 1;
+    case 5: return P.length <= 3;
+    case 6: return P.length >= 5;
+    case 7: return P.length === 4;
+    case 8: return c.issue > 0;
+    case 9: return c.issue < 0;
+    case 10: return c.num >= 6;
+    case 11: return c.num <= 3;
+    case 12: return c.num % 2 === 1;
+    case 13: return c.num % 2 === 0;
+    default: throw new Error("condition inconnue");
+  }
+}
+/** L'effet d'une carte posée : son multiplicateur (en centièmes, 100 pour un piège), si sa condition tient, et sa force en plus. */
+export interface EffetPose {
+  fois: number;
+  double: boolean;
+  piege: boolean;
+  plus: number;
+}
+/** L'effet de chaque carte d'une pose de combinaison `lab`, dans l'ordre de la pose. */
+export function effetsDeLaPose(P: readonly CarteDeLaMain[], c: Camp, a: Camp, lab: number): EffetPose[] {
+  const parSlot = parEmplacement(P);
+  return P.map((x) => {
+    if (x.effet === PIEGE) return { fois: 100, double: false, piege: true, plus: 0 };
+    const double = conditionTenue(x.effet, x, P, parSlot, lab, c, a);
+    return { fois: (double ? R.foisSousCondition : R.foisToujours)[x.rar]!, double, piege: false, plus: R.forceDeLEffet[x.rar]! };
+  });
+}
+/** Le multiplicateur des cartes d'une pose, en centièmes : chacun à son tour, arrondi vers le bas à chaque fois. */
+export const foisDesCartes = (E: readonly EffetPose[]): number => E.reduce((f, e) => Math.floor((f * e.fois) / 100), 100);
+/** Le score arrondi vers le bas : la force, fois le multiplicateur, fois celui du camp, en centièmes. */
+const arrondi = (force: number, mult: number, fois: number): number => Math.floor((Math.max(0, force) * mult * fois) / 10000);
+/** La force d'une pose : 10 par carte, la force d'avance, le familier de la forêt pour un assaut groupé, la force des effets. */
+const forceDeLaPose = (P: readonly CarteDeLaMain[], c: Camp, E: readonly EffetPose[]): number =>
+  c.elan + R.force * P.length + (Math.max(...parEmplacement(P)) >= 2 ? assautDuFamilier(c) : 0) + E.reduce((s, e) => s + e.plus, 0);
+
+/**
+ * Le score d'une pose et sa combinaison (rang dans `COMBINAISONS`) : la force, fois le multiplicateur de la combinaison,
+ * fois celui du camp (arrondi vers le bas), puis fois celui des cartes (arrondi vers le bas). Une pose vide vaut 0.
+ */
+export function scoreDe(P: readonly CarteDeLaMain[], c: Camp, a: Camp): [number, number] {
+  if (!P.length) return [0, 0];
+  const lab = combinaisonDe(P, c), E = effetsDeLaPose(P, c, a, lab);
+  return [Math.floor((arrondi(forceDeLaPose(P, c, E), multiplicateursDe(c)[lab]!, foisDuCamp(c, a)) * foisDesCartes(E)) / 100), lab];
 }
 
 /** La famille de l'alliance que fait une pose (celle qui deviendrait active), ou -1. */
@@ -295,106 +355,56 @@ export interface DetailDuScore {
   forces: { force: number; parts: { quoi: string; n: number }[] }[];
   extras: { quoi: string; n: number }[];
   somme: number;
-  /** Le multiplicateur de la combinaison et celui du familier, en centièmes. */
+  /** Le multiplicateur de la combinaison et celui du camp (familier des légendes, dos au mur), en centièmes. */
   mult: number;
   fois: number;
+  /** Le multiplicateur des cartes, en centièmes, et l'effet de chacune. */
+  foisCartes: number;
+  effets: EffetPose[];
   combinaison: number;
   score: number;
   alliance: number;
 }
 export function detailDuScore(P: readonly CarteDeLaMain[], c: Camp, a: Camp): DetailDuScore {
-  const derriere = c.vie < a.vie, atomique = a.vie <= R.seuilAtomique, b = bonusDe(c.pan);
   const extras: { quoi: string; n: number }[] = [];
   const ajoute = (quoi: string, n: number): void => void (n && extras.push({ quoi, n }));
+  const combinaison = combinaisonDe(P, c), effets = effetsDeLaPose(P, c, a, combinaison);
   ajoute("offensive", c.elan);
-  ajoute("fusee", c.coupBonus);
-  ajoute("embargo", -c.moins);
-  if (derriere) ajoute("famille-rage", b.rage);
-  const forces = P.map((x) => {
+  const forces = P.map((_, i) => {
     const parts: { quoi: string; n: number }[] = [{ quoi: "base", n: R.force }];
-    const part = (quoi: string, n: number): void => void (n && parts.push({ quoi, n }));
-    part("lourd", R.navire * x.k[LOURD]!);
-    if (derriere) part("rage", x.k[RAGE]!);
-    if (atomique) part("execute", x.k[EXECUTE]!);
-    if (x.slot === ARME) part("famille-armes", b.armes);
-    part("rarete", R.rareteForce[x.rar]!);
+    if (effets[i]!.plus) parts.push({ quoi: "effet", n: effets[i]!.plus });
     return { force: parts.reduce((s, p) => s + p.n, 0), parts };
   });
-  ajoute("plein", R.usine * P.filter((x) => x.k[PLEIN]! > 0).length);
-  const cpt = [0, 0, 0, 0, 0];
-  for (const x of P) cpt[x.slot]!++;
-  if (cpt.some((v) => v >= 2)) ajoute("familier", assautDuFamilier(c));
+  if (Math.max(...parEmplacement(P)) >= 2) ajoute("familier", assautDuFamilier(c));
   const somme = forces.reduce((s, f) => s + f.force, 0) + extras.reduce((s, e) => s + e.n, 0);
-  const [score, combinaison] = scoreDe(P, c, a);
-  const mult = multiplicateursDe(c)[combinaison]!, fois = foisDuFamilier(c, a);
-  if (P.length && score !== arrondi(somme, mult, fois)) throw new Error("détail du score faux");
-  return { forces, extras, somme, mult, fois, combinaison, score, alliance: allianceDe(P, c) };
+  const mult = multiplicateursDe(c)[combinaison]!, fois = foisDuCamp(c, a), foisCartes = foisDesCartes(effets);
+  const score = P.length ? Math.floor((arrondi(somme, mult, fois) * foisCartes) / 100) : 0;
+  if (score !== scoreDe(P, c, a)[0]) throw new Error("détail du score faux");
+  return { forces, extras, somme, mult, fois, foisCartes, effets, combinaison, score, alliance: allianceDe(P, c) };
 }
 
 /* ---------- La machine ---------- */
 
-/** La force de chaque carte de la main et ce qui s'ajoute à toute pose, pour le choix de la machine. */
-function forcesDeLaMain(c: Camp, a: Camp): { ft: number[]; bonus: number } {
-  const derriere = c.vie < a.vie, atomique = a.vie <= R.seuilAtomique;
-  return { ft: c.main.map((p) => forceDeLaCarte(carte(c, p), c, derriere, atomique)), bonus: forceDuCamp(c, derriere) };
-}
+/** La force de chaque carte de la main, pour la réserve de l'économe : 10 pour toutes depuis la version 2. */
+const forcesDeLaMain = (c: Camp): number[] => c.main.map(() => R.force);
 
 /**
- * La meilleure pose (son masque) parmi toutes celles de la main, hors des cartes de `interdit` : le plus gros score, puis
- * le moins de places. Chaque pose se calcule depuis celle qui a une carte de moins (sa plus petite retirée). Rend 0 si
- * aucune pose n'est permise.
+ * La meilleure pose (son masque) parmi toutes celles de la main, hors des cartes de `interdit` : la plus grosse valeur (le
+ * score, plus 60 centièmes du score par piège posé, que la machine compte voler), puis le moins de places, puis le plus
+ * petit masque. Rend 0 si aucune pose n'est permise.
  */
 export function meilleurePose(c: Camp, a: Camp, interdit: number): number {
   const n = c.main.length;
   if (!n) return 0;
   if (n > 10) throw new Error("main trop grande");
-  const { ft, bonus } = forcesDeLaMain(c, a);
-  const main = c.main.map((p) => carte(c, p));
-  const M = multiplicateursDe(c), xf = foisDuFamilier(c, a), fa = assautDuFamilier(c);
-  // Les familles qui peuvent faire une alliance avec les cartes permises.
-  const fc = new Array<number>(NOMBRE_DE_FAMILLES).fill(0), pf = fc.slice(), pieces = fc.slice();
-  let W = 0;
-  main.forEach((x, i) => {
-    if (interdit & (1 << i)) return;
-    if (x.fam >= 0) { fc[x.fam]!++; pieces[x.fam] = x.pieces; }
-    if (x.k[ARDEUR]! > 0) { W++; if (x.fam >= 0) pf[x.fam]!++; }
-  });
-  const cand: number[] = [];
-  for (let f = 0; f < NOMBRE_DE_FAMILLES; f++) if (fc[f]! >= R.portMin && fc[f]! + W - pf[f]! >= pieces[f]!) cand.push(f);
-  const nc = cand.length, full = (1 << n) - 1, T = full + 1;
-  const cnt = new Int32Array(T), sum = new Int32Array(T), sh = new Int32Array(T), vif = new Int32Array(T), pl = new Int32Array(T);
-  const afc = new Int32Array(T * nc), aft = new Int32Array(T * nc), afs = new Int32Array(T * nc);
   let best = -1, bestMask = 0, bestCnt = 99;
-  for (let m = 1; m <= full; m++) {
-    const low = m & -m, i = 31 - Math.clz32(low), p = m ^ low, x = main[i]!;
-    cnt[m] = cnt[p]! + 1 + x.k[LOURD]!;
-    sum[m] = sum[p]! + ft[i]!;
-    sh[m] = sh[p]! + (1 << (3 * x.slot));
-    vif[m] = vif[p]! | (x.k[VIF]! > 0 ? 1 : 0);
-    pl[m] = pl[p]! + (x.k[PLEIN]! > 0 ? 1 : 0);
-    const port = x.k[ARDEUR]! > 0;
-    for (let j = 0; j < nc; j++) {
-      const est = x.fam === cand[j];
-      afc[j * T + m] = afc[j * T + p]! + (est ? 1 : 0);
-      aft[j * T + m] = aft[j * T + p]! + (est || port ? 1 : 0);
-      afs[j * T + m] = afs[j * T + p]! | (est ? 1 << x.slot : 0);
-    }
+  for (let m = 1; m < 1 << n; m++) {
     if (m & interdit) continue;
-    if (cnt[m]! > c.limite + vif[m]!) continue;
-    let dist = 0, maxc = 0;
-    for (let s = 0; s < 15; s += 3) {
-      const v = (sh[m]! >> s) & 7;
-      if (v) { dist++; if (v > maxc) maxc = v; }
-    }
-    let mult = M[0]!;
-    if (maxc >= 3) { if (M[2]! > mult) mult = M[2]!; } else if (maxc === 2 && M[1]! > mult) mult = M[1]!;
-    for (let j = 0; j < nc; j++) {
-      if (afc[j * T + m]! >= R.portMin && aft[j * T + m]! >= pieces[cand[j]!]! && M[3]! > mult) mult = M[3]!;
-      if (afs[j * T + m] === 31 && M[5]! > mult) mult = M[5]!;
-    }
-    if (dist === 5 && M[4]! > mult) mult = M[4]!;
-    const sc = arrondi(sum[m]! + bonus + (maxc >= 2 ? fa : 0) + R.usine * pl[m]!, mult, xf);
-    if (sc > best || (sc === best && cnt[m]! < bestCnt)) { best = sc; bestMask = m; bestCnt = cnt[m]!; }
+    const P = cartesDuMasque(c, m), cnt = placesDeLaPose(P);
+    if (cnt > c.limite + (P.some((x) => x.k[VIF]! > 0) ? 1 : 0)) continue;
+    const sc = scoreDe(P, c, a)[0];
+    const v = sc + Math.floor((sc * P.filter((x) => x.effet === PIEGE).length * R.valeurDUnPiege) / 100);
+    if (v > best || (v === best && cnt < bestCnt)) { best = v; bestMask = m; bestCnt = cnt; }
   }
   return bestMask;
 }
@@ -440,7 +450,7 @@ export function choisir(c: Camp, a: Camp, h: Hasard): number {
     return m;
   }
   if (c.machine === ECONOME && c.vie > R.reserveEconome) {
-    const res = reserveDeLEconome(c, forcesDeLaMain(c, a).ft);
+    const res = reserveDeLEconome(c, forcesDeLaMain(c));
     if (res && res !== (1 << n) - 1) {
       const m = meilleurePose(c, a, res);
       if (m) return m;
@@ -477,19 +487,31 @@ export interface Mouvement {
   n: number;
   cause: string;
 }
+/** Un piège qui a pris : le camp qui l'a posé, sa place dans sa pose, la place de la carte volée dans la pose d'en face et son multiplicateur, en centièmes. */
+export interface Piege {
+  camp: number;
+  k: number;
+  carte: number;
+  fois: number;
+}
 export interface Rapport {
   num: number;
+  /** Le front de la manche (rang dans `FRONTS`). */
+  front: number;
   /** Les deux poses, en places du paquet de chaque camp, dans l'ordre de la main. */
   poses: [number[], number[]];
+  /** Les scores, après la farce des Drôles et les pièges. */
   scores: [number, number];
   combinaisons: [number, number];
-  /** 0 ou 1 : le camp qui gagne la manche ; -1 : égalité. */
+  /** 0 ou 1 : le camp qui gagne la manche ; -1 : égalité ou mêlée. */
   gagnant: number;
+  /** La mêlée : un écart d'un dixième du plus gros score ou moins ; chacun perd. */
+  melee: boolean;
   diff: number;
+  /** La défense, ce que la pose a percé et le MIRV : rien depuis la version 2 (0, 0, faux). */
   defense: number;
   perce: number;
   degats: number;
-  /** Le MIRV : la défense n'a rien arrêté. */
   mirv: boolean;
   /** Ce qui a bougé le territoire, dans l'ordre du calcul. */
   mouvements: Mouvement[];
@@ -500,17 +522,22 @@ export interface Rapport {
   usure: [number, number];
   /** La farce des Drôles a doublé le score. */
   farces: [boolean, boolean];
-  /** Les cartes (place dans la pose) dont la chance a doublé le score. */
+  /** Les cartes dont la chance a doublé le score : aucune depuis la version 2. */
   chances: [number[], number[]];
+  /** Les pièges qui ont pris, dans l'ordre : ceux du camp 0, puis ceux du camp 1. */
+  pieges: Piege[];
   fini: Fin | null;
 }
 
-const somme = (P: readonly CarteDeLaMain[], mot: number): number => P.reduce((s, x) => s + x.k[mot]!, 0);
-
-/** La manche jouée : les deux poses (masques sur la main de chaque camp), et tout ce qui s'est passé. */
+/**
+ * La manche jouée : les deux poses (masques sur la main de chaque camp), et tout ce qui s'est passé. L'ordre : les scores,
+ * la farce des Drôles, les pièges (ceux du camp 0, puis ceux du camp 1 : chacun vole, dans la pose d'en face, le plus gros
+ * multiplicateur pas encore volé, le premier à égalité ; il divise le score d'en face et multiplie le sien), la mêlée ou le
+ * gagnant, son coup (et le pillage), la mêlée, l'usure.
+ */
 export function resoudre(G: Duel, masks: readonly [number, number]): Rapport {
   if (G.fini) throw new Error("duel fini");
-  const camps = G.camps, num = G.num, h = G.hasard;
+  const camps = G.camps, num = G.num, h = G.hasard, front = camps[0].front;
   const vieAvant: [number, number] = [camps[0].vie, camps[1].vie];
   const poses: [number[], number[]] = [[], []], P: [CarteDeLaMain[], CarteDeLaMain[]] = [[], []];
   camps.forEach((c, i) => {
@@ -520,94 +547,56 @@ export function resoudre(G: Duel, masks: readonly [number, number]): Rapport {
     P[i] = poses[i]!.map((p) => carte(c, p));
   });
   const sl = [scoreDe(P[0], camps[0], camps[1]), scoreDe(P[1], camps[1], camps[0])] as const;
-  for (const c of camps) c.coupBonus = 0;
   const s: [number, number] = [sl[0][0], sl[1][0]];
   const farces: [boolean, boolean] = [false, false];
   for (let i = 0; i < 2; i++) {
     const c = camps[i]!;
     if (c.comp === DROLES && P[i]!.length && chance(h, c.compN)) { s[i]! *= 2; farces[i] = true; }
   }
-  const chances: [number[], number[]] = [[], []];
+  const E = [effetsDeLaPose(P[0], camps[0], camps[1], sl[0][1]), effetsDeLaPose(P[1], camps[1], camps[0], sl[1][1])];
+  const pris = [new Set<number>(), new Set<number>()], pieges: Piege[] = [];
   for (let i = 0; i < 2; i++) {
-    P[i]!.forEach((x, j) => {
-      const n = R.rareteChance[x.rar]!;
-      if (n > 0 && chance(h, n)) { s[i]! *= 2; chances[i]!.push(j); }
+    const o = 1 - i;
+    P[i]!.forEach((x, k) => {
+      if (x.effet !== PIEGE) return;
+      let carte = -1, fois = 100;
+      E[o]!.forEach((e, j) => {
+        if (!pris[o]!.has(j) && e.fois > fois) { fois = e.fois; carte = j; }
+      });
+      if (carte < 0) return;
+      pris[o]!.add(carte);
+      s[o] = Math.floor((s[o]! * 100) / fois);
+      s[i] = Math.floor((s[i]! * fois) / 100);
+      pieges.push({ camp: i, k, carte, fois });
     });
   }
-  const w: number = s[0] > s[1] ? 0 : s[1] > s[0] ? 1 : -1;
+  const hi = Math.max(s[0], s[1]);
+  const melee = hi > 0 && Math.abs(s[0] - s[1]) * 10 <= hi * R.meleeDixiemes;
+  const w: number = melee ? -1 : s[0] > s[1] ? 0 : s[1] > s[0] ? 1 : -1;
   const d = [0, 0];
   const mouvements: Mouvement[] = [];
   const bouge = (camp: number, n: number, cause: string): void => {
     if (n) { d[camp]! += n; mouvements.push({ camp, n, cause }); }
   };
-  const nouveauSaign = [0, 0], fanf = [0, 0];
-  let diff = 0, defense = 0, perce = 0, degats = 0, mirv = false;
+  let diff = 0, degats = 0;
   if (w >= 0) {
-    const l = 1 - w, Pw = P[w]!, Pl = P[l]!;
+    const l = 1 - w;
     diff = s[w]! - s[l]!;
-    if (somme(Pw, INARRETABLE) > 0) {
-      degats = Math.min(R.plafond, diff);
-      mirv = true;
-    } else {
-      let def = 0;
-      for (const x of Pl) {
-        if (x.slot === HAUT) def += Math.floor((R.force + R.navire * x.k[LOURD]!) / R.defenseDiviseur);
-        def += x.k[REMPART]! + R.muraille * x.k[MURAILLE]!;
-      }
-      def += bonusDe(camps[l]!.pan).garde;
-      perce = somme(Pw, PERCE);
-      defense = Math.max(0, def - perce);
-      degats = Math.min(R.plafond, Math.max(0, diff - defense));
-    }
+    const coup = Math.min(R.plafond, R.coupDeLaCombinaison[sl[w]![1]]! + Math.floor((R.coupDeLEcart * diff) / s[w]!));
+    degats = coup * (front === GUERRE_TOTALE ? 2 : 1) + (front === BOMBARDEMENT ? R.bombardement * P[w]!.filter((x) => x.slot === ARME).length : 0);
     bouge(l, -degats, "coup");
-    nouveauSaign[l] = somme(Pw, SAIGNE);
-    if (somme(Pw, VAMPIRE) > 0) bouge(w, Math.min(R.annexion, degats), "vampire");
-    bouge(w, -somme(Pl, EPINES), "epines");
-    bouge(w, -R.silo * somme(Pl, INFATIGABLE), "infatigable");
-    fanf[w] = bonusDe(camps[w]!.pan).fanfare;
+    if (front === PILLAGE) bouge(w, Math.floor(degats / 2), "pillage");
   }
-  const basSoin = [0, 0], pieds = [0, 0], tetes = [0, 0];
-  for (let i = 0; i < 2; i++) {
-    const c = camps[i]!, Pi = P[i]!, b = bonusDe(c.pan);
-    bouge(1 - i, -somme(Pi, BRULE), "brule");
-    bouge(i, somme(Pi, REGAL), "regal");
-    const nr = somme(Pi, REVEIL);
-    if (nr > 0) bouge(i, Math.min(c.perte, R.reconstructionMax, nr * Math.floor(c.perte / R.reconstructionDiviseur)), "reveil");
-    camps[1 - i]!.moinsP += R.embargo * somme(Pi, ASSOMME);
-    for (const x of Pi) {
-      if (x.slot === BAS) {
-        basSoin[i]! += Math.max(0, R.ravitaillement - c.basUses) + b.bas;
-        c.basUses++;
-      } else if (x.slot === PIEDS) pieds[i]! += 1 + b.pieds;
-      else if (x.slot === TETE) tetes[i]!++;
-    }
-  }
-  for (let i = 0; i < 2; i++) {
-    bouge(i, -tetes[i]!, "tete");
-    for (let t = 0; t < tetes[i]!; t++) {
-      if (basSoin[1 - i]! > 0) basSoin[1 - i]!--;
-      else if (pieds[1 - i]! > 0) pieds[1 - i]!--;
-    }
-  }
+  if (melee) for (let i = 0; i < 2; i++) bouge(i, -Math.floor(R.coupDeLaCombinaison[sl[1 - i]![1]]! / 2), "melee");
   const usure: [number, number] = [0, 0];
   for (let i = 0; i < 2; i++) {
-    const c = camps[i]!, a = camps[1 - i]!, Pi = P[i]!;
-    bouge(i, basSoin[i]!, "bas");
-    if (somme(Pi, PURGE) > 0) c.saign = 0;
-    if (c.saign > 0) { bouge(i, -1, "saigne"); c.saign--; }
-    c.saign += nouveauSaign[i]!;
+    const c = camps[i]!;
     if (num >= R.usureDebut) {
-      let u = Math.max(0, R.usurePas * (num - R.usureDebut + 1) - bonusDe(c.pan).usureMoins) + bonusDe(a.pan).usureAdverse;
-      if (somme(Pi, ANTI_FATIGUE) > 0) u = Math.floor((u * R.reservesNumerateur) / R.reservesDenominateur);
-      bouge(i, -u, "usure");
-      usure[i] = u;
+      usure[i] = R.usurePas * (num - R.usureDebut + 1);
+      bouge(i, -usure[i]!, "usure");
     }
-    c.elanP = Math.min(R.elanMax, somme(Pi, ELAN)) + pieds[i]! + fanf[i]! + (w === i && c.comp === CIEL ? c.compN : 0);
-    a.gelP = somme(Pi, GEL);
+    c.elanP = w === i && c.comp === CIEL ? c.compN : 0;
   }
-  const v0 = somme(P[0], VOLE_ELAN) > 0, v1 = somme(P[1], VOLE_ELAN) > 0;
-  if (v0 && !v1) { camps[0].elanP += camps[1].elanP; camps[1].elanP = 0; }
-  if (v1 && !v0) { camps[1].elanP += camps[0].elanP; camps[0].elanP = 0; }
   const alliances: { camp: number; fam: number }[] = [];
   for (let i = 0; i < 2; i++) {
     const c = camps[i]!;
@@ -615,20 +604,17 @@ export function resoudre(G: Duel, masks: readonly [number, number]): Rapport {
     const fNew = allianceDe(P[i]!, c);
     if (fNew >= 0 && fNew !== c.pan) {
       c.pan = fNew;
-      const b = bonusDe(fNew);
-      c.vie += b.vie;
-      c.vieMax += b.vie;
-      if (b.fusee && !c.fuseeFaite) { c.coupBonus = b.fusee; c.fuseeFaite = true; }
       alliances.push({ camp: i, fam: fNew });
     }
     c.defausse.push(...poses[i]!);
     c.perte = Math.max(0, vieAvant[i]! - c.vie);
+    c.issue = w === i ? 1 : w === 1 - i ? -1 : 0;
   }
   const [a0, a1] = [camps[0].vie, camps[1].vie];
   if (a0 <= 0 || a1 <= 0 || num === R.manchesMax) G.fini = { gagnant: a0 > a1 ? 0 : a1 > a0 ? 1 : -1, manches: num };
   return {
-    num, poses, scores: s, combinaisons: [sl[0][1], sl[1][1]], gagnant: w, diff, defense, perce, degats, mirv, mouvements,
-    vieAvant, vieApres: [a0, a1], alliances, usure, farces, chances, fini: G.fini,
+    num, front, poses, scores: s, combinaisons: [sl[0][1], sl[1][1]], gagnant: w, melee, diff, defense: 0, perce: 0, degats,
+    mirv: false, mouvements, vieAvant, vieApres: [a0, a1], alliances, usure, farces, chances: [[], []], pieges, fini: G.fini,
   };
 }
 

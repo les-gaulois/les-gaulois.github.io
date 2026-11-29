@@ -27,7 +27,8 @@ const NOMS_DES_RARETES: readonly [string, string][] = [
   ["saison", "Saison"],
   ["divin", "Divin"],
 ];
-const NOMS_DES_ROLES: Readonly<Record<string, string>> = { arme: "Attaque", tete: "Commandement", haut: "Défense", pieds: "Transport", bas: "Ravitaillement" };
+/** Le nom de chaque emplacement (version 2 des règles : il ne fait que les combinaisons). */
+const NOMS_DES_ROLES: Readonly<Record<string, string>> = { arme: "Arme", tete: "Tête", haut: "Haut", pieds: "Pieds", bas: "Bas" };
 const NUMEROS: readonly NumeroDePaquet[] = [1, 2, 3];
 
 interface Brouillon {

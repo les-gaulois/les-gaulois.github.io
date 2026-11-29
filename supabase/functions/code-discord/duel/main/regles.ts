@@ -13,13 +13,22 @@
  *   bas ; une chance de 1 sur n réussit quand la graine fois n reste sous 2 147 483 647.
  *
  * Les cartes sont celles de « Coup pour coup » (`../catalogue.ts`, une par objet de la garde-robe) : le duel n'y touche pas
- * et les lit. Les chiffres des mots-clés ordinaires y valent 1 au plus, et les familles ont leur bonus du réglage v2f.
+ * et les lit.
+ *
+ * Version 2 (29 novembre 2026, maquette des combos validée par le pilote : « Oui, construis ») : « du piment », « chaque
+ * carte unique comme les jokers de Balatro », « des pièges rigolos pour l'adversaire », « celui qui a le meilleur deck est
+ * le gagnant ». Chaque carte multiplie le score de sa pose : la moitié de son palier toujours, tout son palier quand sa
+ * condition tient (`effetDeLaCarte`) ; une carte sur trois, de la base au mystique, est un piège qui vole le plus gros
+ * multiplicateur d'en face ; les légendaires, de saison et divines ont 25 de force en plus. Un front par manche change une
+ * règle. Le coup dépend de la combinaison et de l'écart, une manche serrée est une mêlée. Les mots-clés, les rôles des
+ * emplacements (défense, ravitaillement, transport, commandement), les bonus de famille et ceux de rareté sont retirés :
+ * les mots-clés restent lus du catalogue de « Coup pour coup » mais valent 0 ici.
  */
 import { CATALOGUE_DU_DUEL } from "../catalogue.ts";
 import { FAMILIERS } from "../../familiers/index.ts";
 
 /** La version des règles, que dit la ligne de contrôle de la migration. */
-export const VERSION_DE_LA_MAIN = 1;
+export const VERSION_DE_LA_MAIN = 2;
 
 export const EMPLACEMENTS = ["arme", "tete", "haut", "pieds", "bas"] as const;
 export const ARME = 0, TETE = 1, HAUT = 2, PIEDS = 3, BAS = 4;
@@ -41,12 +50,12 @@ export const SAIGNE = M("saigne"), PERCE = M("perce"), BRULE = M("brule"), EPINE
 /** Les mots-clés ordinaires, dont le chiffre vaut 1 au plus (réglage v2f). */
 export const MOTS_A_UN: readonly Mot[] = ["saigne", "perce", "brule", "epines", "rempart", "regal", "rage", "elan", "assomme", "ardeur", "gel"];
 
-/** Le réglage v21, en entiers. */
+/** Le réglage de la version 2, en entiers. */
 export const REGLES = {
   /** Le territoire de départ, et son maximum. */
-  territoire: 200,
-  /** Ce qu'un coup enlève au plus. */
-  plafond: 50,
+  territoire: 230,
+  /** Ce qu'un coup enlève au plus (avant le front de la guerre totale et le bombardement). */
+  plafond: 70,
   /** L'usure : dès la manche 12, 8 de territoire, puis 16, 24… */
   usureDebut: 12,
   usurePas: 8,
@@ -88,10 +97,33 @@ export const REGLES = {
   manchesMax: 100,
   /** Les multiplicateurs, en centièmes : rien, assaut groupé de 2, de 3, alliance, armée complète, bombe H. */
   fois: [100, 200, 300, 150, 400, 500] as readonly number[],
-  /** La force en plus d'une carte, selon sa rareté (base, commune, peu commune et épique : 4). */
-  rareteForce: [4, 4, 4, 4, 0, 0, 0, 0] as readonly number[],
-  /** La chance de doubler le score d'une pose, « 1 sur n » selon la rareté (0 : aucune). */
-  rareteChance: [0, 0, 0, 0, 10, 6, 6, 5] as readonly number[],
+  /** La force en plus d'une carte, selon sa rareté : aucune depuis la version 2 (l'effet de la carte la remplace). */
+  rareteForce: [0, 0, 0, 0, 0, 0, 0, 0] as readonly number[],
+  /** La chance de doubler le score d'une pose, « 1 sur n » selon la rareté : aucune depuis la version 2. */
+  rareteChance: [0, 0, 0, 0, 0, 0, 0, 0] as readonly number[],
+  /**
+   * Le multiplicateur d'une carte, en centièmes, selon sa rareté (base, commune, peu commune, épique, mystique, légendaire,
+   * de saison, divine) : quand sa condition tient (son palier), et sinon (la moitié du palier, arrondie à 0,05).
+   */
+  foisSousCondition: [125, 150, 200, 250, 300, 325, 350, 400] as readonly number[],
+  foisToujours: [115, 125, 150, 175, 200, 215, 225, 250] as readonly number[],
+  /** La force en plus d'une carte, toujours, selon sa rareté : 25 pour les légendaires, de saison et divines. */
+  forceDeLEffet: [0, 0, 0, 0, 0, 25, 25, 25] as readonly number[],
+  /** Une carte de la base au mystique sur 100 est un piège à peu près autant de fois que ce chiffre (le hachage de son nom). */
+  partDesPieges: 33,
+  /** Le coup du gagnant : la force de sa combinaison (dans l'ordre de `COMBINAISONS`), plus 25 fois l'écart divisé par son score. */
+  coupDeLaCombinaison: [10, 20, 30, 30, 40, 50] as readonly number[],
+  coupDeLEcart: 25,
+  /** La mêlée : un écart de 1 dixième du plus gros score ou moins ; chacun perd la moitié de la force de la combinaison d'en face. */
+  meleeDixiemes: 1,
+  /** Dos au mur : 60 de territoire ou moins et derrière, le score compte fois 1,5. */
+  dosAuMur: 60,
+  foisDosAuMur: 150,
+  /** Le bombardement : le coup frappe 8 de plus par arme du gagnant ; la petite troupe : 3 places au plus. */
+  bombardement: 8,
+  petiteTroupe: 3,
+  /** Ce qu'un piège vaut pour la machine qui choisit sa pose : 60 centièmes de son score. */
+  valeurDUnPiege: 60,
   /**
    * Le chiffre de chaque familier, par famille puis par rareté (commun à légendaire) : Ferme, territoire au départ ; Forêt,
    * force d'une pose qui fait un assaut groupé ; Ciel et eaux, force à la manche suivante après une manche gagnée ;
@@ -105,6 +137,15 @@ export const REGLES = {
 /** Les combinaisons, dans l'ordre de `REGLES.fois`. */
 export const COMBINAISONS = ["rien", "assaut2", "assaut3", "alliance", "armee", "bombeH"] as const;
 export const ALLIANCE = 3, ARMEE = 4, BOMBE_H = 5;
+
+/**
+ * Les fronts (version 2) : un, tiré au début de chaque manche, change une règle pour les deux camps. Calme : rien ; guerre
+ * totale : le coup compte double ; bombardement : le coup frappe 8 de plus par arme du gagnant ; assaut général : les
+ * assauts groupés comptent une fois de plus ; pillage : le gagnant reprend la moitié du coup en territoire ; petite troupe :
+ * 3 places au plus ; mobilisation : une place de plus.
+ */
+export const FRONTS = ["calme", "guerre-totale", "bombardement", "assaut-general", "pillage", "petite-troupe", "mobilisation"] as const;
+export const CALME = 0, GUERRE_TOTALE = 1, BOMBARDEMENT = 2, ASSAUT_GENERAL = 3, PILLAGE = 4, PETITE_TROUPE = 5, MOBILISATION = 6;
 
 /* ---------- Le hasard ---------- */
 
@@ -175,24 +216,27 @@ export interface FamilleDeLaMain {
   bonus: BonusDeFamille;
 }
 const famille = (id: string, pieces: number, b: Partial<BonusDeFamille>): FamilleDeLaMain => ({ id, pieces, bonus: { ...AUCUN_BONUS, ...b } });
-/** Les seize familles, dans l'ordre des panoplies du catalogue ; leur rang (de 0 à 15) est celui que garde le serveur. */
+/**
+ * Les seize familles, dans l'ordre des panoplies du catalogue ; leur rang (de 0 à 15) est celui que garde le serveur. Une
+ * famille sert à l'alliance (et à la bombe H) ; depuis la version 2, l'alliance ne donne plus de bonus.
+ */
 export const FAMILLES: readonly FamilleDeLaMain[] = [
-  famille("forge", 3, { armes: 1 }),
-  famille("mer", 3, { bas: 1 }),
-  famille("cuisine", 3, { bas: 1 }),
-  famille("armee", 3, { foisArmee: 500 }),
-  famille("neige", 3, { usureMoins: 1 }),
-  famille("bronze", 3, { garde: 2 }),
-  famille("fer", 3, { garde: 1 }),
-  famille("fete", 3, { vie: 3 }),
-  famille("plumes", 3, { pieds: 1 }),
-  famille("fanfare", 2, { fanfare: 1 }),
-  famille("sauvage", 3, { rage: 1 }),
-  famille("or", 2, { foisAlliance: 200 }),
-  famille("introuvable", 2, { vie: 3 }),
-  famille("vache", 2, { bas: 1 }),
-  famille("atomique", 2, { usureAdverse: 2, usureMoins: 1 }),
-  famille("fusee", 2, { fusee: 5 }),
+  famille("forge", 3, {}),
+  famille("mer", 3, {}),
+  famille("cuisine", 3, {}),
+  famille("armee", 3, {}),
+  famille("neige", 3, {}),
+  famille("bronze", 3, {}),
+  famille("fer", 3, {}),
+  famille("fete", 3, {}),
+  famille("plumes", 3, {}),
+  famille("fanfare", 2, {}),
+  famille("sauvage", 3, {}),
+  famille("or", 2, {}),
+  famille("introuvable", 2, {}),
+  famille("vache", 2, {}),
+  famille("atomique", 2, {}),
+  famille("fusee", 2, {}),
 ];
 export const NOMBRE_DE_FAMILLES = FAMILLES.length;
 export const bonusDe = (pan: number): BonusDeFamille => (pan >= 0 ? FAMILLES[pan]!.bonus : AUCUN_BONUS);
@@ -209,22 +253,39 @@ export interface CarteDeLaMain {
   /** Le rang de sa famille, -1 : aucune ; et les pièces de cette famille (0 : aucune). */
   fam: number;
   pieces: number;
-  /** Le chiffre de chaque mot-clé, dans l'ordre de `MOTS`. */
+  /** Le chiffre de chaque mot-clé, dans l'ordre de `MOTS` : 0 depuis la version 2. */
   k: readonly number[];
   /** Légendaire, de saison ou divine : 3 au plus par paquet. */
   rare: boolean;
+  /** Son effet : le rang de sa condition dans `CONDITIONS`, ou `PIEGE`. */
+  effet: number;
 }
+
+/* ---------- L'effet de chaque carte (version 2) ---------- */
+
+/**
+ * Les conditions d'un effet : assaut groupé ; derrière ; devant (en territoire) ; une autre carte du même emplacement dans la
+ * pose ; seule de son emplacement ; une pose de 3 cartes ou moins, de 5 ou plus, de 4 ; après une manche gagnée, perdue ;
+ * dès la manche 6 ; aux manches 1 à 3 ; aux manches impaires, paires.
+ */
+export const CONDITIONS = ["assaut", "derriere", "devant", "paire", "seule", "petite", "pleine", "quatre", "gagne", "perdu", "tard", "tot", "impaire", "paire-manche"] as const;
+/** L'effet d'un piège : il vole le plus gros multiplicateur de la pose d'en face. */
+export const PIEGE = -1;
+/** Le hachage FNV-1a d'un nom (32 bits, sans signe), que le serveur refait (`internal.main_hache`). */
+export function hache(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+  return h;
+}
+/** L'effet d'une carte, tiré de son nom une fois pour toutes : piège (de la base au mystique, à peu près 1 sur 3) ou condition. */
+export const effetDeLaCarte = (id: string, rar: number): number =>
+  rar <= MYSTIQUE && hache(id + "p") % 100 < REGLES.partDesPieges ? PIEGE : hache(id) % CONDITIONS.length;
 export const CARTES_DE_LA_MAIN: readonly CarteDeLaMain[] = Object.entries(CATALOGUE_DU_DUEL).map(([id, f], i): CarteDeLaMain => {
+  for (const mc of f.m ?? []) if (MOTS.indexOf(mc[0] as Mot) < 0) throw new Error("mot inconnu " + mc[0]);
   const k = MOTS.map(() => 0);
-  for (const mc of f.m ?? []) {
-    const j = MOTS.indexOf(mc[0] as Mot);
-    if (j < 0) throw new Error("mot inconnu " + mc[0]);
-    k[j]! += mc.length > 1 ? mc[1]! : 1;
-  }
-  for (const m of MOTS_A_UN) k[MOTS.indexOf(m)] = Math.min(1, k[MOTS.indexOf(m)]!);
   const slot = EMPLACEMENTS.indexOf(f.e), rar = RARETES.indexOf(f.r), fam = f.p ? FAMILLES.findIndex((x) => x.id === f.p) : -1;
   if (slot < 0 || rar < 0 || (f.p && fam < 0)) throw new Error("fiche illisible " + id);
-  return { id, rang: i + 1, slot, rar, fam, pieces: fam >= 0 ? FAMILLES[fam]!.pieces : 0, k, rare: rar >= LEGENDAIRE };
+  return { id, rang: i + 1, slot, rar, fam, pieces: fam >= 0 ? FAMILLES[fam]!.pieces : 0, k, rare: rar >= LEGENDAIRE, effet: effetDeLaCarte(id, rar) };
 });
 export const CARTE_DE_LA_MAIN = new Map(CARTES_DE_LA_MAIN.map((c) => [c.id, c]));
 
@@ -279,6 +340,30 @@ export function texteDeLaRarete(rar: number): string | null {
   const n = REGLES.rareteChance[rar] ?? 0;
   return n ? `1 chance sur ${n} de doubler le score` : null;
 }
+/** Un multiplicateur en centièmes, en mots : 125 → « 1,25 », 200 → « 2 ». */
+export function enFois(c: number): string {
+  const e = Math.floor(c / 100), r = c % 100;
+  return r ? `${e},${String(r).padStart(2, "0").replace(/0$/, "")}` : String(e);
+}
+const EMPLACEMENT_EN_MOTS = ["une autre arme", "une autre tête", "un autre haut", "d'autres pieds", "un autre bas"];
+const SEULE_EN_MOTS = ["si c'est ta seule arme", "si c'est ta seule tête", "si c'est ton seul haut", "si ce sont tes seuls pieds", "si c'est ton seul bas"];
+/** La condition d'un effet, en mots, pour une carte de l'emplacement `slot`. */
+export function conditionEnMots(cond: number, slot: number): string {
+  return [
+    "avec un assaut groupé", "si tu es derrière", "si tu es devant", "avec " + EMPLACEMENT_EN_MOTS[slot], SEULE_EN_MOTS[slot]!,
+    "dans une pose de 3 cartes ou moins", "dans une pose de 5 cartes ou plus", "dans une pose de 4 cartes", "après une manche gagnée",
+    "après une manche perdue", "dès la manche 6", "aux manches 1 à 3", "aux manches impaires", "aux manches paires",
+  ][cond] ?? "";
+}
+/** L'effet d'une carte, en mots (« Le score compte fois 1,5 ; fois 2 avec un assaut groupé. »). */
+export function texteDeLEffet(c: CarteDeLaMain): string {
+  if (c.effet === PIEGE) return "Piège : vole le plus gros multiplicateur d’en face.";
+  const plus = REGLES.forceDeLEffet[c.rar] ? `Plus ${REGLES.forceDeLEffet[c.rar]} de force. ` : "";
+  return `${plus}Le score compte fois ${enFois(REGLES.foisToujours[c.rar]!)} ; fois ${enFois(REGLES.foisSousCondition[c.rar]!)} ${conditionEnMots(c.effet, c.slot)}.`;
+}
+/** L'effet d'une carte en bref, pour sa face : « Fois 1,25 » (son multiplicateur de toujours) ou « Piège ». */
+export const effetEnBref = (c: CarteDeLaMain): string => (c.effet === PIEGE ? "Piège" : `Fois ${enFois(REGLES.foisToujours[c.rar]!)}`);
+
 /** Le bonus d'un familier, en mots, selon sa famille et sa rareté. */
 export function texteDuFamilier(fam: number, rang: number): string {
   const n = REGLES.familiers[fam]?.[rang];

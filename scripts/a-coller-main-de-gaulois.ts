@@ -7,7 +7,8 @@
  * Pas de String.replace sur le SQL : « $$ » y deviendrait « $ » (piège du dollar double).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { VERSION_DE_LA_MAIN } from "../supabase/functions/code-discord/duel/main/regles.ts";
+/** La version du moteur que cette migration installe (la version 2 des règles est celle de 20261129010000). */
+const VERSION_DE_LA_MAIN = 1;
 
 export const VERSION = "20261128002000";
 export const NOM = `${VERSION}_main_de_gaulois`;

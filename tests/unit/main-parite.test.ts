@@ -1,23 +1,24 @@
 /**
- * « La main de Gaulois » : le serveur (migration 20261128002000_main_de_gaulois, fonctions `internal.main_*`) contre le
- * moteur TypeScript (`supabase/functions/code-discord/duel/main/`), au bit près, sur le banc PGlite : les cartes et les
+ * « La main de Gaulois » : le serveur (migration 20261128002000_main_de_gaulois, fonctions `internal.main_*`, et la version 2
+ * des règles, migration 20261129010000_main_de_gaulois_v2) contre le moteur TypeScript (`supabase/functions/code-discord/duel/main/`), au bit près, sur le banc PGlite : les cartes et les
  * familles qu'il lit, ses tirages, les choix de la machine, puis des duels entiers machine contre machine, manche par manche.
  */
 import { readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
-  CARTES_DE_LA_MAIN, CHAMPS_DU_BONUS, ECONOME, FAMILLES, GLOUTON, HASARD, PAQUET_DE_DEPART, bonusDe, cartesDuPaquet, choisir,
-  choisirDefausse, debutDeManche, defausser, duelEntier, familierDeLaMachine, familierDuDuel, hasardDe, meilleurePose, melanger,
-  nouveauDuel, paquetModeste, refusDeLaDefausse, refusDeLaPose, refusDuPaquet, resoudre, scoreDe,
+  CARTES_DE_LA_MAIN, CHAMPS_DU_BONUS, ECONOME, FAMILLES, FRONTS, GLOUTON, HASARD, PAQUET_DE_DEPART, PIEGE, VERSION_DE_LA_MAIN, bonusDe,
+  cartesDuPaquet, choisir, choisirDefausse, debutDeManche, defausser, duelEntier, effetsDeLaPose, familierDeLaMachine, familierDuDuel,
+  hache, hasardDe, meilleurePose, melanger, nouveauDuel, paquetModeste, refusDeLaDefausse, refusDeLaPose, refusDuPaquet, resoudre, scoreDe,
 } from "../../supabase/functions/code-discord/duel/main/index.ts";
 import type { Camp, CarteDeLaMain } from "../../supabase/functions/code-discord/duel/main/index.ts";
 import { FAMILIERS } from "../../supabase/functions/code-discord/familiers/index.ts";
 import { blocDansLaMigration, blocsSqlDeLaMain } from "../../scripts/fabriquer-sql-main.ts";
 import { graineEparpillee, paquetRiche } from "../../scripts/essai-main-de-gaulois.ts";
 import { DOSSIER_DES_MIGRATIONS, baseDeTest, migrations, texteDeMigration } from "./banc-pglite";
+import { ATTENDU, NOM, texteAColler } from "../../scripts/a-coller-main-de-gaulois-v2";
 
-const MIGRATION = "20261128002000_main_de_gaulois.sql";
+const MIGRATION = "20261129010000_main_de_gaulois_v2.sql";
 let db: PGlite;
 beforeAll(async () => {
   db = await baseDeTest();
@@ -32,8 +33,13 @@ const campEnJson = (c: Camp, avecCartes = true): Record<string, unknown> => ({
   pioche: c.pioche, main: c.main, defausse: c.defausse, vie: c.vie, vie_max: c.vieMax, elan: c.elan, elan_p: c.elanP, gel_p: c.gelP,
   saign: c.saign, bas_uses: c.basUses, pan: c.pan, bonus: CHAMPS_DU_BONUS.map((k) => bonusDe(c.pan)[k]), coup_bonus: c.coupBonus,
   fusee_faite: c.fuseeFaite, limite: c.limite, machine: c.machine, moins: c.moins, moins_p: c.moinsP, perte: c.perte, defausses: c.defausses,
-  comp: c.comp, comp_n: c.compN,
+  comp: c.comp, comp_n: c.compN, effets: c.paquet.map((x) => x.effet), num: c.num, front: c.front, issue: c.issue,
 });
+/** Ce que rend `internal.main_score` : le score, la combinaison, puis le multiplicateur de chaque carte posée. */
+function scoreDuServeur(P: readonly CarteDeLaMain[], c: Camp, a: Camp): number[] {
+  const [score, lab] = scoreDe(P, c, a);
+  return P.length ? [score, lab, ...effetsDeLaPose(P, c, a, lab).map((e) => e.fois)] : [score, lab];
+}
 const CAMPS = "jsonb_populate_record(null::internal.main_camp, $1::jsonb) as c, jsonb_populate_record(null::internal.main_camp, $2::jsonb) as a";
 
 /** Les duels de l'essai de parité : paquets modestes, riches et de départ ; les trois machines ; les 25 familiers et aucun. */
@@ -54,7 +60,9 @@ function duelsDEssai(n: number): { paquets: [CarteDeLaMain[], CarteDeLaMain[]]; 
 describe("la main de Gaulois sur le serveur", () => {
   it("s'installe deux fois sans erreur, et la ligne de contrôle le dit", async () => {
     const res = await db.exec(texteDeMigration(MIGRATION));
-    expect(res.at(-1)!.rows[0]).toEqual({ controle: "main de Gaulois : installée, version 1, fermée" });
+    const pieges = CARTES_DE_LA_MAIN.filter((c) => c.effet === PIEGE).length;
+    expect(res.at(-1)!.rows[0]).toEqual({ controle: `main de Gaulois : règles version ${VERSION_DE_LA_MAIN}, ${pieges} pièges sur ${CARTES_DE_LA_MAIN.length} cartes, fermée` });
+    expect(VERSION_DE_LA_MAIN).toBe(2);
     expect(await une("select ouvert as r from internal.main_ouverte where id")).toBe(false);
   });
 
@@ -69,8 +77,20 @@ describe("la main de Gaulois sur le serveur", () => {
   });
 
   it("lit les cartes du moteur dans le catalogue du duel", async () => {
-    const lignes = (await db.query<{ objet: string; rang: number; slot: number; rar: number; fam: number; pieces: number; k: number[] }>("select objet, rang, slot, rar, fam, pieces, k from internal.main_cartes order by rang")).rows;
-    expect(lignes).toEqual(CARTES_DE_LA_MAIN.map((c) => ({ objet: c.id, rang: c.rang, slot: c.slot, rar: c.rar, fam: c.fam, pieces: c.pieces, k: [...c.k] })));
+    const lignes = (await db.query<{ objet: string; rang: number; slot: number; rar: number; fam: number; pieces: number; k: number[]; effet: number }>("select objet, rang, slot, rar, fam, pieces, k, effet from internal.main_cartes order by rang")).rows;
+    expect(lignes).toEqual(CARTES_DE_LA_MAIN.map((c) => ({ objet: c.id, rang: c.rang, slot: c.slot, rar: c.rar, fam: c.fam, pieces: c.pieces, k: [...c.k], effet: c.effet })));
+    // les mots-clés valent 0 ; à peu près une carte sur trois de la base au mystique est un piège, aucune ultra rare
+    expect(CARTES_DE_LA_MAIN.every((c) => c.k.every((v) => v === 0))).toBe(true);
+    const ordinaires = CARTES_DE_LA_MAIN.filter((c) => c.rar <= 4), pieges = ordinaires.filter((c) => c.effet === PIEGE).length;
+    expect(pieges / ordinaires.length).toBeGreaterThan(0.25);
+    expect(pieges / ordinaires.length).toBeLessThan(0.4);
+    expect(CARTES_DE_LA_MAIN.some((c) => c.rar > 4 && c.effet === PIEGE)).toBe(false);
+  });
+
+  it("hache les noms comme le moteur", async () => {
+    const noms = ["", "a", "p", "casque-de-fer", "été", ...CARTES_DE_LA_MAIN.slice(0, 40).map((c) => c.id + "p")];
+    const r = await une<string[]>("select jsonb_agg(internal.main_hache(n)::text order by o) as r from unnest($1::text[]) with ordinality u(n, o)", [noms]);
+    expect(r.map(Number)).toEqual(noms.map(hache));
   });
 
   it("donne aux familiers leur famille et leur rareté", async () => {
@@ -131,7 +151,7 @@ describe("la main de Gaulois sur le serveur", () => {
             [campEnJson(c), campEnJson(a), graine, P, masques],
           );
           expect(sql, `manche ${G.num}, camp ${ci}`).toEqual({
-            best, choix: { o_mask: choix, o_g: h.graine }, defausse: d, score: scoreDe(P.map((p) => c.paquet[p]!), c, a),
+            best, choix: { o_mask: choix, o_g: h.graine }, defausse: d, score: scoreDuServeur(P.map((p) => c.paquet[p]!), c, a),
             pose: masques.map((m) => refusDeLaPose(c, m)), jette: masques.map((m) => refusDeLaDefausse(c, m)),
           });
           vus++;
@@ -148,7 +168,8 @@ describe("la main de Gaulois sur le serveur", () => {
 
   it("rejoue des duels entiers machine contre machine au bit près", async () => {
     const duels = duelsDEssai(150);
-    let manches = 0, farces = 0, chances = 0, alliances = 0;
+    let manches = 0, farces = 0, pieges = 0, melees = 0, alliances = 0;
+    const fronts = new Set<number>();
     for (const [g, o] of duels.entries()) {
       const { duel, manches: tsManches } = duelEntier(o);
       const sql = await une<{ manches: unknown[]; graine: number; camps: unknown[] }>(
@@ -162,14 +183,48 @@ describe("la main de Gaulois sur le serveur", () => {
       manches += tsManches.length;
       for (const m of tsManches) {
         farces += m.rapport.farces.filter(Boolean).length;
-        chances += m.rapport.chances[0].length + m.rapport.chances[1].length;
+        pieges += m.rapport.pieges.length;
+        if (m.rapport.melee) melees++;
+        fronts.add(m.rapport.front);
         alliances += m.rapport.alliances.length;
       }
     }
-    // l'essai passe bien par les tirages et les alliances
+    // l'essai passe bien par les tirages, les pièges, les mêlées, tous les fronts et les alliances
     expect(manches).toBeGreaterThan(1200);
     expect(farces).toBeGreaterThan(0);
-    expect(chances).toBeGreaterThan(0);
+    expect(pieges).toBeGreaterThan(0);
+    expect(melees).toBeGreaterThan(0);
+    expect(fronts.size).toBe(FRONTS.length);
     expect(alliances).toBeGreaterThan(0);
   }, 600_000);
+});
+
+describe("le fichier à coller de la version 2", () => {
+  it("s'installe sur le vrai projet tel qu'il est, deux fois, et la dernière ligne le dit", async () => {
+    const base = await baseDeTest({ sauf: migrations().filter((m) => m >= `${NOM}.sql`) });
+    expect(await base.query("select internal.main_version() as v").then((r) => r.rows[0])).toEqual({ v: 1 });
+    // un camp d'une partie commencée avant : ses mots-clés, sans effets
+    const ancien = (await base.query<{ c: { cartes: number[] } }>("select to_jsonb(internal.main_nouveau_camp(internal.main_paquet_de_depart(), 1)) as c")).rows[0]!.c;
+    expect(ancien.cartes.some((v, i) => i % 28 >= 5 && v > 0)).toBe(true);
+    for (let i = 0; i < 2; i++) {
+      const r = await base.exec(texteAColler());
+      expect(r.at(-1)!.rows[0], `passage ${i + 1}`).toEqual({ controle: ATTENDU });
+    }
+    // la partie d'avant passe aux nouvelles règles à sa manche suivante : mots-clés à 0, l'effet de chaque place, plus de bonus
+    const c = (await base.query<{ c: { cartes: number[]; effets: number[]; bonus: number[]; vie: number; num: number; front: number; issue: number } }>(
+      "select to_jsonb(internal.main_camp_v2(jsonb_populate_record(null::internal.main_camp, $1::jsonb), 3)) as c", [ancien])).rows[0]!.c;
+    expect(c.cartes.filter((v, i) => i % 28 >= 5 && v > 0)).toEqual([]);
+    expect(c.effets).toHaveLength(ancien.cartes.length / 28);
+    expect(c.effets).toEqual(Array.from({ length: c.effets.length }, (_, p) => CARTES_DE_LA_MAIN[ancien.cartes[p * 28]! - 1]!.effet));
+    expect(c.bonus.every((v) => v === 0)).toBe(true);
+    expect(c).toMatchObject({ vie: 200, num: 3, front: 0, issue: 0 });
+    await base.close();
+  }, 120_000);
+
+  it("s'arrête sans rien changer quand la main de Gaulois n'est pas installée", async () => {
+    const sans = await baseDeTest({ sauf: migrations().filter((m) => m >= "20261128002000") });
+    await expect(sans.exec(texteAColler())).rejects.toThrow(/pas installés/);
+    await sans.query("rollback");
+    await sans.close();
+  }, 120_000);
 });

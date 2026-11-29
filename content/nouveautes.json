@@ -1,6 +1,28 @@
 [
   {
     "date": "2026-11-29",
+    "kind": "nouveau",
+    "rank": "top",
+    "title": "La main de Gaulois : chaque carte fait son combo",
+    "body": "Chaque carte multiplie ton score, plus encore quand sa condition tient. Une carte sur trois est un piège qui vole un multiplicateur d'en face. Chaque manche a son front et se dévoile en annonces.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
+    "rank": "minor",
+    "title": "La main de Gaulois : départ, boss et bourse réglés",
+    "body": "Avec les nouvelles règles, le paquet de départ change, le territoire des boss est réglé de nouveau et les cartes rares coûtent plus de points dans la bourse des salles misées.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
     "kind": "ameliore",
     "rank": "minor",
     "title": "L'écran des exploits démarre tout de suite",

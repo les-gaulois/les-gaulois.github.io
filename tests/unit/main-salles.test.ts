@@ -106,7 +106,8 @@ const scalaires = (c: Camp): Record<string, unknown> => ({
   defausses: c.defausses, comp: c.comp, compN: c.compN,
 });
 const CLES_D_EN_FACE = ["vie", "vie_max", "elan", "elan_p", "gel_p", "saign", "bas_uses", "pan", "bonus", "coup_bonus", "fusee_faite",
-  "limite", "moins", "moins_p", "perte", "defausses", "comp", "comp_n", "pioche", "familier", "main", "defausse", "jetees", "posees"].sort();
+  "limite", "moins", "moins_p", "perte", "defausses", "comp", "comp_n", "pioche", "familier", "main", "defausse", "jetees", "posees",
+  "num", "front", "issue"].sort();
 
 /** Le duel du moteur nourri du journal du hasard d'un match : ses paquets, ses familiers, ses pioches mélangées. */
 async function duelDuMatch(id: number, machines: [number, number]): Promise<{ G: Duel; j: ReturnType<typeof journalDuHasard>; paquets: [string[], string[]] }> {
@@ -155,7 +156,8 @@ describe("l'option du moteur : le hasard du serveur", () => {
     const appels: { camp: number; defausse: number[] }[] = [];
     const jouer = (melangeur?: (camp: number, defausse: readonly number[]) => readonly number[]): Duel => {
       const h = hasardDe(5);
-      const G = nouveauDuel({ paquets: [d, d], machines: [ECONOME, ECONOME], graine: 3, pioches: [melanger([...d.keys()], h), melanger([...d.keys()], h)], ...(melangeur ? { melangeur } : {}) });
+      // deux fermes légendaires : un duel assez long pour que les deux camps remélangent leur défausse
+      const G = nouveauDuel({ paquets: [d, d], machines: [ECONOME, ECONOME], graine: 3, familiers: [[0, 4], [0, 4]], pioches: [melanger([...d.keys()], h), melanger([...d.keys()], h)], ...(melangeur ? { melangeur } : {}) });
       while (!G.fini) {
         debutDeManche(G, graines[G.num]);
         expect(G.hasard.graine).toBe(graines[G.num - 1]);

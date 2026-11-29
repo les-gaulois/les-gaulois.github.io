@@ -119,7 +119,7 @@ function Hall({ e, paquets, numero, setNumero, lien, retour }: {
         <summary>Les règles</summary>
         <ul>
           <li>Le premier Gaulois qui attend dans la salle est ton adversaire. Ton paquet est fixé en entrant.</li>
-          <li>Chaque manche, chacun peut jeter puis pose de une à cinq cartes face cachée. De l'autre, tu ne vois que combien il a jeté et posé.</li>
+          <li>Chaque manche, chacun peut jeter puis pose de une à cinq cartes face cachée (trois au plus à la petite troupe, six à la mobilisation). De l'autre, tu ne vois que combien il a jeté et posé.</li>
           <li>{`${e.regles.secondes} secondes par manche. Qui ne pose pas à temps, ou qui quitte, perd le match.`}</li>
           <li>{`En salle misée : un paquet de ${e.regles.bourse} points de bourse au plus, et aucun familier. Le gagnant reçoit les deux mises, moins ${e.regles.part_cagnotte} pour cent pour la cagnotte de la saison ; égalité, chacun reprend sa mise. ${e.regles.par_jour} matchs misés par jour.`}</li>
           <li>Sans mise : ta collection et ton familier comptent pleinement.</li>
