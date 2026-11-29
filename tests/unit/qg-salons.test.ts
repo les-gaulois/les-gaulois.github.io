@@ -179,10 +179,10 @@ describe("l'ordre des lignes", () => {
 });
 
 describe("l'envoi d'un appel", () => {
-  it("n'envoie le ping que coché, pour un serveur qui ne le connaît pas encore", () => {
-    expect(saveCallArgs("Qwerty12", false)).toEqual({ p_game: "Qwerty12", p_format: null });
-    expect("p_ping" in saveCallArgs("Qwerty12", false)).toBe(false);
-    expect(saveCallArgs("Qwerty12", true)).toEqual({ p_game: "Qwerty12", p_format: null, p_ping: true });
+  it("envoie le vocal choisi, seul, et le ping seulement coché", () => {
+    expect(saveCallArgs("1351596223336812604", false)).toEqual({ p_vocal: "1351596223336812604" });
+    expect("p_ping" in saveCallArgs("1351596223336812604", false)).toBe(false);
+    expect(saveCallArgs("1351596223336812604", true)).toEqual({ p_vocal: "1351596223336812604", p_ping: true });
   });
 
   it("dit ce que le serveur a répondu, sans plus", () => {

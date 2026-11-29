@@ -477,6 +477,38 @@ button.clan-option:focus-visible {
 .clan-carte-appel-corps > .clan-barre {
   justify-self: stretch;
 }
+/* Le vocal où attend celui qui appelle (29 novembre 2026) : « En vocal » en petit, le nom du salon en pixels. */
+.clan-carte-appel-vocal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+}
+/* Le choix du vocal : les salons vocaux du serveur en boutons clairs, celui choisi en or. */
+.clan-vocaux {
+  display: grid;
+  gap: calc(3 * var(--jeu-p));
+  justify-self: stretch;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.clan-vocaux > legend {
+  padding: 0;
+  margin-bottom: calc(3 * var(--jeu-p));
+}
+.clan-vocaux-liste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(3 * var(--jeu-p));
+}
+/* Le vocal choisi se voit aussi sans la couleur : un cadre de l'écriture autour du bouton d'or. */
+.clan-vocal[aria-pressed="true"] {
+  outline: calc(1 * var(--jeu-p)) solid var(--ecriture);
+  outline-offset: calc(1 * var(--jeu-p));
+}
 .clan-heros-corps {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

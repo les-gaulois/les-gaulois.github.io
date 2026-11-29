@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ERROR_MESSAGES } from "../../src/lib/compte/errors";
-import { FORMAT_ORDER, GAME_ID_PATTERN, LOBBY_FORMATS, TEAM_SIZE, callKey, isFinalRefusal, ownCallSentence, endedCallSentence, callSentence, freshCalls, waitingOthers, lobbyIdOf, lobbyUrl, parseLobbyCalls, pingRefusal, salonOf, seatsNote, sinceLabel, PING_RULE, PING_WAIT_CLAN_MINUTES, PING_WAIT_MEMBER_MINUTES, type LobbyCall } from "../../src/lib/compte/salons";
+import { FORMAT_ORDER, GAME_ID_PATTERN, LOBBY_FORMATS, TEAM_SIZE, callKey, isFinalRefusal, ownCallSentence, endedCallSentence, callSentence, freshCalls, waitingOthers, lobbyIdOf, lobbyUrl, parseLobbyCalls, pingRefusal, salonOf, seatsNote, sinceLabel, PING_RULE, PING_WAIT_CLAN_MINUTES, PING_WAIT_MEMBER_MINUTES, nomDuVocal, vocalUrl, type LobbyCall } from "../../src/lib/compte/salons";
 
 const SQL = readFileSync("supabase/migrations/20261109000300_appels_aux_salons.sql", "utf8");
 const SANS_FORMAT = readFileSync("supabase/migrations/20261110000100_appels_sans_format.sql", "utf8");
 
 const AVATAR = "https://cdn.discordapp.com/avatars/123456789012345678/a_0f1e2d3c4b5a69788796a5b4c3d2e1f0.png";
 const row = { id: 3, game: "cA4qqR72uf", format: "trios", created_at: "2026-11-09T20:00:00Z", expires_at: "2026-11-09T20:15:00Z", mine: false, name: "Recrue", avatar: AVATAR };
-const call = (over: Partial<LobbyCall> = {}): LobbyCall => ({ id: 3, game: "cA4qqR72uf", format: "trios", createdAt: "2026-11-09T20:00:00Z", expiresAt: "2026-11-09T20:15:00Z", mine: false, discord: false, ping: false, name: "Recrue", avatar: null, ...over });
+const call = (over: Partial<LobbyCall> = {}): LobbyCall => ({ id: 3, game: "cA4qqR72uf", vocal: null, format: "trios", createdAt: "2026-11-09T20:00:00Z", expiresAt: "2026-11-09T20:15:00Z", mine: false, discord: false, ping: false, name: "Recrue", avatar: null, ...over });
 
 describe("le lien collé par un membre", () => {
   it("donne l'identifiant de la partie, quelle que soit la forme que le jeu a copiée", () => {
@@ -54,8 +54,40 @@ describe("la réponse des appels", () => {
       now: Date.parse("2026-11-09T20:03:00Z"),
       discord: false,
       pingPossible: false,
-      calls: [{ id: 3, game: "cA4qqR72uf", format: "trios", createdAt: "2026-11-09T20:00:00Z", expiresAt: "2026-11-09T20:15:00Z", mine: false, discord: false, ping: false, name: "Recrue", avatar: AVATAR }],
+      vocaux: [],
+      calls: [{ id: 3, game: "cA4qqR72uf", vocal: null, format: "trios", createdAt: "2026-11-09T20:00:00Z", expiresAt: "2026-11-09T20:15:00Z", mine: false, discord: false, ping: false, name: "Recrue", avatar: AVATAR }],
     });
+  });
+
+  it("lit l'appel en vocal et la liste des vocaux, sans ce qui décore leur nom sur Discord", () => {
+    const vocal = { id: "1351596223336812604", nom: "🔊│Vocal 1" };
+    const answer = parseLobbyCalls({
+      ok: true,
+      now: "2026-11-09T20:03:00Z",
+      vocaux: [vocal, { id: "1351597274366611588", nom: "Vocal EVENT" }, { id: "12", nom: "Trop court" }, { id: "1351597303177154570", nom: "🔊│" }],
+      calls: [
+        { ...row, id: 9, game: null, format: null, vocal },
+        { ...row, id: 10, game: null, vocal: null },
+        { ...row, id: 11, game: null, vocal: { id: "pas-un-nombre", nom: "Vocal 2" } },
+      ],
+    });
+    expect(answer?.vocaux).toEqual([
+      { id: "1351596223336812604", nom: "Vocal 1" },
+      { id: "1351597274366611588", nom: "Vocal EVENT" },
+    ]);
+    // Sans lien ni vocal, ou avec un vocal illisible, l'appel n'est pas montré.
+    expect(answer?.calls.map((c) => [c.id, c.game, c.vocal?.nom])).toEqual([[9, null, "Vocal 1"]]);
+  });
+
+  it("dit où attend celui qui appelle, et mène au vocal sur le serveur du clan", () => {
+    const enVocal = call({ game: null, format: null, vocal: { id: "1351596223336812604", nom: "Vocal 1" } });
+    expect(callSentence(enVocal)).toBe("Recrue attend en vocal (Vocal 1).");
+    expect(ownCallSentence(enVocal)).toBe("Vous attendez en vocal (Vocal 1).");
+    expect(endedCallSentence({ ...enVocal, mine: true })).toBe("Vous attendiez en vocal (Vocal 1).");
+    expect(vocalUrl(enVocal.vocal!)).toBe("https://discord.com/channels/1350905494600024094/1351596223336812604");
+    expect(nomDuVocal("🔊│Vocal Quatuor")).toBe("Vocal Quatuor");
+    expect(nomDuVocal("➕ Créer ton vocal")).toBe("Créer ton vocal");
+    expect(nomDuVocal("🔊│")).toBeNull();
   });
 
   it("ne montre pas un appel illisible plutôt que de le deviner", () => {

@@ -1,7 +1,7 @@
 import { createPortal } from "preact/compat";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { basePath, mayHaveSession } from "../../lib/compte/api";
-import { callKey, callSentence, endedCallSentence, freshCalls, lobbyUrl, ownCallSentence, seatsNote, sinceLabel, type LobbyCall } from "../../lib/compte/salons";
+import { callKey, callSentence, endedCallSentence, freshCalls, lobbyUrl, ownCallSentence, seatsNote, sinceLabel, vocalUrl, type LobbyCall } from "../../lib/compte/salons";
 import { chime, setSound, start, subscribe, unlockAudio, type AppelsState } from "./appels";
 import { Avatar } from "./common";
 
@@ -225,7 +225,12 @@ export default function AppelsGaulois() {
                     Gérer mon appel
                   </a>
                 )}
-                {!ended && !item.mine && (
+                {!ended && !item.mine && item.vocal && (
+                  <a class="btn btn-secondary !min-h-11" href={vocalUrl(item.vocal)} target="_blank" rel="noopener" data-testid="appels-join-vocal">
+                    Rejoindre le vocal<span class="sr-only"> {item.vocal.nom} (Discord, nouvel onglet)</span>
+                  </a>
+                )}
+                {!ended && !item.mine && item.game !== null && (
                   <a class="btn btn-secondary !min-h-11" href={lobbyUrl(item.game)} target="_blank" rel="noopener" data-testid="appels-join">
                     Rejoindre la partie<span class="sr-only"> (nouvel onglet)</span>
                   </a>

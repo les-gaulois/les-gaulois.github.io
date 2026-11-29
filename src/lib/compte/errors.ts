@@ -58,6 +58,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
 
   invalid_game: "Collez le lien de votre salon, copié dans OpenFront : une adresse https://openfront.io/ qui contient /game/, ou le code de la partie.",
   invalid_format: "Ce format de salon n'existe pas. Rechargez la page.",
+  invalid_vocal: "Ce vocal n'est pas dans la liste du clan. Rechargez la page, puis choisissez votre vocal.",
   call_too_soon: "Vous venez de prévenir les Gaulois : attendez une minute avant un nouvel appel.",
 
   invalid_webhook: "Collez le lien d'un webhook de Discord : une adresse https://discord.com/api/webhooks/…, copiée dans les réglages du salon.",

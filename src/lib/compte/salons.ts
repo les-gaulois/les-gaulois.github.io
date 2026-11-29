@@ -1,9 +1,10 @@
 /**
- * Les appels aux salons, au QG : un membre validé qui attend dans un salon d'OpenFront colle le lien que le jeu lui donne
- * pour inviter ses amis, et les membres validés connectés sont prévenus, sur les pages du site. Le site ne lit rien chez OpenFront :
+ * Les appels du clan : un membre validé dit dans quel vocal du Discord du clan il attend (depuis le 29 novembre 2026 ;
+ * avant, il collait le lien de son salon d'OpenFront), et les membres validés connectés sont prévenus, sur les pages du site. Le site ne lit rien chez OpenFront :
  * il refait seulement l'adresse du salon à partir de son identifiant. Le serveur (`save_lobby_call`, `get_lobby_calls`)
  * refait chaque contrôle ; ici, de quoi lire sa réponse sans rien inventer.
  */
+import { GUILD_ID } from "../discord-commande";
 import { fmtInt } from "../format";
 import { safeAvatar } from "./qg";
 
@@ -71,9 +72,48 @@ export function seatsNote(format: LobbyFormat | null): string | null {
   return null;
 }
 
+/**
+ * Un vocal du Discord du clan (« Vocal 1 »), de la liste du serveur (`internal.appel_vocaux`) : son identifiant et son nom.
+ * Depuis le 29 novembre 2026, un appel dit « je suis dans ce vocal, rejoignez-moi » (idée d'un membre).
+ */
+export interface Vocal {
+  id: string;
+  nom: string;
+}
+
+const SNOWFLAKE = /^\d{17,20}$/;
+
+/**
+ * Le nom d'un salon vocal à l'écran, sans ce qui le décore sur Discord : « 🔊・Vocal 1 » devient « Vocal 1 ». Seuls les
+ * signes du début et de la fin partent ; `null` s'il ne reste rien de lisible.
+ */
+export function nomDuVocal(nom: string): string | null {
+  const propre = nom.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu, "").trim().slice(0, 60);
+  return propre === "" ? null : propre;
+}
+
+/** Un salon vocal donné par le serveur, relu ; `null` s'il n'a pas la forme attendue. */
+export function vocalOf(raw: unknown): Vocal | null {
+  if (!isRecord(raw) || typeof raw["id"] !== "string" || !SNOWFLAKE.test(raw["id"]) || typeof raw["nom"] !== "string") return null;
+  const nom = nomDuVocal(raw["nom"]);
+  return nom === null ? null : { id: raw["id"], nom };
+}
+
+/** Le lien qui ouvre un salon vocal du clan dans Discord (l'application, ou le site de Discord). */
+export const vocalUrl = (vocal: Pick<Vocal, "id">): string => `https://discord.com/channels/${GUILD_ID}/${vocal.id}`;
+
+/**
+ * Où mène « Rejoindre » : le vocal de l'appel, ou, pour un appel lancé avant le 29 novembre 2026, son salon d'OpenFront.
+ * Un appel lu par `parseLobbyCalls` a toujours l'un ou l'autre.
+ */
+export const joinUrl = (call: Pick<LobbyCall, "game" | "vocal">): string => (call.vocal ? vocalUrl(call.vocal) : lobbyUrl(call.game ?? ""));
+
 export interface LobbyCall {
   id: number;
-  game: string;
+  /** L'identifiant du salon d'OpenFront ; `null` : le membre attend seulement en vocal. */
+  game: string | null;
+  /** Le salon vocal où il attend ; `null` : il n'a donné que le lien de son salon. Un appel a toujours l'un ou l'autre. */
+  vocal: Vocal | null;
   /** `null` : le membre n'a pas dit le format, le cas de tous les appels depuis le 10 novembre 2026. */
   format: LobbyFormat | null;
   createdAt: string;
@@ -97,6 +137,8 @@ export interface LobbyCalls {
   discord: boolean;
   /** Un rôle est réglé : un appel peut demander un ping. */
   pingPossible: boolean;
+  /** Les vocaux où l'on peut appeler (`internal.appel_vocaux`), dans l'ordre de Discord. Vide : un serveur d'avant l'appel en vocal. */
+  vocaux: Vocal[];
   calls: LobbyCall[];
 }
 
@@ -106,13 +148,18 @@ const timeOf = (value: unknown): number | null => (typeof value === "string" && 
 function callOf(raw: unknown): LobbyCall | null {
   if (!isRecord(raw)) return null;
   const { id, game, format, created_at: createdAt, expires_at: expiresAt, name } = raw;
-  if (typeof id !== "number" || !Number.isInteger(id) || typeof game !== "string" || !GAME_ID.test(game)) return null;
+  if (typeof id !== "number" || !Number.isInteger(id)) return null;
+  // Un lien illisible rend l'appel illisible ; sans lien, il faut un vocal.
+  if (game !== null && game !== undefined && (typeof game !== "string" || !GAME_ID.test(game))) return null;
+  const vocal = raw["vocal"] === null || raw["vocal"] === undefined ? null : vocalOf(raw["vocal"]);
+  if (raw["vocal"] !== null && raw["vocal"] !== undefined && vocal === null) return null;
+  if (typeof game !== "string" && vocal === null) return null;
   // Pas de format : l'appel se montre sans. Un format inconnu, lui, rend l'appel illisible plutôt que deviné.
   if (format !== null && format !== undefined && !isFormat(format)) return null;
   if (typeof createdAt !== "string" || timeOf(createdAt) === null || typeof expiresAt !== "string" || timeOf(expiresAt) === null) return null;
   if (typeof name !== "string" || name.trim() === "") return null;
   const discord = raw["discord"] === true;
-  return { id, game, format: isFormat(format) ? format : null, createdAt, expiresAt, mine: raw["mine"] === true, discord, ping: discord && raw["ping"] === true, name, avatar: safeAvatar(raw["avatar"]) };
+  return { id, game: typeof game === "string" ? game : null, vocal, format: isFormat(format) ? format : null, createdAt, expiresAt, mine: raw["mine"] === true, discord, ping: discord && raw["ping"] === true, name, avatar: safeAvatar(raw["avatar"]) };
 }
 
 /** La réponse de `get_lobby_calls`, relue : un appel illisible n'est pas montré. `null` : la réponse n'a pas la forme attendue. */
@@ -123,7 +170,9 @@ export function parseLobbyCalls(raw: unknown): LobbyCalls | null {
   // Avant la migration des appels sur Discord, le serveur ne donne pas `discord` : rien ne part sur Discord. Sans
   // `ping_possible`, la page ne propose pas le ping.
   const discord = raw["discord"] === true;
-  return { now, discord, pingPossible: discord && raw["ping_possible"] === true, calls: raw["calls"].flatMap((call) => callOf(call) ?? []) };
+  // Avant la migration des appels en vocal, le serveur ne donne pas `vocaux` : pas de choix du vocal.
+  const vocaux = Array.isArray(raw["vocaux"]) ? raw["vocaux"].flatMap((v) => vocalOf(v) ?? []) : [];
+  return { now, discord, pingPossible: discord && raw["ping_possible"] === true, vocaux, calls: raw["calls"].flatMap((call) => callOf(call) ?? []) };
 }
 
 /**
@@ -159,7 +208,7 @@ export function pingRefusal(ping: unknown): string | null {
 export const isFinalRefusal = (code: string): boolean => code === "not_signed_in" || code === "not_validated" || code === "suspended";
 
 /** La clé d'un appel : un nouveau salon du même membre fait de nouveau sonner, le même salon jamais deux fois. */
-export const callKey = (call: Pick<LobbyCall, "id" | "game">): string => `${call.id}:${call.game}`;
+export const callKey = (call: Pick<LobbyCall, "id" | "game" | "vocal">): string => `${call.id}:${call.game ?? ""}:${call.vocal?.id ?? ""}`;
 
 /**
  * Les appels qui ouvrent un pop-up : ceux que cette page n'a pas encore montrés ni vu fermer. Celui du membre connecté
@@ -174,12 +223,15 @@ export function waitingOthers(calls: readonly Pick<LobbyCall, "mine">[]): number
   return calls.filter((call) => !call.mine).length;
 }
 
+/** Où attend celui qui appelle : « en vocal (Vocal 1) », ou « dans un salon Trios » pour un appel d'avant le vocal. */
+export const ouIlAttend = (call: Pick<LobbyCall, "format" | "vocal">): string => (call.vocal ? `en vocal (${call.vocal.nom})` : `dans ${salonOf(call.format)}`);
+
 /** Le texte d'un appel pour celui qui l'a lancé : « Vous attendez dans un salon Trios. » */
-export const ownCallSentence = (call: Pick<LobbyCall, "format">): string => `Vous attendez dans ${salonOf(call.format)}.`;
+export const ownCallSentence = (call: Pick<LobbyCall, "format" | "game" | "vocal">): string => `Vous attendez ${ouIlAttend(call)}.`;
 
 /** Un appel fini (retiré, ou au bout de 15 minutes), au passé : le site ne sait pas si la partie a commencé. */
-export const endedCallSentence = (call: Pick<LobbyCall, "format" | "mine" | "name">): string =>
-  call.mine ? `Vous attendiez dans ${salonOf(call.format)}.` : `${call.name} attendait dans ${salonOf(call.format)}.`;
+export const endedCallSentence = (call: Pick<LobbyCall, "format" | "game" | "vocal" | "mine" | "name">): string =>
+  call.mine ? `Vous attendiez ${ouIlAttend(call)}.` : `${call.name} attendait ${ouIlAttend(call)}.`;
 
 /** « à l'instant », « il y a 1 min », « il y a 12 min », d'après l'heure du serveur. */
 export function sinceLabel(createdAt: string, now: number): string {
@@ -195,4 +247,4 @@ export function salonOf(format: LobbyFormat | null): string {
 }
 
 /** Le texte d'un appel, pour le pop-up et pour les lecteurs d'écran : « Pseudo attend dans un salon Trios. » */
-export const callSentence = (call: Pick<LobbyCall, "name" | "format">): string => `${call.name} attend dans ${salonOf(call.format)}.`;
+export const callSentence = (call: Pick<LobbyCall, "name" | "format" | "game" | "vocal">): string => `${call.name} attend ${ouIlAttend(call)}.`;
