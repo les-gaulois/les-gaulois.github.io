@@ -252,6 +252,16 @@ export function variationEnPoints(avant: number | null, apres: number | null): {
   return { sens: ecart > 0 ? "hausse" : "baisse", mots: `${n} ${n > 1 ? "points" : "point"} de ${ecart > 0 ? "plus" : "moins"}` };
 }
 
+/**
+ * Un prix en part du prix de la boutique, en pour cent arrondi vers le bas : 75 pour 150 statères d'un objet vendu 200 à la
+ * boutique, 99 pour 199 (jamais « 100 % » pour un prix moins cher). `null` quand l'un des deux manque : pas de pourcentage
+ * inventé.
+ */
+export function partDuPrixBoutique(prix: number | null, prixBoutique: number | null): number | null {
+  if (prix === null || prixBoutique === null || prix < 0 || prixBoutique <= 0) return null;
+  return Math.floor((prix * 100) / prixBoutique);
+}
+
 const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 
 /** Un jour en mots courts : « aujourd'hui », « hier », « le 24 nov. ». `aujourdHui` : `AAAA-MM-JJ`. */

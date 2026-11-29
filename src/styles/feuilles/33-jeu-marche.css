@@ -177,18 +177,16 @@
   justify-content: center;
   gap: calc(2 * var(--jeu-p)) calc(6 * var(--jeu-p));
 }
-.marche-carte-courbe {
-  display: block;
-  width: 100%;
+/* Sous la carte : le prix en part du prix de la boutique. */
+.marche-carte-part {
+  display: grid;
+  justify-items: center;
+  gap: calc(2 * var(--jeu-p));
   max-width: 7.25rem;
-  height: auto;
-  border: var(--jeu-p) solid var(--mj-encre);
-  box-sizing: border-box;
 }
-.marche-carte-courbe-vide {
-  aspect-ratio: 56 / 20;
-  border-style: dashed;
-  border-color: var(--mj-filet);
+.marche-carte-part-mots {
+  justify-content: center;
+  row-gap: calc(2 * var(--jeu-p));
 }
 .marche-suite {
   display: flex;

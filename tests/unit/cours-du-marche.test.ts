@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { bandesDeJours, colonne, jourEnMots, joursEntre, lireCoursDuMarche, lireFicheDuCours, lireMesEchanges, marches, mediane, rangee, trait, variation, variationEnPoints } from "../../src/lib/village/cours-du-marche";
+import { bandesDeJours, colonne, jourEnMots, joursEntre, lireCoursDuMarche, lireFicheDuCours, lireMesEchanges, marches, mediane, partDuPrixBoutique, rangee, trait, variation, variationEnPoints } from "../../src/lib/village/cours-du-marche";
 
 describe("le cours du marché, en mots", () => {
+  it("dit un prix en part du prix de la boutique, et rien quand l'un des deux manque", () => {
+    expect(partDuPrixBoutique(150, 200)).toBe(75);
+    expect(partDuPrixBoutique(200, 200)).toBe(100);
+    expect(partDuPrixBoutique(1, 3)).toBe(33);
+    expect(partDuPrixBoutique(2, 3)).toBe(66);
+    expect(partDuPrixBoutique(199, 200)).toBe(99);
+    expect(partDuPrixBoutique(0, 200)).toBe(0);
+    expect(partDuPrixBoutique(-5, 200)).toBeNull();
+    expect(partDuPrixBoutique(null, 200)).toBeNull();
+    expect(partDuPrixBoutique(150, null)).toBeNull();
+    expect(partDuPrixBoutique(150, 0)).toBeNull();
+  });
+
   it("dit une tendance en mots, jamais avec des signes, et rien sans comparaison", () => {
     expect(variation(100, 112)).toEqual({ sens: "hausse", mots: "12 % plus cher", ecart: 12 });
     expect(variation(100, 92)).toEqual({ sens: "baisse", mots: "8 % moins cher", ecart: -8 });

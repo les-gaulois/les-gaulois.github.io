@@ -15,6 +15,7 @@ import {
   lireFicheDuCours,
   lireMesEchanges,
   marches,
+  partDuPrixBoutique,
   rangee,
   variation,
   variationEnPoints,
@@ -144,17 +145,20 @@ function Planche({ courbe, mots, jours }: { courbe: ProprietesDeLaCourbe; mots: 
 /** Le haut de l'échelle d'une courbe : le prix de la boutique que le serveur a dit ; à défaut, ses prix la bornent. */
 const prixMaxDe = (cours: Lisible): number => cours.prixBoutique ?? Math.max(1, ...cours.ventes.map((v) => v.prix), cours.meilleureOffre ?? 0, cours.meilleureDemande ?? 0);
 
-/** La petite courbe d'une carte : le dernier prix connu, jour après jour, son aire, et la dernière vente en grande pièce. */
-function PetiteCourbe({ cours, de, a, max }: { cours: Lisible; de: string; a: string; max: number }) {
-  const L = 56;
-  const H = 20;
-  const points = useMemo(() => marches(cours.ventes, de, a, L, H, max, 4), [cours, de, a, max]);
-  if (points.length === 0) return <span class="marche-carte-courbe marche-carte-courbe-vide" aria-hidden="true" />;
-  return <CourbeEnCases largeur={L} hauteur={H} titre="" traits={[{ points, couleur: couleurDe(cours.rarete), aire: true }]} grandePiece={points[points.length - 2] ?? null} class="marche-carte-courbe" />;
+/** Sous une carte : le prix qu'elle montre, en part du prix de la boutique ; rien quand l'un des deux manque. */
+function PartDuPrix({ prix, prixBoutique }: { prix: number | null; prixBoutique: number | null }) {
+  const part = partDuPrixBoutique(prix, prixBoutique);
+  if (part === null) return null;
+  return (
+    <span class="marche-carte-part">
+      <Px t={`${part} %`} relief="ombre" dit={`${part} % du prix de la boutique`} />
+      <Px t="du prix boutique" couleur="doux" taille="petite" plie muet classe="marche-carte-part-mots" />
+    </span>
+  );
 }
 
-/** La carte d'un objet : son image, « Hors rayon » s'il n'est pas à la boutique, son dernier prix, sa tendance, sa courbe. */
-function CarteDuMarche({ cours, de, a, max, onOuvrir }: { cours: Lisible; de: string; a: string; max: number; onOuvrir: () => void }) {
+/** La carte d'un objet : son image, « Hors rayon » s'il n'est pas à la boutique, son dernier prix, sa tendance, sa part du prix boutique. */
+function CarteDuMarche({ cours, onOuvrir }: { cours: Lisible; onOuvrir: () => void }) {
   const dernier = cours.ventes.length > 0 ? cours.ventes[cours.ventes.length - 1]! : null;
   return (
     <li class="marche-carte">
@@ -168,7 +172,7 @@ function CarteDuMarche({ cours, de, a, max, onOuvrir }: { cours: Lisible; de: st
         {dernier ? <PrixDuJeu valeur={dernier.prix} /> : cours.meilleureOffre !== null ? <Px t={`En vente ${fmtInt(cours.meilleureOffre)}`} couleur="doux" /> : <Px t="Cherché" couleur="doux" />}
         <Tendance avant={cours.prixAvant} apres={cours.prix7} />
       </span>
-      <PetiteCourbe cours={cours} de={de} a={a} max={max} />
+      <PartDuPrix prix={dernier?.prix ?? cours.meilleureOffre} prixBoutique={cours.prixBoutique} />
     </li>
   );
 }
@@ -199,7 +203,7 @@ function LesObjets({ cours, onOuvrir }: { cours: CoursDuMarche; onOuvrir: (o: Li
       {montres.length > 0 ? (
         <ul class="marche-cartes">
           {(tout ? montres : montres.slice(0, D_ABORD)).map((o) => (
-            <CarteDuMarche key={`${o.emplacement}/${o.objet}`} cours={o} de={cours.depuis} a={cours.aujourdhui} max={prixMaxDe(o)} onOuvrir={() => onOuvrir(o)} />
+            <CarteDuMarche key={`${o.emplacement}/${o.objet}`} cours={o} onOuvrir={() => onOuvrir(o)} />
           ))}
         </ul>
       ) : (

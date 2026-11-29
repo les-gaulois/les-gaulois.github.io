@@ -2,6 +2,17 @@
   {
     "date": "2026-11-29",
     "kind": "ameliore",
+    "rank": "minor",
+    "title": "Le marché en pourcentages",
+    "body": "Sous chaque carte du marché, la petite courbe laisse la place au prix en pourcentage du prix de la boutique.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
     "title": "Une écriture plus détaillée dans « Mon Gaulois »",
     "body": "Les mots du jeu et de l'accueil (tuiles, boutons, rubans) passent à « la frappée » : des capitales grasses de 10 cases, en métal du clair au sombre. Jauges et pastilles gardent les petites lettres.",
     "link": {
