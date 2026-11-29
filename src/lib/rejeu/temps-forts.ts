@@ -56,8 +56,10 @@ function exploit(f: FaitALEcran): boolean {
 }
 
 /**
- * Les temps forts, la plus grosse prise d'abord (à prise égale, la partie la plus récente). Une victoire sans replay, sans
- * journal ou sans élimination gauloise n'en donne pas.
+ * Les temps forts : les `max` plus grosses prises (à prise égale, la partie la plus récente), rangées pour l'écran de la plus tôt
+ * dans sa partie à la plus tardive. Le replay recalcule la partie jusqu'au passage : le plus court à calculer passe d'abord, et
+ * l'écran s'allume plus vite (demande du pilote, 29 novembre 2026 : « ça a pris 1 minute à charger »). Une victoire sans
+ * replay, sans journal ou sans élimination gauloise n'en donne pas.
  */
 export function tempsForts(parties: readonly PartieDesTempsForts[], journalDe: (partie: string) => JournalALEcran | null, max = TEMPS_FORTS_MAX): TempsFort[] {
   const trouves: TempsFort[] = [];
@@ -70,7 +72,10 @@ export function tempsForts(parties: readonly PartieDesTempsForts[], journalDe: (
     if (!meilleur) continue;
     trouves.push({ partie: p.partie, carte: p.carte, debut: p.debut, etape: meilleur.etape, de: meilleur.de.nom!, a: meilleur.a!.nom!, or: meilleur.valeur, jeu: p.jeu, membre: !meilleur.de.enPartie });
   }
-  return trouves.sort((x, y) => y.or - x.or || y.debut.localeCompare(x.debut)).slice(0, max);
+  return trouves
+    .sort((x, y) => y.or - x.or || y.debut.localeCompare(x.debut))
+    .slice(0, max)
+    .sort((x, y) => x.etape - y.etape);
 }
 
 const millions = frNumber({ maximumFractionDigits: 1 });

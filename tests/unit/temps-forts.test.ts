@@ -46,6 +46,12 @@ describe("les temps forts du hall", () => {
     expect(tempsForts(parties, (id) => journaux[id] ?? null, 2).map((t) => t.partie)).toEqual(["f", "b"]);
     expect(TEMPS_FORTS_MAX).toBe(8);
   });
+  it("garde les plus grosses prises, mais passe d'abord la plus tôt dans sa partie : la plus courte à recalculer", () => {
+    const a = (etape: number, or: number): JournalALEcran => ({ fin: 30_000, faits: [elimination(etape, dardar, solo, or)] });
+    const journaux: Record<string, JournalALEcran> = { tard: a(20_000, 90), tot: a(3_000, 50), milieu: a(8_000, 70), petite: a(1_000, 10) };
+    const parties = ["tard", "tot", "milieu", "petite"].map((id) => partie(id, "2026-11-28T10:00:00Z"));
+    expect(tempsForts(parties, (id) => journaux[id] ?? null, 3).map((t) => t.partie)).toEqual(["tot", "milieu", "tard"]);
+  });
   it("écrit l'or en mots, sans arrondir ce qui est sous le million", () => {
     expect(orEnMots(10_179_557)).toBe("10,2 millions d'or");
     expect(orEnMots(2_000_000)).toBe("2 millions d'or");

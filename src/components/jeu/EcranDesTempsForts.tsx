@@ -16,7 +16,12 @@ import LecteurDuTempsFort from "./LecteurDuTempsFort";
 const jourDe = (iso: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" }).format(new Date(iso));
 
 /** Le replay ne se charge qu'une fois le hall posé : il pèse plusieurs mégaoctets. */
-const DEPART_MS = 1500;
+const DEPART_MS = 400;
+/**
+ * Une scène finie reste à l'écran, arrêtée sur sa fin, tant que la suivante n'est pas prête ; au plus tant, puis on passe quand
+ * même (un replay qui ne répond plus).
+ */
+const RELAIS_MAX_MS = 90_000;
 
 /**
  * En pause quand le visiteur a mis la pause de l'en-tête ou demande moins d'animations (suivis en cours de visite), et quand
@@ -53,17 +58,31 @@ function Personnage({ t }: { t: TempsFort }) {
 
 export default function EcranDesTempsForts({ temps }: { temps: readonly TempsFort[] }) {
   const calme = useCalme();
-  // `k` compte les scènes depuis l'ouverture du hall : la scène `k` se joue, la `k + 1` se charge dessous.
+  // `k` compte les scènes depuis l'ouverture du hall : la scène `k` se joue. Le replay recalcule la partie jusqu'au passage
+  // (une minute pour un exploit tardif, la première fois ; le navigateur garde ensuite ce calcul) : un seul calcul à la fois,
+  // la scène suivante ne commence le sien qu'une fois la scène `k` prête, et `k` finie reste à l'écran jusqu'à ce qu'elle le soit.
   const [k, setK] = useState(0);
   const [pretes, setPretes] = useState<ReadonlySet<number>>(new Set());
+  const [finie, setFinie] = useState<number | null>(null);
   const [demarre, setDemarre] = useState(false);
   useEffect(() => {
     const id = window.setTimeout(() => setDemarre(true), DEPART_MS);
     return () => window.clearTimeout(id);
   }, []);
+  // La scène finie passe la main dès que la suivante est prête, ou au bout de RELAIS_MAX_MS.
+  useEffect(() => {
+    if (finie !== k) return;
+    // Passer tout de suite : la suivante est prête, il n'y a qu'une scène, ou celle-ci n'a jamais été prête (replay en panne).
+    if (pretes.has(k + 1) || temps.length === 1 || !pretes.has(k)) {
+      setK(k + 1);
+      return;
+    }
+    const id = window.setTimeout(() => setK((x) => (x === k ? k + 1 : x)), RELAIS_MAX_MS);
+    return () => window.clearTimeout(id);
+  }, [finie, k, pretes, temps.length]);
   if (temps.length === 0) return null;
   const t = temps[k % temps.length]!;
-  const scenes = temps.length > 1 ? [k, k + 1] : [k];
+  const scenes = temps.length > 1 && pretes.has(k) ? [k, k + 1] : [k];
   return (
     <section class="jeu-replay" aria-label="Temps forts des victoires du clan" data-testid="hall-replay">
       <div class="jeu-replay-ecran jeu-ecran-cadre jeu-n9">
@@ -75,8 +94,8 @@ export default function EcranDesTempsForts({ temps }: { temps: readonly TempsFor
                 t={temps[i % temps.length]!}
                 actif={i === k}
                 enLecture={!calme}
-                onPret={() => setPretes((s) => new Set([...s].filter((x) => x >= k)).add(i))}
-                onFin={() => setK((x) => (x === i ? x + 1 : x))}
+                onPret={() => setPretes((s) => new Set([...s].filter((x) => x >= i - 1)).add(i))}
+                onFin={() => setFinie(i)}
               />
             ))}
           {!pretes.has(k) && <p class="jeu-replay-attente">Le replay se charge…</p>}
