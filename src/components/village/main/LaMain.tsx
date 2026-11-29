@@ -27,6 +27,7 @@ import { BANNIERE_DE_LA_MACHINE } from "./CartesDeLaMain";
 import { decorDuFront } from "./carte-du-front";
 import LaPartie, { type JoueurDeLaMain } from "./LaPartie";
 import MonPaquet from "./MonPaquet";
+import { EntreeDuDirect, RegarderLeMatch } from "./RegarderLeMatch";
 
 /** Ce que ce navigateur retient : la machine et le paquet choisis, l'aide vue. */
 const CLE_NIVEAU = "gal-main-niveau";
@@ -47,7 +48,7 @@ const ecrire = (cle: string, v: string): void => {
   }
 };
 
-type Vue = { kind: "accueil" } | { kind: "jeu"; partie: PartieDeLaMain; cle: number } | { kind: "paquet" } | { kind: "salles" };
+type Vue = { kind: "accueil" } | { kind: "jeu"; partie: PartieDeLaMain; cle: number } | { kind: "paquet" } | { kind: "salles" } | { kind: "regarder"; match: number };
 type EcranDesSalles = typeof import("../main-salles/LesSallesDeLaMain").default;
 
 export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: EtatDeLaMain; relire: () => Promise<EtatDeLaMain | null>; carte: CarteDuJoueur | null }) {
@@ -257,6 +258,12 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
             />
           </>
         )}
+        {vue.kind === "regarder" && (
+          <>
+            {tete(retourALAccueil, null)}
+            <RegarderLeMatch key={vue.match} match={vue.match} retour={retourALAccueil} />
+          </>
+        )}
         {vue.kind === "accueil" && (
           <>
             {tete(null, versLeTas)}
@@ -283,6 +290,7 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
               versLesSalles={() => setVue({ kind: "salles" })}
               boss={<TuileDuBoss numero={numero} ouvert={etat.ouvert} enCours={!!etat.partie} onPartie={jouerLaPartie} />}
               enigmes={<TuileDesEnigmes />}
+              direct={<EntreeDuDirect regarder={(match) => setVue({ kind: "regarder", match })} />}
             />
           </>
         )}

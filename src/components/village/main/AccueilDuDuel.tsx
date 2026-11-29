@@ -51,6 +51,8 @@ export interface ProprietesDeLAccueil {
   /** Les tuiles du boss du jour et des énigmes (`BossEtEnigmes.tsx`). */
   boss: ComponentChildren;
   enigmes: ComponentChildren;
+  /** Les matchs en cours, à regarder (dans la tuile des salles). */
+  direct?: ComponentChildren;
 }
 
 export default function AccueilDuDuel(p: ProprietesDeLAccueil) {
@@ -177,6 +179,7 @@ export default function AccueilDuDuel(p: ProprietesDeLAccueil) {
             <button type="button" class="jeu-btn jeu-n9" onClick={p.versLesSalles} data-testid="main-vers-salles">
               <Px t="LES SALLES" couleur="encre" />
             </button>
+            {p.direct}
           </Tuile>
           {p.enigmes}
         </div>
