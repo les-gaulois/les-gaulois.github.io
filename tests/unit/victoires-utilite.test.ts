@@ -7,7 +7,7 @@ import { TENUE_DE_DEPART } from "../../src/lib/gaulois";
 import { spriteRect } from "../../src/lib/gaulois-sprite";
 import { ApiVictoryGame, type StoredMembers, type StoredSession } from "../../src/lib/schemas";
 import { MAX_UTILITY_TRIES, mergeStates, PAUSE_MS, readVictoryGame, utilitiesToRetry, UTILITY_PAUSE_MS, UTILITY_RETRY_MS, victoryPass, VictoryState, type UtilityOutcome, type VictoryPassDeps } from "../../src/lib/victoires";
-import { bilanDeLaVictoire, lignesDUtilite, NOTE_DE_LA_MOYENNE, NOTE_DES_LIMITES, sendUtility, utilityContent, utilityPayload, type LigneDUtilite } from "../../src/lib/victoires-utilite";
+import { bilanDeLaVictoire, lignesDUtilite, NOTE_DE_L_ARTILLERIE, NOTE_DE_LA_MOYENNE, NOTE_DES_LIMITES, sendUtility, utilityContent, utilityPayload, type LigneDUtilite } from "../../src/lib/victoires-utilite";
 import { auCadreDeDiscord, CADRE_DISCORD } from "../../src/lib/victoires-image";
 import { largeurDeBarre, LIGNES_HAUTES_MAX, NOTE_DE_LA_SOURCE, renderUtilityCard, TON_DE_L_AXE, TON_DU_TITRE, utilityCard, utilityImageAlt } from "../../src/lib/victoires-utilite-image";
 
@@ -61,7 +61,7 @@ const PARTIE_ANNONCEE = { id: PARTIE, start: "2026-11-16T21:33:20.000Z", map: "F
 
 const bilan = () => bilanDeLaVictoire(meta(FAITS), fiche(), PARTIE, MEMBERS, "GAL", ["UN"])!;
 const lignes = () => lignesDUtilite(bilan(), MEMBERS)!;
-const ligne = (over: Partial<LigneDUtilite>): LigneDUtilite => ({ rang: 1, nom: "Zoé", id: null, utilite: 100, axes: { economie: 100, combat: 100, soutien: 100 }, titres: [], ...over });
+const ligne = (over: Partial<LigneDUtilite>): LigneDUtilite => ({ rang: 1, nom: "Zoé", id: null, utilite: 100, axes: { economie: 100, combat: 100, soutien: 100, artillerie: null }, detruites: null, titres: [], ...over });
 
 describe("le bilan d'une victoire", () => {
   it("est celui du site : les mêmes Gaulois, les mêmes noms et les mêmes nombres que le film de la partie", () => {
@@ -102,11 +102,11 @@ describe("les lignes du score d'utilité", () => {
     expect(l.map((x) => [x.rang, x.nom, x.utilite])).toEqual([[1, "Zoé", 200], [2, "Passant", 100], [3, "Double", 0]]);
     expect(l.map((x) => x.utilite).sort()).toEqual(scores.map((s) => s.utilite).sort());
     // Zoé : 300 d'or sur 400, 100 troupes sur 400 et 1 prise sur 4, tous les dons. Trois Gaulois : sa part fois 300.
-    expect(l[0]!.axes).toEqual({ economie: 225, combat: 75, soutien: 300 });
+    expect(l[0]!.axes).toEqual({ economie: 225, combat: 75, soutien: 300, artillerie: null });
     expect(l[0]!.titres).toEqual(["economie", "soutien"]);
-    expect(l[1]!.axes).toEqual({ economie: 75, combat: 225, soutien: 0 });
+    expect(l[1]!.axes).toEqual({ economie: 75, combat: 225, soutien: 0, artillerie: null });
     expect(l[1]!.titres).toEqual(["combat"]);
-    expect(l[2]!.axes).toEqual({ economie: 0, combat: 0, soutien: 0 });
+    expect(l[2]!.axes).toEqual({ economie: 0, combat: 0, soutien: 0, artillerie: null });
   });
   it("ne donne un Gaulois du village qu'à un pseudo public qui désigne un seul membre", () => {
     const l = lignes();
@@ -211,7 +211,7 @@ describe("l'image du score d'utilité", () => {
   });
   it("une barre va de 0 au double de la moyenne, 100 au milieu ; une part non nulle se voit toujours", () => {
     expect([largeurDeBarre(0), largeurDeBarre(1), largeurDeBarre(100), largeurDeBarre(200), largeurDeBarre(480)]).toEqual([0, 3, 69, 138, 138]);
-    const card = utilityCard(PARTIE_ANNONCEE, [ligne({ axes: { economie: 100, combat: 200, soutien: 0 } }), ligne({ rang: 2 })], "GAL", SITE, measure);
+    const card = utilityCard(PARTIE_ANNONCEE, [ligne({ axes: { economie: 100, combat: 200, soutien: 0, artillerie: null } }), ligne({ rang: 2 })], "GAL", SITE, measure);
     const pleines = (ton: string) => card.rects.filter((r) => r.color === ton).map((r) => r.width);
     expect(pleines(TON_DE_L_AXE.economie)).toEqual([69, 69]);
     expect(pleines(TON_DE_L_AXE.combat)).toEqual([138, 69]);
@@ -220,7 +220,7 @@ describe("l'image du score d'utilité", () => {
   });
   it("un axe où il n'y a rien à partager : un tiret, et aucune barre", () => {
     const avec = utilityCard(PARTIE_ANNONCEE, [ligne({}), ligne({ rang: 2 })], "GAL", SITE, measure);
-    const sans = utilityCard(PARTIE_ANNONCEE, [ligne({ axes: { economie: 100, combat: 100, soutien: null } }), ligne({ rang: 2, axes: { economie: 100, combat: 100, soutien: null } })], "GAL", SITE, measure);
+    const sans = utilityCard(PARTIE_ANNONCEE, [ligne({ axes: { economie: 100, combat: 100, soutien: null, artillerie: null } }), ligne({ rang: 2, axes: { economie: 100, combat: 100, soutien: null, artillerie: null } })], "GAL", SITE, measure);
     expect(sans.texts.filter((t) => t.text === "–")).toHaveLength(2);
     expect(sans.rects.filter((r) => r.color === TON_DE_L_AXE.soutien)).toHaveLength(0);
     expect(avec.rects.length - sans.rects.length).toBe(6);
@@ -275,7 +275,7 @@ describe("l'image du score d'utilité", () => {
       }
     }
   });
-  it("l'Artilleur s'écrit sous le nom, à l'orange des bombes, et dans le texte de secours et la description", () => {
+  it("l'Artilleur s'écrit sous le nom, en vert, et dans le texte de secours et la description", () => {
     const fonts = new GazetteFonts(process.cwd());
     const l = ligne({ titres: ["combat", "artillerie"] });
     const card = utilityCard(PARTIE_ANNONCEE, [l, ligne({ rang: 2, nom: "Passant" })], "GAL", SITE, fonts.width);
@@ -283,6 +283,43 @@ describe("l'image du score d'utilité", () => {
     expect(card.texts.find((t) => t.text === "FER DE LANCE")?.color).toBe(TON_DE_L_AXE.combat);
     expect(plain(utilityContent(PARTIE_ANNONCEE, [l], "GAL", SITE))).toContain("· Fer de lance, Artilleur");
     expect(utilityImageAlt(PARTIE_ANNONCEE, [l], "GAL")).toContain("(Fer de lance, Artilleur)");
+  });
+  it("quand les cases détruites sont comptées, une 4e colonne « Artillerie », dans la place des trois, qui ne compte pas dans l'utilité", () => {
+    const fonts = new GazetteFonts(process.cwd());
+    const artilleur = ligne({ axes: { economie: 100, combat: 100, soutien: 100, artillerie: 300 }, detruites: 4200, titres: ["artillerie"] });
+    const autre = ligne({ rang: 2, nom: "Passant", axes: { economie: 100, combat: 100, soutien: 100, artillerie: 0 }, detruites: 0 });
+    const trois = utilityCard(PARTIE_ANNONCEE, [ligne({}), ligne({ rang: 2, nom: "Passant" })], "GAL", SITE, fonts.width);
+    const quatre = utilityCard(PARTIE_ANNONCEE, [artilleur, autre], "GAL", SITE, fonts.width);
+    const noms = (card: typeof trois) => card.texts.filter((t) => ["ÉCONOMIE", "COMBAT", "SOUTIEN", "ARTILLERIE"].includes(t.text));
+    expect(noms(trois).map((t) => t.text)).toEqual(["ÉCONOMIE", "COMBAT", "SOUTIEN", "ÉCONOMIE", "COMBAT", "SOUTIEN"]);
+    expect(noms(quatre).map((t) => t.text)).toEqual(["ÉCONOMIE", "COMBAT", "SOUTIEN", "ARTILLERIE", "ÉCONOMIE", "COMBAT", "SOUTIEN", "ARTILLERIE"]);
+    // La même place que trois colonnes : le nom et ses titres gardent la leur.
+    expect(noms(quatre)[0]!.x).toBe(noms(trois)[0]!.x);
+    // Chaque nom de colonne tient dans sa colonne, sans toucher la suivante.
+    const colonnes = noms(quatre).slice(0, 4);
+    for (let k = 0; k < 3; k++) expect(colonnes[k]!.x + fonts.width(colonnes[k]!.text, "monoStrong", colonnes[k]!.size) * 1.06).toBeLessThan(colonnes[k + 1]!.x);
+    // Le premier de l'artillerie : son nombre et sa barre en vert.
+    expect(quatre.texts.find((t) => plain(t.text) === "300")?.color).toBe(TON_DU_TITRE.artillerie);
+    expect(quatre.rects.filter((r) => r.color === TON_DU_TITRE.artillerie)).toHaveLength(1);
+    expect(quatre.texts.some((t) => t.text.includes(NOTE_DE_L_ARTILLERIE))).toBe(true);
+    expect(trois.texts.some((t) => t.text.includes(NOTE_DE_L_ARTILLERIE))).toBe(false);
+    const texte = plain(utilityContent(PARTIE_ANNONCEE, [artilleur, autre], "GAL", SITE));
+    expect(texte).toContain("(économie 100, combat 100, soutien 100, artillerie 300) · Artilleur");
+    expect(texte).toContain(NOTE_DE_L_ARTILLERIE);
+    expect(utilityImageAlt(PARTIE_ANNONCEE, [artilleur, autre], "GAL")).toContain("artillerie 300");
+  });
+  it("les lignes prennent du bilan la part de chacun dans les cases détruites, à l'échelle de l'utilité", () => {
+    const b = bilan();
+    const compte = { ...b, gaulois: b.gaulois.map((g, i) => ({ ...g, detruites: [3000, 0, 0][i] ?? 0 })) };
+    const l = lignesDUtilite(compte, MEMBERS)!;
+    expect(l.map((x) => [x.nom, x.axes.artillerie, x.detruites])).toEqual([
+      ["Zoé", 300, 3000],
+      ["Passant", 0, 0],
+      ["Double", 0, 0],
+    ]);
+    expect(l[0]!.titres).toContain("artillerie");
+    expect(l.map((x) => x.utilite)).toEqual(lignes().map((x) => x.utilite));
+    expect(lignes().every((x) => x.detruites === null && x.axes.artillerie === null)).toBe(true);
   });
   it("remplit le cadre de Discord comme l'image de la victoire : 1 200 de large pour cinq Gaulois, plus large au-delà", () => {
     const ratio = CADRE_DISCORD.width / CADRE_DISCORD.height;

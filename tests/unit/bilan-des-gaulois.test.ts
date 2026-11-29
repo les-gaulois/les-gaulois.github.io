@@ -89,8 +89,9 @@ describe("le bilan des Gaulois d'une partie", () => {
 describe("le score d'utilité", () => {
   it("est la part de chacun dans le total des Gaulois, axe par axe, et 100 pour la part moyenne", () => {
     const s = scoresDuBilan([gaulois({ or: 300, attaque: 100, prises: 1, troupesDonnees: 50 }), gaulois({ or: 100, attaque: 300, prises: 3, orDonne: 10 })]);
-    expect(s[0]!.parts).toEqual({ economie: 0.75, combat: 0.25, soutien: 0.5 });
-    expect(s[1]!.parts).toEqual({ economie: 0.25, combat: 0.75, soutien: 0.5 });
+    // Sans cases détruites comptées, l'artillerie n'a rien à partager.
+    expect(s[0]!.parts).toEqual({ economie: 0.75, combat: 0.25, soutien: 0.5, artillerie: null });
+    expect(s[1]!.parts).toEqual({ economie: 0.25, combat: 0.75, soutien: 0.5, artillerie: null });
     // Chacun a la moitié de l'effort : 100, la part moyenne.
     expect(s.map((x) => x.utilite)).toEqual([100, 100]);
     expect(s[0]!.titres).toEqual(["economie"]);
@@ -104,7 +105,7 @@ describe("le score d'utilité", () => {
   });
   it("ne compte pas un axe où il n'y a rien à partager, et ne donne ni utilité à un Gaulois seul ni titre à égalité", () => {
     const s = scoresDuBilan([gaulois({ or: 50 }), gaulois({ or: 50 })]);
-    expect(s[0]!.parts).toEqual({ economie: 0.5, combat: null, soutien: null });
+    expect(s[0]!.parts).toEqual({ economie: 0.5, combat: null, soutien: null, artillerie: null });
     expect(s[0]!.utilite).toBe(100);
     expect(s[0]!.titres).toEqual([]);
     expect(scoresDuBilan([gaulois({ or: 50 })])[0]!.utilite).toBeNull();
@@ -118,6 +119,8 @@ describe("le score d'utilité", () => {
     const avec = sans.map((g, i) => ({ ...g, detruites: [0, 1500, 300][i]! }));
     const s = scoresDuBilan(avec);
     expect(s.map((x) => x.titres)).toEqual([["economie"], ["combat", "artillerie"], []]);
+    // La part de chacun dans les cases détruites, comme un axe ; l'utilité, elle, ne bouge pas.
+    expect(s.map((x) => x.parts.artillerie)).toEqual([0, 1500 / 1800, 300 / 1800]);
     expect(s.map((x) => x.utilite)).toEqual(scoresDuBilan(sans).map((x) => x.utilite));
     // À égalité, personne ; sans bombe, personne ; sans compte, personne.
     expect(scoresDuBilan(sans.map((g) => ({ ...g, detruites: 800 }))).some((x) => x.titres.includes("artillerie"))).toBe(false);

@@ -20,7 +20,9 @@
  *
  * Les titres de la partie : le seul premier de chaque axe (Trésorier, Fer de lance, Ravitailleur), et l'Artilleur (idée d'un
  * membre retenue au conseil du clan, faite à la demande du pilote le 29 novembre 2026), le seul qui a détruit le plus de cases ennemies avec ses bombes
- * atomiques, H et MIRV. L'Artilleur ne compte pas dans l'utilité, qui reste celle mesurée contre le hasard.
+ * atomiques, H et MIRV. L'artillerie (demande du pilote du même jour : « une autre colonne pour artilleur ») se lit comme
+ * un axe, la part de chacun dans les cases ennemies détruites par les bombes des Gaulois, mais ne compte pas dans
+ * l'utilité, qui reste celle mesurée contre le hasard.
  */
 
 export const FORMAT_DU_BILAN = 1;
@@ -61,10 +63,18 @@ export const TITRE_DE_L_AXE: Record<Axe, string> = { economie: "Trésorier", com
 export const TITRES = [...AXES, "artillerie"] as const;
 export type Titre = (typeof TITRES)[number];
 export const NOM_DU_TITRE: Record<Titre, string> = { ...TITRE_DE_L_AXE, artillerie: "Artilleur" };
+/** Les colonnes du bilan : les trois axes, puis l'artillerie, montrée à côté sans compter dans l'utilité. */
+export const NOM_DE_LA_COLONNE: Record<Titre, string> = { ...NOM_DE_L_AXE, artillerie: "Artillerie" };
+
+/** Les cases détruites par les bombes sont comptées pour cette partie : pour tous ses Gaulois, jamais une partie d'entre eux. */
+export const artillerieComptee = (gaulois: readonly Pick<GauloisDuBilan, "detruites">[]): boolean => gaulois.length > 0 && gaulois.every((g) => g.detruites !== undefined);
 
 export interface ScoreDuGaulois {
-  /** La part du joueur sur chaque axe, de 0 à 1 ; `null` : rien à partager sur cet axe dans cette partie. */
-  parts: Record<Axe, number | null>;
+  /**
+   * La part du joueur sur chaque axe, de 0 à 1, et sa part de l'artillerie, qui ne compte pas dans l'utilité ; `null` : rien
+   * à partager dans cette partie, ou des cases détruites qui n'y sont pas comptées.
+   */
+  parts: Record<Titre, number | null>;
   /** 100 : la part moyenne d'un Gaulois de la partie. `null` : pas d'utilité (seul Gaulois, ou aucun axe compté). */
   utilite: number | null;
   /** Les axes où il est seul premier, avec une part non nulle, puis l'artillerie s'il a seul détruit le plus de cases ennemies. */
@@ -120,19 +130,22 @@ export function scoresDuBilan(gaulois: readonly GauloisDuBilan[]): ScoreDuGauloi
   const total = (champ: (typeof CHAMPS)[number]) => gaulois.reduce((t, g) => t + g[champ], 0);
   const totaux = { or: total("or"), attaque: total("attaque"), prises: total("prises"), troupesDonnees: total("troupesDonnees"), orDonne: total("orDonne") };
   const part = (g: GauloisDuBilan, champ: keyof typeof totaux) => (totaux[champ] > 0 ? g[champ] / totaux[champ] : null);
-  const parts = gaulois.map((g) => ({ economie: part(g, "or"), combat: moyenne([part(g, "attaque"), part(g, "prises")]), soutien: moyenne([part(g, "troupesDonnees"), part(g, "orDonne")]) }));
-  const artilleur = (i: number) => {
-    const miennes = gaulois[i]!.detruites;
-    return miennes !== undefined && miennes > 0 && gaulois.every((autre, k) => k === i || (autre.detruites !== undefined && autre.detruites < miennes));
-  };
+  const comptee = artillerieComptee(gaulois);
+  const detruites = comptee ? gaulois.reduce((t, g) => t + g.detruites!, 0) : 0;
+  const parts = gaulois.map((g) => ({
+    economie: part(g, "or"),
+    combat: moyenne([part(g, "attaque"), part(g, "prises")]),
+    soutien: moyenne([part(g, "troupesDonnees"), part(g, "orDonne")]),
+    artillerie: comptee && detruites > 0 ? g.detruites! / detruites : null,
+  }));
   return gaulois.map((_, i) => {
     const p = parts[i]!;
     const globale = gaulois.length >= 2 ? moyenne(AXES.map((a) => p[a])) : null;
-    const titres: Titre[] = AXES.filter((a) => {
-      const mienne = p[a];
-      return mienne !== null && mienne > 0 && parts.every((autre, k) => k === i || (autre[a] ?? 0) < mienne);
+    // Le seul premier de chaque colonne, avec une part non nulle : un titre ; l'utilité ne compte que les axes.
+    const titres = TITRES.filter((t) => {
+      const mienne = p[t];
+      return mienne !== null && mienne > 0 && parts.every((autre, k) => k === i || (autre[t] ?? 0) < mienne);
     });
-    if (artilleur(i)) titres.push("artillerie");
     return { parts: p, utilite: globale === null ? null : Math.round(globale * gaulois.length * 100), titres };
   });
 }
