@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-29",
+    "kind": "retire",
+    "rank": "minor",
+    "title": "Un seul bouton pour appeler le clan",
+    "body": "Le bouton bleu « Appeler le clan » quitte la barre du haut de Mon Gaulois : la tuile rouge « Appel » du hall fait la même chose. La barre montre toujours qui attend dans un salon, et ton propre appel.",
+    "link": {
+      "href": "/village#ensemble",
+      "label": "L'appel du clan"
+    }
+  },
+  {
+    "date": "2026-11-29",
     "kind": "nouveau",
     "rank": "top",
     "title": "Le nouveau duel : la main de Gaulois",

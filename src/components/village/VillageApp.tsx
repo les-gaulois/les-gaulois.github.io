@@ -234,11 +234,8 @@ export default function VillageApp() {
   const clanVisible = !!clan.qg;
   // Les Gaulois des membres (la vitrine), pour montrer qui appelle, qui a misé, qui propose : lus une fois.
   const gauloisDuClan = useGauloisDuClan(clanVisible);
-  // « Appeler le clan », depuis la barre : « Ensemble » s'ouvre, le curseur dans le champ du lien.
-  const ouvrirLAppel = (appeler: boolean): void => {
-    ouvrir(ANCRE_ENSEMBLE);
-    if (appeler) window.setTimeout(() => document.getElementById("clan-lien")?.focus(), 120);
-  };
+  // L'appel, depuis la barre : « Ensemble » s'ouvre.
+  const ouvrirLAppel = (): void => ouvrir(ANCRE_ENSEMBLE);
   // Les Gaulois qui attendent dans un salon : le relevé des appels, partagé avec le pop-up (`appels.ts`).
   const [appelsEnAttente, setAppelsEnAttente] = useState(0);
   useEffect(() => {

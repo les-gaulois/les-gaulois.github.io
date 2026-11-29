@@ -10,10 +10,10 @@ import { Buste, Nom, tenueDe, type GauloisDuClan } from "./gaulois";
  * L'appel du clan dans la barre du jeu (28 novembre 2026, « met en avant le call ») : sur tous les écrans de « Mon
  * Gaulois », au milieu de la barre (`#jeu-appel` de BarreDuJeu.astro). Un Gaulois attend dans un salon : son Gaulois et
  * « Rejoindre », d'un clic vers la partie ; plusieurs : leur nombre, qui ouvre « Ensemble ». Son propre appel : les minutes
- * qui restent. Personne : « Appeler », qui ouvre « Ensemble » sur le lien à coller. Le même relevé que le pop-up des appels
- * (`appels.ts`), toutes les 20 secondes ; le site ne lit rien chez OpenFront.
+ * qui restent. Personne : rien (29 novembre 2026, « il y a déjà le gros bouton rouge appel » : la tuile « Appel » du hall).
+ * Le même relevé que le pop-up des appels (`appels.ts`), toutes les 20 secondes ; le site ne lit rien chez OpenFront.
  */
-export default function AppelDansLaBarre({ gaulois, ouvrir }: { gaulois: GauloisDuClan; ouvrir: (appeler: boolean) => void }) {
+export default function AppelDansLaBarre({ gaulois, ouvrir }: { gaulois: GauloisDuClan; ouvrir: () => void }) {
   const [appels, setAppels] = useState<AppelsState | null>(null);
   const [, setTic] = useState(0);
   useEffect(() => {
@@ -47,7 +47,7 @@ export default function AppelDansLaBarre({ gaulois, ouvrir }: { gaulois: Gaulois
     );
   } else if (autres.length > 1) {
     contenu = (
-      <button type="button" class="jeu-btn jeu-n9 clan-barre-appel clan-barre-appel-or" onClick={() => ouvrir(false)} data-testid="barre-appel-plusieurs">
+      <button type="button" class="jeu-btn jeu-n9 clan-barre-appel clan-barre-appel-or" onClick={ouvrir} data-testid="barre-appel-plusieurs">
         <span class="clan-barre-bustes">
           {autres.slice(0, 3).map((a) => (
             <Buste key={a.id} tenue={tenueDe(gaulois, a.name)} echelle={1} classe="clan-buste-tete" />
@@ -61,20 +61,14 @@ export default function AppelDansLaBarre({ gaulois, ouvrir }: { gaulois: Gaulois
   } else if (mien) {
     const reste = remainingMinutes(mien.expiresAt, maintenant);
     contenu = (
-      <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9 clan-barre-appel" onClick={() => ouvrir(false)} data-testid="barre-appel-mien">
+      <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9 clan-barre-appel" onClick={ouvrir} data-testid="barre-appel-mien">
         <PetiteIcone nom="cor" />
         <Px t={reste === null ? "Ton appel" : `Ton appel ${reste} min`} couleur="creme" relief="cerne" muet classe="clan-barre-mot" />
         <span class="sr-only">Votre appel est en cours{reste === null ? "" : `, encore ${reste} minutes`} : le gérer</span>
       </button>
     );
   } else {
-    contenu = (
-      <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9 clan-barre-appel" onClick={() => ouvrir(true)} data-testid="barre-appel-appeler">
-        <PetiteIcone nom="cor" />
-        <Px t="Appeler le clan" couleur="creme" relief="cerne" muet classe="clan-barre-mot" />
-        <span class="sr-only">Appeler le clan dans mon salon</span>
-      </button>
-    );
+    return null;
   }
   return createPortal(contenu, place);
 }
