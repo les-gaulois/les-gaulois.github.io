@@ -8,7 +8,7 @@ const SANS_FORMAT = readFileSync("supabase/migrations/20261110000100_appels_sans
 
 const AVATAR = "https://cdn.discordapp.com/avatars/123456789012345678/a_0f1e2d3c4b5a69788796a5b4c3d2e1f0.png";
 const row = { id: 3, game: "cA4qqR72uf", format: "trios", created_at: "2026-11-09T20:00:00Z", expires_at: "2026-11-09T20:15:00Z", mine: false, name: "Recrue", avatar: AVATAR };
-const call = (over: Partial<LobbyCall> = {}): LobbyCall => ({ id: 3, game: "cA4qqR72uf", format: "trios", createdAt: "2026-11-09T20:00:00Z", expiresAt: "2026-11-09T20:15:00Z", mine: false, discord: false, ping: false, name: "Recrue", avatar: null, ...over });
+const call = (over: Partial<LobbyCall> = {}): LobbyCall => ({ id: 3, game: "cA4qqR72uf", vocal: null, format: "trios", createdAt: "2026-11-09T20:00:00Z", expiresAt: "2026-11-09T20:15:00Z", mine: false, discord: false, ping: false, name: "Recrue", avatar: null, ...over });
 
 describe("le lien collé par un membre", () => {
   it("donne l'identifiant de la partie, quelle que soit la forme que le jeu a copiée", () => {

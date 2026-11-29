@@ -1,7 +1,7 @@
 import { createPortal } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { remainingMinutes, sortCalls } from "../../../lib/compte/qg-salons";
-import { lobbyUrl } from "../../../lib/compte/salons";
+import { lobbyUrl, vocalUrl } from "../../../lib/compte/salons";
 import { start, subscribe, type AppelsState } from "../../compte/appels";
 import { Etiquette, PetiteIcone, Px } from "../../jeu/Pixels";
 import { Buste, Nom, tenueDe, type GauloisDuClan } from "./gaulois";
@@ -36,12 +36,12 @@ export default function AppelDansLaBarre({ gaulois, ouvrir }: { gaulois: Gaulois
   if (autres.length === 1) {
     const a = autres[0]!;
     contenu = (
-      <a class="jeu-btn jeu-n9 clan-barre-appel clan-barre-appel-or" href={lobbyUrl(a.game)} target="_blank" rel="noopener" data-testid="barre-appel-rejoindre">
+      <a class="jeu-btn jeu-n9 clan-barre-appel clan-barre-appel-or" href={a.vocal ? vocalUrl(a.vocal) : lobbyUrl(a.game ?? "")} target="_blank" rel="noopener" data-testid="barre-appel-rejoindre">
         <Buste tenue={tenueDe(gaulois, a.name)} echelle={1} classe="clan-buste-tete" />
         <Px t="Rejoindre" couleur="encre" muet classe="clan-barre-mot" />
         <Nom nom={a.name} couleur="encre" auPlus={60} classe="clan-barre-mot" />
         <span class="sr-only">
-          {a.name} attend dans un salon : rejoindre sa partie (nouvel onglet)
+          {a.vocal ? `${a.name} attend en vocal (${a.vocal.nom}) : le rejoindre (Discord, nouvel onglet)` : `${a.name} attend dans un salon : rejoindre sa partie (nouvel onglet)`}
         </span>
       </a>
     );

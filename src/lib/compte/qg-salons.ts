@@ -94,8 +94,9 @@ export function waitingLabel(createdAt: string, now: number): string | null {
  * suffit. `p_ping` n'est envoyé que coché : la page marche aussi avec un serveur d'avant la migration
  * `20261111000200_appels_discord_ping_au_choix.sql`, qui ne connaît pas ce paramètre.
  */
-export function saveCallArgs(game: string, ping: boolean): { p_game: string; p_format: null; p_ping?: true } {
-  return ping ? { p_game: game, p_format: null, p_ping: true } : { p_game: game, p_format: null };
+export function saveCallArgs(game: string | null, ping: boolean, vocal: string | null = null): { p_game: string | null; p_format: null; p_ping?: true; p_vocal?: string } {
+  // `p_vocal` ne part que choisi : sans lui, l'appel reste celui d'avant les appels en vocal.
+  return { p_game: game, p_format: null, ...(ping ? { p_ping: true as const } : {}), ...(vocal !== null ? { p_vocal: vocal } : {}) };
 }
 
 /**

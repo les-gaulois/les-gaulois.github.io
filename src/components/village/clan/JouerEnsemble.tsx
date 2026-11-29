@@ -5,7 +5,7 @@ import { counted } from "../../../lib/compte/qg";
 import { planBand, planSpoken } from "../../../lib/compte/qg-ce-soir";
 import { agendaWhen } from "../../../lib/compte/qg-evenements";
 import { endingSoon, pingNotice, remainingLabel, remainingMinutes, saveCallArgs, savedNotice, sortCalls, waitingLabel } from "../../../lib/compte/qg-salons";
-import { PING_RULE, callKey, lobbyIdOf, lobbyUrl, pingRefusal, type LobbyCall } from "../../../lib/compte/salons";
+import { PING_RULE, callKey, lobbyIdOf, lobbyUrl, pingRefusal, vocalUrl, type LobbyCall } from "../../../lib/compte/salons";
 import type { Tenue } from "../../../lib/gaulois";
 import { fmtDayAndTime } from "../../../lib/format";
 import { basculerMaVenue, deplacerMonHeure, monVisage, nomsEnPhrase } from "../../../lib/village/clan";
@@ -24,7 +24,8 @@ const DUREE_D_UN_APPEL = 15;
  * (« met en avant le call »). Ceux qui attendent dans un salon, chacun par son Gaulois, avec « Rejoindre » ; puis l'appel du
  * membre, son Gaulois et le cor ; puis « Ce soir je joue » en piles de têtes ; le prochain événement. Les mêmes fonctions du
  * serveur que le QG (`save_lobby_call`, `set_play_plan`, `set_attendance`) et le même relevé des appels que le pop-up
- * (`appels.ts`). Le site ne lit rien chez OpenFront : un appel, c'est un membre qui colle le lien de son salon.
+ * (`appels.ts`). Le site ne lit rien chez OpenFront : un appel, c'est un membre qui colle le lien de son salon, ou qui dit
+ * dans quel salon vocal du Discord il attend (29 novembre 2026, idée d'un membre : « choisis le voc dans lequel tu attends »).
  */
 export default function JouerEnsemble({ clan, gaulois, maTenue, champ }: { clan: LeClan; gaulois: GauloisDuClan; maTenue: Tenue | null; champ?: Ref<HTMLInputElement> }) {
   const [appels, setAppels] = useState<AppelsState | null>(null);
@@ -60,7 +61,10 @@ export default function JouerEnsemble({ clan, gaulois, maTenue, champ }: { clan:
   );
 }
 
-/** Un Gaulois qui attend : son Gaulois en grand, son nom, depuis quand, le temps qui reste en barre, « Rejoindre ». */
+/**
+ * Un Gaulois qui attend : son Gaulois en grand, son nom, depuis quand, son vocal, le temps qui reste en barre, et
+ * « Rejoindre » vers son vocal ou son salon ; s'il a donné les deux, « Le vocal » et « La partie ».
+ */
 function CarteDAppel({ appel, tenue, maintenant }: { appel: LobbyCall; tenue: Tenue | null; maintenant: number }) {
   const reste = remainingMinutes(appel.expiresAt, maintenant);
   return (
@@ -69,11 +73,28 @@ function CarteDAppel({ appel, tenue, maintenant }: { appel: LobbyCall; tenue: Te
       <div class="clan-carte-appel-corps">
         <Nom nom={appel.name} couleur="marine" auPlus={120} classe="clan-carte-appel-nom" />
         <p class="clan-note tnum">{waitingLabel(appel.createdAt, maintenant)}</p>
+        {appel.vocal && (
+          <p class="clan-carte-appel-vocal">
+            <span class="clan-note">En vocal</span> <Nom nom={appel.vocal.nom} couleur="marine" auPlus={100} />
+          </p>
+        )}
         {reste !== null && <Barre part={reste / DUREE_D_UN_APPEL} texte={`${reste} min`} teinte={endingSoon(appel.expiresAt, maintenant) ? "violet" : "vert"} />}
-        <a class="jeu-btn jeu-n9 clan-btn clan-btn-grand" href={lobbyUrl(appel.game)} target="_blank" rel="noopener" data-testid="clan-appel-rejoindre">
-          <Px t="Rejoindre" couleur="encre" muet />
-          <span class="sr-only">Rejoindre la partie de {appel.name} (nouvel onglet)</span>
-        </a>
+        <div class="clan-outils">
+          {appel.vocal && (
+            <a class="jeu-btn jeu-n9 clan-btn clan-btn-grand" href={vocalUrl(appel.vocal)} target="_blank" rel="noopener" data-testid="clan-appel-rejoindre-vocal">
+              <Px t={appel.game !== null ? "Le vocal" : "Rejoindre"} couleur="encre" muet />
+              <span class="sr-only">
+                Rejoindre {appel.name} dans le vocal {appel.vocal.nom} (Discord, nouvel onglet)
+              </span>
+            </a>
+          )}
+          {appel.game !== null && (
+            <a class={`jeu-btn ${appel.vocal ? "jeu-btn-clair" : ""} jeu-n9 clan-btn clan-btn-grand`} href={lobbyUrl(appel.game)} target="_blank" rel="noopener" data-testid="clan-appel-rejoindre">
+              <Px t={appel.vocal ? "La partie" : "Rejoindre"} couleur={appel.vocal ? "gris" : "encre"} muet />
+              <span class="sr-only">Rejoindre la partie de {appel.name} (nouvel onglet)</span>
+            </a>
+          )}
+        </div>
       </div>
     </li>
   );
@@ -82,11 +103,15 @@ function CarteDAppel({ appel, tenue, maintenant }: { appel: LobbyCall; tenue: Te
 /** L'appel du membre : son Gaulois et le cor ; le lien à coller et « Appeler le clan », ou son appel en cours. */
 function Appeler({ appels, mien, maTenue, maintenant, voix, champ }: { appels: AppelsState | null; mien: LobbyCall | null; maTenue: Tenue | null; maintenant: number; voix: string | null; champ?: Ref<HTMLInputElement> }) {
   const [lien, setLien] = useState("");
+  const [vocal, setVocal] = useState<string | null>(null);
   const [ping, setPing] = useState(false);
   const [occupe, setOccupe] = useState(false);
   const [mauvaisLien, setMauvaisLien] = useState(false);
   const [dit, setDit] = useState<{ texte: string; probleme: boolean } | null>(null);
   const donnees = appels?.data ?? null;
+  const vocaux = donnees?.vocaux ?? [];
+  // Un vocal choisi qui n'est plus dans la liste du robot ne part pas.
+  const vocalChoisi = vocaux.find((v) => v.id === vocal) ?? null;
   const sonActif = appels?.soundOn ?? true;
   const attend = occupe || donnees === null;
 
@@ -102,23 +127,29 @@ function Appeler({ appels, mien, maTenue, maintenant, voix, champ }: { appels: A
     }
   };
   const appeler = (): void => {
-    const partie = lobbyIdOf(lien);
-    if (partie === null) {
+    const sansLien = lien.trim() === "";
+    const partie = sansLien ? null : lobbyIdOf(lien);
+    if (!sansLien && partie === null) {
       setMauvaisLien(true);
       setDit({ texte: "Ce lien ne se lit pas : collez le lien du salon que donne OpenFront, ou son code.", probleme: true });
       return;
     }
     setMauvaisLien(false);
+    if (partie === null && vocalChoisi === null) {
+      setDit({ texte: vocaux.length > 0 ? "Choisissez votre vocal, ou collez le lien de votre salon." : "Collez le lien de votre salon.", probleme: true });
+      return;
+    }
     void faire(async () => {
-      const reponse = await call<{ discord?: boolean; ping?: unknown }>("save_lobby_call", saveCallArgs(partie, ping && donnees?.pingPossible === true));
+      const reponse = await call<{ discord?: boolean; ping?: unknown }>("save_lobby_call", saveCallArgs(partie, ping && donnees?.pingPossible === true, vocalChoisi?.id ?? null));
       setLien("");
+      setVocal(null);
       setPing(false);
       await refreshAfterWrite();
       return pingRefusal(reponse?.ping) ?? savedNotice(reponse);
     });
   };
-  // Un lien qui se lit allume le bouton d'or : il attend le clic, rien ne part tout seul.
-  const lisible = lobbyIdOf(lien) !== null;
+  // Un lien qui se lit, ou un vocal choisi, allume le bouton d'or : il attend le clic, rien ne part tout seul.
+  const lisible = lobbyIdOf(lien) !== null || vocalChoisi !== null;
   const reste = mien ? remainingMinutes(mien.expiresAt, maintenant) : null;
   const resteEcrit = mien ? remainingLabel(mien.expiresAt, maintenant) : null;
 
@@ -133,6 +164,11 @@ function Appeler({ appels, mien, maTenue, maintenant, voix, champ }: { appels: A
         {mien ? (
           <div class="clan-heros-action" data-testid="clan-appel-moi">
             <p class="clan-titre-texte">Les Gaulois sont prévenus.</p>
+            {mien.vocal && (
+              <p class="clan-carte-appel-vocal">
+                <span class="clan-note">Tu attends en vocal</span> <Nom nom={mien.vocal.nom} couleur="texte" auPlus={100} />
+              </p>
+            )}
             <p class="clan-note tnum">
               Lancé {waitingLabel(mien.createdAt, maintenant)}
               {resteEcrit ? ` · ${resteEcrit}` : ""}
@@ -153,8 +189,23 @@ function Appeler({ appels, mien, maTenue, maintenant, voix, champ }: { appels: A
             }}
             data-testid="clan-appel-form"
           >
+            {vocaux.length > 0 && (
+              <fieldset class="clan-vocaux" data-testid="clan-appel-vocaux">
+                <legend class="clan-titre-texte">Tu es en vocal ? Choisis lequel</legend>
+                <div class="clan-vocaux-liste">
+                  {vocaux.map((v) => {
+                    const choisi = v.id === vocal;
+                    return (
+                      <button key={v.id} type="button" class={`jeu-btn ${choisi ? "" : "jeu-btn-clair"} jeu-n9 clan-btn clan-vocal`} aria-pressed={choisi} onClick={() => setVocal(choisi ? null : v.id)} data-testid="clan-appel-vocal">
+                        <Nom nom={v.nom} couleur={choisi ? "encre" : "gris"} auPlus={90} />
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
             <label for="clan-lien" class="clan-titre-texte">
-              Tu attends dans un salon ? Colle son lien
+              {vocaux.length > 0 ? "Dans un salon ? Colle son lien" : "Tu attends dans un salon ? Colle son lien"}
             </label>
             <div class="clan-saisie">
               <input ref={champ} id="clan-lien" class="field clan-champ clan-champ-grand" inputMode="url" autoComplete="off" spellcheck={false} placeholder="https://openfront.io/game/…" value={lien} aria-invalid={mauvaisLien || undefined} onInput={(e) => setLien(e.currentTarget.value)} />
