@@ -106,9 +106,10 @@ test("« Mon Gaulois » laisse un visiteur ouvrir un booster d'essai, puis l'inv
 });
 
 // « La boutique » (15 novembre 2026) : sa page est devenue, le même jour, un onglet de « Mon Gaulois », à la demande du
-// pilote. L'ancienne adresse y mène, et celle du marché aussi, sans aucun appel au serveur. Sans serveur, la porte fermée de
-// /village : ni onglets, ni bourse, ni rayons, ni marché. Ses écrans connectés sont essayés à part.
-test("/boutique et /village#marche mènent à l'onglet « La boutique » de « Mon Gaulois »", async ({ page }) => {
+// pilote. L'ancienne adresse y mène, sans aucun appel au serveur ; celle du marché (`#marche`) mène depuis le 29 novembre 2026
+// à « Le marché », sa partie à part. Sans serveur, la porte fermée de /village : ni onglets, ni bourse, ni rayons, ni marché.
+// Ses écrans connectés sont essayés à part.
+test("/boutique et /village#marche mènent à « Mon Gaulois »", async ({ page }) => {
   const calls: string[] = [];
   page.on("request", (r) => {
     if (r.url().includes("supabase") || r.url().includes("/rest/v1/")) calls.push(r.url());
@@ -122,7 +123,7 @@ test("/boutique et /village#marche mènent à l'onglet « La boutique » de « M
   // Un écran de jeu depuis le 21 novembre 2026 : la barre du jeu, pas la rubrique du site.
   await expect(page.getByTestId("jeu-barre")).toBeVisible();
   await expect(page.getByTestId("section-nav")).toHaveCount(0);
-  // L'ancienne adresse du marché, sur /boutique ou sur /village, garde son ancre : la boutique y descend une fois ouverte.
+  // L'ancienne adresse du marché, sur /boutique ou sur /village, garde son ancre : elle ouvre « Le marché ».
   await page.goto("/boutique#marche");
   await expect(page).toHaveURL(/\/village\/?#marche$/);
   // Celle de la pochette des familiers aussi.

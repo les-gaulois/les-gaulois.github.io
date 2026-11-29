@@ -24,6 +24,11 @@ const HEALTHY: Record<string, Route> = {
   "/rest/v1/rpc/get_mes_stateres": { status: 401, body: {} },
   "/rest/v1/rpc/get_ma_boutique": { status: 401, body: {} },
   "/rest/v1/rpc/get_marche": { status: 401, body: {} },
+  "/rest/v1/rpc/get_cours_du_marche": { status: 401, body: {} },
+  "/rest/v1/rpc/get_cours_d_un_objet": { status: 401, body: {} },
+  "/rest/v1/rpc/get_mes_echanges": { status: 401, body: {} },
+  "/rest/v1/rpc/demander_au_marche": { status: 401, body: {} },
+  "/rest/v1/rpc/vendre_au_marche": { status: 401, body: {} },
   "/rest/v1/rpc/get_village_economie": { status: 401, body: {} },
   "/rest/v1/rpc/get_village_retours": { status: 401, body: {} },
   "/rest/v1/rpc/get_vie_du_village": { status: 401, body: {} },
@@ -249,6 +254,10 @@ describe("le contrôle de la mise en ligne", () => {
     expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/get_marche": { status: 200, body: { ok: false, error: "not_signed_in" } } }, "ne lit pas le marché du village")).toBe("ok");
     expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/get_marche": { status: 200, body: { ok: true, solde: 0, offres: [], offres_max: 5 } } }, "ne lit pas le marché du village")).toBe("fail");
     expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/get_marche": { status: 404, body: {} } }, "marché du village est installé")).toBe("warn");
+    // Le marché à part (20261129008000) : absent, il le dit ; ouvert à un visiteur, il bloque.
+    expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/get_cours_du_marche": { status: 404, body: {} } }, "marché à part est installé")).toBe("warn");
+    expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/demander_au_marche": { status: 200, body: { ok: false, error: "not_signed_in" } } }, "ne demande rien au marché")).toBe("ok");
+    expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/vendre_au_marche": { status: 200, body: { ok: true } } }, "ne vend rien au marché")).toBe("fail");
     expect(await statusOf(HEALTHY, "ne voit pas la place du village")).toBe("ok");
     expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/get_village": { status: 200, body: { ok: false, error: "not_signed_in" } } }, "ne voit pas la place du village")).toBe("ok");
     expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/get_village": { status: 200, body: { ok: true, gaulois: [] } } }, "ne voit pas la place du village")).toBe("fail");

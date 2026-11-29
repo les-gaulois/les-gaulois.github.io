@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-29",
+    "kind": "nouveau",
+    "rank": "top",
+    "title": "Le marché a son écran",
+    "body": "Le marché quitte la boutique : une tuile « Marché » dans Mon Gaulois. Chaque objet échangé y a sa courbe des prix, on achète ou vend en un geste, et un ordre au bon prix se croise tout seul.",
+    "link": {
+      "href": "/village#marche",
+      "label": "Le marché"
+    }
+  },
+  {
+    "date": "2026-11-29",
     "kind": "retire",
     "rank": "minor",
     "title": "Un seul bouton pour appeler le clan",

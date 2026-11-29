@@ -201,6 +201,24 @@ export async function runPreflight({ url, publishableKey, secretKey, fetcher = f
     else add(label, "fail", `Réponse ${res.status}. Ne mettez pas en ligne : le marché ne s'ouvre qu'aux comptes validés, la place aussi à l'encadrement.`);
   }
 
+  // Le marché à part (migration 20261129008000) : le cours, la fiche d'un objet, mes échanges, et les ordres qui se croisent
+  // seuls. Absentes : 404, son fichier n'est pas collé, et la boutique ne pourrait plus vendre ni demander. Un visiteur est
+  // refusé avant toute recherche : l'objet demandé n'existe pas, et rien ne bougerait.
+  const coursCalls = [
+    ["get_cours_du_marche", {}, "Un visiteur ne lit pas le cours du marché"],
+    ["get_cours_d_un_objet", { p_emplacement: "tete", p_objet: "verification" }, "Un visiteur ne lit pas la fiche d'un objet du marché"],
+    ["get_mes_echanges", {}, "Un visiteur n'a pas d'échanges au marché"],
+    ["demander_au_marche", { p_emplacement: "tete", p_objet: "verification", p_prix: 1 }, "Un visiteur ne demande rien au marché"],
+    ["vendre_au_marche", { p_emplacement: "tete", p_objet: "verification", p_prix: 1 }, "Un visiteur ne vend rien au marché"],
+  ] as const;
+  for (const [fn, body, label] of coursCalls) {
+    const res = await rpc(fn, body);
+    const answer = res.ok ? ((await res.json().catch(() => null)) as { ok?: boolean } | null) : null;
+    if (res.status === 404) add("Le marché à part est installé", "warn", `${fn} est absente : collez .cache/a-coller-marche-cours.sql (npx tsx scripts/a-coller-marche-cours.ts) avant de mettre en ligne le marché à part.`);
+    else if (isClosed(res.status) || (res.ok && answer?.ok === false)) add(label, "ok");
+    else add(label, "fail", `Réponse ${res.status}. Ne mettez pas en ligne : le marché ne s'ouvre qu'aux comptes validés.`);
+  }
+
   // L'onglet « Village » de la Direction (migration 20261113002100) : seuls les officiers et au-dessus lisent l'économie du
   // village, seuls les admins et le fondateur règlent les prix et les chances. Absente : 404, la migration n'est pas collée.
   // Les valeurs envoyées sont refusées par la fonction elle-même (un prix de 0, des chances qui ne font pas 100) : même si

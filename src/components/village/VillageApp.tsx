@@ -104,7 +104,7 @@ const ALIAS: Readonly<Record<string, string>> = {
 };
 const PREFIXE = "village";
 /** Les tuiles du hall : à gauche de la carte, celles du Gaulois ; sous les chiffres, celles où l'on joue (le duel en or). */
-const AILE: readonly string[] = ["gaulois", "forge", "vitrine", ANCRE_SENTIER, "boutique", RAYON_POCHETTES, ANCRE_MARCHE];
+const AILE: readonly string[] = ["gaulois", "forge", "vitrine", ANCRE_SENTIER, "boutique", RAYON_POCHETTES];
 const JOUER: readonly string[] = [ANCRE_DUEL, ANCRE_CASINO, ANCRE_LOTERIE];
 /** Les tuiles du clan, sous celles où l'on joue. */
 const CLAN: readonly string[] = [ANCRE_ENSEMBLE, ANCRE_PARI, ANCRE_CONSEIL];
@@ -363,9 +363,11 @@ export default function VillageApp() {
                 nom={me.openfront_username ?? me.name ?? null}
                 insignesDeSaison={sentier.etat.kind === "pret" ? (sentier.etat.sentier.insignes ?? []) : []}
                 versLeVestiaire={() => ouvrir("gaulois")}
-                aile={<AileDuHall parties={dans(AILE)} onSelect={ouvrir} />}
+                // « Le marché » (29 novembre 2026) : avec les tuiles du clan, à côté du pari et du conseil, ce qui se passe entre
+                // Gaulois, sans rangée de plus ; dans le hall d'avant (sans le clan), septième tuile de l'aile.
+                aile={<AileDuHall parties={dans(clanVisible ? AILE : [...AILE, ANCRE_MARCHE])} onSelect={ouvrir} />}
                 jouer={<JouerDuHall parties={dans(JOUER)} onSelect={ouvrir} />}
-                clan={<ClanDuHall parties={dans([ANCRE_PARI, ANCRE_CONSEIL])} onSelect={ouvrir} />}
+                clan={<ClanDuHall parties={dans(clanVisible ? [ANCRE_PARI, ANCRE_CONSEIL, ANCRE_MARCHE] : [])} onSelect={ouvrir} />}
                 appel={<AppelDuHall parties={dans([ANCRE_ENSEMBLE])} onSelect={ouvrir} />}
               />
             )}

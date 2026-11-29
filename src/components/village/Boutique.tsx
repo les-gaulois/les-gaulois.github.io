@@ -73,6 +73,7 @@ import { Pixels, Prix } from "./BoutiquePixels";
 import { ApercuGaulois, BarreDesRayons, Case, useSceneCollee } from "./Cases";
 import { useFamiliers } from "./Familiers";
 import { CaseObjet, Prix as PrixDuMarche } from "./MarcheCase";
+import { lireCroisement } from "../../lib/village/cours-du-marche";
 import { useModeles } from "./Modeles";
 import { DialogueAchat as DialogueOffre, DialogueChoixDemande, DialogueDemande, DialogueRevente, DialogueServir, DialogueVente } from "./MarcheDialogues";
 import { EtalDesPochettes } from "./Etal";
@@ -743,9 +744,9 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
 
   /**
    * Une action du marché (vendre, retirer, acheter une offre) : le serveur répond le marché à jour, et l'inventaire se
-   * relit. `dansFenetre` : le refus s'écrit dans la fenêtre ouverte. Rend vrai si le serveur a accepté.
+   * relit. `dansFenetre` : le refus s'écrit dans la fenêtre ouverte. Rend la réponse du serveur s'il a accepté, sinon `null`.
    */
-  const agir = async (fonction: string, args: Record<string, unknown>, dansFenetre: boolean): Promise<boolean> => {
+  const agir = async (fonction: string, args: Record<string, unknown>, dansFenetre: boolean): Promise<unknown> => {
     setOccupe(true);
     setProbleme(null);
     setProblemeFenetre(null);
@@ -754,22 +755,31 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
     setFamilierRecu(null);
     setModeleRecu(null);
     try {
-      recevoirLeMarche(await call<unknown>(fonction, args));
+      const reponse = await call<unknown>(fonction, args);
+      recevoirLeMarche(reponse);
       setFenetre(null);
       void lireLaBoutique();
-      return true;
+      return reponse ?? {};
     } catch (e) {
       (dansFenetre ? setProblemeFenetre : setProbleme)(motsDuMarche(e));
       // L'offre a pu partir entre-temps : le marché se relit derrière le message.
       void lireLeMarche(true);
-      return false;
+      return null;
     } finally {
       setOccupe(false);
     }
   };
 
+  // Vendre et demander passent par les ordres qui se croisent seuls (29 novembre 2026, « Le marché ») : une demande ou une
+  // offre déjà là au bon prix fait la vente aussitôt.
   const vendre = async (objet: PossedeLisible, prix: number) => {
-    if (await agir("mettre_en_vente", { p_emplacement: objet.emplacement, p_objet: objet.objet, p_prix: prix }, true)) {
+    const reponse = await agir("vendre_au_marche", { p_emplacement: objet.emplacement, p_objet: objet.objet, p_prix: prix }, true);
+    if (!reponse) return;
+    const croise = lireCroisement(reponse);
+    if (croise) {
+      setReussite(`Un Gaulois le cherchait déjà : « ${objet.nom} » est vendu, vous recevez ${stateres(croise.prix)}.`);
+      void lireLaRevente();
+    } else {
       setReussite(`« ${objet.nom} » est en vente.`);
       setMesOffresOuvertes(true);
     }
@@ -781,7 +791,13 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
     if (await agir("acheter_offre", { p_id: offre.id }, true)) recevoir(offre, offre.nom);
   };
   const poserDemande = async (objet: ObjetDuMarche, prix: number) => {
-    if (await agir("poser_demande", { p_emplacement: objet.emplacement, p_objet: objet.objet, p_prix: prix }, true)) {
+    const reponse = await agir("demander_au_marche", { p_emplacement: objet.emplacement, p_objet: objet.objet, p_prix: prix }, true);
+    if (!reponse) return;
+    const croise = lireCroisement(reponse);
+    if (croise) {
+      recevoir(objet, objet.nom);
+      setReussite(`Un Gaulois le vendait déjà : « ${objet.nom} » est à vous, pour ${stateres(croise.prix)}.`);
+    } else {
       setEssai(null);
       setReussite(`Votre demande de « ${objet.nom} » est posée : ${stateres(prix)} mis de côté.`);
       setMesDemandesOuvertes(true);

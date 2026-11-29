@@ -49,6 +49,7 @@ Ce document est découpé en parties depuis le 26 novembre 2026, pour qu'une ses
   - [La revente au jeu](direction/33-la-revente-au-jeu.md)
   - [La boutique tournante et les demandes d'achat](direction/34-la-boutique-tournante-et-les-demandes-d-achat.md)
   - [Le tableau du marché](direction/35-le-tableau-du-marche.md)
+  - [Le marché à part](direction/35-1-le-marche-a-part.md)
   - [Les prix baissés du 21 novembre](direction/36-les-prix-baisses-du-21-novembre.md)
   - [Le trop-payé rendu](direction/37-le-trop-paye-rendu.md)
   - [Le mode GOD du village](direction/38-le-mode-god-du-village.md)

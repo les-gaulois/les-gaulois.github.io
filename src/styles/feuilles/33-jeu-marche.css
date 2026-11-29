@@ -1,24 +1,35 @@
-/* « Le marché » (maquette du 29 novembre 2026, allégée le même jour) : l'écran des échanges entre Gaulois, à part de la
-   boutique. Les pièces du kit (panneaux, rubans, boutons, écriture en pixels) ; les courbes en cases sur une planche claire
-   dans les deux thèmes, comme les cases d'objets de la boutique, avec leurs mots posés dessus. Tout sous `.marche-jeu`, sauf
-   la septième tuile du hall et le lien de la boutique. */
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- « Le marché » (29 novembre 2026) ---------- */
+/* L'écran des échanges entre Gaulois, à part de la boutique (maquette allégée validée par le pilote). Les pièces du kit
+   (panneaux, rubans, boutons, écriture en pixels) ; les courbes en cases sur une planche claire dans les deux thèmes, comme
+   les cases d'objets de la boutique, avec leurs mots posés dessus. Tout sous `.marche-jeu`, sauf la septième tuile du hall
+   et le lien de la boutique. */
 
-/* La septième tuile de l'aile du hall : seule sur sa rangée, au milieu. */
-.jeu-hall > .jeu-aile > .jeu-tuile:nth-child(7):last-child {
+/* Dans le hall « Les bandeaux » (un membre validé) : la tuile du marché à côté du pari et du conseil, chacune sur deux
+   demi-colonnes, sans rangée de plus. */
+.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-clan {
+  grid-template-areas: "pari pari conseil conseil marche marche";
+}
+.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="marche"] {
+  grid-area: marche;
+}
+/* Dans le hall d'avant (sans les tuiles du clan) : septième tuile de l'aile, seule sur sa rangée, au milieu. */
+.jeu-carte.jeu-hall:not(:has(> .jeu-clan)) > .jeu-aile > .jeu-tuile:nth-child(7):last-child {
   grid-column: 1 / -1;
   justify-self: center;
   width: calc(66 * var(--jeu-p));
 }
 @media (max-width: 55.99rem) {
-  .jeu-hall > .jeu-aile > .jeu-tuile:nth-child(7):last-child {
+  .jeu-carte.jeu-hall:not(:has(> .jeu-clan)) > .jeu-aile > .jeu-tuile:nth-child(7):last-child {
     width: calc((100% - 12 * var(--jeu-p)) / 3);
   }
 }
 @media (min-width: 56rem) and (max-width: 71.99rem) {
-  .jeu-hall > .jeu-aile {
+  .jeu-carte.jeu-hall:not(:has(> .jeu-clan)) > .jeu-aile {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
-  .jeu-hall > .jeu-aile > .jeu-tuile:nth-child(7):last-child {
+  .jeu-carte.jeu-hall:not(:has(> .jeu-clan)) > .jeu-aile > .jeu-tuile:nth-child(7):last-child {
     grid-column: auto;
     width: auto;
   }
@@ -84,9 +95,15 @@
 }
 .marche-dit {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
+  gap: calc(4 * var(--jeu-p)) calc(6 * var(--jeu-p));
   margin: 0;
   text-align: center;
+}
+.marche-dit:empty {
+  display: none;
 }
 
 /* La tendance : la flèche et l'écart. */
@@ -263,10 +280,6 @@
 .marche-geste-prix {
   --jeu-p: 3px;
 }
-.marche-autre-prix {
-  display: flex;
-  justify-content: center;
-}
 @media (max-width: 47.99rem) {
   .marche-fiche-corps {
     grid-template-columns: minmax(0, 1fr);
@@ -277,12 +290,12 @@
 }
 
 /* Les prix : une carte par rareté, puis les ventes par jour. */
-.marche-raretes,
+.marche-parts,
 .marche-volume {
   display: grid;
   gap: calc(8 * var(--jeu-p));
 }
-.marche-raretes-liste {
+.marche-parts-liste {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: calc(10 * var(--jeu-p));
@@ -314,7 +327,7 @@
   box-sizing: border-box;
 }
 @media (max-width: 71.99rem) {
-  .marche-raretes-liste {
+  .marche-parts-liste {
     grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   }
 }
@@ -409,4 +422,43 @@
   .marche-geste {
     padding-inline: 0;
   }
+}
+
+/* Le prix qu'on propose : son titre, le champ, ce qui se passe, les deux boutons. Le champ reste clair dans les deux
+   thèmes, comme la planche, son écriture marine. */
+.marche-saisie {
+  display: grid;
+  justify-items: center;
+  gap: calc(6 * var(--jeu-p));
+  width: 100%;
+  max-width: 34rem;
+  margin-inline: auto;
+  text-align: center;
+}
+.marche-saisie-titre {
+  line-height: 0;
+}
+.marche-saisie-champ {
+  width: 9rem;
+  padding: 0.35rem 0.5rem;
+  border: calc(2 * var(--jeu-p)) solid var(--mj-encre);
+  border-radius: 0;
+  background: #fffbe6;
+  color: #0a1230;
+  font: 700 1.25rem/1.2 "JetBrains Mono", ui-monospace, monospace;
+  text-align: center;
+}
+.marche-saisie-champ:focus-visible {
+  outline: calc(2 * var(--jeu-p)) solid var(--ecriture);
+  outline-offset: calc(2 * var(--jeu-p));
+}
+.marche-saisie > .jeu-px-plie,
+.marche-dit > .jeu-px-plie {
+  justify-content: center;
+}
+.marche-geste-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(4 * var(--jeu-p));
 }

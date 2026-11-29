@@ -103,7 +103,7 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   { fichier: "32-jeu-grande-table.css", pages: ["/village", "/direction"] },
   // « Le marché » (maquette du 29 novembre 2026) : les échanges entre Gaulois à part de la boutique, la cote, les courbes
   // en cases, le carnet. Classes `marche-…`, sous `.marche-jeu`.
-  { fichier: "33-jeu-marche.css", pages: ["/village"] },
+  { fichier: "33-jeu-marche.css", pages: ["/village", "/direction"] },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */

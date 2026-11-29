@@ -11,7 +11,6 @@ import { trait, type CaseDeCourbe } from "../../../lib/village/cours-du-marche";
 
 const ENCRE = PAL.k;
 const FOND = "#fbf8ee";
-const GRILLE = "#f0eadb";
 const BANDE = "#e4ecfb";
 
 /** Une couleur mêlée au fond de la planche : `part` de la couleur, le reste du fond. */
@@ -45,10 +44,6 @@ export interface ProprietesDeLaCourbe {
   pieces?: readonly CaseDeCourbe[];
   /** La dernière vente, en pièce de 5 cases sur 5. */
   grandePiece?: CaseDeCourbe | null;
-  /** Le quadrillage léger, toutes les `grille` rangées. */
-  grille?: number;
-  /** Sans fond ni quadrillage : une petite courbe posée sur une ligne de la cote. */
-  nue?: boolean;
   class?: string;
 }
 
@@ -59,10 +54,7 @@ function peindre(p: ProprietesDeLaCourbe): Map<number, string> {
   const poser = (x: number, y: number, couleur: string) => {
     if (x >= 0 && y >= 0 && x < L && y < H) cases.set(y * L + x, couleur);
   };
-  if (!p.nue) {
-    for (let y = 0; y < H; y++) for (let x = 0; x < L; x++) poser(x, y, FOND);
-    if (p.grille) for (let y = H - 1; y >= 0; y -= p.grille) for (let x = 0; x < L; x++) poser(x, y, GRILLE);
-  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < L; x++) poser(x, y, FOND);
   for (const b of p.bandes ?? []) for (let x = b.de; x <= b.a; x++) for (let y = 0; y < H; y++) poser(x, y, BANDE);
   // Les corps des traits d'abord : leur aire se peint sous les lignes, eux par-dessus.
   const corpsDesTraits = (p.traits ?? []).map((t) => {
