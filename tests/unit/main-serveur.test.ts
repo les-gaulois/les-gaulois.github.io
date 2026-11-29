@@ -26,6 +26,22 @@ let db: PGlite;
 let titulaire: string;
 beforeAll(async () => {
   db = await baseDeTest();
+  // Le hasard d'essai : tant que public.t_hasard_fixe a sa ligne, internal.village_hasard() rend une suite fixée par la
+  // graine (48 bits du md5 de la graine et du rang du tirage, comme il en tire 48 de gen_random_uuid) ; sinon le vrai hasard
+  // du serveur. Toutes les pioches, graines de manche, paquets et familiers de la machine passent par lui (migration
+  // 20261129001000_main_de_gaulois_salles) : une partie jouée avec la même graine est toujours la même.
+  await db.exec(`
+    create table public.t_hasard_fixe (id boolean primary key default true check (id), graine text not null, n bigint not null default 0);
+    alter function internal.village_hasard() rename to village_hasard_vrai;
+    create function internal.village_hasard() returns double precision language plpgsql volatile set search_path = public, pg_temp as $$
+    declare v_g text; v_n bigint;
+    begin
+      update public.t_hasard_fixe set n = n + 1 returning graine, n into v_g, v_n;
+      if v_g is null then return internal.village_hasard_vrai(); end if;
+      return ('x' || left(md5(v_g || ':' || v_n), 12))::bit(48)::bigint / 281474976710656.0::double precision;
+    end $$;
+    revoke all on function internal.village_hasard() from public, anon, authenticated;
+  `);
   titulaire = await nouveauMembre(db);
   await db.query("insert into internal.stateres_don_titulaire (discord_id) values ($1)", [await discordDe(db, titulaire)]);
 }, 120_000);
@@ -163,6 +179,19 @@ async function rejouer(uid: string, niveau: NiveauDeLaMain, numero: number, paqu
 
 describe("la main de Gaulois jouée par l'écran", () => {
   it("rend, partie après partie, le même duel que le moteur rejoué dans le même ordre", async () => {
+    // Le hasard du serveur fixé par une graine : le nombre de manches des quatre parties ne dépend plus du tirage du jour.
+    await db.query("insert into public.t_hasard_fixe (graine) values ('main-serveur')");
+    try {
+      await quatreParties();
+      // le hasard fixé a bien servi : sans lui, le serveur aurait tiré dans le vrai hasard
+      const fixe = (await db.query<{ n: number }>("select n::integer as n from public.t_hasard_fixe")).rows[0]!;
+      expect(fixe.n).toBeGreaterThan(0);
+    } finally {
+      await db.query("delete from public.t_hasard_fixe where true");
+    }
+  }, 300_000);
+
+  async function quatreParties(): Promise<void> {
     const legendaire = FAMILIERS.find((f) => familierDuDuel(f.id)?.[1] === 4)!.id;
     const drole = FAMILIERS.find((f) => familierDuDuel(f.id)?.[0] === 4)!.id;
     const riche = paquetRiche(hasardDe(77)), autre = paquetRiche(hasardDe(4242));
@@ -184,14 +213,18 @@ describe("la main de Gaulois jouée par l'écran", () => {
       manches += r.partie.manches.length;
       rares += r.rares;
     }
+    // Avec la graine « main-serveur » : toujours 42 manches et 7 tirages rares. Plus de 30 manches, pour que la comparaison
+    // couvre beaucoup de manches : si un changement du serveur ou du moteur change ces nombres, les remesurer sans passer
+    // sous 30 manches ni à 0 tirage rare (au besoin, une autre graine).
     expect(manches).toBeGreaterThan(30);
     expect(rares).toBeGreaterThan(0);
+    expect([manches, rares]).toEqual([42, 7]);
     const e = ok(await etat(titulaire));
     expect(e.partie).toBeNull();
     expect(e.derniere).toMatchObject({ fini: true, niveau: "econome", numero: 1 });
     expect(e.bilan.victoires + e.bilan.defaites + e.bilan.egalites).toBe(4);
     expect(e.bilan.abandons).toBe(0);
-  }, 300_000);
+  }
 
   it("montre la collection, les familiers, le paquet de départ et les paquets", async () => {
     const uid = await nouveauMembre(db);
