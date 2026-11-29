@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WIN_TIERS } from "../../src/lib/paliers";
-import { chiffresDesCartes, lireChiffresDuJoueur, pointsDuServeur, tauxDeVictoire, victoiresEnMots } from "../../src/lib/jeu/chiffres-de-carte";
+import { chiffresDesCartes, lireChiffresDuJoueur, tauxDeVictoire, victoiresEnMots } from "../../src/lib/jeu/chiffres-de-carte";
 import { enCapitales, largeurDuTexte, lignesDuTexte, masqueDuTexte, nombreEcrit, signesInconnus } from "../../src/lib/jeu/ecriture";
 import { GRANDES_ICONES, PETITES_ICONES, grandeIcone, petiteIcone } from "../../src/lib/jeu/icones";
 import { logo } from "../../src/lib/jeu/logo";
@@ -154,7 +154,7 @@ describe("les chiffres de « Ma carte »", () => {
       lignes: [{ nom: "Exemple", utilite: 118, parties: 37 }],
       ids: new Map([["Exemple", "abc"]]),
       fait: "2026-11-21T09:00:00.000Z",
-    });
+    }, new Map([["abc", { points: 152.37, parties: 61, luesDepuis: "2026-04-10T00:00:00.000Z" }]]));
     expect(Object.keys(c.joueurs)).toEqual(["Exemple"]);
     expect(c.joueurs["Exemple"]).toEqual({
       victoires: 137,
@@ -163,6 +163,7 @@ describe("les chiffres de « Ma carte »", () => {
       record: { victoires: 9, auMoins: false, luesDepuis: record.luesDepuis },
       utilite: { moyenne: 118, parties: 37 },
       niveau: { niveau: 42, prestige: 1, legende: false },
+      points: { points: 152.37, luesDepuis: "2026-04-10T00:00:00.000Z" },
     });
     expect(c.liste).toBe("2026-11-21T12:00:00.000Z");
     expect(c.utilite).toBe("2026-11-21T09:00:00.000Z");
@@ -176,12 +177,14 @@ describe("les chiffres de « Ma carte »", () => {
   });
 
   it("lit le fichier publié pour le joueur connecté, et distingue un pseudo absent d'un fichier abîmé", () => {
-    const fichier = JSON.parse(JSON.stringify(chiffresDesCartes([membre({})], "2026-11-21T12:00:00.000Z", new Map([["abc", serie]]), new Map([["abc", record]]), { lignes: [], ids: new Map(), fait: null })));
+    const points = new Map([["abc", { points: 64.5, parties: 30, luesDepuis: "2026-04-10T00:00:00.000Z" }]]);
+    const fichier = JSON.parse(JSON.stringify(chiffresDesCartes([membre({})], "2026-11-21T12:00:00.000Z", new Map([["abc", serie]]), new Map([["abc", record]]), { lignes: [], ids: new Map(), fait: null }, points)));
     const lu = lireChiffresDuJoueur(fichier, "Exemple");
     expect(lu.kind).toBe("lus");
     if (lu.kind !== "lus") return;
     expect(lu.chiffres.victoires).toBe(137);
     expect(lu.chiffres.serie).toEqual({ victoires: 4, auMoins: false, releve: serie.releve });
+    expect(lu.chiffres.points).toEqual({ points: 64.5, luesDepuis: "2026-04-10T00:00:00.000Z" });
     expect(lu.liste).toBe("2026-11-21T12:00:00.000Z");
     expect(lireChiffresDuJoueur(fichier, "Inconnu")).toEqual({ kind: "absent" });
     expect(lireChiffresDuJoueur(fichier, null)).toEqual({ kind: "absent" });
@@ -194,14 +197,18 @@ describe("les chiffres de « Ma carte »", () => {
     expect(l2.kind === "lus" ? l2.chiffres.serie : "?").toBeNull();
   });
 
-  it("le taux de victoire sans partie n'est pas zéro, les points ne viennent que du serveur, et les victoires s'accordent", () => {
+  it("le taux de victoire sans partie n'est pas zéro, les points ne valent qu'avec leur jour de départ, et les victoires s'accordent", () => {
     expect(tauxDeVictoire({ victoires: 0, defaites: 0 })).toBeNull();
     expect(tauxDeVictoire({ victoires: 3, defaites: 1 })).toBe(75);
-    expect(pointsDuServeur({ ok: true, solde: 120 })).toBeNull();
-    // Les points ne valent qu'avec leur jour de départ : sans lui, ils passeraient pour le total de toutes ses parties.
-    expect(pointsDuServeur({ ok: true, points_total: 64.5 })).toBeNull();
-    expect(pointsDuServeur({ ok: true, points_total: 64.5, depart: "2026-11-01" })).toEqual({ points: 64.5, depuis: "2026-11-01" });
-    expect(pointsDuServeur({ points_total: -2, depart: "2026-11-01" })).toBeNull();
+    // Sans leur jour de départ, les points passeraient pour le total de toutes ses parties ; un ancien fichier n'en a pas.
+    const lus = (points: unknown) => {
+      const l = lireChiffresDuJoueur({ joueurs: { Exemple: { victoires: 3, defaites: 1, points } } }, "Exemple");
+      return l.kind === "lus" ? l.chiffres.points : "?";
+    };
+    expect(lus(undefined)).toBeNull();
+    expect(lus({ points: 64.5 })).toBeNull();
+    expect(lus({ points: -2, luesDepuis: "2026-11-01T00:00:00.000Z" })).toBeNull();
+    expect(lus({ points: 64.5, luesDepuis: "2026-11-01T00:00:00.000Z" })).toEqual({ points: 64.5, luesDepuis: "2026-11-01T00:00:00.000Z" });
     expect(victoiresEnMots(1)).toBe("1 victoire");
     expect(victoiresEnMots(1974)).toBe("1 974 victoires");
   });

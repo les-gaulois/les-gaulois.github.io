@@ -21,7 +21,7 @@ import { fmtInt } from "./format";
 import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import { mapLabel } from "./map-names";
 import { MAX_CONTENT } from "./paliers-franchis-discord";
-import { AXES, bilanDeLaPartie, NOM_DE_L_AXE, rangsDesScores, scoresDuBilan, TITRE_DE_L_AXE, type Axe, type Bilan } from "./rejeu/bilan";
+import { AXES, bilanDeLaPartie, NOM_DE_L_AXE, NOM_DU_TITRE, rangsDesScores, scoresDuBilan, type Axe, type Bilan, type Titre } from "./rejeu/bilan";
 import { nomsPubliables } from "./rejeu/film-brut";
 import { pseudoEnPartie } from "./rejeu/journal";
 import { siteLink } from "./salon-discord";
@@ -92,8 +92,8 @@ export interface LigneDUtilite {
   utilite: number;
   /** Chaque axe à la même échelle ; `null` : rien à partager sur cet axe dans cette partie. */
   axes: Record<Axe, number | null>;
-  /** Les axes où il est seul premier : Trésorier, Fer de lance, Ravitailleur. */
-  titres: Axe[];
+  /** Ses titres de la partie : Trésorier, Fer de lance, Ravitailleur, où il est seul premier, et Artilleur. */
+  titres: Titre[];
 }
 
 /** Le pseudo d'un membre, comme `nomsPubliables` l'écrit dans le bilan. */
@@ -128,8 +128,8 @@ export function axesEnMots(ligne: LigneDUtilite): string {
   return AXES.flatMap((a) => (ligne.axes[a] === null ? [] : [`${NOM_DE_L_AXE[a].toLocaleLowerCase("fr")} ${fmtInt(ligne.axes[a])}`])).join(", ");
 }
 
-/** « Trésorier, Fer de lance » ; vide sans titre. */
-export const titresEnMots = (ligne: LigneDUtilite) => ligne.titres.map((a) => TITRE_DE_L_AXE[a]).join(", ");
+/** « Trésorier, Fer de lance, Artilleur » ; vide sans titre. */
+export const titresEnMots = (ligne: LigneDUtilite) => ligne.titres.map((t) => NOM_DU_TITRE[t]).join(", ");
 
 /** « Victoire de [GAL] sur la carte Détroits Danois ». */
 export const partieEnMots = (partie: PartieDeLUtilite, tag: string) => `${victoryTitle(tag)} sur la carte ${mapLabel(partie.map)}`;

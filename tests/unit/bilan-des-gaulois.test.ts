@@ -11,7 +11,8 @@ const joueurs = [
   { n: 4, client: "e4", equipe: "Red", type: "HUMAN" },
   { n: 5, client: "a5", equipe: "Blue", type: "HUMAN" },
 ];
-const meta = (faits?: unknown) => JSON.stringify({ format: 1, partie: PARTIE, commit: "a".repeat(40), largeur: 10, hauteur: 10, tours: 1000, toursFiche: 1000, empreintes: 5, joueurs, ...(faits === undefined ? {} : { faits }) });
+const meta = (faits?: unknown, bombardes?: unknown) =>
+  JSON.stringify({ format: 1, partie: PARTIE, commit: "a".repeat(40), largeur: 10, hauteur: 10, tours: 1000, toursFiche: 1000, empreintes: 5, joueurs, ...(faits === undefined ? {} : { faits }), ...(bombardes === undefined ? {} : { bombardes }) });
 // La fiche du jeu, telle qu'il l'écrit : des nombres en texte. `gold` : travail, guerre, commerce, prises, trains (2), dons reçus.
 const stats = new Map<string, unknown>([
   ["g1", { gold: ["100", "900", "200", "50", "30", "20", "7000"], attacks: ["5000", "10", "0", "9"], units: { city: ["3", "2", "1", "0"], port: ["1", "0", "1"] }, conquests: ["1", "0", "4"] }],
@@ -62,6 +63,21 @@ describe("le bilan des Gaulois d'une partie", () => {
     expect(bilanALEcran({ ...b, gaulois: [{ ...b.gaulois[0], nom: null, enPartie: true }] }, PARTIE)).toBeNull();
     expect(bilanALEcran(b, "autre")).toBeNull();
   });
+  it("prend du rejeu les cases ennemies détruites par les bombes de chaque Gaulois, pour tous ou pour personne", () => {
+    // 1 a détruit 4 200 cases, 5 (un adversaire) 900 ; 2 et 3 aucune, ce qui se sait : le compte s'est vérifié.
+    const b = bilanDeLaPartie(meta([], [[1, 4200], [5, 900]]), partie)!;
+    expect(b.gaulois.map((g) => g.detruites)).toEqual([4200, 0, 0]);
+    expect(lireBilan(JSON.stringify(b), PARTIE)).toEqual(b);
+    expect(bilanALEcran(JSON.parse(JSON.stringify(b)), PARTIE)!.gaulois).toEqual(b.gaulois);
+    // Un rejeu sans compte : aucun Gaulois n'en a, ce n'est pas zéro.
+    expect(bilanDeLaPartie(meta([]), partie)!.gaulois.every((g) => !("detruites" in g))).toBe(true);
+    // Mal écrit : comme absent, et le reste du bilan demeure.
+    expect(bilanDeLaPartie(meta([], [[1, -3]]), partie)!.gaulois.map((g) => [g.or, "detruites" in g])).toEqual([[350, false], [300, false], [0, false]]);
+    // Compté pour une partie des Gaulois seulement : refusé.
+    expect(() => lireBilan(JSON.stringify({ ...b, gaulois: [b.gaulois[0], { ...b.gaulois[1], detruites: undefined }] }), PARTIE)).toThrow("mauvais format");
+    expect(bilanALEcran({ ...b, gaulois: [b.gaulois[0], { ...b.gaulois[1], detruites: undefined }] }, PARTIE)).toBeNull();
+    expect(bilanALEcran({ ...b, gaulois: [{ ...b.gaulois[0], detruites: -1 }, b.gaulois[1]] }, PARTIE)).toBeNull();
+  });
   it("perd à la publication un pseudo public qui n'est plus sur la liste, pas un pseudo de partie ni les nombres", () => {
     const b = bilanDeLaPartie(meta([]), partie)!;
     expect(bilanPublie(b, () => false).gaulois.map((g) => g.nom)).toEqual([null, "Chilimou FR", null]);
@@ -96,6 +112,17 @@ describe("le score d'utilité", () => {
     // À utilité égale, le même rang ; sans utilité, pas de rang.
     expect(rangsDesScores(scoresDuBilan([gaulois({ or: 50 }), gaulois({ or: 50 }), gaulois({ or: 10 })]))).toEqual([1, 1, 3]);
     expect(rangsDesScores(scoresDuBilan([gaulois({ or: 50 })]))).toEqual([null]);
+  });
+  it("nomme Artilleur le seul qui a détruit le plus de cases ennemies avec ses bombes, sans rien changer à l'utilité", () => {
+    const sans = [gaulois({ or: 300, attaque: 100 }), gaulois({ or: 100, attaque: 300 }), gaulois({ or: 100, attaque: 100 })];
+    const avec = sans.map((g, i) => ({ ...g, detruites: [0, 1500, 300][i]! }));
+    const s = scoresDuBilan(avec);
+    expect(s.map((x) => x.titres)).toEqual([["economie"], ["combat", "artillerie"], []]);
+    expect(s.map((x) => x.utilite)).toEqual(scoresDuBilan(sans).map((x) => x.utilite));
+    // À égalité, personne ; sans bombe, personne ; sans compte, personne.
+    expect(scoresDuBilan(sans.map((g) => ({ ...g, detruites: 800 }))).some((x) => x.titres.includes("artillerie"))).toBe(false);
+    expect(scoresDuBilan(sans.map((g) => ({ ...g, detruites: 0 }))).some((x) => x.titres.includes("artillerie"))).toBe(false);
+    expect(scoresDuBilan(sans).some((x) => x.titres.includes("artillerie"))).toBe(false);
   });
 });
 

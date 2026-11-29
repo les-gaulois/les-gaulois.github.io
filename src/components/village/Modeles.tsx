@@ -5,7 +5,7 @@ import { adresseDansLaBoutique } from "../../lib/village/boutique-rayons";
 import type { AchatModeleReponse, MesModeles, PochetteModelesReponse } from "../../lib/village/contrat";
 import { manque } from "../../lib/village/ecran-boutique";
 import { modelesPossedes } from "../../lib/village/ecran-modeles";
-import { ANCRE_MODELES, apresLAchat, apresLaPochette, apresLaTenue, lireAchatModele, lireMesModeles, lirePochetteModeles, messageDuRefusDesModeles, tenueAvecModele } from "../../lib/village/modeles";
+import { ANCRE_MODELES, apercuDuModele, apresLAchat, apresLaPochette, apresLaTenue, lireAchatModele, lireMesModeles, lirePochetteModeles, messageDuRefusDesModeles, tenueAvecModele } from "../../lib/village/modeles";
 import { Problem } from "../compte/common";
 import type { Issue } from "./BoutiqueDialogue";
 import { cleDuModele } from "../../lib/village/fonds-objets";
@@ -89,6 +89,8 @@ export function useModeles() {
 /** Une case du choix : la même que celles du vestiaire. Un corps n'a ni calque ni prix. */
 const ficheDe = (nom: string, rarete: Rarete | null): Objet => ({ nom, dessin: null, couleurs: {}, rarete, gratuit: rarete === null });
 const HUMAIN = ficheDe("Humain", null);
+/** Le fond de la carte « Humain » : une clé à elle, pour que sa carte dise « Corps » et non « Gaulois unique ». */
+const FOND_HUMAIN = "corps/humain";
 
 /**
  * « Corps », en tête du rayon du corps de « Mon Gaulois » : l'humain, ou un des Gaulois uniques du compte. Le choix change
@@ -109,7 +111,8 @@ export function MonCorps({ etat, tenue, vignette, onChange, onRelire }: { etat: 
       </p>
       {choix.length > 0 && (
         <div class="cases cc-grille" role="group" aria-labelledby="vestiaire-corps">
-          <Case objet={HUMAIN} vignette={vignette(null)} portee={porte === null} onClick={() => onChange(tenueAvecModele(tenue, null))} />
+          {/* L'humain en carte, comme les Gaulois uniques (29 novembre 2026, demande du pilote) : le Gaulois du membre en entier. */}
+          <Case objet={HUMAIN} vignette={apercuDuModele(tenue, null)} fond={FOND_HUMAIN} pose="sol" chose={{ type: "Corps" }} portee={porte === null} onClick={() => onChange(tenueAvecModele(tenue, null))} />
           {choix.map((modele) => (
             <Case key={modele.id} objet={ficheDe(modele.nom, modele.rarete)} vignette={vignette(modele.id)} fond={cleDuModele(modele.id)} pose="bas" chose={carteDuModele(modele)} portee={porte?.id === modele.id} onClick={() => onChange(tenueAvecModele(tenue, modele.id))} />
           ))}

@@ -19,8 +19,9 @@ import { FAMILIERS_MEMBRES_FILE, familiersDuCache } from "../../lib/familiers-jo
 import { FINITIONS_MEMBRES_FILE, finitionsDuCache } from "../../lib/finitions-joueurs";
 import { finitionParId } from "../../lib/village/cartes";
 import { portraitDuGaulois } from "../../lib/gaulois-site";
-import { loadCompagnonsDeFlamme, loadMemberGames, loadMemberResultsOnce, loadMembers, loadMeta, loadRecordsPersonnels, loadSeriesEnCours, loadSessionIndex } from "../../lib/data";
-import { fmtCount, fmtDate, fmtDateTime, fmtInt, fmtPct } from "../../lib/format";
+import { loadCompagnonsDeFlamme, loadMemberGames, loadMemberResultsOnce, loadMembers, loadMeta, loadPointsDesMembres, loadRecordsPersonnels, loadSeriesEnCours, loadSessionIndex } from "../../lib/data";
+import { fmtCount, fmtDate, fmtDateTime, fmtInt, fmtPct, fmtScore } from "../../lib/format";
+import { pointsEnMots } from "../../lib/points-du-membre";
 import { ficheFacts, ficheImageAlt } from "../../lib/fiche-image";
 import { ficheImageVersion } from "../../lib/fiches-discord";
 import { mapLabel } from "../../lib/map-names";
@@ -68,6 +69,8 @@ const facts = list ? ficheFacts(list.members, member, serie, record) : null;
 // Les compagnons de flamme (conception de Claude Fable 5.2) : cinq noms au plus, en liens vers leur fiche ; le reste, et les
 // Gaulois sans pseudo public, dans « et d'autres Gaulois ». Aucun nombre. La phrase est préparée en morceaux (`phraseDesCompagnons`).
 const compagnons = phraseDesCompagnons(member.publicId && flammeAllumee(serie) ? (loadCompagnonsDeFlamme().get(member.publicId) ?? null) : null);
+// Les points rapportés au clan par ses parties (`points-du-membre.ts`), toujours avec le jour d'où ils se comptent.
+const points = member.publicId ? (loadPointsDesMembres().get(member.publicId) ?? null) : null;
 // Toujours ses dates, les mêmes qu'au podium de Records : une série de septembre ne se lit pas comme d'aujourd'hui.
 const recordLigne = record
   ? `${datesDuRecord(record).replace(/^./, (c) => c.toUpperCase())}${record.courante ? ", sans défaite sous le tag depuis" : ""}, sur ses parties lues depuis le ${fmtDate(record.luesDepuis)}`
@@ -250,6 +253,15 @@ const tiles = member.team
             ) : (
               <p class="mt-1 text-sm text-muted">C'est le dernier palier du site.</p>
             )}
+          </div>
+        )
+      }
+      {/* Les points rapportés au clan : tous ceux de chaque partie jouée sous le tag, sans partage. */}
+      {
+        points && games !== null && games > 0 && (
+          <div class="mt-6 max-w-xl" data-testid="member-points">
+            <p class="tnum font-display text-xl font-bold">Rapporté au clan : {pointsEnMots(points.points, fmtScore)}</p>
+            <p class="mt-1 text-sm text-muted">Chaque partie jouée sous le tag depuis le {fmtDate(points.luesDepuis)} compte tous ses points, sans partage entre les Gaulois.</p>
           </div>
         )
       }

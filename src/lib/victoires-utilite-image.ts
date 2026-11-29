@@ -1,8 +1,8 @@
 /**
  * L'image du score d'utilité d'une victoire (`victoires-utilite.ts`) : l'en-tête des autres images du robot, puis une ligne
  * par Gaulois de la partie, le plus utile d'abord. Sur chaque ligne : son rang, son Gaulois du village et son nom, ses titres
- * de la partie (Trésorier, Fer de lance, Ravitailleur), son utilité en grand, puis ses trois axes, chacun avec sa barre, aux
- * couleurs de la page de la partie : l'or de l'économie, le rouge du combat, le bleu du soutien.
+ * de la partie (Trésorier, Fer de lance, Ravitailleur, Artilleur), son utilité en grand, puis ses trois axes, chacun avec sa
+ * barre, aux couleurs de la page de la partie : l'or de l'économie, le rouge du combat, le bleu du soutien, l'orange des bombes.
  *
  * Une barre va de 0 au double de la part moyenne : son trait du milieu est cette moyenne, 100. Un axe où il n'y a rien à
  * partager n'a ni nombre ni barre : ce n'est pas zéro. L'image dit ce que vaut 100 et ce que le score ne mesure pas.
@@ -12,7 +12,7 @@ import { AUCUN_GAULOIS, type GauloisParJoueur } from "./gaulois-joueurs";
 import { BUST_CUT, HEAD_CUT, movedSprite, placeSprite, spriteRect, tenueOf, type SpritePlacement } from "./gaulois-sprite";
 import { CARD_COLORS as C, drawnWidth, fitted, LOGO, MARGIN, pageFoot, pageHead, renderGazetteCard, type CardRect, type CardText, type GazetteCard, type GazetteFonts, type Measure } from "./gazette-image";
 import { mapLabel } from "./map-names";
-import { AXES, NOM_DE_L_AXE, TITRE_DE_L_AXE, type Axe } from "./rejeu/bilan-ecran";
+import { AXES, NOM_DE_L_AXE, NOM_DU_TITRE, type Axe, type Titre } from "./rejeu/bilan-ecran";
 import { fittedAlt, shownAddress } from "./salon-discord";
 import { axesEnMots, NOTE_DE_LA_MOYENNE, NOTE_DES_LIMITES, PAGE_DES_UTILES, partieEnMots, SANS_NOM, TITRE_DE_L_UTILITE, titresEnMots, type LigneDUtilite, type PartieDeLUtilite } from "./victoires-utilite";
 import { victoryTitle } from "./victoires-discord";
@@ -26,6 +26,8 @@ export const LIGNES_HAUTES_MAX = 5;
 
 /** Les couleurs des trois axes, celles de la page de la partie dans le thème sombre (`--color-warn`, `--color-danger`, `--color-win`). */
 export const TON_DE_L_AXE: Record<Axe, string> = { economie: "#FFC857", combat: "#FF6B6B", soutien: "#4C86F5" };
+/** La couleur de chaque titre : celle de son axe ; l'Artilleur, celle de ses bombes sur la page de la partie (`--color-loss`). */
+export const TON_DU_TITRE: Record<Titre, string> = { ...TON_DE_L_AXE, artillerie: "#D9742E" };
 
 /** Ce que dit le pied de l'image : d'où viennent les nombres. */
 export const NOTE_DE_LA_SOURCE = "D'après la fiche de la partie et son rejeu";
@@ -104,7 +106,7 @@ export function utilityCard(partie: PartieDeLUtilite, lignes: readonly LigneDUti
     rects.push(ligne.rang === 1 ? { ...badge, color: C.BLUE } : { ...badge, color: C.SURFACE_2, stroke: C.LINE_STRONG });
     texts.push({ ...fitted(String(ligne.rang), "onciale", m.rang, m.rang - 10, RANG_WIDTH - 16, measure), x: badge.x + RANG_WIDTH / 2, y: y + Math.round(m.height / 2 + m.rang * 0.36), font: "onciale", color: C.WHITE, anchor: "middle" });
 
-    // Le nom, et sous lui les titres de la partie, chacun dans la couleur de son axe.
+    // Le nom, et sous lui les titres de la partie, chacun dans sa couleur.
     const nom = ligne.nom ?? SANS_NOM;
     const nameY = y + (ligne.titres.length > 0 ? m.nomAvecTitres : m.nomSeul);
     const bust = busts[i];
@@ -112,14 +114,14 @@ export function utilityCard(partie: PartieDeLUtilite, lignes: readonly LigneDUti
     const name = fitted(nom, "strong", m.nom, m.nom - 12, nameRoom, measure);
     texts.push({ ...name, x: nameX, y: nameY, font: "strong", color: ligne.nom === null ? C.MUTED : C.WHITE });
     // Les titres tiennent dans la place du nom, jamais sous l'utilité : plus petits s'il le faut, puis les derniers en moins.
-    const titres = ligne.titres.map((a) => ({ a, text: TITRE_DE_L_AXE[a].toLocaleUpperCase("fr") }));
+    const titres = ligne.titres.map((a) => ({ a, text: NOM_DU_TITRE[a].toLocaleUpperCase("fr") }));
     const titresWidth = (shown: typeof titres, size: number) => shown.reduce((sum, t) => sum + Math.ceil(tracked(t.text, "monoStrong", size)), 0) + Math.max(0, shown.length - 1) * TITRES_GAP;
     let titresSize: number = m.titres;
     while (titresSize > TITRES_MIN && titresWidth(titres, titresSize) > nameRoom) titresSize--;
     while (titres.length > 0 && titresWidth(titres, titresSize) > nameRoom) titres.pop();
     let at = nameX;
     for (const { a, text } of titres) {
-      texts.push({ text, x: at, y: y + m.titresY, size: titresSize, font: "monoStrong", color: TON_DE_L_AXE[a], tracking: TRACKING });
+      texts.push({ text, x: at, y: y + m.titresY, size: titresSize, font: "monoStrong", color: TON_DU_TITRE[a], tracking: TRACKING });
       at += Math.ceil(tracked(text, "monoStrong", titresSize)) + TITRES_GAP;
     }
 

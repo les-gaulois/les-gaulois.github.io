@@ -43,6 +43,41 @@
     grid-area: panneau;
   }
 }
+/* Sur un grand écran, tout le vestiaire grandit pour remplir la place (29 novembre 2026, demande du pilote : « tu peux
+   combler l'espace en agrandissant l'ensemble ») : le point du kit, la case du Gaulois et celle des cartes qui défilent
+   passent d'une fois et demie au double, toujours en pixels entiers. La hauteur compte aussi : rien ne sort de l'écran. */
+@media (min-width: 100rem) and (min-height: 50rem) {
+  .vestiaire-jeu {
+    --jeu-p: 3px;
+  }
+  .vestiaire-jeu .vj-scene {
+    --vj-g: 6px;
+  }
+  .vestiaire-jeu .vj-scene[data-familier="large"] {
+    --vj-g: 4px;
+  }
+  .vestiaire-jeu .dc-bande {
+    --dc-c: 4px;
+    --dc-fx: 3px;
+    --dc-ecart: 28px;
+  }
+}
+@media (min-width: 120rem) and (min-height: 60rem) {
+  .vestiaire-jeu {
+    --jeu-p: 4px;
+  }
+  .vestiaire-jeu .vj-scene {
+    --vj-g: 8px;
+  }
+  .vestiaire-jeu .vj-scene[data-familier="large"] {
+    --vj-g: 6px;
+  }
+  .vestiaire-jeu .dc-bande {
+    --dc-c: 5px;
+    --dc-fx: 4px;
+    --dc-ecart: 36px;
+  }
+}
 
 /* ---------- La scène : le Gaulois, son socle, sa lueur ---------- */
 
@@ -549,6 +584,12 @@
 }
 .vestiaire-jeu .banniere-choix {
   margin-top: 0;
+}
+/* Sous le défilé des familiers : montrer celui du milieu, quand ce n'est pas déjà lui. */
+.vestiaire-jeu .familier-montrer {
+  display: flex;
+  justify-content: center;
+  margin-top: calc(4 * var(--jeu-p));
 }
 /* La tête du pli « Ma bannière sur /gaulois » (28 novembre 2026, demande du pilote : les boutons du jeu, TeteDuPli de
    BoutiqueDuJeu.tsx) : un panneau du kit à la place du cadre du site, le titre en pixels, le bouton bleu du kit, qui

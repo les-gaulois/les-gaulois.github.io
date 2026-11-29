@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useCallback, useState } from "preact/hooks";
 import { ServerError, basePath, call } from "../../lib/compte/api";
 import type { Objet, Rarete } from "../../lib/gaulois";
@@ -91,18 +92,11 @@ export function RareteDuFamilier({ rarete }: { rarete: Rarete }) {
 }
 
 /** Une case du choix : la même que celles du vestiaire. Un familier n'a ni calque ni prix. */
-const ficheDe = (nom: string, rarete: Rarete | null): Objet => ({ nom, dessin: null, couleurs: {}, rarete, gratuit: rarete === null });
-const AUCUN = ficheDe("Aucun", null);
+export const ficheDe = (nom: string, rarete: Rarete | null): Objet => ({ nom, dessin: null, couleurs: {}, rarete, gratuit: rarete === null });
+export const AUCUN = ficheDe("Aucun", null);
 
-/**
- * « Mon familier », dans « Mon Gaulois » : le familier montré à côté du Gaulois, à choisir parmi ceux qu'on a, ou aucun.
- * Le choix part tout de suite au serveur (`choisir_familier`) : il ne passe pas par l'enregistrement de la tenue. Sans
- * familier, une ligne mène à la pochette des familiers de « La boutique ». En panne, le vestiaire reste. `plie` : dans un
- * pli qui dit le familier montré (par défaut) ; sans pli, les cartes seules, comme dans le vestiaire du jeu, où
- * l'emplacement du familier, à côté du Gaulois, le montre déjà (21 novembre 2026).
- */
-export function MonFamilier({ etat, occupe, probleme, annonce, onChoisir, onRelire, plie = true }: { etat: EtatDesFamiliers; occupe: boolean; probleme: string | null; annonce: string | null; onChoisir: (id: string | null) => void; onRelire: () => void; plie?: boolean }) {
-  const [ouvert, setOuvert] = useState(true);
+/** Avant les familiers : rien pendant la lecture, la panne, ou l'invitation d'un compte sans familier ; `undefined` : ils sont là. */
+export function avantLesFamiliers(etat: EtatDesFamiliers, onRelire: () => void): ComponentChildren | undefined {
   if (etat.kind === "lecture") return null;
   if (etat.kind === "panne") {
     return (
@@ -111,20 +105,45 @@ export function MonFamilier({ etat, occupe, probleme, annonce, onChoisir, onReli
       </div>
     );
   }
-  const possedes = familiersPossedes(etat.mes);
-  if (possedes.length === 0) {
+  if (familiersPossedes(etat.mes).length === 0) {
     return (
       <p class="familier-invite" data-testid="familier-invite">
         Pour un familier à côté de votre Gaulois : <a href={`${basePath()}${adresseDansLaBoutique(ANCRE_FAMILIERS)}`}>la pochette des familiers</a>.
       </p>
     );
   }
+  return undefined;
+}
+
+export interface ChoixDesFamiliers {
+  etat: EtatDesFamiliers;
+  occupe: boolean;
+  probleme: string | null;
+  annonce: string | null;
+  onChoisir: (id: string | null) => void;
+  onRelire: () => void;
+}
+
+/**
+ * « Mon familier », dans « Mon compte » : le familier montré à côté du Gaulois, à choisir parmi ceux qu'on a, ou aucun, dans
+ * un pli qui dit le familier montré. Le choix part tout de suite au serveur (`choisir_familier`) : il ne passe pas par
+ * l'enregistrement de la tenue. Sans familier, une ligne mène à la pochette des familiers de « La boutique ». En panne, le
+ * vestiaire reste. Le vestiaire du jeu les fait défiler (`DefileDesFamiliers.tsx`).
+ */
+export function MonFamilier({ etat, occupe, probleme, annonce, onChoisir, onRelire }: ChoixDesFamiliers) {
+  const [ouvert, setOuvert] = useState(true);
+  const avant = avantLesFamiliers(etat, onRelire);
+  if (avant !== undefined || etat.kind !== "pret") return <>{avant}</>;
+  const possedes = familiersPossedes(etat.mes);
   const montre = familierMontre(etat.mes);
   const choisir = (id: string | null) => {
     if (!occupe && id !== (montre?.id ?? null)) onChoisir(id);
   };
-  const contenu = (
-    <>
+  return (
+    <details class="fold familier-choix" open={ouvert} onToggle={(e) => setOuvert(e.currentTarget.open)} data-testid="familier-choix">
+      <summary>
+        <span id="familier-choix-titre">Mon familier</span> <span class="info-discrete">{montre ? montre.nom : "aucun"}</span>
+      </summary>
       <div class="cases cc-grille" role="group" aria-labelledby="familier-choix-titre" aria-busy={occupe}>
         <Case objet={AUCUN} vignette={null} portee={montre === null} onClick={() => choisir(null)} />
         {possedes.map((familier) => (
@@ -135,24 +154,6 @@ export function MonFamilier({ etat, occupe, probleme, annonce, onChoisir, onReli
       <p class="sr-only" role="status" data-testid="familier-annonce">
         {annonce}
       </p>
-    </>
-  );
-  if (!plie) {
-    return (
-      <div class="familier-choix familier-choix-ouvert" data-testid="familier-choix">
-        <p id="familier-choix-titre" class="sr-only">
-          Mon familier
-        </p>
-        {contenu}
-      </div>
-    );
-  }
-  return (
-    <details class="fold familier-choix" open={ouvert} onToggle={(e) => setOuvert(e.currentTarget.open)} data-testid="familier-choix">
-      <summary>
-        <span id="familier-choix-titre">Mon familier</span> <span class="info-discrete">{montre ? montre.nom : "aucun"}</span>
-      </summary>
-      {contenu}
     </details>
   );
 }

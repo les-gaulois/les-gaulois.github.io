@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { AXES, bilanALEcran, NOM_DE_L_AXE, rangsDesScores, scoresDuBilan, TITRE_DE_L_AXE, type Axe, type BilanALEcran, type GauloisDuBilan, type ScoreDuGaulois } from "../lib/rejeu/bilan-ecran";
+import { AXES, bilanALEcran, NOM_DE_L_AXE, NOM_DU_TITRE, rangsDesScores, scoresDuBilan, TITRE_DE_L_AXE, type Axe, type BilanALEcran, type GauloisDuBilan, type ScoreDuGaulois, type Titre } from "../lib/rejeu/bilan-ecran";
 import { montantDit } from "../lib/rejeu/journal-ecran";
 import type { PortraitDuJournal } from "./JournalDeLaPartie";
 
@@ -56,17 +56,19 @@ const DESSINS: Record<Axe, { plein: string; creux: string }> = {
 };
 
 /**
- * Les dessins des trois titres (demande du pilote, 17 novembre 2026 : « un dessin par titre », à la place de la pastille de
- * texte) : une couronne pour le Trésorier, un casque pour le Fer de lance, une main tendue pour le Ravitailleur.
+ * Les dessins des titres (demande du pilote, 17 novembre 2026 : « un dessin par titre », à la place de la pastille de
+ * texte) : une couronne pour le Trésorier, un casque pour le Fer de lance, une main tendue pour le Ravitailleur, et une bombe
+ * à la mèche allumée pour l'Artilleur (29 novembre 2026).
  */
-const TITRES: Record<Axe, string> = {
+const TITRES: Record<Titre, string> = {
   economie: chemin([...bloc(2, 6, 9, 9), [2, 4], [2, 5], [9, 4], [9, 5], ...bloc(5, 3, 6, 5), [1, 3], [10, 3], [5, 2], [6, 2]]),
   combat: chemin([...bloc(4, 2, 7, 2), ...bloc(3, 3, 8, 7), ...bloc(2, 8, 9, 8), [3, 9], [3, 10], [8, 9], [8, 10], [5, 1], [6, 1], [5, 0], [1, 4], [1, 5], [2, 5], [10, 4], [10, 5], [9, 5]]),
   soutien: chemin([...bloc(3, 6, 8, 9), ...bloc(3, 3, 3, 5), ...bloc(5, 2, 5, 5), ...bloc(7, 3, 7, 5), [9, 6], [10, 5], [9, 7], ...bloc(4, 10, 7, 11)]),
+  artillerie: chemin([...bloc(4, 4, 7, 4), ...bloc(3, 5, 8, 5), ...bloc(2, 6, 9, 9), ...bloc(3, 10, 8, 10), ...bloc(4, 11, 7, 11), [7, 3], [8, 3], [9, 2], [10, 1], [11, 0], [9, 0], [11, 2]]),
 };
 
-/** Le dessin du titre d'un axe. */
-export const IconeDeTitre = ({ axe }: { axe: Axe }) => (
+/** Le dessin d'un titre. */
+export const IconeDeTitre = ({ axe }: { axe: Titre }) => (
   <svg class="bilan-icone bilan-icone-titre" viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges">
     <path fill="currentColor" d={TITRES[axe]} />
   </svg>
@@ -160,6 +162,14 @@ function Carte({ g, score, rang, portrait }: Ligne) {
               </p>
             </>
           )}
+          {/* Les cases ennemies détruites par ses bombes, quand le rejeu les a comptées ; le seul premier est l'Artilleur. */}
+          {g.detruites !== undefined && g.detruites > 0 && (
+            <p class="bilan-titre-axe bilan-bombes" data-titre={score.titres.includes("artillerie") ? "" : undefined} data-testid="rejeu-bilan-bombes">
+              <IconeDeTitre axe="artillerie" />
+              {score.titres.includes("artillerie") && `${NOM_DU_TITRE.artillerie}, `}
+              {montantDit(g.detruites)} {g.detruites > 1 ? "cases ennemies détruites" : "case ennemie détruite"} par ses bombes
+            </p>
+          )}
         </div>
       </div>
       <dl class="bilan-axes tnum">
@@ -209,7 +219,8 @@ function Carte({ g, score, rang, portrait }: Ligne) {
  * clan par défaut, essayée, a été refusée : sans bannière choisie, une case pâle à points d'interrogation). Une carte par joueur au
  * tag du clan, la plus utile d'abord, sur le fond de sa bannière : son Gaulois en pied, son rang, son nom, son utilité sur
  * une jauge dont le milieu est la part moyenne ; trois cases, une par axe, avec son dessin, sa part de l'équipe en grand, sa
- * barre et les nombres du jeu d'où elle vient (`src/lib/rejeu/bilan.ts`). Le premier d'un axe y porte son titre. Les barres
+ * barre et les nombres du jeu d'où elle vient (`src/lib/rejeu/bilan.ts`). Le premier d'un axe y porte son titre ; sous
+ * l'utilité, les cases ennemies détruites par ses bombes, et l'Artilleur, qui en a détruit le plus. Les barres
  * se remplissent une fois, doucement, quand le bilan arrive à l'écran (classe `bilan-vu`) : les nombres, eux, sont écrits
  * d'emblée. Rien n'est montré si le bilan ne se lit pas.
  */

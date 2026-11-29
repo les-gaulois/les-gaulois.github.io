@@ -1072,50 +1072,13 @@
   margin: 0;
   line-height: 0;
 }
-/* Les objets, au milieu du panneau : la largeur d'une case de la boutique, trois de front sur un téléphone. */
-.forge-jeu .forge-cases {
-  --ecart: 0.625rem;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--ecart);
-}
-.forge-jeu .forge-cases > .cc-place {
-  width: 160px;
-  margin-inline: 0;
-}
-@media (max-width: 479px) {
-  .forge-jeu .forge-cases {
-    --ecart: 0.5rem;
-  }
-  .forge-jeu .forge-cases > .cc-place {
-    width: calc((100% - var(--ecart)) / 2);
-  }
-}
-
-/* ---------- La fusion : la règle, les raretés, le creuset, puis les objets à poser ---------- */
+/* ---------- La fusion : la règle, le creuset, puis les objets à poser ---------- */
 
 .fj-regle {
   display: flex;
   justify-content: center;
   margin: 0;
   line-height: 0;
-}
-.forge-jeu .fj-raretes {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: calc(4 * var(--jeu-p)) calc(3 * var(--jeu-p));
-}
-.fj-rarete {
-  gap: calc(3 * var(--jeu-p));
-}
-/* L'icône de la rareté, sur la face du bouton : centrée sur la hauteur des lettres. */
-.fj-rarete > .bst-losanges {
-  margin-block: calc(-1 * var(--jeu-p)) 0;
-}
-.fj-rarete > :first-child:not(.jeu-px, .bst-losanges) {
-  margin-top: calc(3 * var(--jeu-p));
 }
 .forge-jeu .fj-creuset {
   display: flex;
@@ -1146,7 +1109,7 @@
   place-items: center;
   box-sizing: border-box;
   width: 6.25rem;
-  min-height: 8rem;
+  aspect-ratio: 70 / 98;
   border: 8px solid transparent;
   border-radius: 0;
   border-image: var(--fj-place) 4 fill / 8px stretch;
@@ -1182,8 +1145,20 @@
   width: 6.75rem;
   line-height: 1.2;
 }
-.forge-jeu :is(.fusion-recu-hasard, .fusion-compte) {
+.forge-jeu .fusion-recu-hasard {
   color: var(--color-muted);
+}
+/* Sous le défilé des objets (29 novembre 2026) : le bouton de la carte du milieu, et pourquoi elle ne se pose pas. */
+.forge-jeu .fj-poser {
+  display: grid;
+  justify-items: center;
+  gap: calc(3 * var(--jeu-p));
+  margin-top: calc(4 * var(--jeu-p));
+  text-align: center;
+}
+/* Un objet posé dans le creuset : sa carte, à la taille d'une place ; la place vide a la forme d'une carte. */
+.forge-jeu .fj-places > li > .cc-place {
+  width: 6.25rem;
 }
 .forge-jeu .fj-action {
   display: grid;
@@ -1213,7 +1188,7 @@
   filter: none;
 }
 @media (max-width: 479px) {
-  .forge-jeu .fj-place-vide {
+  .forge-jeu :is(.fj-place-vide, .fj-places > li > .cc-place) {
     width: 5.25rem;
   }
   .forge-jeu .fj-places {

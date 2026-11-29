@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { z } from "zod";
 import { dayRows, territoryReadings, type TerritoryReading } from "./clanmap/days";
 import { GazetteSendState } from "./gazette-discord";
+import { pointsDuMembre, type PointsDuMembre } from "./points-du-membre";
 import { compagnonsDeFlamme, nommesParPartie, recordPersonnel, serieEnCours, type CompagnonsDeFlamme, type RecordPersonnel, type SerieEnCours } from "./serie-en-cours";
 import { Bilan } from "./rejeu/bilan";
 import { DOSSIER_PUBLIC_FILMS, LISTE_DES_FILMS, ListeDesFilms } from "./rejeu/films-index";
@@ -138,6 +139,28 @@ export function loadCompagnonsDeFlamme(): ReadonlyMap<string, CompagnonsDeFlamme
 export function loadRecordsPersonnels(): ReadonlyMap<string, RecordPersonnel> {
   loadSeriesEnCours();
   return recordsPersonnels ?? new Map();
+}
+
+let pointsDesMembres: ReadonlyMap<string, PointsDuMembre> | null = null;
+
+/**
+ * Les points rapportés au clan par chaque membre au pseudo public (`points-du-membre.ts`), par identifiant public. Un mois de
+ * sessions illisible : aucun, plutôt qu'un total trop court.
+ */
+export function loadPointsDesMembres(): ReadonlyMap<string, PointsDuMembre> {
+  if (pointsDesMembres) return pointsDesMembres;
+  const points = new Map<string, PointsDuMembre>();
+  if (unreadableSessionFiles().length === 0) {
+    const byId = loadSessionIndex();
+    const coveredUntil = loadMeta().sessions.coveredUntil;
+    const results = loadMemberResultsOnce();
+    for (const m of loadMembers()?.members ?? []) {
+      if (!m.username || !m.publicId) continue;
+      const p = pointsDuMembre(results[m.publicId], byId, coveredUntil);
+      if (p) points.set(m.publicId, p);
+    }
+  }
+  return (pointsDesMembres = points);
 }
 
 /** Les mois de sessions illisibles. Une page les ignore et se corrige au build suivant ; un message posté ne se corrige pas. */

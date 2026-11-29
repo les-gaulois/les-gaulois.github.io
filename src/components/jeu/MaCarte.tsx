@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { basePath, call } from "../../lib/compte/api";
 import { tenueDuServeur, type Tenue } from "../../lib/gaulois";
 import { cheminDesPaliers, NOMS_DES_INSIGNES } from "../../lib/jeu/paliers-de-victoires";
-import { lireChiffresDuJoueur, pointsDuServeur, tauxDeVictoire, victoiresEnMots, type ChiffresDeCarte, type LectureDesChiffres } from "../../lib/jeu/chiffres-de-carte";
+import { lireChiffresDuJoueur, tauxDeVictoire, victoiresEnMots, type ChiffresDeCarte, type LectureDesChiffres } from "../../lib/jeu/chiffres-de-carte";
 import { nombreEcrit } from "../../lib/jeu/ecriture";
-import { fmtDate, fmtDateTime, fmtPct } from "../../lib/format";
+import { pointsEnMots } from "../../lib/points-du-membre";
+import { fmtDate, fmtDateTime, fmtPct, fmtScore } from "../../lib/format";
 import { cadreParId } from "../../lib/village/cadres";
 import { finitionParId, lireMesCartes, type FinitionDuRayon } from "../../lib/village/cartes";
 import { lireMesCadres } from "../../lib/village/cadres";
@@ -17,7 +18,7 @@ import { suivreLaCarte } from "../village/lumiere-des-cartes";
 import InsigneDeSaison from "../village/InsigneDeSaison";
 import { InsignesDuDuelDuMembre } from "../village/duel-tableau/InsigneDuDuel";
 import type { InsigneDuPass } from "../../lib/village/contrat";
-import { Compteur, Icone, Insigne, Px } from "./Pixels";
+import { Icone, Insigne, Px } from "./Pixels";
 
 /**
  * « Ma carte », la première partie du jeu « Mon Gaulois » (21 novembre 2026, fiche de projet et maquette validées par le
@@ -25,7 +26,7 @@ import { Compteur, Icone, Insigne, Px } from "./Pixels";
  * familier, sa bannière, le cadre et la finition achetés, `CarteAnimee`), et ses vrais chiffres de clan, ceux de sa fiche
  * (`src/lib/jeu/chiffres-de-carte.ts`) : victoires et défaites sous le tag, avec la barre vers le prochain des quatorze
  * paliers et leurs insignes ; série et record ; utilité moyenne, 100 étant la part moyenne d'un Gaulois ; niveau OpenFront
- * et prestige, tout le jeu. Les points rapportés au clan ne paraissent que si le serveur les donne au joueur.
+ * et prestige, tout le jeu ; les points rapportés au clan par ses parties, ceux de sa fiche.
  *
  * Rien d'inventé : un membre sans pseudo public a sa carte, sans chiffres ; un chiffre absent ne s'écrit pas (pas de zéro) ;
  * la date du relevé est écrite. Ni note globale, ni Elo, ni valeur tirée des cosmétiques.
@@ -85,13 +86,9 @@ export function useCarteDuJoueur(actif: boolean, relire: number): CarteDuJoueur 
   return carte;
 }
 
-// Les points rapportés au clan, s'ils viennent un jour du serveur : demandés une fois par page, pas à chaque retour.
-let pointsDemandes: Promise<ReturnType<typeof pointsDuServeur>> | null = null;
-
 /** Les chiffres du joueur : `/village/chiffres.json` (construction du site), sous le pseudo de son profil OpenFront lié. */
 function useChiffres(pseudo: string | null | undefined) {
   const [lu, setLu] = useState<LectureDesChiffres | "lecture">("lecture");
-  const [points, setPoints] = useState<ReturnType<typeof pointsDuServeur>>(null);
   const [fois, setFois] = useState(0);
   useEffect(() => {
     let vivant = true;
@@ -101,13 +98,11 @@ function useChiffres(pseudo: string | null | undefined) {
         (raw: unknown) => vivant && setLu(lireChiffresDuJoueur(raw, pseudo)),
         () => vivant && setLu({ kind: "illisible" }),
       );
-    pointsDemandes ??= call<unknown>("get_mes_stateres").then(pointsDuServeur, () => null);
-    void pointsDemandes.then((p) => vivant && setPoints(p));
     return () => {
       vivant = false;
     };
   }, [pseudo, fois]);
-  return { lu, points, relire: () => setFois((n) => n + 1) };
+  return { lu, relire: () => setFois((n) => n + 1) };
 }
 
 /** Une ligne de chiffres : icône, nom, ce qui est à droite, puis la barre ou le compteur, et une phrase en lettres du site. */
@@ -156,7 +151,8 @@ function Barre({ part, teinte, texte, crans = false, repere }: { part: number; t
 }
 
 /** Les chiffres d'une carte. */
-function MesChiffres({ c, points, utiliteLe }: { c: ChiffresDeCarte; points: ReturnType<typeof pointsDuServeur>; utiliteLe: string | null }) {
+function MesChiffres({ c, utiliteLe }: { c: ChiffresDeCarte; utiliteLe: string | null }) {
+  const points = c.points;
   const chemin = cheminDesPaliers(c.victoires);
   const taux = tauxDeVictoire(c);
   const vers = chemin.suivant;
@@ -182,10 +178,11 @@ function MesChiffres({ c, points, utiliteLe }: { c: ChiffresDeCarte; points: Ret
           testid="ma-carte-points"
           icone={<Icone nom="points" />}
           nom="Points au clan"
-          dit={`${nombreEcrit(points.points)} points rapportés au clan par vos parties depuis le ${fmtDate(points.depuis)}, comptés en entier comme pour les statères.`}
-          phrase={`Par vos parties depuis le ${fmtDate(points.depuis)}, comptés en entier comme pour les statères`}
+          dit={`${pointsEnMots(points.points, fmtScore)} rapportés au clan : chaque partie jouée sous le tag depuis le ${fmtDate(points.luesDepuis)} compte tous ses points, sans partage.`}
+          phrase={`Chaque partie sous le tag depuis le ${fmtDate(points.luesDepuis)} compte tous ses points, sans partage`}
         >
-          <Compteur n={points.points} dit={`${nombreEcrit(points.points)} points`} />
+          {/* Écrit comme sur la fiche, deux décimales et les milliers séparés ; l'écriture en pixels prend l'espace simple. */}
+          <Px t={fmtScore(points.points).replace(/\u00a0/g, " ")} couleur="texte" relief="ombre" dit={pointsEnMots(points.points, fmtScore)} />
         </Ligne>
       )}
       {serie && (
@@ -258,7 +255,7 @@ export default function MaCarte({
   /** Le hall : la tuile « APPEL », sous les tuiles du Gaulois. */
   appel?: preact.ComponentChildren;
 }) {
-  const { lu, points, relire } = useChiffres(pseudo);
+  const { lu, relire } = useChiffres(pseudo);
   const fond = carte?.banniere ? `--banniere:url("${basePath()}/bannieres/${carte.banniere}.png")` : undefined;
   const releve = lu !== "lecture" && lu.kind === "lus" ? lu.liste : null;
   return (
@@ -298,7 +295,7 @@ export default function MaCarte({
           <Loading label="Lecture de vos chiffres…" />
         ) : lu.kind === "lus" ? (
           <>
-            <MesChiffres c={lu.chiffres} points={points} utiliteLe={lu.utilite} />
+            <MesChiffres c={lu.chiffres} utiliteLe={lu.utilite} />
             {/* Plus de phrase sur la source (demande du pilote, 28 novembre 2026) : la date du relevé seule, qui doit rester
                 visible (CLAUDE.md, Données). */}
             {releve && (

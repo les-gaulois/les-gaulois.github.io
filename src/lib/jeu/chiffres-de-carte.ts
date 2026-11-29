@@ -8,16 +8,16 @@
  *   fiche n'allume pas encore la flamme, et sa plus longue série, comptée sur ses parties lues depuis un jour donné ;
  * - son utilité moyenne dans les parties à revoir (`rejeu/utiles-site.ts`, 100 étant la part moyenne d'un Gaulois), s'il
  *   est au classement « Les plus utiles », à l'heure de ce classement ;
- * - le niveau et le prestige de son compte OpenFront, tout le jeu, à part des stats du clan (`niveau.ts`).
+ * - le niveau et le prestige de son compte OpenFront, tout le jeu, à part des stats du clan (`niveau.ts`) ;
+ * - les points rapportés au clan par ses parties, depuis sa première partie lue (`points-du-membre.ts`), ceux de sa fiche.
  *
  * Ils sont publiés à la construction dans `/village/chiffres.json`, sous le pseudo public de chaque membre : des données
  * publiques, jamais un identifiant. Un pseudo porté par plusieurs membres ne désigne personne et n'y est pas ; un anonyme non
  * plus. La page retrouve le joueur connecté par le pseudo de son profil OpenFront lié (`openfront_username`, relevé à la
  * validation de son compte) et écrit ce pseudo à côté des chiffres : s'il a changé de pseudo depuis, il le voit. Ni Elo, ni
- * classé, ni note globale, ni valeur tirée des cosmétiques. Les points rapportés au clan ne sont pas ici : ce n'est pas un
- * chiffre de fiche ; la page ne les montre que si le serveur les donne au joueur lui-même (`points_total` de
- * `get_mes_stateres`).
+ * classé, ni note globale, ni valeur tirée des cosmétiques.
  */
+import type { PointsDuMembre } from "../points-du-membre";
 import type { RecordPersonnel, SerieEnCours } from "../serie-en-cours";
 import type { AccountLevel, StoredMember } from "../schemas";
 
@@ -32,6 +32,8 @@ export interface ChiffresDeCarte {
   utilite: { moyenne: number; parties: number } | null;
   /** Son compte OpenFront, tout le jeu. `null` : il ne le montre pas. */
   niveau: { niveau: number; prestige: number; legende: boolean } | null;
+  /** Les points rapportés au clan par ses parties lues depuis `luesDepuis`. `null` : pas de données (absent des anciens fichiers). */
+  points: { points: number; luesDepuis: string } | null;
 }
 
 export interface ChiffresDesCartes {
@@ -59,6 +61,7 @@ export function chiffresDesCartes(
   series: ReadonlyMap<string, SerieEnCours>,
   records: ReadonlyMap<string, RecordPersonnel>,
   utiles: { lignes: readonly LigneDUtilite[]; ids: ReadonlyMap<string, string>; fait: string | null },
+  points: ReadonlyMap<string, PointsDuMembre> = new Map(),
 ): ChiffresDesCartes {
   const porteurs = new Map<string, number>();
   for (const m of membres) if (m.username) porteurs.set(m.username, (porteurs.get(m.username) ?? 0) + 1);
@@ -69,6 +72,7 @@ export function chiffresDesCartes(
     const record = records.get(m.publicId) ?? null;
     const ligne = utiles.ids.get(m.username) === m.publicId ? (utiles.lignes.find((l) => l.nom === m.username) ?? null) : null;
     const compte: AccountLevel | null = m.account ?? null;
+    const p = points.get(m.publicId) ?? null;
     joueurs[m.username] = {
       victoires: m.team.wins,
       defaites: m.team.losses,
@@ -76,6 +80,7 @@ export function chiffresDesCartes(
       record: record ? { victoires: record.victoires, auMoins: record.auMoins, luesDepuis: record.luesDepuis } : null,
       utilite: ligne ? { moyenne: ligne.utilite, parties: ligne.parties } : null,
       niveau: compte ? { niveau: compte.level, prestige: compte.prestige, legende: compte.legend } : null,
+      points: p ? { points: p.points, luesDepuis: p.luesDepuis } : null,
     };
   }
   return { liste: listeLe, utilite: utiles.fait, joueurs };
@@ -105,6 +110,8 @@ export function lireChiffresDuJoueur(raw: unknown, pseudo: string | null | undef
   const r = j["record"];
   const u = j["utilite"];
   const n = j["niveau"];
+  const p = j["points"];
+  const pointsDepuis = objet(p) ? heure(p["luesDepuis"]) : null;
   const releve = objet(s) ? heure(s["releve"]) : null;
   const luesDepuis = objet(r) ? heure(r["luesDepuis"]) : null;
   return {
@@ -116,6 +123,7 @@ export function lireChiffresDuJoueur(raw: unknown, pseudo: string | null | undef
       record: objet(r) && entier(r["victoires"]) && typeof r["auMoins"] === "boolean" && luesDepuis ? { victoires: r["victoires"], auMoins: r["auMoins"], luesDepuis } : null,
       utilite: objet(u) && typeof u["moyenne"] === "number" && Number.isFinite(u["moyenne"]) && entier(u["parties"]) ? { moyenne: u["moyenne"], parties: u["parties"] } : null,
       niveau: objet(n) && entier(n["niveau"]) && n["niveau"] > 0 && entier(n["prestige"]) && typeof n["legende"] === "boolean" ? { niveau: n["niveau"], prestige: n["prestige"], legende: n["legende"] } : null,
+      points: objet(p) && typeof p["points"] === "number" && Number.isFinite(p["points"]) && p["points"] >= 0 && pointsDepuis ? { points: p["points"], luesDepuis: pointsDepuis } : null,
     },
     liste: heure(raw["liste"]),
     utilite: heure(raw["utilite"]),
@@ -124,19 +132,6 @@ export function lireChiffresDuJoueur(raw: unknown, pseudo: string | null | undef
 
 /** Le taux de victoire sous le tag, en pour cent comme sur la fiche (`rateOf`) ; `null` sans partie (« — », pas zéro). */
 export const tauxDeVictoire = (c: Pick<ChiffresDeCarte, "victoires" | "defaites">): number | null => (c.victoires + c.defaites > 0 ? (100 * c.victoires) / (c.victoires + c.defaites) : null);
-
-/**
- * Les points rapportés au clan par les parties du joueur, si le serveur les lui donne (`points_total` de `get_mes_stateres`),
- * avec le jour d'où ils se comptent (`depart` de la même réponse) : le journal des statères ne les garde que depuis le 1er du
- * mois de création de son Gaulois, et rien pendant une suspension. Ce n'est donc pas le total de toutes ses parties, et
- * l'écran le dit. Sans l'un des deux : `null`, rien ne s'affiche.
- */
-export function pointsDuServeur(raw: unknown): { points: number; depuis: string } | null {
-  if (!objet(raw)) return null;
-  const p = raw["points_total"];
-  const depuis = heure(raw["depart"]);
-  return typeof p === "number" && Number.isFinite(p) && p >= 0 && depuis ? { points: p, depuis } : null;
-}
 
 /** « 1 victoire », « 4 victoires » : un nombre et son nom, accordé. */
 export const victoiresEnMots = (n: number): string => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} ${n > 1 ? "victoires" : "victoire"}`;

@@ -12,7 +12,7 @@ import {
   BANNIERE,
   CLES_DU_CORPS,
   ChoixDeLaBanniere,
-  ChoixDuFamilier,
+  choixDuFamilier,
   FAMILIER,
   MessagesDuVestiaire,
   PanneDeLInventaire,
@@ -31,6 +31,7 @@ import { Icone, Px } from "../jeu/Pixels";
 import { Pixels, peindre } from "./BoutiquePixels";
 import { KIT_DU_DEFILE } from "./BoutiqueDuJeu";
 import { ApercuGaulois } from "./Cases";
+import { DefileDesFamiliers } from "./DefileDesFamiliers";
 import { DefileDesObjets, type ObjetDuDefile } from "./DefileDesObjets";
 import { emplacementDe, jouerUneFois, useEssayage } from "./Essayage";
 
@@ -308,7 +309,7 @@ export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
         {/* Les cartes du rayon ouvert : on les attrape ici. */}
         <div ref={cartes} class="vj-cartes" {...essayage}>
           {ouvert === RAYON_CORPS && <RayonDuCorps v={v} pastille={PastilleEnIcone} />}
-          {ouvert === FAMILIER && <ChoixDuFamilier v={v} plie={false} />}
+          {ouvert === FAMILIER && v.existait && <DefileDesFamiliers {...choixDuFamilier(v)} />}
           {ouvert === BANNIERE && <ChoixDeLaBanniere v={v} actif={actif} kit={KIT_DU_DEFILE} />}
           {estUnRayon(ouvert) && ouvert !== RAYON_CORPS && <DefileDuRayon key={ouvert} v={v} emplacement={ouvert} />}
         </div>

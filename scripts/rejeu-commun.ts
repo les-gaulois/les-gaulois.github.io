@@ -18,6 +18,8 @@ const MOTEURS_GARDES = 3;
 /** Dans l'Action, le moteur ne tourne que dans son conteneur. */
 const ISOLE = process.env.GITHUB_ACTIONS === "true";
 const ENTREE = "scripts/rejeu-openfront/entree.ts";
+/** Les fichiers du programme d'entrée, construits avec lui : leur empreinte fait sa version. */
+const FICHIERS_DE_L_ENTREE = [ENTREE, "scripts/rejeu-openfront/artillerie.ts"];
 
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export const message = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 200);
@@ -64,8 +66,12 @@ export interface Moteur {
   noms: string | null;
 }
 
-/** L'empreinte du programme d'entrée : un moteur construit avec une autre version de ce programme est reconstruit. */
-const versionDeLEntree = () => createHash("sha256").update(readFileSync(ENTREE)).digest("hex").slice(0, 10);
+/** L'empreinte du programme d'entrée et de ses fichiers : un moteur construit avec une autre version est reconstruit. */
+const versionDeLEntree = () => {
+  const h = createHash("sha256");
+  for (const f of FICHIERS_DE_L_ENTREE) h.update(readFileSync(f));
+  return h.digest("hex").slice(0, 10);
+};
 
 /**
  * Construit le moteur d'une version du jeu : le code de `packages/` au commit de la partie, lu sur GitHub sans les cartes ni le

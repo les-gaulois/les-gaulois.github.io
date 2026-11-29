@@ -1,5 +1,5 @@
 import { chiffresDesCartes } from "../../lib/jeu/chiffres-de-carte";
-import { loadMembers, loadRecordsPersonnels, loadSeriesEnCours } from "../../lib/data";
+import { loadMembers, loadPointsDesMembres, loadRecordsPersonnels, loadSeriesEnCours } from "../../lib/data";
 import { classementDuSite } from "../../lib/rejeu/utiles-site";
 
 /**
@@ -13,6 +13,6 @@ export function GET() {
     lignes: utiles.lignes.map((l) => ({ nom: l.nom, utilite: l.utilite, parties: l.parties })),
     ids: utiles.ids,
     fait: utiles.fait,
-  });
+  }, loadPointsDesMembres());
   return new Response(JSON.stringify(chiffres), { headers: { "Content-Type": "application/json" } });
 }

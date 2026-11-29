@@ -12,6 +12,56 @@
   },
   {
     "date": "2026-11-29",
+    "kind": "nouveau",
+    "title": "Un nouveau rôle : l'Artilleur",
+    "body": "Le score d'utilité d'une victoire nomme aussi l'Artilleur : le Gaulois qui a détruit le plus de cases ennemies avec ses bombes atomiques, H et MIRV. Une idée retenue au conseil.",
+    "link": {
+      "href": "/revoir",
+      "label": "Revoir une partie"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "nouveau",
+    "title": "Vos points rapportés au clan",
+    "body": "Sur votre fiche et dans « Ma carte » : les points que vos parties sous le tag ont rapportés au clan, depuis votre première partie lue, tous ceux de chaque partie. Une idée retenue au conseil.",
+    "link": {
+      "href": "/membres",
+      "label": "Les membres"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
+    "title": "Le vestiaire en cartes",
+    "body": "Coupes, barbes, couleurs, peau et corps humain sont des cartes. Les familiers défilent comme les autres rayons, et le vestiaire grandit sur un grand écran.",
+    "link": {
+      "href": "/village#gaulois",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
+    "title": "La forge en cartes qui défilent",
+    "body": "Les objets à fondre et à graver défilent en cartes. Plus d'onglets de rareté : le creuset prend la rareté du premier objet posé.",
+    "link": {
+      "href": "/village#forge",
+      "label": "La forge"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
+    "title": "Le duel se joue dans l'arène",
+    "body": "La main de Gaulois quitte le parchemin pour une arène blanche : du sable, des palissades, la machine en rouge, vous en bleu, un mur de château autour. Les mots de la planche sont partis.",
+    "link": {
+      "href": "/village#duel",
+      "label": "Le duel"
+    }
+  },
+  {
+    "date": "2026-11-29",
     "kind": "retire",
     "rank": "minor",
     "title": "Un seul bouton pour appeler le clan",

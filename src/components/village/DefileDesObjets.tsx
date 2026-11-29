@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import type { Objet, Vignette } from "../../lib/gaulois";
 import { motsDeLaPlaque } from "../../lib/village/ecran-forge";
 import { PetitePlaque } from "./BoutiquePixels";
-import { CarteDeCosmetique } from "./CarteDeCosmetique";
+import { CarteDeCosmetique, type ProprietesDeLaCarte } from "./CarteDeCosmetique";
 import { DefileDeCartes, piedDuDefile, type CarteDuDefile } from "./DefileDeCartes";
 
 /**
@@ -35,6 +35,8 @@ export interface ObjetDuDefile {
   essai?: boolean;
   /** Le texte de sa plaque de la forge, s'il est gravé. */
   plaque?: string | null;
+  /** Comment poser la chose sur sa carte quand ce n'est pas un objet (un familier : au sol, moins agrandi, sa famille). */
+  carte?: Pick<ProprietesDeLaCarte, "pose" | "agrandiAuPlus" | "type">;
 }
 
 export function DefileDesObjets({
@@ -80,7 +82,7 @@ export function DefileDesObjets({
         {o.plaque && <PetitePlaque />}
       </>
     );
-    return <CarteDeCosmetique nom={c.nom} rarete={c.rarete} cle={o.fond} dessin={o.vignette} pied={piedDuDefile(c)} marques={marques} sansBoite />;
+    return <CarteDeCosmetique nom={c.nom} rarete={c.rarete} cle={o.fond} dessin={o.vignette} {...o.carte} pied={piedDuDefile(c)} marques={marques} sansBoite />;
   };
   const milieu = (choisie !== null ? parId.get(choisie) : undefined) ?? objets[0];
   return (

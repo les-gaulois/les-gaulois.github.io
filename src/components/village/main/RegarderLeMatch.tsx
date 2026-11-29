@@ -16,7 +16,8 @@ import { lireLeMatchVuDeCote, lireLesMatchsEnDirect, texteDesPosees, type Joueur
 import { NOMS_DES_COMBINAISONS } from "../../../lib/village/ecran-main";
 import { sansMouvement } from "../casino/commun";
 import { BANNIERE_DE_LA_MACHINE, CarteDuDuel, Dos, MaCarteDuDuel, TENUE_DE_LA_MACHINE } from "./CartesDeLaMain";
-import { BH, BW, SH, U, Z, dessinerLaCarte } from "./carte-du-front";
+import { dessinerLArene } from "./arene";
+import { BH, BW, SH, U, Z } from "./carte-du-front";
 
 const RYTHME_DU_MATCH = 1000;
 const RYTHME_DE_LA_LISTE = 4000;
@@ -372,7 +373,7 @@ export function RegarderLeMatch({ match, retour }: { match: number; retour: () =
   const planche = (
     <div class="mg-socle" style={{ width: `${BW * U * k}px`, height: `${BH * U * k}px` }}>
       <div class="mg-table" role="group" aria-label="La planche du match" style={`--k:${k.toFixed(4)}`}>
-        <span class="mg-bois" style={{ backgroundImage: urlDeLaPlanche("mg-carte-du-front", dessinerLaCarte) }} aria-hidden="true" />
+        <span class="mg-bois" style={{ backgroundImage: urlDeLaPlanche("mg-arene", dessinerLArene) }} aria-hidden="true" />
         {Z.machine.pose.map((z, j) => (
           <div key={`h${j}`} class="mg-place mg-place-machine" style={{ left: px(z.x), top: px(z.y) }}>
             {contenu(1, j)}
