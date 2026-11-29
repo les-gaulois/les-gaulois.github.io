@@ -3,6 +3,17 @@
     "date": "2026-11-29",
     "kind": "ameliore",
     "rank": "minor",
+    "title": "L'écran des exploits démarre tout de suite",
+    "body": "La première fois, l'écran du hall montre la partie en avance rapide pendant son calcul, puis l'exploit. Une partie déjà calculée s'ouvre ensuite sur l'exploit presque aussitôt.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
+    "rank": "minor",
     "title": "Le marché en pourcentages",
     "body": "Sous chaque carte du marché, la petite courbe laisse la place au prix en pourcentage du prix de la boutique.",
     "link": {

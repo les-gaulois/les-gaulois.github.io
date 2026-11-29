@@ -26,7 +26,7 @@
  */
 
 import { VITESSE_D_OFFICE } from "./fiche-du-lecteur";
-import { ETAPES_APRES_L_EXPLOIT, ETAPES_AVANT_L_EXPLOIT } from "./temps-forts";
+import { ETAPES_APRES_L_EXPLOIT, ETAPES_AVANT_L_EXPLOIT, RECUL_EN_AVANCE, VITESSE_EN_AVANCE } from "./temps-forts";
 
 /** Le dépôt du jeu, et ce que le site en prend pour construire le lecteur : tout, sauf les fichiers propriétaires, les cartes et les outils. */
 export const DEPOT_DU_JEU = "https://github.com/openfrontio/OpenFrontIO.git";
@@ -229,12 +229,40 @@ export function pageDuLecteur(modele: string, v: ValeursDeLaPage): string {
     `<script>(function () { var pause = false, lecture = null, clan = ${JSON.stringify(new URL(v.retour).origin)}; addEventListener("message", function (e) { if (e.origin !== clan || !e.data) return; if (e.data.gal === "aller") { if (lecture && typeof e.data.etape === "number" && e.data.etape >= 0 && e.data.etape < 1e7) { try { lecture.seek(Math.floor(e.data.etape)); } catch (x) {} } return; } if (e.data.gal !== "pause") return; pause = true; if (lecture) lecture.pause(); }); window.galLecture = function (l) { lecture = l; try { if (!pause && new URLSearchParams(location.search).get("lecture") === "${VITESSE_D_OFFICE}" && !matchMedia("(prefers-reduced-motion: reduce)").matches) { l.setSpeed(${VITESSE_D_OFFICE}); l.play(); } } catch (e) {} try { if (window.parent && window.parent !== window) { var dite = null; window.setInterval(function () { var etape = l.frame; if (typeof etape !== "number" || etape === dite) return; dite = etape; window.parent.postMessage({ gal: "temps", etape: etape }, clan); }, 250); } } catch (e) {} }; })();</script>`,
     // L'écran des temps forts du hall de « Mon Gaulois » (29 novembre 2026, src/lib/rejeu/temps-forts.ts), quand le lien porte
     // `?ecran=<étape>` : sans le classement, la frise, la fiche au survol ni le bandeau (le hall écrit la mention sous l'écran),
-    // la page attend que la partie soit chargée jusqu'à cette étape, cherche le joueur éliminé à ce moment (un humain que personne
-    // n'a éliminé juste avant, et quelqu'un juste après : le jeu le garde « vivant » sur ses dernières cases ; les robots
-    // meurent par dizaines), se place deux minutes plus tôt, la caméra sur la place de son nom, et le dit au site du clan
-    // (« pret »). Elle ne joue, en × 8, que quand le site du clan, et lui seul, le demande (« lecture »), s'arrête sur sa
-    // demande (« pause », écouté plus haut), et lui dit « fin » vingt secondes de jeu après l'élimination.
-    `<script>(function () { var q = new URLSearchParams(location.search), cible = Number(q.get("ecran")); if (!q.has("ecran") || !(cible >= 0 && cible < 1e7) || Math.floor(cible) !== cible) return; var clan = ${JSON.stringify(new URL(v.retour).origin)}, avant = ${ETAPES_AVANT_L_EXPLOIT}, apres = ${ETAPES_APRES_L_EXPLOIT}, lecture = null, pret = false, fini = false, voulu = false; document.documentElement.classList.add("gal-ecran"); function dire(m) { try { if (window.parent && window.parent !== window) window.parent.postMessage({ gal: m }, clan); } catch (e) {} } function jouer() { if (lecture && pret && !fini && voulu) { try { lecture.setSpeed(${VITESSE_D_OFFICE}); lecture.play(); } catch (e) {} } } addEventListener("message", function (e) { if (e.origin !== clan || !e.data) return; if (e.data.gal === "lecture") { voulu = true; jouer(); } else if (e.data.gal === "pause") voulu = false; }); function places(l) { var r = l.reader, h = r && r.header, p = {}; try { h.players.forEach(function (j) { var n = r.names.get(j.id); if (n && (j.playerType === 0 || j.playerType === "HUMAN")) p[j.smallID] = { x: n.x, y: n.y }; }); } catch (e) {} return p; } var suite = window.galLecture; window.galLecture = function (l) { if (typeof suite === "function") suite(l); lecture = l; try { l.pause(); } catch (e) {} var attente = window.setInterval(function () { if (!(l.totalFrames > cible)) return; window.clearInterval(attente); var libres = {}, lieux = {}, vise = null; Promise.resolve(l.seek(Math.max(0, cible - 20))).then(function () { lieux = places(l); l.reader.players.forEach(function (j, id) { if (!j.killedBy) libres[id] = true; }); return l.seek(Math.min(l.totalFrames - 1, cible + 20)); }).then(function () { l.reader.players.forEach(function (j, id) { if (!vise && libres[id] && j.killedBy && lieux[id]) vise = lieux[id]; }); }).catch(function () {}).then(function () { return l.seek(Math.max(0, cible - avant)); }).then(function () { try { var c = document.querySelector("replay-viewer").camera; if (vise && c) { c.x = vise.x; c.y = vise.y; c.zoom = c.zoom * 1.6; } } catch (e) {} pret = true; dire("pret"); jouer(); var garde = window.setInterval(function () { if (fini || !(l.frame >= Math.min(cible + apres, l.totalFrames - 2))) return; fini = true; window.clearInterval(garde); try { l.pause(); } catch (e) {} dire("fin"); }, 250); }); }, 250); }; })();</script>`,
+    // la page dit au site du clan qu'elle a une image (« image ») dès que le jeu lui confie la lecture. Tant que la partie
+    // n'est pas calculée jusqu'à l'exploit, et si le site du clan le demande (« lecture »), elle la joue en avance rapide
+    // (× ${VITESSE_EN_AVANCE}, temps-forts.ts), comme « Revoir une partie » joue dès qu'il a le début ; une scène qui reprend
+    // la main en cours de calcul part juste derrière le calcul. Une fois la partie calculée au-delà de l'étape, elle cherche le
+    // joueur éliminé à ce moment (un humain que personne n'a éliminé juste avant, et quelqu'un juste après : le jeu le garde
+    // « vivant » sur ses dernières cases ; les robots meurent par dizaines), se place deux minutes plus tôt, la caméra sur la
+    // place de son nom, et le dit au site du clan (« pret »). Elle joue alors en × 8 quand le site du clan, et lui seul, le
+    // demande (« lecture »), s'arrête sur sa demande (« pause », écouté plus haut), lui dit « fin » vingt secondes de jeu après
+    // l'élimination, et « garde » quand toute la partie est calculée : le navigateur l'a gardée, la scène suivante n'a plus
+    // besoin de ce cadre, et la prochaine visite trouve le passage prêt en moins d'une seconde.
+    [
+      `<script>(function () { var q = new URLSearchParams(location.search), cible = Number(q.get("ecran"));`,
+      `if (!q.has("ecran") || !(cible >= 0 && cible < 1e7) || Math.floor(cible) !== cible) return;`,
+      `var clan = ${JSON.stringify(new URL(v.retour).origin)}, avant = ${ETAPES_AVANT_L_EXPLOIT}, apres = ${ETAPES_APRES_L_EXPLOIT}, recul = ${RECUL_EN_AVANCE},`,
+      `lecture = null, image = false, prepare = false, pret = false, fini = false, garde = false, voulu = false, avance = false;`,
+      `document.documentElement.classList.add("gal-ecran");`,
+      `function dire(m) { try { if (window.parent && window.parent !== window) window.parent.postMessage({ gal: m }, clan); } catch (e) {} }`,
+      `function jouer() { if (!lecture || !voulu || fini || prepare) return; try {`,
+      `if (pret) { lecture.setSpeed(${VITESSE_D_OFFICE}); lecture.play(); }`,
+      `else if (image) { if (!avance) { avance = true; var bord = lecture.totalFrames - 1 - recul; if (lecture.frame < bord) lecture.seek(bord); } lecture.setSpeed(${VITESSE_EN_AVANCE}); lecture.play(); }`,
+      `} catch (e) {} }`,
+      `addEventListener("message", function (e) { if (e.origin !== clan || !e.data) return; if (e.data.gal === "lecture") { voulu = true; jouer(); } else if (e.data.gal === "pause") voulu = false; });`,
+      `function places(l) { var r = l.reader, h = r && r.header, p = {}; try { h.players.forEach(function (j) { var n = r.names.get(j.id); if (n && (j.playerType === 0 || j.playerType === "HUMAN")) p[j.smallID] = { x: n.x, y: n.y }; }); } catch (e) {} return p; }`,
+      `var suite = window.galLecture; window.galLecture = function (l) { if (typeof suite === "function") suite(l); lecture = l; try { l.pause(); } catch (e) {}`,
+      `image = true; dire("image"); jouer();`,
+      `var attente = window.setInterval(function () { if (!(l.totalFrames > cible + 20 || (l.live === false && l.totalFrames > cible))) return; window.clearInterval(attente);`,
+      `prepare = true; try { l.pause(); } catch (e) {} var libres = {}, lieux = {}, vise = null;`,
+      `Promise.resolve(l.seek(Math.max(0, cible - 20))).then(function () { lieux = places(l); l.reader.players.forEach(function (j, id) { if (!j.killedBy) libres[id] = true; }); return l.seek(Math.min(l.totalFrames - 1, cible + 20)); })`,
+      `.then(function () { l.reader.players.forEach(function (j, id) { if (!vise && libres[id] && j.killedBy && lieux[id]) vise = lieux[id]; }); }).catch(function () {})`,
+      `.then(function () { return l.seek(Math.max(0, cible - avant)); }).then(function () { try { var c = document.querySelector("replay-viewer").camera; if (vise && c) { c.x = vise.x; c.y = vise.y; c.zoom = c.zoom * 1.6; } } catch (e) {}`,
+      `prepare = false; pret = true; dire("pret"); jouer();`,
+      `var suivi = window.setInterval(function () { if (!garde && l.live === false) { garde = true; dire("garde"); } if (!fini && l.frame >= Math.min(cible + apres, l.totalFrames - 2)) { fini = true; try { l.pause(); } catch (e) {} dire("fin"); } if (fini && garde) window.clearInterval(suivi); }, 250);`,
+      `}); }, 250); }; })();</script>`,
+    ].join(" "),
     // Encadrée dans « Revoir une partie » (depuis le 16 novembre 2026, demande du pilote : « met le replay sur cette page »), la
     // page le sait : le retour vers cette même page et les morceaux longs du bandeau se cachent.
     `<script>try { if (window.top !== window.self) document.documentElement.classList.add("gal-encadre"); } catch (e) { document.documentElement.classList.add("gal-encadre"); }</script>`,
@@ -420,7 +448,7 @@ export function noticeDuLecteur(commits: readonly string[]): string {
     "Depuis le 29 novembre 2026, la page a un mode « écran » (?ecran=<étape>), pour l'écran des temps forts du hall de « Mon",
     "Gaulois » du site du clan : elle cache le classement, la frise, la fiche au survol et le bandeau du lecteur (la mention est",
     "écrite sous l'écran du hall), se place deux minutes avant cette étape, la caméra sur le joueur éliminé, et ne joue en × 8",
-    "que sur la demande du site du clan.",
+    "que sur la demande du site du clan ; tant que la partie n'est pas calculée jusque-là, elle la joue en avance rapide.",
     "La façon de le construire : scripts/construire-lecteurs.ts, src/lib/rejeu/lecteur-jeu.ts et scripts/publier-films.ts du dépôt",
     "du site, https://github.com/les-gaulois/les-gaulois.github.io (AGPL-3.0).",
     "",

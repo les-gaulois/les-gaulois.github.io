@@ -16,6 +16,16 @@ export const TEMPS_FORTS_MAX = 8;
 /** Le passage commence deux minutes de jeu avant l'élimination (dix étapes par seconde) et finit vingt secondes après. */
 export const ETAPES_AVANT_L_EXPLOIT = 1200;
 export const ETAPES_APRES_L_EXPLOIT = 200;
+/**
+ * La première fois, le navigateur recalcule la partie jusqu'au passage (150 à 190 étapes par seconde, mesuré le 29 novembre
+ * 2026 : un exploit à l'étape 4 739 prêt en 28 s, 34 s avec l'avance rapide à l'écran) ; une fois toute la partie calculée, il la
+ * garde, et le passage est prêt en 1,3 s, même encadré. En attendant, l'écran montre la partie en avance rapide (× 16, 160
+ * étapes par seconde, à peu près le rythme du calcul : au bord du calcul, le lecteur attend la suite, comme une vidéo qui se
+ * charge), dès sa première image (3 s), comme « Revoir une partie » qui joue dès qu'il a reçu le début. Une scène qui reprend
+ * la main en cours de calcul part de l'endroit où en est le calcul, moins `RECUL_EN_AVANCE` étapes.
+ */
+export const VITESSE_EN_AVANCE = 16;
+export const RECUL_EN_AVANCE = 300;
 
 export interface TempsFort {
   partie: string;

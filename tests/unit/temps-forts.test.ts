@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { adresseEnEcran } from "../../src/lib/rejeu/fiche-du-lecteur";
 import { CODES, type FaitALEcran, type JoueurDuJournal, type JournalALEcran } from "../../src/lib/rejeu/journal-ecran";
 import { pageDuLecteur } from "../../src/lib/rejeu/lecteur-jeu";
-import { ETAPES_APRES_L_EXPLOIT, ETAPES_AVANT_L_EXPLOIT, orEnMots, tempsForts, TEMPS_FORTS_MAX, type PartieDesTempsForts } from "../../src/lib/rejeu/temps-forts";
+import { ETAPES_APRES_L_EXPLOIT, ETAPES_AVANT_L_EXPLOIT, orEnMots, RECUL_EN_AVANCE, tempsForts, TEMPS_FORTS_MAX, VITESSE_EN_AVANCE, type PartieDesTempsForts } from "../../src/lib/rejeu/temps-forts";
 
 const joueur = (nom: string | null, camp: JoueurDuJournal["camp"], enPartie = false): JoueurDuJournal => ({ nom, camp, enPartie, numero: 0 });
 const elimination = (etape: number, de: JoueurDuJournal, a: JoueurDuJournal, valeur: number): FaitALEcran => ({ etape, code: CODES.elimination, famille: "combats", de, a, cible: null, valeur, texte: "" });
@@ -100,6 +100,7 @@ describe("la page du lecteur en écran du hall", () => {
     const l = {
       frame: 0,
       totalFrames: 100,
+      live: true,
       joue: false,
       vitesse: 1,
       pause() {
@@ -147,21 +148,30 @@ describe("la page du lecteur en écran du hall", () => {
     expect(e.classes).toEqual([]);
     expect(e.precedente).toEqual([l]);
   });
-  it("attend la partie, se place avant l'exploit sur le joueur humain éliminé, et ne joue que sur la demande du site du clan", async () => {
+  it("dit qu'il a une image, attend la partie, se place avant l'exploit sur le joueur humain éliminé, et ne joue que sur la demande du site du clan", async () => {
     const e = lancer("?ecran=5000");
     expect(e.classes).toEqual(["gal-ecran"]);
     const l = lecture();
     (e.fenetre.galLecture as (l: unknown) => void)(l);
     expect(e.precedente).toEqual([l]);
+    expect(e.envois).toEqual([[{ gal: "image" }, CLAN]]);
     e.tourner();
     await attendre();
-    expect(e.envois).toEqual([]);
+    expect(e.envois).toHaveLength(1);
+    // Calculée jusqu'à l'étape, mais pas vingt étapes au-delà : on attend encore.
+    l.totalFrames = 5010;
+    e.tourner();
+    await attendre();
+    expect(e.envois).toHaveLength(1);
     l.totalFrames = 9000;
     e.tourner();
     for (let i = 0; i < 10; i++) await attendre();
     expect(l.frame).toBe(5000 - ETAPES_AVANT_L_EXPLOIT);
     expect(e.camera).toEqual({ x: 300, y: 120, zoom: 1.6 });
-    expect(e.envois).toEqual([[{ gal: "pret" }, CLAN]]);
+    expect(e.envois).toEqual([
+      [{ gal: "image" }, CLAN],
+      [{ gal: "pret" }, CLAN],
+    ]);
     expect(l.joue).toBe(false);
     e.message("https://ailleurs.example", { gal: "lecture" });
     expect(l.joue).toBe(false);
@@ -170,16 +180,67 @@ describe("la page du lecteur en écran du hall", () => {
     expect(l.vitesse).toBe(8);
     l.frame = 5000 + ETAPES_APRES_L_EXPLOIT - 1;
     e.tourner();
-    expect(e.envois).toHaveLength(1);
+    expect(e.envois).toHaveLength(2);
     l.frame = 5000 + ETAPES_APRES_L_EXPLOIT;
     e.tourner();
-    expect(e.envois).toEqual([
-      [{ gal: "pret" }, CLAN],
-      [{ gal: "fin" }, CLAN],
-    ]);
+    expect(e.envois.at(-1)).toEqual([{ gal: "fin" }, CLAN]);
     expect(l.joue).toBe(false);
     e.message(CLAN, { gal: "lecture" });
     expect(l.joue).toBe(false);
+    // Toute la partie calculée : le navigateur l'a gardée, la page le dit une fois.
+    l.live = false;
+    e.tourner();
+    e.tourner();
+    expect(e.envois).toEqual([
+      [{ gal: "image" }, CLAN],
+      [{ gal: "pret" }, CLAN],
+      [{ gal: "fin" }, CLAN],
+      [{ gal: "garde" }, CLAN],
+    ]);
+  });
+  it("joue la partie en avance rapide tant qu'elle se calcule, puis passe à l'exploit en × 8", async () => {
+    const e = lancer("?ecran=5000");
+    const l = lecture();
+    (e.fenetre.galLecture as (l: unknown) => void)(l);
+    e.message(CLAN, { gal: "lecture" });
+    expect(l.joue).toBe(true);
+    expect(l.vitesse).toBe(VITESSE_EN_AVANCE);
+    expect(l.frame).toBe(0);
+    e.message(CLAN, { gal: "pause" });
+    l.pause();
+    l.totalFrames = 9000;
+    e.tourner();
+    for (let i = 0; i < 10; i++) await attendre();
+    expect(l.frame).toBe(5000 - ETAPES_AVANT_L_EXPLOIT);
+    expect(l.joue).toBe(false);
+    e.message(CLAN, { gal: "lecture" });
+    expect(l.joue).toBe(true);
+    expect(l.vitesse).toBe(8);
+  });
+  it("une scène qui reprend la main en cours de calcul part juste derrière le calcul", () => {
+    const e = lancer("?ecran=9000");
+    const l = lecture();
+    (e.fenetre.galLecture as (l: unknown) => void)(l);
+    l.totalFrames = 4000;
+    e.message(CLAN, { gal: "lecture" });
+    expect(l.frame).toBe(4000 - 1 - RECUL_EN_AVANCE);
+    expect(l.vitesse).toBe(VITESSE_EN_AVANCE);
+    expect(l.joue).toBe(true);
+  });
+  it("une partie déjà gardée par le navigateur est prête aussitôt", async () => {
+    const e = lancer("?ecran=5000");
+    const l = lecture();
+    l.totalFrames = 7000;
+    l.live = false;
+    (e.fenetre.galLecture as (l: unknown) => void)(l);
+    e.tourner();
+    for (let i = 0; i < 10; i++) await attendre();
+    e.tourner();
+    expect(e.envois).toEqual([
+      [{ gal: "image" }, CLAN],
+      [{ gal: "pret" }, CLAN],
+      [{ gal: "garde" }, CLAN],
+    ]);
   });
   it("cache le classement, la frise, la fiche au survol et le bandeau en écran", () => {
     expect(page).toContain(".gal-ecran #gal-bandeau,.gal-ecran aside.absolute,.gal-ecran player-info-overlay,.gal-ecran .absolute.left-0.right-0.bottom-0{display:none!important}");
