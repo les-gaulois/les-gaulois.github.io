@@ -381,10 +381,12 @@ export function CarteDeCosmetique(p: ProprietesDeLaCarte) {
         {proche && <Plans rarete={rarete} teinte={teinte} cle={cle} dessin={dessin} pose={pose} scene={scene} forme={forme} auPlus={agrandiAuPlus} />}
         {image && <span class={`cc-image${imagePleine ? " cc-image-pleine" : ""}`}>{image}</span>}
         <span class={`cc-tete${lisse ? " cc-plan-bande" : ""}`}>
+          {/* Les espaces entre les morceaux ne se voient pas (grille, flex) : elles séparent les mots du texte de la carte, que
+              lisent les outils d'accessibilité (« Toque de cuisinier Tête », pas « cuisinierTête »). */}
           <span class="cc-titre">
             <span ref={nomRef} class="cc-nom">
               {nom}
-            </span>
+            </span>{" "}
             <span class="cc-type">
               {duel ? (
                 <>
@@ -402,12 +404,12 @@ export function CarteDeCosmetique(p: ProprietesDeLaCarte) {
               <b class="tnum">{duel.force}</b>
             </span>
           )}
-        </span>
+        </span>{" "}
         <span class={`cc-pied${lisse ? " cc-plan-bande" : ""}`}>
           {pied ? (
             <>
-              <span class="cc-rar">{pied[0]}</span>
-              <span class="cc-ou">{pied[1]}</span>
+              <span class="cc-rar">{pied[0]}</span>{" "}
+              <span class="cc-ou">{pied[1]}</span>{" "}
               <span class="cc-num tnum">{pied[2]}</span>
             </>
           ) : (
@@ -415,8 +417,8 @@ export function CarteDeCosmetique(p: ProprietesDeLaCarte) {
               <span class="cc-rar">
                 {rarete !== "base" && <IconeDeRarete rarete={rarete} />}
                 {NOMS_DES_RARETES[rarete]}
-              </span>
-              {piedMilieu !== undefined ? <span class="cc-ou">{piedMilieu}</span> : ou ? <span class="cc-ou">{ou}</span> : <span aria-hidden="true" />}
+              </span>{" "}
+              {piedMilieu !== undefined ? <span class="cc-ou">{piedMilieu}</span> : ou ? <span class="cc-ou">{ou}</span> : <span aria-hidden="true" />}{" "}
               <span class="cc-num tnum">{piedDroit !== undefined ? piedDroit : duel ? `n° ${duel.numero}/${duel.total}` : ""}</span>
             </>
           )}

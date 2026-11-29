@@ -3,11 +3,11 @@
  * marché » lit du serveur (`get_cours_du_marche`, `get_cours_d_un_objet`, `get_mes_echanges`, migration
  * 20261129008000_marche_cours_et_ordres_croises) et ses mots. Le serveur relit les ventes des 30 derniers jours dans les
  * tables du marché, sans aucun nom de membre et au jour près, jamais à l'heure ; ici, seulement la lecture, les tendances en
- * mots et le dessin des courbes en cases. Le cours ne change aucun prix du jeu : la boutique, la revente et les plafonds
+ * mots et la place des points des courbes, lisses depuis le soir du 29 novembre 2026 (`CourbeDuCours.tsx`). Le cours ne change aucun prix du jeu : la boutique, la revente et les plafonds
  * restent ceux de `contrat.ts`.
  */
 import { ORDRE_RARETES, type Rarete } from "../gaulois";
-import type { RefObjet } from "./contrat";
+import type { OffreDuMarche, RefObjet } from "./contrat";
 import { objetDuMarche, type ObjetDuMarche } from "./ecran-marche";
 
 /** Une vente au marché : son jour (`AAAA-MM-JJ`, heure de Paris) et son prix. */
@@ -202,6 +202,25 @@ export function lireMesEchanges(reponse: unknown): MesEchanges | null {
   return { solde, misDeCote, offres: ordres(reponse["offres"]), demandes: ordres(reponse["demandes"]), historique };
 }
 
+/**
+ * Le vendeur qu'une carte montre (29 novembre 2026, demande du pilote : « un petit rectangle au-dessus de la carte avec le
+ * petit personnage et le nom du vendeur avec les infos nécessaires ») : l'offre la moins chère de l'objet dans le marché
+ * (`get_marche`, qui nomme déjà le vendeur de chaque offre, choix du pilote du 14 novembre 2026), à prix égal la plus
+ * ancienne, et combien d'autres offres l'attendent. `null` : personne ne le vend.
+ */
+export function vendeurDeLObjet<O extends OffreDuMarche>(offres: readonly O[], ref: RefObjet): { offre: O; autres: number } | null {
+  const siennes = offres.filter((o) => o.emplacement === ref.emplacement && o.objet === ref.objet);
+  if (siennes.length === 0) return null;
+  const offre = siennes.reduce((meilleure, o) => (o.prix < meilleure.prix || (o.prix === meilleure.prix && o.id < meilleure.id) ? o : meilleure));
+  return { offre, autres: siennes.length - 1 };
+}
+
+/** Les jours qui restent à un ordre, en mots courts : « 9 jours », « Dernier jour ». */
+export function finDeLOrdre(expireLe: string, maintenant: number): string {
+  const jours = Math.ceil((Date.parse(expireLe) - maintenant) / 86_400_000);
+  return jours > 1 ? `${jours} jours` : "Dernier jour";
+}
+
 /** Le croisement qu'une réponse de `demander_au_marche` ou `vendre_au_marche` annonce ; `null` : l'ordre a été posé. */
 export function lireCroisement(reponse: unknown): Croisement | null {
   if (!estObjet(reponse) || !estObjet(reponse["croise"])) return null;
@@ -279,66 +298,46 @@ export function joursEntre(a: string, b: string): number {
   return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
 }
 
-/** Une case d'une courbe : sa colonne, sa rangée (0 en haut). */
-export type CaseDeCourbe = readonly [number, number];
-
-/** Les cases d'un trait droit d'une case à l'autre (Bresenham) : la courbe reste en pixels nets, comme le reste du kit. */
-export function trait(x0: number, y0: number, x1: number, y1: number): CaseDeCourbe[] {
-  const cases: CaseDeCourbe[] = [];
-  const dx = Math.abs(x1 - x0);
-  const dy = -Math.abs(y1 - y0);
-  const sx = x0 < x1 ? 1 : -1;
-  const sy = y0 < y1 ? 1 : -1;
-  let err = dx + dy;
-  let x = x0;
-  let y = y0;
-  for (;;) {
-    cases.push([x, y]);
-    if (x === x1 && y === y1) return cases;
-    const e2 = 2 * err;
-    if (e2 >= dy) {
-      err += dy;
-      x += sx;
-    }
-    if (e2 <= dx) {
-      err += dx;
-      y += sy;
-    }
-  }
-}
-
 /**
- * La rangée d'une valeur dans une courbe de `hauteur` cases, de 0 (en bas) à `max` (en haut), avec `marge` cases libres en
- * haut et en bas. Une valeur hors de l'échelle reste au bord.
+ * La hauteur d'une valeur dans une courbe de `hauteur` cases, de 0 (en bas) à `max` (en haut), avec `marge` cases libres en
+ * haut et en bas. Une valeur hors de l'échelle reste au bord. Sans arrondi : les courbes du marché sont lisses depuis le 29
+ * novembre 2026 au soir (demande du pilote : « mieux courbé, comme un joli graphique trading », « moins pixélisé »).
  */
-export function rangee(valeur: number, max: number, hauteur: number, marge = 2): number {
+export function hauteurDuPrix(valeur: number, max: number, hauteur: number, marge = 2): number {
   const utile = hauteur - 1 - 2 * marge;
   const part = max > 0 ? Math.min(1, Math.max(0, valeur / max)) : 0;
-  return Math.round(marge + utile * (1 - part));
+  return marge + utile * (1 - part);
 }
 
-/** La colonne d'un jour dans une courbe de `largeur` cases qui va de `de` à `a`, avec `marge` cases libres de chaque côté. */
-export function colonne(jour: string, de: string, a: string, largeur: number, marge = 2): number {
+/** La place d'un jour dans une courbe de `largeur` cases qui va de `de` à `a`, avec `marge` cases libres de chaque côté. */
+export function placeDuJour(jour: string, de: string, a: string, largeur: number, marge = 2): number {
   const total = Math.max(1, joursEntre(de, a));
-  return Math.round(marge + ((largeur - 1 - 2 * marge) * joursEntre(de, jour)) / total);
+  return marge + ((largeur - 1 - 2 * marge) * joursEntre(de, jour)) / total;
+}
+
+/** `hauteurDuPrix` à la case près : pour poser un mot ou une barre. */
+export const rangee = (valeur: number, max: number, hauteur: number, marge = 2): number => Math.round(hauteurDuPrix(valeur, max, hauteur, marge));
+
+/** `placeDuJour` à la case près : pour les bandes des jours en rayon. */
+export const colonne = (jour: string, de: string, a: string, largeur: number, marge = 2): number => Math.round(placeDuJour(jour, de, a, largeur, marge));
+
+/** Un point d'une courbe lisse : son jour, son prix, sa place. */
+export interface PointDuCours {
+  jour: string;
+  prix: number;
+  x: number;
+  y: number;
 }
 
 /**
- * Les points d'un trait en marches : le dernier prix connu reste le même jusqu'à la vente suivante, puis jusqu'à aujourd'hui.
- * Plusieurs ventes d'un même jour : leur médiane, comme au serveur. Rien avant la première vente, ni hors de `de` à `a`.
+ * Les points d'une courbe lisse : un par jour de vente, au prix médian du jour (comme au serveur), du plus ancien au plus
+ * récent. Rien entre deux ventes ni après la dernière n'est inventé : la courbe passe par ces points-là seulement.
  */
-export function marches(ventes: readonly VenteDuCours[], de: string, a: string, largeur: number, hauteur: number, max: number, marge = 2): CaseDeCourbe[] {
+export function pointsDuCours(ventes: readonly VenteDuCours[], de: string, a: string, largeur: number, hauteur: number, max: number, marge = 2): PointDuCours[] {
   const parJour = new Map<string, number[]>();
   for (const v of ventes) if (v.jour >= de && v.jour <= a) parJour.set(v.jour, [...(parJour.get(v.jour) ?? []), v.prix]);
-  const points: CaseDeCourbe[] = [];
-  let y: number | null = null;
-  for (const jour of [...parJour.keys()].sort()) {
-    const x = colonne(jour, de, a, largeur, marge);
-    const ny = rangee(mediane(parJour.get(jour)!)!, max, hauteur, marge);
-    if (y !== null) points.push([x, y]);
-    points.push([x, ny]);
-    y = ny;
-  }
-  if (y !== null) points.push([largeur - 1 - marge, y]);
-  return points;
+  return [...parJour.keys()].sort().map((jour) => {
+    const prix = mediane(parJour.get(jour)!)!;
+    return { jour, prix, x: placeDuJour(jour, de, a, largeur, marge), y: hauteurDuPrix(prix, max, hauteur, marge) };
+  });
 }

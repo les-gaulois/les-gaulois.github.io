@@ -54,6 +54,16 @@
   {
     "date": "2026-11-29",
     "kind": "ameliore",
+    "title": "Le marché défile, avec ses vendeurs",
+    "body": "Les cartes du marché défilent. Au-dessus de chacune : le Gaulois et le nom du vendeur le moins cher, son prix et ses jours. Les courbes sont lisses : survole-les pour lire le jour et le prix.",
+    "link": {
+      "href": "/village#marche",
+      "label": "Le marché"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
     "title": "La main de Gaulois a ses sons",
     "body": "Chaque effet de carte a son propre son : le gong, l'enclume, le plouf, le meuh, l'explosion… Les combos, les pièges, les fronts et les fins de duel aussi. Le réglage du son du jeu les coupe.",
     "link": {

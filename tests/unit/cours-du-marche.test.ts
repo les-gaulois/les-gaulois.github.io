@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bandesDeJours, colonne, jourEnMots, joursEntre, lireCoursDuMarche, lireFicheDuCours, lireMesEchanges, marches, mediane, partDuPrixBoutique, rangee, trait, variation, variationEnPoints } from "../../src/lib/village/cours-du-marche";
+import { bandesDeJours, colonne, finDeLOrdre, hauteurDuPrix, jourEnMots, joursEntre, lireCoursDuMarche, lireFicheDuCours, lireMesEchanges, mediane, partDuPrixBoutique, placeDuJour, pointsDuCours, rangee, variation, variationEnPoints, vendeurDeLObjet } from "../../src/lib/village/cours-du-marche";
+import type { OffreDuMarche } from "../../src/lib/village/contrat";
 
 describe("le cours du marché, en mots", () => {
   it("dit un prix en part du prix de la boutique, et rien quand l'un des deux manque", () => {
@@ -49,24 +50,14 @@ describe("le cours du marché, en mots", () => {
   });
 });
 
-describe("le dessin des courbes en cases", () => {
-  it("trace un trait case par case, sans trou, d'un bout à l'autre", () => {
-    const cases = trait(0, 0, 5, 2);
-    expect(cases[0]).toEqual([0, 0]);
-    expect(cases.at(-1)).toEqual([5, 2]);
-    for (let i = 1; i < cases.length; i++) {
-      expect(Math.abs(cases[i]![0] - cases[i - 1]![0])).toBeLessThanOrEqual(1);
-      expect(Math.abs(cases[i]![1] - cases[i - 1]![1])).toBeLessThanOrEqual(1);
-    }
-  });
-
-  it("trace le dernier prix connu en marches, la médiane d'un jour comme au serveur, jusqu'à aujourd'hui", () => {
-    expect(marches([], "2026-11-14", "2026-11-29", 160, 52, 100)).toEqual([]);
-    const points = marches(
+describe("le dessin des courbes lisses", () => {
+  it("pose un point par jour de vente, à la médiane du jour comme au serveur, et rien hors des jours du cours", () => {
+    expect(pointsDuCours([], "2026-11-14", "2026-11-29", 160, 52, 100)).toEqual([]);
+    const points = pointsDuCours(
       [
+        { jour: "2026-11-25", prix: 50 },
         { jour: "2026-11-20", prix: 80 },
         { jour: "2026-11-20", prix: 90 },
-        { jour: "2026-11-25", prix: 50 },
         { jour: "2026-11-01", prix: 10 },
       ],
       "2026-11-14",
@@ -75,24 +66,47 @@ describe("le dessin des courbes en cases", () => {
       52,
       100,
     );
-    const y85 = rangee(85, 100, 52);
-    const y50 = rangee(50, 100, 52);
-    expect(points).toEqual([
-      [colonne("2026-11-20", "2026-11-14", "2026-11-29", 160), y85],
-      [colonne("2026-11-25", "2026-11-14", "2026-11-29", 160), y85],
-      [colonne("2026-11-25", "2026-11-14", "2026-11-29", 160), y50],
-      [157, y50],
+    expect(points.map((p) => [p.jour, p.prix])).toEqual([
+      ["2026-11-20", 85],
+      ["2026-11-25", 50],
     ]);
+    expect(points[0]!.x).toBeCloseTo(placeDuJour("2026-11-20", "2026-11-14", "2026-11-29", 160));
+    expect(points[0]!.y).toBeCloseTo(hauteurDuPrix(85, 100, 52));
+    expect(points[1]!.y).toBeGreaterThan(points[0]!.y);
   });
 
-  it("met le prix de la boutique en haut, zéro en bas, et garde les marges", () => {
+  it("met le prix de la boutique en haut, zéro en bas, et garde les marges ; à la case près pour les mots", () => {
     expect(rangee(0, 100, 52)).toBe(49);
     expect(rangee(100, 100, 52)).toBe(2);
     expect(rangee(150, 100, 52)).toBe(2);
+    expect(hauteurDuPrix(50, 100, 52)).toBeCloseTo(25.5);
     expect(colonne("2026-11-14", "2026-11-14", "2026-11-29", 160)).toBe(2);
     expect(colonne("2026-11-29", "2026-11-14", "2026-11-29", 160)).toBe(157);
+    expect(placeDuJour("2026-11-15", "2026-11-14", "2026-11-29", 160)).toBeCloseTo(2 + 155 / 15);
     // Un cours d'un seul jour ne divise pas par zéro.
     expect(colonne("2026-11-29", "2026-11-29", "2026-11-29", 160)).toBe(2);
+  });
+});
+
+describe("le vendeur au-dessus de la carte", () => {
+  const offre = (id: number, objet: string, prix: number, vendeur: string): OffreDuMarche => ({ id, emplacement: "tete", objet, prix, vendeur, a_moi: false, expire_le: "2026-12-05T10:00:00Z" });
+  const offres = [offre(4, "casque", 120, "Belen"), offre(2, "casque", 90, "Tarvos"), offre(7, "casque", 90, "Ogmios"), offre(3, "bonnet", 40, "Belen")];
+
+  it("montre l'offre la moins chère de l'objet, à prix égal la plus ancienne, et compte les autres", () => {
+    expect(vendeurDeLObjet(offres, { emplacement: "tete", objet: "casque" })).toEqual({ offre: offres[1], autres: 2 });
+    expect(vendeurDeLObjet(offres, { emplacement: "tete", objet: "bonnet" })).toEqual({ offre: offres[3], autres: 0 });
+  });
+
+  it("ne montre personne pour un objet qu'on ne vend pas, même à un autre emplacement", () => {
+    expect(vendeurDeLObjet(offres, { emplacement: "haut", objet: "casque" })).toBeNull();
+    expect(vendeurDeLObjet([], { emplacement: "tete", objet: "casque" })).toBeNull();
+  });
+
+  it("dit les jours qui restent à une offre", () => {
+    const maintenant = Date.parse("2026-11-29T10:00:00Z");
+    expect(finDeLOrdre("2026-12-08T10:00:00Z", maintenant)).toBe("9 jours");
+    expect(finDeLOrdre("2026-11-30T09:00:00Z", maintenant)).toBe("Dernier jour");
+    expect(finDeLOrdre("2026-11-29T11:00:00Z", maintenant)).toBe("Dernier jour");
   });
 });
 

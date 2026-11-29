@@ -132,7 +132,7 @@ Le détail de chaque règle et son histoire : `docs/CARTE-DU-PROJET.md`, « Le v
 - /gaulois en GIF paysage avec le niveau et la flamme, filmé par le site : pas de retour à l'image fixe seule ni au format en hauteur.
 - Le journal « Entre Gaulois » nomme les vrais pseudos (tag du clan seulement s'il est au classement officiel), jamais « Gaulois 1 » ni « un adversaire » ; pas les embargos.
 - Le calcul de l'utilité ne change pas sans refaire l'essai contre le hasard (`scripts/essai-utilite.ts`) ; le score envoyé après chaque victoire reprend le calcul du bilan, jamais refait à part.
-- À l'écran, « Les pochettes » s'appellent « Les boosters » et « Le sentier » « Le pass » ; les noms internes, fonctions SQL et adresses restent. Le marché en images ne montre jamais le nom d'un membre.
+- À l'écran, « Les pochettes » s'appellent « Les boosters » et « Le sentier » « Le pass » ; les noms internes, fonctions SQL et adresses restent. À l'écran du marché, seul le vendeur est nommé, au-dessus de sa carte.
 
 ## Skills et sous-agent du projet
 

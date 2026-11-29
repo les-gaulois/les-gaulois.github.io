@@ -2,24 +2,27 @@ import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
 import { ServerError, call } from "../../../lib/compte/api";
 import { fmtInt } from "../../../lib/format";
-import { EMPLACEMENTS_OBJETS, NOMS_EMPLACEMENTS, RARETES, vignetteDeLObjet, type Emplacement, type Rarete } from "../../../lib/gaulois";
+import { EMPLACEMENTS_OBJETS, NOMS_EMPLACEMENTS, RARETES, vignetteDeLObjet, type Emplacement, type Rarete, type Tenue } from "../../../lib/gaulois";
 import { TONS } from "../../../lib/jeu/boosters";
 import { PAL } from "../../../lib/jeu/palette";
 import { MARCHE_DEMANDES_MAX, MARCHE_OFFRES_MAX } from "../../../lib/village/contrat";
 import {
   bandesDeJours,
   colonne,
+  finDeLOrdre,
+  hauteurDuPrix,
   jourEnMots,
   lireCoursDuMarche,
   lireCroisement,
   lireFicheDuCours,
   lireMesEchanges,
-  marches,
   partDuPrixBoutique,
+  placeDuJour,
+  pointsDuCours,
   rangee,
   variation,
   variationEnPoints,
-  type CaseDeCourbe,
+  vendeurDeLObjet,
   type CoursDUnObjet,
   type CoursDuMarche,
   type FicheDuCours,
@@ -28,33 +31,48 @@ import {
   type Sens,
 } from "../../../lib/village/cours-du-marche";
 import { stateres } from "../../../lib/village/ecran-boutique";
-import { messageDuMarche, objetDuMarche, type ObjetDuMarche } from "../../../lib/village/ecran-marche";
+import { lireMarche, messageDuMarche, objetDuMarche, type ObjetDuMarche, type OffreLisible } from "../../../lib/village/ecran-marche";
+import { cleDeLObjet } from "../../../lib/village/fonds-objets";
+import type { PointDuTrait } from "../../../lib/village/trace-lisse";
 import { echelleEntiere } from "../../../lib/village/vestiaire-rayons";
 import { Etiquette, Px } from "../../jeu/Pixels";
 import { Pixels } from "../BoutiquePixels";
 import { BoutonDuJeu, PrixDuJeu, Ruban, SousTitre } from "../BoutiqueDuJeu";
 import { messageOf } from "../../compte/common";
+import { CarteDeCosmetique } from "../CarteDeCosmetique";
+import { Buste, Nom, tenueDe, useGauloisDuClan } from "../clan/gaulois";
+import { DefileDeCartes, piedDuDefile, type CarteDuDefile } from "../DefileDeCartes";
 import { IconeDeRarete } from "../IconeDeRarete";
 import { CaseObjet } from "../MarcheCase";
-import { CourbeEnCases, type ProprietesDeLaCourbe } from "./CourbeEnCases";
+import { CourbeDuCours, eclaircir, type ProprietesDeLaCourbe } from "./CourbeDuCours";
 
 /**
  * « Le marché » (29 novembre 2026, maquette validée par le pilote : « Construis-le » ; demandes : « séparer le marché de la
  * boutique », « des interfaces graphiques de l'évolution des prix », puis « trop surchargé d'info, on s'y perd ») : l'écran
  * des échanges entre Gaulois, à part de la boutique du jeu. Trois volets : les objets (en cartes, leur prix et leur courbe),
- * les prix (par rareté, et les ventes par jour), mes échanges (privés). Aucun nom de membre, aucune heure de vente : le jour
- * seulement. Le serveur décide de tout (`get_cours_du_marche`, `get_cours_d_un_objet`, `get_mes_echanges`, `acheter_offre`,
+ * les prix (par rareté, et les ventes par jour), mes échanges (privés). Aucune heure de vente : le jour seulement. Le serveur
+ * décide de tout (`get_cours_du_marche`, `get_cours_d_un_objet`, `get_mes_echanges`, `get_marche`, `acheter_offre`,
  * `servir_demande`, `demander_au_marche`, `vendre_au_marche`, `retirer_offre`, `retirer_demande`) ; l'écran lit et propose.
+ *
+ * Le même soir, à la demande du pilote : les cartes défilent comme le reste du jeu (`DefileDeCartes.tsx`), un bandeau
+ * au-dessus de chacune montre le Gaulois et le nom du vendeur de l'offre la moins chère, son prix, ses jours, les autres
+ * offres. Le nom vient de `get_marche`, qui nomme le vendeur de chaque offre ouverte depuis le 14 novembre 2026 (choix du
+ * pilote) ; le Gaulois, de la vitrine, par ce nom (`useGauloisDuClan` : un nom porté deux fois montre une silhouette). Les
+ * courbes deviennent des écrans de cours lisses (`CourbeDuCours.tsx`) ; elles et les prix restent sans nom.
  */
 
-/** La couleur d'une rareté : le bord de ses cases (`TONS` des boosters), celle des traits de ses courbes. */
-const couleurDe = (rarete: Rarete): string => TONS[rarete][2];
+/** La couleur d'une rareté sur l'écran marine des courbes : le bord de ses cases (`TONS` des boosters), éclairci. */
+const couleurDe = (rarete: Rarete): string => eclaircir(TONS[rarete][2], 0.22);
 const ICONE_RAYON = { tete: "rayon-tete", haut: "rayon-haut", bas: "rayon-bas", pieds: "rayon-pieds", arme: "rayon-arme" } as const;
-/** Les cartes montrées d'abord ; la suite sur demande. */
-const D_ABORD = 12;
+/** Les barres des ventes par jour : le bleu du jeu, éclairci pour l'écran marine ; aujourd'hui, en or. */
+const BLEU_DES_VENTES = eclaircir(PAL.B, 0.18);
+/** Les colonnes laissées au bord droit de la grande courbe pour le dernier prix, comme l'axe d'un écran de cours. */
+const GOUTTIERE = 24;
 
 type Volet = "objets" | "prix" | "miens";
 type Lisible = CoursDUnObjet & ObjetDuMarche;
+/** Une offre ouverte du marché, nommée par le serveur, et la tenue de son vendeur dans la vitrine (`null` : une silhouette). */
+type Vendeur = OffreLisible & { tenue: Tenue | null };
 /** Ce que l'écran dit après un geste : une réussite, ou le refus du serveur. */
 type Dit = { texte: string; probleme: boolean } | null;
 
@@ -115,12 +133,15 @@ interface MotDePlanche {
   secondaire?: boolean;
 }
 
-/** Une courbe et ses mots posés dessus, aux bonnes cases : plus de légende à lire à part. */
-function Planche({ courbe, mots, jours }: { courbe: ProprietesDeLaCourbe; mots: readonly MotDePlanche[]; jours?: readonly string[] }) {
+/**
+ * Une courbe et ses mots posés dessus, aux bonnes places : plus de légende à lire à part. `gouttiere` : les colonnes du bord
+ * droit laissées à l'axe des prix ; « aujourd'hui » s'écrit sous la dernière colonne des jours, pas sous l'axe.
+ */
+function Planche({ courbe, mots, jours, gouttiere = 0 }: { courbe: ProprietesDeLaCourbe; mots: readonly MotDePlanche[]; jours?: readonly string[]; gouttiere?: number }) {
   return (
     <div class="marche-planche">
       <div class="marche-planche-dessin">
-        <CourbeEnCases {...courbe} />
+        <CourbeDuCours {...courbe} />
         {mots.map((m, i) => (
           <span
             key={i}
@@ -132,9 +153,11 @@ function Planche({ courbe, mots, jours }: { courbe: ProprietesDeLaCourbe; mots: 
         ))}
       </div>
       {jours && (
-        <div class="marche-planche-jours" aria-hidden="true">
+        <div class="marche-planche-jours" aria-hidden="true" style={gouttiere > 0 ? `padding-inline-end:${((gouttiere / courbe.largeur) * 100).toFixed(2)}%` : undefined}>
           {jours.map((j) => (
-            <Px key={j} t={j} couleur="doux" />
+            <span key={j} class="ec-axe">
+              {j}
+            </span>
           ))}
         </div>
       )}
@@ -157,30 +180,92 @@ function PartDuPrix({ prix, prixBoutique }: { prix: number | null; prixBoutique:
   );
 }
 
-/** La carte d'un objet : son image, « Hors rayon » s'il n'est pas à la boutique, son dernier prix, sa tendance, sa part du prix boutique. */
-function CarteDuMarche({ cours, onOuvrir }: { cours: Lisible; onOuvrir: () => void }) {
-  const dernier = cours.ventes.length > 0 ? cours.ventes[cours.ventes.length - 1]! : null;
+/** La dernière vente d'un objet, ou `null`. */
+const derniereVente = (cours: Lisible) => (cours.ventes.length > 0 ? cours.ventes[cours.ventes.length - 1]! : null);
+
+/**
+ * Le bandeau au-dessus d'une carte (29 novembre 2026, demande du pilote : « un petit rectangle au-dessus de la carte avec le
+ * petit personnage et le nom du vendeur avec les infos nécessaires ») : le Gaulois et le nom du vendeur de l'offre la moins
+ * chère, son prix, les jours qui lui restent, et les autres offres. « Vous » quand c'est la sienne. Personne ne le vend : une
+ * silhouette, et combien le cherchent. Décoratif pour les lecteurs d'écran : la carte dit tout cela (`motsDeLaCarte`).
+ */
+function BandeauDuVendeur({ cours, vendeurs, maintenant }: { cours: Lisible; vendeurs: readonly Vendeur[]; maintenant: number }) {
+  const v = vendeurDeLObjet(vendeurs, cours);
+  if (!v)
+    return (
+      <div class="marche-vendeur marche-vendeur-personne" aria-hidden="true" data-testid="marche-vendeur">
+        <Buste tenue={null} echelle={1} classe="marche-vendeur-buste" />
+        <span class="marche-vendeur-mots">
+          <Px t="Personne ne le vend" couleur="doux" plie />
+          {cours.demandes > 0 && <Px t={cours.demandes > 1 ? `${cours.demandes} le cherchent` : "1 le cherche"} couleur="or" taille="petite" />}
+        </span>
+      </div>
+    );
+  const { offre: vendeur, autres } = v;
   return (
-    <li class="marche-carte">
-      <span class="marche-carte-image">
-        <button type="button" class="marche-carte-case" onClick={onOuvrir} aria-label={`${cours.nom} : voir son prix`} data-testid="marche-carte">
-          <CaseObjet objet={cours} />
-        </button>
-        {!cours.enRayon && <Etiquette t="Hors rayon" ton="or" dit="pas à la boutique cette semaine" classe="marche-carte-etiquette" />}
+    <div class="marche-vendeur" data-moi={vendeur.a_moi ? "oui" : undefined} aria-hidden="true" data-testid="marche-vendeur">
+      <Buste tenue={vendeur.tenue} echelle={1} classe="marche-vendeur-buste" />
+      <span class="marche-vendeur-mots">
+        {vendeur.a_moi ? <Px t="Votre offre" couleur="or" /> : <Nom nom={vendeur.vendeur} auPlus={84} classe="marche-vendeur-nom" />}
+        <span class="marche-vendeur-infos">
+          <PrixDuJeu valeur={vendeur.prix} classe="marche-vendeur-prix" />
+          <Px t={finDeLOrdre(vendeur.expire_le, maintenant)} couleur="doux" taille="petite" />
+        </span>
+        {autres > 0 && <Px t={autres > 1 ? `et ${autres} autres` : "et 1 autre"} couleur="doux" taille="petite" plie />}
       </span>
-      <span class="marche-carte-prix">
-        {dernier ? <PrixDuJeu valeur={dernier.prix} /> : cours.meilleureOffre !== null ? <Px t={`En vente ${fmtInt(cours.meilleureOffre)}`} couleur="doux" /> : <Px t="Cherché" couleur="doux" />}
-        <Tendance avant={cours.prixAvant} apres={cours.prix7} />
-      </span>
-      <PartDuPrix prix={dernier?.prix ?? cours.meilleureOffre} prixBoutique={cours.prixBoutique} />
-    </li>
+    </div>
   );
 }
 
-/** Le volet « Les objets » : les rayons, puis les cartes, les plus échangés d'abord. */
-function LesObjets({ cours, onOuvrir }: { cours: CoursDuMarche; onOuvrir: (o: Lisible) => void }) {
+/**
+ * Ce que dit une carte du défilé aux lecteurs d'écran : d'abord ce qu'elle écrit, dans son ordre (le nom, l'emplacement, la
+ * rareté, « hors rayon », le prix ou son mot), puis sa dernière vente et son vendeur.
+ */
+function motsDeLaCarte(cours: Lisible, carte: CarteDuDefile, vendeurs: readonly Vendeur[] | null, maintenant: number, aujourdhui: string): string {
+  const dernier = derniereVente(cours);
+  const pied = carte.prix !== null ? stateres(carte.prix) : (carte.mot ?? "").toLowerCase();
+  const mots = [cours.nom, NOMS_EMPLACEMENTS[cours.emplacement].toLowerCase(), RARETES[cours.rarete].nom.toLowerCase(), cours.enRayon ? null : "hors rayon", pied, dernier ? `dernière vente ${jourEnMots(dernier.jour, aujourdhui)}` : "pas de vente ces 30 jours"];
+  if (vendeurs) {
+    const v = vendeurDeLObjet(vendeurs, cours);
+    if (v) mots.push(`${v.offre.a_moi ? "votre offre" : `vendu par ${v.offre.vendeur}`} à ${stateres(v.offre.prix)}, encore ${finDeLOrdre(v.offre.expire_le, maintenant).toLowerCase()}`, v.autres > 0 ? `et ${v.autres} ${v.autres > 1 ? "autres offres" : "autre offre"}` : null);
+    else mots.push("personne ne le vend", cours.demandes > 0 ? `${cours.demandes} le ${cours.demandes > 1 ? "cherchent" : "cherche"}` : null);
+  } else if (cours.meilleureOffre !== null) mots.push(`en vente à ${stateres(cours.meilleureOffre)}`);
+  return mots.filter(Boolean).join(", ");
+}
+
+/** Sous la bande, pour la carte du milieu : sa dernière vente et sa tendance, sa part du prix de la boutique, et son cours. */
+function SousLaCarte({ cours, vendeurs, onOuvrir }: { cours: Lisible; vendeurs: readonly Vendeur[] | null; onOuvrir: () => void }) {
+  const dernier = derniereVente(cours);
+  return (
+    <div class="marche-milieu" data-testid="marche-milieu">
+      <span class="marche-carte-prix">
+        {dernier ? (
+          <>
+            <Px t="Dernière vente" couleur="doux" />
+            <PrixDuJeu valeur={dernier.prix} />
+          </>
+        ) : vendeurs === null && cours.meilleureOffre !== null ? (
+          <Px t={`En vente ${fmtInt(cours.meilleureOffre)}`} couleur="doux" />
+        ) : (
+          <Px t="Pas de vente ces 30 jours" couleur="doux" plie />
+        )}
+        <Tendance avant={cours.prixAvant} apres={cours.prix7} />
+      </span>
+      <PartDuPrix prix={dernier?.prix ?? cours.meilleureOffre} prixBoutique={cours.prixBoutique} />
+      <BoutonDuJeu t="Voir son cours" icone="action-marche" dit={`Voir le cours de « ${cours.nom} », pour l'acheter ou le vendre`} onClick={onOuvrir} testid="marche-carte" />
+    </div>
+  );
+}
+
+/**
+ * Le volet « Les objets » : les rayons, puis les cartes qui défilent (29 novembre 2026, demande du pilote : « que les cartes
+ * du marché défilent comme le reste du jeu »), les plus échangées d'abord, chacune sous le bandeau de son vendeur. Un appui
+ * sur la carte du milieu, ou « Voir son cours », ouvre sa fiche.
+ */
+function LesObjets({ cours, vendeurs, onOuvrir }: { cours: CoursDuMarche; vendeurs: readonly Vendeur[] | null; onOuvrir: (o: Lisible) => void }) {
   const [rayon, setRayon] = useState<Emplacement | null>(null);
-  const [tout, setTout] = useState(false);
+  const [vue, setVue] = useState<string | null>(null);
+  const maintenant = Date.now();
   const lisibles = useMemo(
     () =>
       cours.objets
@@ -192,6 +277,30 @@ function LesObjets({ cours, onOuvrir }: { cours: CoursDuMarche; onOuvrir: (o: Li
     [cours],
   );
   const montres = lisibles.filter((o) => !rayon || o.emplacement === rayon);
+  const parId = new Map<string, Lisible>(montres.map((o) => [`${o.emplacement}/${o.objet}`, o]));
+  const cartes = montres.map((o): CarteDuDefile => {
+    const dernier = derniereVente(o);
+    const carte: CarteDuDefile = {
+      id: `${o.emplacement}/${o.objet}`,
+      nom: o.nom,
+      rarete: o.rarete,
+      prix: dernier?.prix ?? (vendeurs === null ? o.meilleureOffre : null),
+      mot: dernier ? null : o.offres > 0 ? "En vente" : "Cherché",
+      marque: o.enRayon ? null : "Hors rayon",
+    };
+    return { ...carte, dit: motsDeLaCarte(o, carte, vendeurs, maintenant, cours.aujourdhui) };
+  });
+  const milieu = (vue !== null ? parId.get(vue) : undefined) ?? montres[0];
+  const carte = (c: CarteDuDefile) => {
+    const o = parId.get(c.id);
+    if (!o) return null;
+    return (
+      <div class="marche-dc">
+        {vendeurs && <BandeauDuVendeur cours={o} vendeurs={vendeurs} maintenant={maintenant} />}
+        <CarteDeCosmetique nom={o.nom} rarete={o.rarete} cle={cleDeLObjet(o.emplacement, o.objet)} dessin={vignetteDeLObjet(o.emplacement, o.objet)} pied={piedDuDefile(c)} sansBoite />
+      </div>
+    );
+  };
   return (
     <section class="marche-objets jeu-panneau jeu-n9" aria-label="Les objets du marché" data-testid="marche-objets">
       <div class="marche-filtre" role="group" aria-label="Montrer un rayon">
@@ -201,29 +310,45 @@ function LesObjets({ cours, onOuvrir }: { cours: CoursDuMarche; onOuvrir: (o: Li
         ))}
       </div>
       {montres.length > 0 ? (
-        <ul class="marche-cartes">
-          {(tout ? montres : montres.slice(0, D_ABORD)).map((o) => (
-            <CarteDuMarche key={`${o.emplacement}/${o.objet}`} cours={o} onOuvrir={() => onOuvrir(o)} />
-          ))}
-        </ul>
+        <div class="dc-vitrine dc-objets marche-defile">
+          {/* Les bandeaux arrivent après les cartes : la bande se remesure alors, à la hauteur de la carte et de son bandeau. */}
+          <DefileDeCartes
+            key={`${rayon ?? "tout"}-${vendeurs ? "vendeurs" : "seules"}`}
+            cartes={cartes}
+            choisie={vue}
+            onChoisir={setVue}
+            onActiver={(id) => {
+              const o = parId.get(id);
+              if (o) onOuvrir(o);
+            }}
+            forme="objet"
+            label={rayon ? `Le marché, ${NOMS_EMPLACEMENTS[rayon].toLowerCase()}` : "Le marché"}
+            carte={carte}
+            testid="marche-cartes"
+          >
+            {milieu && <SousLaCarte cours={milieu} vendeurs={vendeurs} onOuvrir={() => onOuvrir(milieu)} />}
+          </DefileDeCartes>
+        </div>
       ) : (
         <Px t={rayon ? "Rien de ce rayon au marché pour l'instant" : "Rien au marché pour l'instant"} couleur="doux" plie classe="marche-vide" />
-      )}
-      {!tout && montres.length > D_ABORD && (
-        <div class="marche-suite">
-          <BoutonDuJeu t={`Voir les ${montres.length - D_ABORD} autres`} bleu onClick={() => setTout(true)} />
-        </div>
       )}
     </section>
   );
 }
 
 /** Un des deux gestes de la fiche : acheter au moins cher, ou vendre au plus offrant. */
-function Geste({ titre, prix, nombre, children }: { titre: string; prix: number | null; nombre: string; children: ComponentChildren }) {
+function Geste({ titre, prix, nombre, vendeur = null, children }: { titre: string; prix: number | null; nombre: string; vendeur?: Vendeur | null; children: ComponentChildren }) {
   return (
     <div class="marche-geste jeu-panneau jeu-n9">
       <Px t={titre} relief="ombre" />
       {prix !== null ? <PrixDuJeu valeur={prix} classe="marche-geste-prix" /> : <Px t="Personne" couleur="doux" classe="marche-geste-prix" />}
+      {vendeur && (
+        <span class="marche-geste-vendeur">
+          <Buste tenue={vendeur.tenue} echelle={1} classe="marche-vendeur-buste" />
+          <Px t="chez" couleur="doux" />
+          <Nom nom={vendeur.vendeur} auPlus={110} />
+        </span>
+      )}
       <Px t={nombre} couleur="doux" plie />
       <div class="marche-geste-boutons">{children}</div>
     </div>
@@ -264,6 +389,7 @@ function SaisieDuPrix({ sens, nom, plafond, depart, occupe, onValider, onAnnuler
 function FicheDeLObjet({
   cours,
   fiche,
+  vendeurs,
   depuis,
   aujourdhui,
   occupe,
@@ -273,6 +399,7 @@ function FicheDeLObjet({
 }: {
   cours: Lisible;
   fiche: FicheDuCours | null;
+  vendeurs: readonly Vendeur[] | null;
   depuis: string;
   aujourdhui: string;
   occupe: boolean;
@@ -292,22 +419,22 @@ function FicheDeLObjet({
     setSaisie(null);
   }, [fiche]);
   const max = Math.round(prixBoutique * 1.18);
+  const neon = couleurDe(cours.rarete);
   const dessin = useMemo(() => {
-    const plafond = rangee(prixBoutique, max, H);
+    const plafond = hauteurDuPrix(prixBoutique, max, H);
     const bandes = bandesDeJours((fiche?.joursEnRayon ?? []).filter((j) => j >= depuis)).map((b) => ({ de: colonne(b.de, depuis, a, L), a: colonne(b.a, depuis, a, L) }));
-    const pieces: CaseDeCourbe[] = cours.ventes.map((v) => [colonne(v.jour, depuis, a, L), rangee(v.prix, max, H)]);
-    return { plafond, bandes, pieces, traitPoints: marches(cours.ventes, depuis, a, L, H, max), derniere: pieces[pieces.length - 1] ?? null };
+    const pieces: PointDuTrait[] = cours.ventes.map((v) => [placeDuJour(v.jour, depuis, a, L), hauteurDuPrix(v.prix, max, H)]);
+    const jours = pointsDuCours(cours.ventes, depuis, a, L, H, max);
+    return { plafond, bandes, pieces, jours, derniere: jours[jours.length - 1] ?? null };
   }, [fiche, cours, depuis, a, max, prixBoutique]);
   const dernier = cours.ventes[cours.ventes.length - 1] ?? null;
   const mots: MotDePlanche[] = [
-    { x: 3, y: dessin.plafond - 4, aGauche: true, contenu: <Px t={`Boutique ${fmtInt(prixBoutique)}`} couleur="encre" dit={`Prix de la boutique, le plus haut permis : ${fmtInt(prixBoutique)} statères`} /> },
-    ...dessin.bandes.filter((b) => b.a - b.de >= 24).map((b) => ({ x: Math.round((b.de + b.a) / 2), y: H - 5, secondaire: true, contenu: <Px t="En rayon" couleur="marine" muet /> })),
+    { x: 3, y: dessin.plafond - 4, aGauche: true, contenu: <span class="ec-mot ec-mot-boutique">Boutique {fmtInt(prixBoutique)}</span> },
+    ...dessin.bandes.filter((b) => b.a - b.de >= 24).map((b) => ({ x: Math.round((b.de + b.a) / 2), y: H - 5, secondaire: true, contenu: <span class="ec-mot">En rayon</span> })),
   ];
-  if (dessin.derniere && dernier) {
-    const [x, y] = dessin.derniere;
-    mots.push({ x: x > L * 0.8 ? x - 3 : x + 3, y: y - 6, aDroite: x > L * 0.8, aGauche: x <= L * 0.8, contenu: <Etiquette t={fmtInt(dernier.prix)} ton="or" dit={`Dernière vente : ${fmtInt(dernier.prix)} statères, ${jourEnMots(dernier.jour, a)}`} /> });
-  }
   const offre = fiche?.offre ?? null;
+  // Le vendeur de l'offre que « Acheter » prend : celui que le serveur dit pour ce numéro-là.
+  const vendeurDeLOffre = offre ? (vendeurs?.find((v) => v.id === offre.id) ?? null) : null;
   const demande = fiche?.demande ?? null;
   const possede = (fiche?.possede ?? 0) > 0;
   const vendable = (fiche?.vendables ?? 0) > 0;
@@ -331,25 +458,28 @@ function FicheDeLObjet({
         </div>
         <Planche
           courbe={{
-            largeur: L,
+            largeur: L + GOUTTIERE,
             hauteur: H,
             titre: cours.ventes.length > 0 ? `Prix de « ${cours.nom} » depuis ${jourEnMots(depuis, a)} : ${cours.ventes.map((v) => `${fmtInt(v.prix)} ${jourEnMots(v.jour, a)}`).join(", ")}.` : `« ${cours.nom} » ne s'est pas encore vendu au marché.`,
             bandes: dessin.bandes,
             lignes: [{ rangee: dessin.plafond, couleur: PAL.O, pointille: true }],
-            traits: [{ points: dessin.traitPoints, couleur: couleurDe(cours.rarete), epais: true, aire: true }],
-            pieces: dessin.pieces.slice(0, -1),
-            grandePiece: dessin.derniere,
+            traits: [{ points: dessin.jours.map((p) => [p.x, p.y] as const), couleur: neon, epais: true, aire: true, jusqua: placeDuJour(a, depuis, a, L) }],
+            pieces: dessin.pieces,
+            grandePiece: dessin.derniere ? [dessin.derniere.x, dessin.derniere.y] : null,
+            etiquettes: dessin.derniere ? [{ y: dessin.derniere.y, texte: fmtInt(dessin.derniere.prix), ton: "prix", couleur: neon }] : [],
+            viseur: dessin.jours.map((p) => ({ x: p.x, y: p.y, mots: `${jourEnMots(p.jour, a)} : ${fmtInt(p.prix)}` })),
             class: "marche-grande-courbe",
           }}
           mots={mots}
           jours={[jourEnMots(depuis, a), "aujourd'hui"]}
+          gouttiere={GOUTTIERE}
         />
       </div>
       {saisie ? (
         <SaisieDuPrix sens={saisie} nom={cours.nom} plafond={prixBoutique} depart={Math.min(depart, prixBoutique)} occupe={occupe} onAnnuler={() => setSaisie(null)} onValider={(prix) => onProposer(saisie, prix)} />
       ) : (
         <div class="marche-gestes">
-          <Geste titre="Acheter" prix={offre?.prix ?? null} nombre={nombreOffres > 1 ? `${nombreOffres} en vente` : nombreOffres === 1 ? "1 en vente" : "Personne ne le vend"}>
+          <Geste titre="Acheter" prix={offre?.prix ?? null} vendeur={vendeurDeLOffre} nombre={nombreOffres > 1 ? `${nombreOffres} en vente` : nombreOffres === 1 ? "1 en vente" : "Personne ne le vend"}>
             {possede ? (
               <Px t="Vous l'avez déjà" couleur="doux" />
             ) : confirme === "achat" && offre ? (
@@ -404,7 +534,8 @@ function LesPrix({ cours }: { cours: CoursDuMarche }) {
         <SousTitre t="Ce qu'on paie, en part du prix boutique" id="marche-raretes-titre" icone="action-marche" />
         <ul class="marche-parts-liste">
           {cours.parRarete.map((r) => {
-            const points: CaseDeCourbe[] = r.jours.filter((j) => j.part !== null && j.jour >= cours.depuis).map((j) => [colonne(j.jour, cours.depuis, a, L, 4), rangee(j.part!, 112, H, 4)]);
+            const jours = r.jours.filter((j) => j.part !== null && j.jour >= cours.depuis);
+            const points: PointDuTrait[] = jours.map((j) => [placeDuJour(j.jour, cours.depuis, a, L, 4), hauteurDuPrix(j.part!, 112, H, 4)]);
             return (
               <li key={r.rarete} class="marche-rarete" data-rarete={r.rarete}>
                 <span class="marche-rarete-tete">
@@ -415,13 +546,15 @@ function LesPrix({ cours }: { cours: CoursDuMarche }) {
                   <Px t={r.part7 !== null ? `${r.part7} %` : "Pas de vente"} relief={r.part7 !== null ? "ombre" : "plat"} couleur={r.part7 !== null ? "texte" : "doux"} classe={r.part7 !== null ? "marche-rarete-part" : ""} dit={r.part7 !== null ? `${r.part7} % du prix de la boutique cette semaine` : "Pas de vente cette semaine"} />
                   <Tendance avant={r.partAvant} apres={r.part7} points />
                 </span>
-                <CourbeEnCases
+                <CourbeDuCours
                   largeur={L}
                   hauteur={H}
                   titre=""
-                  lignes={[{ rangee: rangee(100, 112, H, 4), couleur: PAL.O, pointille: true }]}
-                  traits={points.length > 1 ? [{ points, couleur: couleurDe(r.rarete), aire: true }] : []}
+                  grille={3}
+                  lignes={[{ rangee: hauteurDuPrix(100, 112, H, 4), couleur: PAL.O, pointille: true }]}
+                  traits={points.length > 0 ? [{ points, couleur: couleurDe(r.rarete), aire: true, jusqua: placeDuJour(a, cours.depuis, a, L, 4) }] : []}
                   grandePiece={points[points.length - 1] ?? null}
+                  viseur={jours.map((j, i) => ({ x: points[i]![0], y: points[i]![1], mots: `${jourEnMots(j.jour, a)} : ${j.part} %` }))}
                   class="marche-rarete-courbe"
                 />
               </li>
@@ -438,21 +571,19 @@ function LesPrix({ cours }: { cours: CoursDuMarche }) {
             largeur: LB,
             hauteur: HB,
             titre: `Ventes par jour : ${cours.parJour.map((j) => `${jourEnMots(j.jour, a)}, ${j.ventes}`).join(" ; ")}.`,
-            barres: cours.parJour.map((j, i) => ({ colonne: 3 + i * PAS, rangee: rangee(j.ventes, haut, HB, 1) + (j.ventes === 0 ? 1 : 0), couleur: j.jour === a ? PAL.y : PAL.B, large: 4 })),
+            barres: cours.parJour.filter((j) => j.ventes > 0).map((j) => {
+              const i = cours.parJour.indexOf(j);
+              return { colonne: 3 + i * PAS, rangee: hauteurDuPrix(j.ventes, haut, HB, 1), couleur: j.jour === a ? PAL.y : BLEU_DES_VENTES, large: 4 };
+            }),
+            viseur: cours.parJour.map((j, i) => ({ x: 3 + i * PAS + 1.5, y: hauteurDuPrix(j.ventes, haut, HB, 1), mots: `${jourEnMots(j.jour, a)} : ${j.ventes > 1 ? `${j.ventes} ventes` : j.ventes === 1 ? "1 vente" : "pas de vente"}` })),
             class: "marche-volume-courbe",
           }}
-          mots={dernierJour ? [{ x: 3 + (cours.parJour.length - 1) * PAS + 1, y: rangee(dernierJour.ventes, haut, HB, 1) - 5, contenu: <Etiquette t={fmtInt(dernierJour.ventes)} ton="or" dit={`${dernierJour.ventes} ventes ${jourEnMots(dernierJour.jour, a)}`} /> }] : []}
+          mots={dernierJour ? [{ x: 3 + (cours.parJour.length - 1) * PAS + 1, y: rangee(dernierJour.ventes, haut, HB, 1) - 4, contenu: <span class="ec-mot ec-mot-or">{fmtInt(dernierJour.ventes)}</span> }] : []}
           jours={[jourEnMots(cours.depuis, a), "aujourd'hui"]}
         />
       </section>
     </>
   );
-}
-
-/** Les jours qui restent à un ordre, en mots courts. */
-function finEnMots(expireLe: string, maintenant: number): string {
-  const jours = Math.ceil((Date.parse(expireLe) - maintenant) / 86_400_000);
-  return jours > 1 ? `${jours} jours` : "Dernier jour";
 }
 
 /** Le volet « Mes échanges », à son seul titulaire : ses offres, ses demandes, ce qu'il a acheté ou vendu. */
@@ -464,7 +595,7 @@ function Miens({ miens, aujourdhui, occupe, onRetirer }: { miens: MesEchanges; a
         <CaseObjet objet={o} />
       </span>
       <PrixDuJeu valeur={o.prix} />
-      <Px t={finEnMots(o.expireLe, maintenant)} couleur="doux" />
+      <Px t={finDeLOrdre(o.expireLe, maintenant)} couleur="doux" />
       <BoutonDuJeu t="Retirer" bleu disabled={occupe} dit={`Retirer ${sorte === "offre" ? "l'offre" : "la demande"} de « ${o.nom} »`} onClick={() => onRetirer(sorte, o)} />
     </li>
   );
@@ -528,6 +659,10 @@ export function LeMarche() {
   const [fiche, setFiche] = useState<FicheDuCours | null>(null);
   const [dit, setDit] = useState<Dit>(null);
   const [occupe, setOccupe] = useState(false);
+  const [offres, setOffres] = useState<OffreLisible[] | null>(null);
+  // Le Gaulois de chaque vendeur, retrouvé dans la vitrine par son nom (lue une fois par page).
+  const gaulois = useGauloisDuClan();
+  const vendeurs = useMemo<Vendeur[] | null>(() => offres?.map((o) => ({ ...o, tenue: tenueDe(gaulois, o.vendeur) })) ?? null, [offres, gaulois]);
 
   const lireLeCours = useCallback(async () => {
     try {
@@ -548,6 +683,16 @@ export function LeMarche() {
       setMiensEnPanne(motsDuRefus(e));
     }
   }, []);
+  // Les offres et leurs vendeurs, pour le bandeau de chaque carte (`get_marche`). Sans réponse (un refus, une panne), les cartes
+  // restent sans bandeau : rien n'est inventé à la place, et le reste de l'écran ne change pas.
+  const lireVendeurs = useCallback(async () => {
+    try {
+      const lu = lireMarche(await call<unknown>("get_marche"));
+      if (lu) setOffres(lu.offres);
+    } catch {
+      // Le bandeau attend la prochaine lecture ; les dernières offres lues restent.
+    }
+  }, []);
   // Une fiche qui ne répond pas le dit : ses boutons restent gris, et la raison s'écrit en haut.
   const lireLaFiche = useCallback(async (o: Lisible) => {
     try {
@@ -562,7 +707,8 @@ export function LeMarche() {
   useEffect(() => {
     void lireLeCours();
     void lireMiens();
-  }, [lireLeCours, lireMiens]);
+    void lireVendeurs();
+  }, [lireLeCours, lireMiens, lireVendeurs]);
   useEffect(() => {
     setFiche(null);
     if (ouvert) void lireLaFiche(ouvert);
@@ -572,6 +718,7 @@ export function LeMarche() {
   const relire = async () => {
     const cours = await lireLeCours();
     void lireMiens();
+    void lireVendeurs();
     if (ouvert && cours) {
       const suite = cours.objets.find((o) => o.emplacement === ouvert.emplacement && o.objet === ouvert.objet);
       const nouveau = suite ? { ...ouvert, ...suite } : ouvert;
@@ -684,9 +831,9 @@ export function LeMarche() {
       </section>
       {volet === "objets" &&
         (ouvert ? (
-          <FicheDeLObjet key={`${ouvert.emplacement}/${ouvert.objet}`} cours={ouvert} fiche={fiche} depuis={cours.depuis} aujourdhui={cours.aujourdhui} occupe={occupe} onFermer={() => setOuvert(null)} onPrendre={prendre} onProposer={proposer} />
+          <FicheDeLObjet key={`${ouvert.emplacement}/${ouvert.objet}`} cours={ouvert} fiche={fiche} vendeurs={vendeurs} depuis={cours.depuis} aujourdhui={cours.aujourdhui} occupe={occupe} onFermer={() => setOuvert(null)} onPrendre={prendre} onProposer={proposer} />
         ) : (
-          <LesObjets cours={cours} onOuvrir={ouvrir} />
+          <LesObjets cours={cours} vendeurs={vendeurs} onOuvrir={ouvrir} />
         ))}
       {volet === "prix" && <LesPrix cours={cours} />}
       {volet === "miens" &&
