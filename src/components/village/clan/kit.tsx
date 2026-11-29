@@ -58,7 +58,7 @@ export function Barre({ part, texte, teinte = "or" }: { part: number; texte: str
   return (
     <div class="jeu-tube jeu-n9 clan-barre" aria-hidden="true">
       <div class={`jeu-plein jeu-n9 jeu-plein-${teinte} ${part <= 0 ? "jeu-plein-vide" : ""}`} style={`--part:${Math.max(0, Math.min(1, part))}`} />
-      {texte && <Px t={texte} couleur="creme" relief="cerne" muet />}
+      {texte && <Px t={texte} couleur="creme" relief="cerne" taille="petite" muet />}
     </div>
   );
 }

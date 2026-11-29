@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { WIN_TIERS } from "../../src/lib/paliers";
 import { chiffresDesCartes, lireChiffresDuJoueur, tauxDeVictoire, victoiresEnMots } from "../../src/lib/jeu/chiffres-de-carte";
-import { enCapitales, largeurDuTexte, lignesDuTexte, masqueDuTexte, nombreEcrit, signesInconnus } from "../../src/lib/jeu/ecriture";
+import { CONTRASTE_DES_BANDES, CORPS_FRAPPE, DESSINS_FRAPPES, SIGNES_CONNUS, SIGNES_FRAPPES, bandesDeLaFrappee, contraste, ecrireFrappe, enCapitales, largeurDuTexte, largeurFrappee, lignesDuTexte, masqueDuTexte, nombreEcrit, signesInconnus, tailleFrappee } from "../../src/lib/jeu/ecriture";
 import { GRANDES_ICONES, PETITES_ICONES, grandeIcone, petiteIcone } from "../../src/lib/jeu/icones";
 import { logo } from "../../src/lib/jeu/logo";
 import { JETONS_DES_PIECES } from "../../src/lib/jeu/palette";
 import { NOMS_DES_INSIGNES, PALIERS_DE_VICTOIRES, cheminDesPaliers, insigne, rangDuPalier } from "../../src/lib/jeu/paliers-de-victoires";
 import { PIECES_EN_NEUF_PARTS, compteur, etiquette } from "../../src/lib/jeu/pieces";
+import { COULEURS_D_ECRITURE, fondDeContraste } from "../../src/lib/jeu/dans-la-page";
 import { Planche, R, cerne, lireCouleur, rr } from "../../src/lib/jeu/planche";
 import type { RecordPersonnel, SerieEnCours } from "../../src/lib/serie-en-cours";
 import type { StoredMember } from "../../src/lib/schemas";
@@ -64,6 +65,81 @@ describe("l'écriture en pixels", () => {
     expect(nombreEcrit(12480)).toBe("12 480");
     expect(nombreEcrit(3000)).toBe("3 000");
     expect(nombreEcrit(42)).toBe("42");
+  });
+});
+
+describe("la frappée, l'écriture du cadre du jeu (29 novembre 2026)", () => {
+  it("sait tracer tous les signes des petites capitales", () => {
+    expect([...SIGNES_CONNUS].filter((ch) => !SIGNES_FRAPPES.has(ch))).toEqual([]);
+  });
+
+  it("dessine chaque signe sur 10 rangées de même largeur, sans colonne vide au bord, accents dans la hauteur", () => {
+    for (const [ch, g] of DESSINS_FRAPPES) {
+      expect(g.lignes, ch).toHaveLength(CORPS_FRAPPE);
+      for (const l of g.lignes) expect(l, ch).toHaveLength(g.largeur);
+      if (g.sous) expect(g.sous, ch).toHaveLength(g.largeur);
+      if (ch === " ") continue;
+      const colonne = (i: number): boolean => g.lignes.some((l) => l[i] === "#") || g.sous?.[i] === "#";
+      expect(colonne(0) && colonne(g.largeur - 1), `« ${ch} » a une colonne vide au bord`).toBe(true);
+    }
+  });
+
+  it("garde chaque lettre courante à la hauteur des autres, sur la première et la dernière rangée", () => {
+    for (const ch of "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ÉÈÀÇ") {
+      const g = DESSINS_FRAPPES.get(ch)!;
+      expect(g.lignes[0]!.includes("#"), ch).toBe(true);
+      expect(g.lignes[CORPS_FRAPPE - 1]!.includes("#"), ch).toBe(true);
+    }
+  });
+
+  it("ne confond pas le A et le R, ni le S et le 5", () => {
+    const ecart = (a: string, b: string): number => {
+      const [x, y] = [DESSINS_FRAPPES.get(a)!, DESSINS_FRAPPES.get(b)!];
+      return x.lignes.reduce((n, l, r) => n + [...l].filter((c, i) => c !== y.lignes[r]![i]).length, 0);
+    };
+    expect(ecart("A", "R")).toBeGreaterThanOrEqual(5);
+    expect(ecart("S", "5")).toBeGreaterThanOrEqual(4);
+  });
+
+  it("tient VESTIAIRE entre les bords d'une tuile du hall (66 cases, bords de 5), et mesure sa planche comme `tailleFrappee`", () => {
+    expect(largeurFrappee("VESTIAIRE")).toBeLessThanOrEqual(66 - 2 * 5);
+    for (const relief of ["plat", "ombre", "cerne"] as const) {
+      const p = ecrireFrappe("MA CARTE", "#f6f1e3", relief);
+      expect({ largeur: p.width, hauteur: p.height }).toEqual(tailleFrappee("MA CARTE", relief));
+    }
+    expect(tailleFrappee("A", "cerne")).toEqual({ largeur: 7, hauteur: 14 });
+  });
+
+  it("frappe en bandes, de la plus claire en haut à la plus sombre en bas, avec un éclat au coin", () => {
+    const bandes = bandesDeLaFrappee("#ffd84a");
+    const lum = (c: string): number => lireCouleur(c).slice(0, 3).reduce((s, x) => s + x, 0);
+    for (let i = 1; i < bandes.length; i++) expect(lum(bandes[i - 1]!), `bande ${i}`).toBeGreaterThanOrEqual(lum(bandes[i]!));
+    expect(bandesDeLaFrappee("#2b3140")[3]).toBe("#2b3140");
+    const p = ecrireFrappe("H", "#ffd84a");
+    expect(p.couleur(0, 0)?.slice(0, 3)).toEqual(lireCouleur(bandes[0]).slice(0, 3));
+    expect(p.couleur(1, 9)?.slice(0, 3)).toEqual(lireCouleur(bandes[4]).slice(0, 3));
+    expect(p.pleine(2, 0)).toBe(false);
+  });
+
+  it("garde chaque bande lisible sur son fond : l'AA, ou le contraste de la couleur seule s'il est plus faible", () => {
+    for (const couleur of Object.keys(COULEURS_D_ECRITURE) as (keyof typeof COULEURS_D_ECRITURE)[]) {
+      for (const theme of ["clair", "sombre"] as const) {
+        const fond = fondDeContraste(couleur, theme);
+        if (!fond) continue;
+        const c = COULEURS_D_ECRITURE[couleur];
+        const coul = typeof c === "string" ? c : c[theme];
+        const vise = Math.min(CONTRASTE_DES_BANDES, contraste(coul, fond)) - 0.01;
+        for (const b of bandesDeLaFrappee(coul, fond)) expect(contraste(b, fond), `${couleur} ${theme} ${b}`).toBeGreaterThanOrEqual(vise);
+      }
+    }
+  });
+
+  it("pose le cerne d'encre tout autour et son ombre une case plus bas", () => {
+    const p = ecrireFrappe("I", "#f6f1e3", "cerne");
+    expect(p.couleur(0, 0)?.slice(0, 3)).toEqual([7, 11, 31]);
+    expect(p.couleur(1, 1)?.slice(0, 3)).not.toEqual([7, 11, 31]);
+    expect(p.couleur(1, 12)?.[3]).toBeLessThan(1);
+    expect(p.pleine(1, 12)).toBe(true);
   });
 });
 

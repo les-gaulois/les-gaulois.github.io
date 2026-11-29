@@ -126,7 +126,7 @@ function Tube({ part, plein, mots, classe = "" }: { part: number; plein: "or" | 
     <span class={`jeu-tube jeu-n9 pj-tube ${classe}`} aria-hidden="true">
       <span class={`jeu-plein jeu-n9 jeu-plein-${plein} ${part <= 0 ? "jeu-plein-vide" : ""}`} style={`--part:${part}`} />
       <span class="jeu-crans" />
-      {mots && <Px t={mots} couleur="creme" relief="cerne" muet />}
+      {mots && <Px t={mots} couleur="creme" relief="cerne" taille="petite" muet />}
     </span>
   );
 }

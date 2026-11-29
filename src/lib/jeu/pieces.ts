@@ -104,28 +104,31 @@ const BOUTONS = {
   rouge: { repos: [PAL.k, "#ff8a8f", "#e0263a", "#c01a2c", "#6e0a15"], survol: [PAL.k, "#ffb3b8", "#f0394c", "#d02436", "#6e0a15"], enfonce: [PAL.k, "#f06a72", "#c81f31", "#a8101f", "#6e0a15"] },
 } as const;
 
-/** Un ruban : une bande, deux queues fendues, le pli dans l'ombre. */
+/**
+ * Un ruban : une bande, deux queues fendues, le pli dans l'ombre. Sur 21 cases de haut depuis la frappée (29 novembre 2026) :
+ * la bande a quatre rangées de plus pour une lettre de 10 cases et son ombre.
+ */
 function ruban([clair, corps, bas, queue, pli]: readonly [string, string, string, string, string]): Planche {
-  const c = new Planche(30, 17);
-  const dans = (x: number, y: number): boolean => y >= 4 && y <= 16 && x >= Math.max(0, 3 - Math.floor(Math.abs(y - 10) / 2)) && x <= 8;
+  const c = new Planche(30, 21);
+  const dans = (x: number, y: number): boolean => y >= 4 && y <= 20 && x >= Math.max(0, 3 - Math.floor(Math.abs(y - 12) / 2)) && x <= 8;
   for (const miroir of [0, 1])
-    for (let y = 0; y < 17; y++)
+    for (let y = 0; y < 21; y++)
       for (let x = 0; x < 9; x++) {
         if (!dans(x, y)) continue;
         const bord = !dans(x - 1, y) || !dans(x, y - 1) || !dans(x, y + 1);
-        R(c, miroir ? 29 - x : x, y, 1, 1, bord ? PAL.k : y >= 13 ? pli : queue);
+        R(c, miroir ? 29 - x : x, y, 1, 1, bord ? PAL.k : y >= 17 ? pli : queue);
       }
-  R(c, 6, 0, 18, 13, PAL.k);
-  R(c, 7, 1, 16, 11, corps);
+  R(c, 6, 0, 18, 17, PAL.k);
+  R(c, 7, 1, 16, 15, corps);
   R(c, 7, 1, 16, 1, clair);
-  R(c, 7, 10, 16, 2, bas);
-  R(c, 7, 11, 16, 1, "#ffd84a");
-  R(c, 6, 13, 3, 1, PAL.k);
-  R(c, 21, 13, 3, 1, PAL.k);
-  R(c, 7, 14, 2, 1, PAL.k);
-  R(c, 21, 14, 2, 1, PAL.k);
-  R(c, 8, 15, 1, 1, PAL.k);
-  R(c, 21, 15, 1, 1, PAL.k);
+  R(c, 7, 14, 16, 2, bas);
+  R(c, 7, 15, 16, 1, "#ffd84a");
+  R(c, 6, 17, 3, 1, PAL.k);
+  R(c, 21, 17, 3, 1, PAL.k);
+  R(c, 7, 18, 2, 1, PAL.k);
+  R(c, 21, 18, 2, 1, PAL.k);
+  R(c, 8, 19, 1, 1, PAL.k);
+  R(c, 21, 19, 1, 1, PAL.k);
   return c;
 }
 

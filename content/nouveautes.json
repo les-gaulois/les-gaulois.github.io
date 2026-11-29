@@ -2,6 +2,16 @@
   {
     "date": "2026-11-29",
     "kind": "ameliore",
+    "title": "Une écriture plus détaillée dans « Mon Gaulois »",
+    "body": "Les mots du jeu et de l'accueil (tuiles, boutons, rubans) passent à « la frappée » : des capitales grasses de 10 cases, en métal du clair au sombre. Jauges et pastilles gardent les petites lettres.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
     "rank": "minor",
     "title": "Les exploits s'affichent plus vite",
     "body": "L'écran du hall commence par l'exploit le plus rapide à charger, et garde l'image d'une scène jusqu'à ce que la suivante soit prête. Une partie déjà vue se recharge en quelques secondes.",

@@ -6,7 +6,7 @@
  * Les couleurs d'écriture qui changent avec le thème (`texte`, `doux`, `or`) donnent deux images, une par thème : la feuille
  * du jeu montre la bonne (`.jeu-px`, 16-jeu.css), sans rien redessiner quand le visiteur change de thème.
  */
-import { ecrire, enCapitales, largeurDuTexte } from "./ecriture";
+import { ecrire, ecrireFrappe, enCapitales, largeurDuTexte, tailleFrappee } from "./ecriture";
 import { compteur, etiquette } from "./pieces";
 import type { TonDEtiquette } from "./palette";
 import type { Planche } from "./planche";
@@ -65,22 +65,43 @@ export interface MotEnPixels {
   hauteur: number;
 }
 
-/** Les images d'un mot (déjà en capitales), dans une couleur et un relief. */
-export function motEnPixels(mot: string, couleur: CouleurDEcriture, relief: ReliefDEcriture = "plat"): MotEnPixels {
+/**
+ * La taille d'écriture d'un mot : la frappée (10 cases de haut, trait double, 29 novembre 2026) partout où elle tient ; les petites
+ * capitales de 5 × 7 dans les jauges de 13 cases (tubes et capsules), où une lettre de 10 cases ne tient pas.
+ */
+export type TailleDEcriture = "frappee" | "petite";
+
+/**
+ * Le fond contre lequel une écriture frappée garde le contraste de ses bandes (`bandesDeLaFrappee`). Les couleurs qui suivent
+ * le thème s'écrivent sur la page ou un panneau : la face d'un panneau, la plus proche d'elles, de chaque thème. Le gris sur
+ * les tuiles claires, l'encre sur l'or, la marine sur le clair. Les autres (crème, or vif, rouge) s'écrivent sur un bouton,
+ * un ruban ou avec un cerne qui les détache : `undefined`.
+ */
+export function fondDeContraste(couleur: CouleurDEcriture, theme: "clair" | "sombre"): string | undefined {
+  if (typeof COULEURS_D_ECRITURE[couleur] !== "string") return theme === "clair" ? "#eef2fb" : "#18265e";
+  return ({ gris: "#e8ecf3", encre: "#ffc61a", marine: "#eef2fb" } as Partial<Record<CouleurDEcriture, string>>)[couleur];
+}
+
+/** Les images d'un mot (déjà en capitales), dans une couleur, un relief et une taille. */
+export function motEnPixels(mot: string, couleur: CouleurDEcriture, relief: ReliefDEcriture = "plat", taille: TailleDEcriture = "frappee"): MotEnPixels {
   const c = COULEURS_D_ECRITURE[couleur];
-  const dessin = (coul: string): Planche => ecrire(mot, coul, relief === "ombre" ? "rgba(4,7,22,.75)" : null, relief === "cerne" ? "#070b1f" : null);
-  const cle = (coul: string): string => `mot|${mot}|${coul}|${relief}`;
+  const dessin = (coul: string, theme: "clair" | "sombre"): Planche =>
+    taille === "frappee"
+      ? ecrireFrappe(mot, coul, relief, undefined, fondDeContraste(couleur, theme))
+      : ecrire(mot, coul, relief === "ombre" ? "rgba(4,7,22,.75)" : null, relief === "cerne" ? "#070b1f" : null);
+  const cle = (coul: string): string => `mot|${taille}|${mot}|${coul}|${relief}`;
   const couleurClaire = typeof c === "string" ? c : c.clair;
-  const clair = urlDeLaPlanche(cle(couleurClaire), () => dessin(couleurClaire));
-  const sombre = typeof c === "string" ? clair : urlDeLaPlanche(cle(c.sombre), () => dessin(c.sombre));
+  const clair = urlDeLaPlanche(cle(couleurClaire), () => dessin(couleurClaire, "clair"));
+  const sombre = typeof c === "string" ? clair : urlDeLaPlanche(cle(c.sombre), () => dessin(c.sombre, "sombre"));
+  if (taille === "frappee") return { clair, sombre, ...tailleFrappee(mot, relief) };
   const cerne = relief === "cerne" ? 2 : 0;
   return { clair, sombre, largeur: largeurDuTexte(mot) + cerne, hauteur: 9 + cerne / 2 };
 }
 
 /** Un texte en mots en pixels : capitales, un mot par image (pour qu'il se plie à la ligne). */
-export function texteEnPixels(texte: string, couleur: CouleurDEcriture, relief: ReliefDEcriture = "plat", plie = false): MotEnPixels[] {
+export function texteEnPixels(texte: string, couleur: CouleurDEcriture, relief: ReliefDEcriture = "plat", plie = false, taille: TailleDEcriture = "frappee"): MotEnPixels[] {
   const t = enCapitales(texte).trim();
-  return (plie ? t.split(/\s+/) : [t]).filter(Boolean).map((m) => motEnPixels(m, couleur, relief));
+  return (plie ? t.split(/\s+/) : [t]).filter(Boolean).map((m) => motEnPixels(m, couleur, relief, taille));
 }
 
 /** L'image d'une étiquette (« NOUVEAU », « 3 », « +90 ») et sa taille. */

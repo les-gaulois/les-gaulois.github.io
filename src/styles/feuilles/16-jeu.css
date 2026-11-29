@@ -131,7 +131,8 @@
   display: inline-flex;
   align-items: flex-start;
   justify-content: center;
-  height: calc(17 * var(--jeu-p));
+  /* 21 cases depuis la frappée (29 novembre 2026) : la bande garde une lettre de 10 cases et son ombre. */
+  height: calc(21 * var(--jeu-p));
   padding: 0 calc(2 * var(--jeu-p));
   white-space: nowrap;
 }
@@ -153,7 +154,8 @@
   display: inline-flex;
   align-items: flex-start;
   justify-content: center;
-  height: calc(20 * var(--jeu-p));
+  /* 23 cases depuis la frappée (29 novembre 2026) : la face garde une lettre de 10 cases et son cerne. */
+  height: calc(23 * var(--jeu-p));
   min-width: calc(20 * var(--jeu-p));
   padding: 0 calc(3 * var(--jeu-p));
   margin: 0;
@@ -249,6 +251,7 @@
 /* Un bouton à icône seule : la petite icône blanche posée sur la face. */
 .jeu-btn-ic {
   width: calc(20 * var(--jeu-p));
+  height: calc(20 * var(--jeu-p));
   padding: 0;
 }
 .jeu-btn-ic .jeu-pic {

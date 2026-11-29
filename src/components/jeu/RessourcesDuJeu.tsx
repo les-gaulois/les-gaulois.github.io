@@ -48,7 +48,7 @@ export function RessourcesDuJeu({ sentier, versLePass }: { sentier: MonSentier |
           <span class="jeu-capsule jeu-n9" aria-hidden="true">
             <Icone nom="xp" />
             <span class="jeu-plein jeu-n9 jeu-plein-bleu" style={`--part:${suivant ? suivant.fait / Math.max(1, suivant.cible) : 1}`} />
-            <Px t={suivant ? `${suivant.fait}/${suivant.cible}` : `${saison.paliers}/${saison.paliers}`} couleur="creme" relief="cerne" muet />
+            <Px t={suivant ? `${suivant.fait}/${suivant.cible}` : `${saison.paliers}/${saison.paliers}`} couleur="creme" relief="cerne" taille="petite" muet />
           </span>
         </button>
       )}
@@ -57,7 +57,7 @@ export function RessourcesDuJeu({ sentier, versLePass }: { sentier: MonSentier |
           <span class="jeu-capsule-image" aria-hidden="true">
             <Piece taille={24} echelle={2} />
           </span>
-          <Px t={nombreEcrit(solde)} couleur="creme" relief="cerne" muet />
+          <Px t={nombreEcrit(solde)} couleur="creme" relief="cerne" taille="petite" muet />
           <span class="sr-only">
             {nombreEcrit(solde)} {motStatere(solde)}
           </span>

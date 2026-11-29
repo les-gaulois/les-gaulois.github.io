@@ -264,7 +264,7 @@ export default function LaRoue() {
     return () => obs.disconnect();
   }, []);
   // La colonne des lignes est assez large pour « Ligne 1 » écrit en pixels.
-  const lw = useMemo(() => pair(Math.max(...["Ligne 1", "3 fois"].map((t) => texteEnPixels(t, "creme")[0]!.largeur)) * 2 + 16), []);
+  const lw = useMemo(() => pair(Math.max(...["Ligne 1", "3 fois"].map((t) => texteEnPixels(t, "creme", "plat", false, "petite")[0]!.largeur)) * 2 + 16), []);
   const grille = useMemo(() => {
     const wt = lt - 28;
     if (!vertical) {
@@ -635,18 +635,18 @@ export default function LaRoue() {
                   onClick={() => surCase(p.id)}
                 >
                   {ligne && vertical ? (
-                    <Mots t={p.id.slice(1)} couleur="orvif" p={3} muet />
+                    <Mots t={p.id.slice(1)} couleur="orvif" p={3} taille="petite" muet />
                   ) : ligne ? (
                     <>
-                      <Mots t={`Ligne ${p.id.slice(1)}`} couleur="creme" muet />
-                      <Mots t="3 fois" couleur="orvif" muet />
+                      <Mots t={`Ligne ${p.id.slice(1)}`} couleur="creme" taille="petite" muet />
+                      <Mots t="3 fois" couleur="orvif" taille="petite" muet />
                     </>
                   ) : coul ? (
                     <span class="roue-grand">
                       <Pic nom={p.id === "rouge" ? "losange" : "rond"} />
                     </span>
                   ) : (
-                    <Mots t={p.mot ?? p.nom} couleur="creme" plie muet />
+                    <Mots t={p.mot ?? p.nom} couleur="creme" plie taille="petite" muet />
                   )}
                   {jetonSur(p.id)}
                 </button>
@@ -654,8 +654,8 @@ export default function LaRoue() {
             })}
             {vertical && (
               <span class="roue-lignes-mot" style="grid-area:13 / 1 / span 1 / span 2" aria-hidden="true">
-                <Mots t="Lignes" couleur="creme" muet />
-                <Mots t="3 fois" couleur="orvif" muet />
+                <Mots t="Lignes" couleur="creme" taille="petite" muet />
+                <Mots t="3 fois" couleur="orvif" taille="petite" muet />
               </span>
             )}
             {ENTRE.map((p) => {

@@ -139,7 +139,8 @@
 }
 .mgb-niveau {
   display: grid;
-  grid-template-columns: 7.5em minmax(0, 1fr) auto;
+  /* La colonne du nom en cases : « MOYENNES » en frappée fait 53 cases (29 novembre 2026). */
+  grid-template-columns: calc(58 * var(--jeu-p)) minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
 }
@@ -162,8 +163,11 @@
   .mgb-tube {
     display: none;
   }
+  /* En frappée, « MOYENNES » et « 0 SUR 10 » passent à la ligne quand ils ne tiennent pas côte à côte. */
   .mgb-niveau {
-    grid-template-columns: auto auto;
+    display: flex;
+    flex-wrap: wrap;
     justify-content: center;
+    row-gap: calc(2 * var(--jeu-p));
   }
 }

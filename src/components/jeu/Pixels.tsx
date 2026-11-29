@@ -1,5 +1,5 @@
 import type { JSX } from "preact";
-import { compteurEnPixels, etiquetteEnPixels, texteEnPixels, type CouleurDEcriture, type ReliefDEcriture } from "../../lib/jeu/dans-la-page";
+import { compteurEnPixels, etiquetteEnPixels, texteEnPixels, type CouleurDEcriture, type ReliefDEcriture, type TailleDEcriture } from "../../lib/jeu/dans-la-page";
 import type { NomDeGrandeIcone, NomDePetiteIcone } from "../../lib/jeu/icones";
 import type { TonDEtiquette } from "../../lib/jeu/palette";
 import { NOMS_DES_INSIGNES } from "../../lib/jeu/paliers-de-victoires";
@@ -19,8 +19,8 @@ const enPhrase = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1).t
  * mots passent à la ligne. `dit` : ce qu'entend un lecteur d'écran (par défaut, le texte en phrase) ; `muet` : rien, quand
  * un parent porte déjà le nom.
  */
-export function Px({ t, couleur = "texte", relief = "plat", plie = false, dit, muet = false, classe = "" }: { t: string; couleur?: CouleurDEcriture; relief?: ReliefDEcriture; plie?: boolean; dit?: string; muet?: boolean; classe?: string }) {
-  const mots = texteEnPixels(t, couleur, relief, plie);
+export function Px({ t, couleur = "texte", relief = "plat", plie = false, taille = "frappee", dit, muet = false, classe = "" }: { t: string; couleur?: CouleurDEcriture; relief?: ReliefDEcriture; plie?: boolean; taille?: TailleDEcriture; dit?: string; muet?: boolean; classe?: string }) {
+  const mots = texteEnPixels(t, couleur, relief, plie, taille);
   return (
     <span class={`jeu-px ${plie ? "jeu-px-plie" : ""} ${classe}`} aria-hidden={muet ? "true" : undefined}>
       {mots.map((m, i) => (

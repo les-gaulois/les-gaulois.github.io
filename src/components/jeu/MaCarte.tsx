@@ -145,7 +145,7 @@ function Barre({ part, teinte, texte, crans = false, repere }: { part: number; t
       <div class={`jeu-plein jeu-n9 jeu-plein-${teinte} ${part <= 0 ? "jeu-plein-vide" : ""}`} style={`--part:${Math.max(0, Math.min(1, part))}`} />
       {crans && <div class="jeu-crans" />}
       {repere !== undefined && <i class="jeu-repere" style={`--x:${repere}`} />}
-      <Px t={texte} couleur="creme" relief="cerne" muet classe="jeu-px-fin" />
+      <Px t={texte} couleur="creme" relief="cerne" taille="petite" muet classe="jeu-px-fin" />
     </div>
   );
 }

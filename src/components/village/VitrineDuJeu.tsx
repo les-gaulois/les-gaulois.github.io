@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { ServerError, call } from "../../lib/compte/api";
-import { enCapitales, largeurDuTexte, signesInconnus } from "../../lib/jeu/ecriture";
+import { enCapitales, largeurFrappee, signesInconnus } from "../../lib/jeu/ecriture";
 import { chercherDansLaVitrine, lireVitrine, type GauloisVitrine } from "../../lib/village/vitrine";
 import { Loading, Problem, messageOf } from "../compte/common";
 import { Etiquette, Px } from "../jeu/Pixels";
@@ -26,7 +26,7 @@ const NOM_EN_PIXELS_AU_PLUS = 150;
  */
 const FenetreDuJeu: FenetreDeLaVitrine = ({ titre, onFermer, children }) => {
   const capitales = enCapitales(titre);
-  const enPixels = signesInconnus(capitales).length === 0 && largeurDuTexte(capitales) <= NOM_EN_PIXELS_AU_PLUS;
+  const enPixels = signesInconnus(capitales).length === 0 && largeurFrappee(capitales) <= NOM_EN_PIXELS_AU_PLUS;
   return (
     <FenetreDuBooster titre={enPixels ? titre : "Un Gaulois du clan"} dit={titre} etape="vue" occupe={false} onFermer={onFermer} testid="vitrine-grand">
       <div class="vitrine-jeu-grand">

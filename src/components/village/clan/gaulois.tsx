@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { basePath, call } from "../../../lib/compte/api";
 import { casesDuGaulois, GAULOIS_HAUTEUR, GAULOIS_LARGEUR, TENUE_DE_DEPART, type Tenue } from "../../../lib/gaulois";
 import type { CouleurDEcriture } from "../../../lib/jeu/dans-la-page";
-import { enCapitales, largeurDuTexte, signesInconnus } from "../../../lib/jeu/ecriture";
+import { enCapitales, largeurFrappee, signesInconnus } from "../../../lib/jeu/ecriture";
 import { finitionParId } from "../../../lib/village/cartes";
 import { cleDuNom, parNomSansDouble } from "../../../lib/village/clan";
 import { familierDe } from "../../../lib/village/familiers";
@@ -73,7 +73,7 @@ export function Buste({ tenue, echelle = 2, entier = false, classe = "" }: { ten
 /** Un nom de membre : en pixels s'il s'y écrit et tient dans `auPlus` cases, sinon en lettres du site. */
 export function Nom({ nom, couleur = "texte", auPlus = 110, classe = "" }: { nom: string; couleur?: CouleurDEcriture; auPlus?: number; classe?: string }) {
   const capitales = enCapitales(nom);
-  if (signesInconnus(capitales).length === 0 && largeurDuTexte(capitales) <= auPlus) return <Px t={nom} couleur={couleur} dit={nom} classe={classe} />;
+  if (signesInconnus(capitales).length === 0 && largeurFrappee(capitales) <= auPlus) return <Px t={nom} couleur={couleur} dit={nom} classe={classe} />;
   return <span class={`clan-nom-texte ${classe}`}>{nom}</span>;
 }
 

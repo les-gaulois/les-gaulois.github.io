@@ -841,7 +841,8 @@
   }
 }
 
-@media (max-width: 24rem) {
+/* « Créer mon Gaulois » en frappée fait 117 cases : à 3 pixels la case, il sort du panneau sous 30rem (29 novembre 2026). */
+@media (max-width: 30rem) {
   .accueil-grand {
     --jeu-p: 2px;
   }

@@ -477,7 +477,7 @@ button.boutique-jeu-lot-case[aria-pressed="true"] {
 .boutique-jeu-onglet-nom {
   box-sizing: border-box;
   align-items: flex-start;
-  height: calc(20 * var(--jeu-p));
+  height: calc(23 * var(--jeu-p));
   padding: 0 calc(2 * var(--jeu-p));
   border-style: solid;
   border-color: transparent;

@@ -4,7 +4,7 @@ import { statere } from "../../../lib/jeu/casino-dessins";
 import { face } from "../../../lib/jeu/casino-vingt-et-un";
 import type { CarteDuVingtEtUn } from "../../../lib/village/contrat-casino";
 import { grain, jetonDeMise, poseToile, type Toile } from "../../../lib/jeu/casino-toile";
-import { texteEnPixels, type CouleurDEcriture, type ReliefDEcriture } from "../../../lib/jeu/dans-la-page";
+import { texteEnPixels, type CouleurDEcriture, type ReliefDEcriture, type TailleDEcriture } from "../../../lib/jeu/dans-la-page";
 import { SONS } from "../../../lib/jeu/casino-sons";
 import { sansMouvement } from "./commun";
 
@@ -19,10 +19,11 @@ const enPhrase = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1).t
 
 /**
  * Un texte en pixels du kit, comme `Px` (`src/components/jeu/Pixels.tsx`), avec deux choses de plus : `p`, les pixels par
- * case (3 ou 4 pour un grand chiffre), et la classe du cerne. `couleur` : `texte`, `doux`, `or` suivent le thème.
+ * case (3 ou 4 pour un grand chiffre), et la classe du cerne. `taille` : la frappée, ou les petites capitales là où la place
+ * manque (les cases du tapis de la roue). `couleur` : `texte`, `doux`, `or` suivent le thème.
  */
-export function Mots({ t, couleur = "texte", relief = "plat", plie = false, p = 0, dit, muet = false, classe = "" }: { t: string; couleur?: CouleurDEcriture; relief?: ReliefDEcriture; plie?: boolean; p?: number; dit?: string; muet?: boolean; classe?: string }) {
-  const mots = texteEnPixels(t, couleur, relief, plie);
+export function Mots({ t, couleur = "texte", relief = "plat", plie = false, p = 0, taille = "frappee", dit, muet = false, classe = "" }: { t: string; couleur?: CouleurDEcriture; relief?: ReliefDEcriture; plie?: boolean; p?: number; taille?: TailleDEcriture; dit?: string; muet?: boolean; classe?: string }) {
+  const mots = texteEnPixels(t, couleur, relief, plie, taille);
   return (
     <span class={`jeu-px ${plie ? "jeu-px-plie" : ""} ${relief === "cerne" ? "jeu-px-cerne" : ""} ${classe}`} aria-hidden={muet ? "true" : undefined} style={p ? `--jeu-p:${p}px` : undefined}>
       {mots.map((m, i) => (

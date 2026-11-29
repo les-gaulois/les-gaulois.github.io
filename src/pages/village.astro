@@ -6,7 +6,7 @@ import DemoDuJeu from "../components/village/DemoDuJeu";
 import BarreDuJeu from "../components/jeu/BarreDuJeu.astro";
 import PiedDuJeu from "../components/jeu/PiedDuJeu.astro";
 import sharp from "sharp";
-import { ecrire, enCapitales } from "../lib/jeu/ecriture";
+import { ecrireFrappe, enCapitales } from "../lib/jeu/ecriture";
 import { feuilleDuKit } from "../lib/jeu/kit-css";
 import GauloisPortrait from "../components/GauloisPortrait.astro";
 import { AUTH_ENABLED } from "../lib/compte/api";
@@ -44,7 +44,7 @@ const kit = await feuilleDuKit();
 // Le titre de la vitrine des visiteurs, en ruban : un mot en pixels du kit, dessiné ici à la construction (la page est écrite
 // sans script), crème à l'ombre comme les rubans de « Mon Gaulois ».
 const titreEnPixels = await (async () => {
-  const p = ecrire(enCapitales("Les Gaulois du clan"), "#f6f1e3", "rgba(4,7,22,.75)");
+  const p = ecrireFrappe(enCapitales("Les Gaulois du clan"), "#f6f1e3", "ombre");
   const image = await sharp(Buffer.from(p.data.buffer, p.data.byteOffset, p.data.byteLength), { raw: { width: p.width, height: p.height, channels: 4 } }).png().toBuffer();
   const url = `url("data:image/png;base64,${image.toString("base64")}")`;
   return `--i:${url};--i-sombre:${url};--w:${p.width};--h:${p.height}`;
