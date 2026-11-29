@@ -15,6 +15,14 @@ export function adresseEnLecture(jeu: string): string {
 }
 
 /**
+ * Le lien du lecteur en « écran » du hall de « Mon Gaulois » (`?ecran=<étape>`, lu par la page du lecteur, `pageDuLecteur`) :
+ * sans ses panneaux, placé sur le temps fort de cette étape, en attente du site du clan pour jouer.
+ */
+export function adresseEnEcran(jeu: string, etape: number): string {
+  return jeu.replace("/#replay-viewer=", "/?ecran=" + Math.max(0, Math.floor(etape)) + "#replay-viewer=");
+}
+
+/**
  * La fiche que lit le vrai lecteur du jeu pour une partie, d'après son lien (`adresseDuLecteur` de `lecteur-jeu.ts`). La page
  * la demande avant de montrer le lecteur dans son cadre, et montre le film si elle manque (dépôt en panne ou en retard).
  * `null` : lien inattendu, ou sur l'adresse du clan, où le lecteur ne vit jamais.

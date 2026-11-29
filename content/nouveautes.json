@@ -1,6 +1,16 @@
 [
   {
     "date": "2026-11-29",
+    "kind": "nouveau",
+    "title": "Les exploits des Gaulois dans le hall",
+    "body": "À droite de « Ma carte », le vrai replay des victoires de la semaine, au moment où un Gaulois élimine un joueur et lui prend le plus d'or. Les scènes s'enchaînent seules.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
     "kind": "ameliore",
     "rank": "minor",
     "title": "L'artillerie a sa colonne",

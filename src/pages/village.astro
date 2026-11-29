@@ -19,6 +19,7 @@ import { RARETES_DES_OBJETS } from "../lib/gaulois";
 import { tenueOf } from "../lib/gaulois-sprite";
 import { rareteDuCadre } from "../lib/village/vitrine";
 import { vitrinePublique } from "../lib/village/vitrine-publique";
+import { tempsFortsDuSite } from "../lib/rejeu/temps-forts-site";
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 // La vitrine des visiteurs (revue du 18 novembre 2026) : les Gaulois déjà créés par les membres au pseudo public, relevés
@@ -26,6 +27,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 // d'abord, et « Mon Gaulois » ne la montre qu'à qui n'est pas connecté (VillageApp.tsx).
 const vitrine = vitrinePublique(loadMembers()?.members ?? [], (id) => portraitDuGaulois(id) !== null);
 const releve = gauloisLusLe();
+// L'écran des temps forts du hall (29 novembre 2026, src/lib/rejeu/temps-forts.ts) : écrit ici, à la construction.
+const tempsForts = tempsFortsDuSite(base);
 // Chaque carte de la vitrine des visiteurs, en écran de jeu (21 novembre 2026) : comme celles des membres, la bannière choisie
 // derrière le Gaulois (relevée comme sur la liste du clan, src/lib/bannieres-joueurs.ts) et le cadre de la rareté la plus
 // haute qu'il porte (src/lib/village/vitrine.ts), un fait du catalogue, jamais un score.
@@ -67,7 +70,7 @@ const titreEnPixels = await (async () => {
   <div class="jeu-contenu">
     {
       AUTH_ENABLED ? (
-        <VillageApp client:only="preact" />
+        <VillageApp client:only="preact" tempsForts={tempsForts} />
       ) : (
         <section class="jeu-ecran jeu-n9" aria-labelledby="vestiaire-titre">
           <h2 id="vestiaire-titre" class="section-title-sm">Votre Gaulois</h2>

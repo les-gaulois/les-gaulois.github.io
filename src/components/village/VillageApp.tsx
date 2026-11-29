@@ -8,6 +8,8 @@ import { Loading, useMe } from "../compte/common";
 import Vestiaire from "../compte/Vestiaire";
 import MaCarte, { useCarteDuJoueur } from "../jeu/MaCarte";
 import { AileDuHall, AppelDuHall, ClanDuHall, JouerDuHall, VersLeHall, type PartieDuJeu } from "../jeu/HallDuJeu";
+import EcranDesTempsForts from "../jeu/EcranDesTempsForts";
+import type { TempsFort } from "../../lib/rejeu/temps-forts";
 import { RessourcesDuJeu } from "../jeu/RessourcesDuJeu";
 import { ANCRE_MARCHE, RAYON_POCHETTES } from "../../lib/village/boutique-rayons";
 import { ANCRE_BANNIERES } from "../../lib/village/ecran-bannieres";
@@ -126,9 +128,10 @@ function Ecran({ children }: { children: ComponentChildren }) {
  * le serveur répond à `get_casino`). Chaque partie ne lit le serveur qu'à son
  * ouverture ; la forge et la boutique se relisent à chaque retour, et le vestiaire aussi : un objet acheté y paraît
  * aussitôt. Le palier du pass et la bourse sont dans la barre du jeu (RessourcesDuJeu.tsx), avec le bouton « Ma carte » qui
- * ramène au hall depuis toute autre partie.
+ * ramène au hall depuis toute autre partie. Depuis le 29 novembre 2026, le hall a l'écran des temps forts
+ * (EcranDesTempsForts.tsx), écrits dans la page au build (`tempsForts`).
  */
-export default function VillageApp() {
+export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly TempsFort[] }) {
   const { me, refresh } = useMe();
   const { etape } = useArrivee(me);
   const { active, slide, select } = useTabs(IDS, ALIAS);
@@ -369,6 +372,7 @@ export default function VillageApp() {
                 jouer={<JouerDuHall parties={dans(JOUER)} onSelect={ouvrir} />}
                 clan={<ClanDuHall parties={dans(clanVisible ? [ANCRE_PARI, ANCRE_CONSEIL, ANCRE_MARCHE] : [])} onSelect={ouvrir} />}
                 appel={<AppelDuHall parties={dans([ANCRE_ENSEMBLE])} onSelect={ouvrir} />}
+                ecran={<EcranDesTempsForts temps={tempsForts} />}
               />
             )}
           </Partie>

@@ -1541,3 +1541,233 @@
     translate: none;
   }
 }
+
+/* ---------- L'écran « Temps forts » du hall (29 novembre 2026) ----------
+   Demandes du pilote : « un petit écran replay qui montre les meilleurs passages », « en forme de rectangle », « aucun
+   bouton, juste un joli écran sobre du replay qui change de scène et montre les exploits des Gaulois ». Le vrai replay
+   d'OpenFront dans le cadre d'écran du kit : debout à droite du hall sur un grand écran, sinon couché en bandeau dessous ;
+   l'appel et les tuiles gardent leur taille. Une légende discrète dit l'exploit, tiré du journal de la partie. Les scènes
+   s'enchaînent en fondu ;
+   la pause de l'en-tête et « moins d'animations » arrêtent l'image. */
+.jeu-replay {
+  display: grid;
+  gap: 4px;
+  width: min(100%, 620px);
+  justify-self: center;
+}
+.jeu-replay-ecran {
+  --jeu-p: 1px;
+  display: block;
+}
+.jeu-replay-vue {
+  position: relative;
+  aspect-ratio: 3 / 1;
+  overflow: hidden;
+  background: #0a1230;
+}
+/* Le cadre du replay : invisible tant qu'il se charge (le suivant attend dessous), puis en fondu ; on ne clique pas dedans. */
+.jeu-replay-cadre {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.2s ease-out;
+}
+.jeu-replay-cadre.jeu-replay-montre {
+  z-index: 1;
+  opacity: 1;
+}
+.jeu-replay-attente {
+  position: absolute;
+  inset: auto 0 45%;
+  margin: 0;
+  text-align: center;
+  font-size: 0.75rem;
+  color: #aab6e8;
+}
+/* La légende dans le style des messages du replay : la bulle grise à liseré vert des bons coups, le Gaulois de l'exploit
+   debout à côté, qui saute une fois à chaque scène. */
+.jeu-replay-legende {
+  position: absolute;
+  z-index: 2;
+  left: 8px;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 10px 6px 8px;
+  border-left: 3px solid #4ade80;
+  border-radius: 4px;
+  color: #f6f1e3;
+  background: rgb(31 41 55 / 0.92);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+  animation: jeu-replay-fondu 1.2s ease-out 0.6s both;
+}
+.jeu-replay-perso {
+  flex: none;
+  image-rendering: pixelated;
+  animation: jeu-replay-saut 0.5s steps(4) 1.4s both;
+}
+.jeu-replay-perso-sans {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  font-weight: 800;
+  font-size: 1.125rem;
+  color: #231503;
+  background: #ffd84a;
+  border: 2px solid #8a5a00;
+}
+.jeu-replay-texte {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.jeu-replay-texte b {
+  color: #ffd84a;
+  font-weight: 800;
+}
+.jeu-replay-texte .jeu-replay-vaincu {
+  color: #f6f1e3;
+}
+.jeu-replay-qui,
+.jeu-replay-or,
+.jeu-replay-partie {
+  display: block;
+}
+.jeu-replay-or {
+  color: #4ade80;
+  font-weight: 700;
+}
+.jeu-replay-partie {
+  margin-top: 1px;
+  font-size: 0.6875rem;
+  font-weight: 400;
+  opacity: 0.8;
+}
+@keyframes jeu-replay-saut {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+.jeu-replay-licence {
+  margin: 0;
+  justify-self: end;
+  padding: 1px 6px;
+  font-size: 0.625rem;
+  line-height: 1.3;
+  color: var(--color-muted);
+  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+}
+.jeu-replay-licence a {
+  color: inherit;
+  text-decoration: underline;
+}
+@keyframes jeu-replay-fondu {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jeu-replay-legende,
+  .jeu-replay-perso {
+    animation: none;
+  }
+  .jeu-replay-cadre {
+    transition: none;
+  }
+}
+:root.fx-off .jeu-replay-legende,
+:root.fx-off .jeu-replay-perso {
+  animation: none;
+}
+:root.fx-off .jeu-replay-cadre {
+  transition: none;
+}
+/* Le hall d'avant les tuiles du clan (un compte pas encore validé) : l'écran en bandeau, sur toute sa largeur, dessous. */
+.jeu-carte.jeu-hall:not(:has(> .jeu-clan)) > .jeu-replay {
+  grid-column: 1 / -1;
+}
+@media (min-width: 80rem) {
+  .jeu-carte.jeu-hall:has(> .jeu-replay):has(> .jeu-clan) {
+    grid-template-areas: "clan car chif" "aile car chif" "appel car jouer" "replay replay replay";
+  }
+}
+@media (min-width: 56rem) and (max-width: 79.99rem) {
+  .jeu-carte.jeu-hall:has(> .jeu-replay):has(> .jeu-clan) {
+    grid-template-areas: "car chif" "car jouer" "clan aile" "appel aile" "replay replay";
+  }
+}
+@media (min-width: 56rem) {
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-replay {
+    grid-area: replay;
+  }
+}
+/* Sur un grand écran, debout tout à droite du hall, aussi haut que lui (demande du pilote, 29 novembre 2026 : « en
+   rectangle mais dans l'autre sens, tout à droite »). Plus étroit, il n'y a pas la place : le bandeau sous le hall. */
+@media (min-width: 85rem) {
+  .jeu-carte.jeu-hall:has(> .jeu-replay):has(> .jeu-clan) {
+    grid-template-columns: repeat(4, auto);
+    grid-template-areas: "clan car chif replay" "aile car chif replay" "appel car jouer replay";
+  }
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-replay {
+    width: 300px;
+    align-self: center;
+  }
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-replay .jeu-replay-vue {
+    aspect-ratio: 1 / 2;
+  }
+  /* Debout, la légende passe en haut de l'image : l'action est souvent en bas, la caméra collée au bord de la carte. */
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-replay .jeu-replay-legende {
+    top: 8px;
+    bottom: auto;
+  }
+}
+/* De 85 à 100 rem (un portable, un écran réglé à 125 %) : des tuiles un peu plus étroites, comme sur une tablette, et un
+   écran plus mince, pour que les quatre colonnes tiennent. */
+@media (min-width: 85rem) and (max-width: 99.99rem) {
+  .jeu-carte.jeu-hall:has(> .jeu-replay):has(> .jeu-clan) {
+    --hall-col: calc(28 * var(--jeu-p));
+    column-gap: calc(10 * var(--jeu-p));
+  }
+  .jeu-carte.jeu-hall:has(> .jeu-replay):has(> .jeu-clan) > .jeu-chiffres {
+    width: calc(6 * var(--hall-col) + 30px);
+  }
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-replay {
+    width: 230px;
+  }
+  .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-replay .jeu-replay-vue {
+    aspect-ratio: 1 / 2.4;
+  }
+}
+/* Sur téléphone : sur toute la largeur, deux fois plus large que haut ; la légende plus serrée. */
+@media (max-width: 55.99rem) {
+  .jeu-replay {
+    max-width: 400px;
+  }
+  .jeu-replay-vue {
+    aspect-ratio: 2 / 1;
+  }
+  .jeu-replay-legende {
+    left: 6px;
+    bottom: 6px;
+    padding: 3px 8px;
+    font-size: 0.75rem;
+  }
+}

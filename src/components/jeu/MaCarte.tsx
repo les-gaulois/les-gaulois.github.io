@@ -238,6 +238,7 @@ export default function MaCarte({
   jouer,
   clan,
   appel,
+  ecran,
 }: {
   carte: CarteDuJoueur | null;
   pseudo: string | null | undefined;
@@ -254,6 +255,8 @@ export default function MaCarte({
   clan?: preact.ComponentChildren;
   /** Le hall : la tuile « APPEL », sous les tuiles du Gaulois. */
   appel?: preact.ComponentChildren;
+  /** Le hall : l'écran des temps forts (29 novembre 2026, EcranDesTempsForts.tsx). */
+  ecran?: preact.ComponentChildren;
 }) {
   const { lu, relire } = useChiffres(pseudo);
   const fond = carte?.banniere ? `--banniere:url("${basePath()}/bannieres/${carte.banniere}.png")` : undefined;
@@ -286,6 +289,7 @@ export default function MaCarte({
       {clan}
       {aile}
       {appel}
+      {ecran}
       <section class="jeu-chiffres jeu-panneau jeu-n9" aria-labelledby="ma-carte-chiffres" data-testid="ma-carte-chiffres">
         {/* Le titre ne s'affiche plus (demande du pilote, 28 novembre 2026) : les lecteurs d'écran l'entendent encore. */}
         <h3 id="ma-carte-chiffres" class="sr-only">
