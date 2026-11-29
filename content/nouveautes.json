@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-29",
+    "kind": "ameliore",
+    "rank": "minor",
+    "title": "Les boosters sans le Gaulois",
+    "body": "L'écran des boosters ne montre plus le Gaulois : les boosters prennent toute la largeur.",
+    "link": {
+      "href": "/village#pochettes",
+      "label": "Les boosters"
+    }
+  },
+  {
+    "date": "2026-11-29",
     "kind": "corrige",
     "rank": "minor",
     "title": "Les bombes reviennent dans le journal",

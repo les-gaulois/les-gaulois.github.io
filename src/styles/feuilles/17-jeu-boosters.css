@@ -564,27 +564,32 @@
 }
 
 /* ---------- L'écran « Les boosters » habillé du kit (21 novembre 2026, mise en page de Claude Fable 5.2) ---------- */
-/* La bourse est dans la barre du jeu : elle sort de cet écran. Le Gaulois reste à gauche sur ordinateur (on y voit l'objet
-   porté) ; sur téléphone, il ne paraît pas (ce qui vient de se passer, dessous, reste écrit). */
+/* La bourse est dans la barre du jeu : elle sort de cet écran. Le Gaulois aussi, sur tous les écrans (29 novembre 2026,
+   demande du pilote : « enlève l'image gaulois de la page booster ») : les boosters prennent toute la largeur. Ce qui vient
+   de se passer (l'objet reçu, « Le porter », « Voir au vestiaire ») reste écrit au-dessus, seulement quand il y a quelque
+   chose à dire. */
 .vestiaire:has(.bst-defile) .boutique-tete {
   display: none;
 }
-@media (max-width: 47.99rem) {
-  .vestiaire:has(.bst-defile) {
-    gap: 0.75rem;
-  }
-  .vestiaire:has(.bst-defile) .vestiaire-scene {
-    position: static;
-    display: block;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-  .vestiaire:has(.bst-defile) .gaulois-cadre,
-  .vestiaire:has(.bst-defile) .vestiaire-essai {
-    display: none;
-  }
+.vestiaire:has(.bst-defile) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.vestiaire:has(.bst-defile) .vestiaire-scene {
+  position: static;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-image: none;
+  background: none;
+}
+.vestiaire:has(.bst-defile) .vestiaire-scene > :not(.vestiaire-scene-actions),
+.vestiaire:has(.bst-defile) .vestiaire-essai {
+  display: none;
+}
+.vestiaire:has(.bst-defile) .vestiaire-scene:not(:has(.boutique-avis > *)) {
+  display: none;
 }
 
 /* Le paquet en image, à la taille que lui donne chaque place. */
