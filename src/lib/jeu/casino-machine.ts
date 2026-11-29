@@ -8,9 +8,10 @@
  * que les montrer, et finissent toujours sur elles (`bandeDuRouleau`, `posDuRouleau`, testés). Sans navigateur : ce module se
  * teste dans Node (les sons ne font rien sans contexte audio).
  */
-import { FOIS_DE_LA_MACHINE, SUR_MILLE_DE_LA_MACHINE, casesDuResultat, lireLaLigne } from "../village/casino/machine";
-import type { ResultatDeLaMachine } from "../village/contrat-casino";
+import { FOIS_DE_LA_MACHINE, FOURNAISE_SUR_DIX_MILLE, SUR_DIX_MILLE, SUR_MILLE_DE_LA_MACHINE, TABLES_DES_FORGES, casesDeLaForge, lireLesCases } from "../village/casino/machine";
+import type { ForgeDeLaMachine, ResultatDeLaMachine } from "../village/contrat-casino";
 import { statere } from "./casino-dessins";
+import { nombreEcrit } from "./ecriture";
 import * as Son from "./casino-sons";
 import { SONS } from "./casino-sons";
 import { BORDEAUX, EMERAUDE, ENCRE, IVOIRE, NOIR, OR, RUBIS, SAPHIR, Toile, borne, cadreOr, disque, ecrisSur, grain, hex, largeurDuTexte, lueur, orDeCadre, rampe, ton, type Rampe, type Rvb } from "./casino-toile";
@@ -24,14 +25,33 @@ const BRUN: Rvb = [58, 38, 6];
 /* ---------- Les cinq symboles ---------- */
 
 /** Les noms des symboles 0 à 4 (statère d'or, torque d'or, enseigne au sanglier, amphore, gui), pour les lecteurs d'écran. */
-export const NOMS_DES_SYMBOLES: readonly string[] = ["statères d'or", "torques d'or", "enseignes au sanglier", "amphores", "gui"];
+export const NOMS_DES_SYMBOLES: readonly string[] = ["statères d'or", "torques d'or", "enseignes au sanglier", "amphores", "gui", "braises"];
 /** Ce que dit le croupier de chaque résultat payant. */
-export const TITRES_DE_LA_MACHINE: readonly string[] = ["Trois statères", "Trois torques", "Trois enseignes", "Trois amphores", "Brin de gui"];
+export const TITRES_DE_LA_MACHINE: readonly string[] = ["Trois statères", "Trois torques", "Trois enseignes", "Trois amphores", "Brin de gui", "La fournaise"];
 /** Les chances de chaque résultat payant, en mots (celles des règles du serveur, `SUR_MILLE_DE_LA_MACHINE`). */
 export const CHANCES_DE_LA_MACHINE: readonly string[] = ["2 sur 1 000", "1 sur 100", "4 sur 100", "1 sur 10", "1 sur 5"];
 /** La pierre de la plaque et des derniers tirages, par résultat payant. */
 export type TonDeLaMachine = "or" | "rouge" | "bleue" | "verte";
-export const TONS_DE_LA_MACHINE: readonly TonDeLaMachine[] = ["or", "or", "rouge", "bleue", "verte"];
+export const TONS_DE_LA_MACHINE: readonly TonDeLaMachine[] = ["or", "or", "rouge", "bleue", "verte", "rouge"];
+
+/** Une chance en mots, réduite : « 1 sur 500 », « 3 sur 200 », « 3 sur 10 » (jamais arrondie). */
+export function chanceEnMots(n: number, total: number): string {
+  const pgcd = (a: number, b: number): number => (b ? pgcd(b, a % b) : a);
+  const d = pgcd(n, total);
+  return `${nombreEcrit(n / d)} sur ${nombreEcrit(total / d)}`;
+}
+/** Les chances de chaque résultat payant d'une forge (0 à 4, puis 5 la fournaise), en mots. */
+export const chancesDeLaForge = (forge: ForgeDeLaMachine): string[] => [...TABLES_DES_FORGES[forge].sur, FOURNAISE_SUR_DIX_MILLE].map((n) => chanceEnMots(n, SUR_DIX_MILLE));
+/** Ce que la forge laisse sans rien, sur 10 000. */
+export const rienDeLaForge = (forge: ForgeDeLaMachine): number => SUR_DIX_MILLE - FOURNAISE_SUR_DIX_MILLE - TABLES_DES_FORGES[forge].sur.reduce((a, b) => a + b, 0);
+/** Le nom de chaque forge, à l'écran. */
+export const NOMS_DES_FORGES: Readonly<Record<ForgeDeLaMachine, string>> = { douce: "Douce", vive: "Vive", ardente: "Ardente" };
+/** Ce qu'en dit le croupier. */
+export const MOTS_DES_FORGES: Readonly<Record<ForgeDeLaMachine, string>> = {
+  douce: "Petits gains souvent",
+  vive: "Entre les deux",
+  ardente: "Rares et gros gains",
+};
 
 const ell = (u: number, v: number, cx: number, cy: number, rx: number, ry = rx): number => ((u - cx) / rx) ** 2 + ((v - cy) / ry) ** 2;
 const ellT = (u: number, v: number, cx: number, cy: number, rx: number, ry: number, ang: number): number => {
@@ -206,6 +226,39 @@ const FORMES: readonly (Forme | null)[] = [
     if (seg(u, v, 12, 22.6, 12, 13) < 0.7 || seg(u, v, 12, 14, 7.4, 9.2) < 0.6 || seg(u, v, 12, 14, 16.6, 9.2) < 0.6 || seg(u, v, 12, 16.6, 8.4, 16.2) < 0.6 || seg(u, v, 12, 16.6, 15.6, 16.2) < 0.6) return ton(EMERAUDE, 1);
     return null;
   },
+  // la braise : un charbon de la forge, noir sur les bords, fendu de feu, le cœur blanc d'or
+  (u, v, x, y) => {
+    if (!poly(u, v, CONTOUR_DE_LA_BRAISE)) return null;
+    const c = ell(u, v, 12.2, 12.8, 4.4, 3.8);
+    if (c < 1) return CHARBON.t(1 - c * 0.38, x, y, 0.5);
+    for (const [x0, y0, x1, y1] of FENTES_DE_LA_BRAISE) {
+      const d = seg(u, v, x0, y0, x1, y1);
+      if (d < 0.55) return CHARBON.t(0.8, x, y, 0.4);
+      if (d < 1.1) return CHARBON.t(0.6, x, y, 0.5);
+    }
+    // le charbon, plus clair vers le haut à gauche, rougi près du cœur
+    const pres = borne(1 - Math.sqrt(c) / 2.6);
+    return CHARBON.t(0.08 + 0.2 * borne(1 - (u + v) / 34) + 0.3 * pres * pres, x, y, 0.7);
+  },
+];
+const CHARBON = rampe(["#120604", "#2a0d07", "#4a160a", "#7a210c", "#b8380f", "#f06a1c", "#ffb347", "#fff1b8"]);
+const CONTOUR_DE_LA_BRAISE: readonly (readonly [number, number])[] = [
+  [3.4, 14.4],
+  [5.2, 8.4],
+  [9.8, 4.8],
+  [16.4, 5],
+  [20.6, 9.2],
+  [21.2, 15.2],
+  [18, 19.8],
+  [11.8, 21.4],
+  [5.8, 19.6],
+];
+const FENTES_DE_LA_BRAISE: readonly (readonly [number, number, number, number])[] = [
+  [12, 12.8, 6.8, 8.8],
+  [12, 12.8, 17.6, 7.6],
+  [12, 12.8, 19.2, 16.2],
+  [12, 12.8, 8.2, 18.6],
+  [8.6, 11, 4.8, 13.8],
 ];
 
 /** Un symbole de `S` points de côté, cerné (la toile fait S + 2). `i` : 0 à 4, ou -1 pour « n'importe lequel ». */
@@ -339,7 +392,7 @@ function globe(T: Toile, cx: number, cy: number, r: number, allume: boolean): vo
 }
 
 /** La machine entière, immobile : fronton, coffre, globes éteints, table des gains, rouleaux vides, plaque, bac, platine. */
-export function peindreMachine(g: Metriques): Toile {
+export function peindreMachine(g: Metriques, fois: readonly number[] = TABLES_DES_FORGES.vive.fois): Toile {
   const { U, BW, MH, k, tab, cad, plq, bac } = g;
   const T = new Toile(BW + U(7) + 1, MH);
   const yB = g.yB;
@@ -399,12 +452,13 @@ export function peindreMachine(g: Metriques): Toile {
   // la table des gains : un panneau d'ivoire dans son cadre d'or
   cadreOr(T, tab.x, tab.y, tab.w, tab.h, 3, false);
   T.f(tab.x + 3, tab.y + 3, tab.x + tab.w - 3, tab.y + tab.h - 3, (x, y) => (x === tab.x + 3 || y === tab.y + 3 ? ton(IVOIRE, 2) : IVOIRE.t(0.9 - ((x - tab.x + (y - tab.y)) / (tab.w + tab.h)) * 0.16, x, y, 0.6)));
+  // les gains de la forge choisie (ceux de la vive par défaut), jamais ceux d'une autre table
   (
     [
-      [0, 0, 0, "100"],
-      [1, 1, 1, "20"],
-      [2, 2, 2, "5"],
-      [3, 3, 3, "2"],
+      [0, 0, 0, String(fois[0])],
+      [1, 1, 1, String(fois[1])],
+      [2, 2, 2, String(fois[2])],
+      [3, 3, 3, String(fois[3])],
       [4, -1, -1, ""],
     ] as const
   ).forEach((l, i) => {
@@ -680,13 +734,13 @@ export function casesAMontrer(resultat: ResultatDeLaMachine, cases: unknown, has
   const bonnes =
     Array.isArray(cases) &&
     cases.length === 3 &&
-    cases.every((r) => Array.isArray(r) && r.length === 3 && r.every((s) => Number.isInteger(s) && s >= 0 && s <= 4)) &&
-    lireLaLigne(cases as number[][]) === resultat;
-  return bonnes ? (cases as [number, number, number][]).map((r) => [r[0], r[1], r[2]]) : casesDuResultat(resultat, hasard);
+    cases.every((r) => Array.isArray(r) && r.length === 3 && r.every((s) => Number.isInteger(s) && s >= 0 && s <= 5)) &&
+    lireLesCases(cases as number[][]) === resultat;
+  return bonnes ? (cases as [number, number, number][]).map((r) => [r[0], r[1], r[2]]) : casesDeLaForge(resultat, hasard);
 }
 
 /** Les cases d'un coup d'essai : tirées dans le navigateur, pour voir chaque gain ; rien n'est envoyé ni compté. */
-export const casesDEssai = (resultat: ResultatDeLaMachine, hasard: (n: number) => number = entierDuDecor): [number, number, number][] => casesDuResultat(resultat, hasard);
+export const casesDEssai = (resultat: ResultatDeLaMachine, hasard: (n: number) => number = entierDuDecor): [number, number, number][] => casesDeLaForge(resultat, hasard);
 
 /** Ce que rend un résultat, en fois la mise (0 pour rien). */
 export const foisDuResultat = (r: ResultatDeLaMachine): number => (r < 0 ? 0 : FOIS_DE_LA_MACHINE[r]!);
@@ -741,6 +795,33 @@ export const SONS_DE_LA_MACHINE = {
     Son.peau(0, 96, 0.09, 0.4, 2.3);
     Son.souffle(0, 0.02, "bandpass", 1100, 800, 3, 0.06, 0.001);
   },
+  /** Le coup de marteau qui arrête les rouleaux : l'enclume, sèche, et son tintement. */
+  marteau: (): void => {
+    Son.peau(0, 58, 0.34, 0.3, 2.6);
+    Son.souffle(0, 0.03, "bandpass", 2600, 1400, 5, 0.12, 0.001);
+    Son.ton(1318, 1290, 0, 0.5, 0.03, "triangle", 0.001);
+    Son.ton(1975, 1940, 0.005, 0.32, 0.016, "triangle", 0.001);
+  },
+  /** La fournaise s'allume : le soufflet, puis le feu qui prend. */
+  soufflet: (): void => {
+    Son.souffle(0, 0.7, "lowpass", 300, 1400, 0.8, 0.12, 0.25);
+    Son.souffle(0.55, 0.9, "bandpass", 900, 2600, 1.2, 0.07, 0.05);
+    Son.cor([D2, A2], 0.6, 1.2, 0.035);
+  },
+  /** Une braise se pose : un crépitement, et une note qui monte avec le nombre de braises. */
+  braise: (n: number): void => {
+    Son.souffle(0, 0.12, "highpass", 2400, 5200, 1, 0.07, 0.002);
+    Son.peau(0, 80, 0.2, 0.22, 2.4);
+    const f = [D3, 164.81, Fd3, A3, 246.94, D4, 329.63, 369.99, 440][Math.min(8, n)]!;
+    Son.ton(f * 2, f * 2, 0.02, 0.45, 0.04, "triangle", 0.004);
+  },
+  /** Un coup de marteau sans braise : le compte baisse. */
+  coupVide: (reste: number): void => {
+    Son.peau(0, 52 + reste * 6, 0.22, 0.28, 2.2);
+    Son.souffle(0, 0.04, "lowpass", 600, 200, 0.7, 0.08);
+  },
+  /** La forge qui chauffe sur un gros gain : un petit tic, de plus en plus aigu (`t` de 0 à 1). */
+  compte: (t: number): void => Son.ton(420 + t * 900, 420 + t * 900, 0, 0.05, 0.022, "square", 0.001),
   lache: (): void => Son.ton(140, 100, 0, 0.09, 0.06, "triangle", 0.003),
   prise: (): void => Son.ton(170, 110, 0, 0.07, 0.08, "triangle", 0.002),
   /** L'arrêt d'un tambour : trois « clonc » de plus en plus graves (la, fa dièse, ré). */

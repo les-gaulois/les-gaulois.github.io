@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { casino as appels } from "../../../lib/compte/api";
-import { ChampDeCourses, ENCRES_DES_PLAQUES, H, TONS_DES_COULOIRS, motsDuPari, dossard, fanionDeLaCorde, filDeLaCorde, mesuresDeLaScene, chanceDuCouloir, detailDuCouloir, placeSurLaCorde, plaqueDOr, portraitDuFamilier, type FamilierQuiCourt } from "../../../lib/jeu/casino-course";
+import { ChampDeCourses, ENCRES_DES_PLAQUES, H, TONS_DES_COULOIRS, motsDesParis, dossard, fanionDeLaCorde, filDeLaCorde, mesuresDeLaScene, chanceDuCouloir, detailDuCouloir, placeSurLaCorde, plaqueDOr, portraitDuFamilier, type FamilierQuiCourt } from "../../../lib/jeu/casino-course";
 import { SONS, cor } from "../../../lib/jeu/casino-sons";
 import { poseToile } from "../../../lib/jeu/casino-toile";
 import { nombreEcrit } from "../../../lib/jeu/ecriture";
 import { SON_CHANGE, sonVoulu } from "../../../lib/jeu/sons";
-import { COULOIRS, TOTAL_DES_PARTS } from "../../../lib/village/casino/course";
-import type { CoupDeLaCourse } from "../../../lib/village/contrat-casino";
+import { COULOIRS, TOTAL_DES_PARTS, couloirsDesMises } from "../../../lib/village/casino/course";
+import type { CoupDeLaCourse, MisesDeLaCourse } from "../../../lib/village/contrat-casino";
 import { Etiquette } from "../../jeu/Pixels";
 import { anime, montrer, sansMouvement, useJour, useLargeurDuJeu } from "./commun";
 import { useCasino } from "./contexte";
@@ -17,13 +17,14 @@ import { Pupitre, usePupitre, type Mises } from "./Pupitre";
 
 /**
  * La course des familiers (maquette « Le Palais d'or » de Claude Fable 5.2, validée par le pilote le 22 novembre 2026, portée
- * telle quelle) : six vrais familiers du site, un couloir par course, une plaque d'or par couloir avec sa cote. Un tour : le
- * pupitre engage la mise, le serveur la prend et tire le couloir gagnant (`jouer_course`), puis la course est écrite pour ce
- * gagnant et la caméra suit le meneur jusqu'à la tribune d'or ; le croupier commente, la plaque dit le résultat, le casino
- * rend le gain. Dessins, course et sons : `src/lib/jeu/casino-course.ts`.
+ * telle quelle) : six vrais familiers du site, une plaque d'or par couloir avec sa cote. Depuis la maquette du 28 novembre
+ * 2026, des jetons sur un ou plusieurs couloirs dans la même course, 200 au plus en tout. Un tour : le pupitre engage les
+ * paris, le serveur prend la mise et tire le couloir gagnant sans regarder les paris (`jouer_course`), puis la course est
+ * écrite pour ce gagnant et la caméra suit le meneur jusqu'à la tribune d'or ; le croupier commente, la plaque dit le
+ * résultat, le casino rend le gain. Dessins, course et sons : `src/lib/jeu/casino-course.ts`.
  */
 
-const REPOS: [string, string] = ["Faites vos jeux", "Un couloir, vos jetons"];
+const REPOS: [string, string] = ["Faites vos jeux", "Un ou plusieurs couloirs, vos jetons"];
 
 /** Ce qui reste sur les plaques après une course : la mise, le couloir gagnant, et si les jetons sont partis. */
 interface ApresLaCourse {
@@ -34,17 +35,26 @@ interface ApresLaCourse {
 /** L'annonce de l'arrivée, sur la scène. */
 interface Annonce {
   gagnant: number;
-  voie: number;
+  voies: number[];
+  /** Tout ce qui a été misé sur la course, tous couloirs. */
+  mise: number;
   rendu: number;
   fois: number;
   familier: FamilierQuiCourt | null;
 }
 
-/** Le couloir où sont les jetons (un seul par course), ou -1. */
-const couloirDesMises = (m: Mises): number => {
-  const id = Object.keys(m).find((k) => (m[k] ?? 0) > 0);
-  return id ? Number(id.slice(1)) : -1;
+/** « 2 et 5 », « 1, 3 et 6 » : des couloirs en mots, pour l'annonce. */
+const couloirsEnMots = (voies: readonly number[]): string => {
+  const n = voies.map((v) => String(v + 1));
+  return n.length > 1 ? `${n.slice(0, -1).join(", ")} et ${n[n.length - 1]}` : (n[0] ?? "");
 };
+/** Ce que dit le carton de l'arrivée : le pari qui paie, ou ceux qui sont perdus. */
+function motsDeLArrivee(a: Annonce): string {
+  if (a.rendu > 0 && a.voies.length > 1)
+    return `Votre pari sur le couloir ${a.gagnant + 1} paie ${a.fois} fois sa mise${a.rendu < a.mise ? ` : ${nombreEcrit(a.rendu)} rendus sur ${nombreEcrit(a.mise)} misés` : ""}.`;
+  if (a.rendu > 0) return `Votre pari paie ${a.fois} fois la mise.`;
+  return a.voies.length > 1 ? `Vos paris sur les couloirs ${couloirsEnMots(a.voies)} sont perdus.` : `Votre pari sur le couloir ${couloirsEnMots(a.voies)} est perdu.`;
+}
 
 export default function LaCourse() {
   const casino = useCasino();
@@ -62,7 +72,7 @@ export default function LaCourse() {
 
   const [coureurs, setCoureurs] = useState<FamilierQuiCourt[]>([]);
   const [joue, setJoue] = useState(false);
-  const [voie, setVoie] = useState(-1);
+  const [voies, setVoies] = useState<number[]>([]);
   const [apres, setApres] = useState<ApresLaCourse | null>(null);
   const [annonce, setAnnonce] = useState<Annonce | null>(null);
   const [fondu, setFondu] = useState(false);
@@ -72,15 +82,16 @@ export default function LaCourse() {
   const gestes = useRef<{ arrivee: () => void; commente: (titre: string, sous: string) => void }>({ arrivee: () => undefined, commente: () => undefined });
   const champ = useRef<ChampDeCourses | null>(null);
   champ.current ??= new ChampDeCourses(FABRIQUE_DE_LA_PAGE, { arrivee: () => gestes.current.arrivee(), commente: (t, s) => gestes.current.commente(t, s) }, { sansMouvement });
-  const etat = useRef({ total: 0, attente: false, fondu: false, departVoulu: false, monte: true, voie: -1, enRoute: false, avant: 0, repos: 0, stop: () => undefined as void });
+  const etat = useRef({ total: 0, mises: {} as Mises, attente: false, fondu: false, departVoulu: false, monte: true, voies: [] as number[], enRoute: false, avant: 0, repos: 0, stop: () => undefined as void });
   etat.current.total = pup.total;
+  etat.current.mises = pup.mises;
   const enCours = useRef<{ coup: CoupDeLaCourse; mises: Mises; total: number } | null>(null);
 
   const dessiner = (): void => {
     const g = toile.current?.getContext("2d");
     if (g) champ.current!.dessiner(g);
   };
-  /** La corde : où en est chaque couloir, du départ à l'arrivée ; le pion du pari est d'or et passe devant. */
+  /** La corde : où en est chaque couloir, du départ à l'arrivée ; les pions des paris sont d'or et passent devant. */
   const majDeLaCorde = (): void => {
     const el = corde.current;
     const ch = champ.current!;
@@ -90,7 +101,7 @@ export default function LaCourse() {
     for (const c of ch.coureurs) {
       const pion = pions.current[c.voie];
       if (!pion) continue;
-      const mien = c.voie === ch.voie;
+      const mien = ch.voies.includes(c.voie);
       const cle = (mien ? "or" : "") + c.voie;
       if (pion.dataset["d"] !== cle) {
         pion.dataset["d"] = cle;
@@ -141,9 +152,10 @@ export default function LaCourse() {
     const ch = champ.current!;
     ch.finDesSons();
     ch.phase = "paris";
-    ch.voie = -1;
-    etat.current.voie = -1;
-    setVoie(-1);
+    ch.voies = [];
+    ch.vraiGain = null;
+    etat.current.voies = [];
+    setVoies([]);
     setAnnonce(null);
     setApres(null);
     setJoue(false);
@@ -154,16 +166,15 @@ export default function LaCourse() {
     const poser = (): void => {
       if (!etat.current.monte) return;
       ch.nouvelleCourse();
-      ch.voie = etat.current.voie;
+      ch.voies = etat.current.voies;
       setCoureurs(ch.coureurs.map((c) => c.f));
       etat.current.fondu = false;
       setFondu(false);
       majDeLaCorde();
       dessiner();
       lancerLaBoucle();
-      const v = etat.current.voie;
-      // Le total du moment : des jetons ont pu tomber pendant le fondu.
-      if (!premiere && v >= 0) crou.dit(...motsDuPari(v, etat.current.total));
+      // Les paris du moment : des jetons ont pu tomber pendant le fondu.
+      if (!premiere && etat.current.voies.length) crou.dit(...motsDesParis(etat.current.mises));
       if (etat.current.departVoulu) {
         etat.current.departVoulu = false;
         void depart();
@@ -243,19 +254,19 @@ export default function LaCourse() {
     };
   }, []);
 
-  /* --- Les mises : un seul couloir par course ; miser après une course en ouvre une nouvelle --- */
+  /* --- Les mises : un ou plusieurs couloirs par course ; miser après une course en ouvre une nouvelle --- */
   useEffect(() => {
     const ch = champ.current!;
     if (ch.phase !== "paris") {
       if (!pup.total || pup.ferme || ch.phase === "depart" || ch.phase === "course") return;
       nouvelleCourse(false);
     }
-    const v = couloirDesMises(pup.mises);
-    etat.current.voie = v;
-    ch.voie = v;
-    setVoie(v);
-    if (v >= 0 && !etat.current.fondu) crou.dit(...motsDuPari(v, pup.total));
-    else if (v < 0) crou.dit(...REPOS);
+    const v = couloirsDesMises(pup.mises);
+    etat.current.voies = v;
+    ch.voies = v;
+    setVoies(v);
+    if (v.length && !etat.current.fondu) crou.dit(...motsDesParis(pup.mises));
+    else if (!v.length) crou.dit(...REPOS);
     majDeLaCorde();
     dessiner();
   }, [pup.mises]);
@@ -263,10 +274,8 @@ export default function LaCourse() {
   const surPlaque = (v: number): void => {
     const ch = champ.current!;
     if (ch.phase === "depart" || ch.phase === "course" || etat.current.attente) return;
-    const id = `c${v}`;
-    // Un pari par course : le jeton change de couloir.
-    if (Object.keys(pup.mises).some((k) => k !== id)) pup.vider();
-    pup.poser(id);
+    // Plusieurs couloirs par course : le jeton s'ajoute à ce couloir, 200 au plus en tout (le pupitre refuse au-delà).
+    pup.poser(`c${v}`);
   };
 
   /* --- Une course : le serveur tire d'abord, la course ne fait que le montrer --- */
@@ -279,7 +288,7 @@ export default function LaCourse() {
       return;
     }
     b.attente = true;
-    const pris = await pup.engager((mises, total) => appels.course(couloirDesMises(mises), total));
+    const pris = await pup.engager((mises) => appels.course(mises as MisesDeLaCourse));
     b.attente = false;
     if (!pris.ok) return;
     const coup = pris.valeur;
@@ -290,7 +299,9 @@ export default function LaCourse() {
     }
     casino.prendreLaMise(coup);
     enCours.current = { coup, mises: pris.mises, total: pris.total };
-    ch.voie = coup.couloir;
+    ch.voies = couloirsDesMises(pris.mises);
+    // La tribune n'exulte que pour un vrai gain : plus que la mise (un couloir gagnant qui rend moins ne la fait pas crier).
+    ch.vraiGain = coup.rendu > pris.total;
     ch.depart(coup.gagnant);
     setJoue(true);
     crou.dit("Ils partent", "Rien ne va plus");
@@ -317,12 +328,15 @@ export default function LaCourse() {
     const { coup, mises, total } = e;
     const g = coup.gagnant;
     const fois = COULOIRS[g]?.fois ?? 0;
-    const gagne = coup.rendu > 0;
+    // Avec plusieurs couloirs, le couloir gagnant peut rendre moins que tout ce qui a été misé : ce n'est pas un gain, la
+    // lueur et la pluie ne viennent que pour un vrai gain.
+    const paye = coup.rendu > 0;
+    const gain = coup.rendu > total;
     const calme = sansMouvement();
-    const grand = gagne && fois >= 8;
-    crou.dit(`Couloir ${g + 1} gagne`, gagne ? `Rendu : ${nombreEcrit(coup.rendu)} statères` : "Rien cette fois");
+    const grand = gain && fois >= 8;
+    crou.dit(`Couloir ${g + 1} gagne`, !paye ? "Rien cette fois" : gain ? `Rendu : ${nombreEcrit(coup.rendu)} statères` : `Rendu : ${nombreEcrit(coup.rendu)} sur ${nombreEcrit(total)} misés`);
     crou.resultat({ signe: String(g + 1), ton: TONS_DES_COULOIRS[g]?.plaque ?? "feutre", rendu: coup.rendu, mise: total });
-    setAnnonce({ gagnant: g, voie: coup.couloir, rendu: coup.rendu, fois, familier: ch.coureurs[g]?.f ?? null });
+    setAnnonce({ gagnant: g, voies: couloirsDesMises(mises), mise: total, rendu: coup.rendu, fois, familier: ch.coureurs[g]?.f ?? null });
     setApres({ mises, gagnant: g, tousPartis: false });
     // La fin du tour : la barre reçoit le solde, le son et le visage suivent ; la pluie lente pour 8 fois la mise et plus.
     if (!calme && !grand) {
@@ -331,7 +345,7 @@ export default function LaCourse() {
       cor([146.83, 293.66], 0.52, 0.8, 0.028);
     }
     casino.finDeTour({ coup, grand, croupier: crou, scene: scene.current });
-    if (gagne && !calme) ch.allumer(grand);
+    if (gain && !calme) ch.allumer(grand);
     setTimeout(() => setApres((a) => (a && a.gagnant === g ? { ...a, tousPartis: true } : a)), 2600);
     pup.finir();
   };
@@ -378,12 +392,12 @@ export default function LaCourse() {
                   </span>
                   <span class="course-carton-mots">
                     <Mots t={annonce.familier?.nom ?? `Couloir ${annonce.gagnant + 1}`} couleur="encre" plie dit={annonce.familier?.nom} />
-                    <Mots t={annonce.rendu > 0 ? `Votre pari paie ${annonce.fois} fois la mise` : `Votre pari sur le couloir ${annonce.voie + 1} est perdu`} couleur="encre" plie classe="course-carton-ligne" />
+                    <Mots t={motsDeLArrivee(annonce)} couleur="encre" plie classe="course-carton-ligne" />
                   </span>
                 </div>
                 {annonce.rendu > 0 && (
                   <div class="course-saut">
-                    <Etiquette t={`+${nombreEcrit(annonce.rendu)}`} ton="or" />
+                    <Etiquette t={annonce.rendu > annonce.mise ? `+${nombreEcrit(annonce.rendu)}` : nombreEcrit(annonce.rendu)} ton={annonce.rendu > annonce.mise ? "or" : "bleu"} />
                   </div>
                 )}
                 <Bouton
@@ -410,7 +424,7 @@ export default function LaCourse() {
             ))}
           </div>
         </section>
-        <div class="cas-tapis course-tapis" role="group" aria-label="Les six couloirs : choisir celui du pari">
+        <div class="cas-tapis course-tapis" role="group" aria-label="Les six couloirs : poser des jetons sur un ou plusieurs">
           <div class={`course-plaques ${joue ? "course-joue" : ""} ${rangee ? "course-rangee" : ""}`}>
             {COULOIRS.map((r, v) => {
               const f = coureurs[v];
@@ -422,7 +436,7 @@ export default function LaCourse() {
                   key={id}
                   class={`course-plaque jeu-n9 cas-halo ${sorti ? "cas-sorti" : ""}`}
                   type="button"
-                  aria-pressed={voie === v}
+                  aria-pressed={voies.includes(v)}
                   title={f ? `${f.nom} : paie ${r.fois} fois la mise, mise comprise` : undefined}
                   onClick={() => surPlaque(v)}
                   onPointerMove={pencher}
@@ -465,13 +479,13 @@ export default function LaCourse() {
           </span>
         </summary>
         <ul>
-          <li>Six familiers courent. Un pari par course : vos jetons sur un seul couloir.</li>
+          <li>Six familiers courent. Posez vos jetons sur un ou plusieurs couloirs, 200 statères au plus en tout.</li>
           {COULOIRS.map((r, v) => (
             <li key={v}>
               Couloir {v + 1} : paie {r.fois} fois la mise, gagne une fois sur {TOTAL_DES_PARTS / r.parts}.
             </li>
           ))}
-          <li>Les gains comptent la mise. Seul le premier compte : les autres places ne paient pas.</li>
+          <li>Les gains comptent la mise. Seul le premier compte : les autres places ne paient pas. Avec plusieurs couloirs, seul celui du gagnant paie ; les jetons des autres sont perdus.</li>
           <li>La rareté d'un familier ne change rien à ses chances : seul son couloir compte.</li>
           <li>200 statères au plus sur la table. Jetons de 10, 20, 50, 100 et 200.</li>
           <li>Le serveur tire le gagnant avant le départ ; la course ne fait que le montrer. Elle rend en moyenne exactement la mise.</li>

@@ -323,6 +323,86 @@ export function dos(): Toile {
   return (DOS = T);
 }
 
+/* ---------- La carte qu'on décolle (maquette du 28 novembre 2026) ---------- */
+
+/** Ce que le rabat d'un dos décollé peut dépasser de la carte, en points, de chaque côté. */
+export const MARGE_DU_RABAT = 12;
+/**
+ * Le coin d'une carte qui attend qu'on la décolle : à peine levé, de 3 points sur 4. Le pli ne découvre que le cerne et le
+ * filet d'or, les mêmes sur les 52 cartes, ni à plat, ni quand le coin respire (1 point sur 1,5 de plus) : levé de 4 points
+ * sur 6, il montrait déjà l'ivoire de la languette des figures (essai du 28 novembre 2026).
+ */
+export const COIN_AU_REPOS = { x: CL - 3, y: CH - 4 } as const;
+
+let REVERS: Toile | null = null;
+/** Le revers du dos qu'on décolle : l'ivoire du carton, un peu dans l'ombre. */
+export function revers(): Toile {
+  return (REVERS ??= carton((x, y) => IVOIRE.t(0.82 - ((x + y) / (CL + CH)) * 0.24, x, y, 0.5)));
+}
+
+/**
+ * Le dos d'une carte qu'on décolle par son coin bas droit. `coin` : où ce coin est tiré, en points de la carte (`CL`, `CH` :
+ * à plat). Le pli est la médiatrice du coin et du point tiré : ce qui passe de l'autre côté du pli se replie dessus (le
+ * rabat, l'ivoire du revers, son ombre portée), et dessous, la toile laisse voir la face de la carte, à l'endroit.
+ *
+ * Rend la toile du dos (la carte et `MARGE_DU_RABAT` points autour, transparente là où la face paraît) et la part de la carte
+ * découverte, de 0 à 1. Ce n'est qu'un dessin : la carte est déjà tirée par le serveur.
+ */
+export function dosDecolle(coin: { x: number; y: number }, fond: Toile = dos(), rv: Toile = revers()): { toile: Toile; devoile: number } {
+  const M = MARGE_DU_RABAT;
+  const T = new Toile(CL + 2 * M, CH + 2 * M);
+  let nx = CL - coin.x;
+  let ny = CH - coin.y;
+  const L = Math.hypot(nx, ny);
+  if (L < 0.5) {
+    T.pose(fond, M, M);
+    return { toile: T, devoile: 0 };
+  }
+  nx /= L;
+  ny /= L;
+  const mx = (CL + coin.x) / 2;
+  const my = (CH + coin.y) / 2;
+  // Plus que zéro : du côté du coin, soulevé. Le point (x, y) est pris en son milieu.
+  const cote = (x: number, y: number): number => (x + 0.5 - mx) * nx + (y + 0.5 - my) * ny;
+  // Le point de la carte replié sur (x, y), ou -1 : le rabat est le reflet, par le pli, de ce qui est soulevé.
+  const rabat = (x: number, y: number): number => {
+    const s = cote(x, y);
+    if (s > 0) return -1;
+    const rx = Math.floor(x + 0.5 - 2 * s * nx);
+    const ry = Math.floor(y + 0.5 - 2 * s * ny);
+    return fond.a(rx, ry) ? ry * CL + rx : -1;
+  };
+  const clair = c(IVOIRE, 6);
+  let carte = 0;
+  let ouverts = 0;
+  for (let Y = 0; Y < T.h; Y++)
+    for (let X = 0; X < T.w; X++) {
+      const x = X - M;
+      const y = Y - M;
+      const s = cote(x, y);
+      const dedans = fond.a(x, y) > 0;
+      if (dedans) {
+        carte++;
+        if (s > 0) ouverts++;
+      }
+      const k = rabat(x, y);
+      if (k >= 0) {
+        // le rabat : un filet clair le long du pli, l'ivoire un peu plus sombre vers sa pointe
+        const col = lit(rv, k % CL, (k / CL) | 0);
+        T.p(X, Y, s > -1.2 ? mele(col, clair, 0.55) : mele(col, ENCRE, Math.min(0.2, -s / 70)));
+        continue;
+      }
+      // l'ombre du rabat, portée vers le bas et la droite
+      const ombre = rabat(x - 1, y - 2) >= 0;
+      if (dedans && s <= 0) {
+        const col = lit(fond, x, y);
+        T.p(X, Y, ombre ? mele(col, ENCRE, 0.4) : col);
+      } else if (dedans && s <= 1.5) T.p(X, Y, ENCRE, 96);
+      else if (ombre) T.p(X, Y, ENCRE, 92);
+    }
+  return { toile: T, devoile: carte ? ouverts / carte : 0 };
+}
+
 /* ---------- Ce qui est posé sur la table ---------- */
 
 const laque = (x: number, y: number, v: number): Rvb => NOIR.t(v, x, y, 0.5);

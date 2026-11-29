@@ -14,12 +14,13 @@
  */
 import { COULEURS_RARETE, nomSurLImage, renderAchatsCard, vitrine, type AchatsCard, type Boite, type DessinPose } from "./achats-image";
 import { dateLongue, heureEnMots } from "./achats-discord";
-import { JEUX, MISE_EN_STATERES, chanceDuCoup, chanceEnMots, gainDe, titreDuGain, type GrosGain } from "./casino-discord";
+import { JEUX, MISE_EN_STATERES, chanceDuCoup, chanceEnMots, estUneFournaise, gainDe, titreDuGain, type GrosGain } from "./casino-discord";
 import { fmtInt } from "./format";
 import { kpiParts, LOGO, MARGIN, pageFoot, pageHead, type CardRect, type CardText, type GazetteFonts, type Measure } from "./gazette-image";
 import { vignette, type TirageDeLaVignette } from "./jeu/casino-hall";
 import { peindrePlaque } from "./jeu/casino-des";
 import { symbole } from "./jeu/casino-machine";
+import { BRAISE } from "./village/casino/machine";
 import type { Toile } from "./jeu/casino-toile";
 import { shownAddress } from "./salon-discord";
 import type { Decor } from "./village/decor";
@@ -51,10 +52,14 @@ export function decorDeLaToile(t: Toile): Decor {
 /** Ce que la vignette montre du tirage. La roue n'en a pas : sa plaque est posée à part. */
 function tirageDeLaVignette(g: GrosGain): TirageDeLaVignette | undefined {
   const t = g.tirage;
-  // Les petits symboles de 12 points, dessinés pour cette taille (la table des gains de la machine) : ils tiennent dans les fenêtres.
-  if (t.jeu === "machine") return { jeu: "machine", signes: [symbole(t.ligne[0], 12), symbole(t.ligne[1], 12), symbole(t.ligne[2], 12)] };
+  // Les petits symboles de 12 points, dessinés pour cette taille (la table des gains de la machine) : ils tiennent dans les
+  // fenêtres. La fournaise s'est allumée de trois braises : les trois fenêtres les montrent.
+  if (t.jeu === "machine") {
+    const ligne = t.fournaise ? [BRAISE, BRAISE, BRAISE] : t.ligne;
+    return { jeu: "machine", signes: [symbole(ligne[0]!, 12), symbole(ligne[1]!, 12), symbole(ligne[2]!, 12)] };
+  }
   if (t.jeu === "course") return { jeu: "course", gagnant: t.gagnant };
-  if (t.jeu === "palissade") return { jeu: "palissade", coupe: t.coupe };
+  if (t.jeu === "palissade") return t.table === "ardente" ? { jeu: "palissade", coupe: t.coupe, table: "ardente" } : { jeu: "palissade", coupe: t.coupe };
   if (t.jeu === "des") return { jeu: "des", faces: t.faces };
   if (t.jeu === "poker") return { jeu: "poker", cartes: t.main };
   return undefined;
@@ -99,7 +104,8 @@ export function casinoCard(g: GrosGain, siteUrl: string, measure: Measure, draws
   rects.push(vitrine(boite, "legendaire"));
   const width = boite.x - VITRINE.gap - MARGIN;
   const gagnes = kpiParts([{ label: "Gagnés", value: fmtInt(gainDe(g)), hint: { text: `statères, pour ${fmtInt(g.mise)} misés`, color: OR.texte, strong: true } }], { x: MARGIN, y: top + 14, width, valueSize: 72, minValueSize: 32 }, measure);
-  const chance = kpiParts([{ label: "Chance", value: chanceEnMots(chanceDuCoup(g)), hint: { text: JEUX[g.tirage.jeu].moyenne } }], { x: MARGIN, y: gagnes.bottom + 40, width, valueSize: 56, minValueSize: 30 }, measure);
+  // Pour la fournaise, la chance est celle de l'allumer : l'étiquette le dit.
+  const chance = kpiParts([{ label: estUneFournaise(g.tirage) ? "Fournaise allumée" : "Chance", value: chanceEnMots(chanceDuCoup(g)), hint: { text: JEUX[g.tirage.jeu].moyenne } }], { x: MARGIN, y: gagnes.bottom + 40, width, valueSize: 56, minValueSize: 30 }, measure);
   rects.push(...gagnes.rects, ...chance.rects);
   texts.push(...gagnes.texts, ...chance.texts);
   texts.push(...pageFoot(shownAddress(siteUrl, "/village"), MISE_EN_STATERES, HEIGHT - 24, measure).texts);

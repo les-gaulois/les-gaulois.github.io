@@ -15,8 +15,11 @@
  *
  * Fonctions SQL (toutes rendent `{ ok: true, … }` ou `{ ok: false, error }`, un code de `REFUS_DU_CASINO`) :
  * - `get_casino()` : tout l'écran d'un coup (`EtatDuCasino`) ;
- * - un appel par jeu à un coup : `jouer_roue(p_paris)`, `jouer_machine(p_mise)`, `jouer_course(p_couloir, p_mise)`,
- *   `jouer_palissade(p_mise)`, `jouer_des(p_paris)` (formes `CoupDeLaRoue` et suivantes) ;
+ * - un appel par jeu à un coup : `jouer_roue(p_paris)`, `jouer_machine(p_mise, p_forge)` (la forge douce, vive ou ardente,
+ *   maquette du 28 novembre 2026 ; avant : `jouer_machine(p_mise)`, la table d'avant), `jouer_course(p_paris)` (plusieurs
+ *   couloirs, maquette du 28 novembre 2026 ; avant : `jouer_course(p_couloir, p_mise)`), `jouer_palissade(p_mise, p_table)`
+ *   (la table sage ou ardente, même maquette ; avant : `jouer_palissade(p_mise)`), `jouer_des(p_paris)` (formes
+ *   `CoupDeLaRoue` et suivantes) ;
  * - le vingt-et-un en plusieurs appels : `distribuer_vingt_et_un(p_mise)` ou `distribuer_vingt_et_un(p_mise, p_trois)` (avec
  *   la mise à côté « Trois cartes »), `jouer_vingt_et_un(p_partie, p_tour, p_coup)`, `lire_vingt_et_un()` (formes
  *   `ReponseDuVingtEtUn` et `LectureDuVingtEtUn`).
@@ -40,8 +43,8 @@ export const JETONS_DU_CASINO = [10, 20, 50, 100, 200] as const;
 /** Toute mise, et chaque pari d'une table, est un multiple de 10 : ainsi chaque gain est un nombre entier de statères. */
 export const PAS_DES_MISES = 10;
 /**
- * La mise de départ d'un tour, au plus : la somme des paris sur la table (roue, dés), un lâcher (palissade), un tirage
- * (machine), un couloir (course), la mise de départ et « Trois cartes » ensemble (vingt-et-un).
+ * La mise de départ d'un tour, au plus : la somme des paris sur la table (roue, dés, course), un lâcher (palissade), un
+ * tirage (machine), la mise de départ et « Trois cartes » ensemble (vingt-et-un).
  */
 export const MISE_DE_DEPART_AU_PLUS = 200;
 /**
@@ -90,6 +93,21 @@ export type MisesDesDes = Partial<Record<PariDesDes, number>>;
 
 /** Les six couloirs de la course, de 0 (3 fois, 8 chances sur 24) à 5 (24 fois, 1 chance sur 24). */
 export const COULOIRS_DE_LA_COURSE = 6;
+/**
+ * La course : un pari par couloir, `c0` (le couloir 1) à `c5` (le couloir 6). Plusieurs couloirs dans la même course
+ * (maquette du 28 novembre 2026), avec les règles de forme et de somme de la roue et des dés.
+ */
+export const PARIS_DE_LA_COURSE = ["c0", "c1", "c2", "c3", "c4", "c5"] as const;
+export type PariDeLaCourse = (typeof PARIS_DE_LA_COURSE)[number];
+export type MisesDeLaCourse = Partial<Record<PariDeLaCourse, number>>;
+
+/**
+ * Les deux tables de la palissade, choisies avant de lâcher (maquette du 28 novembre 2026) : la sage, celle de toujours
+ * (19 fois aux bords, le cinquième au milieu), et l'ardente (50 fois aux bords, rien aux trois coupes du milieu). Les
+ * chances sont les mêmes ; chacune rend en moyenne exactement la mise (`src/lib/village/casino/palissade.ts`).
+ */
+export const TABLES_DE_LA_PALISSADE = ["sage", "ardente"] as const;
+export type TableDeLaPalissade = (typeof TABLES_DE_LA_PALISSADE)[number];
 
 /* ---------- Ce qui revient de chaque coup ---------- */
 
@@ -120,29 +138,56 @@ export interface CoupDeLaRoue extends CoupDuCasino {
   par_pari: Record<string, number>;
 }
 
-/** Le résultat de la machine : 0 statère d'or (100 fois), 1 torque d'or (20), 2 enseigne au sanglier (5), 3 amphore (2), 4 gui (mise rendue), -1 rien. */
-export type ResultatDeLaMachine = -1 | 0 | 1 | 2 | 3 | 4;
+/**
+ * Le résultat de la machine : 0 trois statères d'or, 1 trois torques d'or, 2 trois enseignes au sanglier, 3 trois amphores,
+ * 4 le gui (mise rendue), 5 la fournaise (trois braises), -1 rien. Ce que rend chacun dépend de la forge (`TABLES_DES_FORGES`).
+ */
+export type ResultatDeLaMachine = -1 | 0 | 1 | 2 | 3 | 4 | 5;
+/** Les trois forges de la machine : la douce (petits gains souvent), la vive (la plus proche de la table d'avant), l'ardente (rare et gros). */
+export type ForgeDeLaMachine = "douce" | "vive" | "ardente";
+/**
+ * La fournaise, après trois braises : les braises dans l'ordre où elles se posent (`case` : rouleau × 3 + rangée ; `fois` :
+ * ce qu'elle vaut en fois la mise ; les trois premières sont celles du tirage), puis les coups de marteau (pour chacun, les
+ * cases où tombe une braise ; vide : rien ne tombe). `blanche` : les neuf cases remplies.
+ */
+export interface FournaiseDeLaMachine {
+  braises: { case: number; fois: number }[];
+  coups: number[][];
+  blanche: boolean;
+}
 
 /**
- * `jouer_machine(p_mise)` : le résultat tiré, puis les neuf cases tirées au hasard parmi toutes celles qui donnent ce
- * résultat, jamais arrangées. `cases[rouleau]` : [haut, milieu, bas], des symboles 0 à 4 ; la ligne du milieu dit le résultat.
+ * `jouer_machine(p_mise, p_forge)` : le résultat tiré, puis les neuf cases tirées au hasard parmi toutes celles qui donnent ce
+ * résultat, jamais arrangées. `cases[rouleau]` : [haut, milieu, bas], des symboles 0 à 5 (5, la braise) ; la ligne du milieu
+ * dit le résultat, sauf trois braises n'importe où : la fournaise, tirée elle aussi avant que les rouleaux tournent.
  */
 export interface CoupDeLaMachine extends CoupDuCasino {
   jeu: "machine";
   resultat: ResultatDeLaMachine;
   cases: [[number, number, number], [number, number, number], [number, number, number]];
+  /** La forge du tirage (la vive si le serveur n'en dit rien). */
+  forge?: ForgeDeLaMachine;
+  /** La fournaise, quand le résultat est 5. */
+  fournaise?: FournaiseDeLaMachine | null;
 }
 
-/** `jouer_course(p_couloir, p_mise)` : le couloir parié et le couloir gagnant (0 à 5). La course s'écrit ensuite pour ce gagnant. */
+/**
+ * `jouer_course(p_paris)` : le couloir gagnant (0 à 5), tiré sans regarder les paris, et ce que rend chaque pari, mise
+ * comprise (seul celui du gagnant rend quelque chose). La course s'écrit ensuite pour ce gagnant.
+ */
 export interface CoupDeLaCourse extends CoupDuCasino {
   jeu: "course";
-  couloir: number;
   gagnant: number;
+  par_pari: Record<string, number>;
 }
 
-/** `jouer_palissade(p_mise)` : les huit choix du statère, 0 à gauche, 1 à droite, et la coupe d'arrivée (0 à 8, le nombre de pas à droite). */
+/**
+ * `jouer_palissade(p_mise, p_table)` : la table jouée, les huit choix du statère, 0 à gauche, 1 à droite, et la coupe
+ * d'arrivée (0 à 8, le nombre de pas à droite). La coupe paie ce que dit la table du coup.
+ */
 export interface CoupDeLaPalissade extends CoupDuCasino {
   jeu: "palissade";
+  table: TableDeLaPalissade;
   chemin: (0 | 1)[];
   coupe: number;
 }
@@ -274,9 +319,9 @@ export interface LectureDuVingtEtUn {
 /** Ce que l'écran écrit d'une partie passée, selon son jeu. */
 export type ResumeDePartie =
   | { jeu: "roue"; numero: number }
-  | { jeu: "machine"; resultat: ResultatDeLaMachine }
-  | { jeu: "course"; couloir: number; gagnant: number }
-  | { jeu: "palissade"; coupe: number }
+  | { jeu: "machine"; resultat: ResultatDeLaMachine; forge?: ForgeDeLaMachine; fournaise?: FournaiseDeLaMachine | null }
+  | { jeu: "course"; gagnant: number; couloir?: number; couloirs?: number[] }
+  | { jeu: "palissade"; coupe: number; table?: TableDeLaPalissade }
   | { jeu: "des"; faces: [number, number] }
   | { jeu: "vingt-et-un"; issues: IssueDuVingtEtUn[] }
   | { jeu: "poker"; sorte: number };

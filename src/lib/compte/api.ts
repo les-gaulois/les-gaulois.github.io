@@ -17,8 +17,8 @@ import type { EtatDeLaMain, NiveauDeLaMain, NumeroDePaquet, PaquetsDeLaMain, Par
 import type { GainsDeLaMain, PartieDuBossRendue } from "../village/contrat-main-boss";
 import type { EtatDesSallesDeLaMain } from "../village/contrat-main-salles";
 import type {
-  CoupDeLaCourse, CoupDeLaMachine, CoupDeLaPalissade, CoupDeLaRoue, CoupDesDes, CoupDuVingtEtUn, EtatDuCasino, LectureDuVingtEtUn, MisesDeLaRoue, MisesDesDes,
-  ReponseDuVingtEtUn, CoupDuPoker, DonneDuPoker,
+  CoupDeLaCourse, CoupDeLaMachine, ForgeDeLaMachine, CoupDeLaPalissade, CoupDeLaRoue, CoupDesDes, CoupDuVingtEtUn, EtatDuCasino, LectureDuVingtEtUn, MisesDeLaCourse, MisesDeLaRoue, MisesDesDes,
+  ReponseDuVingtEtUn, CoupDuPoker, DonneDuPoker, TableDeLaPalissade,
 } from "../village/contrat-casino";
 
 export const SUPABASE_URL = (import.meta.env.PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
@@ -392,12 +392,16 @@ export const casino = {
   etat: (): Promise<EtatDuCasino> => avecDelai(call<EtatDuCasino>("get_casino")),
   /** Un tour de roue avec les paris de la table. */
   roue: (paris: MisesDeLaRoue): Promise<CoupDeLaRoue> => avecDelai(call<CoupDeLaRoue>("jouer_roue", { p_paris: paris })),
-  /** Un tirage de la machine. */
-  machine: (mise: number): Promise<CoupDeLaMachine> => avecDelai(call<CoupDeLaMachine>("jouer_machine", { p_mise: mise })),
-  /** Une course, sur le couloir `couloir` (0 à 5). */
-  course: (couloir: number, mise: number): Promise<CoupDeLaCourse> => avecDelai(call<CoupDeLaCourse>("jouer_course", { p_couloir: couloir, p_mise: mise })),
-  /** Un lâcher de statère à la palissade. */
-  palissade: (mise: number): Promise<CoupDeLaPalissade> => avecDelai(call<CoupDeLaPalissade>("jouer_palissade", { p_mise: mise })),
+  /** Un tirage de la machine, dans la forge choisie. */
+  machine: (mise: number, forge: ForgeDeLaMachine = "vive"): Promise<CoupDeLaMachine> => avecDelai(call<CoupDeLaMachine>("jouer_machine", { p_mise: mise, p_forge: forge })),
+  /** Une course avec les paris de la table : des jetons sur un ou plusieurs couloirs (`c0` à `c5`). */
+  course: (paris: MisesDeLaCourse): Promise<CoupDeLaCourse> => avecDelai(call<CoupDeLaCourse>("jouer_course", { p_paris: paris })),
+  /**
+   * Un lâcher de statère à la palissade, sur la table `table` (la sage, celle de toujours, ou l'ardente). La table sage part
+   * par l'appel d'avant (`p_mise` seul), comme le vingt-et-un sans mise à côté.
+   */
+  palissade: (mise: number, table: TableDeLaPalissade = "sage"): Promise<CoupDeLaPalissade> =>
+    avecDelai(call<CoupDeLaPalissade>("jouer_palissade", table === "sage" ? { p_mise: mise } : { p_mise: mise, p_table: table })).then((c) => ({ ...c, table: c.table ?? "sage" })),
   /** Un lancer de dés avec les paris de la table. */
   des: (paris: MisesDesDes): Promise<CoupDesDes> => avecDelai(call<CoupDesDes>("jouer_des", { p_paris: paris })),
   /**

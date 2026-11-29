@@ -8,6 +8,7 @@ import { EXEMPLES_DU_POKER, SORTES_DU_POKER, conseilDuBarde, type CarteDuPoker }
 import type { CoupDuCasino, CoupDuPoker, DonneDuPoker } from "../../../lib/village/contrat-casino";
 import { motsDuRefus } from "../../../lib/village/ecran-casino";
 import { Etiquette } from "../../jeu/Pixels";
+import { ATTENTE_DE_LA_CARTE, carteDecollable, decoller, type Decollage } from "./carte-decollee";
 import { attendre, montrer, sansMouvement, useLargeurDuJeu } from "./commun";
 import { useCasino } from "./contexte";
 import { PanneauDuCroupier, useCroupier } from "./Croupier";
@@ -22,9 +23,14 @@ import { Pupitre, usePupitre } from "./Pupitre";
  * Le serveur tire la donne et le tirage (`distribuer_poker`, `jouer_poker`) ; l'écran ne fait que retourner les cartes qu'il a
  * reçues. Une animation ne change jamais un résultat. Une main laissée ouverte (jeu quitté, page rechargée) attend son
  * joueur : `get_casino` la rend (`poker`), et elle reprend là où elle était.
+ *
+ * La carte qu'on décolle (maquette du 28 novembre 2026) : après le tirage, les cartes reçues arrivent face cachée ; on glisse
+ * le coin de chacune vers le haut pour la découvrir, ou on la touche, ou « Tout retourner » ; sans geste, elles se retournent
+ * seules, une à une (`carte-decollee.ts`). La main n'est dite qu'une fois toutes ses cartes montrées.
  */
 
-type Phase = "mise" | "anime" | "choix" | "fini";
+/** `devoile` : les cartes du tirage attendent face cachée qu'on les décolle. */
+type Phase = "mise" | "anime" | "choix" | "devoile" | "fini";
 
 const NOMS_DES_RANGS = ["as", "2", "3", "4", "5", "6", "7", "8", "9", "10", "valet", "dame", "roi"];
 const NOMS_DES_ENSEIGNES = ["torques", "flammes", "épées", "chênes"];
@@ -69,10 +75,23 @@ export default function LePoker() {
   const [conseil, setConseil] = useState<boolean[] | null>(null);
   const [bardeMot, setBardeMot] = useState("");
   const [reflechit, setReflechit] = useState(false);
+  // Les cartes du tirage encore face cachée, et de quoi les retourner.
+  const [cachees, setCachees] = useState<boolean[]>([false, false, false, false, false]);
+  const poignees = useRef<(Decollage | null)[]>([]);
+  const minuteur = useRef(0);
+  // Le tirage dont les cartes se montrent : quitté avant la fin, il est compté sans un son ni un mouvement.
+  const aFinir = useRef<CoupDuPoker | null>(null);
+  const casinoRef = useRef(casino);
+  casinoRef.current = casino;
   const monte = useRef(true);
   useEffect(
     () => () => {
       monte.current = false;
+      clearTimeout(minuteur.current);
+      const coup = aFinir.current;
+      aFinir.current = null;
+      if (coup) casinoRef.current.finDeTour({ coup, muet: true });
+      for (const p of poignees.current) p?.arreter();
     },
     [],
   );
@@ -239,10 +258,16 @@ export default function LePoker() {
     setBardeMot("");
     const jetees = [0, 1, 2, 3, 4].filter((i) => !gardes[i]);
     await Promise.all(jetees.map((i) => retourner(i, null)));
-    setMain(coup.main);
-    for (const i of jetees) {
-      SONS_DU_VINGT_ET_UN.carte();
-      await retourner(i, coup.main[i]!);
+    if (jetees.length && carteDecollable() && monte.current) {
+      aFinir.current = coup;
+      await devoiler(jetees, coup.main);
+      aFinir.current = null;
+    } else {
+      setMain(coup.main);
+      for (const i of jetees) {
+        SONS_DU_VINGT_ET_UN.carte();
+        await retourner(i, coup.main[i]!);
+      }
     }
     if (!monte.current) return;
     const s = SORTES_DU_POKER[coup.sorte]!;
@@ -255,6 +280,70 @@ export default function LePoker() {
     setPhase("fini");
   }
 
+  /**
+   * Les cartes du tirage arrivent face cachée, puis chacune attend qu'on la décolle. Se résout quand toutes se voient. Sans
+   * geste pendant quelques secondes, elles se retournent seules, une à une : la main ne reste jamais bloquée.
+   */
+  async function devoiler(jetees: readonly number[], finale: readonly CarteDuPoker[]): Promise<void> {
+    const cache = [0, 1, 2, 3, 4].map((i) => jetees.includes(i));
+    setMain([...finale]);
+    setCachees(cache);
+    setPhase("devoile");
+    crou.dit("Vos nouvelles cartes", jetees.length > 1 ? "Glissez leur coin vers le haut" : "Glissez son coin vers le haut");
+    crou.visage("");
+    // elles arrivent du sabot, l'une après l'autre, face cachée
+    jetees.forEach((i, k) => {
+      const cv = toiles.current[i];
+      window.setTimeout(() => {
+        if (!monte.current) return;
+        SONS_DU_VINGT_ET_UN.carte();
+        cv?.animate?.([{ transform: "translateY(-18px)", opacity: 0.3 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.2,.8,.3,1)" });
+      }, k * 110);
+    });
+    await attendre(260 + jetees.length * 110);
+    if (!monte.current) return;
+    const reste = new Set<number>();
+    let toutes: () => void = () => undefined;
+    const vues = new Promise<void>((ok) => (toutes = ok));
+    poignees.current = [];
+    for (const i of jetees) {
+      const cv = toiles.current[i];
+      const bouton = cv?.parentElement;
+      if (!cv || !bouton) continue;
+      reste.add(i);
+      const d = decoller({ boite: bouton, toile: cv, face: face(finale[i]!), prise: bouton, delai: null, surGeste: () => attendreUnGeste() });
+      poignees.current[i] = d;
+      void d.vue.then(() => {
+        poignees.current[i] = null;
+        reste.delete(i);
+        setCachees((c) => c.map((v, k) => (k === i ? false : v)));
+        if (monte.current) dire(`${nomDeLaCarte(finale[i]!)}.`);
+        // le clavier passe à la carte suivante encore cachée
+        const suivante = [...reste][0];
+        if (suivante !== undefined && (document.activeElement === bouton || document.activeElement === document.body)) toiles.current[suivante]?.parentElement?.focus({ preventScroll: true });
+        if (!reste.size) toutes();
+        else attendreUnGeste();
+      });
+    }
+    if (!reste.size) return;
+    // « Tirer » s'est éteint : le clavier passe à la première carte cachée.
+    const a = document.activeElement;
+    if (!a || a === document.body || salle.current?.contains(a)) toiles.current[jetees[0]!]?.parentElement?.focus({ preventScroll: true });
+    attendreUnGeste();
+    await vues;
+    clearTimeout(minuteur.current);
+  }
+  /** Sans geste pendant quelques secondes, les cartes cachées se retournent seules ; une carte tenue attend encore. */
+  function attendreUnGeste(ms = ATTENTE_DE_LA_CARTE): void {
+    clearTimeout(minuteur.current);
+    minuteur.current = window.setTimeout(() => (poignees.current.some((p) => p?.tenue) ? attendreUnGeste(1200) : toutRetourner(320)), ms);
+  }
+  /** Retourne les cartes encore cachées, une à une. */
+  function toutRetourner(ecart = 160): void {
+    clearTimeout(minuteur.current);
+    poignees.current.flatMap((p, i) => (p ? [i] : [])).forEach((i, k) => window.setTimeout(() => poignees.current[i]?.retourner(), k * ecart));
+  }
+
   function rejouer(): void {
     if (phaseRef.current !== "fini") return;
     pup.memes();
@@ -265,6 +354,14 @@ export default function LePoker() {
   const lignes = useMemo(() => SORTES_DU_POKER.map((s, i) => ({ ...s, i })).filter((s) => s.fois > 0).reverse(), []);
   const etroit = W < 520;
 
+  // La main dite, « Rejouer » paraît : le clavier, resté sur une carte éteinte, y passe.
+  useEffect(() => {
+    if (phase !== "fini") return;
+    const a = document.activeElement as HTMLButtonElement | null;
+    if (a && a !== document.body && !a.disabled) return;
+    salle.current?.querySelector<HTMLElement>(".pk-rejouer")?.focus({ preventScroll: true });
+  }, [phase]);
+
   return (
     <div class="cas-jeu pk-jeu" ref={racine}>
       <div class="pk-salle" ref={salle}>
@@ -273,14 +370,15 @@ export default function LePoker() {
             {[0, 1, 2, 3, 4].map((i) => {
               const c = main?.[i] ?? null;
               const garde = gardes[i]!;
+              const cachee = phase === "devoile" && cachees[i]!;
               return (
                 <button
                   key={i}
                   type="button"
-                  class={`pk-carte ${garde ? "pk-gardee" : ""} ${conseil?.[i] ? "pk-conseil" : ""} ${conseil && !conseil[i] ? "pk-jetee" : ""}`}
+                  class={`pk-carte ${garde ? "pk-gardee" : ""} ${conseil?.[i] ? "pk-conseil" : ""} ${conseil && !conseil[i] ? "pk-jetee" : ""} ${cachee ? "pk-cachee" : ""}`}
                   aria-pressed={phase === "choix" ? garde : undefined}
-                  aria-label={c ? `${nomDeLaCarte(c)}${phase === "choix" ? (garde ? ", gardée" : ", à jeter") : ""}` : "Carte retournée"}
-                  disabled={phase !== "choix"}
+                  aria-label={cachee ? "Nouvelle carte, face cachée : glissez son coin vers le haut, ou appuyez pour la retourner" : c ? `${nomDeLaCarte(c)}${phase === "choix" ? (garde ? ", gardée" : ", à jeter") : ""}` : "Carte retournée"}
+                  disabled={phase !== "choix" && !cachee}
                   onClick={() => basculer(i)}
                 >
                   <canvas
@@ -296,14 +394,23 @@ export default function LePoker() {
               );
             })}
           </div>
-          <div class={`pk-sorte ${sorte !== null ? "pk-vue" : ""}`} aria-hidden="true">
-            {sorte !== null && <Mots t={SORTES_DU_POKER[sorte]!.nom} couleur={SORTES_DU_POKER[sorte]!.fois ? "orvif" : "creme"} relief="cerne" p={etroit ? 2 : 3} muet />}
+          <div class="pk-pied">
+            <div class={`pk-sorte ${sorte !== null ? "pk-vue" : ""}`} aria-hidden="true">
+              {sorte !== null && <Mots t={SORTES_DU_POKER[sorte]!.nom} couleur={SORTES_DU_POKER[sorte]!.fois ? "orvif" : "creme"} relief="cerne" p={etroit ? 2 : 3} muet />}
+            </div>
+            <div class={`pk-indice ${phase === "devoile" ? "pk-vue" : ""}`} aria-hidden="true">
+              <Mots t="Glissez le coin vers le haut" couleur="creme" relief="cerne" plie muet />
+            </div>
           </div>
         </section>
         <PanneauDuCroupier croupier={crou} classe="pk-croupier" />
         <div class="pk-gestes cas-panneau jeu-n9">
           <div class="pk-coups">
-            <Bouton ton="or" icone="cartes" mot="Tirer" nom="Tirer : les cartes non gardées sont remplacées" classe="pk-tirer cas-btn-large" disabled={phase !== "choix"} onClick={() => void tirer()} />
+            {phase === "devoile" ? (
+              <Bouton key="tout" ton="or" icone="cartes" mot="Tout retourner" nom="Tout retourner : les cartes cachées se montrent" classe="pk-tirer cas-btn-large" onClick={() => toutRetourner()} />
+            ) : (
+              <Bouton key="tirer" ton="or" icone="cartes" mot="Tirer" nom="Tirer : les cartes non gardées sont remplacées" classe="pk-tirer cas-btn-large" disabled={phase !== "choix"} onClick={() => void tirer()} />
+            )}
             <button type="button" class="jeu-btn jeu-n9 jeu-btn-bleu pk-barde" title="Le conseil du barde : le meilleur choix" disabled={phase !== "choix" || reflechit} onClick={demanderConseil}>
               <Pic nom="livre" />
               <Mots t={reflechit ? "Le barde compte…" : "Le conseil du barde"} couleur="creme" relief="cerne" muet />

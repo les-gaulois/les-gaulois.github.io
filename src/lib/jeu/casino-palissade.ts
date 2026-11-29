@@ -5,29 +5,38 @@
  * pieu. Le serveur tire le chemin d'abord (`jouer_palissade`) ; la chute ne fait que le suivre, rebond après rebond, et finit
  * toujours dans la coupe tirée.
  *
- * Ici : les rangs des coupes (or, rubis, saphir, argent, bois), les mesures du panneau, ses peintures en points (pieux,
+ * Deux tables (maquette du 28 novembre 2026) : la sage, celle de toujours, et l'ardente (50 fois aux bords, rien aux trois
+ * coupes du milieu), au velours de braise. Le panneau montre la table choisie ; un statère déjà en train de tomber garde la
+ * sienne (`Volee.table`) : sa fête, son étiquette et son rendu sont ceux de son coup.
+ *
+ * Ici : les rangs des coupes (or, rubis, saphir, argent, bois, fer), les mesures du panneau, ses peintures en points (pieux,
  * coupes, plaques gravées, décor), la chute écrite d'après le chemin du serveur, la scène qui anime tout cela, et les sons de
  * la palissade. Rien ne dépend d'un navigateur : la scène reçoit de quoi faire ses images (`FabriqueDImages`) et le pinceau
  * où dessiner. Les chances et les gains sont ceux des règles du serveur (`src/lib/village/casino/palissade.ts`).
  */
-import { CHANCES_DES_COUPES, DIXIEMES_DES_COUPES, RANGEES } from "../village/casino/palissade";
+import type { TableDeLaPalissade } from "../village/contrat-casino";
+import { CHANCES_DES_COUPES, DIXIEMES_PAR_TABLE, RANGEES, dixiemesDeLaCoupe } from "../village/casino/palissade";
 import { gaulois, familier, statere, type Visage } from "./casino-dessins";
 import { SONS, cor, peau, souffle, ton as note } from "./casino-sons";
 import type { FabriqueDImages, ImageDeLaScene, Pinceau } from "./casino-scene";
 import { BORDEAUX, ENCRE, IVOIRE, NOIR, OR, RUBIS, SAPHIR, Toile, borne, cadreOr, disque, ecrisSur, grain, hexDe, largeurDuTexte, lueur, petitsSur, rampe, ton, type Rampe } from "./casino-toile";
 
-/* ---------- Les rangs des coupes : or, rubis, saphir, argent, bois ---------- */
+/* ---------- Les rangs des coupes : or, rubis, saphir, argent, bois, fer ---------- */
 
 /** L'argent des coupes de la moitié (la maquette). */
 export const ARGENT = rampe(["#1c1b28", "#2f2e42", "#46455e", "#5f5e7c", "#8482a3", "#b3b1cf", "#e4e3f4"]);
 /** Le bois des coupes du cinquième (la maquette). */
 export const BOIS = rampe(["#1a0d05", "#3a2010", "#4f2d14", "#6b3f1c", "#8a5527", "#a8682f", "#d9a35c", "#f3d49a"]);
+/** Le fer terne des coupes qui ne rendent rien (la table ardente). */
+export const FER = rampe(["#0a0a0c", "#141418", "#1f1f25", "#2b2b33", "#3a3a44", "#4c4c58", "#62626f", "#7d7d8a"]);
+/** Le velours de la table ardente : la braise, à la place du bordeaux, aux mêmes clartés. */
+export const BRAISE = rampe(["#0d0302", "#1e0603", "#300a03", "#460f04", "#601706", "#7e2208", "#9c320c", "#bb4a14", "#d8722a", "#f4b46a"]);
 
-/** Ce qu'une coupe rend, en dixièmes de la mise : 190, 40, 15, 5 ou 2. */
-export type DixiemesDUneCoupe = 190 | 40 | 15 | 5 | 2;
+/** Ce qu'une coupe rend, en dixièmes de la mise : 190, 40, 15, 5 ou 2 à la table sage ; 500, 80, 5 ou 0 à l'ardente. */
+export type DixiemesDUneCoupe = 500 | 190 | 80 | 40 | 15 | 5 | 2 | 0;
 /** Un rang de coupe : la pierre de sa plaque (classe `cas-<cle>`), sa matière, son chiffre, ses mots. */
 export interface RangDeCoupe {
-  cle: "or" | "rouge" | "bleue" | "argent" | "bois";
+  cle: "or" | "rouge" | "bleue" | "argent" | "bois" | "fer";
   rp: Rampe;
   /** Le chiffre gravé : « 19 », « 1,5 ». */
   signe: string;
@@ -36,21 +45,39 @@ export interface RangDeCoupe {
   /** Son nom court, celui du croupier et de « Vos dernières parties ». */
   court: string;
 }
-export const RANGS_DES_COUPES: Readonly<Record<DixiemesDUneCoupe, RangDeCoupe>> = {
+/** Tous les rangs des deux tables. */
+const RANGS: Readonly<Record<DixiemesDUneCoupe, RangDeCoupe>> = {
+  500: { cle: "or", rp: OR, signe: "50", mots: "50 fois la mise", court: "50 fois la mise" },
   190: { cle: "or", rp: OR, signe: "19", mots: "19 fois la mise", court: "19 fois la mise" },
+  80: { cle: "rouge", rp: RUBIS, signe: "8", mots: "8 fois la mise", court: "8 fois la mise" },
   40: { cle: "rouge", rp: RUBIS, signe: "4", mots: "4 fois la mise", court: "4 fois la mise" },
   15: { cle: "bleue", rp: SAPHIR, signe: "1,5", mots: "une fois et demie la mise", court: "Une fois et demie" },
   5: { cle: "argent", rp: ARGENT, signe: "0,5", mots: "la moitié de la mise", court: "La moitié" },
   2: { cle: "bois", rp: BOIS, signe: "0,2", mots: "le cinquième de la mise", court: "Le cinquième" },
+  0: { cle: "fer", rp: FER, signe: "0", mots: "rien", court: "Rien" },
 };
-/** Les rangs, du plus beau au plus petit (le panneau « Les coupes »). */
-export const ORDRE_DES_RANGS: readonly DixiemesDUneCoupe[] = [190, 40, 15, 5, 2];
-/** Les dixièmes de la coupe `k` (0 à 8). */
-export const dixiemesDe = (k: number): DixiemesDUneCoupe => (DIXIEMES_DES_COUPES[k] ?? 2) as DixiemesDUneCoupe;
-/** Le rang de la coupe `k`. */
-export const rangDeLaCoupe = (k: number): RangDeCoupe => RANGS_DES_COUPES[dixiemesDe(k)];
-/** Les chances d'un rang sur 256 : la somme de ses coupes (une ou deux). */
-export const chancesDuRang = (d: DixiemesDUneCoupe): number => DIXIEMES_DES_COUPES.reduce((a, x, k) => a + (x === d ? (CHANCES_DES_COUPES[k] ?? 0) : 0), 0);
+/** Le rang de ce que rend une coupe, en dixièmes de la mise. */
+export const rangDu = (d: DixiemesDUneCoupe): RangDeCoupe => RANGS[d];
+/** Les rangs de la table sage, celle de toujours. */
+export type DixiemesDeLaSage = 190 | 40 | 15 | 5 | 2;
+export const RANGS_DES_COUPES: Readonly<Record<DixiemesDeLaSage, RangDeCoupe>> = { 190: RANGS[190], 40: RANGS[40], 15: RANGS[15], 5: RANGS[5], 2: RANGS[2] };
+/** Les rangs de la table sage, du plus beau au plus petit. */
+export const ORDRE_DES_RANGS: readonly DixiemesDeLaSage[] = [190, 40, 15, 5, 2];
+/** Les rangs de chaque table, du plus beau au plus petit (le panneau « Les coupes »). */
+export const RANGS_PAR_TABLE: Readonly<Record<TableDeLaPalissade, readonly DixiemesDUneCoupe[]>> = { sage: ORDRE_DES_RANGS, ardente: [500, 80, 5, 0] };
+/** Les dixièmes de la coupe `k` (0 à 8) de la table `table` (la sage sans elle). */
+export const dixiemesDe = (k: number, table: TableDeLaPalissade = "sage"): DixiemesDUneCoupe => dixiemesDeLaCoupe(k, table) as DixiemesDUneCoupe;
+/** Le rang de la coupe `k` de la table `table` (la sage sans elle). */
+export const rangDeLaCoupe = (k: number, table: TableDeLaPalissade = "sage"): RangDeCoupe => RANGS[dixiemesDe(k, table)];
+/** Les chances d'un rang de la table `table` sur 256 : la somme de ses coupes (une, deux ou trois). */
+export const chancesDuRangDeLaTable = (table: TableDeLaPalissade, d: DixiemesDUneCoupe): number => DIXIEMES_PAR_TABLE[table].reduce((a, x, k) => a + (x === d ? (CHANCES_DES_COUPES[k] ?? 0) : 0), 0);
+/** Les chances d'un rang de la table sage sur 256. */
+export const chancesDuRang = (d: DixiemesDUneCoupe): number => chancesDuRangDeLaTable("sage", d);
+/**
+ * La fête d'un rang, la même aux deux tables pour un même rang de pierre : la grande pour l'or (19 ou 50 fois), la belle
+ * pour le rubis (4 ou 8 fois), la petite pour la fois et demie ; rien pour ce qui rend moins que la mise.
+ */
+export const feteDuRang = (d: DixiemesDUneCoupe): "grande" | "belle" | "petite" | null => (d >= 190 ? "grande" : d >= 40 ? "belle" : d === 15 ? "petite" : null);
 /** Le mot d'un rang avec sa majuscule. */
 export const enPhrase = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -206,13 +233,13 @@ export function peindreCoupe(G: MesuresDeLaPalissade, rp: Rampe): { dos: Toile; 
 
 /** La plaque gravée sous une coupe : une pierre taillée à sa matière, le nombre de fois dessus. */
 export function peindrePlaque(Tl: Toile, x0: number, y0: number, w: number, d: DixiemesDUneCoupe): void {
-  const { rp, signe } = RANGS_DES_COUPES[d];
+  const { rp, signe } = RANGS[d];
   const h = 11;
-  const or = d === 190;
+  const or = d >= 190;
   Tl.f(x0, y0, x0 + w, y0 + h, (x, y) => {
     const m = Math.min(x - x0, y - y0, x0 + w - 1 - x, y0 + h - 1 - y);
     const hl = x - x0 + (y - y0) < (w + h) / 2 - 1;
-    return m === 0 ? (or ? ton(OR, 1) : ENCRE) : m === 1 ? rp.t(hl ? 0.8 : 0.18, x, y, 0) : ton(rp, d === 5 || d === 2 ? 2 : 3);
+    return m === 0 ? (or ? ton(OR, 1) : ENCRE) : m === 1 ? rp.t(hl ? 0.8 : 0.18, x, y, 0) : ton(rp, d <= 5 ? 2 : 3);
   });
   const c = or ? ton(OR, 7) : ton(IVOIRE, 6);
   const lt = largeurDuTexte(signe);
@@ -270,10 +297,12 @@ export function dansVelours(G: MesuresDeLaPalissade, x: number, y: number): bool
 }
 
 /**
- * Le décor fixe : cadre d'or, laque (noire la nuit, ivoire le jour), velours bordeaux, consoles, ombres des pieux, dos des
- * coupes et plaques gravées. Rend aussi le devant de chaque coupe, posé par-dessus le statère.
+ * Le décor fixe : cadre d'or, laque (noire la nuit, ivoire le jour), velours bordeaux (de braise à la table ardente),
+ * consoles, ombres des pieux, dos des coupes et plaques gravées de la table `table`. Rend aussi le devant de chaque coupe,
+ * posé par-dessus le statère.
  */
-export function peindreLeDecor(G: MesuresDeLaPalissade, jour: boolean): { decor: Toile; devants: Toile[] } {
+export function peindreLeDecor(G: MesuresDeLaPalissade, jour: boolean, table: TableDeLaPalissade = "sage"): { decor: Toile; devants: Toile[] } {
+  const velours = table === "ardente" ? BRAISE : BORDEAUX;
   const { BW, H, e, DX, DY, CX, Y0, cw, ry, ch, yBouche, yPlaque, pieds, gx, fx, rp } = G;
   const Tl = new Toile(BW, H);
   // la laque : de longs reflets en biais, des losanges à peine visibles, un clou d'or à chaque pointe
@@ -293,7 +322,7 @@ export function peindreLeDecor(G: MesuresDeLaPalissade, jour: boolean): { decor:
     if (!v(x, y)) return v(x - 1, y) || v(x + 1, y) || v(x, y - 1) || v(x, y + 1) ? (jour ? ton(OR, 2) : ENCRE) : null;
     if (!v(x - 1, y) || !v(x + 1, y) || !v(x, y - 1) || !v(x, y + 1)) return OR.t(0.52 + 0.3 * Math.sin((x + y) * 0.13), x, y);
     const loin = Math.hypot((x - CX) / BW, (y - (Y0 + 4 * DY)) / H);
-    return BORDEAUX.t(0.4 - loin * 0.34 + 0.07 * grain(x, y), x, y, 0.6);
+    return velours.t(0.4 - loin * 0.34 + 0.07 * grain(x, y), x, y, 0.6);
   });
   cadreOr(Tl, 0, 0, BW, H, e);
   // les deux consoles d'or
@@ -339,12 +368,12 @@ export function peindreLeDecor(G: MesuresDeLaPalissade, jour: boolean): { decor:
   // le dos des coupes et leurs plaques gravées
   const devants: Toile[] = [];
   for (let k = 0; k < 9; k++) {
-    const c = peindreCoupe(G, rangDeLaCoupe(k).rp);
+    const c = peindreCoupe(G, rangDeLaCoupe(k, table).rp);
     const x0 = xDeLaCoupe(G, k) - cw / 2 - 1;
     for (let y = 2; y < 5; y++) for (let x = 2; x < cw; x++) Tl.m(x0 + x, yBouche - ry - 1 + ch + y - 2, ENCRE, 0.3);
     Tl.pose(c.dos, x0, yBouche - ry - 1);
     devants.push(c.dev);
-    peindrePlaque(Tl, xDeLaCoupe(G, k) - (DX - 2) / 2, yPlaque, DX - 2, dixiemesDe(k));
+    peindrePlaque(Tl, xDeLaCoupe(G, k) - (DX - 2) / 2, yPlaque, DX - 2, dixiemesDe(k, table));
   }
   const mot = "FOIS LA MISE";
   ecrisSur(Tl, mot, Math.round(CX - largeurDuTexte(mot) / 2), yPlaque + 14, ton(OR, 6), ENCRE);
@@ -386,6 +415,8 @@ export interface Volee<C = unknown> {
   fini: boolean;
   dedans: boolean;
   coup: C;
+  /** La table du coup (la sage sans elle) : celle du lâcher, même si l'écran en a choisi une autre depuis. */
+  table?: TableDeLaPalissade;
 }
 /** La pesanteur de la chute, pour un panneau à l'échelle `s`. */
 const pesanteur = (G: MesuresDeLaPalissade): number => 620 * G.s;
@@ -501,6 +532,7 @@ export const SONS_DE_LA_PALISSADE = {
 export type SurArrivee<C> = (v: Volee<C>, pose: boolean) => number;
 
 interface Fete {
+  table: TableDeLaPalissade;
   k: number;
   t: number;
   duree: number;
@@ -541,13 +573,19 @@ export class SceneDeLaPalissade<C> {
   private pieuVif: ImageDeLaScene | null = null;
   private piece: ImageDeLaScene | null = null;
   private halo: ImageDeLaScene | null = null;
-  private banniere: ImageDeLaScene | null = null;
+  private bannieres: Partial<Record<TableDeLaPalissade, ImageDeLaScene>> = {};
+  private braise: ImageDeLaScene | null = null;
+  /** La table que montre le panneau, et celle des prochains lâchers. */
+  table: TableDeLaPalissade = "sage";
   private vis: Visage = "";
   readonly pieux: { x: number; y: number; coup: number }[] = [];
   readonly volees: Volee<C>[] = [];
   private readonly eclats: Eclat[] = [];
   private readonly gains: GainAffiche[] = [];
-  private readonly coupes = Array.from({ length: 9 }, () => ({ saut: 0, lum: -1 }));
+  /** Chaque coupe : son saut, la lueur de sa plaque, et la table du dernier statère arrivé (sa plaque dit le gain de celle-là). */
+  private readonly coupes = Array.from({ length: 9 }, () => ({ saut: 0, lum: -1, table: "sage" as TableDeLaPalissade }));
+  /** Les plaques gravées des deux tables, coupe par coupe, à poser sur celle du décor quand un statère d'une autre table y arrive. */
+  private plaques: Record<TableDeLaPalissade, ImageDeLaScene[]> = { sage: [], ardente: [] };
   private poses: number[] = [];
   private fete: Fete | null = null;
   private readonly perso = { sy: 1, v: 0, y: 0, vy: 0 };
@@ -563,8 +601,12 @@ export class SceneDeLaPalissade<C> {
     this.sansMouvement = options.sansMouvement ?? (() => false);
   }
 
-  /** Repeint les images (après un changement de taille ou de thème). Une chute en route à une autre taille est posée d'un coup. */
-  preparer(W: number, jour: boolean): boolean {
+  /**
+   * Repeint les images (après un changement de taille, de thème ou de table). Une chute en route à une autre taille est
+   * posée d'un coup ; un changement de table ne touche pas aux statères qui tombent (chacun garde la sienne).
+   */
+  preparer(W: number, jour: boolean, table: TableDeLaPalissade = this.table): boolean {
+    this.table = table;
     const g = mesurerLaPalissade(W);
     const change = g.BW !== this.G.BW || g.H !== this.G.H;
     if (change) for (const v of this.volees.splice(0)) this.arrivee(v, true);
@@ -580,10 +622,21 @@ export class SceneDeLaPalissade<C> {
     const h = new Toile(2 * R, 2 * R);
     lueur(h, R, R, R, 0.9, ton(OR, 6));
     this.halo = f.image(h);
-    this.banniere = f.image(etiquetteDeGain("19 FOIS LA MISE", true));
+    this.bannieres = { sage: f.image(etiquetteDeGain("19 FOIS LA MISE", true)), ardente: f.image(etiquetteDeGain("50 FOIS LA MISE", true)) };
+    // la braise d'un statère lâché à la table ardente : une lueur rouge et fixe autour de lui
+    const B = Math.max(4, Math.round(g.piece * 0.95));
+    const lb = new Toile(2 * B, 2 * B);
+    lueur(lb, B, B, B, 0.75, ton(RUBIS, 5));
+    this.braise = f.image(lb);
+    for (const t of ["sage", "ardente"] as const)
+      this.plaques[t] = Array.from({ length: 9 }, (_, k) => {
+        const pl = new Toile(g.DX - 2, 11);
+        peindrePlaque(pl, 0, 0, g.DX - 2, dixiemesDe(k, t));
+        return f.image(pl);
+      });
     this.pieux.length = 0;
     for (let r = 0; r < RANGEES; r++) for (let j = 0; j <= r; j++) this.pieux.push({ x: xDuPieu(g, r, j), y: yDuPieu(g, r), coup: 0 });
-    const d = peindreLeDecor(g, jour);
+    const d = peindreLeDecor(g, jour, table);
     this.decor = f.image(d.decor);
     this.devants = d.devants.map((t) => f.image(t));
     this.eclats.length = 0;
@@ -597,17 +650,20 @@ export class SceneDeLaPalissade<C> {
     this.vis = v;
   }
 
-  /** Un statère lâché : sa chute suit le chemin du serveur jusque dans la coupe `k`. */
-  lancer(chemin: readonly number[], k: number, m: number, coup: C): void {
+  /** Un statère lâché à la table `table` (celle du panneau sans elle) : sa chute suit le chemin du serveur jusque dans la coupe `k`. */
+  lancer(chemin: readonly number[], k: number, m: number, coup: C, table: TableDeLaPalissade = this.table): void {
     this.poses = [];
     for (let i = this.gains.length - 1; i >= 0; i--) if (this.gains[i]!.fixe) this.gains.splice(i, 1);
-    this.volees.push(ecrireLaChute(this.G, chemin, k, m, coup, this.alea));
+    const v = ecrireLaChute(this.G, chemin, k, m, coup, this.alea);
+    v.table = table;
+    this.volees.push(v);
     this.perso.v = -3.2;
   }
 
   /** Le statère est dans sa coupe : la coupe réagit, ce qui revient s'affiche, le croupier et la pie fêtent les beaux gains. */
   arrivee(v: Volee<C>, pose: boolean): void {
-    const d = dixiemesDe(v.k);
+    const table = v.table ?? "sage";
+    const fete = feteDuRang(dixiemesDe(v.k, table));
     const rendu = this.surArrivee(v, pose);
     const c = this.coupes[v.k]!;
     if (pose) {
@@ -618,18 +674,21 @@ export class SceneDeLaPalissade<C> {
     }
     c.saut = pose ? 0 : 1;
     c.lum = 0;
+    c.table = table;
     const { texte, fort } = texteDuRendu(rendu, v.m);
     this.gains.push({ im: this.fabrique.image(etiquetteDeGain(texte, fort)), x: xDeLaCoupe(this.G, v.k), y: this.G.yBouche - this.G.ry - 9, t: 0, fixe: pose });
-    if (d >= 40) this.fete = { k: v.k, t: 0, duree: d === 190 ? 6.5 : 3.4, grande: d === 190, sauts: d === 190 ? 3 : 1 };
-    if (!pose && d >= 15) {
-      this.perso.vy = d >= 40 ? -46 : -24;
-      this.oiseau.vy = d >= 40 ? -30 : 0;
+    if (fete === "grande" || fete === "belle") this.fete = { table, k: v.k, t: 0, duree: fete === "grande" ? 6.5 : 3.4, grande: fete === "grande", sauts: fete === "grande" ? 3 : 1 };
+    if (!pose && fete) {
+      this.perso.vy = fete === "petite" ? -24 : -46;
+      this.oiseau.vy = fete === "petite" ? 0 : -30;
     }
   }
 
   /** Sans mouvement (pause, mouvement réduit) : le statère est posé tout de suite dans la coupe tirée. */
-  poserUnStatere(chemin: readonly number[], k: number, m: number, coup: C): void {
-    this.arrivee(ecrireLaChute(this.G, chemin, k, m, coup, this.alea), true);
+  poserUnStatere(chemin: readonly number[], k: number, m: number, coup: C, table: TableDeLaPalissade = this.table): void {
+    const v = ecrireLaChute(this.G, chemin, k, m, coup, this.alea);
+    v.table = table;
+    this.arrivee(v, true);
   }
 
   /** Sans mouvement : chaque statère en route est posé dans sa coupe, tout s'arrête. */
@@ -785,7 +844,10 @@ export class SceneDeLaPalissade<C> {
     for (const v of this.volees)
       if (!v.fini) {
         if (v.dedans) dansLaCoupe(() => piece(v.x, v.y, 0));
-        else piece(v.x, v.y, v.tour);
+        else {
+          if (v.table === "ardente" && this.braise) g.drawImage(this.braise, Math.round(v.x - this.braise.width / 2), Math.round(v.y - this.braise.height / 2));
+          piece(v.x, v.y, v.tour);
+        }
       }
     for (const k of this.poses) dansLaCoupe(() => piece(xDeLaCoupe(G, k), yBouche - 2, 0));
     for (let k = 0; k < 9; k++) {
@@ -795,6 +857,14 @@ export class SceneDeLaPalissade<C> {
       if (dev) {
         if (e > 0) pied(dev, xDeLaCoupe(G, k), bas, 1 + 0.08 * Math.sin(e * Math.PI) * e, 1 - 0.12 * Math.sin(e * Math.PI) * e);
         else g.drawImage(dev, xDeLaCoupe(G, k) - cw / 2 - 1, yBouche - ry - 1);
+      }
+      // La plaque de la coupe touchée dit le gain de la table du statère qui y est tombé : si la table a changé pendant sa
+      // chute, la plaque de sa table est posée sur celle du décor tant que la lueur dure, puis s'efface lentement.
+      const autre = c.lum >= 0 && c.table !== this.table ? this.plaques[c.table][k] : undefined;
+      if (autre) {
+        g.globalAlpha = calme ? 1 : Math.max(0, Math.min(1, (3.2 - c.lum) / 1));
+        g.drawImage(autre, xDeLaCoupe(G, k) - (G.DX - 2) / 2, G.yPlaque);
+        g.globalAlpha = 1;
       }
       // la plaque de la coupe touchée s'entoure d'or, lentement
       if (c.lum >= 0) {
@@ -825,10 +895,11 @@ export class SceneDeLaPalissade<C> {
       g.drawImage(x.im, Math.round(borne(x.x - x.im.width / 2, G.e + 1, BW - G.e - 1 - x.im.width)), Math.round(y - x.im.height / 2));
       g.globalAlpha = 1;
     }
-    if (fete?.grande && !calme && this.banniere) {
+    const banniere = fete ? this.bannieres[fete.table] : null;
+    if (fete?.grande && !calme && banniere) {
       const a = Math.min(1, fete.t / 1) * Math.min(1, (fete.duree - fete.t) / 1.2);
       g.globalAlpha = Math.max(0, a);
-      g.drawImage(this.banniere, Math.round(G.CX - this.banniere.width / 2), G.e + 3);
+      g.drawImage(banniere, Math.round(G.CX - banniere.width / 2), G.e + 3);
       g.globalAlpha = 1;
     }
   }
@@ -878,10 +949,10 @@ export function lacherPermis(heures: readonly number[], maintenant: number): boo
 
 /* ---------- Les règles en mots, d'après celles du serveur ---------- */
 
-const FOIS_EN_MOTS: Readonly<Record<DixiemesDUneCoupe, string>> = { 190: "19 fois", 40: "4 fois", 15: "une fois et demie", 5: "la moitié", 2: "le cinquième" };
-/** Ce que paient les neuf coupes, de gauche à droite : « 19 fois la mise, 4 fois, une fois et demie, … ». */
-export function coupesEnMots(): string {
-  return DIXIEMES_DES_COUPES.map((d, k) => FOIS_EN_MOTS[d as DixiemesDUneCoupe] + (k === 0 ? " la mise" : "")).join(", ");
+const FOIS_EN_MOTS: Readonly<Record<DixiemesDUneCoupe, string>> = { 500: "50 fois", 190: "19 fois", 80: "8 fois", 40: "4 fois", 15: "une fois et demie", 5: "la moitié", 2: "le cinquième", 0: "rien" };
+/** Ce que paient les neuf coupes de la table `table` (la sage sans elle), de gauche à droite : « 19 fois la mise, 4 fois, … ». */
+export function coupesEnMots(table: TableDeLaPalissade = "sage"): string {
+  return DIXIEMES_PAR_TABLE[table].map((d, k) => FOIS_EN_MOTS[d as DixiemesDUneCoupe] + (k === 0 ? " la mise" : "")).join(", ");
 }
 /** Combien de fois le statère tombe dans chaque coupe sur 256 lâchers : « 1 fois, 8 fois, … et 1 fois ». */
 export function chancesEnMots(): string {

@@ -10,6 +10,7 @@ import { nombreEcrit } from "../jeu/ecriture";
 import { ROUGES } from "../jeu/casino-roue";
 import type { Croupier } from "../jeu/casino-dessins";
 import { SORTES_DU_POKER } from "./casino/poker";
+import { FOIS_DE_LA_MACHINE, FOURNAISE, TABLES_DES_FORGES, estUneForge, foisDeLaFournaise } from "./casino/machine";
 import {
   type BilanDuCasino,
   type MainDuPoker,
@@ -165,10 +166,22 @@ function lireBilan(v: unknown): BilanDuCasino | null {
 /** Rouge ou bleu, d'après le numéro de la roue. */
 export const couleurDuNumero = (n: number): "rouge" | "bleu" => (ROUGES.has(n) ? "rouge" : "bleu");
 
-const TITRES_DE_LA_MACHINE: readonly string[] = ["Trois statères", "Trois torques", "Trois enseignes", "Trois amphores", "Brin de gui"];
-const FOIS_DE_LA_MACHINE: readonly number[] = [100, 20, 5, 2, 1];
+const TITRES_DE_LA_MACHINE: readonly string[] = ["Trois statères", "Trois torques", "Trois enseignes", "Trois amphores", "Brin de gui", "La fournaise"];
+/**
+ * Ce qu'a rendu un coup de la machine, en fois la mise : selon sa forge (la table d'avant pour un coup joué sans forge) ; la
+ * fournaise, ses braises et la forge blanche ; `null` si le résumé ne le dit pas.
+ */
+function foisDuResume(r: Extract<ResumeDePartie, { jeu: "machine" }>): number | null {
+  if (r.resultat === FOURNAISE) {
+    const f = r.fournaise;
+    return f && Array.isArray(f.braises) && f.braises.every((b) => typeof b?.fois === "number") ? foisDeLaFournaise(f) : null;
+  }
+  return (estUneForge(r.forge) ? TABLES_DES_FORGES[r.forge].fois : FOIS_DE_LA_MACHINE)[r.resultat] ?? null;
+}
 /** Les coupes de la palissade, de la case 0 (tout à gauche) à la case 8 (tout à droite), et leur nom court. */
 const COUPES_DE_LA_PALISSADE = ["19 fois la mise", "4 fois la mise", "Une fois et demie", "La moitié", "Le cinquième", "La moitié", "Une fois et demie", "4 fois la mise", "19 fois la mise"] as const;
+/** Les coupes de la table ardente de la palissade (maquette du 28 novembre 2026). */
+const COUPES_ARDENTES = ["50 fois la mise", "8 fois la mise", "La moitié", "Rien", "Rien", "Rien", "La moitié", "8 fois la mise", "50 fois la mise"] as const;
 const ISSUES: Readonly<Record<IssueDuVingtEtUn, string>> = { gagne: "gagnée", egal: "égalité", perdu: "perdue", "vingt-et-un": "21 d'entrée" };
 
 /**
@@ -183,12 +196,14 @@ export function resumeDeLaPartie(r: ResumeDePartie): string {
       if (typeof r.resultat !== "number") return "";
       if (r.resultat < 0) return "Pas de trio";
       if (r.resultat === 4) return "Gui : mise rendue";
-      return `${TITRES_DE_LA_MACHINE[r.resultat] ?? ""} : ${FOIS_DE_LA_MACHINE[r.resultat] ?? ""} fois`;
+      const titre = TITRES_DE_LA_MACHINE[r.resultat] ?? "";
+      const fois = foisDuResume(r);
+      return fois === null ? titre : `${titre} : ${fois} fois`;
     }
     case "course":
       return typeof r.gagnant === "number" ? `Couloir ${r.gagnant + 1}` : "";
     case "palissade":
-      return COUPES_DE_LA_PALISSADE[r.coupe] ?? "";
+      return r.table === "ardente" ? `Ardente : ${(COUPES_ARDENTES[r.coupe] ?? "").toLowerCase()}` : (COUPES_DE_LA_PALISSADE[r.coupe] ?? "");
     case "des": {
       if (!Array.isArray(r.faces) || r.faces.length !== 2) return "";
       const [a, b] = r.faces;
@@ -214,11 +229,18 @@ export function resumeDuCoup(coup: CoupDuCasino & Record<string, unknown>): Resu
     case "roue":
       return typeof coup["numero"] === "number" ? { jeu: "roue", numero: coup["numero"] } : null;
     case "machine":
-      return typeof coup["resultat"] === "number" ? ({ jeu: "machine", resultat: coup["resultat"] } as ResumeDePartie) : null;
+      return typeof coup["resultat"] === "number"
+        ? ({
+            jeu: "machine",
+            resultat: coup["resultat"],
+            ...(estUneForge(coup["forge"]) ? { forge: coup["forge"] } : {}),
+            ...(coup["fournaise"] && typeof coup["fournaise"] === "object" ? { fournaise: coup["fournaise"] } : {}),
+          } as ResumeDePartie)
+        : null;
     case "course":
-      return typeof coup["couloir"] === "number" && typeof coup["gagnant"] === "number" ? { jeu: "course", couloir: coup["couloir"], gagnant: coup["gagnant"] } : null;
+      return typeof coup["gagnant"] === "number" ? { jeu: "course", gagnant: coup["gagnant"] } : null;
     case "palissade":
-      return typeof coup["coupe"] === "number" ? { jeu: "palissade", coupe: coup["coupe"] } : null;
+      return typeof coup["coupe"] === "number" ? { jeu: "palissade", coupe: coup["coupe"], ...(coup["table"] === "ardente" ? { table: "ardente" as const } : {}) } : null;
     case "des":
       return Array.isArray(coup["faces"]) && coup["faces"].length === 2 ? { jeu: "des", faces: coup["faces"] as [number, number] } : null;
     case "vingt-et-un":

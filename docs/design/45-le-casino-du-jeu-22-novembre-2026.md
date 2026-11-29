@@ -100,13 +100,25 @@ lumières, mêmes sons ; ne pas les changer sans la demande du pilote. Code de C
   dépasse la bourse ou le reste du jour (sauf en essai GOD). Le druide conseille d'après les seules cartes visibles. Une
   main laissée ouverte (jeu quitté, page rechargée) se pose d'un coup et reprend où elle était (`lire_vingt_et_un`).
   Au clavier, le focus va à « Tirer » après la donne et à « Rejouer » après la main.
+- **La carte qu'on décolle** (maquette validée par le pilote le 28 novembre 2026 ; `carte-decollee.ts`, dessin
+  `dosDecolle` de `casino-vingt-et-un.ts`, classes `vu-prise`, `vu-rabat`, `vu-indice`, `pk-cachee`, `pk-indice`) : au
+  vingt-et-un, la carte cachée du croupier quand elle se retourne (si une main du joueur tient encore) et la carte reçue en
+  doublant ; au poker, les cartes du tirage. La carte, déjà tirée par le serveur, attend face cachée, le coin bas droit à
+  peine levé, qui respire lentement. On glisse ce coin vers le haut (doigt ou souris) : le dos se replie en points, revers
+  d'ivoire et ombre portée, et la face paraît dessous, à l'endroit ; arrivé au haut de la carte, le dos s'envole. Lâchée
+  tôt, elle retombe. Un clic, Entrée ou Espace la retourne d'un coup ; sans geste, elle se retourne seule au bout de 6
+  secondes (3,5 après un lâcher) : le jeu ne reste jamais bloqué. Au poker, « Tout retourner » prend la place de « Tirer ».
+  Le focus passe à la carte qui attend. Rien n'est montré ni dit avant elle : la pastille, le croupier et la main du poker
+  attendent qu'elle se voie, et le coin levé ne découvre que le cerne et le filet d'or, les mêmes sur les 52 cartes
+  (testé). « Glissez » est écrit sur la carte même, sans cacher sa voisine. Sous la pause du jeu ou « réduire les
+  animations », la carte se retourne comme avant (`carteDecollable`). Son discret : `frotte`.
 - **La machine du forgeron** (`Machine.tsx`, `casino-machine.ts`) : la machine de laque et d'or peinte à deux tailles (le
   forgeron sur son socle à partir de 1 240 pixels de table), sa table des gains peinte et en grand sur le feutre (une seule colonne sous 920 pixels de table, où la grande machine
   écraserait le pupitre). Le levier
   s'attrape et se tire (il résiste, cède, remonte en ressort), ou un clic, Entrée, Espace ; en bas, la mise part et le serveur
   tire le résultat et les neuf cases (`jouer_machine`), puis les rouleaux tournent et s'arrêtent de gauche à droite, avec un
   rebond, sur ces cases (`bandeDuRouleau`, `posDuRouleau`, testés). Les statères tombent dans le bac, un par dizaine gagnée ;
-  la fête des 20 et 100 fois (fanion, lueur, deux pluies pour 100). La mise est le jeton choisi : le pupitre n'a ni
+  la fête des 20 et 100 fois (fanion, lueur, deux pluies pour 100). Depuis le 28 novembre 2026 (« plus d'adrénaline », maquette validée) : trois forges à choisir au-dessus du pupitre (douce, vive, ardente : une, deux ou trois braises, la table du feutre et les règles suivent la forge, gardée dans le navigateur) ; la braise, sixième symbole, et la fournaise (les neuf cases deviennent des petits rouleaux : les braises posées gardent leur montant, les cases vides tournent toutes au même rythme à chaque coup de marteau, la cendre au-dessus et au-dessous de l'arrivée ; les coups qui restent sur la table peinte) ; le marteau (pendant que ça tourne, un clic sur la fenêtre, Espace ou Entrée arrête tout, étincelles et petite secousse, coupé sous la pause et « réduire les animations ») ; dès 5 fois la mise, la plaque dit tout de suite le vrai gain, sans chiffre qui défile, et la forge chauffe jusqu'à la chaleur du gain (« Belle frappe », « Fer rouge », « Fer blanc », lueur rouge puis blanche, son qui monte) ; le croupier dit le gain et sa chance à la fin. La mise est le jeton choisi : le pupitre n'a ni
   « reprendre » ni « mêmes mises » (son double `usePupitreDeLaMachine` prévient comme celui du commun). « Voir chaque gain » :
   des coups d'essai tirés dans le navigateur, sans appel au serveur, « Rien n'est compté ».
 - **Les dés** (`Des.tsx`, `casino-des.ts`) : la piste de velours vue de trois quarts, le croupier, son renardeau et son
@@ -115,7 +127,7 @@ lumières, mêmes sons ; ne pas les changer sans la demande du pilote. Code de C
   tirages) ; la plaque d'or de la somme. Le tapis de quatorze paris, onze de front ou six sur une table étroite ; les cases
   gagnantes se dorent et gardent leur chiffre (les multiples y passent en crème pour rester AA), leur gain écrit dessus.
 - **La course des familiers** (`Course.tsx`, `casino-course.ts`) : six vrais familiers du site (les dessins du dépôt, tournés
-  vers la droite), une plaque d'or par couloir avec sa cote, un seul couloir par course ; le serveur tire le gagnant, puis la
+  vers la droite), une plaque d'or par couloir avec sa cote, des jetons sur un ou plusieurs couloirs (depuis le 28 novembre 2026 ; la tribune n'exulte que pour un vrai gain) ; le serveur tire le gagnant, puis la
   course est écrite pour lui (`ecrireLaCourse` des règles du serveur) : il passe la ligne le premier, personne ne recule ni
   ne saute (testé, image par image). Le champ de courses de trois quarts (pré, gué, forêt, tribune d'or de vrais Gaulois), la
   caméra qui glisse avec le meneur sans zoomer, la corde où chaque couloir avance, le croupier qui commente à mi-course et
@@ -126,7 +138,9 @@ lumières, mêmes sons ; ne pas les changer sans la demande du pilote. Code de C
   frappés s'enfoncent d'un point et s'éclairent) et finit toujours dans sa coupe (testé sur les 256 chemins). Plusieurs
   lâchers à la suite, 200 au plus en train de tomber ; la barre ne montre jamais un gain avant sa coupe
   (`bourseDesLachers`). Le panneau « Les coupes » et leurs chances sur 256 ; un rendu partiel reste neutre, jamais en or
-  ni avec un « + ».
+  ni avec un « + ». La table ardente (28 novembre 2026), à choisir sous les jetons : velours couleur braise, coupes du milieu en fer
+  (rien), plaques et panneau qui suivent la table ; un statère déjà en train de tomber garde la sienne, et sa coupe dit son vrai
+  gain.
 - **Le plafond du jour, lisible d'un coup d'œil** (24 novembre 2026, demande du pilote : « que ce soit mieux lisible quand on
   dépasse ce montant ») : atteint, un bandeau en tête du hall (« Plafond du jour atteint », ce qui a été misé, le compte à
   rebours jusqu'à minuit, heure de Paris, en grands chiffres) et, dans chaque pupitre, les jetons et le bouton d'or éteints

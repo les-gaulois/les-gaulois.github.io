@@ -12,7 +12,7 @@
 import { FAMILIER_LARGEUR, casesDuFamilier } from "../../../supabase/functions/code-discord/familiers/familier";
 import { familierDe } from "../../../supabase/functions/code-discord/familiers/index";
 import { GAULOIS_LARGEUR, TENUE_DE_DEPART, casesDuGaulois, type Tenue } from "../gaulois";
-import { COULOIRS, TOTAL_DES_PARTS, avancee, ecrireLaCourse, heureDArrivee, type Coureur } from "../village/casino/course";
+import { COULOIRS, TOTAL_DES_PARTS, avancee, couloirsDesMises, ecrireLaCourse, heureDArrivee, type Coureur } from "../village/casino/course";
 import { SONS, peau, souffle, timbale, type Roulement } from "./casino-sons";
 import type { FabriqueDImages, ImageDeLaScene, Pinceau, SurfaceDeLaScene } from "./casino-scene";
 import { AMBRE, BAYER, BORDEAUX, EMERAUDE, ENCRE, IVOIRE, JOUR, NOIR, OR, RUBIS, SAPHIR, Toile, borne, cadreOr, ecrisSur, hex, hexDe, largeurDuTexte, pair, toileDesCases, ton, type Rampe, type Rvb } from "./casino-toile";
@@ -407,6 +407,25 @@ export const placeSurLaCorde = (part: number, large: number): number => Math.rou
 export function motsDuPari(v: number, total: number): [string, string] {
   return [`Couloir ${v + 1}`, `${nombreEcrit(total)} misés, ${nombreEcrit(total * (COULOIRS[v]?.fois ?? 0))} pour la victoire`];
 }
+/** « 2 », « 2 et 5 », « 1, 3 et 6 » : des numéros de couloirs (0 à 5) en mots. */
+const numerosEnMots = (voies: readonly number[]): string => {
+  const n = voies.map((v) => String(v + 1));
+  return n.length > 1 ? `${n.slice(0, -1).join(", ")} et ${n[n.length - 1]}` : (n[0] ?? "");
+};
+/**
+ * Ce que dit le croupier des paris posés sur un ou plusieurs couloirs (maquette du 28 novembre 2026) : un seul couloir, comme
+ * `motsDuPari` ; plusieurs, les couloirs, le total misé et ce que rendrait la victoire de l'un d'eux, du moins au plus (un
+ * seul gagne : jamais la somme des deux).
+ */
+export function motsDesParis(mises: Readonly<Record<string, number>>): [string, string] {
+  const voies = couloirsDesMises(mises);
+  const total = voies.reduce((s, v) => s + (mises[`c${v}`] ?? 0), 0);
+  if (voies.length <= 1) return motsDuPari(voies[0] ?? 0, total);
+  const rendus = voies.map((v) => (mises[`c${v}`] ?? 0) * (COULOIRS[v]?.fois ?? 0));
+  const bas = Math.min(...rendus);
+  const haut = Math.max(...rendus);
+  return [`Couloirs ${numerosEnMots(voies)}`, `${nombreEcrit(total)} misés, ${bas === haut ? nombreEcrit(haut) : `de ${nombreEcrit(bas)} à ${nombreEcrit(haut)}`} si l'un gagne`];
+}
 
 /** Les chances d'un couloir, celles que la plaque écrit : « une fois sur 6 ». */
 export const chanceDuCouloir = (v: number): string => `une fois sur ${COULOIRS[v] ? TOTAL_DES_PARTS / COULOIRS[v].parts : 0}`;
@@ -486,8 +505,17 @@ export class ChampDeCourses {
   ecrit: Coureur[] = [];
   heures: number[] = [];
   gagnant = -1;
-  /** Le couloir du pari (-1 sans pari) : son dossard est d'or, la flèche est au-dessus. */
-  voie = -1;
+  /** Les couloirs des paris (aucun sans pari ; plusieurs depuis la maquette du 28 novembre 2026) : leurs dossards sont d'or, la flèche est au-dessus. */
+  voies: readonly number[] = [];
+  /** Un seul couloir parié (-1 sans pari, le premier s'il y en a plusieurs) : l'écran d'avant et les essais. */
+  get voie(): number {
+    return this.voies[0] ?? -1;
+  }
+  set voie(v: number) {
+    this.voies = v >= 0 ? [v] : [];
+  }
+  /** Le coup rend plus que la mise : seulement alors la tribune exulte. `null` (essais, écran d'avant) : un couloir parié gagnant suffit. */
+  vraiGain: boolean | null = null;
   /** La fête de la tribune, de 1 à 0 après l'arrivée. */
   fete = 0;
   private lueur = 0;
@@ -1043,7 +1071,7 @@ export class ChampDeCourses {
     });
     this.finDesSons();
     this.phase = "paris";
-    this.voie = -1;
+    this.voies = [];
     this.gagnant = -1;
     this.t = 0;
     this.annonce = false;
@@ -1232,7 +1260,7 @@ export class ChampDeCourses {
     if (this.annonce) return;
     this.annonce = true;
     this.fete = 1;
-    const gagne = this.voie === this.gagnant;
+    const gagne = this.vraiGain ?? this.voies.includes(this.gagnant);
     const c = this.clameur;
     if (c) {
       c.regle(gagne ? 0.05 : 0.03, 820);
@@ -1408,7 +1436,7 @@ export class ChampDeCourses {
     for (const c of this.coureurs) {
       const b = base(c.voie);
       const sx = Math.round(c.x - cam - c.w / 2) + biais(b);
-      const mien = c.voie === this.voie;
+      const mien = this.voies.includes(c.voie);
       if (sx < -10 || sx > W + 10) continue;
       const y = b - c.h - 18 - Math.round(c.hop * 0.4);
       g.drawImage(this.img(`d|${c.voie}|${mien}`, () => dossard(c.voie, mien)), sx - 6, y);

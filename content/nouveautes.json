@@ -76,6 +76,17 @@
   },
   {
     "date": "2026-11-28",
+    "kind": "nouveau",
+    "rank": "top",
+    "title": "La fournaise et trois forges au casino",
+    "body": "Trois forges au choix à la machine, et la fournaise où chaque braise reste. Une palissade ardente, des jetons sur plusieurs couloirs, et des cartes à décoller au vingt-et-un et au poker.",
+    "link": {
+      "href": "/village#casino",
+      "label": "Le casino"
+    }
+  },
+  {
+    "date": "2026-11-28",
     "kind": "ameliore",
     "rank": "staff",
     "title": "Le nouveau duel en mouvement",

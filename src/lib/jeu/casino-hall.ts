@@ -107,7 +107,8 @@ function pierre(rp: typeof RUBIS, losange: boolean): Toile {
 export type TirageDeLaVignette =
   | { jeu: "machine"; signes: readonly [Toile, Toile, Toile] }
   | { jeu: "course"; gagnant: number }
-  | { jeu: "palissade"; coupe: number }
+  /** `table` : la table ardente (28 novembre 2026), ses coupes du milieu vides ; sans elle, la sage. */
+  | { jeu: "palissade"; coupe: number; table?: "sage" | "ardente" }
   | { jeu: "des"; faces: readonly [number, number] }
   | { jeu: "poker"; cartes: readonly CarteDuVingtEtUn[] };
 
@@ -296,6 +297,8 @@ const VIGNETTES: Readonly<Record<JeuDuCasino, (Tl: Toile, jour: boolean, tirage?
   },
   palissade(Tl, jour, tirage) {
     const coupe = tirage?.jeu === "palissade" ? tirage.coupe : null;
+    // La table ardente : un fond de braise, l'or aux bords, les trois coupes du milieu de fer (elles ne rendent rien).
+    const ardente = tirage?.jeu === "palissade" && tirage.table === "ardente";
     const w = Tl.w;
     const h = Tl.h;
     const cx = w >> 1;
@@ -310,7 +313,7 @@ const VIGNETTES: Readonly<Record<JeuDuCasino, (Tl: Toile, jour: boolean, tirage?
     });
     Tl.f(x0, y0, x0 + bw, y0 + bh, (x, y) => {
       const d = Math.hypot((x - cx) / bw, (y - y0 - bh * 0.35) / bh);
-      return d < 0.42 ? SAPHIR.t(0.36 - d * 0.6, x, y, 1) : NOIR.t(0.5 - d * 0.5, x, y, 1);
+      return d < 0.42 ? (ardente ? AMBRE : SAPHIR).t(0.36 - d * 0.6, x, y, 1) : NOIR.t(0.5 - d * 0.5, x, y, 1);
     });
     cadreOr(Tl, x0, y0, bw, bh, 3);
     // les pieux d'or, en quinconce
@@ -335,7 +338,7 @@ const VIGNETTES: Readonly<Record<JeuDuCasino, (Tl: Toile, jour: boolean, tirage?
     const by = y0 + bh - 15;
     for (let k = 0; k < n; k++) {
       const e = Math.abs(k - 4) / 4;
-      const rp = e > 0.8 ? OR : e > 0.55 ? AMBRE : e > 0.3 ? RUBIS : BORDEAUX;
+      const rp = ardente ? (e > 0.8 ? OR : e > 0.55 ? AMBRE : e > 0.3 ? BORDEAUX : NOIR) : e > 0.8 ? OR : e > 0.55 ? AMBRE : e > 0.3 ? RUBIS : BORDEAUX;
       Tl.f(bx + k * cw + 1, by, bx + (k + 1) * cw, by + 10, (x, y) => rp.t(0.66 - (y - by) * 0.03 + (y === by ? 0.2 : 0), x, y, 0.6));
       Tl.r(bx + k * cw, by - 3, 1, 13, ton(OR, 3));
     }

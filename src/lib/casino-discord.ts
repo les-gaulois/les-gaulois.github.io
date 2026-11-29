@@ -31,14 +31,28 @@ import { imageMessage, postWithImage, textMessage, type LinkButton } from "./dis
 import { fmtInt } from "./format";
 import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import { parseNoted, siteLink } from "./salon-discord";
-import { COULOIRS, TOTAL_DES_PARTS, renduDeLaCourse } from "./village/casino/course";
+import { COULOIRS, TOTAL_DES_PARTS, payerLaCourse, renduDeLaCourse } from "./village/casino/course";
 import { verifierLesParis } from "./village/casino/commun";
 import { IDS_DES_DES, payerLesDes } from "./village/casino/des";
-import { FOIS_DE_LA_MACHINE, SUR_MILLE_DE_LA_MACHINE, lireLaLigne, renduDeLaMachine } from "./village/casino/machine";
-import { CHANCES_DES_COUPES, DIXIEMES_DES_COUPES, RANGEES, coupeDe, renduDeLaCoupe } from "./village/casino/palissade";
+import {
+  FOIS_DE_LA_MACHINE,
+  FOURNAISE,
+  SUR_DIX_MILLE,
+  SUR_MILLE_DE_LA_MACHINE,
+  SYMBOLES_DES_FORGES,
+  estUneForge,
+  foisDeLaFournaise,
+  foisDeLaForge,
+  lireLaFournaise,
+  lireLaLigne,
+  lireLesCases,
+  renduDeLaMachine,
+  surDixMilleDeLaForge,
+} from "./village/casino/machine";
+import { CHANCES_DES_COUPES, DIXIEMES_PAR_TABLE, RANGEES, coupeDe, renduDeLaCoupe } from "./village/casino/palissade";
 import { IDS_DE_LA_ROUE, payerLaRoue } from "./village/casino/roue";
 import { SORTES_DU_POKER, carte as carteDuPoker, nombre as nombreDuPoker, sorteDuPoker, type CarteDuPoker } from "./village/casino/poker";
-import type { ResultatDeLaMachine } from "./village/contrat-casino";
+import { PARIS_DE_LA_COURSE, TABLES_DE_LA_PALISSADE, type ForgeDeLaMachine, type FournaiseDeLaMachine, type ResultatDeLaMachine } from "./village/contrat-casino";
 
 /** Le gain d'un coup, au moins, pour qu'il soit annoncé : celui du serveur (`internal.casino_annonce_seuil`), choisi par le pilote. */
 export const SEUIL_DU_CASINO = 1000;
@@ -75,9 +89,18 @@ export const JEUX: Readonly<Record<JeuAnnonce, { a: string; moyenne: string }>> 
 /** Le tirage d'un coup, tel que le serveur l'a gardé, avec les paris d'une table. */
 export type TirageDuCoup =
   | { jeu: "roue"; numero: number; paris: Record<string, number> }
-  | { jeu: "machine"; resultat: ResultatDeLaMachine; ligne: [number, number, number] }
-  | { jeu: "course"; couloir: number; gagnant: number }
-  | { jeu: "palissade"; coupe: number }
+  /**
+   * La machine : `ligne`, les symboles de la ligne du milieu ; `forge`, la forge du tirage (maquette du 28 novembre 2026 ;
+   * sans elle, la table d'avant, `jouer_machine(p_mise)`) ; `fournaise`, quand trois braises l'ont allumée (résultat 5).
+   */
+  | { jeu: "machine"; resultat: ResultatDeLaMachine; ligne: [number, number, number]; forge?: ForgeDeLaMachine; fournaise?: FournaiseDeLaMachine }
+  /**
+   * La course : `couloir`, le seul couloir parié par l'appel d'avant ; `paris`, les paris d'une course à un ou plusieurs
+   * couloirs (`c0` à `c5`, depuis le 28 novembre 2026). L'un ou l'autre.
+   */
+  | { jeu: "course"; gagnant: number; couloir?: number; paris?: Record<string, number> }
+  /** La palissade : `table` seulement pour l'ardente (depuis le 28 novembre 2026) ; sans elle, la sage. */
+  | { jeu: "palissade"; coupe: number; table?: "ardente" }
   | { jeu: "des"; faces: [number, number]; paris: Record<string, number> }
   | { jeu: "poker"; donne: CarteDuPoker[]; gardes: boolean[]; main: CarteDuPoker[]; sorte: number };
 
@@ -108,29 +131,39 @@ export function foisEnMots(rendu: number, mise: number): string {
   return (rendu * 10) % mise === 0 ? `${ecrit} fois` : `plus de ${ecrit} fois`;
 }
 
+/** Le jeu du coup, comme dans le hall : « à la machine du forgeron » ; « à la palissade ardente » pour sa table ardente. */
+export const aDuTirage = (t: TirageDuCoup): string => (t.jeu === "palissade" && t.table === "ardente" ? "à la palissade ardente" : JEUX[t.jeu].a);
+
+/** Ce qui se dit avant le gain : la main au poker (« Carré, »), la fournaise à la machine (« La fournaise, », « La forge blanche, »). */
+const avantLeGain = (t: TirageDuCoup): string =>
+  t.jeu === "poker" ? `${SORTES_DU_POKER[t.sorte]?.nom ?? ""}, ` : t.jeu === "machine" && t.fournaise ? `${t.fournaise.blanche ? "La forge blanche" : "La fournaise"}, ` : "";
+
 /** « 100 fois sa mise à la machine du forgeron » ; au poker, la main d'abord : « Carré, 25 fois sa mise au poker du barde ». */
-export const titreDuGain = (g: Pick<GrosGain, "mise" | "rendu" | "tirage">): string =>
-  `${g.tirage.jeu === "poker" ? `${SORTES_DU_POKER[g.tirage.sorte]?.nom ?? ""}, ` : ""}${foisEnMots(g.rendu, g.mise)} sa mise ${JEUX[g.tirage.jeu].a}`;
+export const titreDuGain = (g: Pick<GrosGain, "mise" | "rendu" | "tirage">): string => `${avantLeGain(g.tirage)}${foisEnMots(g.rendu, g.mise)} sa mise ${aDuTirage(g.tirage)}`;
 
 const pgcd = (a: number, b: number): number => (b === 0 ? a : pgcd(b, a % b));
 
 /**
  * La chance de ce coup : sur toutes les issues du jeu, également probables, celles qui rendent exactement autant avec les
  * mêmes paris. `sur` et `parmi` réduits : 1 sur 500 à la machine pour 100 fois la mise, 1 sur 24 au couloir de 24 fois,
- * 1 sur 128 aux coupes du bord de la palissade, sur 36 à la roue et aux dés.
+ * 1 sur 128 aux coupes du bord de la palissade, sur 36 à la roue et aux dés. À la machine, celle du résultat dans sa forge
+ * (sur 10 000 ; sur 1 000 pour un tirage d'avant les forges), et pour la fournaise, celle de la fournaise : 1 sur 100.
  */
 export function chanceDuCoup(g: Pick<GrosGain, "mise" | "rendu" | "tirage">): { sur: number; parmi: number } {
   const t = g.tirage;
   let sur: number;
   let parmi: number;
   if (t.jeu === "machine") {
-    sur = SUR_MILLE_DE_LA_MACHINE[t.resultat] ?? 0;
-    parmi = 1000;
+    sur = t.forge ? surDixMilleDeLaForge(t.forge, t.resultat) : (SUR_MILLE_DE_LA_MACHINE[t.resultat] ?? 0);
+    parmi = t.forge ? SUR_DIX_MILLE : 1000;
   } else if (t.jeu === "course") {
-    sur = COULOIRS[t.couloir]?.parts ?? 0;
+    // Plusieurs couloirs : les gagnants qui rendraient autant avec les mêmes paris ; un seul (l'appel d'avant) : le sien.
+    const paris = t.paris;
+    sur = paris ? COULOIRS.reduce((s, c, w) => s + (payerLaCourse(paris, w).total === g.rendu ? c.parts : 0), 0) : (COULOIRS[t.couloir ?? -1]?.parts ?? 0);
     parmi = TOTAL_DES_PARTS;
   } else if (t.jeu === "palissade") {
-    sur = DIXIEMES_DES_COUPES.reduce((s, d, k) => s + (renduDeLaCoupe(g.mise, k) === g.rendu ? (CHANCES_DES_COUPES[k] ?? 0) : 0), 0);
+    const table = t.table ?? "sage";
+    sur = DIXIEMES_PAR_TABLE[table].reduce((s, _d, k) => s + (renduDeLaCoupe(g.mise, k, table) === g.rendu ? (CHANCES_DES_COUPES[k] ?? 0) : 0), 0);
     parmi = 2 ** RANGEES;
   } else if (t.jeu === "poker") {
     ({ sur, parmi } = chanceDuPoker(t, g.mise, g.rendu));
@@ -205,15 +238,25 @@ export const MISE_EN_STATERES = "Misé en statères, qui viennent des points rap
 /** « Une chance sur 500. », « 5 chances sur 36. » */
 export const chanceEnPhrase = (c: { sur: number; parmi: number }): string => `${c.sur > 1 ? `${fmtInt(c.sur)} chances` : "Une chance"} sur ${fmtInt(c.parmi)}.`;
 
+/**
+ * Un coup de la fournaise : sa chance dite est celle d'allumer la fournaise, pas celle de ce gain exact (la forge blanche
+ * seule sort bien plus rarement). Le texte et l'image le disent donc en ces mots.
+ */
+export const estUneFournaise = (t: TirageDuCoup): boolean => t.jeu === "machine" && !!t.fournaise;
+/** « Une chance sur 500. », ou pour la fournaise « La fournaise s'allume une fois sur 100. » */
+export const phraseDeChance = (g: Pick<GrosGain, "mise" | "rendu" | "tirage">): string => {
+  const c = chanceDuCoup(g);
+  return estUneFournaise(g.tirage) ? `La fournaise s'allume ${c.sur > 1 ? `${fmtInt(c.sur)} fois` : "une fois"} sur ${fmtInt(c.parmi)}.` : chanceEnPhrase(c);
+};
+
 /** Ce que l'image dit, en phrases : la description de l'image, et le texte de secours. */
 export function gainEnMots(g: GrosGain): string[] {
-  // au poker, la main d'abord : « Carré, 25 fois sa mise de 50 »
-  const main = g.tirage.jeu === "poker" ? `${SORTES_DU_POKER[g.tirage.sorte]?.nom ?? ""}, ` : "";
-  const fois = `${main}${foisEnMots(g.rendu, g.mise)}`;
+  // au poker, la main d'abord : « Carré, 25 fois sa mise de 50 » ; à la machine, la fournaise
+  const fois = `${avantLeGain(g.tirage)}${foisEnMots(g.rendu, g.mise)}`;
   return [
-    `${nomAffiche(g)} gagne ${fmtInt(gainDe(g))} statères ${JEUX[g.tirage.jeu].a}.`,
+    `${nomAffiche(g)} gagne ${fmtInt(gainDe(g))} statères ${aDuTirage(g.tirage)}.`,
     `${fois.charAt(0).toUpperCase()}${fois.slice(1)} sa mise de ${fmtInt(g.mise)}, le ${dateLongue(g.le)} à ${heureEnMots(g.le)}.`,
-    `${chanceEnPhrase(chanceDuCoup(g))} ${JEUX[g.tirage.jeu].moyenne}`,
+    `${phraseDeChance(g)} ${JEUX[g.tirage.jeu].moyenne}`,
     MISE_EN_STATERES,
   ];
 }
@@ -307,13 +350,26 @@ function tirageDe(l: z.infer<typeof LigneDuServeur>): TirageDuCoup | null {
     return { jeu: "des", faces: r.data.faces, paris: paris.data };
   }
   if (l.jeu === "machine") {
-    const Symbole = z.number().int().min(0).max(FOIS_DE_LA_MACHINE.length - 1);
+    // les symboles 0 à 5 (5, la braise, depuis les forges) ; un tirage sans forge est un tirage d'avant, à cinq symboles
+    const Symbole = z.number().int().min(0).max(SYMBOLES_DES_FORGES - 1);
     const Rouleau = z.tuple([Symbole, Symbole, Symbole]);
-    const r = z.object({ resultat: z.number().int().min(-1).max(FOIS_DE_LA_MACHINE.length - 1), cases: z.tuple([Rouleau, Rouleau, Rouleau]) }).safeParse(l.resultat);
+    const r = z
+      .object({ resultat: z.number().int().min(-1).max(FOURNAISE), cases: z.tuple([Rouleau, Rouleau, Rouleau]), forge: z.unknown().optional(), fournaise: z.unknown().optional() })
+      .safeParse(l.resultat);
     if (!r.success) return null;
+    const { cases, forge } = r.data;
     const resultat = r.data.resultat as ResultatDeLaMachine;
-    if (lireLaLigne(r.data.cases) !== resultat || renduDeLaMachine(l.mise, resultat) !== l.rendu) return null;
-    return { jeu: "machine", resultat, ligne: [r.data.cases[0][1], r.data.cases[1][1], r.data.cases[2][1]] };
+    const ligne: [number, number, number] = [cases[0][1], cases[1][1], cases[2][1]];
+    if (forge === undefined || forge === null) {
+      if (resultat === FOURNAISE || cases.some((c) => c.some((s) => s >= FOIS_DE_LA_MACHINE.length))) return null;
+      if (lireLaLigne(cases) !== resultat || renduDeLaMachine(l.mise, resultat) !== l.rendu) return null;
+      return { jeu: "machine", resultat, ligne };
+    }
+    if (!estUneForge(forge) || lireLesCases(cases) !== resultat) return null;
+    const fournaise = resultat === FOURNAISE ? lireLaFournaise(cases, r.data.fournaise) : null;
+    if (resultat === FOURNAISE && !fournaise) return null;
+    if (l.mise * (fournaise ? foisDeLaFournaise(fournaise) : foisDeLaForge(forge, resultat)) !== l.rendu) return null;
+    return { jeu: "machine", resultat, ligne, forge, ...(fournaise ? { fournaise } : {}) };
   }
   if (l.jeu === "poker") {
     const Carte = z.object({ r: z.number().int().min(0).max(12), e: z.number().int().min(0).max(3) });
@@ -331,13 +387,23 @@ function tirageDe(l: z.infer<typeof LigneDuServeur>): TirageDuCoup | null {
   }
   if (l.jeu === "course") {
     const Couloir = z.number().int().min(0).max(COULOIRS.length - 1);
+    // L'appel d'avant : un seul couloir, gardé dans le résultat.
     const r = z.object({ couloir: Couloir, gagnant: Couloir }).safeParse(l.resultat);
-    if (!r.success || renduDeLaCourse(l.mise, r.data.couloir, r.data.gagnant) !== l.rendu) return null;
-    return { jeu: "course", couloir: r.data.couloir, gagnant: r.data.gagnant };
+    if (r.success) return renduDeLaCourse(l.mise, r.data.couloir, r.data.gagnant) === l.rendu ? { jeu: "course", couloir: r.data.couloir, gagnant: r.data.gagnant } : null;
+    // Depuis le 28 novembre 2026 : les paris d'un ou plusieurs couloirs, qui font la mise, et le gagnant tiré.
+    const n = z.object({ gagnant: Couloir }).safeParse(l.resultat);
+    const paris = Paris.safeParse(l.paris);
+    const verifies = paris.success ? verifierLesParis(paris.data, PARIS_DE_LA_COURSE) : null;
+    if (!n.success || !paris.success || !verifies?.ok || verifies.total !== l.mise || payerLaCourse(paris.data, n.data.gagnant).total !== l.rendu) return null;
+    return { jeu: "course", gagnant: n.data.gagnant, paris: paris.data };
   }
-  const r = z.object({ chemin: z.array(z.union([z.literal(0), z.literal(1)])).length(RANGEES), coupe: z.number().int().min(0).max(RANGEES) }).safeParse(l.resultat);
-  if (!r.success || coupeDe(r.data.chemin) !== r.data.coupe || renduDeLaCoupe(l.mise, r.data.coupe) !== l.rendu) return null;
-  return { jeu: "palissade", coupe: r.data.coupe };
+  // La palissade : la table du résultat (la sage sans elle, l'appel d'avant), la même que celle des paris s'ils la disent.
+  const Table = z.enum(TABLES_DE_LA_PALISSADE);
+  const r = z.object({ chemin: z.array(z.union([z.literal(0), z.literal(1)])).length(RANGEES), coupe: z.number().int().min(0).max(RANGEES), table: Table.optional() }).safeParse(l.resultat);
+  const dite = z.object({ table: Table }).safeParse(l.paris);
+  const table = r.success ? (r.data.table ?? "sage") : "sage";
+  if (!r.success || (dite.success && dite.data.table !== table) || coupeDe(r.data.chemin) !== r.data.coupe || renduDeLaCoupe(l.mise, r.data.coupe, table) !== l.rendu) return null;
+  return table === "ardente" ? { jeu: "palissade", coupe: r.data.coupe, table } : { jeu: "palissade", coupe: r.data.coupe };
 }
 
 /** La réponse du serveur, relue. `null` : illisible. Une ligne mal formée est laissée, et son numéro gardé s'il se lit. */

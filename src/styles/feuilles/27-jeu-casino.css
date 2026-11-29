@@ -1676,9 +1676,145 @@
   cursor: default;
   transform: none;
 }
+/* Les trois forges (maquette du 28 novembre 2026) : trois cases de feutre, la choisie s'allume d'or ; une, deux ou trois braises
+   disent la chaleur. */
+.casino-jeu .machine-forges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.casino-jeu .machine-forge {
+  --bt: 3;
+  --br: 3;
+  --bb: 3;
+  --bl: 3;
+  --src: var(--cas-s-case-feutre);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 4px 8px;
+  border-style: solid;
+  line-height: 0;
+  filter: brightness(0.78);
+  transition:
+    transform 0.15s cubic-bezier(0.2, 1.5, 0.4, 1),
+    filter 0.3s ease;
+}
+.casino-jeu .machine-forge.machine-forge-choisie {
+  --src: var(--cas-s-case-feutre-s);
+  filter: none;
+}
+@media (hover: hover) {
+  .casino-jeu .machine-forge:hover:not([disabled]) {
+    filter: none;
+    transform: translateY(-3px);
+  }
+}
+.casino-jeu .machine-forge[disabled] {
+  filter: brightness(0.5);
+  cursor: default;
+  transform: none;
+}
+.casino-jeu .machine-forge-feu {
+  display: flex;
+  gap: 1px;
+  min-height: 28px;
+  align-items: center;
+}
+.casino-jeu .machine-forge-mot {
+  max-width: 100%;
+}
+.casino-jeu .machine-forge-mot .jeu-px-plie {
+  justify-content: center;
+  text-align: center;
+}
+/* La fenêtre des rouleaux devient le marteau pendant qu'ils tournent : un clic les arrête. */
+.casino-jeu .machine-frapper {
+  position: absolute;
+  z-index: 3;
+  display: block;
+  cursor: pointer;
+  border-radius: 6px;
+  background: none;
+  touch-action: manipulation;
+}
+.casino-jeu .machine-boite.machine-frappe .machine-scene {
+  animation: machine-frappe 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes machine-frappe {
+  30% {
+    translate: 0 3px;
+  }
+}
+.casino-jeu .machine-etincelle {
+  position: absolute;
+  z-index: 4;
+  width: 4px;
+  height: 4px;
+  background: #ffd84a;
+  box-shadow: 0 0 0 2px rgb(255 138 46 / 0.5);
+  pointer-events: none;
+  animation: machine-etincelle 0.7s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+}
+@keyframes machine-etincelle {
+  to {
+    translate: var(--dx) var(--dy);
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+/* Les coups de marteau de la fournaise, posés sur la table peinte au-dessus des rouleaux. */
+.casino-jeu .machine-coups {
+  position: absolute;
+  z-index: 4;
+  left: var(--fx, 0);
+  width: var(--fw, 100%);
+  top: var(--ty, 20px);
+  height: var(--th, 60px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.casino-jeu .machine-coups-liste {
+  display: flex;
+  gap: 6px;
+}
+.casino-jeu .machine-coups .cas-gemme {
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  transition: filter 0.4s ease;
+}
+.casino-jeu .machine-coups .machine-vide {
+  filter: brightness(0.45);
+}
+/* Le feu de la fournaise, puis la chaleur de la forge sur un gros gain : rouge, puis rouge vif, puis blanc d'or. */
+.casino-jeu .machine-boite.machine-feu .machine-halo,
+.casino-jeu .machine-boite[data-chaleur="1"] .machine-halo {
+  background: radial-gradient(closest-side, rgb(255 120 40 / 0.42), rgb(255 120 40 / 0) 72%);
+  opacity: 0.8;
+}
+.casino-jeu .machine-boite[data-chaleur="2"] .machine-halo {
+  background: radial-gradient(closest-side, rgb(255 84 30 / 0.5), rgb(255 160 60 / 0.18) 50%, rgb(255 120 40 / 0) 74%);
+  opacity: 1;
+}
+.casino-jeu .machine-boite[data-chaleur="3"] .machine-halo {
+  background: radial-gradient(closest-side, rgb(255 251 230 / 0.62), rgb(255 216 74 / 0.32) 46%, rgb(255 120 40 / 0) 76%);
+  opacity: 1;
+}
+.casino-jeu .machine-boite[data-forge="ardente"] .machine-scene {
+  filter: drop-shadow(0 8px 0 var(--cas-ombre)) drop-shadow(0 0 10px rgb(255 100 30 / 0.28));
+}
 /* Le focus des pièces de la machine et des dés : l’anneau d’or du casino. */
 .casino-jeu .machine-levier:focus-visible,
 .casino-jeu .machine-essai:focus-visible,
+.casino-jeu .machine-forge:focus-visible,
+.casino-jeu .machine-frapper:focus-visible,
 .casino-jeu .des-case:focus-visible {
   outline: var(--jeu-p) solid var(--jeu-or-focus);
   outline-offset: var(--jeu-p);
@@ -2409,12 +2545,31 @@
 .casino-jeu .cas-gemme.cas-bois {
   --src: var(--pal-s-bois);
 }
+.casino-jeu .cas-gemme.cas-fer {
+  --src: var(--pal-s-fer);
+}
 .casino-jeu .pal-jeu .cas-resultat .cas-signe {
   min-width: 84px;
 }
 /* Le pupitre : celui du commun, sans tapis (un seul geste : lâcher le jeton choisi). */
 .casino-jeu .pal-salle .cas-gestes {
   align-items: center;
+}
+/* Les deux tables, sage et ardente, sur leur ligne : la choisie est d'or. */
+.casino-jeu .pal-tables {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.casino-jeu .pal-tables-choix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(3 * var(--jeu-p));
+}
+.casino-jeu .pal-table {
+  padding: 0 calc(5 * var(--jeu-p));
 }
 /* Ce que paient les coupes. */
 .casino-jeu .pal-coupes {
@@ -2425,8 +2580,9 @@
 }
 .casino-jeu .pal-coupes-titre {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   min-height: 28px;
 }
 :root:not([data-mode="sombre"]) .casino-jeu .pal-coupes-titre .jeu-pic {
@@ -2628,6 +2784,43 @@
 .casino-jeu .vu-ruban.vu-vu {
   opacity: 1;
   scale: 1;
+}
+/* La carte qu'on décolle (maquette du 28 novembre 2026, carte-decollee.ts) : le dos soulevé par son coin, peint en points
+   par-dessus la face ; un bouton transparent posé sur la carte reçoit le doigt, la souris et le clavier ; un mot dit le
+   geste, et s'efface lentement dès qu'on touche la carte. */
+.casino-jeu .vu-carte canvas.vu-rabat {
+  position: absolute;
+  pointer-events: none;
+  filter: none;
+}
+.casino-jeu .vu-prise {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  width: 90px;
+  height: 128px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.casino-jeu .vu-prise:active {
+  cursor: grabbing;
+}
+.casino-jeu .vu-prise:focus-visible {
+  outline: 3px solid var(--cas-or);
+  outline-offset: 4px;
+}
+.casino-jeu .vu-ruban.vu-indice {
+  pointer-events: none;
+  transition:
+    opacity 0.7s ease,
+    scale 0.7s ease;
 }
 /* Le rond de la mise et ses jetons. */
 .casino-jeu .vu-rond {
@@ -3030,6 +3223,43 @@
 .casino-jeu .pk-carte:focus-visible {
   outline: 3px solid var(--cas-or);
   outline-offset: 4px;
+}
+/* La carte qu'on décolle (maquette du 28 novembre 2026) : une carte du tirage encore face cachée se tient au doigt ; son
+   dos soulevé est peint par-dessus la face (carte-decollee.ts). */
+.casino-jeu .pk-carte.pk-cachee {
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.casino-jeu .pk-carte.pk-cachee:active {
+  cursor: grabbing;
+}
+.casino-jeu .pk-carte canvas.vu-rabat {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  filter: none;
+}
+.casino-jeu .pk-pied {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+}
+.casino-jeu .pk-pied > * {
+  grid-area: 1 / 1;
+}
+.casino-jeu .pk-indice {
+  max-width: 100%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+.casino-jeu .pk-indice .jeu-px-plie {
+  justify-content: center;
+}
+.casino-jeu .pk-indice.pk-vue {
+  opacity: 1;
 }
 .casino-jeu .pk-etiquette {
   position: absolute;

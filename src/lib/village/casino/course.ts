@@ -1,9 +1,12 @@
 /**
  * Les règles de la course des familiers, reprises au chiffre près de la maquette validée (`c2/jeux/course/regles.js`) : six
- * couloirs qui paient 3, 4, 6, 8, 12 et 24 fois la mise (mise comprise), avec 8, 6, 4, 3, 2 et 1 chances sur 24. Un seul
- * couloir par course ; chaque couloir rend en moyenne exactement sa mise. Le serveur tire le gagnant d'abord
- * (`jouer_course`) ; la course s'écrit ensuite pour lui (`ecrireLaCourse`), sans jamais rien changer au résultat.
+ * couloirs qui paient 3, 4, 6, 8, 12 et 24 fois la mise (mise comprise), avec 8, 6, 4, 3, 2 et 1 chances sur 24. Depuis la
+ * maquette du 28 novembre 2026, des jetons sur plusieurs couloirs dans la même course, 200 au plus en tout (`payerLaCourse`) ;
+ * chaque couloir paie comme avant et rend en moyenne exactement sa mise, donc la course entière aussi. Le serveur tire le
+ * gagnant d'abord (`jouer_course`) ; la course s'écrit ensuite pour lui (`ecrireLaCourse`), sans regarder les paris ni
+ * jamais rien changer au résultat.
  */
+import { PARIS_DE_LA_COURSE, type MisesDeLaCourse } from "../contrat-casino";
 
 export interface CouloirDeLaCourse {
   /** Ce qu'il rend, mise comprise. */
@@ -34,6 +37,30 @@ export function couloirPour(n: number): number {
 
 /** Ce que rend le pari sur `couloir` quand `gagnant` gagne, mise comprise. */
 export const renduDeLaCourse = (mise: number, couloir: number, gagnant: number): number => (couloir === gagnant ? mise * (COULOIRS[couloir]?.fois ?? 0) : 0);
+
+/** Le pari d'un couloir (`c0` à `c5`) et le couloir d'un pari (-1 s'il n'en est pas un). */
+export const pariDuCouloir = (v: number): string => `c${v}`;
+export const couloirDuPari = (id: string): number => (PARIS_DE_LA_COURSE as readonly string[]).indexOf(id);
+
+/** Les couloirs où sont posés des jetons, dans l'ordre des couloirs. */
+export const couloirsDesMises = (mises: MisesDeLaCourse | Readonly<Record<string, number>>): number[] =>
+  Object.entries(mises)
+    .filter(([id, m]) => couloirDuPari(id) >= 0 && typeof m === "number" && m > 0)
+    .map(([id]) => couloirDuPari(id))
+    .sort((a, b) => a - b);
+
+/** Ce que rendent les paris d'une course quand `gagnant` gagne, mise comprise : en tout, et pari par pari. */
+export function payerLaCourse(mises: MisesDeLaCourse | Readonly<Record<string, number>>, gagnant: number): { total: number; parPari: Record<string, number> } {
+  const parPari: Record<string, number> = {};
+  let total = 0;
+  for (const [id, mise] of Object.entries(mises)) {
+    const v = couloirDuPari(id);
+    const g = v >= 0 && typeof mise === "number" ? renduDeLaCourse(mise, v, gagnant) : 0;
+    parPari[id] = g;
+    total += g;
+  }
+  return { total, parPari };
+}
 
 /** L'allure d'un coureur : son heure d'arrivée et trois ondulations, une avance ou un retard qui se résorbe. */
 export interface Coureur {

@@ -3,11 +3,12 @@ import type { Visage } from "../../../lib/jeu/casino-dessins";
 import { SONS } from "../../../lib/jeu/casino-sons";
 import { jetonDeMise, pair, poseToile, versLaToile } from "../../../lib/jeu/casino-toile";
 import { SONS_DU_VINGT_ET_UN, type SonDuVingtEtUn } from "../../../lib/jeu/casino-vingt-et-un-sons";
-import { decor, dos, face, lueurDuVingtEtUn, miseEnPage, placesDesCartes, HC, HT, LT, type MiseEnPageDuVingtEtUn } from "../../../lib/jeu/casino-vingt-et-un";
-import { total } from "../../../lib/village/casino/vingt-et-un";
+import { decor, dos, face, lueurDuVingtEtUn, miseEnPage, placesDesCartes, HC, HT, LC, LT, type MiseEnPageDuVingtEtUn } from "../../../lib/jeu/casino-vingt-et-un";
+import { nomDeLaCarte, total } from "../../../lib/village/casino/vingt-et-un";
 import type { CarteDuVingtEtUn, CombinaisonDesTrois, FaitDuVingtEtUn } from "../../../lib/village/contrat-casino";
 import { motsDesTrois, pastille, rubanDuBilan } from "../../../lib/village/ecran-vingt-et-un";
 import { Etiquette } from "../../jeu/Pixels";
+import { ATTENTE_DE_LA_CARTE, carteDecollable, decoller, type Decollage } from "./carte-decollee";
 import { attendre, sansMouvement } from "./commun";
 import { Mots } from "./Pieces";
 
@@ -16,6 +17,10 @@ import { Mots } from "./Pieces";
  * mouvement pour mouvement) : les cartes qui sortent du sabot, glissent sur le feutre en tournant un peu et se retournent en
  * arrivant ; le croupier qui soulève le coin de sa carte cachée ; les pastilles des totaux ; les étiquettes des bilans ; les
  * jetons qui arrivent sur le rond de la mise et en partent. Tout bouge par `transform`, en pixels pairs.
+ *
+ * La carte qu'on décolle (maquette du 28 novembre 2026) : la carte cachée du croupier, quand elle se retourne, et la carte
+ * reçue en doublant attendent face cachée que le joueur glisse leur coin vers le haut, ou les touche (`carte-decollee.ts`).
+ * Sans geste, elles se retournent seules ; sans animation, elles se retournent comme les autres.
  *
  * La scène ne fait que montrer, dans l'ordre, les faits que le serveur a déjà décidés (`montrer`) : une animation ne change
  * jamais un résultat. Elle tient le DOM de la couche des cartes ; le composant `VingtEtUn.tsx` tient le reste.
@@ -47,6 +52,8 @@ interface CarteSurLaTable {
   visible: boolean;
   /** Le penché d'une carte n'est qu'un décor. */
   penche: number;
+  /** Le bouton posé sur la carte pendant qu'elle attend qu'on la décolle. */
+  prise?: HTMLButtonElement | null;
   x: number;
   y: number;
   r: number;
@@ -65,6 +72,7 @@ interface MainSurLaTable {
 
 const poser = (o: CarteSurLaTable): void => {
   o.el.style.transform = `translate(${o.x}px,${o.y}px) rotate(${o.r}deg) scale(${o.s})`;
+  if (o.prise) o.prise.style.transform = `translate(${o.x}px,${o.y}px)`;
 };
 const ecris = (el: HTMLElement, t: string): void => render(h(Mots, { t, couleur: "creme", muet: true }), el);
 
@@ -77,8 +85,17 @@ export class SceneDuVingtEtUn {
   /** La mise à côté « Trois cartes » de la main, et les bilans déjà montrés (ses jetons rentrent avec le dernier). */
   private troisMise = 0;
   private bilansVus = 0;
-  /** Faux quand le jeu est quitté : plus un son, plus un mouvement. */
-  vivante = true;
+  /** La carte qui attend qu'on la décolle, s'il y en a une. */
+  private decollage: Decollage | null = null;
+  private enVie = true;
+  /** Faux quand le jeu est quitté : plus un son, plus un mouvement ; la carte qu'on décolle se pose aussitôt. */
+  get vivante(): boolean {
+    return this.enVie;
+  }
+  set vivante(v: boolean) {
+    this.enVie = v;
+    if (!v) this.decollage?.arreter();
+  }
   /** Vrai pendant qu'une main reprise se pose d'un coup : ni mouvement, ni son, ni annonce. */
   private vite = false;
 
@@ -180,8 +197,8 @@ export class SceneDuVingtEtUn {
     m.badge.className = `vu-total cas-gemme jeu-n9 ${p.rouge ? "cas-rouge" : "cas-feutre"}`;
     m.badge.hidden = false;
   }
-  /** Une carte sort du sabot, glisse sur le feutre en tournant un peu, et se retourne en arrivant. */
-  private async donner(m: MainSurLaTable, carte: CarteDuVingtEtUn | null, visible: boolean): Promise<void> {
+  /** Une carte sort du sabot, glisse sur le feutre en tournant un peu, et se retourne en arrivant (ou attend qu'on la décolle). */
+  private async donner(m: MainSurLaTable, carte: CarteDuVingtEtUn | null, visible: boolean, decolle = false): Promise<void> {
     const G = this.G!;
     const el = document.createElement("div");
     const cv = poseToile(document.createElement("canvas"), dos());
@@ -196,7 +213,7 @@ export class SceneDuVingtEtUn {
     this.son("carte");
     this.ranger(m, 300);
     await this.pause(290);
-    if (visible && carte) await this.retourner(o);
+    if (visible && carte) await (decolle && this.peutDecoller() ? this.decollerLaCarte(o, "votre") : this.retourner(o));
     if (m.qui === "joueur") el.classList.add("vu-vive");
     this.majTotal(m);
   }
@@ -215,6 +232,52 @@ export class SceneDuVingtEtUn {
     o.cv.style.transform = "";
     await this.pause(175);
     o.cv.style.transition = "";
+  }
+  /** Une carte se décolle seulement quand tout bouge (`carteDecollable`), dans un jeu ouvert, hors d'une main reprise. */
+  private peutDecoller(): boolean {
+    return this.vivante && !this.vite && carteDecollable();
+  }
+  /**
+   * La carte attend face cachée qu'on la décolle : un bouton sur la carte reçoit le doigt, la souris et le clavier, un mot
+   * posé sur le haut de son dos dit le geste (il tient dans la carte : il ne cache pas sa voisine). Elle se retourne seule au
+   * bout de quelques secondes : la main ne reste jamais bloquée.
+   */
+  private async decollerLaCarte(o: CarteSurLaTable, qui: "votre" | "croupier"): Promise<void> {
+    const carte = o.carte;
+    if (!carte) return;
+    const nom = qui === "votre" ? "Votre carte" : "La carte cachée du croupier";
+    this.voix.dit(nom, "Glissez son coin vers le haut");
+    const prise = document.createElement("button");
+    prise.type = "button";
+    prise.className = "vu-prise";
+    prise.setAttribute("aria-label", `${nom}, face cachée : glissez son coin vers le haut, ou appuyez pour la retourner`);
+    o.prise = prise;
+    poser(o);
+    this.el.table.append(prise);
+    const indice = document.createElement("span");
+    indice.className = "vu-ruban vu-indice";
+    render(h(Etiquette, { t: "Glissez", ton: "bleu" }), indice);
+    indice.style.left = o.x + LC / 2 + "px";
+    indice.style.top = o.y + 16 + "px";
+    this.el.couche.append(indice);
+    void indice.offsetWidth;
+    indice.classList.add("vu-vu");
+    // Le geste d'avant (« Rester », « Doubler ») s'est éteint : le clavier passe à la carte.
+    const a = document.activeElement;
+    if (!a || a === document.body || this.el.table.parentElement?.contains(a)) prise.focus({ preventScroll: true });
+    const d = decoller({ boite: o.el, toile: o.cv, face: face(carte), prise, delai: ATTENTE_DE_LA_CARTE, surGeste: () => indice.classList.remove("vu-vu") });
+    this.decollage = d;
+    if (!this.vivante) d.arreter();
+    await d.vue;
+    this.decollage = null;
+    indice.remove();
+    prise.remove();
+    o.prise = null;
+    o.visible = true;
+    // La carte montrée, lisible par les essais (toujours celle que le serveur a tirée).
+    o.el.dataset["vuCarte"] = `${carte.r}-${carte.e}`;
+    // Maintenant qu'elle se voit, le croupier la dit.
+    if (this.vivante && o.el.isConnected) this.voix.dit(nom, nomDeLaCarte(carte));
   }
   /** L'étiquette posée sur une main : gagné, perdu, égalité… */
   private ruban(m: MainSurLaTable, mot: string, ton: "rouge" | "bleu" | "or"): void {
@@ -286,6 +349,8 @@ export class SceneDuVingtEtUn {
   /** Efface la main d'avant : cartes, pastilles, étiquettes, jetons, lueur. */
   nettoyer(): void {
     const { couche, ronds, rond0, lueur, trois } = this.el;
+    this.decollage?.arreter();
+    for (const p of this.el.table.querySelectorAll(".vu-prise")) p.remove();
     couche.replaceChildren();
     ronds.replaceChildren();
     for (const c of rond0.querySelectorAll(".vu-jeton")) c.remove();
@@ -323,13 +388,16 @@ export class SceneDuVingtEtUn {
     if (vite) this.el.table.classList.add("vu-fige");
     try {
       let apresRetourne = false;
+      // La main qu'on vient de doubler : sa carte arrive face cachée, à décoller.
+      let doublee = -1;
       for (const f of faits) {
         if (!this.vivante) return;
         if (f.t === "carte") {
           if (f.a === "joueur") {
             const m = this.mainsJ[f.main];
             if (!m) continue;
-            await this.donner(m, f.carte, true);
+            await this.donner(m, f.carte, true, f.main === doublee);
+            doublee = -1;
             if (total(m.cartes.flatMap((c) => (c.carte ? [c.carte] : []))).t >= 21) {
               m.ouverte = false;
               this.majTotal(m);
@@ -362,7 +430,9 @@ export class SceneDuVingtEtUn {
           if (c && !c.visible) {
             c.carte = f.carte;
             await this.pause(180);
-            await this.retourner(c);
+            // Elle se décolle quand elle décide encore de quelque chose : une main du joueur n'a pas dépassé 21.
+            const enJeu = this.mainsJ.some((m) => total(m.cartes.flatMap((x) => (x.carte ? [x.carte] : []))).t <= 21);
+            await (enJeu && this.peutDecoller() ? this.decollerLaCarte(c, "croupier") : this.retourner(c));
             this.majTotal(this.mainT);
             await this.pause(260);
           }
@@ -370,6 +440,7 @@ export class SceneDuVingtEtUn {
         } else if (f.t === "double") {
           const avant = this.mises[f.main] ?? 0;
           this.mises[f.main] = avant * 2;
+          doublee = f.main;
           await this.ajouterJeton(this.mainsJ[f.main]?.rond ?? null, avant, "vu-double");
         } else if (f.t === "separe") await this.separerLesMains();
         else if (f.t === "main") {
