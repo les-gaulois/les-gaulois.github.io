@@ -2,8 +2,10 @@
 
 ### Le vestiaire du jeu (21 novembre 2026)
 
-`/village#gaulois` (`VestiaireDuJeu.tsx`, maquette validée par le pilote) : le Gaulois du membre en grand devant sa
-bannière, sur un socle, ses huit emplacements autour de lui (à gauche la tête, le haut, le bas, les pieds ; à droite le
+`/village#gaulois` (`VestiaireDuJeu.tsx`, maquette validée par le pilote) : depuis le 29 novembre 2026 (demande du pilote :
+« trop pixélisé », « que l'image applique le cadre et effets »), la vraie carte du membre au milieu (`CarteAnimee`, lue par
+`useCarteDuJoueur` comme « Ma carte » : bannière, cadre, finition, le Gaulois et le familier en essai), plus fine que le
+Gaulois en grandes cases devant sa bannière d'avant, sur un socle, ses huit emplacements autour d'elle (à gauche la tête, le haut, le bas, les pieds ; à droite le
 corps, l'arme, le familier, la bannière), et les cartes du rayon ouvert, les cases claires à la couleur de leur rareté
 (`Case` de `Cases.tsx`, que le pilote aime : à affiner, pas à changer). Depuis le 28 novembre 2026 (demande du pilote : le
 même défilé que les bannières, les cartes et les cadres), les objets de la tête, du haut, du bas, des pieds et de l'arme

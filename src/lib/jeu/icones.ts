@@ -5,15 +5,17 @@
  *
  * - Les grandes, sur 24 cases, en couleur, avec leur cerne d'encre et leur volume (lumière en haut à gauche) : les tuiles du hall
  *   et les chiffres de « Ma carte » ; depuis le soir du 21 novembre 2026 (Claude Fable 5.2, demande du pilote : des icônes
- *   plutôt que des mots), les sept parties du corps du vestiaire (`trait-…`), les rayons de la boutique et son filtre « Tout »
- *   (`rayon-…`), les titres et boutons de la boutique et du marché (`action-…`).
+ *   plutôt que des mots), les rayons de la boutique et son filtre « Tout » (`rayon-…`), les titres et boutons de la boutique
+ *   et du marché (`action-…`).
+ * - Les fines, sur 48 cases, montrées à la même taille : celles du hall (`…-fine`) et, depuis le 29 novembre 2026, les huit
+ *   parties du corps du vestiaire (`trait-…`), un même buste où seule la partie est en couleur.
  * - Les petites, sur 16 cases, en blanc : les boutons bleus de la barre du jeu (pause, son, musique, thème, retour au site,
  *   retour au hall de « Ma carte »).
  *
  * Aucune ne rappelle une œuvre existante. Voir « Le kit du jeu » dans docs/DESIGN.md.
  */
 import { PAL } from "./palette";
-import { Planche, R, cerne, ell, etoile5, grille, lig, marge, poly, rr, volume } from "./planche";
+import { Planche, R, cerne, ell, etoile5, grille, lig, lireCouleur, marge, poly, rr, volume } from "./planche";
 
 /** Les petites icônes blanches, sur 16 cases, en rangées de lettres (`w` crème, `W` son ombre). */
 const PETITES = {
@@ -79,203 +81,114 @@ const fine =
   };
 
 /**
- * Les couleurs des grilles du corps : la peau et ses ombres, trois teintes de peau, le blond, le roux, le rouge. Ses lettres
- * ne suivent pas toutes `PAL` : `q` y est la bouche (`PAL.f`), `h` le blanc pur.
+ * Les huit parties du corps du vestiaire, redessinées le 29 novembre 2026 (demande du pilote : « inspire-toi de ce qui se
+ * fait dans les jeux », « je veux que ça soit cohérent ») : comme dans l'éditeur de personnage d'un jeu, chaque icône montre
+ * le même buste, à la même place et à la même taille, en 48 cases comme les icônes fines du hall. Le buste est un mannequin
+ * clair ; seule la partie de l'icône est en couleur : le corps, la peau (deux teintes), les cheveux, leur couleur (trois
+ * mèches), la barbe, les yeux, la bouche, la cicatrice. Avant, un petit personnage entier, une petite tête sous de très gros
+ * cheveux, une bouche et un œil en très grand : chaque icône à son échelle.
  */
-const CORPS_PAL: Readonly<Record<string, string>> = {
-  k: PAL.k,
-  a: PEAU_CLAIRE,
-  s: PEAU,
-  d: PEAU_OMBRE,
-  y: PAL.y,
-  Y: PAL.Y,
-  O: PAL.O,
-  o: PAL.o,
-  R: PAL.R,
-  r: PAL.r,
-  e: ROUX,
-  E: ROUX_CLAIR,
-  f: ROUX_OMBRE,
-  m: PAL.m,
-  M: PAL.M,
-  q: PAL.f,
-  h: "#ffffff",
-  "1": PEAU_CLAIRE,
-  "2": "#c98a55",
-  "3": "#6e4022",
-};
+interface Teintes {
+  clair: string;
+  base: string;
+  ombre: string;
+  trait: string;
+}
+const MANNEQUIN: Teintes = { clair: "#f3f6ff", base: "#dce3f8", ombre: "#a9b4dc", trait: "#66739f" };
+const PEAU_DU_BUSTE: Teintes = { clair: PEAU_CLAIRE, base: PEAU, ombre: PEAU_OMBRE, trait: "#8a5530" };
+const PEAU_FONCEE: Teintes = { clair: "#b07448", base: "#8d5630", ombre: "#64391b", trait: "#3a1d0b" };
 
-/** Une grille du corps, posée sur la planche. */
-const enCases = (g: Planche, rangees: readonly string[]): void => g.drawImage(grille(rangees, CORPS_PAL), 0, 0);
+/** Le centre de la tête et ses deux rayons : son axe passe entre les colonnes 23 et 24. */
+const TETE = { x: 24, y: 19.5, rx: 10, ry: 12 } as const;
+
+/** Le cou et les épaules, de face, l'épaule droite dans l'ombre. */
+function epaules(g: Planche, t: Teintes): void {
+  poly(g, [[6, 45], [7, 40], [11, 36], [18, 33.5], [30, 33.5], [37, 36], [41, 40], [42, 45]], t.base);
+  poly(g, [[33, 34.5], [37, 36], [41, 40], [42, 45], [35, 45]], t.ombre);
+  lig(g, 10, 39, 15, 36, t.clair);
+  R(g, 20, 27, 8, 8, t.base);
+  R(g, 20, 29, 8, 3, t.ombre);
+}
+
+/** La tête et ses oreilles, la joue droite dans l'ombre. */
+function tete(g: Planche, t: Teintes): void {
+  ell(g, 13.6, 21, 2.4, 3.4, t.base);
+  ell(g, 34.4, 21, 2.4, 3.4, t.base);
+  R(g, 34, 20, 1, 3, t.ombre);
+  ell(g, TETE.x, TETE.y, TETE.rx, TETE.ry, t.base);
+  ell(g, 29.5, 24, 3.6, 6.5, t.ombre);
+  ell(g, 28.6, 23.2, 3.6, 6.8, t.base);
+  ell(g, 19.5, 12.5, 3, 2.2, t.clair);
+}
+
+/** Les traits du mannequin : deux yeux ronds, le nez, une bouche en trait. */
+function traits(g: Planche, t: Teintes, { yeux = true, bouche = true }: { yeux?: boolean; bouche?: boolean } = {}): void {
+  if (yeux) for (const x of [19, 27]) R(g, x, 19, 2, 3, t.trait);
+  R(g, 23, 22, 2, 2, t.ombre);
+  if (bouche) {
+    R(g, 21, 27, 6, 1, t.trait);
+    R(g, 20, 26, 1, 1, t.trait);
+    R(g, 27, 26, 1, 1, t.trait);
+  }
+}
+
+/** Le buste entier : épaules, tête, traits. */
+function buste(g: Planche, corps: Teintes = MANNEQUIN, visage: Teintes = MANNEQUIN, options?: { yeux?: boolean; bouche?: boolean }): void {
+  epaules(g, corps);
+  tete(g, visage);
+  traits(g, visage, options);
+}
+
+/** Repeint d'une autre teinte les cases d'une teinte, à droite de `x0` : la moitié foncée de la peau. */
+function teinterADroite(g: Planche, x0: number, de: Teintes, vers: Teintes): void {
+  const paires = (["clair", "base", "ombre", "trait"] as const).map((cle) => [lireCouleur(de[cle]), lireCouleur(vers[cle])] as const);
+  for (let y = 0; y < g.height; y++)
+    for (let x = x0; x < g.width; x++) {
+      const c = g.couleur(x, y);
+      if (!c) continue;
+      const paire = paires.find(([avant]) => avant[0] === c[0] && avant[1] === c[1] && avant[2] === c[2]);
+      if (paire) g.poser(x, y, paire[1]);
+    }
+}
+
+/** Les teintes d'une chevelure : la lumière, la mèche, l'ombre. */
+type Meche = readonly [string, string, string];
+const BLOND: Meche = ["#fff3a6", PAL.y, PAL.O];
+const ROUSSE: Meche = [ROUX_CLAIR, ROUX, ROUX_OMBRE];
+const GUEDE: Meche = [PAL.c, PAL.B, PAL.b];
 
 /**
- * Les grilles des parties du corps redessinées le 28 novembre 2026 (demande du pilote : « améliore ces icônes ») : une lettre,
- * une couleur de `CORPS_PAL`, comme les petites icônes. Le cerne et le volume s'ajoutent ensuite, comme aux autres.
+ * La chevelure : la masse derrière la tête, puis la frange et les mèches des tempes devant le front, et deux tresses baguées
+ * de rouge sur les épaules. `teinte` donne la couleur d'une colonne : une seule pour les cheveux, trois pour leur couleur.
  */
-const GRILLES_DU_CORPS = {
-  "trait-corps": [
-    "........................",
-    ".........oyyyyo.........",
-    "........oyYYyyyo........",
-    "........yyyyyyyO........",
-    "........yssssssO........",
-    "........ssksskss........",
-    "........ssssdsss........",
-    "........sOOOOOOs........",
-    ".........ssssss.........",
-    "..........dssd..........",
-    ".....ssssssssssssss.....",
-    "....ssksssssssssskss....",
-    "....sskssdssssdsskss....",
-    "....ssksssddddssskss....",
-    "....sskssssddsssskss....",
-    "....sskOOOOyyOOOOkss....",
-    "....aakMMMMMMMMMmkaa....",
-    "....dd.MMMMkkMMMm.dd....",
-    "........sss..sss........",
-    "........sss..sss........",
-    "........ssd..ssd........",
-    ".......MMMm..MMMm.......",
-    ".......mmmm..mmmm.......",
-    "........................",
-  ],
-  "trait-peau": [
-    "........................",
-    "........................",
-    ".......aa.........111...",
-    ".......ss.aa.....11111..",
-    "....aa.ss.ss.....11111..",
-    "....ss.ss.ss.aa...111...",
-    "....ss.ss.ss.ss.........",
-    "....ss.ss.ss.ss.........",
-    "....ss.ss.ss.ss.........",
-    "....ss.ss.ss.ss...222...",
-    ".aa.ss.ss.ss.ss..22222..",
-    ".ss.sssssssssss..22222..",
-    "..sssssssssssss...222...",
-    "..sssssssssssd..........",
-    "...ssssssssssd..........",
-    "....sddddssssd..........",
-    "....ssssssssssd...333...",
-    "....sssssddddsd..33333..",
-    "....ssssssssssd..33333..",
-    ".....ssssssssd....333...",
-    "......sssssss...........",
-    "......sssssss...........",
-    "......ddddddd...........",
-    "........................",
-  ],
-  "trait-cheveux": [
-    "........................",
-    "........yyYYyyyy........",
-    "......yyYYYyyyyyyO......",
-    ".....yyYYyyyOyyyyyO.....",
-    "....yyYyyyyOyyyyyyyO....",
-    "....yYyyyyOyOyyyyyyO....",
-    "...yyyyyyyOyyOyyyyyyO...",
-    "...yyyyyyssssssyyyyyO...",
-    "...yyOyyssssssssyyOyO...",
-    "...yyOyyssksskssyyOyO...",
-    "...yOyyyssssdsssyyyOO...",
-    "...yOyyysssRRsssyyyOO...",
-    "...yyyyy.dsssss.yyyyO...",
-    "...yyyy...dddd...yyyO...",
-    "...RRRR..........RRRr...",
-    "...yyOy..........yyOy...",
-    "...yOyO..........yOyO...",
-    "...Oyyy..........Oyyy...",
-    "...yyOy..........yyOy...",
-    "...yOyO..........yOyO...",
-    "...RRRR..........RRRr...",
-    "....yy............yO....",
-    "....yO............OO....",
-    "........................",
-  ],
-  "trait-barbe": [
-    "........................",
-    "........aaaaaaaa........",
-    "......aassssssssss......",
-    ".....assssssssssssd.....",
-    ".....ssssssssssssss.....",
-    ".....sffffssssffffs.....",
-    ".....sskksssssskkss.....",
-    ".....ssssssddssssss.....",
-    ".....sEEEEEddEEEEEs.....",
-    "...eeEEEEEEEEEEEEEEee...",
-    "..eeeEeeeeeeeeeeeeEeef..",
-    "..eeeeeeeeqqqqeeeeefef..",
-    "....eeeeeeeeeeeeeeef....",
-    "....eEeeeeeeeeeeeeef....",
-    "....eeEeeeeEeeeeEeef....",
-    ".....eeEeeeeEeeeeef.....",
-    "......eeEeeeeEeeef......",
-    ".......eeEeeeeeef.......",
-    ".........eEeeef.........",
-    "..........yyyy..........",
-    "..........OOOO..........",
-    "..........eEef..........",
-    "...........ef...........",
-    "........................",
-  ],
-  "trait-cicatrice": [
-    "........................",
-    ".......aaaaaaaaaa.......",
-    ".....aassssssssssss.....",
-    "....asssssssssssssss....",
-    "...asssssssssssssssss...",
-    "...ssssssssssssssssss...",
-    "...sssmmmmssssmmmmsss...",
-    "...ssssssssssssssssss...",
-    "...sssshkssssssssssss...",
-    ".sssssskkssssskkkksssss.",
-    ".sdssssssssssssssssssds.",
-    ".sdssssssssssssssssssds.",
-    "...ssssssssddssssssss...",
-    "...sssssssdssdsssssss...",
-    "...ssssssssssssssssss...",
-    "...sssssssqqqqsssssss...",
-    "...sssssssddddsssssss...",
-    "....ssssssssssssssss....",
-    ".....ssssssssssssss.....",
-    "......dsssssssssss......",
-    "........dddddddd........",
-    "........................",
-    "........................",
-    "........................",
-  ],
-} as const;
+function chevelure(g: Planche, teinte: (x: number) => Meche, devant: boolean): void {
+  const peindre = (pts: readonly (readonly [number, number])[], rang: 0 | 1 | 2): void => poly(g, pts, (x) => teinte(x)[rang]);
+  if (!devant) {
+    peindre([[11, 14], [14, 7], [20, 3.5], [28, 3.5], [34, 7], [37, 14], [38, 26], [36, 33], [12, 33], [10, 26]], 1);
+    peindre([[30, 6], [34, 8], [37, 14], [38, 26], [36, 33], [32, 33], [34, 22]], 2);
+    return;
+  }
+  // La frange, qui couvre le haut du front, et les mèches des tempes.
+  peindre([[13, 15], [15, 9], [20, 5.5], [28, 5.5], [33, 9], [35, 15], [34, 19], [31, 13], [26, 11], [21, 12], [16, 15], [14, 21]], 1);
+  peindre([[16, 9], [20, 6.5], [24, 6.5], [19, 10], [16, 13]], 0);
+  lig(g, 21, 7, 25, 11, teinte(23)[2]);
+  lig(g, 27, 8, 31, 12, teinte(29)[2]);
+  // Les tresses, sur les épaules, et leurs bagues.
+  for (const x0 of [10, 34]) {
+    const t = teinte(x0 + 1);
+    for (let y = 24; y < 41; y += 3) {
+      R(g, x0, y, 4, 2, t[1]);
+      R(g, x0 + 1, y + 2, 2, 1, t[2]);
+      R(g, x0, y, 2, 1, t[0]);
+    }
+    R(g, x0 - 1, 30, 6, 2, PAL.R);
+    R(g, x0 - 1, 30, 6, 1, PAL.p);
+    R(g, x0 + 1, 41, 2, 2, t[1]);
+  }
+}
 
-/**
- * La couleur des cheveux (29 novembre 2026, sa propre partie du corps, demande du pilote : du défilement pour tout) : trois
- * mèches nouées d'un ruban rouge, une blonde, une rousse, une bleu de guède. Les lettres de `CORPS_PAL`, plus trois bleus.
- */
-const MECHES_DE_COULEUR: readonly string[] = [
-  "........................",
-  "........................",
-  ".....YyO...Eef...cBb....",
-  "....YyyyO.Eeeef.cBBBb...",
-  "....YyyyO.Eeeef.cBBBb...",
-  "....YyyyO.Eeeef.cBBBb...",
-  "....RRRRr.RRRRr.RRRRr...",
-  "....YyyyO.Eeeef.cBBBb...",
-  "....YyyyO.Eeeef.cBBBb...",
-  ".....YyyyO.Eeeef.cBBBb..",
-  ".....YyyyO.Eeeef.cBBBb..",
-  ".....YyyyO.Eeeef.cBBBb..",
-  ".....YyyyO.Eeeef.cBBBb..",
-  ".....YyyyO.Eeeef.cBBBb..",
-  "....YyyyO.Eeeef.cBBBb...",
-  "....YyyyO.Eeeef.cBBBb...",
-  "....YyyyO.Eeeef.cBBBb...",
-  ".....YyyO..Eeef..cBBb...",
-  ".....YyyO..Eeef..cBBb...",
-  ".....YyO...Eef...cBb....",
-  "......Yy....Ee....cB....",
-  "......Y.....E.....c.....",
-  "........................",
-  "........................",
-];
-
+/** Les cheveux de couleur : trois mèches côte à côte, une blonde, une rousse, une bleu de guède. */
+const TROIS_MECHES = (x: number): Meche => (x < 19 ? BLOND : x < 29 ? ROUSSE : GUEDE);
 
 /** Les grandes icônes, sur 24 cases (ou 48 pour les fines). */
 const GRANDES = {
@@ -942,60 +855,82 @@ const GRANDES = {
     R(g, 11, 11, 2, 2, "#ffffff");
   }),
 
-  // ——— Les sept parties du corps du vestiaire : elles remplacent des mots (demande du pilote, 21 novembre 2026). ———
+  // ——— Les huit parties du corps du vestiaire (29 novembre 2026) : le même buste, seule la partie en couleur. ———
 
-  // Redessinée le 28 novembre 2026 (demande du pilote : « améliore ces icônes ») : un Gaulois debout, de face, torse nu,
-  // culotte et ceinture d'or, bottes ; à la place du corps moitié humain, moitié créature, illisible en petit.
-  "trait-corps": faire((g) => enCases(g, GRILLES_DU_CORPS["trait-corps"])),
-  // Redessinée le 28 novembre 2026 : une main ouverte, paume vers nous, et trois pastilles de teintes de peau plus grandes.
-  "trait-peau": faire((g) => enCases(g, GRILLES_DU_CORPS["trait-peau"])),
-  // Redessinée le 28 novembre 2026 : la chevelure blonde avant le visage, la raie au milieu, deux tresses baguées de rouge.
-  "trait-cheveux": faire((g) => enCases(g, GRILLES_DU_CORPS["trait-cheveux"])),
-  // Redessinée le 28 novembre 2026 : un crâne chauve, de gros sourcils roux, une moustache qui s'enroule, une barbe tressée
-  // nouée d'une bague d'or.
-  "trait-barbe": faire((g) => enCases(g, GRILLES_DU_CORPS["trait-barbe"])),
-  // Dessinée par Claude Fable 5.2 (21 novembre 2026) : un grand œil bleu en amande sous son sourcil.
-  "trait-yeux": faire((g) => {
-    poly(g, [[4, 5], [9, 2], [16, 2], [21, 5], [21, 6], [16, 4], [9, 4], [4, 7]], m);
-    lig(g, 6, 4, 9, 3, M);
-    poly(g, [[1, 14], [6, 9], [12, 7], [18, 9], [23, 14], [18, 19], [12, 21], [6, 19]], w);
-    lig(g, 3, 15, 7, 19, W);
-    lig(g, 7, 19, 12, 20, W);
-    lig(g, 13, 20, 18, 18, W);
-    lig(g, 18, 18, 21, 15, W);
-    ell(g, 12, 14, 5.2, 5.2, b);
-    ell(g, 12, 14, 4.2, 4.2, B);
-    ell(g, 11, 13, 3, 3, "#5d8dff");
-    ell(g, 12, 14, 2.2, 2.2, k);
-    R(g, 9, 11, 2, 2, "#ffffff");
-    R(g, 14, 16, 1, 1, c);
-    poly(g, [[1, 14], [6, 9], [12, 7], [18, 9], [23, 14], [18, 10.5], [12, 8.6], [6, 10.5]], k);
-    R(g, 1, 12, 1, 1, k);
-    R(g, 3, 9, 1, 1, k);
+  // Le corps : le cou, les épaules et le torse en chair, un torque d'or au cou ; la tête reste en mannequin.
+  "trait-corps": fine((g) => {
+    epaules(g, PEAU_DU_BUSTE);
+    lig(g, 16, 40, 22, 41, PEAU_OMBRE);
+    lig(g, 25, 41, 31, 40, PEAU_OMBRE);
+    R(g, 23, 38, 2, 7, PEAU_OMBRE);
+    tete(g, MANNEQUIN);
+    traits(g, MANNEQUIN);
+    lig(g, 17, 33, 21, 36, PAL.O, 2);
+    R(g, 21, 36, 6, 2, PAL.O);
+    lig(g, 27, 36, 31, 33, PAL.O, 2);
+    R(g, 21, 36, 6, 1, PAL.y);
+    ell(g, 17, 33, 1.6, 1.6, PAL.y);
+    ell(g, 31, 33, 1.6, 1.6, PAL.O);
   }),
-  // Dessinée par Claude Fable 5.2 (21 novembre 2026) : une bouche qui sourit, lèvres rouges et dents blanches.
-  "trait-bouche": faire((g) => {
-    poly(g, [[1, 9], [5, 6], [9, 5], [12, 7], [15, 5], [19, 6], [23, 9], [20, 16], [16, 20], [8, 20], [4, 16]], Rg);
-    poly(g, [[1, 9], [5, 6], [9, 5], [12, 7], [15, 5], [19, 6], [23, 9], [19, 10], [5, 10]], r);
-    lig(g, 5, 7, 9, 6, Rg);
-    lig(g, 15, 6, 18, 7, Rg);
-    poly(g, [[4, 10], [20, 10], [18, 14], [15, 16], [9, 16], [6, 14]], f);
-    R(g, 6, 10, 12, 2, w);
-    R(g, 7, 12, 10, 1, W);
-    for (const x of [9, 12, 15]) R(g, x, 10, 1, 2, W);
-    R(g, 10, 15, 4, 1, "#e0263a");
-    lig(g, 8, 18, 15, 18, p);
-    R(g, 9, 17, 3, 1, p);
+  // La peau : tout le buste en chair, une moitié claire, l'autre foncée.
+  "trait-peau": fine((g) => {
+    buste(g, PEAU_DU_BUSTE, PEAU_DU_BUSTE);
+    teinterADroite(g, 24, PEAU_DU_BUSTE, PEAU_FONCEE);
   }),
-  // Redessinée le 28 novembre 2026 : un visage de face, un œil ouvert, l'autre fermé sous une balafre rose recousue.
-  "trait-cicatrice": faire((g) => {
-    enCases(g, GRILLES_DU_CORPS["trait-cicatrice"]);
-    lig(g, 17, 3, 13, 17, "#c2364a", 2);
-    lig(g, 17, 3, 13, 17, "#ff8a9a");
-    for (const [x, yy] of [[16, 6], [15, 10], [14, 14]] as const) R(g, x - 1, yy, 4, 1, "#7a1626");
+  // Les cheveux : une chevelure blonde, frange et tresses baguées de rouge.
+  "trait-cheveux": fine((g) => {
+    chevelure(g, () => BLOND, false);
+    buste(g);
+    chevelure(g, () => BLOND, true);
   }),
-
-  "trait-couleur": faire((g) => g.drawImage(grille(MECHES_DE_COULEUR, { ...CORPS_PAL, c: PAL.c, B: PAL.B, b: PAL.b }), 0, 0)),
+  // La couleur des cheveux et de la barbe : la même chevelure, en trois mèches, blonde, rousse et bleu de guède.
+  "trait-couleur": fine((g) => {
+    chevelure(g, TROIS_MECHES, false);
+    buste(g);
+    chevelure(g, TROIS_MECHES, true);
+  }),
+  // La barbe : une barbe rousse des tempes au torse, sa moustache, une bague d'or à la pointe.
+  "trait-barbe": fine((g) => {
+    buste(g, MANNEQUIN, MANNEQUIN, { bouche: false });
+    poly(g, [[13, 17], [16, 17], [17, 24], [20, 28], [28, 28], [31, 24], [32, 17], [35, 17], [36, 25], [33, 33], [28, 39], [24, 43], [20, 39], [15, 33], [12, 25]], ROUX);
+    poly(g, [[30, 24], [32, 17], [35, 17], [36, 25], [33, 33], [28, 39], [24, 43], [27, 36], [31, 30]], ROUX_OMBRE);
+    for (const [x0, y0, x1, y1] of [[15, 22, 17, 30], [19, 31, 21, 37], [24, 32, 24, 39], [27, 31, 26, 36]] as const) lig(g, x0, y0, x1, y1, ROUX_CLAIR);
+    poly(g, [[17, 27], [20, 24.5], [24, 25.5], [28, 24.5], [31, 27], [29, 28.5], [26, 27.5], [22, 27.5], [19, 28.5]], ROUX);
+    lig(g, 19, 25, 23, 25, ROUX_CLAIR);
+    R(g, 21, 28, 6, 1, PAL.f);
+    R(g, 22, 40, 4, 2, PAL.O);
+    R(g, 22, 40, 4, 1, PAL.y);
+  }),
+  // Les yeux : deux grands yeux bleus, leurs sourcils.
+  "trait-yeux": fine((g) => {
+    buste(g, MANNEQUIN, MANNEQUIN, { yeux: false });
+    for (const cx of [20, 28]) {
+      ell(g, cx, 20, 3.5, 2.7, "#ffffff");
+      ell(g, cx, 20.2, 2, 2.3, PAL.B);
+      R(g, cx - 1, 19, 2, 2, PAL.k);
+      R(g, cx - 1, 18, 1, 1, "#ffffff");
+      R(g, cx - 3, 17, 6, 1, PAL.k);
+      lig(g, cx - 3, 15, cx + 2, 14, PAL.m, 2);
+    }
+  }),
+  // La bouche : des lèvres rouges qui sourient, les dents.
+  "trait-bouche": fine((g) => {
+    buste(g, MANNEQUIN, MANNEQUIN, { bouche: false });
+    poly(g, [[17, 26], [21, 24], [24, 25], [27, 24], [31, 26], [28, 30], [24, 31], [20, 30]], PAL.R);
+    poly(g, [[17, 26], [21, 24], [24, 25], [27, 24], [31, 26], [24, 26.5]], PAL.r);
+    poly(g, [[19, 26.5], [29, 26.5], [27, 29], [21, 29]], PAL.f);
+    R(g, 20, 27, 8, 1, "#ffffff");
+    R(g, 22, 30, 4, 1, PAL.p);
+  }),
+  // La cicatrice : une balafre recousue du front à la joue, l'œil fermé dessous.
+  "trait-cicatrice": fine((g) => {
+    buste(g);
+    R(g, 26, 19, 4, 3, MANNEQUIN.base);
+    R(g, 26, 20, 4, 1, MANNEQUIN.trait);
+    lig(g, 31, 10, 25, 29, "#a3243a", 3);
+    lig(g, 31, 10, 25, 29, "#ff7d92");
+    for (const [x, yy] of [[30, 14], [29, 18], [27, 22], [26, 26]] as const) R(g, x - 2, yy, 5, 1, "#6a1020");
+  }),
 
   // ——— Les rayons de la boutique. ———
 

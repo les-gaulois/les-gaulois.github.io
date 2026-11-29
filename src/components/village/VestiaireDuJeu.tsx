@@ -1,7 +1,10 @@
-import { useEffect, useRef } from "preact/hooks";
-import { OBJETS, modeleDuGaulois, objetPorte, vignetteDeLObjet, type Emplacement, type Vignette } from "../../lib/gaulois";
+import { useEffect, useMemo, useRef } from "preact/hooks";
+import { basePath } from "../../lib/compte/api";
+import { motionAllowed } from "../../lib/fx/motion";
+import { OBJETS, modeleDuGaulois, objetPorte, vignetteDeLObjet, type Emplacement, type Tenue, type Vignette } from "../../lib/gaulois";
 import type { DecorDeBanniere } from "../../lib/village/decor-banniere";
-import { tailleDeLApercu, vignetteDuFamilier } from "../../lib/village/ecran-familiers";
+import { decrireLApercu, vignetteDuFamilier } from "../../lib/village/ecran-familiers";
+import type { Familier } from "../../lib/village/familiers";
 import { NOMS_RAYONS, RAYON_CORPS, echelleEntiere } from "../../lib/village/vestiaire-rayons";
 import { tabKeyTarget } from "../../lib/onglets";
 import {
@@ -27,7 +30,8 @@ import type { NomDeGrandeIcone } from "../../lib/jeu/icones";
 import { Icone, Px } from "../jeu/Pixels";
 import { Pixels, peindre } from "./BoutiquePixels";
 import { KIT_DU_DEFILE } from "./BoutiqueDuJeu";
-import { ApercuGaulois } from "./Cases";
+import { useCarteDuJoueur } from "../jeu/MaCarte";
+import { CarteAnimee } from "./CarteAnimee";
 import { DefileDesFamiliers } from "./DefileDesFamiliers";
 import { emplacementDe, jouerUneFois } from "./Essayage";
 
@@ -183,6 +187,44 @@ function Emplacement({ vue, ouvert, onChoisir, onClavier }: { vue: VueDEmplaceme
   );
 }
 
+/**
+ * L'image du vestiaire (29 novembre 2026, demande du pilote : « je veux que l'image applique le cadre et effets ») : la
+ * vraie carte du membre, celle de « Ma carte », avec sa bannière, son cadre et sa finition, et le Gaulois et le familier en
+ * essai. Elle remplace le Gaulois en grandes cases devant sa bannière, jugé trop pixélisé : la carte est dessinée plus fin.
+ * Il saute une fois quand on l'habille, comme avant ; rien quand les animations sont coupées.
+ */
+function CarteDuVestiaire({ tenue, familier, actif }: { tenue: Tenue; familier: Familier | null; actif: boolean }) {
+  const carte = useCarteDuJoueur(actif, 0);
+  // Le contenu de la tenue, pas son objet : un essai qui la recompose sans rien changer ne redessine rien.
+  const signature = Object.keys(tenue)
+    .sort()
+    .map((cle) => `${cle}=${tenue[cle] ?? ""}`)
+    .join("|");
+  const tenueVue = useMemo(() => tenue, [signature]);
+  const fond = carte?.banniere ? `--banniere:url("${basePath()}/bannieres/${carte.banniere}.png")` : undefined;
+  const racine = useRef<HTMLDivElement>(null);
+  const dessine = useRef<string | null>(null);
+  useEffect(() => {
+    const avant = dessine.current;
+    dessine.current = signature;
+    if (avant === null || avant === signature || !motionAllowed()) return;
+    const el = racine.current?.querySelector<HTMLElement>(".podium-carte-gaulois > canvas");
+    if (!el) return;
+    el.classList.remove("vj-saut");
+    // Relire la mise en page relance le saut s'il tournait encore.
+    void el.offsetWidth;
+    el.classList.add("vj-saut");
+    const fini = (): void => el.classList.remove("vj-saut");
+    el.addEventListener("animationend", fini, { once: true });
+    return () => el.removeEventListener("animationend", fini);
+  }, [signature]);
+  return (
+    <div ref={racine} class="vj-image" role="img" aria-label={decrireLApercu(tenueVue, familier)} data-testid="vestiaire-carte">
+      <CarteAnimee tenue={tenueVue} fond={fond} finition={carte?.finition ?? null} cadre={carte?.cadre ?? null} familier={familier} classe="vj-carte" />
+    </div>
+  );
+}
+
 export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
   const v = useVestiaire(actif);
   // Le familier et la bannière ne se montrent qu'à côté d'un Gaulois qui existe : rien pendant l'inscription.
@@ -205,11 +247,11 @@ export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
   return (
     <div class="vestiaire-jeu" data-testid="vestiaire">
       <div class="vj-haut">
-        {/* La scène : le Gaulois devant sa bannière, ses emplacements autour. C'est là qu'on lâche une carte. */}
-        <div class="vj-scene" data-familier={tailleDeLApercu(familiers.montre) ?? undefined} data-testid="vestiaire-scene">
+        {/* La scène : la carte du membre, son Gaulois en essai, ses emplacements autour. */}
+        <div class="vj-scene" data-testid="vestiaire-scene">
           <div class="vj-gaulois">
             <span class="vj-lueur" aria-hidden="true" />
-            <ApercuGaulois tenue={v.tenue} familier={familiers.montre} decor={v.decor} class="vj-apercu" />
+            <CarteDuVestiaire tenue={v.tenue} familier={familiers.montre} actif={actif} />
             <span class="vj-socle" aria-hidden="true" />
           </div>
           <div class="vj-emplacements" role="tablist" aria-label="Les emplacements de votre Gaulois" data-testid="vestiaire-rayons">

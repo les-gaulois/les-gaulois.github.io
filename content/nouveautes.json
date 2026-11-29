@@ -1,6 +1,16 @@
 [
   {
     "date": "2026-11-29",
+    "kind": "ameliore",
+    "title": "Le vestiaire montre ta vraie carte",
+    "body": "Au milieu du vestiaire, ton Gaulois en essai est sur ta carte, avec ta bannière, ton cadre et ta finition. Les huit icônes du corps montrent le même buste, chacune avec sa partie en couleur.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
     "kind": "corrige",
     "rank": "minor",
     "title": "L'Artilleur ne disparaît plus à la dernière seconde",

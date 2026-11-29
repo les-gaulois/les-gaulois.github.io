@@ -9,8 +9,9 @@
    - Les pièces sont des images en cases (src/lib/jeu/vestiaire.ts, variables --jeu-v-* de /village/kit.css) : le cadre et la
      trame des cartes et des emplacements par rareté, le cadre doré de la bannière, le socle, la lueur, le viseur, la coche,
      l'éclat d'un essai, le plateau. Jamais de dégradé ni de bordure de site (« pas des trucs Paint »).
-   - Deux mesures : --jeu-p, le point du kit (2 pixels), pour les pièces ; --vj-g, la case du Gaulois (4 pixels sur un grand
-     écran, 3 sur téléphone, jamais à virgule), pour lui, son socle et sa lueur.
+   - Trois mesures : --jeu-p, le point du kit (2 pixels), pour les pièces ; --vj-px, le point de la carte du membre au
+     milieu (29 novembre 2026, demande du pilote : la carte avec son cadre et sa finition, plus fine que le Gaulois en
+     grandes cases d'avant) ; --vj-g, le grain fin de son socle et de sa lueur.
    - Fin et aéré : c'est la demande du pilote. Les cartes gardent leur dessin clair à la couleur de leur rareté
      (09-village.css), redessiné en cases. */
 
@@ -51,10 +52,7 @@
     --jeu-p: 3px;
   }
   .vestiaire-jeu .vj-scene {
-    --vj-g: 6px;
-  }
-  .vestiaire-jeu .vj-scene[data-familier="large"] {
-    --vj-g: 4px;
+    --vj-px: 5px;
   }
   .vestiaire-jeu .dc-bande {
     --dc-c: 4px;
@@ -67,10 +65,8 @@
     --jeu-p: 4px;
   }
   .vestiaire-jeu .vj-scene {
-    --vj-g: 8px;
-  }
-  .vestiaire-jeu .vj-scene[data-familier="large"] {
-    --vj-g: 6px;
+    --vj-px: 6px;
+    --vj-g: 3px;
   }
   .vestiaire-jeu .dc-bande {
     --dc-c: 5px;
@@ -88,7 +84,7 @@
   }
 }
 
-/* ---------- La scène : le Gaulois, son socle, sa lueur ---------- */
+/* ---------- La scène : la carte du membre, son socle, sa lueur ---------- */
 
 .vj-haut {
   display: grid;
@@ -97,7 +93,8 @@
   min-width: 0;
 }
 .vj-scene {
-  --vj-g: 3px;
+  --vj-px: 3.5px;
+  --vj-g: 2px;
   --vj-case: calc(28 * var(--jeu-p));
   --vj-ecart: calc(6 * var(--jeu-p));
   /* La hauteur d'un emplacement : sa case, et son nom sur un grand écran. Quatre emplacements tiennent dans la scène. */
@@ -112,22 +109,9 @@
 /* Sur un grand écran, les noms des emplacements dépassent de leur case : l'écart leur laisse la place. */
 @media (min-width: 64rem) {
   .vj-scene {
+    --vj-px: 4px;
     --vj-ecart: calc(13 * var(--jeu-p));
     --vj-rang: calc(var(--vj-case) + 9 * var(--jeu-p));
-  }
-}
-@media (min-width: 90rem) {
-  .vj-scene {
-    --vj-g: 4px;
-  }
-}
-/* Un familier de plus de 30 cases élargit l'image jusqu'à 113 cases : la case du Gaulois rend alors un pixel. */
-.vj-scene[data-familier="large"] {
-  --vj-g: 2px;
-}
-@media (min-width: 90rem) {
-  .vj-scene[data-familier="large"] {
-    --vj-g: 3px;
   }
 }
 .vj-gaulois {
@@ -151,33 +135,31 @@
   image-rendering: pixelated;
   pointer-events: none;
 }
-/* Le cadre doré autour de la bannière. Sans bannière, pas de cadre : le Gaulois se tient seul devant sa lueur. */
-.vj-gaulois .gaulois-cadre {
+/* La carte du membre (CarteAnimee.tsx, la même que « Ma carte ») : sa bannière, son cadre, sa finition, le Gaulois et le
+   familier en essai. Elle flotte et suit la souris comme partout ; seul son point change ici. */
+.vj-image {
   position: relative;
   z-index: 1;
-  border: 0 solid transparent;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
 }
-.vj-gaulois .gaulois-cadre[data-decor] {
-  border-width: calc(3 * var(--jeu-p));
-  border-image: var(--jeu-v-cadre) 3 / calc(3 * var(--jeu-p)) stretch;
-  image-rendering: pixelated;
+.vj-carte {
+  --px: var(--vj-px);
+  display: flex;
+  justify-content: center;
 }
-.vestiaire-jeu .vj-scene .vj-apercu {
-  width: calc(var(--cases, 48) * var(--vj-g));
-  height: calc(64 * var(--vj-g));
-  padding: calc(2 * var(--vj-g)) calc(2 * var(--vj-g)) 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  --saut: calc(3 * var(--vj-g));
+.vj-carte .podium-carte-case {
+  margin-top: 0;
 }
-.vj-gaulois .gaulois-cadre:not([data-decor]) .vj-apercu {
-  filter: drop-shadow(var(--vj-g) var(--vj-g) 0 var(--jeu-ombre));
+/* Il saute une fois quand on l'habille (VestiaireDuJeu.tsx) ; rien quand les animations sont coupées. */
+.vj-carte .podium-carte-gaulois > canvas.vj-saut {
+  --saut: calc(3 * var(--px));
+  animation: gaulois-saut 0.42s ease-out;
 }
-/* Le socle : il dépasse du cadre de trois cases de chaque côté et en couvre le bas ; il ne s'étire que par son milieu. */
+@media (prefers-reduced-motion: reduce) {
+  .vj-carte .podium-carte-gaulois > canvas.vj-saut {
+    animation: none;
+  }
+}
+/* Le socle : sous la carte, il en dépasse de trois grains de chaque côté ; il ne s'étire que par son milieu. */
 .vj-socle {
   position: relative;
   z-index: 2;
@@ -185,7 +167,7 @@
   box-sizing: border-box;
   width: calc(100% + 6 * var(--vj-g));
   height: calc(10 * var(--vj-g));
-  margin-top: calc(-2 * var(--vj-g));
+  margin-top: calc(2 * var(--vj-g));
   border: 0 solid transparent;
   border-width: 0 calc(5 * var(--vj-g));
   border-image: var(--jeu-v-socle) 0 5 fill / 0 calc(5 * var(--vj-g)) stretch;
@@ -240,27 +222,6 @@
 .vj-emplacement[data-cote="droite"] {
   grid-column: 3;
 }
-/* Sur un téléphone étroit, le Gaulois et son familier prennent la largeur : les emplacements passent dessous, quatre par
-   rangée, dans l'ordre des onglets. */
-@media (max-width: 29.99rem) {
-  .vj-scene[data-familier] {
-    min-height: 0;
-    padding: 0;
-    row-gap: calc(8 * var(--jeu-p));
-  }
-  .vj-scene[data-familier] .vj-emplacements {
-    position: static;
-    grid-template-columns: repeat(4, var(--vj-case));
-    grid-template-rows: none;
-    justify-content: center;
-    column-gap: calc(5 * var(--jeu-p));
-    row-gap: calc(5 * var(--jeu-p));
-  }
-  .vj-scene[data-familier] .vj-emplacement {
-    grid-column: auto;
-  }
-}
-
 /* Le cadre d'une carte ou d'un emplacement, à la couleur de sa rareté : le trait et la tranche (neuf parts), le fond clair,
    la trame qui le fonce vers le bas. */
 .vestiaire-jeu .case,

@@ -163,11 +163,12 @@ describe("les pièces et les icônes", () => {
     expect(ecran.dessin(JETONS_DES_PIECES.sombre).couleur(16, 16)?.slice(0, 3)).toEqual([10, 18, 48]);
   });
 
-  it("dessine les grandes icônes sur 24 cases (48 pour les fines du hall) et les petites sur 16, sans rien laisser vide", () => {
+  it("dessine les grandes icônes sur 24 cases (48 pour les fines et les parties du corps) et les petites sur 16, sans rien laisser vide", () => {
     for (const nom of GRANDES_ICONES) {
       const p = grandeIcone(nom);
-      // Les icônes fines du hall (28 novembre 2026) : 48 cases, montrées à la même taille, une case par pixel d'écran.
-      const cote = nom.endsWith("-fine") ? 48 : 24;
+      // Les icônes fines du hall (28 novembre 2026) et les parties du corps du vestiaire (29 novembre 2026) : 48 cases,
+      // montrées à la même taille, une case par pixel d'écran.
+      const cote = nom.endsWith("-fine") || nom.startsWith("trait-") ? 48 : 24;
       expect([p.width, p.height], nom).toEqual([cote, cote]);
       let pleines = 0;
       for (let y = 0; y < cote; y++) for (let x = 0; x < cote; x++) if (p.pleine(x, y)) pleines++;
