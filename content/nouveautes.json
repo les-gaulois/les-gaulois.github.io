@@ -2,6 +2,16 @@
   {
     "date": "2026-11-29",
     "kind": "ameliore",
+    "title": "Ton Gaulois tient son arme comme il faut",
+    "body": "Chaque arme a sa prise : la lance touche le sol, la hache se pose sur son manche, l'épée se tient sous sa garde, le bouclier par sa poignée. Le poing serre vraiment le manche.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
+    "kind": "ameliore",
     "rank": "top",
     "title": "Le pass compte tes missions pendant 7 jours",
     "body": "Les missions et le défi du clan comptent pendant 7 jours. Ceux que le serveur prouve encore depuis le 17 novembre sont rendus : 1 520 XP pour 31 Gaulois. Une grosse journée ne gonfle plus le défi.",

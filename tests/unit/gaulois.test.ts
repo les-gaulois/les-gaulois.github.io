@@ -252,7 +252,8 @@ describe("une tenue", () => {
   });
 
   it("d'avant le 14 novembre 2026 garde les cases que dessinait le code d'avant (empreintes figées sur main, dacce9a)", () => {
-    const empreinte = (tenue: Tenue) => createHash("sha256").update(JSON.stringify(casesDuGaulois(tenue))).digest("hex");
+    // L'arme telle que dessinée au catalogue : depuis le 29 novembre 2026, sa prise (prises.test.ts) la déplace.
+    const empreinte = (tenue: Tenue) => createHash("sha256").update(JSON.stringify(casesDuGaulois(tenue, { armeDuCatalogue: true }))).digest("hex");
     const depart = { peau: "claire", cheveux: "courts", teinte_cheveux: "roux", barbe: "moustache", tete: "aucun", haut: "tunique", bas: "braies-carreaux", pieds: "bottes", arme: "gourdin" };
     const doree = { peau: "foncee", cheveux: "tresses", teinte_cheveux: "blond", barbe: "grande", tete: "casque-or", haut: "torque-or", bas: "braies-or", pieds: "bottes-or", arme: "carnyx" };
     const nue = { peau: "mate", cheveux: "aucun", teinte_cheveux: "gris", barbe: "aucune", tete: "aucun", haut: "aucun", bas: "aucun", pieds: "nus", arme: "aucune" };

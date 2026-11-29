@@ -9,7 +9,7 @@
  * Ne pas l'importer depuis un script chargé sur chaque page.
  */
 import { GAULOIS_HAUTEUR, GAULOIS_LARGEUR, TENUE_DE_DEPART, casesDuGaulois, lireTenue, type Tenue } from "../gaulois";
-import { LIT_HAUTEUR, LIT_LARGEUR, casesDesPieds, poseCouche, poseDeMarche } from "../village/poses";
+import { LIT_HAUTEUR, LIT_LARGEUR, casesDesPieds, poseCouche, poseDeMarche, sansArme } from "../village/poses";
 
 type Cases = readonly (string | null)[];
 
@@ -57,10 +57,15 @@ export function rgbaDeLaPlanche(planche: Planche): Uint8Array {
 export function dessinDuCompagnon(brute: unknown): DessinDuCompagnon {
   const { tenue, deDepart } = tenueDuCompagnon(brute);
   const debout = casesDuGaulois(tenue);
-  // Les chaussures entières se lèvent avec la jambe (raquettes, patins), comme au village.
+  // Les chaussures entières se lèvent avec la jambe (raquettes, patins), comme au village ; l'arme reste en place.
   const pieds = casesDesPieds(tenue);
+  const sansSonArme = casesDuGaulois(sansArme(tenue));
   return {
-    gaulois: { largeur: GAULOIS_LARGEUR, hauteur: GAULOIS_HAUTEUR, images: [debout, poseDeMarche(debout, "gauche", pieds), poseDeMarche(debout, "droite", pieds), casesDuGaulois(tenue, { yeuxFermes: true })] },
+    gaulois: {
+      largeur: GAULOIS_LARGEUR,
+      hauteur: GAULOIS_HAUTEUR,
+      images: [debout, poseDeMarche(debout, "gauche", pieds, sansSonArme), poseDeMarche(debout, "droite", pieds, sansSonArme), casesDuGaulois(tenue, { yeuxFermes: true })],
+    },
     lit: { largeur: LIT_LARGEUR, hauteur: LIT_HAUTEUR, images: [poseCouche(tenue, 0, 0).cases, poseCouche(tenue, 1, 0).cases] },
     deDepart,
   };

@@ -137,11 +137,12 @@ describe("le Gaulois qui porte un modèle", () => {
 
   it("garde chaque objet exactement là où il est sur le corps humain, avec la peau du modèle là où il en montre", () => {
     const tenue: Tenue = { ...TENUE_DE_DEPART, tete: "casque", haut: "cotte-mailles", bas: "braies-cuir", pieds: "bottes-fer", arme: "epee" };
-    const humain = casesDuGaulois(tenue);
+    // L'arme telle que dessinée au catalogue, là où la donne `seulement` ; l'arme tenue (sa prise) est contrôlée plus bas.
+    const humain = casesDuGaulois(tenue, { armeDuCatalogue: true });
     // Un objet qui laisse voir la peau la peint avec les lettres de la peau : celles du modèle, sur un modèle.
     const peauHumaine = new Set(LETTRES_PARTAGEES.map((lettre) => COMMUNES[lettre]));
     for (const m of MODELES) {
-      const cree = casesDuGaulois({ ...tenue, [CLE_MODELE]: m.id });
+      const cree = casesDuGaulois({ ...tenue, [CLE_MODELE]: m.id }, { armeDuCatalogue: true });
       expect(cree, m.id).not.toEqual(humain);
       for (const emplacement of ["tete", "haut", "bas", "pieds", "arme"] as const) {
         const calque = casesDuGaulois(tenue, { seulement: [emplacement] });
@@ -149,6 +150,16 @@ describe("le Gaulois qui porte un modèle", () => {
           if (couleur && !peauHumaine.has(humain[i] ?? "")) expect(cree[i], `${m.id} : ${emplacement}, case ${i}`).toBe(humain[i]);
         });
       }
+    }
+    // L'arme tenue (prises.ts, 29 novembre 2026) : là où elle change le Gaulois humain, le modèle a les mêmes cases, sauf
+    // la peau (le poing prend celle du modèle).
+    const tenu = casesDuGaulois(tenue);
+    const sansArme = casesDuGaulois({ ...tenue, arme: "aucune" });
+    for (const m of MODELES) {
+      const cree = casesDuGaulois({ ...tenue, [CLE_MODELE]: m.id });
+      tenu.forEach((couleur, i) => {
+        if (couleur && couleur !== sansArme[i] && !peauHumaine.has(couleur)) expect(cree[i], `${m.id} : arme tenue, case ${i}`).toBe(couleur);
+      });
     }
   });
 

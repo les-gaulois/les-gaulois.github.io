@@ -284,15 +284,16 @@ function auRepos(d: DessinsDuGaulois): (string | null)[] {
 const avec = (arme: string, tenue: Tenue = TENUE_DE_DEPART): Tenue => changerObjet(tenue, "arme", arme);
 
 describe("imageDeLaPose", () => {
-  it("au repos, c'est exactement le dessin du site, quelle que soit l'arme", () => {
+  // Depuis le 29 novembre 2026, le site donne à chaque arme sa prise ; le duel la tient debout, en garde, comme au catalogue.
+  it("au repos, c'est exactement le dessin du site avec l'arme du catalogue, quelle que soit l'arme", () => {
     for (const arme of ARMES) {
       const tenue = avec(arme);
-      expect(auRepos(dessinsDuGaulois(tenue)), arme).toEqual(casesDuGaulois(tenue));
+      expect(auRepos(dessinsDuGaulois(tenue)), arme).toEqual(casesDuGaulois(tenue, { armeDuCatalogue: true }));
     }
   });
 
   it("aussi pour un Gaulois unique, et pour une autre peau", () => {
-    for (const tenue of [changerModele(avec("epee"), "dragon"), { ...avec("hache"), peau: "foncee" }]) expect(auRepos(dessinsDuGaulois(tenue))).toEqual(casesDuGaulois(tenue));
+    for (const tenue of [changerModele(avec("epee"), "dragon"), { ...avec("hache"), peau: "foncee" }]) expect(auRepos(dessinsDuGaulois(tenue))).toEqual(casesDuGaulois(tenue, { armeDuCatalogue: true }));
   });
 
   it("le poing est au poing du dessin, dans l'image", () => {

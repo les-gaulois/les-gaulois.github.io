@@ -32,6 +32,7 @@ import { peindreLesRectangles, type Rectangle } from "./insignes.ts";
 import { LOGO_DU_CLAN } from "./logo-du-clan.ts";
 import { modeleParId, type ModeleRange } from "./modeles/index.ts";
 import { CLE_DU_MODELE, LETTRES_PARTAGEES } from "./modeles/modele.ts";
+import { armeTenue, casesDuPoing, MAIN, PRISES, type ArmeTenue } from "./prises.ts";
 import { LIEUX_EN_MOTS, PHASES_EN_MOTS, type Scene } from "./scene.ts";
 
 export const GAULOIS_LARGEUR = 48;
@@ -2145,6 +2146,12 @@ export interface OptionsDuDessin {
   yeuxFermes?: boolean;
   catalogue?: Catalogue;
   seulement?: readonly Emplacement[];
+  /**
+   * L'arme telle qu'elle est dessinée au catalogue, debout, sans sa prise (`prises.ts`) : le Gaulois tel que le duel le
+   * montre au repos (le duel lit son arme seule, par `seulement`, toujours dessinée ainsi), pour l'y comparer et pour les
+   * planches d'avant et d'après.
+   */
+  armeDuCatalogue?: boolean;
 }
 
 /**
@@ -2173,6 +2180,8 @@ export function casesDuGaulois(tenue: Tenue, options: OptionsDuDessin = {}): (st
     if (modele) poser(modele.corps, { ...base, ...modele.couleurs, k: FIXES["k"] as string });
     else poser(CORPS, base);
   }
+  // La main du corps, avant les vêtements (une cape la couvre) : le poing qui serre une arme en a les couleurs.
+  const main = couleursDeLaMain(cases, base);
   const coiffe = catalogue.tete[tenue["tete"] ?? ""]?.couvre === true;
   for (const emplacement of ORDRE) {
     if (options.seulement && !options.seulement.includes(emplacement)) continue;
@@ -2181,10 +2190,63 @@ export function casesDuGaulois(tenue: Tenue, options: OptionsDuDessin = {}): (st
       continue;
     }
     const objets = catalogue[emplacement];
-    const porte = objets[objetPorte(tenue, emplacement)] ?? (estDuVisage(emplacement) ? objets[VISAGE_D_AVANT[emplacement]] : undefined);
-    if (porte?.dessin) poser(porte.dessin, { ...base, ...porte.couleurs }, emplacement === "cheveux" && coiffe ? HAUT_DES_CHEVEUX : 0);
+    const id = objetPorte(tenue, emplacement);
+    const porte = objets[id] ?? (estDuVisage(emplacement) ? objets[VISAGE_D_AVANT[emplacement]] : undefined);
+    if (!porte?.dessin) continue;
+    const prise = emplacement === "arme" && !options.seulement && !options.armeDuCatalogue ? PRISES[id] : undefined;
+    if (prise) tenirLArme(cases, armeTenue(porte.dessin, prise), (calque, couleurs) => poser(calque, { ...base, ...porte.couleurs, ...couleurs }), main);
+    else poser(porte.dessin, { ...base, ...porte.couleurs }, emplacement === "cheveux" && coiffe ? HAUT_DES_CHEVEUX : 0);
   }
   return cases;
+}
+
+/** La clarté d'une couleur « #rrggbb », de 0 à 255. */
+const clarte = (couleur: string): number => {
+  const v = (i: number) => parseInt(couleur.slice(i, i + 2), 16);
+  return 0.299 * v(1) + 0.587 * v(3) + 0.114 * v(5);
+};
+
+/**
+ * Les couleurs de la main du corps, dessiné seul : sa couleur la plus fréquente sur les rangées 46 et 47, et pour l'ombre la
+ * plus fréquente des couleurs plus sombres de toute la main (celle de la peau, ou la main d'un Gaulois unique, griffes
+ * claires exclues) ; sans plus sombre, la même. Le contour n'en est pas.
+ */
+function couleursDeLaMain(cases: readonly (string | null)[], base: Couleurs): Readonly<Record<"s" | "S" | "k", string>> {
+  const k = FIXES["k"] as string;
+  const compter = (rangees: readonly number[], garder: (c: string) => boolean) => {
+    const comptes = new Map<string, number>();
+    for (const y of rangees) {
+      for (let x = MAIN.gauche + 1; x < MAIN.droite; x++) {
+        const c = cases[y * GAULOIS_LARGEUR + x];
+        if (c && c !== k && garder(c)) comptes.set(c, (comptes.get(c) ?? 0) + 1);
+      }
+    }
+    return [...comptes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  };
+  const s = compter([MAIN.haut, MAIN.haut + 1], () => true) ?? (base["s"] as string);
+  const S = compter([MAIN.haut, MAIN.haut + 1, MAIN.bas], (c) => clarte(c) < clarte(s)) ?? s;
+  return { s, S, k };
+}
+
+/**
+ * Pose l'arme tenue (`prises.ts`) sur un Gaulois déjà dessiné, puis sa main : le poing qui serre le manche, aux couleurs de
+ * la main du corps (`main` : la peau, ou la main d'un Gaulois unique), ou la main telle qu'elle était dessinée, posée devant
+ * l'objet.
+ */
+function tenirLArme(cases: (string | null)[], arme: ArmeTenue, poser: (calque: Calque, couleurs: Couleurs) => void, main: Readonly<Record<"s" | "S" | "k", string>>): void {
+  const avant = cases.slice();
+  const lire = (x: number, y: number) => avant[y * GAULOIS_LARGEUR + x] ?? null;
+  poser(arme.calque, { s: main.s, S: main.S });
+  if (arme.main === "serre" && arme.manche) {
+    for (const { x, y, lettre } of casesDuPoing(arme.manche, arme.bordDuHaut)) cases[y * GAULOIS_LARGEUR + x] = main[lettre];
+  } else if (arme.main === "posee") {
+    for (let y = MAIN.haut; y <= MAIN.bas; y++) {
+      for (let x = MAIN.gauche; x <= MAIN.droite; x++) {
+        const couleur = lire(x, y);
+        if (couleur) cases[y * GAULOIS_LARGEUR + x] = couleur;
+      }
+    }
+  }
 }
 
 /** L'image d'un objet seul : ses cases, rognées à son contour. */

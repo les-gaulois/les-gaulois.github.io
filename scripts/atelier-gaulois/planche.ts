@@ -11,7 +11,8 @@
  *        npx tsx scripts/atelier-gaulois/planche.ts un/dossier  ailleurs que dans test-results/atelier-gaulois/
  *      Les images vont dans un dossier ignoré par Git. L'ordre des objets, écrit dans le terminal, est celui du catalogue.
  *   4. Un nouvel objet s'ajoute aussi au catalogue (un lot de `garde-robe/`, rangé dans `OBJETS`) et à la liste du serveur
- *      (nouvelle migration) : un test compare.
+ *      (nouvelle migration) : un test compare. Une arme demande aussi sa prise (`prises.ts` : comment le Gaulois la tient,
+ *      posée au sol, tête en bas, sous la garde…), qu'on regarde sur `portes-arme.png`.
  *      Il se juge assemblé avec les autres : aucune tenue ne doit faire reconnaître un personnage d'une œuvre existante.
  *
  * Les planches :

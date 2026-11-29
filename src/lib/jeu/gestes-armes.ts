@@ -255,7 +255,10 @@ export interface Pose {
   projectile: ProjectileEnVol | null;
 }
 
-/** Le Gaulois au repos, tel que le dessine `casesDuGaulois`. */
+/**
+ * Le Gaulois au repos, tel que le dessine `casesDuGaulois` avec son arme du catalogue (`armeDuCatalogue`) : dans le duel, il
+ * la tient debout, en garde, d'où partent les gestes ; ailleurs, chaque arme a sa prise (`prises.ts`, 29 novembre 2026).
+ */
 export const POSE_DE_REPOS: Pose = Object.freeze({
   elan: 0,
   saut: 0,

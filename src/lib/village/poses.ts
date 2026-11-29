@@ -30,9 +30,18 @@ export const casesDesPieds = (tenue: Tenue): boolean[] => casesDuGaulois(tenue, 
 
 /**
  * Le Gaulois un pied levé : la jambe remonte de deux cases, avec sa chaussure entière si `pieds` (de `casesDesPieds`) la
- * donne ; le reste ne bouge pas.
+ * donne ; le reste ne bouge pas. Avec `sansArme` (le même Gaulois dessiné sans arme), la jambe se lève sous l'arme, qui
+ * reste où elle est : depuis le 29 novembre 2026, un bouclier, une oie, un tambour posés bas couvrent la jambe droite, et
+ * la jambe ne doit pas en emporter un morceau.
  */
-export function poseDeMarche(cases: Cases, pied: "gauche" | "droite", pieds: readonly boolean[] = []): (string | null)[] {
+export function poseDeMarche(cases: Cases, pied: "gauche" | "droite", pieds: readonly boolean[] = [], sansArme?: Cases): (string | null)[] {
+  if (sansArme) {
+    const pose = poseDeMarche(sansArme, pied, pieds);
+    cases.forEach((couleur, i) => {
+      if (couleur !== (sansArme[i] ?? null)) pose[i] = couleur ?? null;
+    });
+    return pose;
+  }
   const pose = [...cases];
   const [de, a] = JAMBE[pied];
   const duCote = (x: number) => (pied === "gauche" ? x < JAMBE.droite[0] : x >= JAMBE.droite[0]);
