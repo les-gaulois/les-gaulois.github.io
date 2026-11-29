@@ -16,7 +16,8 @@
 - **L'appel mis en avant**, en haut de chaque écran du jeu (`AppelDansLaBarre`, `#jeu-appel` de BarreDuJeu.astro) :
   - un Gaulois attend : son Gaulois et « Rejoindre », d'un clic ;
   - plusieurs attendent : leur nombre ;
-  - personne : « Appeler le clan ».
+  - son propre appel : les minutes qui restent ;
+  - personne : rien (retiré le 29 novembre 2026, la tuile rouge « Appel » du hall suffit).
   Le pop-up des appels sur tout le site reste (`AppelsGaulois.tsx`) et mène à `/village#ensemble`.
 - **Les Gaulois des membres** viennent de la vitrine (`get_village`), par le nom du site (`internal.village_nom`). Un nom inconnu n'a pas de Gaulois de remplacement : il est compté dans « +n », ou montré en silhouette.
 - **Migration `20261129003000_gaulois_de_ceux_qui_viennent.sql`**, collée par le pilote dans l'éditeur SQL le 29 novembre 2026, après la publication du site. Elle ajoute et ne supprime rien :

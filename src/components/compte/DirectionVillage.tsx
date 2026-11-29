@@ -35,6 +35,7 @@ import { Loading, Problem, Success, messageOf } from "./common";
 import { Pastille } from "./direction-kit";
 import { Bloc, Case, Defile, NomRarete } from "./village-kit";
 import { LeMarche } from "./DirectionMarche";
+import LesRetours from "./DirectionRetours";
 import { PartieTete } from "./Onglets";
 
 const timeParis = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
@@ -67,6 +68,8 @@ export default function DirectionVillage({ rank }: { rank: number }) {
   const [data, setData] = useState<EconomieDuVillage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // « Actualiser » relit aussi « Qui revient », lu à part.
+  const [lecture, setLecture] = useState(0);
   const reads = useRef(0);
 
   const load = async (): Promise<EconomieDuVillage | null> => {
@@ -94,7 +97,16 @@ export default function DirectionVillage({ rank }: { rank: number }) {
   }, []);
 
   const reload = (
-    <button type="button" class="btn btn-ghost" disabled={busy} onClick={() => void load()} data-testid="village-reload">
+    <button
+      type="button"
+      class="btn btn-ghost"
+      disabled={busy}
+      onClick={() => {
+        setLecture((n) => n + 1);
+        void load();
+      }}
+      data-testid="village-reload"
+    >
       Actualiser
     </button>
   );
@@ -110,6 +122,8 @@ export default function DirectionVillage({ rank }: { rank: number }) {
         )}
       </PartieTete>
       <div class="dir-village-corps">
+        {/* Qui revient (28 novembre 2026) : en tête, lu à part, une panne n'emporte pas le reste de l'onglet. */}
+        <LesRetours lecture={lecture} />
         <Problem message={error} onRetry={() => void load()} />
         {data === null ? (
           !error && <Loading />

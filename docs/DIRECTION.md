@@ -58,6 +58,7 @@ Ce document est découpé en parties depuis le 26 novembre 2026, pour qu'une ses
   - [Le tableau des duellistes](direction/42-le-tableau-des-duellistes.md)
   - [Le casino des Gaulois](direction/43-le-casino-des-gaulois.md)
   - [Les Gaulois sur les images du robot](direction/44-les-gaulois-sur-les-images-du-robot.md)
+  - [Qui revient](direction/44-1-qui-revient.md)
 - [Après avoir créé les comptes : le contrôle](direction/45-apres-avoir-cree-les-comptes-le-controle.md)
 - [Ce qui n'a pas été vérifié](direction/46-ce-qui-n-a-pas-ete-verifie.md)
 - [Vérifier les membres : la limite à connaître](direction/47-verifier-les-membres-la-limite-a-connaitre.md)
