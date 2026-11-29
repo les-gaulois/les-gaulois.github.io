@@ -30,6 +30,7 @@
  * fiche et d'en vérifier les empreintes suit le lecteur de replays du jeu (src/client/replay/processor/ReplayProcessor.ts,
  * commit 8b5d071) et son rejeu des vainqueurs (packages/engine/src/WinnerReplay.ts), réécrite le 15/11/2026 : arrêtée à la
  * dernière empreinte de la fiche, elle ne garde que l'état final de la carte et, avec `film`, la grille réduite de chaque image.
+ * Les derniers tours de la fiche, après cette empreinte, ne servent qu'au compte des bombes (29 novembre 2026).
  *
  * Sortie : `<sortie>.json` (voir `EtatFinalMeta`, src/lib/carte-finale.ts), `<sortie>.bin.gz` et, avec `film`,
  * `<sortie>.film.bin.gz`. Code de sortie 0 si tout
@@ -211,6 +212,8 @@ async function rejouer(fichePath: string, carteDir: string, sortie: string, film
   const faitsVus: { etape: number; code: number; joueurs: Repere[]; valeur?: number; texte?: string }[] | null = typeof T.DonateEvent === "number" ? [] : null;
   const bombesVues = new Set<number>();
   let artillerie: Artillerie | null = null;
+  // Après la dernière empreinte, seul le compte des bombes suit le jeu : la carte, le film et les faits s'arrêtent à elle.
+  let apresLEmpreinte = false;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const partie = await createGameRunner(depart as any, undefined, map, (gu: any) => {
     if ("errMsg" in gu) return;
@@ -228,7 +231,7 @@ async function rejouer(fichePath: string, carteDir: string, sortie: string, film
       bombes = null;
     }
     artillerie?.noter(gu, bombes ?? undefined);
-    if (faitsVus !== null && faitsVus.length <= FAITS_MAX) {
+    if (!apresLEmpreinte && faitsVus !== null && faitsVus.length <= FAITS_MAX) {
       const noter = (code: number, joueurs: Repere[], valeur?: number, texte?: string) => faitsVus.push({ etape, code, joueurs, valeur, texte });
       const annonces = (type: unknown) => (typeof type === "number" ? (gu.updates[type] ?? []) : []);
       for (const d of annonces(T.DonateEvent)) {
@@ -318,6 +321,22 @@ async function rejouer(fichePath: string, carteDir: string, sortie: string, film
     }
   }
   const descriptionDuFilm = film ? { facteur: film.facteur, largeur: film.largeur, hauteur: film.hauteur, pas: film.pas, images: film.images, unites: UNITES_FILMEES } : undefined;
+  // Les derniers tours de la fiche, joués pour le seul compte des bombes : une bombe encore en vol à la dernière empreinte
+  // explose souvent dans ces tours, et la fiche la compte arrivée. Sans eux, le compte ne se vérifiait pas (9 victoires sur
+  // 17 avec des bombes, le 29 novembre 2026) : pas d'Artilleur. Un moteur qui s'y arrête : pas de compte.
+  apresLEmpreinte = true;
+  try {
+    for (const tour of turns) {
+      if (!artillerie) break;
+      if (tour.turnNumber <= derniere) continue;
+      etape = tour.turnNumber;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      partie.addTurn(tour as any);
+      if (!partie.executeNextTick()) artillerie = null;
+    }
+  } catch {
+    artillerie = null;
+  }
   // Les cases ennemies détruites par les bombes de chaque joueur : `[petit numéro, cases]`, seulement si le compte se vérifie.
   const bombardes = artillerie?.resultat(fiche);
   const meta = { format: 1, partie: fiche.info.gameID, commit: fiche.gitCommit, largeur, hauteur, tours: derniere + 1, toursFiche: turns.length, empreintes: retrouvees, joueurs, film: descriptionDuFilm, faits, bombardes };

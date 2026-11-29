@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-29",
+    "kind": "corrige",
+    "rank": "minor",
+    "title": "L'Artilleur ne disparaît plus à la dernière seconde",
+    "body": "Une bombe qui explosait dans la dernière seconde d'une partie faisait perdre tout le compte des bombes, et la victoire n'avait ni Artilleur ni colonne Artillerie. Cette seconde est comptée.",
+    "link": {
+      "href": "/revoir",
+      "label": "Revoir une partie"
+    }
+  },
+  {
+    "date": "2026-11-29",
     "kind": "nouveau",
     "rank": "top",
     "title": "La main de Gaulois : chaque carte fait son combo",
