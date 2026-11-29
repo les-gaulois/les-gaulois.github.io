@@ -17,7 +17,7 @@ Jusqu'au 14 novembre 2026, une seule feuille de 18 000 lignes, `src/styles/globa
 | `09-village.css` | Les onglets de « Mon Gaulois », le vestiaire, la boutique et le marché | Accueil (le booster d'essai, depuis le 22 novembre 2026), Compte (le vestiaire de l'inscription), Village (boutique comprise), Direction |
 | `10-carte-colonne.css` | Le classement en colonne, les fenêtres de la Carte | Carte, Direction |
 | `11-comptes.css` | L'onglet Comptes | Direction |
-| `12-qg.css` | Le simulateur du QG (les autres onglets sont partis avec le QG le 28 novembre 2026) | Direction |
+| `12-qg.css` | Les onglets du QG : retiré avec le QG le 28 novembre 2026 | — |
 | `13-compagnon.css` | Le Gaulois compagnon | toutes |
 | `14-forge.css` | La forge de « Mon Gaulois » (jusqu'au 15 novembre 2026, `14-monde.css`, avec le monde du village) | Compte (les plaques du vestiaire), Village, Direction |
 | `16-jeu.css` | Le kit en pixels et le cadre de jeu plein écran de « Mon Gaulois » (21 novembre 2026) : barre, « Ma carte » et son hall de tuiles (28 novembre 2026) ; ses images dans `/village/kit.css` (« Le kit du jeu », plus bas) | Accueil (son booster d'essai et « Du commun au divin », depuis le 22 novembre 2026), `/village`, Direction |

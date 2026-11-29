@@ -43,7 +43,7 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   { fichier: "10-carte-colonne.css", pages: ["/carte", "/direction"] },
   // L'onglet Comptes de la Direction.
   { fichier: "11-comptes.css", pages: ["/direction"] },
-  { fichier: "12-qg.css", pages: ["/direction"] },
+  // 12-qg.css, les onglets du QG, est parti avec lui le 28 novembre 2026.
   // Le Gaulois compagnon, sur toutes les pages.
   { fichier: "13-compagnon.css", pages: TOUTES },
   // La forge de « Mon Gaulois » ; le monde du village, qui partageait ce morceau, est retiré depuis le 15 novembre 2026.

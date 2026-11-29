@@ -26,7 +26,7 @@ export default function LineChart({
   format: (n: number) => string;
   /** `false` quand la page écrit déjà la dernière valeur juste au-dessus (le comparateur de clans) : elle n'est pas répétée en grand. */
   showValue?: boolean;
-  /** Le nom du dernier point : « Dernière mesure », ou « Projection » pour une courbe calculée (le simulateur du QG). */
+  /** Le nom du dernier point : « Dernière mesure », ou « Projection » pour une courbe calculée. */
   lastLabel?: string;
   /** La dernière valeur redite après sa date, dans la ligne sous le titre : par défaut quand elle n'est pas écrite en grand. `false` quand la page l'écrit déjà en titre juste au-dessus : la ligne ne garde que la date. */
   valueInLine?: boolean;

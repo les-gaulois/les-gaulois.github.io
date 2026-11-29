@@ -24,7 +24,7 @@ import { fmtDec1, fmtDay, fmtInt, fmtScore } from "./format";
 import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import { ParisDay, sendWindow, siteLink } from "./salon-discord";
 import type { StoredMemberResults, StoredMembers, StoredSession } from "./schemas";
-import { GROUP_SIZES, groupOf, type GroupSize } from "./simulateur";
+import { GROUP_SIZES, groupOf, type GroupSize } from "./taille-de-groupe";
 import { addDays, mondayOf, parisParts, parisStartOf } from "./time";
 
 export const GroupsState = z.object({

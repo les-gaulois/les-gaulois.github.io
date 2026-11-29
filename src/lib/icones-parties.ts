@@ -84,7 +84,7 @@ export const ICONES_PARTIES = {
     ".###########.",
     ".............",
   ],
-  /** Simulateur : l'abaque, pour compter avant de jouer. */
+  /** L'abaque, pour compter avant de jouer (le simulateur du QG jusqu'au 28 novembre 2026, et un chapitre du guide). */
   abaque: [
     "#...........#",
     "#.##.##.....#",

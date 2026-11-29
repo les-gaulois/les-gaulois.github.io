@@ -6,7 +6,7 @@
  */
 import { formatLabel } from "./results";
 import type { StoredMemberResult, StoredSession } from "./schemas";
-import { GROUP_SIZES, groupOf, type GroupSize } from "./simulateur";
+import { GROUP_SIZES, groupOf, type GroupSize } from "./taille-de-groupe";
 
 /** En dessous, un taux n'est pas mis en phrase : trop peu de parties pour dire quelque chose. */
 export const SENTENCE_MIN_GAMES = 20;
