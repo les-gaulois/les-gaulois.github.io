@@ -1,0 +1,412 @@
+/* « Le marché » (maquette du 29 novembre 2026, allégée le même jour) : l'écran des échanges entre Gaulois, à part de la
+   boutique. Les pièces du kit (panneaux, rubans, boutons, écriture en pixels) ; les courbes en cases sur une planche claire
+   dans les deux thèmes, comme les cases d'objets de la boutique, avec leurs mots posés dessus. Tout sous `.marche-jeu`, sauf
+   la septième tuile du hall et le lien de la boutique. */
+
+/* La septième tuile de l'aile du hall : seule sur sa rangée, au milieu. */
+.jeu-hall > .jeu-aile > .jeu-tuile:nth-child(7):last-child {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc(66 * var(--jeu-p));
+}
+@media (max-width: 55.99rem) {
+  .jeu-hall > .jeu-aile > .jeu-tuile:nth-child(7):last-child {
+    width: calc((100% - 12 * var(--jeu-p)) / 3);
+  }
+}
+@media (min-width: 56rem) and (max-width: 71.99rem) {
+  .jeu-hall > .jeu-aile {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .jeu-hall > .jeu-aile > .jeu-tuile:nth-child(7):last-child {
+    grid-column: auto;
+    width: auto;
+  }
+}
+
+/* Le lien de la boutique vers le marché. */
+.boutique-jeu-vers-marche {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * var(--jeu-p)) calc(10 * var(--jeu-p));
+}
+.boutique-jeu-vers-marche-titre {
+  margin: 0;
+  line-height: 0;
+}
+
+.marche-jeu {
+  --mj-encre: #070b1f;
+  --mj-filet: color-mix(in srgb, var(--ecriture) 16%, transparent);
+  padding-top: calc(14 * var(--jeu-p));
+}
+.marche-jeu > section {
+  position: relative;
+  min-width: 0;
+}
+.marche-lu {
+  justify-content: center;
+}
+
+/* La tête : le ruban à cheval sur le panneau, la bourse, les trois volets. */
+.marche-tete {
+  display: grid;
+  justify-items: center;
+  gap: calc(8 * var(--jeu-p));
+  padding-top: calc(10 * var(--jeu-p));
+}
+.marche-tete > .boutique-jeu-ruban {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: calc(-22 * var(--jeu-p));
+  translate: -50% 0;
+  margin: 0;
+}
+.marche-bourse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--jeu-p)) calc(8 * var(--jeu-p));
+  margin: 0;
+}
+.marche-bourse-solde {
+  --jeu-p: 3px;
+}
+.marche-volets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(6 * var(--jeu-p));
+}
+.marche-dit {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  text-align: center;
+}
+
+/* La tendance : la flèche et l'écart. */
+.marche-tendance {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(2 * var(--jeu-p));
+}
+.marche-fleche {
+  flex: none;
+  width: calc(5 * var(--jeu-p));
+  height: calc(5 * var(--jeu-p));
+}
+
+/* Les objets : les rayons, puis les cartes. */
+.marche-objets {
+  display: grid;
+  gap: calc(10 * var(--jeu-p));
+}
+.marche-filtre {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(4 * var(--jeu-p));
+}
+.marche-cartes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: calc(10 * var(--jeu-p)) calc(8 * var(--jeu-p));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.marche-carte {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: calc(3 * var(--jeu-p));
+  min-width: 0;
+}
+.marche-carte-case {
+  display: block;
+  width: 100%;
+  max-width: 7.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+@media (hover: hover) {
+  .marche-carte-case:hover {
+    transform: translateY(calc(-1 * var(--jeu-p)));
+  }
+}
+.marche-carte-case:focus-visible {
+  outline: var(--jeu-p) solid var(--jeu-or-focus, var(--ecriture));
+  outline-offset: var(--jeu-p);
+}
+.marche-carte-etiquette {
+  position: relative;
+  z-index: 1;
+  margin-top: calc(-8 * var(--jeu-p));
+  filter: drop-shadow(0 var(--jeu-p) 0 var(--jeu-ombre, rgba(0, 0, 0, 0.3)));
+}
+.marche-carte-prix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(2 * var(--jeu-p)) calc(6 * var(--jeu-p));
+}
+.marche-carte-courbe {
+  display: block;
+  width: 100%;
+  max-width: 7.25rem;
+  height: auto;
+  border: var(--jeu-p) solid var(--mj-encre);
+  box-sizing: border-box;
+}
+.marche-carte-courbe-vide {
+  aspect-ratio: 56 / 20;
+  border-style: dashed;
+  border-color: var(--mj-filet);
+}
+.marche-suite {
+  display: flex;
+  justify-content: center;
+}
+
+/* Une planche : la courbe, ses mots posés aux bonnes cases, les jours dessous. */
+.marche-planche {
+  display: grid;
+  gap: calc(3 * var(--jeu-p));
+  min-width: 0;
+}
+.marche-planche-dessin {
+  position: relative;
+}
+.marche-planche-dessin > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: calc(2 * var(--jeu-p)) solid var(--mj-encre);
+  box-sizing: border-box;
+}
+.marche-planche-mot {
+  position: absolute;
+  translate: -50% -50%;
+  white-space: nowrap;
+  line-height: 0;
+  pointer-events: none;
+}
+.marche-planche-mot-gauche {
+  translate: 0 -50%;
+}
+.marche-planche-mot-droite {
+  translate: -100% -50%;
+}
+.marche-planche-jours {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(6 * var(--jeu-p));
+}
+
+/* La fiche d'un objet : sa carte, sa planche, puis les deux gestes. */
+.marche-fiche {
+  display: grid;
+  gap: calc(12 * var(--jeu-p));
+}
+.marche-fiche-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(6 * var(--jeu-p)) calc(12 * var(--jeu-p));
+}
+.marche-fiche-titre {
+  margin: 0;
+  line-height: 0;
+  --jeu-p: 3px;
+}
+.marche-fiche-corps {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: calc(12 * var(--jeu-p));
+  align-items: center;
+}
+.marche-fiche-carte {
+  display: grid;
+  justify-items: center;
+  gap: calc(4 * var(--jeu-p));
+}
+.marche-fiche-carte > .jeu-etq {
+  margin-top: calc(-10 * var(--jeu-p));
+  position: relative;
+  z-index: 1;
+}
+.marche-gestes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(8 * var(--jeu-p));
+  max-width: 44rem;
+  width: 100%;
+  margin-inline: auto;
+}
+.marche-geste {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: calc(4 * var(--jeu-p));
+  text-align: center;
+}
+.marche-geste-prix {
+  --jeu-p: 3px;
+}
+.marche-autre-prix {
+  display: flex;
+  justify-content: center;
+}
+@media (max-width: 47.99rem) {
+  .marche-fiche-corps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .marche-gestes {
+    gap: calc(5 * var(--jeu-p));
+  }
+}
+
+/* Les prix : une carte par rareté, puis les ventes par jour. */
+.marche-raretes,
+.marche-volume {
+  display: grid;
+  gap: calc(8 * var(--jeu-p));
+}
+.marche-raretes-liste {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: calc(10 * var(--jeu-p));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.marche-rarete {
+  display: grid;
+  gap: calc(4 * var(--jeu-p));
+  align-content: start;
+  min-width: 0;
+}
+.marche-rarete-tete,
+.marche-rarete-chiffre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(3 * var(--jeu-p)) calc(6 * var(--jeu-p));
+}
+.marche-rarete-part {
+  --jeu-p: 3px;
+}
+.marche-rarete-courbe {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: calc(2 * var(--jeu-p)) solid var(--mj-encre);
+  box-sizing: border-box;
+}
+@media (max-width: 71.99rem) {
+  .marche-raretes-liste {
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  }
+}
+
+/* Mes échanges. */
+.marche-miens {
+  display: grid;
+  gap: calc(8 * var(--jeu-p));
+}
+.marche-ordres,
+.marche-historique {
+  display: grid;
+  gap: calc(6 * var(--jeu-p));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.marche-ordres {
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 8rem));
+}
+.marche-ordre {
+  display: grid;
+  justify-items: center;
+  gap: calc(3 * var(--jeu-p));
+  text-align: center;
+}
+.marche-historique-ligne {
+  display: grid;
+  grid-template-columns: calc(20 * var(--jeu-p)) minmax(0, 2fr) minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 0.8fr);
+  align-items: center;
+  gap: calc(6 * var(--jeu-p));
+  padding: calc(3 * var(--jeu-p)) 0;
+  border-top: var(--jeu-p) solid var(--mj-filet);
+}
+.marche-vignette {
+  image-rendering: pixelated;
+}
+@media (max-width: 47.99rem) {
+  .marche-historique-ligne {
+    grid-template-columns: calc(20 * var(--jeu-p)) minmax(0, 1fr) auto;
+  }
+}
+
+/* Les cartes des cosmétiques ont leur largeur : contenues comme les lots de la boutique. */
+.marche-case {
+  display: block;
+  width: 100%;
+  max-width: 7.25rem;
+}
+.marche-carte-image {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 7.25rem;
+}
+.marche-carte-image > .marche-carte-etiquette {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  margin: 0;
+  translate: -50% 50%;
+}
+.marche-carte-prix {
+  margin-top: calc(6 * var(--jeu-p));
+}
+.marche-volume > .marche-planche {
+  width: 100%;
+  max-width: 46rem;
+  margin-inline: auto;
+}
+.marche-historique {
+  max-width: 46rem;
+  width: 100%;
+  margin-inline: auto;
+}
+.marche-ordres {
+  justify-content: center;
+}
+.marche-planche-mot > .jeu-etq {
+  --jeu-p: 3px;
+}
+.marche-geste > .jeu-px-plie {
+  justify-content: center;
+}
+@media (max-width: 47.99rem) {
+  .marche-planche-mot-secondaire {
+    display: none;
+  }
+  .marche-planche-mot > .jeu-etq {
+    --jeu-p: 2px;
+  }
+  .marche-geste {
+    padding-inline: 0;
+  }
+}

@@ -476,6 +476,54 @@ const GRANDES = {
     R(g, 35, 22, 2, 1, vf);
     R(g, 32, 25, 2, 1, p);
   }),
+  // Le marché, fin (48 cases, 29 novembre 2026) : la balance d'or de « action-marche », en grand : à gauche une pile de
+  // statères, à droite une pierre bleue, le fléau d'équilibre sur son pied.
+  "marche-fine": fine(
+    (g) => {
+      // Le pied et le mât.
+      poly(g, [[13, 45], [35, 45], [31, 39], [17, 39]], O);
+      R(g, 17, 39, 14, 1, y);
+      R(g, 13, 44, 22, 1, o);
+      R(g, 22, 9, 4, 30, O);
+      R(g, 22, 9, 1, 30, y);
+      R(g, 25, 9, 1, 30, o);
+      // Le fléau, sa lumière, son ombre, et la boule du haut.
+      R(g, 4, 10, 40, 3, y);
+      R(g, 4, 10, 40, 1, Y);
+      R(g, 4, 12, 40, 1, O);
+      rr(g, 20, 3, 8, 8, 3, y);
+      R(g, 22, 5, 2, 2, Y);
+      ell(g, 6, 13, 2, 2, O);
+      ell(g, 42, 13, 2, 2, O);
+      // Les chaînes.
+      lig(g, 5, 14, 3, 29, S);
+      lig(g, 7, 14, 15, 29, S);
+      lig(g, 41, 14, 33, 29, S);
+      lig(g, 43, 14, 45, 29, S);
+      // Les deux plateaux.
+      poly(g, [[2, 29], [18, 29], [15, 34], [5, 34]], O);
+      R(g, 2, 29, 16, 1, y);
+      R(g, 5, 33, 10, 1, o);
+      poly(g, [[30, 29], [46, 29], [43, 34], [33, 34]], O);
+      R(g, 30, 29, 16, 1, y);
+      R(g, 33, 33, 10, 1, o);
+      // La pile de statères.
+      for (const [cy, n] of [[27, 0], [24, 1], [21, 2]] as const) {
+        ell(g, 10, cy + 1, 5, 2, o);
+        ell(g, 10, cy, 5, 2, n === 2 ? y : O);
+      }
+      R(g, 8, 20, 3, 1, Y);
+      // La pierre bleue : ses faces, sa lumière.
+      poly(g, [[32, 26], [35, 20], [41, 20], [44, 26], [38, 29]], B);
+      poly(g, [[35, 20], [41, 20], [39, 23], [37, 23]], c);
+      poly(g, [[38, 29], [44, 26], [39, 26]], b);
+      R(g, 36, 21, 2, 1, "#ffffff");
+    },
+    (g) => {
+      R(g, 13, 19, 1, 1, "#ffffff");
+      R(g, 40, 18, 1, 1, "#ffffff");
+    },
+  ),
   // ——— Les dix autres icônes fines du hall (48 cases, 28 novembre 2026), sur l'idée de celles d'avant. ———
 
   // Le vestiaire : la tunique bleue, son torque d'or au col, sa ceinture bouclée, son ourlet d'or.

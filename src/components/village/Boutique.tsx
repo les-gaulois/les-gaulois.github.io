@@ -281,7 +281,7 @@ const ID_DES_RAYONS = "boutique-rayons-choix";
  * serveur l'enregistre (`enregistrer_mon_gaulois`, qui vérifie la propriété) ; puis `gal:gaulois-enregistre`, comme le
  * vestiaire, pour le Gaulois compagnon et l'inscription.
  */
-export default function Boutique({ pochettes = false }: { pochettes?: boolean }) {
+export default function Boutique({ pochettes = false, marcheAPart = false }: { pochettes?: boolean; marcheAPart?: boolean }) {
   const [etat, setEtat] = useState<Etat>({ kind: "lecture" });
   const [tenue, setTenue] = useState<Tenue>(TENUE_DE_DEPART);
   const [bourse, setBourse] = useState<MesStateres | null>(null);
@@ -1111,6 +1111,17 @@ export default function Boutique({ pochettes = false }: { pochettes?: boolean })
           </div>
         )}
 
+        {/* Le marché à part (maquette du 29 novembre 2026) : la boutique ne vend plus que ce que vend le jeu, et mène au marché. */}
+        {marcheAPart && (
+          <section class="boutique-jeu-vers-marche jeu-panneau jeu-n9" aria-labelledby="boutique-vers-marche-titre">
+            <Icone nom="action-marche" classe="boutique-jeu-sous-titre-ic" />
+            <h3 id="boutique-vers-marche-titre" class="boutique-jeu-vers-marche-titre">
+              <Px t="Les échanges entre Gaulois ont leur écran" plie />
+            </h3>
+            <BoutonDuJeu t="Aller au marché" icone="action-marche" onClick={() => (location.hash = ANCRE_MARCHE)} />
+          </section>
+        )}
+        {!marcheAPart && (
         <section id={ANCRE_MARCHE} class="boutique-jeu-marche jeu-panneau jeu-n9" aria-labelledby="boutique-membres-titre" data-testid="marche" data-etat={etatMarche.kind}>
           <div class="boutique-jeu-marche-tete">
             <Ruban t="Le marché" niveau={3} bleu id="boutique-membres-titre" icone="action-marche" />
@@ -1192,6 +1203,7 @@ export default function Boutique({ pochettes = false }: { pochettes?: boolean })
             </RangeeDeLots>
           )}
         </section>
+        )}
 
         <div class="vestiaire boutique-page boutique-jeu-corps">
           <div ref={scene} class="vestiaire-scene boutique-jeu-essayage" data-familier={tailleDeLApercu(familiers.montre) ?? undefined}>
@@ -1290,7 +1302,7 @@ export default function Boutique({ pochettes = false }: { pochettes?: boolean })
                   ))}
                 </div>
               )}
-              {range && range.offres.length > 0 && (
+              {!marcheAPart && range && range.offres.length > 0 && (
                 <RangeeDeLots id="boutique-des-membres" titre="À vendre au marché" icone="action-vendre" testid="marche-offres">
                   {range.offres.map((offre) => {
                     const essayee = essai?.source === "marche" && essai.offre === offre.id;
@@ -1309,7 +1321,7 @@ export default function Boutique({ pochettes = false }: { pochettes?: boolean })
                   })}
                 </RangeeDeLots>
               )}
-              {demandesDuRayon.length > 0 && (
+              {!marcheAPart && demandesDuRayon.length > 0 && (
                 <RangeeDeLots id="boutique-demandes" titre="Demandé au marché" icone="action-demander" testid="marche-demandes">
                   {demandesDuRayon.map((demande) => (
                     <Lot

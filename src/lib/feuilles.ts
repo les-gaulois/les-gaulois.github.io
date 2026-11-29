@@ -101,6 +101,9 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   // « La grande table » du casino (28 novembre 2026) : le poker en direct entre Gaulois, la table, ses sièges, la
   // file et le fil, le grand écran. Sous `.casino-jeu`, classes `gt-…`.
   { fichier: "32-jeu-grande-table.css", pages: ["/village", "/direction"] },
+  // « Le marché » (maquette du 29 novembre 2026) : les échanges entre Gaulois à part de la boutique, la cote, les courbes
+  // en cases, le carnet. Classes `marche-…`, sous `.marche-jeu`.
+  { fichier: "33-jeu-marche.css", pages: ["/village"] },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */

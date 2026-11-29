@@ -16,6 +16,7 @@ import { ANCRE_LOTERIE, joursAvantLeTirage, lirePochettesGagnees, motsAvantLeTir
 import { ANCRE_MODELES } from "../../lib/village/modeles";
 import { ANCRE_SENTIER } from "../../lib/village/sentier";
 import Boutique from "./Boutique";
+import { LeMarche } from "./marche/LeMarche";
 import LoterieDuMardi from "./Loterie";
 import AtelierDeLaForge from "./Forge";
 import PointsDoubles from "./PointsDoubles";
@@ -70,6 +71,9 @@ const ONGLETS: PartieDuJeu[] = [
   { id: ANCRE_SENTIER, label: "Le pass", mot: "Pass", dessin: "sentier-fine" },
   { id: "forge", label: "La forge", mot: "Forge", dessin: "forge-fine" },
   { id: "boutique", label: "La boutique", mot: "Boutique", dessin: "boutique-fine" },
+  // « Le marché » (maquette du 29 novembre 2026, « séparer le marché de la boutique ») : les échanges entre Gaulois, leur cote
+  // et leurs courbes, à part de ce que vend le jeu. `/village#marche` y mène.
+  { id: ANCRE_MARCHE, label: "Le marché", mot: "Marché", dessin: "marche-fine" },
   { id: RAYON_POCHETTES, label: "Les boosters", mot: "Boosters", dessin: "pochettes-fine" },
   { id: "vitrine", label: "La vitrine", mot: "Vitrine", dessin: "vitrine" },
   { id: ANCRE_LOTERIE, label: "La loterie", mot: "Loterie", dessin: "loterie-fine" },
@@ -88,7 +92,6 @@ const IDS = ONGLETS.map((onglet) => onglet.id);
 // Les adresses des onglets du QG (`/qg#salons`, `#semaine`, `#idees`…), pour les liens déjà envoyés, mènent à leur partie.
 const ALIAS: Readonly<Record<string, string>> = {
   [ANCRE_MAIN]: ANCRE_DUEL,
-  [ANCRE_MARCHE]: "boutique",
   [ANCRE_FAMILIERS]: RAYON_POCHETTES,
   [ANCRE_BANNIERES]: "boutique",
   [ANCRE_MODELES]: "boutique",
@@ -101,7 +104,7 @@ const ALIAS: Readonly<Record<string, string>> = {
 };
 const PREFIXE = "village";
 /** Les tuiles du hall : à gauche de la carte, celles du Gaulois ; sous les chiffres, celles où l'on joue (le duel en or). */
-const AILE: readonly string[] = ["gaulois", "forge", "vitrine", ANCRE_SENTIER, "boutique", RAYON_POCHETTES];
+const AILE: readonly string[] = ["gaulois", "forge", "vitrine", ANCRE_SENTIER, "boutique", RAYON_POCHETTES, ANCRE_MARCHE];
 const JOUER: readonly string[] = [ANCRE_DUEL, ANCRE_CASINO, ANCRE_LOTERIE];
 /** Les tuiles du clan, sous celles où l'on joue. */
 const CLAN: readonly string[] = [ANCRE_ENSEMBLE, ANCRE_PARI, ANCRE_CONSEIL];
@@ -425,7 +428,15 @@ export default function VillageApp() {
               La boutique
             </h2>
             {/* La boutique est habillée en écran de jeu (21 novembre 2026) : ses propres panneaux, sans le cadre des parties d'avant. */}
-            {active === "boutique" && <Boutique />}
+            {active === "boutique" && <Boutique marcheAPart />}
+          </Partie>
+        )}
+        {!aCreer && (
+          <Partie sansOnglets prefix={PREFIXE} id={ANCRE_MARCHE} active={active} slide={slide}>
+            <h2 id={`${PREFIXE}-onglet-${ANCRE_MARCHE}`} class="sr-only">
+              Le marché
+            </h2>
+            {active === ANCRE_MARCHE && <LeMarche />}
           </Partie>
         )}
         {!aCreer && (
