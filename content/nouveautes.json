@@ -1,6 +1,16 @@
 [
   {
     "date": "2026-11-29",
+    "kind": "nouveau",
+    "title": "La main de Gaulois : les cinématiques à l'encre",
+    "body": "Ton Gaulois et la machine jouent des scènes au trait de manga : le face-à-face, ton armée complète ou ta bombe H, le coup, puis ta victoire. Un clic les passe.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
     "kind": "ameliore",
     "title": "Ton Gaulois tient son arme comme il faut",
     "body": "Chaque arme a sa prise : la lance touche le sol, la hache se pose sur son manche, l'épée se tient sous sa garde, le bouclier par sa poignée. Le poing serre vraiment le manche.",

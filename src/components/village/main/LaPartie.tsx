@@ -73,6 +73,8 @@ import { sansMouvement } from "../casino/commun";
 import { SONS, reveillerLesSons } from "./sons-de-la-main";
 import { CarteDuCompagnon, CarteDuDuel, Dos, MaCarteDuDuel, TENUE_DE_LA_MACHINE } from "./CartesDeLaMain";
 import { dessinerLArene } from "./arene";
+import { gauloisDuFilm, jouerCinematique, type DonneesDuFilm, type Lecture } from "./cine";
+import { emplacementDeLObjet, faceAFaceAuDebut, partDeLaJauge, plansDeLaManche, type PlanDeCinematique } from "../../../lib/village/cinematique-du-duel";
 import { BH, BW, FRONT_Y, SH, U, Z, type Zone } from "./carte-du-front";
 
 /* ---------- Ce que la partie reçoit ---------- */
@@ -193,13 +195,33 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
   const attente = useRef<{ t: number; ok: () => void } | null>(null);
   const vivant = useRef(true);
   const cles = useRef(1);
+  const cine = useRef<Lecture | null>(null);
   useEffect(
     () => () => {
       vivant.current = false;
       if (attente.current) clearTimeout(attente.current.t);
+      cine.current?.arreter();
     },
     [],
   );
+  /* ---------- Les cinématiques « Encre et éclats » (29 novembre 2026) : les vrais Gaulois, ton Gaulois peint de guède ---------- */
+  const acteurs = useRef<Pick<DonneesDuFilm, "toi" | "lui"> | null>(null);
+  const jouer = async (plan: PlanDeCinematique, donnees: Partial<DonneesDuFilm> = {}): Promise<void> => {
+    if (vite.current || sansMouvement() || !vivant.current) return;
+    try {
+      acteurs.current ??= { toi: gauloisDuFilm(p.joueur.tenue, true), lui: gauloisDuFilm(TENUE_DE_LA_MACHINE) };
+      const l = jouerCinematique(plan, { ...acteurs.current, nomLui: "LA MACHINE", cartes: [], combinaison: "", fois: "", attaquant: 0, jauges: { toi: [1, 1], lui: [1, 1] }, ...donnees });
+      cine.current = l;
+      await l.fin;
+      if (cine.current === l) cine.current = null;
+    } catch {
+      // Une cinématique ne bloque jamais le duel.
+    }
+  };
+  // Le face-à-face, au début d'un duel neuf.
+  useEffect(() => {
+    if (faceAFaceAuDebut(p.partie.manches.length, p.partie.fini)) void jouer("ouverture");
+  }, []);
   const setPartie = (x: PartieDeLaMain): void => {
     setPartieLocale(x);
     p.onPartie(x);
@@ -270,6 +292,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     });
   const passer = (): void => {
     vite.current = true;
+    cine.current?.arreter();
     const a = attente.current;
     if (a) {
       clearTimeout(a.t);
@@ -556,7 +579,13 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     const enCours: [number, number] = [scoreAvantFois(0), scoreAvantFois(1)];
     const produit: [number, number] = [100, 100];
     const base: [number, number] = [enCours[0], enCours[1]];
-    // 1. Ta combinaison et sa force.
+    const plans = plansDeLaManche({ combinaisons: r.combinaisons, gagnant: r.gagnant, fini: apres.fini, verdict: apres.verdict });
+    // 1. Ta combinaison : la cinématique d'une armée complète ou d'une bombe H, puis sa force.
+    if (plans.combinaison && d[0]) {
+      const cartes = P0.flatMap((c) => { const emp = emplacementDeLObjet(c.id); return emp ? [{ emp, id: c.id }] : []; });
+      await jouer("combinaison", { cartes, combinaison: nom0.toUpperCase(), fois: `FOIS ${enFois(multTotal(d[0]))}` });
+      if (!encore()) return;
+    }
     if (P0.length && d[0]) {
       if (sonore()) SONS.combinaison(r.combinaisons[0]);
       if (!(await annoncer([{ t: nom0.toUpperCase(), ton: "or" }, { t: `FORCE ${d[0].somme} FOIS ${enFois(multTotal(d[0]))}`, ton: "creme" }, { t: `SCORE ${enCours[0]}`, ton: "score" }], 1200))) return;
@@ -641,7 +670,16 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     const noter = (t: string): void => {
       s.journal = [...s.journal, t];
     };
-    if (w >= 0 && !vite.current && !sansMouvement()) {
+    if (plans.coup !== null && !vite.current && !sansMouvement()) {
+      // La cinématique du coup, avec les vraies jauges : le territoire avant le coup, puis après ses dégâts.
+      const v = r.vieAvant, m = s.maxs, perdant = 1 - plans.coup;
+      const apresLeCoup = (i: 0 | 1): number => (i === perdant ? v[i] - r.degats : v[i]);
+      await jouer("coup", {
+        attaquant: plans.coup,
+        jauges: { toi: [partDeLaJauge(v[0], m[0]), partDeLaJauge(apresLeCoup(0), m[0])], lui: [partDeLaJauge(v[1], m[1]), partDeLaJauge(apresLeCoup(1), m[1])] },
+      });
+      if (!encore()) return;
+    } else if (w >= 0 && !vite.current && !sansMouvement()) {
       s.coup = { w, n: r.degats, arrive: false, fondu: false };
       montrer();
       await attendre(80);
@@ -689,6 +727,12 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     s.maxs = [apres.moi.vie_max, apres.machine.vie_max];
     s.deltas = [null, null];
     bulles.current = [];
+    montrer();
+    // Ta victoire, en dernier plan d'un duel gagné.
+    if (plans.victoire) {
+      await jouer("victoire");
+      if (!encore()) return;
+    }
     setPhase("apres");
     vite.current = false;
     montrer();
