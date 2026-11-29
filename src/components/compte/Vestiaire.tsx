@@ -28,7 +28,7 @@ import {
 import { EVENEMENT_ENREGISTRE } from "../../lib/compagnon/tenue";
 import type { MesStateres } from "../../lib/stateres";
 import type { MaBoutique, PlaqueVue } from "../../lib/village/contrat";
-import { SOLDE_INCONNU, lireBoutique, lireStateres, motStatere, nombre, quantitePossedee, soldeAffiche } from "../../lib/village/ecran-boutique";
+import { SOLDE_INCONNU, exemplaires, lireBoutique, lireStateres, motStatere, nombre, quantitePossedee, soldeAffiche } from "../../lib/village/ecran-boutique";
 import { tailleDeLApercu } from "../../lib/village/ecran-familiers";
 import { PLAQUES_CHANGEES } from "../../lib/village/ecran-forge";
 import { boostersDeDepartEnMots } from "../../lib/village/etal";
@@ -41,7 +41,8 @@ import { NOMS_RAYONS, RAYONS, RAYON_CORPS, cadreDuVisage, collectionDuRayon, gro
 import { MaBanniere, useDecorDuGaulois } from "../village/Bannieres";
 import type { KitDuDefile } from "../village/kit-du-defile";
 import { Piece } from "../village/BoutiquePixels";
-import { ApercuGaulois, BarreDesRayons, Case, noterLeRetour, useSceneCollee } from "../village/Cases";
+import { DefileDesObjets, type ObjetDuDefile } from "../village/DefileDesObjets";
+import { ApercuGaulois, BarreDesRayons, noterLeRetour, useSceneCollee } from "../village/Cases";
 import { MonFamilier, useFamiliers } from "../village/Familiers";
 import { MonCorps, useModeles } from "../village/Modeles";
 import { cleDeLObjet as fondDeLObjet } from "../../lib/village/fonds-objets";
@@ -50,9 +51,11 @@ import { CodeLogin, DiscordButton, Loading, Problem, Success, codeLoginShown, me
 /** Le cadre des gros plans du visage, calculé une fois d'après les dessins du catalogue. */
 const CADRE_VISAGE = cadreDuVisage();
 
-/** Le visage du Gaulois, pour les cases des cheveux et de la barbe : un carré de 40 cases pris dans le dessin entier. */
-function portrait(tenue: Tenue, haut: number): Vignette {
-  const cote = 40;
+/**
+ * Le visage du Gaulois, pour les cartes du corps : un carré de `cote` cases pris dans le dessin entier, à partir de la
+ * rangée `haut` (40 pour une coupe ou une barbe, plus serré pour les yeux, la bouche et la cicatrice).
+ */
+function portrait(tenue: Tenue, haut: number, cote = 40): Vignette {
   const gauche = (GAULOIS_LARGEUR - cote) / 2;
   const entier = casesDuGaulois({ ...tenue, tete: "aucun", arme: "aucune" });
   const cases: (string | null)[] = [];
@@ -88,6 +91,8 @@ interface Choix {
   nouveaux?: ReadonlySet<string>;
   onVu?: (cle: string) => void;
   onChange: (tenue: Tenue) => void;
+  /** Après un essai venu du défilé : le vestiaire du jeu fait briller l'emplacement qui reçoit. */
+  apresLEssai?: (() => void) | undefined;
 }
 
 /** La case d'un objet de la tenue : portée (la coche, ce qui est enregistré) ou en essai (à l'écran, pas encore enregistré). */
@@ -110,9 +115,40 @@ function Partie({ emplacement, children }: { emplacement: Emplacement; children:
   );
 }
 
+/** La carte d'un trait gratuit du corps dans son défilé : le visage du Gaulois, posé contre le bas, porté ou en essai. */
+function carteDuTrait(id: string, objet: Objet, vignette: Vignette, fond: string, etat: { portee: boolean; essayee: boolean }, type?: string): ObjetDuDefile {
+  return { id, objet, vignette, fond, prix: null, mot: null, marque: etat.portee ? "Porté" : etat.essayee ? "Essai" : null, essai: etat.essayee, carte: type ? { pose: "bas", type } : { pose: "bas" } };
+}
+
+/**
+ * Un choix du vestiaire en cartes qui défilent de gauche à droite (29 novembre 2026, demande du pilote : « je veux que du
+ * défilement de gauche à droite pour tout ») : la carte amenée au milieu s'essaie sur le Gaulois, comme un objet.
+ */
+function DefileDuChoix({ titre, cle, cartes, aLEcran, mettre }: { titre: string; cle: string; cartes: readonly ObjetDuDefile[]; aLEcran: string | undefined; mettre: (id: string) => void }) {
+  // Un choix à l'écran qui n'est pas (encore) dans la liste : la bande se pose sur la première carte, sans rien changer.
+  const choisie = cartes.some((c) => c.id === aLEcran) ? (aLEcran ?? null) : (cartes[0]?.id ?? null);
+  return (
+    <div class="vestiaire-emplacement" data-testid={`vestiaire-${cle}`}>
+      <p id={`vestiaire-${cle}`} class="nom-champ vestiaire-titre">
+        {titre}
+      </p>
+      <DefileDesObjets objets={cartes} choisie={choisie} onChoisir={() => undefined} onGeste={mettre} onActiver={mettre} label={titre} testid="vestiaire-corps-defile" />
+    </div>
+  );
+}
+
+/** Ce qu'un choix du corps fait de la carte amenée au milieu : il change la tenue à l'écran, puis le dit au jeu. */
+function mettreLaCle({ tenue, onChange, apresLEssai }: Choix, cle: string, valeur: (id: string) => Tenue): (id: string) => void {
+  return (id) => {
+    if (tenue[cle] === id) return;
+    onChange(valeur(id));
+    apresLEssai?.();
+  };
+}
+
 /** La peau : une carte par couleur, le visage du Gaulois dessus. Sous un Gaulois unique, elle ne se voit pas : une ligne le dit. */
 function Peau(props: Choix) {
-  const { tenue, onChange } = props;
+  const { tenue } = props;
   if (modeleDuGaulois(tenue)) {
     return (
       <Partie emplacement="peau">
@@ -122,111 +158,90 @@ function Peau(props: Choix) {
       </Partie>
     );
   }
-  return (
-    <Partie emplacement="peau">
-      <div class="cases cc-grille" role="group" aria-labelledby="vestiaire-peau">
-        {Object.entries(PEAUX).map(([id, peau]) => (
-          <Case key={id} objet={teinte(peau.nom)} vignette={portrait(changerObjet(tenue, "peau", id), 2)} fond={fondDeLObjet("peau", id)} pose="bas" {...etatDeLaCase(props, "peau", id)} onClick={() => onChange(changerObjet(tenue, "peau", id))} />
-        ))}
-      </div>
-    </Partie>
-  );
+  const cartes = Object.entries(PEAUX).map(([id, peau]) => carteDuTrait(id, teinte(peau.nom), portrait(changerObjet(tenue, "peau", id), 2), fondDeLObjet("peau", id), etatDeLaCase(props, "peau", id)));
+  return <DefileDuChoix titre={NOMS_EMPLACEMENTS.peau} cle="peau" cartes={cartes} aLEcran={tenue["peau"]} mettre={mettreLaCle(props, "peau", (id) => changerObjet(tenue, "peau", id))} />;
 }
 
-/**
- * Les cheveux ou la barbe : une carte par coupe, avec le visage du Gaulois ; pour les cheveux, une carte par couleur
- * dessous, la coupe du Gaulois teinte de cette couleur.
- */
+/** Les cheveux ou la barbe : une carte par coupe, avec le visage du Gaulois. */
 function Poils(props: Choix & { emplacement: "cheveux" | "barbe" }) {
-  const { emplacement, tenue, enregistree, onChange } = props;
-  const coupe = coupeDesTeintes(tenue);
-  return (
-    <Partie emplacement={emplacement}>
-      <div class="cases cc-grille" role="group" aria-labelledby={`vestiaire-${emplacement}`}>
-        {Object.entries(OBJETS[emplacement]).map(([id, objet]) => (
-          <Case key={id} objet={objet} vignette={portrait(changerObjet(tenue, emplacement, id), emplacement === "cheveux" ? 2 : 8)} fond={fondDeLObjet(emplacement, id)} pose="bas" {...etatDeLaCase(props, emplacement, id)} onClick={() => onChange(changerObjet(tenue, emplacement, id))} />
-        ))}
-      </div>
-      {emplacement === "cheveux" && (
-        <div class="cases cc-grille vestiaire-teintes" role="group" aria-label="Couleur des cheveux et de la barbe" data-testid="vestiaire-teintes">
-          {Object.entries(POILS).map(([id, poils]) => {
-            const aLEcran = tenue[TEINTE_CHEVEUX] === id;
-            const porte = enregistree ? enregistree[TEINTE_CHEVEUX] === id : aLEcran;
-            return (
-              <Case
-                key={id}
-                objet={teinte(poils.nom)}
-                vignette={portrait({ ...tenue, cheveux: coupe, [TEINTE_CHEVEUX]: id }, 2)}
-                fond={fondDeLaTeinte(id)}
-                pose="bas"
-                chose={{ type: "Couleur" }}
-                portee={porte}
-                essayee={aLEcran && !porte}
-                onClick={() => onChange({ ...tenue, [TEINTE_CHEVEUX]: id })}
-              />
-            );
-          })}
-        </div>
-      )}
-    </Partie>
-  );
+  const { emplacement, tenue } = props;
+  const cartes = Object.entries(OBJETS[emplacement]).map(([id, objet]) => carteDuTrait(id, objet, portrait(changerObjet(tenue, emplacement, id), emplacement === "cheveux" ? 2 : 8), fondDeLObjet(emplacement, id), etatDeLaCase(props, emplacement, id)));
+  return <DefileDuChoix titre={NOMS_EMPLACEMENTS[emplacement]} cle={emplacement} cartes={cartes} aLEcran={objetPorte(tenue, emplacement)} mettre={mettreLaCle(props, emplacement, (id) => changerObjet(tenue, emplacement, id))} />;
 }
 
 /**
- * Les yeux, la bouche ou la cicatrice : une case par modèle, avec un gros plan du visage du Gaulois, sans barbe ni coiffe,
- * pour voir le trait qu'on choisit. Gratuits, sans rareté.
+ * La couleur des cheveux et de la barbe, sa propre partie du corps depuis le 29 novembre 2026 (une seule bande par partie) :
+ * une carte par couleur, la coupe du Gaulois teinte de cette couleur.
+ */
+function Couleur(props: Choix) {
+  const { tenue, enregistree } = props;
+  const coupe = coupeDesTeintes(tenue);
+  const cartes = Object.entries(POILS).map(([id, poils]) => {
+    const aLEcran = tenue[TEINTE_CHEVEUX] === id;
+    const porte = enregistree ? enregistree[TEINTE_CHEVEUX] === id : aLEcran;
+    return carteDuTrait(id, teinte(poils.nom), portrait({ ...tenue, cheveux: coupe, [TEINTE_CHEVEUX]: id }, 2), fondDeLaTeinte(id), { portee: porte, essayee: aLEcran && !porte }, "Couleur");
+  });
+  return <DefileDuChoix titre="Couleur des cheveux et de la barbe" cle="teinte" cartes={cartes} aLEcran={tenue[TEINTE_CHEVEUX]} mettre={mettreLaCle(props, TEINTE_CHEVEUX, (id) => ({ ...tenue, [TEINTE_CHEVEUX]: id }))} />;
+}
+
+/**
+ * Les yeux, la bouche ou la cicatrice : une carte par modèle (29 novembre 2026, demande du pilote : « tu as oublié yeux,
+ * bouche, cicatrice »), avec la tête du Gaulois de près, sans barbe ni coiffe, pour voir le trait qu'on choisit. Gratuits,
+ * sans rareté.
  */
 function Visage(props: Choix & { emplacement: EmplacementDuVisage }) {
-  const { emplacement, tenue, onChange } = props;
+  const { emplacement, tenue } = props;
   const nu = visageNu(tenue);
-  return (
-    <Partie emplacement={emplacement}>
-      <div class="cases" role="group" aria-labelledby={`vestiaire-${emplacement}`}>
-        {Object.entries(OBJETS[emplacement]).map(([id, objet]) => (
-          <Case key={id} objet={objet} vignette={grosPlan(casesDuGaulois(changerObjet(nu, emplacement, id)), CADRE_VISAGE)} visage {...etatDeLaCase(props, emplacement, id)} onClick={() => onChange(changerObjet(tenue, emplacement, id))} />
-        ))}
-      </div>
-    </Partie>
-  );
+  // 24 cases : la carte agrandit la tête deux fois (`placerLaChose`), là où les 40 cases d'une coupe restent à une fois.
+  const cartes = Object.entries(OBJETS[emplacement]).map(([id, objet]) => carteDuTrait(id, objet, portrait(changerObjet(nu, emplacement, id), 6, 24), fondDeLObjet(emplacement, id), etatDeLaCase(props, emplacement, id)));
+  return <DefileDuChoix titre={NOMS_EMPLACEMENTS[emplacement]} cle={emplacement} cartes={cartes} aLEcran={objetPorte(tenue, emplacement)} mettre={mettreLaCle(props, emplacement, (id) => changerObjet(tenue, emplacement, id))} />;
 }
 
 /**
- * Le rayon d'un emplacement : ce qui se porte, les objets gratuits et ceux que le membre possède. Ce qui reste à acheter
- * est à la boutique (l'onglet « La boutique » de `/village`), plus ici, depuis le 15 novembre 2026.
+ * Le rayon d'un emplacement : ce qui se porte, les objets gratuits et ceux que le membre possède, en cartes qui défilent de
+ * gauche à droite (28 novembre 2026 au vestiaire du jeu, 29 novembre 2026 partout). Ce qui reste à acheter est à la
+ * boutique (l'onglet « La boutique » de `/village`), plus ici, depuis le 15 novembre 2026.
  */
 function Objets(props: Choix & { emplacement: Emplacement }) {
-  const { emplacement, tenue, boutique, plaques, nouveaux, onVu, onChange } = props;
+  const { emplacement, tenue, enregistree, boutique, plaques, nouveaux, onVu, onChange, apresLEssai } = props;
   const possede = (id: string): number => (boutique ? quantitePossedee(boutique.inventaire, emplacement, id) : 0);
+  const liste = rangerLeRayon(OBJETS[emplacement], possede).aMoi;
+  const aLEcran = objetPorte(tenue, emplacement);
+  const porte = enregistree ? objetPorte(enregistree, emplacement) : aLEcran;
+  const objets = liste.map(([id, objet]): ObjetDuDefile => {
+    const n = possede(id);
+    const essai = enregistree !== null && id === aLEcran && id !== porte;
+    return {
+      id,
+      objet,
+      vignette: vignetteDeLObjet(emplacement, id, tenue),
+      fond: fondDeLObjet(emplacement, id),
+      prix: null,
+      mot: objet.gratuit ? (objet.rarete ? "Gratuit" : null) : n > 1 ? exemplaires(n) : "À vous",
+      marque: id === porte ? "Porté" : essai ? "Essai" : null,
+      nouveau: nouveaux?.has(cleDeLObjet({ emplacement, objet: id })) ?? false,
+      essai,
+      plaque: plaqueDe(plaques, { emplacement, objet: id }),
+    };
+  });
+  // Un objet porté qui n'est pas (encore) dans la liste, l'inventaire en lecture : la bande se pose sur la première carte,
+  // sans rien changer au Gaulois.
+  const choisie = liste.some(([id]) => id === aLEcran) ? aLEcran : (liste[0]?.[0] ?? null);
+  const mettre = (id: string): void => {
+    onVu?.(cleDeLObjet({ emplacement, objet: id }));
+    if (id === aLEcran) return;
+    onChange(changerObjet(tenue, emplacement, id));
+    apresLEssai?.();
+  };
   return (
     <div class="vestiaire-rayon" data-testid={`vestiaire-${emplacement}`}>
-      {/* Le nom du rayon est écrit dans son onglet : ici, il ne sert qu'à nommer le groupe de cases. */}
-      <p id={`vestiaire-${emplacement}`} class="sr-only">
-        {NOMS_EMPLACEMENTS[emplacement]}
-      </p>
-      <div class="cases cc-grille" role="group" aria-labelledby={`vestiaire-${emplacement}`}>
-        {rangerLeRayon(OBJETS[emplacement], possede).aMoi.map(([id, objet]) => (
-          <Case
-            key={id}
-            objet={objet}
-            vignette={vignetteDeLObjet(emplacement, id, tenue)}
-            fond={fondDeLObjet(emplacement, id)}
-            {...etatDeLaCase(props, emplacement, id)}
-            vente={objet.gratuit ? undefined : { possede: possede(id) }}
-            plaque={plaqueDe(plaques, { emplacement, objet: id })}
-            nouveau={nouveaux?.has(cleDeLObjet({ emplacement, objet: id })) ?? false}
-            onClick={() => {
-              onVu?.(cleDeLObjet({ emplacement, objet: id }));
-              onChange(changerObjet(tenue, emplacement, id));
-            }}
-          />
-        ))}
-      </div>
+      <DefileDesObjets objets={objets} choisie={choisie} onChoisir={() => undefined} onGeste={mettre} onActiver={mettre} label={NOMS_EMPLACEMENTS[emplacement]} testid="vestiaire-defile" />
     </div>
   );
 }
 
 /** Les parties du rayon du corps, dans l'ordre de leurs pastilles : le corps (humain ou Gaulois unique), puis chaque trait. */
-const PARTIES_DU_CORPS = ["corps", "peau", "cheveux", "barbe", ...EMPLACEMENTS_VISAGE] as const;
+const PARTIES_DU_CORPS = ["corps", "peau", "cheveux", "couleur", "barbe", ...EMPLACEMENTS_VISAGE] as const;
 export type PartieDuCorps = (typeof PARTIES_DU_CORPS)[number];
 /** Les clés de la tenue que règle le rayon du corps : un essai sur l'une d'elles se dit sur l'emplacement du corps, dans le jeu. */
 export const CLES_DU_CORPS = ["modele", "peau", "cheveux", "barbe", TEINTE_CHEVEUX, ...EMPLACEMENTS_VISAGE] as const;
@@ -531,15 +546,16 @@ export function avantLeGaulois(v: LeVestiaire): JSX.Element | null {
 export type PastilleDuCorps = (p: { partie: PartieDuCorps; nom: string; choisie: boolean; choisir: () => void }) => JSX.Element;
 
 /** Le rayon du corps : une partie à la fois, sous ses pastilles. */
-export function RayonDuCorps({ v, pastille }: { v: LeVestiaire; pastille?: PastilleDuCorps }) {
-  const { choix, partieOuverte, tenue, modeles } = v;
+export function RayonDuCorps({ v, pastille, apresLEssai }: { v: LeVestiaire; pastille?: PastilleDuCorps; apresLEssai?: () => void }) {
+  const { partieOuverte, tenue, modeles } = v;
+  const choix: Choix = { ...v.choix, apresLEssai };
   return (
     <>
       {/* Une partie du corps à la fois (17 novembre 2026) : empilées, elles faisaient plus de quatre écrans, et le
           Gaulois sortait de la vue. Le corps ne se choisit que pour un Gaulois qui existe : rien pendant l'inscription. */}
       <div class="vestiaire-filtre vestiaire-parties" role="group" aria-label="Les parties du corps" data-testid="vestiaire-parties">
         {PARTIES_DU_CORPS.filter((partie) => partie !== "corps" || v.existait).map((partie) => {
-          const nom = partie === "corps" ? "Corps" : NOMS_EMPLACEMENTS[partie];
+          const nom = partie === "corps" ? "Corps" : partie === "couleur" ? "Couleur" : NOMS_EMPLACEMENTS[partie];
           const choisie = partie === partieOuverte;
           const choisir = (): void => v.setPartieDuCorps(partie);
           if (pastille) return <Fragment key={partie}>{pastille({ partie, nom, choisie, choisir })}</Fragment>;
@@ -550,17 +566,28 @@ export function RayonDuCorps({ v, pastille }: { v: LeVestiaire; pastille?: Pasti
           );
         })}
       </div>
-      {partieOuverte === "corps" && <MonCorps etat={modeles.etat} tenue={tenue} vignette={(id) => portrait(tenueAvecModele(tenue, id), 2)} onChange={v.changer} onRelire={() => void modeles.lire()} />}
+      {partieOuverte === "corps" && (
+        <MonCorps
+          etat={modeles.etat}
+          tenue={tenue}
+          onChange={(suite) => {
+            v.changer(suite);
+            apresLEssai?.();
+          }}
+          onRelire={() => void modeles.lire()}
+        />
+      )}
       {partieOuverte === "peau" && <Peau {...choix} />}
       {(partieOuverte === "cheveux" || partieOuverte === "barbe") && <Poils key={partieOuverte} emplacement={partieOuverte} {...choix} />}
+      {partieOuverte === "couleur" && <Couleur {...choix} />}
       {EMPLACEMENTS_VISAGE.map((emplacement) => partieOuverte === emplacement && <Visage key={emplacement} emplacement={emplacement} {...choix} />)}
     </>
   );
 }
 
-/** Le rayon d'un emplacement d'objets. */
-export function RayonDesObjets({ v, emplacement }: { v: LeVestiaire; emplacement: Emplacement }) {
-  return <Objets key={emplacement} emplacement={emplacement} {...v.choix} />;
+/** Le rayon d'un emplacement d'objets, en cartes qui défilent. `apresLEssai` : ce que fait le jeu quand un objet s'essaie. */
+export function RayonDesObjets({ v, emplacement, apresLEssai }: { v: LeVestiaire; emplacement: Emplacement; apresLEssai?: () => void }) {
+  return <Objets key={emplacement} emplacement={emplacement} {...v.choix} apresLEssai={apresLEssai} />;
 }
 
 /** Ce que le choix du familier montré reçoit du vestiaire (le pli de « Mon compte », le défilé du vestiaire du jeu). */

@@ -76,7 +76,7 @@ import { CaseObjet, Prix as PrixDuMarche } from "./MarcheCase";
 import { lireCroisement } from "../../lib/village/cours-du-marche";
 import { useModeles } from "./Modeles";
 import { DialogueAchat as DialogueOffre, DialogueChoixDemande, DialogueDemande, DialogueRevente, DialogueServir, DialogueVente } from "./MarcheDialogues";
-import { EtalDesPochettes } from "./Etal";
+import { DefileDesBoosters } from "./Etal";
 import { BoutonDesBoosters, PaquetEnImage, StateresEnPixels } from "./KitDesBoosters";
 import { DialoguePochette, Pochette } from "./Pochette";
 import { DialoguePochetteBannieres, FicheDesBannieres } from "./PochetteBannieres";
@@ -1843,11 +1843,10 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
                     <span>Offerts ou gagnés à la loterie, à ouvrir sans rien payer : {gagneesEnMots.join(", ")}.</span>
                   </p>
                 )}
-                {/* L'étal (17 novembre 2026, choix du pilote sur exemples : « une à la fois ») : les cinq pochettes devant sa
-                    bannière ; celle qui est choisie montre sa carte dessous, seule. */}
-                <EtalDesPochettes
+                {/* Les cinq boosters en cartes qui défilent (29 novembre 2026, à la place de l'étal) : celui du milieu montre sa
+                    carte dessous, seule. */}
+                <DefileDesBoosters
                   choisie={pochetteSurLEtal}
-                  decor={decor}
                   gagnees={gagnees}
                   prix={{
                     surprise: boutique?.pochette.prix ?? null,
@@ -1857,11 +1856,11 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
                     modeles: modeles.etat.kind === "pret" ? modeles.etat.mes.pochette.prix : null,
                   }}
                   dessins={{
-                    surprise: <PaquetEnImage sorte="surprise" classe="bst-etal-paquet" />,
-                    stateres: <PaquetEnImage sorte="stateres" classe="bst-etal-paquet" />,
-                    familiers: <PaquetEnImage sorte="familiers" classe="bst-etal-paquet" />,
-                    bannieres: <PaquetEnImage sorte="bannieres" classe="bst-etal-paquet" />,
-                    modeles: <PaquetEnImage sorte="modeles" classe="bst-etal-paquet" />,
+                    surprise: <PaquetEnImage sorte="surprise" classe="bst-defile-paquet" />,
+                    stateres: <PaquetEnImage sorte="stateres" classe="bst-defile-paquet" />,
+                    familiers: <PaquetEnImage sorte="familiers" classe="bst-defile-paquet" />,
+                    bannieres: <PaquetEnImage sorte="bannieres" classe="bst-defile-paquet" />,
+                    modeles: <PaquetEnImage sorte="modeles" classe="bst-defile-paquet" />,
                   }}
                   onChoisir={setPochetteChoisie}
                 />

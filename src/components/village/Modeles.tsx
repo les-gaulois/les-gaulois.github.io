@@ -1,6 +1,6 @@
 import { useCallback, useState } from "preact/hooks";
 import { ServerError, basePath, call } from "../../lib/compte/api";
-import { modeleDuGaulois, type Objet, type Rarete, type Tenue, type Vignette } from "../../lib/gaulois";
+import { modeleDuGaulois, type Objet, type Rarete, type Tenue } from "../../lib/gaulois";
 import { adresseDansLaBoutique } from "../../lib/village/boutique-rayons";
 import type { AchatModeleReponse, MesModeles, PochetteModelesReponse } from "../../lib/village/contrat";
 import { manque } from "../../lib/village/ecran-boutique";
@@ -8,8 +8,7 @@ import { modelesPossedes } from "../../lib/village/ecran-modeles";
 import { ANCRE_MODELES, apercuDuModele, apresLAchat, apresLaPochette, apresLaTenue, lireAchatModele, lireMesModeles, lirePochetteModeles, messageDuRefusDesModeles, tenueAvecModele } from "../../lib/village/modeles";
 import { Problem } from "../compte/common";
 import type { Issue } from "./BoutiqueDialogue";
-import { cleDuModele } from "../../lib/village/fonds-objets";
-import { Case } from "./Cases";
+import { DefileDesObjets, type ObjetDuDefile } from "./DefileDesObjets";
 import { carteDuModele } from "./cartes-des-choses";
 
 /**
@@ -91,32 +90,48 @@ const ficheDe = (nom: string, rarete: Rarete | null): Objet => ({ nom, dessin: n
 const HUMAIN = ficheDe("Humain", null);
 /** Le fond de la carte « Humain » : une clé à elle, pour que sa carte dise « Corps » et non « Gaulois unique ». */
 const FOND_HUMAIN = "corps/humain";
+/** La carte « Humain » du défilé des corps : aucun Gaulois unique ne porte cet identifiant. */
+const HUMAIN_ID = "humain";
 
 /**
  * « Corps », en tête du rayon du corps de « Mon Gaulois » : l'humain, ou un des Gaulois uniques du compte. Le choix change
  * la tenue en cours, comme une coupe de cheveux : il s'enregistre avec elle, et le serveur vérifie que le compte a le
- * modèle. Sans modèle, une ligne mène aux Gaulois uniques de « La boutique ». En panne, le vestiaire reste. `vignette` :
- * le visage du Gaulois du membre avec ce corps (`null` : l'humain).
+ * modèle. Sans modèle, une ligne mène aux Gaulois uniques de « La boutique ». En panne, le vestiaire reste. Les corps
+ * défilent de gauche à droite (29 novembre 2026, demande du pilote : « du défilement de gauche à droite pour tout ») : celui
+ * qu'on amène au milieu s'essaie.
  */
-export function MonCorps({ etat, tenue, vignette, onChange, onRelire }: { etat: EtatDesModeles; tenue: Tenue; vignette: (id: string | null) => Vignette; onChange: (tenue: Tenue) => void; onRelire: () => void }) {
+export function MonCorps({ etat, tenue, onChange, onRelire }: { etat: EtatDesModeles; tenue: Tenue; onChange: (tenue: Tenue) => void; onRelire: () => void }) {
   if (etat.kind === "lecture") return null;
   const porte = modeleDuGaulois(tenue);
   const possedes = etat.kind === "pret" ? modelesPossedes(etat.mes) : [];
   // Un modèle porté reste à l'écran même si la liste ne répond pas : on peut toujours revenir à l'humain.
   const choix = porte && !possedes.some((modele) => modele.id === porte.id) ? [porte, ...possedes] : possedes;
+  const mettre = (id: string): void => {
+    const voulu = id === HUMAIN_ID ? null : id;
+    if (voulu !== (porte?.id ?? null)) onChange(tenueAvecModele(tenue, voulu));
+  };
   return (
     <div class="vestiaire-emplacement uniques-corps" data-testid="vestiaire-corps">
       <p id="vestiaire-corps" class="nom-champ vestiaire-titre">
         Corps
       </p>
       {choix.length > 0 && (
-        <div class="cases cc-grille" role="group" aria-labelledby="vestiaire-corps">
-          {/* L'humain en carte, comme les Gaulois uniques (29 novembre 2026, demande du pilote) : le Gaulois du membre en entier. */}
-          <Case objet={HUMAIN} vignette={apercuDuModele(tenue, null)} fond={FOND_HUMAIN} pose="sol" chose={{ type: "Corps" }} portee={porte === null} onClick={() => onChange(tenueAvecModele(tenue, null))} />
-          {choix.map((modele) => (
-            <Case key={modele.id} objet={ficheDe(modele.nom, modele.rarete)} vignette={vignette(modele.id)} fond={cleDuModele(modele.id)} pose="bas" chose={carteDuModele(modele)} portee={porte?.id === modele.id} onClick={() => onChange(tenueAvecModele(tenue, modele.id))} />
-          ))}
-        </div>
+        <DefileDesObjets
+          objets={[
+            // L'humain en carte, comme les Gaulois uniques (29 novembre 2026, demande du pilote) : le Gaulois du membre en entier.
+            { id: HUMAIN_ID, objet: HUMAIN, vignette: apercuDuModele(tenue, null), fond: FOND_HUMAIN, prix: null, mot: null, marque: porte === null ? "Porté" : null, carte: { pose: "sol", type: "Corps" } },
+            ...choix.map((modele): ObjetDuDefile => {
+              const carte = carteDuModele(modele);
+              return { id: modele.id, objet: ficheDe(modele.nom, modele.rarete), vignette: carte.dessin ? { ...carte.dessin, cases: [...carte.dessin.cases] } : null, fond: carte.cle, prix: null, mot: null, marque: porte?.id === modele.id ? "Porté" : null, carte: { pose: carte.pose ?? "sol", type: carte.type ?? "Gaulois unique" } };
+            }),
+          ]}
+          choisie={porte?.id ?? HUMAIN_ID}
+          onChoisir={() => undefined}
+          onGeste={mettre}
+          onActiver={mettre}
+          label="Corps"
+          testid="vestiaire-corps-defile"
+        />
       )}
       {etat.kind === "panne" ? (
         <div data-testid="corps-panne">

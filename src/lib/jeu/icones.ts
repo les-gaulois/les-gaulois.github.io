@@ -245,6 +245,38 @@ const GRILLES_DU_CORPS = {
   ],
 } as const;
 
+/**
+ * La couleur des cheveux (29 novembre 2026, sa propre partie du corps, demande du pilote : du défilement pour tout) : trois
+ * mèches nouées d'un ruban rouge, une blonde, une rousse, une bleu de guède. Les lettres de `CORPS_PAL`, plus trois bleus.
+ */
+const MECHES_DE_COULEUR: readonly string[] = [
+  "........................",
+  "........................",
+  ".....YyO...Eef...cBb....",
+  "....YyyyO.Eeeef.cBBBb...",
+  "....YyyyO.Eeeef.cBBBb...",
+  "....YyyyO.Eeeef.cBBBb...",
+  "....RRRRr.RRRRr.RRRRr...",
+  "....YyyyO.Eeeef.cBBBb...",
+  "....YyyyO.Eeeef.cBBBb...",
+  ".....YyyyO.Eeeef.cBBBb..",
+  ".....YyyyO.Eeeef.cBBBb..",
+  ".....YyyyO.Eeeef.cBBBb..",
+  ".....YyyyO.Eeeef.cBBBb..",
+  ".....YyyyO.Eeeef.cBBBb..",
+  "....YyyyO.Eeeef.cBBBb...",
+  "....YyyyO.Eeeef.cBBBb...",
+  "....YyyyO.Eeeef.cBBBb...",
+  ".....YyyO..Eeef..cBBb...",
+  ".....YyyO..Eeef..cBBb...",
+  ".....YyO...Eef...cBb....",
+  "......Yy....Ee....cB....",
+  "......Y.....E.....c.....",
+  "........................",
+  "........................",
+];
+
+
 /** Les grandes icônes, sur 24 cases (ou 48 pour les fines). */
 const GRANDES = {
   // « Ma carte » (Claude Fable 5.2, 21 novembre 2026) : une carte à collectionner au cadre d'or, un portrait sur ciel bleu,
@@ -962,6 +994,8 @@ const GRANDES = {
     lig(g, 17, 3, 13, 17, "#ff8a9a");
     for (const [x, yy] of [[16, 6], [15, 10], [14, 14]] as const) R(g, x - 1, yy, 4, 1, "#7a1626");
   }),
+
+  "trait-couleur": faire((g) => g.drawImage(grille(MECHES_DE_COULEUR, { ...CORPS_PAL, c: PAL.c, B: PAL.B, b: PAL.b }), 0, 0)),
 
   // ——— Les rayons de la boutique. ———
 

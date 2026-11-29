@@ -77,6 +77,15 @@
     --dc-fx: 4px;
     --dc-ecart: 36px;
   }
+  /* Le rayon du corps a ses pastilles au-dessus de la bande : elles et ses cartes restent d'une fois et demie, pour que la
+     bande tienne dans l'écran. */
+  .vestiaire-jeu .vestiaire-parties {
+    --jeu-p: 3px;
+  }
+  .vestiaire-jeu .vj-panneau[data-onglet="corps"] .dc-bande {
+    --dc-fx: 3px;
+    --dc-ecart: 28px;
+  }
 }
 
 /* ---------- La scène : le Gaulois, son socle, sa lueur ---------- */

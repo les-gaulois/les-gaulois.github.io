@@ -566,14 +566,14 @@
 /* ---------- L'écran « Les boosters » habillé du kit (21 novembre 2026, mise en page de Claude Fable 5.2) ---------- */
 /* La bourse est dans la barre du jeu : elle sort de cet écran. Le Gaulois reste à gauche sur ordinateur (on y voit l'objet
    porté) ; sur téléphone, il ne paraît pas (ce qui vient de se passer, dessous, reste écrit). */
-.vestiaire:has(.etal) .boutique-tete {
+.vestiaire:has(.bst-defile) .boutique-tete {
   display: none;
 }
 @media (max-width: 47.99rem) {
-  .vestiaire:has(.etal) {
+  .vestiaire:has(.bst-defile) {
     gap: 0.75rem;
   }
-  .vestiaire:has(.etal) .vestiaire-scene {
+  .vestiaire:has(.bst-defile) .vestiaire-scene {
     position: static;
     display: block;
     margin: 0;
@@ -581,8 +581,8 @@
     border: 0;
     background: none;
   }
-  .vestiaire:has(.etal) .gaulois-cadre,
-  .vestiaire:has(.etal) .vestiaire-essai {
+  .vestiaire:has(.bst-defile) .gaulois-cadre,
+  .vestiaire:has(.bst-defile) .vestiaire-essai {
     display: none;
   }
 }
@@ -596,24 +596,11 @@
   image-rendering: pixelated;
 }
 
-/* L'étal : les paquets à la place des sacs (2 px la case, 1 px sur un téléphone). */
-.etal .etal-dessin {
-  height: 176px;
-}
-.etal-planche {
-  top: calc(28px + 6px + 1.25rem + 176px);
-}
-@media (max-width: 640px) {
-  .etal .etal-dessin {
-    height: 88px;
-  }
-  .etal .bst-etal-paquet {
-    width: 60px;
-    height: 88px;
-  }
-  .etal-planche {
-    top: calc(28px + 6px + 1.25rem + 88px);
-  }
+/* Le paquet sur sa carte du défilé des boosters (29 novembre 2026) : toute la hauteur de l'image, à ses proportions. */
+.bst-defile-paquet {
+  width: auto;
+  height: 92%;
+  aspect-ratio: 60 / 88;
 }
 
 /* Les boosters gagnés à la loterie, en tête de l'écran. */
@@ -659,9 +646,6 @@
 }
 
 /* La fiche du booster choisi : un panneau, son nom en ruban à cheval sur le bord du haut. */
-.etal {
-  margin-bottom: 0;
-}
 .bst-fiche {
   position: relative;
   margin-top: 48px;

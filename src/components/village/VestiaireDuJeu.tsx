@@ -1,12 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { OBJETS, changerObjet, modeleDuGaulois, objetPorte, vignetteDeLObjet, type Emplacement, type Vignette } from "../../lib/gaulois";
+import { OBJETS, modeleDuGaulois, objetPorte, vignetteDeLObjet, type Emplacement, type Vignette } from "../../lib/gaulois";
 import type { DecorDeBanniere } from "../../lib/village/decor-banniere";
 import { tailleDeLApercu, vignetteDuFamilier } from "../../lib/village/ecran-familiers";
-import { exemplaires, quantitePossedee } from "../../lib/village/ecran-boutique";
-import { cleDeLObjet as fondDeLObjet } from "../../lib/village/fonds-objets";
-import { plaqueDe } from "../../lib/village/forge";
-import { cleDeLObjet } from "../../lib/village/nouveaux-objets";
-import { NOMS_RAYONS, RAYON_CORPS, echelleEntiere, rangerLeRayon } from "../../lib/village/vestiaire-rayons";
+import { NOMS_RAYONS, RAYON_CORPS, echelleEntiere } from "../../lib/village/vestiaire-rayons";
 import { tabKeyTarget } from "../../lib/onglets";
 import {
   BANNIERE,
@@ -16,6 +12,7 @@ import {
   FAMILIER,
   MessagesDuVestiaire,
   PanneDeLInventaire,
+  RayonDesObjets,
   RayonDuCorps,
   avantLeGaulois,
   estUnRayon,
@@ -32,7 +29,6 @@ import { Pixels, peindre } from "./BoutiquePixels";
 import { KIT_DU_DEFILE } from "./BoutiqueDuJeu";
 import { ApercuGaulois } from "./Cases";
 import { DefileDesFamiliers } from "./DefileDesFamiliers";
-import { DefileDesObjets, type ObjetDuDefile } from "./DefileDesObjets";
 import { emplacementDe, jouerUneFois, useEssayage } from "./Essayage";
 
 /**
@@ -71,6 +67,7 @@ const ICONES_DU_CORPS: Readonly<Record<PartieDuCorps, NomDeGrandeIcone>> = {
   corps: "trait-corps",
   peau: "trait-peau",
   cheveux: "trait-cheveux",
+  couleur: "trait-couleur",
   barbe: "trait-barbe",
   yeux: "trait-yeux",
   bouche: "trait-bouche",
@@ -186,57 +183,6 @@ function Emplacement({ vue, ouvert, onChoisir, onClavier }: { vue: VueDEmplaceme
   );
 }
 
-/**
- * Les objets d'un emplacement en grandes cartes qui défilent : ceux qu'on a et les gratuits, comme la grille d'avant. Au
- * milieu, l'objet que le Gaulois porte à l'écran ; « Au hasard » ou « Annuler » y ramènent la bande. Un geste qui amène une
- * autre carte au milieu la met sur le Gaulois (un essai, jusqu'à « Enregistrer »), et son emplacement s'allume ; un appui
- * sur la carte du milieu, Entrée ou Espace aussi, si elle n'y est pas déjà.
- */
-function DefileDuRayon({ v, emplacement }: { v: LeVestiaire; emplacement: Emplacement }) {
-  const { tenue, enregistree, boutique, plaques, nouveaux, onVu, onChange } = v.choix;
-  const possede = (id: string): number => (boutique ? quantitePossedee(boutique.inventaire, emplacement, id) : 0);
-  const liste = rangerLeRayon(OBJETS[emplacement], possede).aMoi;
-  const aLEcran = objetPorte(tenue, emplacement);
-  const porte = enregistree ? objetPorte(enregistree, emplacement) : aLEcran;
-  const objets = liste.map(([id, objet]): ObjetDuDefile => {
-    const n = possede(id);
-    const essai = enregistree !== null && id === aLEcran && id !== porte;
-    return {
-      id,
-      objet,
-      vignette: vignetteDeLObjet(emplacement, id, tenue),
-      fond: fondDeLObjet(emplacement, id),
-      prix: null,
-      mot: objet.gratuit ? (objet.rarete ? "Gratuit" : null) : n > 1 ? exemplaires(n) : "À vous",
-      marque: id === porte ? "Porté" : essai ? "Essai" : null,
-      nouveau: nouveaux?.has(cleDeLObjet({ emplacement, objet: id })) ?? false,
-      essai,
-      plaque: plaqueDe(plaques, { emplacement, objet: id }),
-    };
-  });
-  // Un objet porté qui n'est pas (encore) dans la liste, l'inventaire en lecture : la bande se pose sur la première carte,
-  // sans rien changer au Gaulois.
-  const choisie = liste.some(([id]) => id === aLEcran) ? aLEcran : (liste[0]?.[0] ?? null);
-  const mettre = (id: string): void => {
-    onVu?.(cleDeLObjet({ emplacement, objet: id }));
-    if (id === aLEcran) return;
-    onChange(changerObjet(tenue, emplacement, id));
-    jouerUneFois(emplacementDe(emplacement), "vj-recoit", 700);
-  };
-  return (
-    <DefileDesObjets
-      objets={objets}
-      choisie={choisie}
-      onChoisir={() => undefined}
-      onGeste={mettre}
-      // La carte du milieu est déjà sur le Gaulois, sauf quand la bande s'est posée sur la première faute de mieux.
-      onActiver={mettre}
-      label={NOMS_ONGLETS[emplacement as OngletDuVestiaire]}
-      testid="vestiaire-defile"
-    />
-  );
-}
-
 export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
   const v = useVestiaire(actif);
   // L'essayage : les cartes du rayon ouvert se lâchent sur le Gaulois. La bannière se choisit dans son défilé, sans rien
@@ -308,10 +254,10 @@ export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
         <PanneDeLInventaire v={v} />
         {/* Les cartes du rayon ouvert : on les attrape ici. */}
         <div ref={cartes} class="vj-cartes" {...essayage}>
-          {ouvert === RAYON_CORPS && <RayonDuCorps v={v} pastille={PastilleEnIcone} />}
+          {ouvert === RAYON_CORPS && <RayonDuCorps v={v} pastille={PastilleEnIcone} apresLEssai={() => jouerUneFois(emplacementDe(RAYON_CORPS), "vj-recoit", 700)} />}
           {ouvert === FAMILIER && v.existait && <DefileDesFamiliers {...choixDuFamilier(v)} />}
           {ouvert === BANNIERE && <ChoixDeLaBanniere v={v} actif={actif} kit={KIT_DU_DEFILE} />}
-          {estUnRayon(ouvert) && ouvert !== RAYON_CORPS && <DefileDuRayon key={ouvert} v={v} emplacement={ouvert} />}
+          {estUnRayon(ouvert) && ouvert !== RAYON_CORPS && <RayonDesObjets key={ouvert} v={v} emplacement={ouvert} apresLEssai={() => jouerUneFois(emplacementDe(ouvert), "vj-recoit", 700)} />}
         </div>
       </div>
     </div>
