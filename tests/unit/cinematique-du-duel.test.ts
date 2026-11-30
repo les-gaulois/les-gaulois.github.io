@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { COMBINAISONS } from "../../supabase/functions/code-discord/duel/main/regles";
-import { DUREES_DES_PLANS, emplacementDeLObjet, estUneGrandeCombinaison, faceAFaceAuDebut, partDeLaJauge, plansDeLaManche } from "../../src/lib/village/cinematique-du-duel";
+import { BOSS_DE_LA_MAIN } from "../../supabase/functions/code-discord/duel/main/boss";
+import { CLE_MODELE, TENUE_DE_DEPART, TENUE_NUE, modeleDuGaulois } from "../../supabase/functions/code-discord/gaulois";
+import { SIGNES_FRAPPES } from "../../src/lib/jeu/ecriture";
+import { DUREES_DES_PLANS, adversaireDuFilm, emplacementDeLObjet, estUneGrandeCombinaison, faceAFaceAuDebut, partDeLaJauge, plansDeLaManche } from "../../src/lib/village/cinematique-du-duel";
 
 const ARMEE = COMBINAISONS.indexOf("armee");
 const BOMBE = COMBINAISONS.indexOf("bombeH");
@@ -55,5 +58,34 @@ describe("les cinématiques du duel", () => {
 
   it("les plans gardent les durées de la maquette validée", () => {
     expect(DUREES_DES_PLANS).toEqual({ ouverture: 2300, combinaison: 2100, coup: 3200, victoire: 2600 });
+  });
+});
+
+describe("l'adversaire de la cinématique", () => {
+  // Une tenue quelconque tient lieu de celle de la machine (TENUE_DE_LA_MACHINE est dans un composant de l'écran).
+  const MACHINE = { ...TENUE_DE_DEPART, arme: "hache" };
+
+  it("contre la machine, rien ne change : « LA MACHINE » et sa tenue", () => {
+    expect(adversaireDuFilm(null, MACHINE)).toEqual({ nom: "LA MACHINE", sujet: "Le Gaulois de la machine", tenue: MACHINE });
+  });
+
+  it("contre chaque boss du jour : son Gaulois unique seul et son titre", () => {
+    expect(BOSS_DE_LA_MAIN).toHaveLength(11);
+    for (const b of BOSS_DE_LA_MAIN) {
+      const a = adversaireDuFilm({ id: b.id, titre: b.titre }, MACHINE);
+      expect(modeleDuGaulois(a.tenue)?.id).toBe(b.id);
+      expect(a.tenue).toEqual({ ...TENUE_NUE, [CLE_MODELE]: b.id });
+      expect(a.nom).toBe(b.titre.toUpperCase());
+      expect(a.sujet).toBe(b.titre);
+      // Chaque signe du nom se trace dans l'écriture frappée de la cinématique.
+      expect([...a.nom].filter((ch) => ch !== " " && !SIGNES_FRAPPES.has(ch))).toEqual([]);
+    }
+    expect(adversaireDuFilm({ id: "ovni", titre: "Le Visiteur des étoiles" }, MACHINE).nom).toBe("LE VISITEUR DES ÉTOILES");
+  });
+
+  it("un boss au corps inconnu ou sans titre se montre comme la machine", () => {
+    const machine = adversaireDuFilm(null, MACHINE);
+    expect(adversaireDuFilm({ id: "rien-du-tout", titre: "Le Dragon rouge" }, MACHINE)).toEqual(machine);
+    expect(adversaireDuFilm({ id: "dragon", titre: "  " }, MACHINE)).toEqual(machine);
   });
 });

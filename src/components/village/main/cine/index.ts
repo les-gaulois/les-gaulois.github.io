@@ -26,7 +26,7 @@ const sono = new Sono();
 const DIT: Readonly<Record<PlanDeCinematique, (d: DonneesDuFilm) => string>> = {
   ouverture: (d) => `Face-à-face : ton Gaulois contre ${d.nomLui.toLowerCase()}`,
   combinaison: (d) => `Ta combinaison : ${d.combinaison.toLowerCase()}, ${d.fois.toLowerCase()}`,
-  coup: (d) => (d.attaquant === 0 ? "Ton Gaulois charge et frappe" : `Le Gaulois de ${d.nomLui.toLowerCase()} charge et frappe`),
+  coup: (d) => (d.attaquant === 0 ? "Ton Gaulois charge et frappe" : `${d.sujetLui ?? `Le Gaulois de ${d.nomLui.toLowerCase()}`} charge et frappe`),
   victoire: () => "Victoire de ton Gaulois",
 };
 

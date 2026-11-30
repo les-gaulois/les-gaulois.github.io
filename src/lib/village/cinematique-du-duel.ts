@@ -10,8 +10,10 @@
  * - ta victoire, à la fin d'un duel gagné.
  * Rien d'autre : une cinématique ne se répète pas à chaque manche (« animations calmes »). Rien ne change une valeur ; on
  * la passe d'un clic, et elle ne se joue pas sous « réduire les animations » ni pendant la pause de l'en-tête.
+ *
+ * L'adversaire (30 novembre 2026) : la machine, ou contre le boss du jour, son Gaulois unique et son titre (`adversaireDuFilm`).
  */
-import { EMPLACEMENTS_OBJETS, OBJETS, type Emplacement } from "../../../supabase/functions/code-discord/gaulois";
+import { EMPLACEMENTS_OBJETS, OBJETS, TENUE_NUE, changerModele, modeleDuGaulois, type Emplacement, type Tenue } from "../../../supabase/functions/code-discord/gaulois";
 import { COMBINAISONS } from "../../../supabase/functions/code-discord/duel/main/regles";
 
 export type PlanDeCinematique = "ouverture" | "combinaison" | "coup" | "victoire";
@@ -58,3 +60,30 @@ export function emplacementDeLObjet(id: string): Emplacement | null {
 
 /** Le territoire en part de sa jauge, de 0 à 1 ; un maximum nul ou inconnu donne une jauge vide. */
 export const partDeLaJauge = (vie: number, max: number): number => (max > 0 && Number.isFinite(vie) ? Math.max(0, Math.min(1, vie / max)) : 0);
+
+/** Le boss du jour qu'on affronte, tel que le serveur l'a nommé : le Gaulois unique dont il a le corps, et son titre. */
+export interface BossDuFilm {
+  /** L'identifiant du boss, celui de son Gaulois unique (`BossDeLaMain.id`). */
+  id: string;
+  titre: string;
+}
+
+/** L'adversaire que montre la cinématique : son nom à l'écran, le sujet de sa phrase pour un lecteur d'écran, sa tenue. */
+export interface AdversaireDuFilm {
+  nom: string;
+  sujet: string;
+  tenue: Tenue;
+}
+
+/**
+ * L'adversaire de la cinématique. Contre la machine : « LA MACHINE » et sa tenue, comme depuis le 29 novembre 2026. Contre le
+ * boss du jour : son Gaulois unique seul (le corps, sans cheveux, barbe ni objet, comme sur sa carte de l'accueil) et son
+ * titre. Un boss dont l'écran ne connaît pas le corps, ou sans titre, se montre comme la machine : rien n'est inventé.
+ */
+export function adversaireDuFilm(boss: BossDuFilm | null, tenueDeLaMachine: Tenue): AdversaireDuFilm {
+  const machine: AdversaireDuFilm = { nom: "LA MACHINE", sujet: "Le Gaulois de la machine", tenue: tenueDeLaMachine };
+  const titre = boss?.titre.trim() ?? "";
+  if (!boss || !titre) return machine;
+  const tenue = changerModele(TENUE_NUE, boss.id);
+  return modeleDuGaulois(tenue) ? { nom: titre.toUpperCase(), sujet: titre, tenue } : machine;
+}

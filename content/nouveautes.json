@@ -2,6 +2,16 @@
   {
     "date": "2026-11-30",
     "kind": "ameliore",
+    "title": "La main de Gaulois : le vrai boss dans la cinématique",
+    "body": "Contre le boss du jour, la cinématique montre son Gaulois unique et son nom, à la place de la machine. Une partie contre lui reprise après un rechargement le retrouve aussi.",
+    "link": {
+      "href": "/village#duel",
+      "label": "La main de Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-30",
+    "kind": "ameliore",
     "rank": "top",
     "title": "La boutique laisse la place au marché et aux boosters",
     "body": "La boutique ferme : tout s'obtient dans les boosters, à la forge, au pass et au marché, qui prend sa place dans le hall. Le prix le plus haut au marché s'appelle le plafond.",

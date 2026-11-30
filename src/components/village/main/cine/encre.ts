@@ -17,8 +17,10 @@ const PAPIER = "#f6f1e3", OR = "#ffd84a", BLEU = "#2f6bff", BLEU_N = "#0b3fc4", 
 export interface DonneesDuFilm {
   toi: GauloisDuFilm;
   lui: GauloisDuFilm;
-  /** Le nom écrit de l'adversaire : « LA MACHINE ». */
+  /** Le nom écrit de l'adversaire : « LA MACHINE », ou le titre du boss du jour (`adversaireDuFilm`). */
   nomLui: string;
+  /** Qui frappe, pour un lecteur d'écran (« Le Dragon rouge ») ; sans lui, « Le Gaulois de » et le nom. */
+  sujetLui?: string;
   /** Ta combinaison : ses cartes posées, son nom, son multiplicateur écrit (« FOIS 4 »). */
   cartes: readonly { emp: Emplacement; id: string }[];
   combinaison: string;

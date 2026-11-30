@@ -91,7 +91,7 @@ import { SONS, reveillerLesSons } from "./sons-de-la-main";
 import { CarteDuCompagnon, CarteDuDuel, Dos, MaCarteDuDuel, TENUE_DE_LA_MACHINE } from "./CartesDeLaMain";
 import { dessinerLArene } from "./arene";
 import { gauloisDuFilm, jouerCinematique, type DonneesDuFilm, type Lecture } from "./cine";
-import { emplacementDeLObjet, faceAFaceAuDebut, partDeLaJauge, plansDeLaManche, type PlanDeCinematique } from "../../../lib/village/cinematique-du-duel";
+import { adversaireDuFilm, emplacementDeLObjet, faceAFaceAuDebut, partDeLaJauge, plansDeLaManche, type BossDuFilm, type PlanDeCinematique } from "../../../lib/village/cinematique-du-duel";
 import { BH, BW, FRONT_Y, SH, U, Z, type Zone } from "./carte-du-front";
 
 /* ---------- Ce que la partie reçoit ---------- */
@@ -108,6 +108,8 @@ export interface ProprietesDeLaPartie {
   joueur: JoueurDeLaMain;
   /** L'adresse de la bannière de la machine. */
   banniereDeLaMachine: string;
+  /** Le boss du jour qu'on affronte, si l'écran le sait : la cinématique montre son Gaulois unique et son titre. */
+  boss?: BossDuFilm | null;
   /** L'aide en trois étapes s'ouvre seule au premier lancement. */
   aideAuDebut: boolean;
   onAideVue: () => void;
@@ -233,12 +235,16 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     [],
   );
   /* ---------- Les cinématiques « Encre et éclats » (29 novembre 2026) : les vrais Gaulois, ton Gaulois peint de guède ---------- */
-  const acteurs = useRef<Pick<DonneesDuFilm, "toi" | "lui"> | null>(null);
+  // L'adversaire : la machine, ou le boss du jour (30 novembre 2026), son Gaulois unique et son titre.
+  const acteurs = useRef<Pick<DonneesDuFilm, "toi" | "lui" | "nomLui" | "sujetLui"> | null>(null);
   const jouer = async (plan: PlanDeCinematique, donnees: Partial<DonneesDuFilm> = {}): Promise<void> => {
     if (vite.current || sansMouvement() || !vivant.current) return;
     try {
-      acteurs.current ??= { toi: gauloisDuFilm(p.joueur.tenue, true), lui: gauloisDuFilm(TENUE_DE_LA_MACHINE) };
-      const l = jouerCinematique(plan, { ...acteurs.current, nomLui: "LA MACHINE", cartes: [], combinaison: "", fois: "", attaquant: 0, jauges: { toi: [1, 1], lui: [1, 1] }, ...donnees });
+      if (!acteurs.current) {
+        const lui = adversaireDuFilm(p.boss ?? null, TENUE_DE_LA_MACHINE);
+        acteurs.current = { toi: gauloisDuFilm(p.joueur.tenue, true), lui: gauloisDuFilm(lui.tenue), nomLui: lui.nom, sujetLui: lui.sujet };
+      }
+      const l = jouerCinematique(plan, { ...acteurs.current, cartes: [], combinaison: "", fois: "", attaquant: 0, jauges: { toi: [1, 1], lui: [1, 1] }, ...donnees });
       cine.current = l;
       await l.fin;
       if (cine.current === l) cine.current = null;
