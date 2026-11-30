@@ -14,6 +14,7 @@ import { siteLink } from "./salon-discord";
 
 export interface ImageMessage {
   payload: Record<string, unknown>;
+  /** Le fichier joint : un PNG, ou un GIF quand son nom finit par « .gif » (l'annonce de la main de Gaulois). */
   png: Uint8Array;
   filename: string;
 }
@@ -62,7 +63,7 @@ export async function postWithImage({ link, text, image, label, fetch: post, log
     const { payload, png, filename } = await image();
     const form = new FormData();
     form.append("payload_json", JSON.stringify(payload));
-    form.append("files[0]", new Blob([Buffer.from(png)], { type: "image/png" }), filename);
+    form.append("files[0]", new Blob([Buffer.from(png)], { type: filename.toLowerCase().endsWith(".gif") ? "image/gif" : "image/png" }), filename);
     // Sans ce réglage, Discord ignore les boutons.
     requests.unshift({ url: `${link}?with_components=true`, init: { body: form } });
   } catch (e) {

@@ -95,8 +95,9 @@ jobs:
     if: ${{ !cancelled() && github.ref_name == 'main' }}
     runs-on: ubuntu-latest
     # La somme des délais des étapes, achats du village compris (15 novembre 2026), puis le marché (19 novembre 2026), puis
-    # les messages du trop-payé rendu et les victoires en duel (22 novembre 2026).
-    timeout-minutes: 30
+    # les messages du trop-payé rendu et les victoires en duel (22 novembre 2026), puis le GIF de la main de Gaulois
+    # (30 novembre 2026).
+    timeout-minutes: 32
     permissions:
       contents: write
     steps:
@@ -319,7 +320,10 @@ jobs:
       # Les victoires sur le boss du jour de « La main de Gaulois » (phase 5, 28 novembre 2026) : l'image de la plus belle
       # combinaison de la partie, lue au serveur (main_annonces_a_envoyer), qui note chaque envoi. Le robot garde aussi chaque
       # envoi accepté dans le cache du workflow (.cache/main-envoi.json). Dans le salon des duels, comme les victoires en duel.
-      # Rien tant que le jeu est fermé ou que sa migration n'est pas collée.
+      # Rien tant que le jeu est fermé ou que sa migration n'est pas collée. L'image est un GIF au style de la cinématique du
+      # duel (30 novembre 2026), filmé par le Google Chrome déjà installé sur la machine de GitHub, sans réseau, seulement quand
+      # une victoire attend : rien n'est téléchargé à chaque passage. Environ 15 secondes par GIF, cinq au plus par passage ;
+      # sans navigateur, l'image fixe part à sa place.
       - name: Restaurer l'état des victoires de la main de Gaulois annoncées
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -331,7 +335,7 @@ jobs:
       - name: Annoncer les victoires de la main de Gaulois sur Discord
         if: ${{ !cancelled() }}
         continue-on-error: true
-        timeout-minutes: 2
+        timeout-minutes: 4
         run: npm run main:envoyer
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}

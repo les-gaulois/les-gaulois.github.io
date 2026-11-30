@@ -5,10 +5,10 @@
    redescend en 80 ms (WCAG 2.3.1 : moins de trois par seconde). */
 import type { Emplacement } from "../../../../../supabase/functions/code-discord/gaulois";
 import { familleDeLArme, poseDuGeste, POSE_DE_REPOS, type Pose } from "../../../../lib/jeu/gestes-armes";
-import type { PlanDeCinematique } from "../../../../lib/village/cinematique-du-duel";
+import { placeDuMotDOr, type PlanDeCinematique } from "../../../../lib/village/cinematique-du-duel";
 import {
   W, H, FW, FH, NUIT, Rendu, borne, mix, sortie, entree, rebond, part, cloche, cles, hasard,
-  ecrireA, ecrireLettres, gerbe, anneau, traitsDeVitesse, rayons, trame, mur, decorALEncre, carteDObjet, laRouelle, type GauloisDuFilm, type EtatDuGaulois,
+  ecrireA, ecrireLettres, mot, gerbe, anneau, traitsDeVitesse, rayons, trame, mur, decorALEncre, carteDObjet, laRouelle, type GauloisDuFilm, type EtatDuGaulois,
 } from "./moteur";
 import type { Sono } from "./sons";
 
@@ -21,7 +21,7 @@ export interface DonneesDuFilm {
   nomLui: string;
   /** Qui frappe, pour un lecteur d'écran (« Le Dragon rouge ») ; sans lui, « Le Gaulois de » et le nom. */
   sujetLui?: string;
-  /** Ta combinaison : ses cartes posées, son nom, son multiplicateur écrit (« FOIS 4 »). */
+  /** Ta combinaison : ses cartes posées, son nom, son multiplicateur écrit (« FOIS 4 » ; « SCORE 342 » dans le GIF de l'annonce). */
   cartes: readonly { emp: Emplacement; id: string }[];
   combinaison: string;
   fois: string;
@@ -153,8 +153,10 @@ function combinaison(r: Rendu, t: number, d: DonneesDuFilm): void {
   if (ub > 0) ecrireA(ctx, d.combinaison, PAPIER, W / 2 + 120 * (1 - sortie(part(t, 1200, 1500))), H * 0.83, 6, { alpha: part(t, 1200, 1300) });
   const uf = part(t, 1450, 1800);
   if (uf > 0) {
-    rayons(ctx, W * 0.86, H * 0.17, 14, t / 2000, OR, 0.5 * uf, 200, 0.42);
-    ecrireA(ctx, d.fois, OR, W * 0.86, H * 0.17, 9, { echelle: mix(2.2, 1, rebond(uf)), rot: mix(-0.6, -0.1, sortie(uf)), alpha: part(t, 1450, 1520) });
+    // Un mot long (« FOIS 12,25 », le score de l'annonce) se resserre et recule pour rester dans l'image.
+    const o = placeDuMotDOr(mot(d.fois, OR).width, W);
+    rayons(ctx, o.x, H * 0.17, 14, t / 2000, OR, 0.5 * uf, 200, 0.42);
+    ecrireA(ctx, d.fois, OR, o.x, H * 0.17, o.k, { echelle: mix(2.2, 1, rebond(uf)), rot: mix(-0.6, -0.1, sortie(uf)), alpha: part(t, 1450, 1520) });
   }
 }
 

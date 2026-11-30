@@ -1,7 +1,8 @@
 /**
  * La plus belle combinaison sur Discord (« La main de Gaulois », phase 5, 28 novembre 2026) : après une victoire comptée sur
  * le boss du jour (une par membre et par jour au plus), le robot poste une image, « Jod bat le Dragon rouge », avec la plus
- * belle combinaison de la partie : ses cartes, son nom et son score.
+ * belle combinaison de la partie : ses cartes, son nom et son score. Depuis le 30 novembre 2026, cette image est un GIF au
+ * style de la cinématique du duel (`main-film.ts`) ; l'image fixe (`main-image.ts`) part quand le film ne se fait pas.
  *
  * - **Ce qui est annoncé** : la file du serveur (`main_annonces_a_envoyer`, réservée à la clé de service, migration
  *   20261129002000_main_de_gaulois_boss). Rien n'y entre tant que le jeu est fermé (`internal.main_ouverte`).
@@ -13,7 +14,7 @@
  *   gardé par le robot (`.cache/main-envoi.json`) puis noté au serveur (`noter_annonces_main`).
  *
  * Le message n'a pas de texte : l'image et un bouton vers « Mon Gaulois ». Le texte ne part que si l'image ne se dessine pas.
- * L'image : `main-image.ts`.
+ * Le GIF : `main-film.ts` ; l'image fixe : `main-image.ts`.
  */
 import { z } from "zod";
 import { imageMessage, postWithImage, textMessage, type LinkButton } from "./discord-post";
@@ -92,10 +93,14 @@ export function mainPayload(v: VictoireSurLeBoss, siteUrl: string, image: { alt:
   return textMessage(site, [`**${escapeDiscord(titre ?? "")}**`, ...reste.map(escapeDiscord), `[Jouer sur le site](<${siteLink(site, CHEMIN_DE_LA_MAIN)}>)`].join("\n"));
 }
 
+/** L'image d'une victoire : le GIF du film, ou l'image fixe (PNG) quand le film ne se fait pas. */
+export interface ImageDeLaVictoire extends RenderedImage {
+  format?: "png" | "gif";
+}
 export interface MainSendDeps {
   link: string;
   victoire: VictoireSurLeBoss;
-  renderImage: (victoire: VictoireSurLeBoss) => Promise<RenderedImage>;
+  renderImage: (victoire: VictoireSurLeBoss) => Promise<ImageDeLaVictoire>;
   siteUrl: string;
   fetch: typeof fetch;
   log: (line: string) => void;
@@ -106,8 +111,8 @@ export function sendMain({ link, victoire, renderImage, siteUrl, fetch, log }: M
     label: "Main de Gaulois",
     text: mainPayload(victoire, siteUrl, null),
     image: async () => {
-      const { png, alt } = await renderImage(victoire);
-      const filename = `main-${victoire.id}.png`;
+      const { png, alt, format } = await renderImage(victoire);
+      const filename = `main-${victoire.id}.${format ?? "png"}`;
       return { payload: mainPayload(victoire, siteUrl, { alt, filename }), png, filename };
     },
     fetch,

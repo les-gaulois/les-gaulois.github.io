@@ -87,3 +87,15 @@ export function adversaireDuFilm(boss: BossDuFilm | null, tenueDeLaMachine: Tenu
   const tenue = changerModele(TENUE_NUE, boss.id);
   return modeleDuGaulois(tenue) ? { nom: titre.toUpperCase(), sujet: titre, tenue } : machine;
 }
+
+/** L'image d'un plan, en pixels (celle de `cine/moteur.ts`). */
+export const LARGEUR_DU_PLAN = 1280, HAUTEUR_DU_PLAN = 720;
+/**
+ * Le mot dans les rayons d'or du plan « combinaison » (« FOIS 4 », ou « SCORE 342 » dans le GIF de l'annonce) : à 9 pixels
+ * par case, au coin d'en haut à droite (86 % de la largeur), comme la maquette choisie. Un mot trop long pour tenir se
+ * resserre (520 pixels au plus, 5 par case au moins) et recule, à 22 pixels du bord. `largeur` : le mot en cases.
+ */
+export function placeDuMotDOr(largeur: number, image = LARGEUR_DU_PLAN): { x: number; k: number } {
+  const k = Math.max(5, Math.min(9, Math.floor(520 / Math.max(1, largeur))));
+  return { x: Math.min(image * 0.86, image - 22 - (largeur * k) / 2), k };
+}

@@ -7,6 +7,9 @@
  *   son nom et sa rareté en toutes lettres dessous ;
  * - en bas, une rangée de chiffres : la combinaison, son score, la manche où elle a été posée, et les manches du duel.
  * 1 200 × 762 : 1,57 fois plus large que haute, comme les autres images du robot, que Discord montre dans 550 × 350.
+ *
+ * Depuis le 30 novembre 2026, le robot poste d'abord un GIF (`main-film.ts`) ; cette image part quand le film ne se fait pas.
+ * Le GIF garde le même en-tête (`enTeteDuFilm`), à la largeur des plans de la cinématique, avec les manches dans le titre.
  */
 import { COULEURS_RARETE, placeDansLaVitrine, renderAchatsCard, vitrine, type AchatsCard, type Boite, type DessinPose } from "./achats-image";
 import { dateLongue, heureEnMots } from "./achats-discord";
@@ -14,7 +17,9 @@ import { nomSurLImage } from "./duels-image";
 import { fmtInt } from "./format";
 import { CARD_COLORS as C, MARGIN, fitted, fittedLines, kpiParts, promptParts, type CardRect, type CardText, type GazetteFonts, type Measure } from "./gazette-image";
 import { vignetteDeLObjet } from "./gaulois";
-import { SANS_PSEUDO } from "./duels-discord";
+import { SANS_PSEUDO, enManches } from "./duels-discord";
+import { LARGEUR_DU_PLAN } from "./village/cinematique-du-duel";
+import { HAUTEUR_DE_L_EN_TETE_DU_FILM } from "./main-film";
 import { nomDeLaCombinaisonDe, rareteEnMots, titreApresLeVerbe, type VictoireSurLeBoss } from "./main-discord";
 
 export const WIDTH = 1200;
@@ -39,14 +44,29 @@ export const titreSurLImage = (v: Pick<VictoireSurLeBoss, "vainqueur" | "titre">
   `${nomSurLImage(v.vainqueur, draws) ?? SANS_PSEUDO} bat ${titreApresLeVerbe(v.titre)}`;
 export const dateDeLaVictoire = (le: string): string => `Le ${dateLongue(le)} à ${heureEnMots(le)}`;
 
-/** Quoi écrire et où, à partir de la victoire seule : se teste sans police. */
-export function mainCard(v: VictoireSurLeBoss, measure: Measure, draws?: (char: string) => boolean): MainCard {
+/** L'en-tête : le badge, l'invite de « Mon Gaulois », la date à droite, puis le titre, sur une image de cette largeur. */
+function enTete(v: Pick<VictoireSurLeBoss, "le">, largeur: number, titre: string, measure: Measure): { rects: CardRect[]; texts: CardText[] } {
   const prompt = promptParts("/village", TETE_X, LIGNES.invite, 21, measure);
   const rects: CardRect[] = [...[C.BLUE, C.WHITE, C.RED].map((color, i) => ({ x: TETE_X + i * 33, y: LIGNES.tribar, width: 30, height: 5, radius: 0, color })), ...prompt.rects];
   const texts: CardText[] = [...prompt.texts];
   const finInvite = Math.max(...prompt.rects.map((r) => r.x + r.width));
-  texts.push({ ...fitted(dateDeLaVictoire(v.le), "body", 22, 15, WIDTH - MARGIN - finInvite - 24, measure), x: WIDTH - MARGIN, y: LIGNES.invite, font: "body", color: C.MUTED, anchor: "end" });
-  texts.push({ ...fitted(titreSurLImage(v, draws), "strong", 46, 22, WIDTH - MARGIN - TETE_X, measure), x: TETE_X, y: LIGNES.titre, font: "strong", color: C.WHITE });
+  texts.push({ ...fitted(dateDeLaVictoire(v.le), "body", 22, 15, largeur - MARGIN - finInvite - 24, measure), x: largeur - MARGIN, y: LIGNES.invite, font: "body", color: C.MUTED, anchor: "end" });
+  texts.push({ ...fitted(titre, "strong", 46, 22, largeur - MARGIN - TETE_X, measure), x: TETE_X, y: LIGNES.titre, font: "strong", color: C.WHITE });
+  return { rects, texts };
+}
+
+/** Le titre du GIF : « Jod bat le Dragon rouge en 9 manches » (le GIF n'a pas de rangée de chiffres). */
+export const titreDuFilm = (v: Pick<VictoireSurLeBoss, "vainqueur" | "titre" | "manches">, draws?: (char: string) => boolean): string =>
+  `${titreSurLImage(v, draws)} ${enManches(v.manches)}`;
+/** L'en-tête du GIF de l'annonce (`main-film.ts`), seul, à la largeur des plans : sans cartes ni chiffres. */
+export function enTeteDuFilm(v: VictoireSurLeBoss, measure: Measure, draws?: (char: string) => boolean): MainCard {
+  const { rects, texts } = enTete(v, LARGEUR_DU_PLAN, titreDuFilm(v, draws), measure);
+  return { width: LARGEUR_DU_PLAN, height: HAUTEUR_DE_L_EN_TETE_DU_FILM, rects, texts, logo: BADGE, dessins: [] };
+}
+
+/** Quoi écrire et où, à partir de la victoire seule : se teste sans police. */
+export function mainCard(v: VictoireSurLeBoss, measure: Measure, draws?: (char: string) => boolean): MainCard {
+  const { rects, texts } = enTete(v, WIDTH, titreSurLImage(v, draws), measure);
 
   // Les cartes, centrées : de 1 à 6, chacune dans sa vitrine.
   const n = v.belle.cartes.length, place = WIDTH - 2 * MARGIN;
