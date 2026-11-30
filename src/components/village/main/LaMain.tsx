@@ -334,6 +334,7 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
               void relireTout();
             }}
             main={etat}
+            tenue={joueur.tenue}
           />
         ) : (
           <p class="dl-attente">Ouverture des salles…</p>

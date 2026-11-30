@@ -6,6 +6,10 @@
  * jouée, les cartes se retournent, les scores tombent et les territoires reculent. Le serveur est relu chaque seconde
  * pendant qu'on regarde (le temps réel des salles), sans abonnement ; la liste, toutes les quatre secondes. Aucune mise,
  * aucun geste : on ne fait que regarder. Formes des réponses : `src/lib/village/contrat-main-direct.ts`.
+ *
+ * Les cinématiques « Encre et éclats » s'y jouent aussi (30 novembre 2026), vues de côté : le face-à-face au début d'un
+ * match neuf, la combinaison d'un camp qui pose une armée complète ou une bombe H (son vrai score), le coup (les vraies
+ * jauges du rapport), la victoire du vainqueur ; chaque joueur par son nom, comme l'écran le montre (`plansVusDeCote`).
  */
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -14,10 +18,15 @@ import { ServerError, basePath, sallesDeLaMain } from "../../../lib/compte/api";
 import { urlDeLaPlanche } from "../../../lib/jeu/dans-la-page";
 import { lireLeMatchVuDeCote, lireLesMatchsEnDirect, texteDesPosees, type JoueurEnDirect, type MatchEnDirect, type MatchVuDeCote } from "../../../lib/village/contrat-main-direct";
 import { NOMS_DES_COMBINAISONS } from "../../../lib/village/ecran-main";
+import { emplacementDeLObjet, faceAFaceAuDebut, nomDuFilm, plansVusDeCote } from "../../../lib/village/cinematique-du-duel";
+import { jaugesDuCoup } from "../../../lib/village/cinematique-des-salles";
 import { sansMouvement } from "../casino/commun";
 import { BANNIERE_DE_LA_MACHINE, CarteDuDuel, Dos, MaCarteDuDuel, TENUE_DE_LA_MACHINE } from "./CartesDeLaMain";
 import { dessinerLArene } from "./arene";
 import { BH, BW, SH, U, Z } from "./carte-du-front";
+import { gauloisDuFilm, type DonneesDuFilm } from "./cine";
+import type { GauloisDuFilm } from "./cine/moteur";
+import { useCinematique } from "./cine/lecteur";
 
 const RYTHME_DU_MATCH = 1000;
 const RYTHME_DE_LA_LISTE = 4000;
@@ -146,6 +155,28 @@ export function RegarderLeMatch({ match, retour }: { match: number; retour: () =
   const vu = useRef<number | null>(null);
   const [rev, setRev] = useState<Revelation | null>(null);
 
+  /* ---------- Les cinématiques, vues de côté ---------- */
+  const lecteur = useCinematique();
+  const acteurs = useRef<{ g: [GauloisDuFilm, GauloisDuFilm]; n: [string, string] } | null>(null);
+  /** Le film d'un plan, `gauche` : le camp dessiné à gauche (en bleu) ; les Gaulois et leurs noms, préparés une fois. */
+  const film = (x: MatchVuDeCote, gauche: 0 | 1, plus: Partial<DonneesDuFilm>) => (): DonneesDuFilm => {
+    acteurs.current ??= {
+      g: [gauloisDuFilm(tenueDe(x.camps[0])), gauloisDuFilm(tenueDe(x.camps[1]))],
+      n: [nomDuFilm(nomDe(x.camps[0], x.essai), "UN GAULOIS"), nomDuFilm(nomDe(x.camps[1], x.essai), "UN GAULOIS")],
+    };
+    const { g, n } = acteurs.current, droite = gauche === 0 ? 1 : 0;
+    return { toi: g[gauche], lui: g[droite], nomToi: n[gauche], nomLui: n[droite], cartes: [], combinaison: "", fois: "", attaquant: 0, jauges: { toi: [1, 1], lui: [1, 1] }, ...plus };
+  };
+  const enRevelation = useRef(false);
+  const victoire = useRef<{ attendue: 0 | 1 | null; jouee: boolean }>({ attendue: null, jouee: false });
+  const jouerLaVictoire = async (x: MatchVuDeCote, w: 0 | 1): Promise<void> => {
+    if (victoire.current.jouee) return;
+    victoire.current.jouee = true;
+    await lecteur.jouer("victoire", film(x, w, {}));
+  };
+  // Les maximums de territoire d'avant la manche révélée (relevés après elle, plus bas).
+  const maxsVus = useRef<[number, number] | null>(null);
+
   // La lecture, chaque seconde.
   useEffect(() => {
     let vivant = true;
@@ -174,16 +205,26 @@ export function RegarderLeMatch({ match, retour }: { match: number; retour: () =
     };
   }, [match]);
 
-  // Une manche nouvelle : on la révèle. La première lue ne se rejoue pas.
+  // Le face-à-face, quand on arrive au début d'un match neuf.
+  useEffect(() => {
+    if (m && faceAFaceAuDebut(m.derniere ? 1 : 0, m.fini)) void lecteur.jouer("ouverture", film(m, 0, {}));
+  }, [m !== null]);
+
+  // Une manche nouvelle : on la révèle. Celle déjà jouée à la première lecture ne se rejoue pas ; arrivé avant la première
+  // révélation, on voit la manche 1 se révéler.
   const d = m?.derniere ?? null;
   useEffect(() => {
-    if (!d) return;
+    if (!m) return;
     if (vu.current === null) {
-      vu.current = d.num;
+      vu.current = d?.num ?? 0;
       return;
     }
-    if (d.num <= vu.current) return;
+    if (!d || d.num <= vu.current) return;
     vu.current = d.num;
+    const x = m;
+    const plans = plansVusDeCote({ combinaisons: d.combinaisons, gagnant: d.gagnant, fini: x.fini, vainqueur: x.vainqueur });
+    const maxs: [number, number] = maxsVus.current ?? [x.camps[0].vie_max, x.camps[1].vie_max];
+    enRevelation.current = true;
     let vivant = true;
     const pause = (ms: number): Promise<void> => new Promise((ok) => (sansMouvement() ? ok() : window.setTimeout(ok, ms)));
     void (async () => {
@@ -198,20 +239,63 @@ export function RegarderLeMatch({ match, retour }: { match: number; retour: () =
       r.faces = n;
       await pause(500);
       if (!vivant) return;
+      // La combinaison d'un camp : ses vraies cartes, son nom, son score.
+      if (plans.combinaison !== null) {
+        const i = plans.combinaison;
+        const cartes = d.cartes[i].flatMap((id) => {
+          const emp = emplacementDeLObjet(id);
+          return emp ? [{ emp, id }] : [];
+        });
+        await lecteur.jouer("combinaison", film(x, i, { cartes, combinaison: (NOMS_DES_COMBINAISONS[d.combinaisons[i]] ?? "").toUpperCase(), fois: `SCORE ${d.scores[i]}` }));
+        if (!vivant) return;
+      }
       r.scores = true;
       setRev({ ...r });
       await pause(900);
       if (!vivant) return;
+      // Le coup : le territoire avant, puis après ses dégâts.
+      if (plans.coup !== null) {
+        await lecteur.jouer("coup", film(x, 0, { attaquant: plans.coup, jauges: jaugesDuCoup(d.vieAvant, d.degats, plans.coup, maxs) }));
+        if (!vivant) return;
+      }
       r.coup = true;
       r.vies = [d.vieApres[0], d.vieApres[1]];
       setRev({ ...r });
-      await pause(2600);
-      if (vivant) setRev(null);
+      // La victoire du vainqueur, le match fini (ou l'autre parti pendant la révélation).
+      const w = plans.victoire ?? victoire.current.attendue;
+      if (w !== null) {
+        await pause(1200);
+        if (!vivant) return;
+        await jouerLaVictoire(x, w);
+        if (!vivant) return;
+        await pause(1400);
+      } else await pause(2600);
+      if (!vivant) return;
+      enRevelation.current = false;
+      setRev(null);
+      // L'autre a quitté pendant la fin de la révélation : sa victoire attendait.
+      const tard = victoire.current.attendue;
+      if (tard !== null) await jouerLaVictoire(x, tard);
     })();
     return () => {
       vivant = false;
+      enRevelation.current = false;
+      lecteur.arreter();
     };
-  }, [d?.num]);
+  }, [m !== null, d?.num]);
+  useEffect(() => {
+    if (m) maxsVus.current = [m.camps[0].vie_max, m.camps[1].vie_max];
+  }, [m]);
+  // Un match qui finit sans manche de plus (l'un quitte, ou laisse passer son temps) : la victoire de l'autre.
+  const finiVu = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!m) return;
+    const avant = finiVu.current;
+    finiVu.current = m.fini;
+    if (avant !== false || !m.fini || m.vainqueur === null) return;
+    if (enRevelation.current) victoire.current.attendue = m.vainqueur;
+    else void jouerLaVictoire(m, m.vainqueur);
+  }, [m?.fini]);
 
   /* ---------- La mesure, comme la partie : la planche à la largeur et à la hauteur de l'écran, en rangées sur un téléphone ---------- */
   const zone = useRef<HTMLDivElement>(null);

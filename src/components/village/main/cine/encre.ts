@@ -13,6 +13,8 @@ import {
 import type { Sono } from "./sons";
 
 const PAPIER = "#f6f1e3", OR = "#ffd84a", BLEU = "#2f6bff", BLEU_N = "#0b3fc4", ROUGE = "#e0263a", ROUGE_N = "#a8101f", MUR = 178;
+/** La largeur d'un nom du face-à-face, en pixels de l'écran : son cartouche reste dans sa moitié (« LA MACHINE » en prend 366). */
+const NOM_AU_PLUS = 440;
 
 export interface DonneesDuFilm {
   toi: GauloisDuFilm;
@@ -21,7 +23,12 @@ export interface DonneesDuFilm {
   nomLui: string;
   /** Qui frappe, pour un lecteur d'écran (« Le Dragon rouge ») ; sans lui, « Le Gaulois de » et le nom. */
   sujetLui?: string;
-  /** Ta combinaison : ses cartes posées, son nom, son multiplicateur écrit (« FOIS 4 » ; « SCORE 342 » dans le GIF de l'annonce). */
+  /**
+   * Le nom écrit du camp de gauche quand celui qui voit n'est pas ce joueur (regarder un match) ; absent : « TOI », et le
+   * lecteur d'écran dit « ton Gaulois ».
+   */
+  nomToi?: string;
+  /** Ta combinaison : ses cartes posées, son nom, son chiffre d'or écrit (le multiplicateur « FOIS 4 », ou le score « SCORE 342 » : salles, match regardé, GIF de l'annonce). */
   cartes: readonly { emp: Emplacement; id: string }[];
   combinaison: string;
   fois: string;
@@ -45,7 +52,7 @@ function sol(r: Rendu): void {
   ctx.fillRect(0, top - Math.round(z), W, Math.max(2, Math.round(z)));
 }
 /** Les deux jauges de territoire : la tienne à gauche, la sienne à droite ; la part perdue reste un instant en crème. */
-function jauges(r: Rendu, toi: number, toiTrace: number, lui: number, luiTrace: number, nomLui: string, alpha: number): void {
+function jauges(r: Rendu, toi: number, toiTrace: number, lui: number, luiTrace: number, nomToi: string, nomLui: string, alpha: number): void {
   const ctx = r.g; if (alpha <= 0) return;
   ctx.save(); ctx.globalAlpha = alpha;
   const y = 34, h = 26, l = 440, g = 60;
@@ -59,7 +66,7 @@ function jauges(r: Rendu, toi: number, toiTrace: number, lui: number, luiTrace: 
     ctx.fillStyle = coul; if (cote < 0) ctx.fillRect(x0 + l - lv, y, lv, h); else ctx.fillRect(x0, y, lv, h);
     ctx.fillStyle = "rgba(255,255,255,.35)"; if (cote < 0) ctx.fillRect(x0 + l - lv, y, lv, 6); else ctx.fillRect(x0, y, lv, 6);
   }
-  ecrireA(ctx, "TOI", PAPIER, W / 2 - g / 2 - l, y + h + 26, 3, { ancre: 0 });
+  ecrireA(ctx, nomToi, PAPIER, W / 2 - g / 2 - l, y + h + 26, 3, { ancre: 0 });
   ecrireA(ctx, nomLui, PAPIER, W / 2 + g / 2 + l, y + h + 26, 3, { ancre: 1 });
   ctx.restore();
 }
@@ -118,14 +125,15 @@ function ouverture(r: Rendu, t: number, d: DonneesDuFilm): void {
     rayons(ctx, W / 2, H / 2, 16, t / 2600, OR, 0.22 * u, 260, 0.4);
     ecrireA(ctx, "CONTRE", OR, W / 2, H / 2, 7, { echelle: mix(2.4, 1, rebond(u)), alpha: part(t, 650, 720), rot: -0.08 });
   }
-  for (const [x, texte, a, coul] of [[70, "TOI", 0, BLEU_N], [W - 70, d.nomLui, 1, ROUGE_N]] as const) {
+  for (const [x, texte, a, coul] of [[70, d.nomToi ?? "TOI", 0, BLEU_N], [W - 70, d.nomLui, 1, ROUGE_N]] as const) {
     const v = sortie(part(t, 900, 1250)), dx = (a ? 1 : -1) * 260 * (1 - v), y = H - 70;
-    const l = ecrireA(ctx, texte, PAPIER, -999, -999, 6).l;
+    // Un long nom s'écrit plus petit, pour que son cartouche reste dans sa moitié de l'écran.
+    const k = Math.min(6, NOM_AU_PLUS / ecrireA(ctx, texte, PAPIER, 0, 0, 1, { alpha: 0 }).l), l = ecrireA(ctx, texte, PAPIER, 0, 0, k, { alpha: 0 }).l;
     ctx.save(); ctx.globalAlpha = v;
     ctx.fillStyle = NUIT; ctx.fillRect(Math.round((a ? x - l - 26 : x - 26) + dx), y - 44, Math.round(l + 52), 88);
     ctx.fillStyle = coul; ctx.fillRect(Math.round((a ? x - l - 20 : x - 20) + dx), y - 38, Math.round(l + 40), 76);
     ctx.restore();
-    ecrireA(ctx, texte, PAPIER, x + dx, y, 6, { ancre: a, alpha: v });
+    ecrireA(ctx, texte, PAPIER, x + dx, y, k, { ancre: a, alpha: v });
   }
 }
 
@@ -147,6 +155,13 @@ function combinaison(r: Rendu, t: number, d: DonneesDuFilm): void {
     anneau(r, x, y + 110, t0 + 260, t, { duree: 420, rayon: 120, coul: PAPIER, plat: 0.3, ep: 5 });
     gerbe(r, { t0: t0 + 260, x, y: y + 110, n: 10, couleurs: [NUIT, OR, PAPIER], vit: 380, g: 900, vie: 520, taille: 16, graine: 40 + i, angle: -Math.PI / 2, ouvert: 2.2 }, t);
   });
+  // Quand on regarde un match : à qui est cette combinaison, sur un cartouche d'encre en haut à gauche.
+  if (d.nomToi) {
+    const v = part(t, 150, 400), k = Math.min(5, NOM_AU_PLUS / ecrireA(ctx, d.nomToi, PAPIER, 0, 0, 1, { alpha: 0 }).l);
+    const l = ecrireA(ctx, d.nomToi, PAPIER, 0, 0, k, { alpha: 0 }).l, y = Math.round(H * 0.17);
+    ctx.save(); ctx.globalAlpha = v; ctx.fillStyle = NUIT; ctx.fillRect(28, y - 36, Math.round(l + 40), 72); ctx.restore();
+    ecrireA(ctx, d.nomToi, PAPIER, 48, y, k, { ancre: 0, alpha: v });
+  }
   const ub = part(t, 1150, 1400);
   pinceau(ctx, W * 0.06, W * 0.94, H * 0.83, 104, ub, NUIT, 11);
   pinceau(ctx, W * 0.08, W * 0.9, H * 0.83, 78, part(t, 1190, 1430), ROUGE, 12);
@@ -209,7 +224,7 @@ function coup(r: Rendu, t: number, d: DonneesDuFilm): void {
   }
   const j = d.jauges, v = (p: readonly [number, number], t0: number, t1: number): number => cles(t, [[t0, p[0]], [t1, p[1]]]);
   r.ecran();
-  jauges(r, v(j.toi, 1550, 1750), v(j.toi, 2000, 2600), v(j.lui, 1550, 1750), v(j.lui, 2000, 2600), d.nomLui, part(t, 300, 600));
+  jauges(r, v(j.toi, 1550, 1750), v(j.toi, 2000, 2600), v(j.lui, 1550, 1750), v(j.lui, 2000, 2600), d.nomToi ?? "TOI", d.nomLui, part(t, 300, 600));
 }
 
 /** Ta victoire : les rayons d'or, la rouelle, l'adversaire à genoux derrière, « VICTOIRE » lettre par lettre. */

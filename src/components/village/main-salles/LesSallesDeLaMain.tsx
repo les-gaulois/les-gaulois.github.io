@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { sallesDeLaMain } from "../../../lib/compte/api";
+import type { Tenue } from "../../../lib/gaulois";
 import type { EtatDeLaMain } from "../../../lib/village/contrat-main";
 import type { EtatDesSallesDeLaMain, MatchDeLaMain } from "../../../lib/village/contrat-main-salles";
 import {
@@ -14,6 +15,7 @@ import { tempsEcoule } from "../duel-salles/Attente";
 import { emblemeDeSalle, iconeDesSalles, iconeVerrou, type MiseDEmbleme } from "../duel-salles/dessins-salles";
 import { BandeauDEssai, Refus } from "../duel-salles/Hall";
 import { ImageDesSalles, TeteDesSalles } from "../duel-salles/pieces";
+import { useCinematiqueDesSalles } from "./cinematique";
 import { MatchEnDirect } from "./Match";
 import { useLienDesSallesDeLaMain, type LienDesSallesDeLaMain } from "./serveur";
 
@@ -23,6 +25,8 @@ export interface ProprietesDesSallesDeLaMain {
   retour: () => void;
   /** L'état de la main (`get_main_gaulois`) : le paquet de départ, les paquets enregistrés et leurs decks. */
   main: Pick<EtatDeLaMain, "depart" | "paquets" | "decks">;
+  /** La tenue de ton Gaulois, pour les cinématiques « Encre et éclats » des matchs. */
+  tenue: Tenue;
 }
 
 /** L'emblème d'une salle : celui des salles du duel, ou l'icône des salles pour la salle sans mise. */
@@ -210,12 +214,14 @@ function Fin({ m, onRetour }: { m: MatchDeLaMain; onRetour: () => void }) {
  * seconde (`serveur.ts`) et montre l'écran qui va : le hall, l'attente, le match, la fin. Un match en cours s'ouvre tout
  * seul, même après un rechargement. L'habillage est celui des salles du duel (`../duel-salles/`).
  */
-export default function LesSallesDeLaMain({ retour, main }: ProprietesDesSallesDeLaMain) {
+export default function LesSallesDeLaMain({ retour, main, tenue }: ProprietesDesSallesDeLaMain) {
   const lien = useLienDesSallesDeLaMain();
   const [numero, setNumero] = useState<0 | 1 | 2 | 3>(0);
   const [vus, setVus] = useState<ReadonlySet<number>>(() => new Set());
   const paquets = paquetsPourLesSalles(main);
   const e = lien.etat;
+  // Les cinématiques des matchs (30 novembre 2026), jamais sur le temps de poser.
+  useCinematiqueDesSalles(e, tenue, lien.ecart);
 
   // Fermer l'écran pendant une attente quitte la salle (sans rien perdre, et sans toucher un match qui viendrait de commencer).
   const enAttente = useRef(false);

@@ -12,9 +12,13 @@
  * la passe d'un clic, et elle ne se joue pas sous « réduire les animations » ni pendant la pause de l'en-tête.
  *
  * L'adversaire (30 novembre 2026) : la machine, ou contre le boss du jour, son Gaulois unique et son titre (`adversaireDuFilm`).
+ *
+ * Depuis le 30 novembre 2026, elles se jouent aussi entre deux membres : dans les salles en direct (sans jamais prendre sur
+ * les 30 secondes de pose, `tientAvantLaPose`) et pour celui qui regarde un match (`plansVusDeCote`).
  */
 import { EMPLACEMENTS_OBJETS, OBJETS, TENUE_NUE, changerModele, modeleDuGaulois, type Emplacement, type Tenue } from "../../../supabase/functions/code-discord/gaulois";
 import { COMBINAISONS } from "../../../supabase/functions/code-discord/duel/main/regles";
+import { enCapitales, largeurFrappee, signesInconnus } from "../jeu/ecriture";
 
 export type PlanDeCinematique = "ouverture" | "combinaison" | "coup" | "victoire";
 
@@ -50,6 +54,49 @@ export function plansDeLaManche(m: MancheVue): PlansDeLaManche {
     coup: w !== null && (estUneGrandeCombinaison(m.combinaisons[w]) || m.fini) ? w : null,
     victoire: m.fini && m.verdict === 1,
   };
+}
+
+/**
+ * Regarder un match (30 novembre 2026) : celui qui regarde n'est pas un joueur. Les mêmes plans, vus de côté, pour l'un ou
+ * l'autre camp : la combinaison d'un camp qui pose une armée complète ou une bombe H (celle du gagnant de la manche si les
+ * deux en posent, une seule par manche), le coup comme ci-dessus, la victoire du vainqueur à la fin.
+ */
+export interface MancheVueDeCote {
+  combinaisons: readonly [number, number];
+  gagnant: number;
+  fini: boolean;
+  /** Le camp vainqueur, null : égalité, ou le match dure. */
+  vainqueur: 0 | 1 | null;
+}
+export interface PlansVusDeCote {
+  combinaison: 0 | 1 | null;
+  coup: 0 | 1 | null;
+  victoire: 0 | 1 | null;
+}
+export function plansVusDeCote(m: MancheVueDeCote): PlansVusDeCote {
+  const w = m.gagnant === 0 || m.gagnant === 1 ? m.gagnant : null;
+  const grands = ([0, 1] as const).filter((i) => estUneGrandeCombinaison(m.combinaisons[i]));
+  return {
+    combinaison: w !== null && grands.includes(w) ? w : (grands[0] ?? null),
+    coup: w !== null && (estUneGrandeCombinaison(m.combinaisons[w]) || m.fini) ? w : null,
+    victoire: m.fini ? m.vainqueur : null,
+  };
+}
+
+/**
+ * Les salles en direct ont 30 secondes par manche, comptées à partir de `ouverte_le` (après 8 secondes de révélation, ou 4
+ * d'entrée au premier tour). Une cinématique ne mange jamais ce temps : elle ne se joue que si elle tient entière, avec sa
+ * marge, avant que le temps de poser ne compte ; sinon elle saute. La marge (500 ms) couvre le fondu de sortie (180 ms) et un écart
+ * d'horloge ou de réseau.
+ */
+export const MARGE_AVANT_LA_POSE = 500;
+export const tientAvantLaPose = (plan: PlanDeCinematique, resteMs: number): boolean => Number.isFinite(resteMs) && resteMs >= DUREES_DES_PLANS[plan] + MARGE_AVANT_LA_POSE;
+
+/** Un nom écrit dans la cinématique : en capitales s'il s'écrit tout entier en pixels et tient dans `NOM_DU_FILM_AU_PLUS` cases, sinon `repli`. */
+export const NOM_DU_FILM_AU_PLUS = 140;
+export function nomDuFilm(nom: string | null | undefined, repli: string): string {
+  const c = enCapitales(nom ?? "").trim();
+  return c && signesInconnus(c).length === 0 && largeurFrappee(c) <= NOM_DU_FILM_AU_PLUS ? c : repli;
 }
 
 /** L'emplacement d'un objet de la garde-robe (une carte du duel est un objet), pour dessiner sa carte ; `null` s'il n'existe pas. */

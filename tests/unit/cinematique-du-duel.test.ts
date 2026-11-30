@@ -3,7 +3,12 @@ import { COMBINAISONS } from "../../supabase/functions/code-discord/duel/main/re
 import { BOSS_DE_LA_MAIN } from "../../supabase/functions/code-discord/duel/main/boss";
 import { CLE_MODELE, TENUE_DE_DEPART, TENUE_NUE, modeleDuGaulois } from "../../supabase/functions/code-discord/gaulois";
 import { SIGNES_FRAPPES } from "../../src/lib/jeu/ecriture";
-import { DUREES_DES_PLANS, adversaireDuFilm, emplacementDeLObjet, estUneGrandeCombinaison, faceAFaceAuDebut, partDeLaJauge, plansDeLaManche } from "../../src/lib/village/cinematique-du-duel";
+import {
+  DUREES_DES_PLANS, MARGE_AVANT_LA_POSE, adversaireDuFilm, emplacementDeLObjet, estUneGrandeCombinaison, faceAFaceAuDebut, nomDuFilm, partDeLaJauge,
+  plansDeLaManche, plansVusDeCote, tientAvantLaPose,
+} from "../../src/lib/village/cinematique-du-duel";
+import { DIT, type DonneesDuFilm } from "../../src/components/village/main/cine/index";
+import { SECONDES_DE_REVELATION_DE_LA_MAIN, SECONDES_D_ENTREE_DE_LA_MAIN } from "../../src/lib/village/contrat-main-salles";
 
 const ARMEE = COMBINAISONS.indexOf("armee");
 const BOMBE = COMBINAISONS.indexOf("bombeH");
@@ -58,6 +63,50 @@ describe("les cinématiques du duel", () => {
 
   it("les plans gardent les durées de la maquette validée", () => {
     expect(DUREES_DES_PLANS).toEqual({ ouverture: 2300, combinaison: 2100, coup: 3200, victoire: 2600 });
+  });
+
+  it("vu de côté : la combinaison du gagnant d'abord, une seule par manche, et la victoire du vainqueur", () => {
+    expect(plansVusDeCote({ combinaisons: [ARMEE, BOMBE], gagnant: 1, fini: false, vainqueur: null })).toEqual({ combinaison: 1, coup: 1, victoire: null });
+    expect(plansVusDeCote({ combinaisons: [ARMEE, BOMBE], gagnant: -1, fini: false, vainqueur: null })).toEqual({ combinaison: 0, coup: null, victoire: null });
+    expect(plansVusDeCote({ combinaisons: [0, ARMEE], gagnant: 0, fini: false, vainqueur: null })).toEqual({ combinaison: 1, coup: null, victoire: null });
+    expect(plansVusDeCote({ combinaisons: [ASSAUT3, 0], gagnant: 0, fini: false, vainqueur: null })).toEqual({ combinaison: null, coup: null, victoire: null });
+    expect(plansVusDeCote({ combinaisons: [0, 0], gagnant: 1, fini: true, vainqueur: 1 })).toEqual({ combinaison: null, coup: 1, victoire: 1 });
+    expect(plansVusDeCote({ combinaisons: [0, 0], gagnant: -1, fini: true, vainqueur: null })).toEqual({ combinaison: null, coup: null, victoire: null });
+  });
+
+  it("dans les salles, un plan ne prend jamais sur les 30 secondes de pose", () => {
+    expect(tientAvantLaPose("coup", DUREES_DES_PLANS.coup + MARGE_AVANT_LA_POSE)).toBe(true);
+    expect(tientAvantLaPose("coup", DUREES_DES_PLANS.coup + MARGE_AVANT_LA_POSE - 1)).toBe(false);
+    expect(tientAvantLaPose("ouverture", -500)).toBe(false);
+    expect(tientAvantLaPose("ouverture", Number.NaN)).toBe(false);
+    // Avec une seconde de relecture du serveur : la combinaison puis le coup tiennent dans la révélation, le face-à-face dans l'entrée.
+    const revelation = SECONDES_DE_REVELATION_DE_LA_MAIN * 1000 - 1000;
+    expect(tientAvantLaPose("combinaison", revelation)).toBe(true);
+    expect(tientAvantLaPose("coup", revelation - DUREES_DES_PLANS.combinaison - 180)).toBe(true);
+    expect(tientAvantLaPose("ouverture", SECONDES_D_ENTREE_DE_LA_MAIN * 1000 - 1000)).toBe(true);
+  });
+
+  it("un nom s'écrit en pixels s'il le peut, sinon le repli", () => {
+    expect(nomDuFilm("La machine", "L'ADVERSAIRE")).toBe("LA MACHINE");
+    expect(nomDuFilm("Jod", "L'ADVERSAIRE")).toBe("JOD");
+    expect(nomDuFilm("Gaulois ☃", "L'ADVERSAIRE")).toBe("L'ADVERSAIRE");
+    expect(nomDuFilm("   ", "UN GAULOIS")).toBe("UN GAULOIS");
+    expect(nomDuFilm(null, "UN GAULOIS")).toBe("UN GAULOIS");
+    expect(nomDuFilm("M".repeat(40), "L'ADVERSAIRE")).toBe("L'ADVERSAIRE");
+  });
+
+  it("contre la machine, le lecteur d'écran dit toujours « ton Gaulois » ; en regardant, chacun par son nom", () => {
+    const d = { nomLui: "LA MACHINE", combinaison: "ARMÉE COMPLÈTE", fois: "FOIS 4", attaquant: 0 } as DonneesDuFilm;
+    expect(DIT.ouverture(d)).toBe("Face-à-face : ton Gaulois contre la machine");
+    expect(DIT.combinaison(d)).toBe("Ta combinaison : armée complète, fois 4");
+    expect(DIT.coup(d)).toBe("Ton Gaulois charge et frappe");
+    expect(DIT.coup({ ...d, attaquant: 1 })).toBe("Le Gaulois de la machine charge et frappe");
+    expect(DIT.victoire(d)).toBe("Victoire de ton Gaulois");
+    const vu = { ...d, nomToi: "JOD", nomLui: "ASTRID", fois: "SCORE 120" };
+    expect(DIT.ouverture(vu)).toBe("Face-à-face : jod contre astrid");
+    expect(DIT.combinaison(vu)).toBe("La combinaison de jod : armée complète, score 120");
+    expect(DIT.coup(vu)).toBe("Le Gaulois de jod charge et frappe");
+    expect(DIT.victoire(vu)).toBe("Victoire du Gaulois de jod");
   });
 });
 

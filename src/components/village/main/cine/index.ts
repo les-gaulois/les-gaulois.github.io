@@ -19,15 +19,21 @@ export interface Lecture {
   fin: Promise<void>;
   arreter: () => void;
 }
+/** Le fondu de sortie, en millisecondes, après la fin ou « Passer ». */
+export const FONDU_DE_SORTIE = 180;
 const RIEN: Lecture = { fin: Promise.resolve(), arreter: () => undefined };
 const sono = new Sono();
 
-/** Ce que dit le plan à un lecteur d'écran. */
-const DIT: Readonly<Record<PlanDeCinematique, (d: DonneesDuFilm) => string>> = {
-  ouverture: (d) => `Face-à-face : ton Gaulois contre ${d.nomLui.toLowerCase()}`,
-  combinaison: (d) => `Ta combinaison : ${d.combinaison.toLowerCase()}, ${d.fois.toLowerCase()}`,
-  coup: (d) => (d.attaquant === 0 ? "Ton Gaulois charge et frappe" : `${d.sujetLui ?? `Le Gaulois de ${d.nomLui.toLowerCase()}`} charge et frappe`),
-  victoire: () => "Victoire de ton Gaulois",
+/** Ce que dit le plan à un lecteur d'écran ; quand on regarde un match (`nomToi`), le camp de gauche par son nom. */
+const leGauloisDe = (nom: string): string => `le Gaulois de ${nom.toLowerCase()}`;
+export const DIT: Readonly<Record<PlanDeCinematique, (d: DonneesDuFilm) => string>> = {
+  ouverture: (d) => `Face-à-face : ${d.nomToi ? d.nomToi.toLowerCase() : "ton Gaulois"} contre ${d.nomLui.toLowerCase()}`,
+  combinaison: (d) => `${d.nomToi ? `La combinaison de ${d.nomToi.toLowerCase()}` : "Ta combinaison"} : ${d.combinaison.toLowerCase()}, ${d.fois.toLowerCase()}`,
+  coup: (d) => {
+    const qui = d.attaquant === 1 ? (d.sujetLui ?? leGauloisDe(d.nomLui)) : d.nomToi ? leGauloisDe(d.nomToi) : "ton Gaulois";
+    return `${qui.charAt(0).toUpperCase()}${qui.slice(1)} charge et frappe`;
+  },
+  victoire: (d) => (d.nomToi ? `Victoire du Gaulois de ${d.nomToi.toLowerCase()}` : "Victoire de ton Gaulois"),
 };
 
 export function jouerCinematique(plan: PlanDeCinematique, d: DonneesDuFilm): Lecture {
@@ -74,7 +80,7 @@ export function jouerCinematique(plan: PlanDeCinematique, d: DonneesDuFilm): Lec
       ecran.width = 0; ecran.height = 0;
       if (avant?.isConnected) avant.focus({ preventScroll: true });
       finir();
-    }, 180);
+    }, FONDU_DE_SORTIE);
   };
   voile.addEventListener("click", arreter);
   window.addEventListener("keydown", touche, true);
