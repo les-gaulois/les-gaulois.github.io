@@ -13,8 +13,9 @@
 -- La salle sans mise ne change pas : chacun son paquet, son deck et son familier.
 --
 -- Une colonne ajoutée aux matchs, une fonction ajoutée, quatre fonctions des salles remplacées. Aucun match, paquet ni
--- statère effacé ; un match en cours finit comme il a commencé. Les fonctions de la bourse restent (inutilisées par les
--- salles). Rejouée, elle se remplace par la même.
+-- statère effacé ; un match en cours finit comme il a commencé. Les fonctions de la bourse restent : seule la machine de
+-- l'essai (la main fermée, internal.main_salles_balayer) s'en sert encore pour choisir son paquet de défense ; si le sort
+-- tire le sien, les deux camps jouent sans deck. Rejouée, elle se remplace par la même.
 
 /* ---------- Le paquet du match ---------- */
 

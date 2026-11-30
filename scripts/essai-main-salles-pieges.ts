@@ -5,7 +5,8 @@
  * et sous des règles candidates. Mêmes machines économes, mêmes graines et même manière que `essai-main-de-gaulois-salles.ts` :
  * les salles misées ne jouent pas le deck (ni doctrine, ni chef, ni fétiche, ni réserve), aucun familier. Rien n'est écrit.
  *
- * Résultats du 30 novembre 2026 (maquette https://claude.ai/artifact/EFB3EWTxw7pBqcZ6vPaMvx, à valider) :
+ * Résultats du 30 novembre 2026 (maquette « La bourse percée » ; le pilote a choisi le paquet tiré au sort, migration
+ * 20261130009000) :
  * - `courbe` (N=600) : le départ ramené à 3, 7, 9, 14 pièges gagne 23,6, 51,3, 61,3, 82,2 ; la base seule 36,2.
  * - `nouveau` (N=300, 60 membres) : avec ses cartes de base et ses 10 boosters de départ, un nouveau membre fait en moyenne
  *   9,1 pièges et gagne 61,1 ; 41 sur 60 au-dessus de 55.

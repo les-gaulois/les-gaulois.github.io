@@ -91,12 +91,17 @@ export function deckEnMots(p: Pick<PaquetPourLesSalles, "deck">): { joue: string
   };
 }
 
-/** En salle misée, le paquet que le sort a choisi, en mots ; null sans mise (ou d'un serveur d'avant). */
-export function paquetTireEnMots(m: Pick<MatchDeLaMain, "paquet_tire" | "adversaire" | "moi">): string | null {
+/**
+ * En salle misée, le paquet que le sort a choisi, en mots ; null sans mise (ou d'un serveur d'avant). Dans un essai, le
+ * paquet de la machine joue sans deck.
+ */
+export function paquetTireEnMots(m: Pick<MatchDeLaMain, "paquet_tire" | "adversaire" | "moi" | "essai">): string | null {
   if (!m.paquet_tire) return null;
   const n = m.moi.paquet.length;
   if (m.paquet_tire === "moi") return `Le sort a choisi ton paquet : vous jouez tous les deux ses ${n} cartes, avec ton deck.`;
-  const qui = m.adversaire?.nom ? `de ${m.adversaire.nom}` : "d'en face";
+  if (m.essai) return `Le sort a choisi le paquet de la machine : vous jouez tous les deux ses ${n} cartes, sans deck.`;
+  const nom = m.adversaire?.nom;
+  const qui = nom ? (/^[aeiouyàâäéèêëîïôöùûü]/i.test(nom) ? `d'${nom}` : `de ${nom}`) : "d'en face";
   return `Le sort a choisi le paquet ${qui} : vous jouez tous les deux ses ${n} cartes, avec son deck.`;
 }
 

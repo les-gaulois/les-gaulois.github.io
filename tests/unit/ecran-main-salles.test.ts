@@ -63,13 +63,17 @@ describe("l'écran des salles de la main", () => {
     const d = deckEnMots({ deck: { doctrine: 1, chef: 3, fetiche: PAQUET_DE_DEPART[2]!, reserve: ["a", "b"] } });
     expect(d.parDefaut).toBe(false);
     expect(d.joue).toEqual(["Doctrine Pirate", "chef Contre-espion", `fétiche ${nomDeLaCarte(PAQUET_DE_DEPART[2]!)}`, "réserve de 2 cartes"]);
-    const m = (paquet_tire: MatchDeLaMain["paquet_tire"], nom: string | null = "Brennos") =>
-      ({ paquet_tire, adversaire: nom === null ? null : { nom }, moi: { paquet: riche } }) as unknown as MatchDeLaMain;
+    const m = (paquet_tire: MatchDeLaMain["paquet_tire"], nom: string | null = "Brennos", essai = false) =>
+      ({ paquet_tire, essai, adversaire: nom === null ? null : { nom }, moi: { paquet: riche } }) as unknown as MatchDeLaMain;
     expect(paquetTireEnMots(m(null))).toBeNull();
     expect(paquetTireEnMots(m(undefined))).toBeNull();
     expect(paquetTireEnMots(m("moi"))).toBe(`Le sort a choisi ton paquet : vous jouez tous les deux ses ${riche.length} cartes, avec ton deck.`);
     expect(paquetTireEnMots(m("autre"))).toBe(`Le sort a choisi le paquet de Brennos : vous jouez tous les deux ses ${riche.length} cartes, avec son deck.`);
     expect(paquetTireEnMots(m("autre", null))).toMatch(/^Le sort a choisi le paquet d'en face/);
+    expect(paquetTireEnMots(m("autre", "Ambiorix"))).toMatch(/^Le sort a choisi le paquet d'Ambiorix :/);
+    // un essai : la machine joue son paquet sans deck
+    expect(paquetTireEnMots(m("autre", null, true))).toBe(`Le sort a choisi le paquet de la machine : vous jouez tous les deux ses ${riche.length} cartes, sans deck.`);
+    expect(paquetTireEnMots(m("moi", null, true))).toMatch(/avec ton deck\.$/);
   });
 
   it("remet un rapport du moteur de ton côté, et le rend tel quel au camp 0", () => {

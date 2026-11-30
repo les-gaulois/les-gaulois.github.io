@@ -116,7 +116,7 @@ async function duelDuMatch(id: number, machines: [number, number]): Promise<{ G:
   const l = (await lignes<{ pa: string[]; pb: string[]; fa: string | null; fb: string | null; da: DeckDeLaMain | null; db: DeckDeLaMain | null }>(
     "select paquet_a as pa, paquet_b as pb, familier_a as fa, familier_b as fb, deck_a as da, deck_b as db from internal.main_matchs where id = $1", [id]))[0]!;
   const fam = (f: string | null): [number, number] | null => (f ? familierDuDuel(f) : null);
-  // le deck posé au début (migration 20261130005000) : en salle misée, Pirate et Contre-espion pour un paquet sans deck
+  // le deck posé au début (migration 20261130005000) ; en salle misée, celui du paquet tiré, des deux côtés (20261130009000)
   const [da, db_] = [l.da ?? DECK_NEUF, l.db ?? DECK_NEUF];
   const G = nouveauDuel({
     paquets: [cartesDuPaquet(l.pa, da.fetiche), cartesDuPaquet(l.pb, db_.fetiche)], machines, graine: j.graine(1), familiers: [fam(l.fa), fam(l.fb)],
