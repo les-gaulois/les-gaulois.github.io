@@ -24,7 +24,7 @@
  * (l'essai, la parité de la phase 1).
  */
 import {
-  ARDEUR, ARME, ASSAUT_GENERAL, BOMBARDEMENT, CALME, CIEL, DROLES, FERME, FORET, FRONTS, GUERRE_TOTALE, LEGENDES, LOURD, MOBILISATION,
+  ARDEUR, ARME, ASSAUT_GENERAL, BOMBARDEMENT, CALME, CIEL, DROLES, FERME, FORET, GUERRE_TOTALE, LEGENDES, LOURD, MOBILISATION,
   NOMBRE_DE_FAMILLES, PETITE_TROUPE, PIEGE, PILLAGE, REGLES as R, VIF, chance, entier, hasardDe, melanger,
 } from "./regles.ts";
 import type { CarteDeLaMain, Hasard } from "./regles.ts";

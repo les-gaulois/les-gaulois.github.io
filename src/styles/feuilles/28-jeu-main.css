@@ -1885,42 +1885,6 @@
   background: #1d4fb0;
   border-color: #7fd3ff;
 }
-/* La main lisible, version 3 (30 novembre 2026, « mets-le à l'endroit associé sur la carte ») : la bande d'effet de la
-   carte dit ce qu'elle donnerait posée maintenant, en grand, sur un fond plein : or quand sa condition tient, bleu nuit
-   quand elle ne tient pas, bleu pour un bonus, violet pour un piège. Ouverte, la suite dit tout en clair. */
-.cc-effets:not([aria-expanded="true"]):has(.cc-puce-vif) {
-  top: calc(var(--u) * (var(--cc-h) - 29));
-  height: calc(var(--u) * 18);
-  padding-inline: calc(var(--u) * 1.2);
-  color: #f6f1e3;
-  background: #24305a;
-}
-.cc-effets:not([aria-expanded="true"]):has(.cc-puce-vif[data-ton="vif-actif"]) {
-  background: #7a4f00;
-  box-shadow: 0 0 0 calc(var(--u) * 0.6) #ffd84a;
-}
-.cc-effets:not([aria-expanded="true"]):has(.cc-puce-vif[data-ton="vif-bonus"]) {
-  background: #1d4fb0;
-}
-.cc-effets:not([aria-expanded="true"]):has(.cc-puce-vif[data-ton="vif-piege"]) {
-  background: #5232b8;
-}
-.cc-puce.cc-puce-vif {
-  display: -webkit-box;
-  width: 100%;
-  overflow: hidden;
-  white-space: normal;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  font: 600 max(9px, calc(var(--u) * 2.5)) / 1.15 var(--font-sans);
-}
-.cc-puce-vif b {
-  font-weight: 800;
-  font-size: 1.2em;
-}
-.cc-ligne[data-ton^="vif-"] {
-  font-weight: 700;
-}
 /* Sous la carte de la loupe : ce qu'elle donnerait maintenant, puis son effet en clair. */
 .mg-loupe-clair {
   display: grid;
