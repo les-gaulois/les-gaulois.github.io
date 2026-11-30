@@ -3,8 +3,8 @@
  * l'accueil (`AccueilDuDuel.tsx`, refait le même jour), à côté de la machine et des salles.
  * - Le boss du jour : un des onze Gaulois uniques, le même pour tous aujourd'hui, avec son paquet à thème, son familier et
  *   son territoire en plus (`mainDeGauloisBoss`, `contrat-main-boss.ts`) ; « Affronter » commence la partie, qui se joue sur
- *   le plateau comme contre la machine (`onPartie`, avec le boss que le serveur a joué : la cinématique le montre). Ce qu'une
- *   victoire peut encore rapporter est dit avant de jouer.
+ *   le plateau comme contre la machine (`onPartie`, avec le boss que le serveur a joué : le film et la planche le
+ *   montrent). Ce qu'une victoire peut encore rapporter est dit avant de jouer.
  * - Les énigmes : trente situations de vrais duels (`main-enigmes.ts`), de la facile à la rusée. Une énigme s'ouvre par-dessus
  *   l'écran : la pose de la machine face visible, ta main ; trouve la pose qui gagne le duel tout de suite. Le moteur juge,
  *   dans le navigateur, sans serveur ni gain ; les énigmes réussies se gardent dans ce navigateur.
@@ -15,7 +15,7 @@ import { ServerError, mainDeGauloisBoss } from "../../../lib/compte/api";
 import { errorMessage } from "../../../lib/compte/errors";
 import type { NumeroDePaquet, PartieDeLaMain } from "../../../lib/village/contrat-main";
 import { ceQuIlResteAGagner, type GainsDeLaMain } from "../../../lib/village/contrat-main-boss";
-import type { BossDuFilm } from "../../../lib/village/cinematique-du-duel";
+import type { BossDuDuel } from "../../../lib/village/cinematique-du-duel";
 import { CAUSES, FRONTS_EN_MOTS, nomDeLaFamille, sansPoint } from "../../../lib/village/ecran-main";
 import {
   ENIGMES, NIVEAUX_DES_ENIGMES, indiceDe, jouerLEnigme, lireLesEnigmesReussies, nomDeLaCombinaison, noterLEnigmeReussie,
@@ -165,7 +165,7 @@ const NOMS_DES_MACHINES = { hasard: "facile", glouton: "moyenne", econome: "diff
  * Le boss du jour, en tuile de l'accueil (refaite le 28 novembre 2026 avec l'accueil, « c'est moche ») : sa carte de Gaulois
  * unique (le modèle unique des cartes), son nom, son paquet, son familier et son territoire, puis « Affronter ».
  */
-export function TuileDuBoss({ numero, ouvert, enCours, onPartie }: { numero: 0 | NumeroDePaquet; ouvert: boolean; enCours: boolean; onPartie: (p: PartieDeLaMain, boss: BossDuFilm) => void }) {
+export function TuileDuBoss({ numero, ouvert, enCours, onPartie }: { numero: 0 | NumeroDePaquet; ouvert: boolean; enCours: boolean; onPartie: (p: PartieDeLaMain, boss: BossDuDuel) => void }) {
   const [gains, setGains] = useState<GainsDeLaMain | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -179,7 +179,8 @@ export function TuileDuBoss({ numero, ouvert, enCours, onPartie }: { numero: 0 |
     setMessage(null);
     try {
       const r = await mainDeGauloisBoss.commencer(numero);
-      onPartie(r.partie, { id: r.boss, titre: gains?.boss?.boss === r.boss ? gains.boss.titre : "Le boss du jour" });
+      const connu = gains?.boss?.boss === r.boss ? gains.boss : null;
+      onPartie(r.partie, { id: r.boss, titre: connu?.titre ?? "Le boss du jour", familier: connu?.familier ?? null });
     } catch (e) {
       setMessage(sansPoint(errorMessage(e instanceof ServerError ? e.code : "network")));
     } finally {

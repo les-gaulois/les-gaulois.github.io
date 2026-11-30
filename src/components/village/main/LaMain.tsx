@@ -19,7 +19,7 @@ import { errorMessage } from "../../../lib/compte/errors";
 import { urlDeLaPlanche } from "../../../lib/jeu/dans-la-page";
 import { TENUE_DE_DEPART } from "../../../lib/gaulois";
 import { NIVEAUX_DE_LA_MAIN, type EtatDeLaMain, type NiveauDeLaMain, type NumeroDePaquet, type PartieDeLaMain } from "../../../lib/village/contrat-main";
-import type { BossDuFilm } from "../../../lib/village/cinematique-du-duel";
+import type { BossDuDuel } from "../../../lib/village/cinematique-du-duel";
 import { sansPoint } from "../../../lib/village/ecran-main";
 import { iconeDuDuel } from "../duel/dessins-ecran";
 import AccueilDuDuel from "./AccueilDuDuel";
@@ -68,10 +68,10 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
   });
   const [aideVue, setAideVue] = useState(() => lire(CLE_AIDE) === "1");
   const [envoi, setEnvoi] = useState(false);
-  // La partie contre le boss du jour (phase 5), son Gaulois unique et son titre : l'en-tête le nomme, la cinématique le montre,
+  // La partie contre le boss du jour (phase 5), son Gaulois unique et son titre : l'en-tête le nomme, le film et la planche le montrent,
   // « Rejouer » la recommence contre lui. Une partie reprise après un rechargement le relit (`bossEnCours`) ; s'il n'est plus
   // le boss du jour, son titre n'est plus connu : elle se joue comme contre la machine.
-  const [bossEnJeu, setBossEnJeu] = useState<{ partie: number; boss: BossDuFilm } | null>(null);
+  const [bossEnJeu, setBossEnJeu] = useState<{ partie: number; boss: BossDuDuel } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const racine = useRef<HTMLDivElement>(null);
   // L'écran des salles ne se charge qu'en y entrant ; s'il ne vient pas, on reste à l'accueil.
@@ -90,11 +90,11 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
     return e;
   };
   // Le boss d'une partie reprise : celui que le serveur dit en cours, nommé par le boss du jour si c'est lui ; sinon aucun.
-  const bossEnCours = async (partie: number): Promise<{ partie: number; boss: BossDuFilm } | null> => {
+  const bossEnCours = async (partie: number): Promise<{ partie: number; boss: BossDuDuel } | null> => {
     try {
       const g = await mainDeGauloisBoss.gains();
       const id = g.en_cours?.partie === partie ? g.en_cours.boss : null;
-      return id && g.boss?.boss === id ? { partie, boss: { id, titre: g.boss.titre } } : null;
+      return id && g.boss?.boss === id ? { partie, boss: { id, titre: g.boss.titre, familier: g.boss.familier } } : null;
     } catch {
       return null;
     }
@@ -147,18 +147,18 @@ export default function LaMain({ etat: etatDuServeur, relire, carte }: { etat: E
   );
   const banniereDeLaMachine = `${basePath()}/bannieres/${BANNIERE_DE_LA_MACHINE}.png`;
 
-  const jouerLaPartie = (partie: PartieDeLaMain, boss: BossDuFilm | null): void => {
+  const jouerLaPartie = (partie: PartieDeLaMain, boss: BossDuDuel | null): void => {
     setBossEnJeu(boss ? { partie: partie.partie, boss } : null);
     setVue({ kind: "jeu", partie, cle: Date.now() });
     setEtat((e) => ({ ...e, partie }));
   };
-  const rejouerLeBoss = async (n: 0 | NumeroDePaquet, avant: BossDuFilm): Promise<void> => {
+  const rejouerLeBoss = async (n: 0 | NumeroDePaquet, avant: BossDuDuel): Promise<void> => {
     if (envoi) return;
     setEnvoi(true);
     setMessage(null);
     try {
       const r = await mainDeGauloisBoss.commencer(n);
-      jouerLaPartie(r.partie, { id: r.boss, titre: r.boss === avant.id ? avant.titre : "Le boss du jour" });
+      jouerLaPartie(r.partie, r.boss === avant.id ? avant : { id: r.boss, titre: "Le boss du jour", familier: null });
     } catch (e) {
       setMessage(sansPoint(errorMessage(e instanceof ServerError ? e.code : "network")));
       setVue({ kind: "accueil" });

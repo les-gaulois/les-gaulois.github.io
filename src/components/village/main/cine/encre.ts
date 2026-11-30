@@ -19,7 +19,7 @@ const NOM_AU_PLUS = 440;
 export interface DonneesDuFilm {
   toi: GauloisDuFilm;
   lui: GauloisDuFilm;
-  /** Le nom écrit de l'adversaire : « LA MACHINE », ou le titre du boss du jour (`adversaireDuFilm`). */
+  /** Le nom écrit de l'adversaire : « LA MACHINE », ou le titre du boss du jour (`adversaireDuDuel`). */
   nomLui: string;
   /** Qui frappe, pour un lecteur d'écran (« Le Dragon rouge ») ; sans lui, « Le Gaulois de » et le nom. */
   sujetLui?: string;

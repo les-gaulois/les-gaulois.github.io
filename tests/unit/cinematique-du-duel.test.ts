@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { COMBINAISONS } from "../../supabase/functions/code-discord/duel/main/regles";
+import { COMBINAISONS, familierDuDuel } from "../../supabase/functions/code-discord/duel/main/regles";
 import { BOSS_DE_LA_MAIN } from "../../supabase/functions/code-discord/duel/main/boss";
 import { CLE_MODELE, TENUE_DE_DEPART, TENUE_NUE, modeleDuGaulois } from "../../supabase/functions/code-discord/gaulois";
-import { SIGNES_FRAPPES } from "../../src/lib/jeu/ecriture";
+import { SIGNES_FRAPPES, largeurFrappee } from "../../src/lib/jeu/ecriture";
 import {
-  DUREES_DES_PLANS, MARGE_AVANT_LA_POSE, adversaireDuFilm, emplacementDeLObjet, estUneGrandeCombinaison, faceAFaceAuDebut, nomDuFilm, partDeLaJauge,
-  plansDeLaManche, plansVusDeCote, tientAvantLaPose,
+  DUREES_DES_PLANS, MARGE_AVANT_LA_POSE, TITRE_AU_PLUS, adversaireDuDuel, deVantLeTitre, emplacementDeLObjet, estUneGrandeCombinaison, faceAFaceAuDebut,
+  familierDuBoss, nomDuFilm, partDeLaJauge, plansDeLaManche, plansVusDeCote, tientAvantLaPose, titreEnLignes,
 } from "../../src/lib/village/cinematique-du-duel";
 import { DIT, type DonneesDuFilm } from "../../src/components/village/main/cine/index";
 import { SECONDES_DE_REVELATION_DE_LA_MAIN, SECONDES_D_ENTREE_DE_LA_MAIN } from "../../src/lib/village/contrat-main-salles";
@@ -110,31 +110,69 @@ describe("les cinématiques du duel", () => {
   });
 });
 
-describe("l'adversaire de la cinématique", () => {
+describe("l'adversaire du film et de la planche", () => {
   // Une tenue quelconque tient lieu de celle de la machine (TENUE_DE_LA_MACHINE est dans un composant de l'écran).
   const MACHINE = { ...TENUE_DE_DEPART, arme: "hache" };
 
   it("contre la machine, rien ne change : « LA MACHINE » et sa tenue", () => {
-    expect(adversaireDuFilm(null, MACHINE)).toEqual({ nom: "LA MACHINE", sujet: "Le Gaulois de la machine", tenue: MACHINE });
+    expect(adversaireDuDuel(null, MACHINE)).toEqual({ nom: "LA MACHINE", carte: "MACHINE", qui: "La machine", de: "de la machine", sujet: "Le Gaulois de la machine", tenue: MACHINE });
   });
 
   it("contre chaque boss du jour : son Gaulois unique seul et son titre", () => {
     expect(BOSS_DE_LA_MAIN).toHaveLength(11);
     for (const b of BOSS_DE_LA_MAIN) {
-      const a = adversaireDuFilm({ id: b.id, titre: b.titre }, MACHINE);
+      const a = adversaireDuDuel({ id: b.id, titre: b.titre }, MACHINE);
       expect(modeleDuGaulois(a.tenue)?.id).toBe(b.id);
       expect(a.tenue).toEqual({ ...TENUE_NUE, [CLE_MODELE]: b.id });
       expect(a.nom).toBe(b.titre.toUpperCase());
+      expect(a.carte).toBe(a.nom);
       expect(a.sujet).toBe(b.titre);
+      expect(a.qui).toBe(b.titre);
+      // « de » contracté : jamais « de le ».
+      expect(a.de).not.toMatch(/^de le /i);
       // Chaque signe du nom se trace dans l'écriture frappée de la cinématique.
       expect([...a.nom].filter((ch) => ch !== " " && !SIGNES_FRAPPES.has(ch))).toEqual([]);
     }
-    expect(adversaireDuFilm({ id: "ovni", titre: "Le Visiteur des étoiles" }, MACHINE).nom).toBe("LE VISITEUR DES ÉTOILES");
+    expect(adversaireDuDuel({ id: "ovni", titre: "Le Visiteur des étoiles" }, MACHINE).nom).toBe("LE VISITEUR DES ÉTOILES");
+  });
+
+  it("« de » se contracte devant le titre", () => {
+    expect(deVantLeTitre("Le Dragon rouge")).toBe("du Dragon rouge");
+    expect(deVantLeTitre("L'Axolotl du lagon")).toBe("de l'Axolotl du lagon");
+    expect(deVantLeTitre("La Reine")).toBe("de la Reine");
+    expect(deVantLeTitre("Les Jumeaux")).toBe("des Jumeaux");
+    expect(deVantLeTitre("Brennos")).toBe("de Brennos");
+  });
+
+  it("le familier du boss, seulement si la partie confirme sa famille et sa rareté", () => {
+    for (const b of BOSS_DE_LA_MAIN) {
+      const cote = familierDuDuel(b.familier)!;
+      expect(familierDuBoss({ id: b.id, titre: b.titre, familier: b.familier }, cote)).toBe(b.familier);
+      expect(familierDuBoss({ id: b.id, titre: b.titre, familier: b.familier }, [cote[0], cote[1] + 1])).toBe(null);
+      expect(familierDuBoss({ id: b.id, titre: b.titre }, cote)).toBe(null);
+    }
+    expect(familierDuBoss(null, [0, 0])).toBe(null);
+    expect(familierDuBoss({ id: "dragon", titre: "Le Dragon rouge", familier: "rien-du-tout" }, [0, 0])).toBe(null);
+  });
+
+  it("les titres de la planche : la machine sur une ligne, un long nom de boss sur deux lignes qui tiennent", () => {
+    expect(titreEnLignes("LA MACHINE")).toEqual(["LA MACHINE"]);
+    expect(titreEnLignes("LA MACHINE GAGNE")).toEqual(["LA MACHINE GAGNE"]);
+    expect(titreEnLignes("LE VISITEUR DES ÉTOILES GAGNE")).toEqual(["LE VISITEUR DES", "ÉTOILES GAGNE"]);
+    for (const b of BOSS_DE_LA_MAIN) {
+      const nom = adversaireDuDuel({ id: b.id, titre: b.titre }, MACHINE).nom;
+      for (const titre of [nom, `${nom} GAGNE`]) {
+        const lignes = titreEnLignes(titre);
+        expect(lignes.length).toBeLessThanOrEqual(2);
+        expect(lignes.join(" ")).toBe(titre);
+        for (const l of lignes) expect(largeurFrappee(l), l).toBeLessThanOrEqual(TITRE_AU_PLUS);
+      }
+    }
   });
 
   it("un boss au corps inconnu ou sans titre se montre comme la machine", () => {
-    const machine = adversaireDuFilm(null, MACHINE);
-    expect(adversaireDuFilm({ id: "rien-du-tout", titre: "Le Dragon rouge" }, MACHINE)).toEqual(machine);
-    expect(adversaireDuFilm({ id: "dragon", titre: "  " }, MACHINE)).toEqual(machine);
+    const machine = adversaireDuDuel(null, MACHINE);
+    expect(adversaireDuDuel({ id: "rien-du-tout", titre: "Le Dragon rouge" }, MACHINE)).toEqual(machine);
+    expect(adversaireDuDuel({ id: "dragon", titre: "  " }, MACHINE)).toEqual(machine);
   });
 });

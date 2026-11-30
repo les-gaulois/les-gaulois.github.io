@@ -5,7 +5,7 @@
  *
  * Le GIF : l'en-tête des images du robot (`enTeteDuFilm`, les manches dans le titre), puis deux vrais plans de la
  * cinématique du duel (`src/components/village/main/cine/`), joués par le vrai Gaulois du gagnant et le boss battu, montré
- * comme dans la cinématique du jeu (`adversaireDuFilm` : son Gaulois unique seul) :
+ * comme dans la cinématique du jeu (`adversaireDuDuel` : son Gaulois unique seul) :
  * - la combinaison : ses vraies cartes qui tombent, son nom au pinceau, et dans les rayons d'or son score (« SCORE 342 »),
  *   parce que l'annonce n'a pas le multiplicateur que le jeu y écrit ;
  * - la victoire : son Gaulois devant le boss à genoux.
@@ -17,7 +17,7 @@
  * dans un navigateur sans écran ni réseau (`scripts/film-de-la-main.ts`), pendant l'envoi (`scripts/envoyer-main.ts`).
  */
 import { TENUE_NUE, modeleDuGaulois, type Emplacement, type Tenue } from "../../supabase/functions/code-discord/gaulois";
-import { DUREES_DES_PLANS, HAUTEUR_DU_PLAN, LARGEUR_DU_PLAN, adversaireDuFilm } from "./village/cinematique-du-duel";
+import { DUREES_DES_PLANS, HAUTEUR_DU_PLAN, LARGEUR_DU_PLAN, adversaireDuDuel } from "./village/cinematique-du-duel";
 import { nomDeLaCombinaisonDe, type VictoireSurLeBoss } from "./main-discord";
 
 /** La hauteur de l'en-tête du GIF (`enTeteDuFilm` de `main-image.ts`), au-dessus des plans de la cinématique (1 280 × 720). */
@@ -57,7 +57,7 @@ export const dureeDuFilm = (images: readonly ImageDuFilm[]): number => images.re
 export interface DonneesDeLaPage {
   /** Le Gaulois du gagnant, sa tenue de l'annonce. */
   toi: Tenue;
-  /** Le boss battu : son Gaulois unique seul, comme dans la cinématique du jeu (`adversaireDuFilm`). */
+  /** Le boss battu : son Gaulois unique seul, comme dans la cinématique du jeu (`adversaireDuDuel`). */
   lui: Tenue;
   nomLui: string;
   cartes: { emp: Emplacement; id: string }[];
@@ -68,8 +68,8 @@ export interface DonneesDeLaPage {
 
 /** Les données de la page pour cette victoire ; `null` si le boss n'a pas de corps connu : l'image fixe part alors. */
 export function donneesDuFilm(v: VictoireSurLeBoss): DonneesDeLaPage | null {
-  // Sans corps connu, `adversaireDuFilm` rend la tenue donnée en secours : ici, une tenue sans Gaulois unique.
-  const boss = adversaireDuFilm({ id: v.boss, titre: v.titre }, TENUE_NUE);
+  // Sans corps connu, `adversaireDuDuel` rend la tenue donnée en secours : ici, une tenue sans Gaulois unique.
+  const boss = adversaireDuDuel({ id: v.boss, titre: v.titre }, TENUE_NUE);
   if (!modeleDuGaulois(boss.tenue) || v.belle.cartes.length === 0) return null;
   return {
     toi: v.vainqueur.tenue,

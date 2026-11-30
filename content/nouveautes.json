@@ -2,6 +2,16 @@
   {
     "date": "2026-11-30",
     "kind": "ameliore",
+    "title": "La main de Gaulois : le boss du jour sur la planche",
+    "body": "Contre le boss du jour, la planche montre aussi sa carte, son nom et son vrai familier, à la place de la machine. Les annonces et la fin du duel le nomment.",
+    "link": {
+      "href": "/village#duel",
+      "label": "La main de Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-30",
+    "kind": "ameliore",
     "rank": "minor",
     "title": "La main de Gaulois : les vraies cartes dans la cinématique",
     "body": "Quand ton armée complète ou ta bombe H passe en cinématique, ce sont tes vraies cartes qui tombent, avec le reflet de leur rareté : prisme du divin, dorure du légendaire, émail du mystique.",

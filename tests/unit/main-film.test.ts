@@ -10,7 +10,7 @@ import {
 } from "../../src/lib/main-film";
 import { lireReponseDesMains, sendMain, type VictoireSurLeBoss } from "../../src/lib/main-discord";
 import { enTeteDuFilm, titreDuFilm } from "../../src/lib/main-image";
-import { DUREES_DES_PLANS, HAUTEUR_DU_PLAN, LARGEUR_DU_PLAN, adversaireDuFilm, placeDuMotDOr } from "../../src/lib/village/cinematique-du-duel";
+import { DUREES_DES_PLANS, HAUTEUR_DU_PLAN, LARGEUR_DU_PLAN, adversaireDuDuel, placeDuMotDOr } from "../../src/lib/village/cinematique-du-duel";
 import { CLE_MODELE, TENUE_DE_DEPART } from "../../src/lib/gaulois";
 import { W, H } from "../../src/components/village/main/cine/moteur";
 import { ecrireFrappe } from "../../src/lib/jeu/ecriture";
@@ -66,7 +66,7 @@ describe("ce que la page du film reçoit", () => {
     expect(d.fois).toBe("SCORE 342");
     expect(d.nomLui).toBe("LE DRAGON ROUGE");
     expect(d.lui[CLE_MODELE]).toBe("dragon");
-    expect(d.lui).toEqual(adversaireDuFilm({ id: "dragon", titre: "Le Dragon rouge" }, TENUE_DE_DEPART).tenue);
+    expect(d.lui).toEqual(adversaireDuDuel({ id: "dragon", titre: "Le Dragon rouge" }, TENUE_DE_DEPART).tenue);
     expect(JSON.stringify(d)).not.toMatch(/Brennos|statère|solde/);
     expect(fichierDuFilm(v)).toBe("main-1.gif");
   });

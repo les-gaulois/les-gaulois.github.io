@@ -11,13 +11,14 @@
  * Rien d'autre : une cinématique ne se répète pas à chaque manche (« animations calmes »). Rien ne change une valeur ; on
  * la passe d'un clic, et elle ne se joue pas sous « réduire les animations » ni pendant la pause de l'en-tête.
  *
- * L'adversaire (30 novembre 2026) : la machine, ou contre le boss du jour, son Gaulois unique et son titre (`adversaireDuFilm`).
+ * L'adversaire (30 novembre 2026) : la machine, ou contre le boss du jour, son Gaulois unique et son titre, dans le film et sur
+ * la planche (`adversaireDuDuel`), avec son familier (`familierDuBoss`).
  *
  * Depuis le 30 novembre 2026, elles se jouent aussi entre deux membres : dans les salles en direct (sans jamais prendre sur
  * les 30 secondes de pose, `tientAvantLaPose`) et pour celui qui regarde un match (`plansVusDeCote`).
  */
 import { EMPLACEMENTS_OBJETS, OBJETS, TENUE_NUE, changerModele, modeleDuGaulois, type Emplacement, type Tenue } from "../../../supabase/functions/code-discord/gaulois";
-import { COMBINAISONS } from "../../../supabase/functions/code-discord/duel/main/regles";
+import { COMBINAISONS, familierDuDuel } from "../../../supabase/functions/code-discord/duel/main/regles";
 import { enCapitales, largeurFrappee, signesInconnus } from "../jeu/ecriture";
 
 export type PlanDeCinematique = "ouverture" | "combinaison" | "coup" | "victoire";
@@ -108,31 +109,82 @@ export function emplacementDeLObjet(id: string): Emplacement | null {
 /** Le territoire en part de sa jauge, de 0 à 1 ; un maximum nul ou inconnu donne une jauge vide. */
 export const partDeLaJauge = (vie: number, max: number): number => (max > 0 && Number.isFinite(vie) ? Math.max(0, Math.min(1, vie / max)) : 0);
 
-/** Le boss du jour qu'on affronte, tel que le serveur l'a nommé : le Gaulois unique dont il a le corps, et son titre. */
-export interface BossDuFilm {
+/** Le boss du jour qu'on affronte, tel que le serveur l'a nommé : le Gaulois unique dont il a le corps, son titre, son familier. */
+export interface BossDuDuel {
   /** L'identifiant du boss, celui de son Gaulois unique (`BossDeLaMain.id`). */
   id: string;
   titre: string;
+  /** Son familier (un familier de la garde-robe), s'il est connu. */
+  familier?: string | null;
 }
 
-/** L'adversaire que montre la cinématique : son nom à l'écran, le sujet de sa phrase pour un lecteur d'écran, sa tenue. */
-export interface AdversaireDuFilm {
+/** L'adversaire que montrent la cinématique et la planche. */
+export interface AdversaireDuDuel {
+  /** Son nom en capitales : la plaque du film et les annonces (« LA MACHINE »). */
   nom: string;
+  /** Le nom sur sa carte et dans le journal de la manche (« MACHINE »). */
+  carte: string;
+  /** Qui il est, en début de phrase (« La machine »). */
+  qui: string;
+  /** Son complément (« de la machine », « du Dragon rouge »). */
+  de: string;
+  /** Qui frappe dans le film, pour un lecteur d'écran (« Le Gaulois de la machine », « Le Dragon rouge »). */
   sujet: string;
   tenue: Tenue;
 }
 
+/** « de » devant un titre, contracté comme en français : « du Dragon rouge », « de l'Axolotl du lagon », « des … ». */
+export function deVantLeTitre(titre: string): string {
+  if (/^le /i.test(titre)) return `du ${titre.slice(3)}`;
+  if (/^les /i.test(titre)) return `des ${titre.slice(4)}`;
+  if (/^(la |l')/i.test(titre)) return `de ${titre.charAt(0).toLowerCase()}${titre.slice(1)}`;
+  return `de ${titre}`;
+}
+
 /**
- * L'adversaire de la cinématique. Contre la machine : « LA MACHINE » et sa tenue, comme depuis le 29 novembre 2026. Contre le
- * boss du jour : son Gaulois unique seul (le corps, sans cheveux, barbe ni objet, comme sur sa carte de l'accueil) et son
- * titre. Un boss dont l'écran ne connaît pas le corps, ou sans titre, se montre comme la machine : rien n'est inventé.
+ * L'adversaire du duel. Contre la machine : « LA MACHINE » et sa tenue, comme depuis le 29 novembre 2026. Contre le boss du
+ * jour (30 novembre 2026, le film puis la planche) : son Gaulois unique seul (le corps, sans cheveux, barbe ni objet, comme
+ * sur sa tuile de l'accueil) et son titre. Un boss dont l'écran ne connaît pas le corps, ou sans titre, se montre comme la
+ * machine : rien n'est inventé.
  */
-export function adversaireDuFilm(boss: BossDuFilm | null, tenueDeLaMachine: Tenue): AdversaireDuFilm {
-  const machine: AdversaireDuFilm = { nom: "LA MACHINE", sujet: "Le Gaulois de la machine", tenue: tenueDeLaMachine };
+export function adversaireDuDuel(boss: BossDuDuel | null, tenueDeLaMachine: Tenue): AdversaireDuDuel {
+  const machine: AdversaireDuDuel = { nom: "LA MACHINE", carte: "MACHINE", qui: "La machine", de: "de la machine", sujet: "Le Gaulois de la machine", tenue: tenueDeLaMachine };
   const titre = boss?.titre.trim() ?? "";
   if (!boss || !titre) return machine;
   const tenue = changerModele(TENUE_NUE, boss.id);
-  return modeleDuGaulois(tenue) ? { nom: titre.toUpperCase(), sujet: titre, tenue } : machine;
+  if (!modeleDuGaulois(tenue)) return machine;
+  const nom = titre.toUpperCase();
+  return { nom, carte: nom, qui: titre, de: deVantLeTitre(titre), sujet: titre, tenue };
+}
+
+/**
+ * La largeur d'un titre d'annonce ou de résultat sur la planche, en cases de la frappée : celle de « LA MACHINE GAGNE », que
+ * la planche montrait déjà à cette place, sur téléphone aussi. Le nom d'un boss plus large passe sur deux lignes.
+ */
+export const TITRE_AU_PLUS = largeurFrappee("LA MACHINE GAGNE");
+
+/** Un titre en une ligne s'il tient, sinon en deux lignes les plus égales possible, coupées entre deux mots. */
+export function titreEnLignes(titre: string, max = TITRE_AU_PLUS): string[] {
+  if (largeurFrappee(titre) <= max) return [titre];
+  const mots = titre.split(" ");
+  let mieux = [titre], plusLarge = Infinity;
+  for (let k = 1; k < mots.length; k++) {
+    const lignes = [mots.slice(0, k).join(" "), mots.slice(k).join(" ")];
+    const l = Math.max(...lignes.map(largeurFrappee));
+    if (l < plusLarge) [mieux, plusLarge] = [lignes, l];
+  }
+  return mieux;
+}
+
+/**
+ * Le familier du boss sur la planche : le sien, s'il est connu et que la partie le confirme (le serveur ne dit que la famille
+ * et la rareté du familier d'en face) ; sinon `null`, et la planche en montre un de cette famille et de cette rareté.
+ */
+export function familierDuBoss(boss: BossDuDuel | null, enFace: readonly [number, number]): string | null {
+  const id = boss?.familier;
+  if (!id) return null;
+  const c = familierDuDuel(id);
+  return c && c[0] === enFace[0] && c[1] === enFace[1] ? id : null;
 }
 
 /** L'image d'un plan, en pixels (celle de `cine/moteur.ts`). */
