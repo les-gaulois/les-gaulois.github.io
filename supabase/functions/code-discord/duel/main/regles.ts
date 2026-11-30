@@ -292,9 +292,15 @@ export function hache(s: string): number {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
   return h;
 }
-/** L'effet d'une carte, tiré de son nom une fois pour toutes : piège (de la base au mystique, à peu près 1 sur 3) ou condition. */
-export const effetDeLaCarte = (id: string, rar: number): number =>
-  rar <= MYSTIQUE && hache(id + "p") % 100 < REGLES.partDesPieges ? PIEGE : hache(id) % CONDITIONS.length;
+/**
+ * La main lisible (30 novembre 2026, à valider par le pilote) : la condition d'une carte ne vient plus de son nom mais de son
+ * emplacement, une par emplacement, qui suit son rôle : l'arme attaque (si tu es devant), la tête commande (une pose de 5
+ * cartes), le haut défend (si tu es derrière), les pieds avancent (après une manche gagnée), le bas nourrit (dès la manche 6).
+ */
+export const CONDITION_DE_L_EMPLACEMENT: readonly number[] = [2, 6, 1, 8, 10];
+/** L'effet d'une carte : piège (de la base au mystique, à peu près 1 sur 3, tiré de son nom) ou la condition de son emplacement. */
+export const effetDeLaCarte = (id: string, rar: number, slot = 0): number =>
+  rar <= MYSTIQUE && hache(id + "p") % 100 < REGLES.partDesPieges ? PIEGE : CONDITION_DE_L_EMPLACEMENT[slot]!;
 const BASES_DE_LA_MAIN: readonly CarteDeLaMain[] = Object.entries(CATALOGUE_DU_DUEL).map(([id, f], i): CarteDeLaMain => {
   for (const mc of f.m ?? []) if (MOTS.indexOf(mc[0] as Mot) < 0) throw new Error("mot inconnu " + mc[0]);
   const k = MOTS.map(() => 0);
@@ -323,11 +329,11 @@ export const ARMEES: readonly number[] = [MINES, SILO];
 export const DEFENSES: readonly number[] = [LEURRE, SAM];
 /** Les sortes de chaque rareté, de la base au mystique. */
 export const SORTES_PAR_RARETE: readonly (readonly number[])[] = [
-  [CORSAIRE, EMBARGO, LEURRE],
-  [CORSAIRE, EMBARGO, LEURRE, MIROIR, MINES],
-  [CIBLE, SAM, BLOCUS, MIROIR],
-  [DEBARQUEMENT, TRAHISON, SILO, CIBLE],
-  [MIRV, RETOUR, TRAHISON, DEBARQUEMENT],
+  [CORSAIRE, LEURRE],
+  [CORSAIRE, LEURRE, MIROIR],
+  [CORSAIRE, MIROIR, MINES],
+  [MIROIR, TRAHISON, MINES, SILO],
+  [TRAHISON, SILO, MINES],
 ];
 
 /** Les genres de bonus : classique (le multiplicateur sous condition de la v2), ou l'un des 13 genres nouveaux. */
@@ -336,8 +342,14 @@ export const CLASSIQUE = 0, CHAINE = 1, ECHO = 2, MONTEE = 3, PORT = 4, NAVIRE =
   BOUCLIER = 9, PARI = 10, REVANCHE = 11, HOMME_DU_FRONT = 12, SOUFFLE = 13;
 export const NOMS_DES_GENRES = ["", "Chaîne", "Écho", "Montée en puissance", "Port", "Navire de guerre", "Usine", "Capitale", "Ravitaillement", "Bouclier", "Pari", "Revanche", "Homme du front", "Dernier souffle"];
 export const GENRES_EN_BREF = ["", "Chaîne", "Écho", "Montée", "Port", "Navire", "Usine", "Capitale", "Ravitaille", "Bouclier", "Pari", "Revanche", "Front", "Souffle"];
-const GENRES_ORDINAIRES = [CHAINE, ECHO, MONTEE, PORT, NAVIRE, USINE, CAPITALE, RAVITAILLEMENT, BOUCLIER, PARI, REVANCHE, HOMME_DU_FRONT, SOUFFLE];
-const GENRES_DES_ULTRA = [CHAINE, ECHO, MONTEE, PARI, HOMME_DU_FRONT];
+/**
+ * La main lisible : deux genres par emplacement, qui suivent son rôle (arme : capitale, pari ; tête : chaîne, écho ; haut :
+ * bouclier, revanche ; pieds : port, montée ; bas : ravitaillement, usine). Une légendaire, de saison ou divine prend le
+ * second, le plus fort. Plus de navire de guerre, d'homme du front ni de dernier souffle.
+ */
+export const GENRES_DE_L_EMPLACEMENT: readonly (readonly [number, number])[] = [
+  [CAPITALE, PARI], [CHAINE, ECHO], [BOUCLIER, REVANCHE], [PORT, MONTEE], [RAVITAILLEMENT, USINE],
+];
 export const NOMS_DES_FRONTS = ["Calme", "Guerre totale", "Bombardement", "Assaut général", "Pillage", "Petite troupe", "Mobilisation"];
 
 /** Les doctrines du paquet : une au choix, pour tout le duel. */
@@ -440,10 +452,11 @@ export function carteDeLaMain(id: string, fetiche = false): CarteDeLaMain {
     const pool = SORTES_PAR_RARETE[rar]!;
     return { ...b, effet: PIEGE, sorte: pool[hache(id + "s") % pool.length]!, genre: CLASSIQUE, frontDuGenre: 0, rarE: rar, fetiche: false };
   }
-  const effet = hache(id) % CONDITIONS.length;
+  const effet = CONDITION_DE_L_EMPLACEMENT[b.slot]!;
   let genre = CLASSIQUE;
-  if (b.rare) genre = GENRES_DES_ULTRA[hache(id + "g") % GENRES_DES_ULTRA.length]!;
-  else if (hache(id + "g") % 100 >= V3.partClassique) genre = GENRES_ORDINAIRES[hache(id + "h") % GENRES_ORDINAIRES.length]!;
+  const deux = GENRES_DE_L_EMPLACEMENT[b.slot]!;
+  if (b.rare) genre = deux[1];
+  else if (hache(id + "g") % 100 >= V3.partClassique) genre = deux[hache(id + "h") % 2]!;
   if (genre === CHAINE && b.fam < 0) genre = ECHO;
   const frontDuGenre = 1 + (hache(id + "f") % (FRONTS.length - 1));
   return { ...b, effet, sorte: -1, genre, frontDuGenre, rarE: fetiche ? Math.min(DIVIN, rar + 1) : rar, fetiche };
@@ -566,7 +579,7 @@ export function texteDuPiege(sorte: number, slot: number): string {
   return [
     "Piège : vole le plus gros multiplicateur d’en face.",
     "Piège : vole le plus gros multiplicateur d’en face ; ses autres multiplicateurs ne comptent qu’à moitié.",
-    "Piège qui défend : les pièges d’en face ratent cette manche ; s’il n’y en a pas, il vole le plus gros multiplicateur d’en face.",
+    "Piège qui défend : les pièges d’en face ratent cette manche, silos compris ; s’il n’y en a pas, il vole le plus gros multiplicateur d’en face.",
     "Piège : copie deux fois le plus gros multiplicateur d’en face, sans le lui prendre.",
     "Piège armé : reste sur la planche ; dès que l’autre fait une combinaison, elle ne compte plus.",
     `Piège : vole le plus gros multiplicateur d’${CIBLE_EN_MOTS[slot] ?? "une carte"} d’en face et le compte une fois et demie ; sans elle, vole le plus gros.`,
@@ -574,7 +587,7 @@ export function texteDuPiege(sorte: number, slot: number): string {
     "Piège : vole le plus gros multiplicateur d’en face ; à la manche suivante, l’autre ne peut pas défausser.",
     "Piège : vole le plus gros multiplicateur d’en face et prend sa carte : elle sort de sa pose et passe une manche dans ta main, à la place d’une carte de ta pioche.",
     "Piège : le plus gros multiplicateur d’en face divise au lieu de multiplier.",
-    `Piège armé : à la manche suivante, ${V3.silo} de territoire en moins en face, sauf si l’autre pose un SAM.`,
+    `Piège armé : à la manche suivante, ${V3.silo} de territoire en moins en face, sauf si l’autre pose un leurre.`,
     "Piège : vole le plus gros multiplicateur d’en face, et le deuxième à moitié.",
     "Piège : si l’autre gagne la manche, tout son coup lui revient.",
   ][sorte] ?? "Piège.";

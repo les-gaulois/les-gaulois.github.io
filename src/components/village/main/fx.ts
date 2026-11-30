@@ -100,8 +100,10 @@ export function mot(p: { x: number; y: number }, texte: string, couleur: string,
   finir(a, el);
 }
 
-/** Le multiplicateur s'envole de sa carte vers l'annonce, au milieu. */
-export function envol(depuis: { x: number; y: number }, texte: string, couleur: string): void {
+/** Le multiplicateur s'envole de sa carte vers l'annonce, au milieu (ou vers `cible`, la case du calcul où il compte). */
+export function envol(depuis: { x: number; y: number }, texte: string, couleur: string, cible?: Element | null): void {
+  const c = cible ? centre(cible) : null;
+  if (c) return jeton(depuis, c, texte, couleur, { duree: 760 });
   const vers = centreDeLaPlanche();
   const el = poser(document.createElement("span"));
   el.textContent = texte;
@@ -131,7 +133,7 @@ export function bug(p: { x: number; y: number }, texte: string, enBas = true): v
 }
 
 /** L'effet d'une carte dont le multiplicateur tombe : ses morceaux, son mot, son envol vers l'annonce. */
-export function effetDeCarte(c: CarteDeLaMain, texte: string, double: boolean): void {
+export function effetDeCarte(c: CarteDeLaMain, texte: string, double: boolean, cible?: Element | null): void {
   if (sansMouvement()) return;
   const el = document.querySelector(".mg-socle .mg-eclat");
   const p = centre(el);
@@ -146,7 +148,146 @@ export function effetDeCarte(c: CarteDeLaMain, texte: string, double: boolean): 
   if (t.hacker) bug(ici, t.mot, enBas);
   else mot(ici, t.mot, t.couleurs[0]!);
   if (double) mot({ x: ici.x, y: ici.y + (enBas ? 34 : -34) }, "DOUBLÉ", "#ffd84a");
-  envol(p, texte, double ? "#ffd84a" : "#ff5a5a");
+  envol(p, texte, double ? "#ffd84a" : "#ff5a5a", cible);
+}
+
+/* ---------- La main lisible (maquette du 30 novembre 2026) : chaque effet a son geste, qui montre ce qu'il fait. Le
+   multiplicateur est un jeton (« FOIS 2 ») : il va de la carte au calcul ; un corsaire l'emporte de l'autre côté, un miroir
+   en fait une copie qui traverse, une trahison le retourne, un leurre ou un bouclier le renvoie, une mine fait sauter la
+   combinaison, un silo envoie son missile sur le territoire. Mouvements lents, un seul à la fois. ---------- */
+
+/** Le milieu d'un élément de la page (sinon le milieu de la planche). */
+export const centreDe = (sel: string): { x: number; y: number } => centre(document.querySelector(sel)) ?? centreDeLaPlanche();
+/** L'élément d'une carte posée : `c0-2` la 3e de ta pose, `c1-0` la 1re de la machine. */
+export const carteDOu = (ou: string): Element | null => document.querySelector(`.mg-socle [data-ou="${ou}"]`);
+/** La case du calcul : `fois-0`, `score-1`… */
+export const caseDuCalcul = (q: string): Element | null => document.querySelector(`[data-calc="${q}"]`);
+/** La bande de territoire d'un camp (0 toi, 1 la machine). */
+export const bandeDe = (camp: number): Element | null => document.querySelector(`.mg-joueur-${camp ? "machine" : "moi"} .mg-bande`);
+
+const ENCRE = "#070b1f";
+/** Le jeton d'un multiplicateur, en pixels : un cartouche crème cerclé, son texte à la couleur de son camp. */
+function jetonEl(texte: string, couleur: string): HTMLElement {
+  const el = poser(document.createElement("span"));
+  el.textContent = texte;
+  Object.assign(el.style, {
+    padding: "2px 10px 4px", borderRadius: "6px", background: couleur, color: "#f6f1e3", border: "3px solid #f6f1e3",
+    boxShadow: `0 4px 0 ${ENCRE}`, font: `30px "Jersey 10", "Courier New", monospace`, whiteSpace: "nowrap", translate: "-50% -50%",
+  });
+  return el;
+}
+/** Un jeton qui va d'un point à un autre en arc, puis se pose (`fantome` : une copie à demi transparente). */
+export function jeton(de: { x: number; y: number }, vers: { x: number; y: number }, texte: string, couleur: string, o: { duree?: number; fantome?: boolean; arc?: number } = {}): void {
+  if (sansMouvement()) return;
+  const el = jetonEl(texte, couleur);
+  Object.assign(el.style, { left: `${de.x}px`, top: `${de.y}px` });
+  const dx = vers.x - de.x, dy = vers.y - de.y, arc = o.arc ?? -70;
+  const op = o.fantome ? 0.7 : 1;
+  finir(el.animate(
+    [
+      { transform: "translate(0,0) scale(.6)", opacity: 0 },
+      { transform: "translate(0,-14px) scale(1.15)", opacity: op, offset: 0.18 },
+      { transform: `translate(${dx * 0.5}px,${dy * 0.5 + arc}px) scale(1.05)`, opacity: op, offset: 0.55 },
+      { transform: `translate(${dx}px,${dy}px) scale(1)`, opacity: op, offset: 0.9 },
+      { transform: `translate(${dx}px,${dy}px) scale(.7)`, opacity: 0 },
+    ],
+    { duration: o.duree ?? 1100, easing: "cubic-bezier(.45,0,.4,1)" },
+  ), el);
+}
+/** Le corsaire : le jeton quitte la carte volée et passe chez le voleur ; la carte volée pâlit. */
+export function vol(de: Element | null, vers: Element | null, texte: string): void {
+  const a = centre(de), b = centre(vers);
+  if (!a || !b || sansMouvement()) return;
+  griser(de);
+  jeton(a, b, texte, "#b07a12", { duree: 1300, arc: -110 });
+  mot({ x: a.x, y: a.y - 40 }, "VOLÉ", "#ffd84a");
+}
+/** Le miroir : le jeton reste, une copie traverse chez celui qui copie, puis une deuxième. */
+export function copie(de: Element | null, vers: Element | null, texte: string): void {
+  const a = centre(de), b = centre(vers);
+  if (!a || !b || sansMouvement()) return;
+  jeton(a, b, texte, "#6b4bd6", { duree: 1200, fantome: true, arc: -90 });
+  window.setTimeout(() => jeton(a, b, texte, "#6b4bd6", { duree: 1200, fantome: true, arc: -140 }), 380);
+  mot({ x: b.x, y: b.y - 44 }, "COPIÉ DEUX FOIS", "#c9b4ff");
+}
+/** La trahison : le jeton de la carte se retourne et devient rouge : il divise au lieu de multiplier. */
+export function retourne(sur: Element | null, texte: string): void {
+  const a = centre(sur);
+  if (!a || sansMouvement()) return;
+  const el = jetonEl(texte, "#b07a12");
+  Object.assign(el.style, { left: `${a.x}px`, top: `${a.y}px` });
+  finir(el.animate(
+    [
+      { transform: "rotateX(0deg) scale(.6)", opacity: 0, background: "#b07a12" },
+      { transform: "rotateX(0deg) scale(1.1)", opacity: 1, background: "#b07a12", offset: 0.25 },
+      { transform: "rotateX(180deg) scale(1.1)", opacity: 1, background: "#c2263a", offset: 0.6 },
+      { transform: "rotateX(180deg) translateY(-30px) scale(1)", opacity: 0, background: "#c2263a" },
+    ],
+    { duration: 1500, easing: "ease-in-out" },
+  ), el);
+  mot({ x: a.x, y: a.y - 50 }, "IL DIVISE", "#ff8a8a");
+  griser(sur);
+}
+/** Le leurre, le bouclier, le chef : le jeton part vers la pose protégée et rebondit sur un bouclier. */
+export function rebond(de: Element | null, vers: Element | null): void {
+  const a = centre(de), b = centre(vers);
+  if (!a || !b || sansMouvement()) return;
+  const mi = { x: a.x + (b.x - a.x) * 0.62, y: a.y + (b.y - a.y) * 0.62 };
+  const bouclier = poser(document.createElement("span"));
+  Object.assign(bouclier.style, {
+    left: `${mi.x}px`, top: `${mi.y}px`, width: "120px", height: "26px", translate: "-50% -50%", borderRadius: "50%",
+    border: "4px solid #7fd3ff", boxShadow: "0 0 0 3px #070b1f, 0 0 22px #3fa9ff", background: "rgb(63 169 255 / .18)",
+  });
+  finir(bouclier.animate([{ opacity: 0, transform: "scaleX(.3)" }, { opacity: 1, transform: "scaleX(1)", offset: 0.25 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 1500 }), bouclier);
+  const el = jetonEl("PIÈGE", "#6b4bd6");
+  Object.assign(el.style, { left: `${a.x}px`, top: `${a.y}px` });
+  const dx = mi.x - a.x, dy = mi.y - a.y;
+  finir(el.animate(
+    [
+      { transform: "translate(0,0) scale(.7)", opacity: 0 },
+      { transform: `translate(${dx * 0.9}px,${dy * 0.9}px) scale(1)`, opacity: 1, offset: 0.4 },
+      { transform: `translate(${dx * 0.2}px,${dy * 0.2 - 30}px) rotate(-30deg) scale(.8)`, opacity: 1, offset: 0.8 },
+      { transform: `translate(0,-40px) rotate(-50deg) scale(.6)`, opacity: 0 },
+    ],
+    { duration: 1300, easing: "ease-out" },
+  ), el);
+  mot({ x: mi.x, y: mi.y - 36 }, "ARRÊTÉ", "#7fd3ff");
+}
+/** La mine : elle saute sous la pose d'en face, dont la combinaison ne compte plus. */
+export function mine(sur: readonly Element[]): void {
+  if (sansMouvement() || !sur.length) return;
+  for (const el of sur) {
+    const p = centre(el);
+    if (p) eclats(p, ["#ff9a2e", "#ffd84a", "#5a4632"], 10, { haut: true });
+    griser(el);
+  }
+  const p = centre(sur[Math.floor(sur.length / 2)] ?? null);
+  if (p) mot({ x: p.x, y: p.y - 50 }, "BOUM", "#ff9a2e", { grand: true });
+}
+/** Le silo : un missile part de la pose du tireur et tombe sur la bande de territoire d'en face. */
+export function missile(de: Element | null, vers: Element | null, texte: string): void {
+  const a = centre(de) ?? centreDeLaPlanche(), b = centre(vers);
+  if (!b || sansMouvement()) return;
+  const el = poser(document.createElement("span"));
+  el.textContent = "▲";
+  Object.assign(el.style, { left: `${a.x}px`, top: `${a.y}px`, translate: "-50% -50%", font: "34px monospace", color: "#ff5a5a", textShadow: "0 0 0 #070b1f, 2px 2px 0 #070b1f" });
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const ang = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+  finir(el.animate(
+    [
+      { transform: `translate(0,0) rotate(${ang}deg) scale(.6)`, opacity: 0 },
+      { transform: `translate(${dx * 0.5}px,${dy * 0.5 - 120}px) rotate(${ang}deg) scale(1.2)`, opacity: 1, offset: 0.5 },
+      { transform: `translate(${dx}px,${dy}px) rotate(${ang}deg) scale(1)`, opacity: 1, offset: 0.95 },
+      { transform: `translate(${dx}px,${dy}px) scale(2)`, opacity: 0 },
+    ],
+    { duration: 1300, easing: "ease-in" },
+  ), el);
+  window.setTimeout(() => { eclats(b, ["#ff5a5a", "#ff9a2e", "#ffd84a"], 14); mot({ x: b.x, y: b.y - 36 }, texte, "#ff8a8a"); }, 1230);
+}
+/** Une carte qui a perdu son multiplicateur pâlit un moment. */
+function griser(el: Element | null): void {
+  const c = (el?.querySelector(".cc-carte") ?? el) as HTMLElement | null;
+  c?.animate([{ filter: "none" }, { filter: "grayscale(1) brightness(.7)", offset: 0.3 }, { filter: "grayscale(1) brightness(.7)", offset: 0.8 }, { filter: "none" }], { duration: 1800 });
 }
 
 let drapeau: string | null = null;

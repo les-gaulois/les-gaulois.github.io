@@ -24,7 +24,7 @@
  * (l'essai, la parité de la phase 1).
  */
 import {
-  ARDEUR, ARME, ASSAUT_GENERAL, BOMBARDEMENT, CIEL, DROLES, FERME, FORET, FRONTS, GUERRE_TOTALE, LEGENDES, LOURD, MOBILISATION,
+  ARDEUR, ARME, ASSAUT_GENERAL, BOMBARDEMENT, CALME, CIEL, DROLES, FERME, FORET, FRONTS, GUERRE_TOTALE, LEGENDES, LOURD, MOBILISATION,
   NOMBRE_DE_FAMILLES, PETITE_TROUPE, PIEGE, PILLAGE, REGLES as R, VIF, chance, entier, hasardDe, melanger,
 } from "./regles.ts";
 import type { CarteDeLaMain, Hasard } from "./regles.ts";
@@ -215,7 +215,8 @@ export function nouveauDuel(o: {
 export function debutDeManche(G: Duel, graine?: number): [number[], number[]] {
   if (G.fini) throw new Error("duel fini");
   if (graine !== undefined) G.hasard.graine = hasardDe(graine).graine;
-  const num = ++G.num, front = G.hasard.graine % FRONTS.length;
+  // La main lisible (30 novembre 2026) : plus de front qui change une règle à chaque manche ; toutes les manches sont calmes.
+  const num = ++G.num, front: number = CALME;
   const pioches: [number[], number[]] = [[], []];
   for (const c of G.camps) {
     c.defausses = c.sansDefausse ? 0 : R.defausses;
@@ -282,7 +283,7 @@ export function refusDeLaPose(c: Camp, mask: number): string | null {
 /** Le multiplicateur du familier des légendes, en centièmes, quand on a moins de territoire que l'autre. */
 export const foisDuFamilier = (c: Camp, a: Camp): number => (c.comp === LEGENDES && c.vie < a.vie ? c.compN : 100);
 /** Dos au mur : 60 de territoire ou moins, et derrière. */
-export const dosAuMur = (c: Camp, a: Camp): boolean => c.vie <= (c.doctrine === DERNIER_CARRE ? V3.dernierCarre : R.dosAuMur) && c.vie < a.vie;
+export const dosAuMur = (c: Camp, a: Camp): boolean => c.doctrine === DERNIER_CARRE && c.vie <= V3.dernierCarre && c.vie < a.vie;
 /** Ce que le camp multiplie à tout score, en centièmes : son familier des légendes, puis fois 1,5 dos au mur. */
 export function foisDuCamp(c: Camp, a: Camp): number {
   let f = foisDuFamilier(c, a);
@@ -822,7 +823,7 @@ export function resoudre(G: Duel, masks: readonly [number, number]): Rapport {
     for (const ar of c.armes) {
       const k = poses[i]!.indexOf(ar.place);
       if (ar.sorte === SILO) {
-        if (sams[o]! > 0) { c.defausse.push(ar.place); note(i, k, SILO, "desamorce", { armee: true }); continue; }
+        if (sams[o]! > 0 || leurre[o]) { c.defausse.push(ar.place); note(i, k, SILO, "desamorce", { armee: true }); continue; }
         if (num >= ar.depuis + V3.siloManches) { siloCoups.push(o); c.defausse.push(ar.place); note(i, k, SILO, "explose", { armee: true }); continue; }
       } else if (ar.sorte === MINES) {
         const lab = sl[o]![1];
@@ -839,7 +840,8 @@ export function resoudre(G: Duel, masks: readonly [number, number]): Rapport {
     c.armes = reste;
   }
   const hi = Math.max(s[0], s[1]);
-  const melee = hi > 0 && Math.abs(s[0] - s[1]) * 10 <= hi * R.meleeDixiemes;
+  // La main lisible : plus de mêlée ; le plus gros score gagne, même de peu (son coup est alors petit).
+  const melee = false && hi > 0 && Math.abs(s[0] - s[1]) * 10 <= hi * R.meleeDixiemes;
   const w: number = melee ? -1 : s[0] > s[1] ? 0 : s[1] > s[0] ? 1 : -1;
   const d = [0, 0];
   const mouvements: Mouvement[] = [];

@@ -1753,3 +1753,49 @@
     transition: none;
   }
 }
+
+/* La main lisible (maquette du 30 novembre 2026) : pendant la révélation, le panneau tient le calcul de la manche, une
+   rangée par camp (force en bleu, fois en rouge, score), puis le coup ; dessous, la dernière ligne du journal. Les jetons
+   des cartes s'envolent vers ces cases (`data-calc`). */
+.mg-table .mg-combi.mg-combi-calc {
+  align-content: start;
+  gap: 3px;
+}
+.mg-calc {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+}
+.mg-calc-rang {
+  display: grid;
+  grid-template-columns: 62px auto auto auto 1fr;
+  align-items: center;
+  gap: 4px;
+}
+.mg-table .mg-combi > .mg-calc {
+  --jeu-p: 2px;
+}
+.mg-calc .mg-cpt,
+.mg-table .mg-calc .mg-cpt {
+  --jeu-p: 2.2px;
+  min-width: 42px;
+  padding: 3px 5px 2px;
+}
+.mg-calc-qui {
+  justify-self: start;
+}
+.mg-calc .mg-calc-score {
+  justify-self: end;
+  min-width: 58px;
+  background: #0e1a3d;
+}
+.mg-calc-lui .mg-calc-score {
+  background: #4a1420;
+}
+.mg-calc .mg-cpt-mot {
+  --jeu-p: 1.8px;
+}
+.mg-calc-coup {
+  justify-self: center;
+  --jeu-p: 2.6px;
+}
