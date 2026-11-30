@@ -4,13 +4,14 @@
  *
  * - les variantes « casino » des pièces du kit : les mêmes dessins (`PIECES_EN_NEUF_PARTS`), aux matières du palais (laque et
  *   or la nuit, ivoire et or le jour) : `--cas-s-panneau`, `--cas-s-ecran`, `--cas-s-bulle` ; le bouton bleu et le ruban
- *   rouge reteints en bordeaux : `--cas-s-btn-bordeaux-<état>`, `--cas-s-ruban` ;
+ *   rouge reteints à l'émail bordeaux : `--cas-s-btn-bordeaux-<état>`, `--cas-s-plaque-bordeaux-<état>` (icône seule),
+ *   `--cas-s-ruban` ;
  * - les pièces des tables (`PIECES_DES_TABLES` de `casino-toile.ts`) : `--cas-s-<nom>` ;
  * - les petites icônes blanches du casino, sur 16 cases comme celles de la barre : `--cas-pic-<nom>` ;
  * - l'icône du menu, « Le casino » : un dé d'os appuyé sur un statère, finie comme les icônes du kit : `--jeu-ic-casino`.
  */
-import { JETONS_DES_PIECES, type JetonsDesPieces } from "./palette";
-import { PIECES_EN_NEUF_PARTS } from "./pieces";
+import { EMAUX, JETONS_DES_PIECES, type Email, type JetonsDesPieces } from "./palette";
+import { PIECES_EN_NEUF_PARTS, couleursDeLEmail } from "./pieces";
 import { Planche, R, cerne, ell, marge, rr, volume } from "./planche";
 import { PIECES_DES_TABLES, type Toile } from "./casino-toile";
 
@@ -33,25 +34,17 @@ const piece = (nom: string): ((j: JetonsDesPieces) => Planche) => {
 };
 
 /**
- * Le bouton bordeaux et le ruban bordeaux du palais : les couleurs du bouton bleu et du ruban rouge du kit
- * (`pieces.ts`), une à une, et leur bordeaux. Crème cerné d'encre dessus : 6,4 à 9,1 de contraste, AA dans les deux thèmes.
+ * L'émail bordeaux du palais : depuis le 30 novembre 2026 (« Bronze et émail »), le bouton bleu et le ruban rouge du kit
+ * (`pieces.ts`) gardent leur bronze, l'or du palais, et leur émail devient bordeaux, couleur pour couleur, survol compris.
+ * Crème cerné d'encre dessus : AA dans les deux thèmes.
  */
-export const BORDEAUX_DU_BOUTON: Readonly<Record<string, string>> = {
-  // au repos : clair, corps, bas, tranche
-  "#7fa6ff": "#d9727f",
-  "#2f55d8": "#8f1f35",
-  "#2343b4": "#73182a",
-  "#12256e": "#3f0c17",
-  // survolé
-  "#b9d4ff": "#efa3ad",
-  "#3f6dff": "#a3263e",
-  "#2a50d0": "#841c31",
-  // enfoncé
-  "#5f86e8": "#c25c6a",
-  "#2647b8": "#7c1a2e",
-  "#1d3897": "#641527",
+export const EMAIL_BORDEAUX: Email = { hi: "#efa3ad", co: "#8f1f35", de: "#4e0c19" };
+const versLeBordeaux = (de: Email): Readonly<Record<string, string>> => {
+  const vers = couleursDeLEmail(EMAIL_BORDEAUX);
+  return Object.fromEntries(couleursDeLEmail(de).map((c, i) => [c, vers[i]!]));
 };
-export const BORDEAUX_DU_RUBAN: Readonly<Record<string, string>> = { "#ff8a8f": "#d06a78", "#e0263a": "#7f1a2e", "#a8101f": "#611424", "#c01a2c": "#6e1729", "#6e0a15": "#3a0912" };
+export const BORDEAUX_DU_BOUTON: Readonly<Record<string, string>> = versLeBordeaux(EMAUX.bleu);
+export const BORDEAUX_DU_RUBAN: Readonly<Record<string, string>> = versLeBordeaux(EMAUX.rouge);
 
 /** Reteint une planche : chaque couleur de `carte` (`#rrggbb`) devient la sienne ; les autres ne bougent pas (or, encre, ombre). */
 export function reteindre(p: Planche, carte: Readonly<Record<string, string>>): Planche {
@@ -397,7 +390,9 @@ function enPlanche(t: Toile): Planche {
 /** Toutes les images du casino, dans l'ordre où `kit-css.ts` les écrit. */
 export const VARIABLES_DU_CASINO: readonly VariableDuCasino[] = [
   ...(["panneau", "ecran", "bulle"] as const).map((nom): VariableDuCasino => ({ nom: `--cas-s-${nom}`, theme: true, valeur: (theme) => piece(nom)(MATIERES_DU_PALAIS[theme]) })),
-  ...(["repos", "survol", "enfonce"] as const).map((etat): VariableDuCasino => ({ nom: `--cas-s-btn-bordeaux-${etat}`, theme: true, valeur: (theme) => reteindre(piece(`btn-bleu-${etat}`)(JETONS_DES_PIECES[theme]), BORDEAUX_DU_BOUTON) })),
+  ...(["repos", "survol", "enfonce"] as const).flatMap((etat): VariableDuCasino[] =>
+    (["btn", "plaque"] as const).map((forme) => ({ nom: `--cas-s-${forme}-bordeaux-${etat}`, theme: true, valeur: (theme) => reteindre(piece(`${forme}-bleu-${etat}`)(JETONS_DES_PIECES[theme]), BORDEAUX_DU_BOUTON) })),
+  ),
   { nom: "--cas-s-ruban", theme: false, valeur: () => reteindre(piece("ruban")(JETONS_DES_PIECES.clair), BORDEAUX_DU_RUBAN) },
   ...Object.entries(PIECES_DES_TABLES).map(([nom, dessin]): VariableDuCasino => ({ nom: `--cas-s-${nom}`, theme: false, valeur: () => enPlanche(dessin()) })),
   ...PETITES_ICONES_DU_CASINO.map((nom): VariableDuCasino => ({ nom: `--cas-pic-${nom}`, theme: false, valeur: () => petiteIconeDuCasino(nom) })),

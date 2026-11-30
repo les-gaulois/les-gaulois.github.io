@@ -9,6 +9,7 @@ import { CASES, FACONS_DE_LANCER, LANCER_DE_TOUJOURS, ORDRE_DE_LA_ROUE, ROUGES, 
 import { COUPE_HAUTE, SONS } from "../../src/lib/jeu/casino-sons";
 import { BORDEAUX, ENCRE, IVOIRE, JETONS, OR, PIECES_DES_TABLES, RUBIS, SAPHIR, Toile, hexDe, jeton, jetonDeMise, pair, toileDesCases } from "../../src/lib/jeu/casino-toile";
 import { Planche, R } from "../../src/lib/jeu/planche";
+import { EMAUX } from "../../src/lib/jeu/palette";
 import { JEUX_DU_CASINO, REFUS_DU_CASINO, type CoupDuCasino } from "../../src/lib/village/contrat-casino";
 import { RENDEMENT_DU_POKER } from "../../src/lib/village/casino/poker";
 import { rendementAuMieux as rendementDuVingtEtUn } from "../../src/lib/village/casino/vingt-et-un";
@@ -112,7 +113,7 @@ describe("les images du palais", () => {
 
   it("reteint le bouton bleu et le ruban rouge du kit au bordeaux du palais, sans rien laisser de bleu ni de rouge", () => {
     const p = new Planche(2, 1);
-    R(p, 0, 0, 1, 1, "#2f55d8");
+    R(p, 0, 0, 1, 1, EMAUX.bleu.co);
     R(p, 1, 0, 1, 1, "#ffd84a");
     reteindre(p, BORDEAUX_DU_BOUTON);
     expect(p.couleur(0, 0)?.slice(0, 3)).toEqual([0x8f, 0x1f, 0x35]);
@@ -126,10 +127,11 @@ describe("les images du palais", () => {
         }
       return n;
     };
-    for (const etat of ["repos", "survol", "enfonce"]) {
-      const v = VARIABLES_DU_CASINO.find((x) => x.nom === `--cas-s-btn-bordeaux-${etat}`)!;
-      for (const theme of ["clair", "sombre"] as const) expect(restes(v.valeur(theme), BORDEAUX_DU_BOUTON)).toBe(0);
-    }
+    for (const forme of ["btn", "plaque"])
+      for (const etat of ["repos", "survol", "enfonce"]) {
+        const v = VARIABLES_DU_CASINO.find((x) => x.nom === `--cas-s-${forme}-bordeaux-${etat}`)!;
+        for (const theme of ["clair", "sombre"] as const) expect(restes(v.valeur(theme), BORDEAUX_DU_BOUTON), `${forme} ${etat}`).toBe(0);
+      }
     expect(restes(VARIABLES_DU_CASINO.find((x) => x.nom === "--cas-s-ruban")!.valeur("clair"), BORDEAUX_DU_RUBAN)).toBe(0);
   });
 

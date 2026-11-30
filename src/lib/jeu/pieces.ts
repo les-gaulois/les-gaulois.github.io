@@ -2,13 +2,14 @@
  * Les pièces du kit en pixels de « Mon Gaulois » : les cadres en neuf parts (panneau, infobulle, tube des barres), les pleins
  * des barres, les boutons à trois états (repos, survol, enfoncé), les rubans, les étiquettes et le compteur des points. Ce
  * sont les dessins de la maquette validée par le pilote (planche de Claude Fable 5.2, 19-21 novembre 2026), recopiés tels
- * quels. Un cadre en neuf parts s'étire par ses bords droits seulement : ses coins restent nets à toute taille (`.jeu-n9`,
+ * quels ; depuis le 30 novembre 2026, boutons, rubans et étiquettes sont en « Bronze et émail » (maquette « Habiller le jeu »,
+ * choisie par le pilote parmi cinq matières : « 1 partout »). Un cadre en neuf parts s'étire par ses bords droits seulement : ses coins restent nets à toute taille (`.jeu-n9`,
  * 16-jeu.css, `border-image`). Jamais de dégradé ni de bordure de site à la place : c'est la demande du pilote (« pas des
  * trucs Paint »). Voir « Le kit du jeu » dans docs/DESIGN.md.
  */
-import { ecrire, largeurDuTexte, nombreEcrit } from "./ecriture";
-import { PAL, TONS_DES_ETIQUETTES, type JetonsDesPieces, type TonDEtiquette } from "./palette";
-import { Planche, R, ell, grille, rr } from "./planche";
+import { ecrire, ecrireFrappe, nombreEcrit } from "./ecriture";
+import { BRONZE, EMAUX, PAL, TONS_DES_ETIQUETTES, type Email, type JetonsDesPieces, type TonDEtiquette } from "./palette";
+import { Planche, R, ell, grille, lireCouleur, melange, poly, rr } from "./planche";
 
 /**
  * Le nom d'une pièce en neuf parts et ses quatre bords (haut, droite, bas, gauche), en cases : ce que la feuille de style
@@ -73,62 +74,108 @@ function plein([a, b, d, e]: readonly [string, string, string, string]): Planche
   return c;
 }
 
-/** Un bouton : face, tranche, ombre ; enfoncé, la face descend sur sa tranche. */
-function bouton([bord, clair, corps, bas, tranche]: readonly [string, string, string, string, string], etat: "repos" | "survol" | "enfonce", j: JetonsDesPieces): Planche {
-  const c = new Planche(20, 20);
-  const dy = etat === "enfonce" ? 2 : 0;
-  if (etat !== "enfonce") rr(c, 1, 5, 18, 15, 2, j.ombre);
-  rr(c, 0, 3, 20, 15, 2, bord);
-  rr(c, 1, 4, 18, 13, 1, tranche);
-  rr(c, 0, dy, 20, 15, 2, bord);
-  rr(c, 1, 1 + dy, 18, 13, 1, corps);
-  R(c, 2, 1 + dy, 16, 1, clair);
-  R(c, 1, 2 + dy, 1, 2, clair);
-  R(c, 2, 13 + dy, 16, 1, bas);
-  R(c, 18, 11 + dy, 1, 2, bas);
-  if (etat === "survol") {
-    R(c, 3, 3, 2, 1, "#ffffff");
-    R(c, 3, 4, 1, 1, "#ffffff");
-    R(c, 15, 11, 2, 1, "#ffffff");
-  }
+/** L'émail survolé : un peu plus clair, le reflet et le creux gardés. */
+export const emailSurvole = (e: Email): Email => ({ ...e, co: melange(e.co, "#ffffff", 0.14) });
+
+/** Le bas de l'émail, entre sa couleur et son creux. */
+const basDeLEmail = (e: Email): string => melange(e.co, e.de, 0.45);
+
+/**
+ * Toutes les couleurs qu'un émail pose sur une pièce, survol compris, dans un ordre fixe : deux émaux se répondent couleur
+ * pour couleur (le casino reteint ainsi le bleu et le rouge du kit en bordeaux, `casino-pieces.ts`).
+ */
+export function couleursDeLEmail(e: Email): readonly string[] {
+  const s = emailSurvole(e);
+  return [e.hi, e.co, e.de, basDeLEmail(e), s.co, basDeLEmail(s)];
+}
+
+/** Le rivet des bouts d'un bouton : un bouton de bronze bombé, sur 5 cases (posé par la feuille, `.jeu-btn::before`). */
+export function rivet(): Planche {
+  return grille([".kkk.", "kYyOk", "kyOok", "kOook", ".kkk."], { k: PAL.k, Y: BRONZE.eclat, y: BRONZE.li, O: BRONZE.co, o: BRONZE.sb });
+}
+
+/**
+ * La plaque émaillée : un cadre de bronze en biseau, son creux, l'émail coulé dedans avec son reflet. `bout` : la largeur
+ * du bronze à chaque bout (2 pour une plaque simple, 7 quand les rivets s'y posent).
+ */
+function plaqueEmaillee(c: Planche, x: number, y: number, w: number, h: number, e: Email, bout: number, reflet: number): void {
+  rr(c, x, y, w, h, 3, PAL.k);
+  rr(c, x + 1, y + 1, w - 2, h - 2, 2, BRONZE.co);
+  R(c, x + 3, y + 1, w - 6, 1, BRONZE.li);
+  R(c, x + 1, y + 3, 1, h - 6, BRONZE.li);
+  R(c, x + 3, y + h - 2, w - 6, 1, BRONZE.sb);
+  R(c, x + w - 2, y + 3, 1, h - 6, BRONZE.sb);
+  const fx = x + bout;
+  const fw = w - 2 * bout;
+  rr(c, fx, y + 2, fw, h - 4, 1, BRONZE.de);
+  rr(c, fx + 1, y + 3, fw - 2, h - 6, 1, e.co);
+  R(c, fx + 1, y + 3, fw - 2, 1, e.de);
+  R(c, fx + 2, y + 4, reflet, 1, e.hi);
+  R(c, fx + 2, y + 4, 1, 2, e.hi);
+  R(c, fx + 2, y + h - 4, fw - 4, 1, basDeLEmail(e));
+  if (bout >= 7)
+    for (const dx of [3, w - 4]) {
+      R(c, x + dx, y + 3, 1, 1, BRONZE.sb);
+      R(c, x + dx, y + h - 4, 1, 1, BRONZE.sb);
+    }
+}
+
+/**
+ * Un bouton : la plaque émaillée, sa tranche de bronze, son ombre ; enfoncé, la face descend sur sa tranche. `rivets` : le
+ * bouton à mots (28 × 23, bouts de bronze où la feuille pose les rivets) ; sinon la plaque simple (20 × 20) des boutons à
+ * icône seule et des tuiles du hall, qui garde leur largeur d'avant. Les deux s'étirent par leur milieu, uni.
+ */
+function bouton(e: Email, etat: "repos" | "survol" | "enfonce", j: JetonsDesPieces, rivets: boolean): Planche {
+  const w = rivets ? 28 : 20;
+  const hf = rivets ? 18 : 15;
+  const tranche = 3;
+  const c = new Planche(w, hf + tranche + 2);
+  const dy = etat === "enfonce" ? tranche - 1 : 0;
+  if (etat !== "enfonce") rr(c, 1, tranche + 2, w - 1, hf, 3, j.ombre);
+  rr(c, 0, tranche, w, hf, 3, PAL.k);
+  rr(c, 1, tranche + 1, w - 2, hf - 2, 2, BRONZE.de);
+  R(c, 3, tranche + hf - 2, w - 6, 1, BRONZE.socle);
+  plaqueEmaillee(c, 0, dy, w, hf, etat === "survol" ? emailSurvole(e) : e, rivets ? 7 : 2, rivets ? 3 : 4);
   return c;
 }
 
-const BOUTONS = {
-  or: { repos: [PAL.k, "#fff2a8", "#ffc61a", "#e09a12", "#9c5f0a"], survol: [PAL.k, "#fffbe6", "#ffd84a", "#f0b020", "#9c5f0a"], enfonce: [PAL.k, "#ffd84a", "#e8aa14", "#c8860e", "#9c5f0a"] },
-  bleu: { repos: [PAL.k, "#7fa6ff", "#2f55d8", "#2343b4", "#12256e"], survol: [PAL.k, "#b9d4ff", "#3f6dff", "#2a50d0", "#12256e"], enfonce: [PAL.k, "#5f86e8", "#2647b8", "#1d3897", "#12256e"] },
-  // Le bouton clair (28 novembre 2026, demande du pilote : les cases « en écriture noir gris et fond blanc gris », comme
-  // le panneau « Mes chiffres ») : les tuiles du hall et les cases des parties du clan. Écrit en gris foncé.
-  clair: { repos: [PAL.k, "#ffffff", "#e8ecf3", "#cbd2df", "#8a93a8"], survol: [PAL.k, "#ffffff", "#f5f7fb", "#d8dee8", "#8a93a8"], enfonce: [PAL.k, "#f2f4f8", "#dde2eb", "#c3cad8", "#8a93a8"] },
-  // Le bouton rouge (28 novembre 2026, demande du pilote) : l'appel du clan, dans le hall.
-  rouge: { repos: [PAL.k, "#ff8a8f", "#e0263a", "#c01a2c", "#6e0a15"], survol: [PAL.k, "#ffb3b8", "#f0394c", "#d02436", "#6e0a15"], enfonce: [PAL.k, "#f06a72", "#c81f31", "#a8101f", "#6e0a15"] },
-} as const;
+/** Les émaux des quatre teintes de bouton. */
+const BOUTONS = { or: EMAUX.or, bleu: EMAUX.bleu, clair: EMAUX.clair, rouge: EMAUX.rouge } as const;
 
 /**
- * Un ruban : une bande, deux queues fendues, le pli dans l'ombre. Sur 21 cases de haut depuis la frappée (29 novembre 2026) :
- * la bande a quatre rangées de plus pour une lettre de 10 cases et son ombre.
+ * Un ruban : la plaque de bronze à pointes, un rivet dans chaque pointe, l'émail dans son creux. Sur 21 cases de haut (une
+ * lettre frappée de 10 cases et son ombre) ; il s'étire par son milieu, uni, entre deux bouts de 16 cases.
  */
-function ruban([clair, corps, bas, queue, pli]: readonly [string, string, string, string, string]): Planche {
-  const c = new Planche(30, 21);
-  const dans = (x: number, y: number): boolean => y >= 4 && y <= 20 && x >= Math.max(0, 3 - Math.floor(Math.abs(y - 12) / 2)) && x <= 8;
-  for (const miroir of [0, 1])
-    for (let y = 0; y < 21; y++)
-      for (let x = 0; x < 9; x++) {
-        if (!dans(x, y)) continue;
-        const bord = !dans(x - 1, y) || !dans(x, y - 1) || !dans(x, y + 1);
-        R(c, miroir ? 29 - x : x, y, 1, 1, bord ? PAL.k : y >= 17 ? pli : queue);
-      }
-  R(c, 6, 0, 18, 17, PAL.k);
-  R(c, 7, 1, 16, 15, corps);
-  R(c, 7, 1, 16, 1, clair);
-  R(c, 7, 14, 16, 2, bas);
-  R(c, 7, 15, 16, 1, "#ffd84a");
-  R(c, 6, 17, 3, 1, PAL.k);
-  R(c, 21, 17, 3, 1, PAL.k);
-  R(c, 7, 18, 2, 1, PAL.k);
-  R(c, 21, 18, 2, 1, PAL.k);
-  R(c, 8, 19, 1, 1, PAL.k);
-  R(c, 21, 19, 1, 1, PAL.k);
+export function ruban(e: Email): Planche {
+  const w = 40;
+  const h = 21;
+  const mid = 10;
+  const c = new Planche(w, h);
+  const contour = (d: number): [number, number][] => [[d, mid], [10 + d * 0.4, d], [w - 11 - d * 0.4, d], [w - 1 - d, mid], [w - 11 - d * 0.4, h - 1 - d], [10 + d * 0.4, h - 1 - d]];
+  poly(c, contour(0), PAL.k);
+  poly(c, contour(1.4), BRONZE.co);
+  // Le biseau du bronze : la lumière contre l'encre du haut, l'ombre contre celle du bas.
+  const avant = c.copie();
+  const [kr, kv, kb] = lireCouleur(PAL.k);
+  const encre = (x: number, y: number): boolean => {
+    const k = avant.couleur(x, y);
+    return !k || (k[0] === kr && k[1] === kv && k[2] === kb);
+  };
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const k = avant.couleur(x, y);
+      if (!k || encre(x, y)) continue;
+      if (encre(x, y - 1) || encre(x - 1, y)) R(c, x, y, 1, 1, BRONZE.li);
+      else if (encre(x, y + 1) || encre(x + 1, y)) R(c, x, y, 1, 1, BRONZE.sb);
+    }
+  rr(c, 13, 2, w - 26, h - 4, 1, BRONZE.de);
+  rr(c, 14, 3, w - 28, h - 6, 1, e.co);
+  R(c, 14, 3, w - 28, 1, e.de);
+  R(c, 15, 4, 4, 1, e.hi);
+  R(c, 15, 4, 1, 3, e.hi);
+  R(c, 15, h - 5, w - 30, 1, basDeLEmail(e));
+  c.drawImage(rivet(), 3, mid - 2);
+  c.drawImage(rivet(), w - 8, mid - 2);
   return c;
 }
 
@@ -136,6 +183,11 @@ function ruban([clair, corps, bas, queue, pli]: readonly [string, string, string
  * Toutes les pièces en neuf parts du kit. La feuille de style les nomme `--jeu-s-<nom>` ; celles qui changent avec le thème
  * ont le même nom redéfini sous `:root[data-mode="sombre"]`. `src/pages/village/kit.css.ts` les écrit à la construction.
  */
+/** Les bords des boutons, des plaques et des rubans : ceux que 16-jeu.css passe à `border-image-slice`. */
+export const BORDS_DU_BOUTON = [4, 10, 9, 10] as const;
+export const BORDS_DE_LA_PLAQUE = [4, 5, 9, 5] as const;
+export const BORDS_DU_RUBAN = [0, 16, 0, 16] as const;
+
 export const PIECES_EN_NEUF_PARTS: readonly PieceEnNeufParts[] = [
   { nom: "panneau", bords: [12, 12, 14, 12], theme: true, dessin: panneau },
   // Le même cadre autour d'un fond de page : les écrans du jeu, où les parties d'avant gardent leurs couleurs.
@@ -147,15 +199,19 @@ export const PIECES_EN_NEUF_PARTS: readonly PieceEnNeufParts[] = [
   { nom: "plein-vert", bords: [3, 1, 2, 1], theme: false, dessin: () => plein(["#c9fbcf", "#3fce6a", "#1f9a4b", "#0f6a30"]) },
   { nom: "plein-violet", bords: [3, 1, 2, 1], theme: false, dessin: () => plein(["#e2d6ff", "#8b5cf6", "#6a3fe0", "#3f1fa8"]) },
   ...(["or", "bleu", "clair", "rouge"] as const).flatMap((teinte) =>
-    (["repos", "survol", "enfonce"] as const).map((etat) => ({ nom: `btn-${teinte}-${etat}`, bords: [4, 5, 8, 5] as const, theme: true, dessin: (j: JetonsDesPieces) => bouton(BOUTONS[teinte][etat], etat, j) })),
+    (["repos", "survol", "enfonce"] as const).flatMap((etat) => [
+      { nom: `btn-${teinte}-${etat}`, bords: BORDS_DU_BOUTON, theme: true, dessin: (j: JetonsDesPieces) => bouton(BOUTONS[teinte], etat, j, true) },
+      { nom: `plaque-${teinte}-${etat}`, bords: BORDS_DE_LA_PLAQUE, theme: true, dessin: (j: JetonsDesPieces) => bouton(BOUTONS[teinte], etat, j, false) },
+    ]),
   ),
-  { nom: "ruban", bords: [0, 10, 0, 10], theme: false, dessin: () => ruban(["#ff8a8f", "#e0263a", "#a8101f", "#c01a2c", "#6e0a15"]) },
-  { nom: "ruban-bleu", bords: [0, 10, 0, 10], theme: false, dessin: () => ruban(["#9cc2ff", "#2f6bff", "#0b3fc4", "#0b3fc4", "#07257a"]) },
+  { nom: "ruban", bords: BORDS_DU_RUBAN, theme: false, dessin: () => ruban(EMAUX.rouge) },
+  { nom: "ruban-bleu", bords: BORDS_DU_RUBAN, theme: false, dessin: () => ruban(EMAUX.bleu) },
 ];
 
 /** Les images simples (pas en neuf parts) du kit : la pointe de l'infobulle, les crans des barres. */
 export const IMAGES_DU_KIT: Readonly<Record<string, () => Planche>> = {
   pointe: () => grille(["kwwwwwk", ".kwwwk.", "..kwk..", "...k..."], { k: PAL.k, w: "#fff7dc" }),
+  rivet,
   crans: () => {
     const c = new Planche(10, 9);
     R(c, 9, 0, 1, 9, "rgba(4,7,22,.3)");
@@ -163,17 +219,22 @@ export const IMAGES_DU_KIT: Readonly<Record<string, () => Planche>> = {
   },
 };
 
-/** Une étiquette : un mot ou un nombre dans une pastille (« NOUVEAU », « 3 », « +90 »). */
+/** La hauteur d'une étiquette, ombre portée comprise. */
+export const HAUTEUR_D_ETIQUETTE = 19;
+
+/**
+ * Une étiquette : un mot ou un nombre dans une pastille d'émail (« NOUVEAU », « 3 », « +90 »). Écrite en frappée depuis le
+ * 30 novembre 2026 (les petites capitales y restaient) : 17 cases de plaque et 2 d'ombre portée.
+ */
 export function etiquette(texte: string, ton: TonDEtiquette): Planche {
-  const [clair, corps, bas, encre] = TONS_DES_ETIQUETTES[ton];
-  const lt = largeurDuTexte(texte);
-  const w = Math.max(11, lt + 6);
-  const c = new Planche(w, 11);
-  rr(c, 0, 0, w, 11, 3, PAL.k);
-  rr(c, 1, 1, w - 2, 9, 2, corps);
-  R(c, 3, 1, w - 6, 1, clair);
-  R(c, 3, 9, w - 6, 1, bas);
-  c.drawImage(ecrire(texte, encre, encre === "#231503" ? null : "rgba(4,7,22,.55)"), Math.floor((w - lt) / 2), 2);
+  const { email, encre } = TONS_DES_ETIQUETTES[ton];
+  const mot = ecrireFrappe(texte, encre, ton === "or" ? "plat" : "ombre", undefined, email.co);
+  const w = Math.max(17, mot.width + 12);
+  const h = HAUTEUR_D_ETIQUETTE - 2;
+  const c = new Planche(w, HAUTEUR_D_ETIQUETTE);
+  rr(c, 0, 2, w, h, 3, "rgba(10,18,48,.3)");
+  plaqueEmaillee(c, 0, 0, w, h, email, 2, Math.max(2, Math.floor((w - 8) / 3)));
+  c.drawImage(mot, Math.floor((w - mot.width) / 2), 4);
   return c;
 }
 

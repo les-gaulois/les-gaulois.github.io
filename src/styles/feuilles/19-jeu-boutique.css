@@ -473,7 +473,7 @@ button.boutique-jeu-lot-case[aria-pressed="true"] {
   image-rendering: pixelated;
   filter: drop-shadow(0 var(--jeu-p) 0 var(--jeu-ombre));
 }
-/* Le nom, sur la face d'un bouton du jeu. */
+/* Le nom, sur la plaque émaillée d'un bouton du jeu (sans rivets, 16-jeu.css). */
 .boutique-jeu-onglet-nom {
   box-sizing: border-box;
   align-items: flex-start;
@@ -481,38 +481,38 @@ button.boutique-jeu-lot-case[aria-pressed="true"] {
   padding: 0 calc(2 * var(--jeu-p));
   border-style: solid;
   border-color: transparent;
-  border-width: calc(4 * var(--jeu-p)) calc(5 * var(--jeu-p)) calc(8 * var(--jeu-p));
-  border-image-source: var(--jeu-s-btn-bleu-repos);
-  border-image-slice: 4 5 8 fill;
+  border-width: calc(6 * var(--jeu-p)) calc(5 * var(--jeu-p)) calc(9 * var(--jeu-p));
+  border-image-source: var(--jeu-s-plaque-bleu-repos);
+  border-image-slice: 6 5 9 fill;
   border-image-repeat: stretch;
   image-rendering: pixelated;
 }
 .boutique-jeu-onglet-nom > i {
-  margin-top: var(--jeu-p);
+  margin-top: calc(-2 * var(--jeu-p));
 }
 /* Sur le bleu, le mot clair dans les deux thèmes : l'image du thème sombre. */
 .boutique-jeu-onglet:not([aria-selected="true"]) .boutique-jeu-onglet-nom > i {
   background-image: var(--i-sombre);
 }
 .boutique-jeu-onglet[aria-selected="true"] .boutique-jeu-onglet-nom {
-  border-image-source: var(--jeu-s-btn-or-repos);
+  border-image-source: var(--jeu-s-plaque-or-repos);
 }
 @media (hover: hover) {
   .boutique-jeu-onglet:hover .boutique-jeu-onglet-nom {
-    border-image-source: var(--jeu-s-btn-bleu-survol);
+    border-image-source: var(--jeu-s-plaque-bleu-survol);
   }
   .boutique-jeu-onglet[aria-selected="true"]:hover .boutique-jeu-onglet-nom {
-    border-image-source: var(--jeu-s-btn-or-survol);
+    border-image-source: var(--jeu-s-plaque-or-survol);
   }
   .boutique-jeu-onglet:hover .boutique-jeu-onglet-image {
     transform: translateY(calc(-2 * var(--jeu-p)));
   }
 }
 .boutique-jeu-onglet:active .boutique-jeu-onglet-nom {
-  border-image-source: var(--jeu-s-btn-bleu-enfonce);
+  border-image-source: var(--jeu-s-plaque-bleu-enfonce);
 }
 .boutique-jeu-onglet[aria-selected="true"]:active .boutique-jeu-onglet-nom {
-  border-image-source: var(--jeu-s-btn-or-enfonce);
+  border-image-source: var(--jeu-s-plaque-or-enfonce);
 }
 .boutique-jeu-onglet:active .boutique-jeu-onglet-nom > i {
   transform: translateY(calc(2 * var(--jeu-p)));
@@ -886,10 +886,11 @@ button.boutique-jeu-lot-case[aria-pressed="true"] {
   display: inline-flex;
   align-items: center;
 }
+/* Devant un ruban : l'icône touche sa pointe sans couvrir son rivet. */
 .boutique-jeu-titre-ic {
   position: relative;
   z-index: 1;
-  margin: calc(-6 * var(--jeu-p)) calc(-5 * var(--jeu-p)) calc(-6 * var(--jeu-p)) 0;
+  margin: calc(-6 * var(--jeu-p)) calc(-1 * var(--jeu-p)) calc(-6 * var(--jeu-p)) 0;
 }
 
 /* Devant un sous-titre et le titre de la sélection : la même icône, qui ne grossit pas la ligne. */
@@ -906,14 +907,14 @@ button.boutique-jeu-lot-case[aria-pressed="true"] {
   min-width: 0;
 }
 
-/* Dans un bouton : l'icône à cheval sur son bord gauche, comme celles du menu ; le bouton garde sa hauteur, et ne
-   s'élargit que de la place de l'icône. */
+/* Dans un bouton : l'icône juste après le rivet, qui dépasse en haut ; le bouton garde sa hauteur, et ne s'élargit que de
+   la place de l'icône (« Bronze et émail », 30 novembre 2026). */
 .jeu-btn.boutique-jeu-btn-avec-ic {
-  padding-left: calc(19 * var(--jeu-p));
+  padding-left: calc(24 * var(--jeu-p));
 }
 .boutique-jeu-btn-ic {
   position: absolute;
-  left: calc(-9 * var(--jeu-p));
+  left: calc(-2 * var(--jeu-p));
   top: calc(-9 * var(--jeu-p));
   pointer-events: none;
 }
@@ -922,6 +923,10 @@ button.boutique-jeu-lot-case[aria-pressed="true"] {
 .jeu-btn.boutique-jeu-lot-bouton.boutique-jeu-btn-avec-ic {
   padding-left: calc(6 * var(--jeu-p));
   padding-right: 0;
+}
+/* L'icône y couvre le bout gauche : pas de rivet dessous. */
+.jeu-btn.boutique-jeu-lot-bouton.boutique-jeu-btn-avec-ic::before {
+  content: none;
 }
 .boutique-jeu-lot-bouton > .boutique-jeu-btn-ic {
   left: calc(-9 * var(--jeu-p));

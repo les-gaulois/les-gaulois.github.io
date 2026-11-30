@@ -85,6 +85,18 @@
 .casino-jeu .jeu-btn.cas-btn-bordeaux:active {
   --src: var(--cas-s-btn-bordeaux-enfonce);
 }
+/* À icône seule : la plaque bordeaux, sans rivets (16-jeu.css). */
+.casino-jeu .cas-btn-bordeaux.jeu-btn-ic {
+  --src: var(--cas-s-plaque-bordeaux-repos);
+}
+@media (hover: hover) {
+  .casino-jeu .jeu-btn.cas-btn-bordeaux.jeu-btn-ic:hover {
+    --src: var(--cas-s-plaque-bordeaux-survol);
+  }
+}
+.casino-jeu .jeu-btn.cas-btn-bordeaux.jeu-btn-ic:active {
+  --src: var(--cas-s-plaque-bordeaux-enfonce);
+}
 .casino-jeu .cas-btn-large {
   padding: 0 calc(6 * var(--jeu-p));
 }

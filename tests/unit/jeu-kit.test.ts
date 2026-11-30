@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { WIN_TIERS } from "../../src/lib/paliers";
 import { chiffresDesCartes, lireChiffresDuJoueur, tauxDeVictoire, victoiresEnMots } from "../../src/lib/jeu/chiffres-de-carte";
 import { CONTRASTE_DES_BANDES, CORPS_FRAPPE, DESSINS_FRAPPES, SIGNES_CONNUS, SIGNES_FRAPPES, bandesDeLaFrappee, contraste, ecrireFrappe, enCapitales, largeurDuTexte, largeurFrappee, lignesDuTexte, masqueDuTexte, nombreEcrit, signesInconnus, tailleFrappee } from "../../src/lib/jeu/ecriture";
@@ -6,7 +7,7 @@ import { GRANDES_ICONES, PETITES_ICONES, grandeIcone, petiteIcone } from "../../
 import { logo } from "../../src/lib/jeu/logo";
 import { JETONS_DES_PIECES } from "../../src/lib/jeu/palette";
 import { NOMS_DES_INSIGNES, PALIERS_DE_VICTOIRES, cheminDesPaliers, insigne, rangDuPalier } from "../../src/lib/jeu/paliers-de-victoires";
-import { PIECES_EN_NEUF_PARTS, compteur, etiquette } from "../../src/lib/jeu/pieces";
+import { BORDS_DE_LA_PLAQUE, BORDS_DU_BOUTON, BORDS_DU_RUBAN, HAUTEUR_D_ETIQUETTE, PIECES_EN_NEUF_PARTS, compteur, etiquette } from "../../src/lib/jeu/pieces";
 import { COULEURS_D_ECRITURE, fondDeContraste } from "../../src/lib/jeu/dans-la-page";
 import { Planche, R, cerne, lireCouleur, rr } from "../../src/lib/jeu/planche";
 import type { RecordPersonnel, SerieEnCours } from "../../src/lib/serie-en-cours";
@@ -155,6 +156,30 @@ describe("les pièces et les icônes", () => {
     }
     const noms = PIECES_EN_NEUF_PARTS.map((p) => p.nom);
     for (const n of ["panneau", "ecran", "tube", "ruban", "ruban-bleu", "btn-or-repos", "btn-or-survol", "btn-or-enfonce", "btn-bleu-repos", "btn-bleu-survol", "btn-bleu-enfonce"]) expect(noms).toContain(n);
+    for (const t of ["or", "bleu", "clair", "rouge"]) for (const e of ["repos", "survol", "enfonce"]) expect(noms).toContain(`plaque-${t}-${e}`);
+  });
+
+  it("donne à la feuille les bords des boutons, des plaques et des rubans en bronze et émail", () => {
+    const taille = (nom: string): [number, number] => {
+      const p = PIECES_EN_NEUF_PARTS.find((x) => x.nom === nom)!.dessin(JETONS_DES_PIECES.clair);
+      return [p.width, p.height];
+    };
+    expect(taille("btn-bleu-repos")).toEqual([28, 23]);
+    expect(taille("plaque-bleu-repos")).toEqual([20, 20]);
+    expect(taille("ruban")).toEqual([40, 21]);
+    const feuille = readFileSync("src/styles/feuilles/16-jeu.css", "utf8").replace(/\r\n/g, "\n");
+    const lire = (debut: string): number[] => {
+      const i = feuille.indexOf(`\n${debut} {\n`);
+      expect(i, debut).toBeGreaterThan(-1);
+      const bloc = feuille.slice(i, feuille.indexOf("}", i));
+      return ["bt", "br", "bb", "bl"].map((v) => Number(new RegExp(`--${v}: (\\d+);`).exec(bloc)?.[1] ?? NaN));
+    };
+    expect(lire(".jeu-btn")).toEqual([...BORDS_DU_BOUTON]);
+    expect(lire(".jeu-ruban")).toEqual([...BORDS_DU_RUBAN]);
+    // La plaque reprend le haut et le bas du bouton, et n'a que ses propres côtés.
+    expect([BORDS_DE_LA_PLAQUE[0], BORDS_DE_LA_PLAQUE[2]]).toEqual([BORDS_DU_BOUTON[0], BORDS_DU_BOUTON[2]]);
+    const plaque = lire(":is(.jeu-btn-ic, .jeu-tuile).jeu-btn");
+    expect([plaque[1], plaque[3]]).toEqual([BORDS_DE_LA_PLAQUE[1], BORDS_DE_LA_PLAQUE[3]]);
   });
 
   it("un écran du jeu garde le fond de page du thème en son centre", () => {
@@ -185,9 +210,10 @@ describe("les pièces et les icônes", () => {
     expect(grand.height).toBeGreaterThan(petit.height * 1.8);
   });
 
-  it("met un mot dans une étiquette assez large, et un rouleau par chiffre au compteur", () => {
-    expect(etiquette("3", "rouge").width).toBe(11);
-    expect(etiquette("NOUVEAU", "rouge").width).toBe(largeurDuTexte("NOUVEAU") + 6);
+  it("met un mot frappé dans une étiquette d'émail assez large, et un rouleau par chiffre au compteur", () => {
+    expect(etiquette("3", "rouge").width).toBe(17);
+    expect(etiquette("NOUVEAU", "rouge").width).toBe(largeurFrappee("NOUVEAU") + 12);
+    for (const ton of ["rouge", "bleu", "or"] as const) expect(etiquette("PALIER 6", ton).height).toBe(HAUTEUR_D_ETIQUETTE);
     expect(compteur(1925).width).toBe(10 * 4 + 3 - 1);
   });
 });

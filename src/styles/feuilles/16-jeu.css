@@ -121,13 +121,14 @@
   image-rendering: pixelated;
 }
 
-/* Les rubans : une bande, deux queues fendues. */
+/* Les rubans : une plaque de bronze à pointes, un rivet dans chaque pointe, l'émail dans son creux (« Bronze et émail »,
+   30 novembre 2026). Elle s'étire par son milieu, uni, entre deux bouts de 16 cases. */
 .jeu-ruban {
   --src: var(--jeu-s-ruban);
   --bt: 0;
-  --br: 10;
+  --br: 16;
   --bb: 0;
-  --bl: 10;
+  --bl: 16;
   display: inline-flex;
   align-items: flex-start;
   justify-content: center;
@@ -140,16 +141,28 @@
   --src: var(--jeu-s-ruban-bleu);
 }
 .jeu-ruban > .jeu-px {
-  margin-top: calc(3 * var(--jeu-p));
+  margin-top: calc(5 * var(--jeu-p));
+}
+/* Sur un très petit téléphone, le mot s'approche des pointes : le ruban garde la largeur qu'il avait avant ses pointes
+   rivetées (« Rejoins le clan pour jouer » tient à 360 px). */
+@media (max-width: 23.99rem) {
+  .jeu-ruban {
+    padding: 0;
+  }
+  .jeu-ruban > .jeu-px {
+    margin-inline: calc(-2 * var(--jeu-p));
+  }
 }
 
-/* Les boutons : trois dessins (repos, survol, enfoncé), le texte descend avec la face. Or : l'action ; bleu : le reste. */
+/* Les boutons : trois dessins (repos, survol, enfoncé), le texte descend avec la face. Or : l'action ; bleu : le reste.
+   Depuis le 30 novembre 2026 (« Bronze et émail », choisi par le pilote) : une plaque de bronze, l'émail de sa teinte dans
+   le creux, un rivet à chaque bout (posé plus bas, en ::before et ::after). */
 .jeu-btn {
   --src: var(--jeu-s-btn-or-repos);
   --bt: 4;
-  --br: 5;
-  --bb: 8;
-  --bl: 5;
+  --br: 10;
+  --bb: 9;
+  --bl: 10;
   position: relative;
   display: inline-flex;
   align-items: flex-start;
@@ -157,7 +170,7 @@
   /* 23 cases depuis la frappée (29 novembre 2026) : la face garde une lettre de 10 cases et son cerne. */
   height: calc(23 * var(--jeu-p));
   min-width: calc(20 * var(--jeu-p));
-  padding: 0 calc(3 * var(--jeu-p));
+  padding: 0 var(--jeu-p);
   margin: 0;
   background: none;
   color: inherit;
@@ -218,6 +231,79 @@
 .jeu-btn:active > * {
   transform: translateY(calc(2 * var(--jeu-p)));
 }
+/* Les rivets des bouts, au milieu de la face (la tranche et l'ombre font 5 cases sous elle) ; ils descendent avec elle. */
+.jeu-btn:where(:not(.jeu-btn-ic, .jeu-tuile, [data-mot]))::before,
+.jeu-btn:where(:not(.jeu-btn-ic, .jeu-tuile, [data-mot]))::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: calc(50% + (var(--bb) - var(--bt) - 10) * var(--jeu-p) / 2);
+  top: round(down, calc(50% + (var(--bb) - var(--bt) - 10) * var(--jeu-p) / 2), var(--jeu-p));
+  width: calc(5 * var(--jeu-p));
+  height: calc(5 * var(--jeu-p));
+  background: var(--jeu-i-rivet) 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+  transition: translate 0.05s steps(1);
+}
+.jeu-btn:where(:not(.jeu-btn-ic, .jeu-tuile, [data-mot]))::before {
+  left: calc((1 - var(--bl)) * var(--jeu-p));
+}
+.jeu-btn:where(:not(.jeu-btn-ic, .jeu-tuile, [data-mot]))::after {
+  right: calc((1 - var(--br)) * var(--jeu-p));
+}
+.jeu-btn:active::before,
+.jeu-btn:active::after {
+  translate: 0 calc(2 * var(--jeu-p));
+}
+
+/* La plaque simple, sans rivets : les boutons à icône seule et les tuiles du hall gardent ainsi leur largeur. */
+:is(.jeu-btn-ic, .jeu-tuile).jeu-btn {
+  --src: var(--jeu-s-plaque-or-repos);
+  --br: 5;
+  --bl: 5;
+}
+:is(.jeu-btn-ic, .jeu-tuile).jeu-btn-bleu {
+  --src: var(--jeu-s-plaque-bleu-repos);
+}
+:is(.jeu-btn-ic, .jeu-tuile).jeu-btn-clair {
+  --src: var(--jeu-s-plaque-clair-repos);
+}
+:is(.jeu-btn-ic, .jeu-tuile).jeu-btn-clair[aria-pressed="true"] {
+  --src: var(--jeu-s-plaque-or-repos);
+}
+:is(.jeu-btn-ic, .jeu-tuile).jeu-btn-rouge {
+  --src: var(--jeu-s-plaque-rouge-repos);
+}
+@media (hover: hover) {
+  :is(.jeu-btn-ic, .jeu-tuile).jeu-btn:hover {
+    --src: var(--jeu-s-plaque-or-survol);
+  }
+  :is(.jeu-btn-ic, .jeu-tuile).jeu-btn-bleu:hover {
+    --src: var(--jeu-s-plaque-bleu-survol);
+  }
+  :is(.jeu-btn-ic, .jeu-tuile).jeu-btn-clair:hover {
+    --src: var(--jeu-s-plaque-clair-survol);
+  }
+  :is(.jeu-btn-ic, .jeu-tuile).jeu-btn-clair[aria-pressed="true"]:hover {
+    --src: var(--jeu-s-plaque-or-survol);
+  }
+  :is(.jeu-btn-ic, .jeu-tuile).jeu-btn-rouge:hover {
+    --src: var(--jeu-s-plaque-rouge-survol);
+  }
+}
+:is(.jeu-btn-ic, .jeu-tuile).jeu-btn:active {
+  --src: var(--jeu-s-plaque-or-enfonce);
+}
+:is(.jeu-btn-ic, .jeu-tuile).jeu-btn-bleu:active {
+  --src: var(--jeu-s-plaque-bleu-enfonce);
+}
+:is(.jeu-btn-ic, .jeu-tuile).jeu-btn-clair:active {
+  --src: var(--jeu-s-plaque-clair-enfonce);
+}
+:is(.jeu-btn-ic, .jeu-tuile).jeu-btn-rouge:active {
+  --src: var(--jeu-s-plaque-rouge-enfonce);
+}
 .jeu-btn:focus-visible,
 .jeu-logo-lien:focus-visible,
 .jeu-capsule-lien:focus-visible {
@@ -246,7 +332,7 @@
   }
 }
 .jeu-btn > .jeu-px {
-  margin-top: calc(1 * var(--jeu-p));
+  margin-top: 0;
 }
 /* Un bouton à icône seule : la petite icône blanche posée sur la face. */
 .jeu-btn-ic {
@@ -555,7 +641,9 @@
    chaque bloc est placé dans la grille. Trois colonnes dès 72 rem (au-dessous, les chiffres seraient serrés et les mots
    sortiraient des tuiles), deux de 56 à 72 rem (les tuiles du Gaulois sous la carte et les chiffres), une sur téléphone. */
 
+/* Une tuile est plus haute qu'un bouton : son bord du haut garde tout le reflet de l'émail (6 cases), sans l'étirer. */
 .jeu-tuile.jeu-btn {
+  --bt: 6;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
@@ -563,7 +651,7 @@
   width: calc(66 * var(--jeu-p));
   height: auto;
   min-height: calc(50 * var(--jeu-p));
-  padding: calc(4 * var(--jeu-p)) calc(2 * var(--jeu-p)) calc(2 * var(--jeu-p));
+  padding: calc(2 * var(--jeu-p)) calc(2 * var(--jeu-p)) calc(2 * var(--jeu-p));
 }
 .jeu-tuile > .jeu-px {
   margin-top: 0;
@@ -581,11 +669,12 @@
   height: calc(36 * var(--jeu-p));
   margin-top: calc(-8 * var(--jeu-p));
 }
+/* L'étiquette d'une tuile, à cheval sur son coin (17 cases de plaque depuis la frappée, 30 novembre 2026). */
 .jeu-tuile-nombre {
   position: absolute;
   z-index: 3;
-  right: calc(-7 * var(--jeu-p));
-  top: calc(-9 * var(--jeu-p));
+  right: calc(-8 * var(--jeu-p));
+  top: calc(-14 * var(--jeu-p));
 }
 .jeu-aile {
   display: grid;
@@ -720,17 +809,34 @@
   display: none;
 }
 .jeu-vers-hall-btn.jeu-btn {
-  padding: 0 calc(4 * var(--jeu-p)) 0 calc(15 * var(--jeu-p));
+  padding: 0 calc(1 * var(--jeu-p)) 0 calc(15 * var(--jeu-p));
 }
 .jeu-vers-hall-btn .jeu-pic {
   position: absolute;
-  left: calc(-3 * var(--jeu-p));
+  left: calc(-2 * var(--jeu-p));
   top: calc(-2 * var(--jeu-p));
 }
+/* La flèche seule : la plaque sans rivets des boutons à icône seule. */
 @media (max-width: 63.99rem) {
   .jeu-vers-hall-btn.jeu-btn {
+    --src: var(--jeu-s-plaque-bleu-repos);
+    --br: 5;
+    --bl: 5;
     width: calc(20 * var(--jeu-p));
     padding: 0;
+  }
+  .jeu-vers-hall-btn.jeu-btn::before,
+  .jeu-vers-hall-btn.jeu-btn::after {
+    content: none;
+  }
+  .jeu-vers-hall-btn.jeu-btn:hover {
+    --src: var(--jeu-s-plaque-bleu-survol);
+  }
+  .jeu-vers-hall-btn.jeu-btn:active {
+    --src: var(--jeu-s-plaque-bleu-enfonce);
+  }
+  .jeu-vers-hall-btn .jeu-pic {
+    left: calc(-3 * var(--jeu-p));
   }
   .jeu-vers-hall-mot {
     display: none;
@@ -1091,7 +1197,7 @@
   height: auto;
   min-height: 0;
   justify-content: center;
-  padding: calc(3 * var(--jeu-p)) calc(2 * var(--jeu-p)) calc(4 * var(--jeu-p));
+  padding: calc(1 * var(--jeu-p)) calc(2 * var(--jeu-p)) calc(4 * var(--jeu-p));
 }
 .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-clan {
   grid-template-areas: "pari pari pari conseil conseil conseil";
