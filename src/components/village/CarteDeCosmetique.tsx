@@ -265,12 +265,13 @@ function useNomQuiTient(nom: string): { current: HTMLSpanElement | null } {
     const ajuster = (): void => {
       el.style.removeProperty("--nom");
       el.removeAttribute("data-deux-lignes");
+      // Sans aucun pixel de trop : un pixel de la dernière lettre coupé, et le « k » d'« Overlook » devenait un « l ».
       let f = 6.4;
-      while (el.scrollWidth > el.clientWidth + 1 && f > 3.6) {
+      while (el.scrollWidth > el.clientWidth && f > 3.6) {
         f -= 0.2;
         el.style.setProperty("--nom", f.toFixed(1));
       }
-      if (el.scrollWidth > el.clientWidth + 1) {
+      if (el.scrollWidth > el.clientWidth) {
         el.setAttribute("data-deux-lignes", "");
         el.style.setProperty("--nom", "4.4");
       }
@@ -390,7 +391,7 @@ export function CarteDeCosmetique(p: ProprietesDeLaCarte) {
       <span class="cc-corps">
         {proche && <Plans rarete={rarete} teinte={teinte} cle={cle} dessin={dessin} pose={pose} scene={scene} forme={forme} auPlus={agrandiAuPlus} />}
         {image && <span class={`cc-image${imagePleine ? " cc-image-pleine" : ""}`}>{image}</span>}
-        <span class={`cc-tete${lisse ? " cc-plan-bande" : ""}`}>
+        <span class={`cc-tete${lisse ? " cc-plan-bande" : ""}`} data-inspire={inspire ? "" : undefined}>
           {/* Les espaces entre les morceaux ne se voient pas (grille, flex) : elles séparent les mots du texte de la carte, que
               lisent les outils d'accessibilité (« Toque de cuisinier Tête », pas « cuisinierTête »). */}
           <span class="cc-titre">

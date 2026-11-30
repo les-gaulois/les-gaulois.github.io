@@ -319,6 +319,16 @@ button.cc-carte {
   box-shadow: 0 calc(var(--u) * 0.5) 0 var(--c-bord);
   color: var(--c-encre);
 }
+/* Avec « Inspiré de … », le nom, le type et l'inspiration dépassent les 12 rangées : centrés, ils débordaient vers le haut
+   et le haut du nom passait sous le rebord de deux cases (30 novembre 2026). Le haut grandit alors vers le bas, ses
+   écritures partant de la rangée 2,5, où commence le nom d'une carte sans inspiration. */
+.cc-tete[data-inspire] {
+  height: auto;
+  min-height: calc(var(--u) * 12);
+  align-items: flex-start;
+  padding-top: calc(var(--u) * 2.5);
+  padding-bottom: calc(var(--u) * 1);
+}
 .cc-titre {
   flex: 1;
   min-width: 0;

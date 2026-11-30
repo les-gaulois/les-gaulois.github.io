@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-30",
+    "kind": "corrige",
+    "rank": "minor",
+    "title": "Les noms des cartes ne sont plus coupés",
+    "body": "Sur les cartes qui disent « Inspiré de … », le haut grandit et le nom ne passe plus sous le bord. Un nom trop long rapetisse au lieu de perdre sa dernière lettre.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-30",
     "kind": "ameliore",
     "title": "Mon Gaulois en bronze et émail",
     "body": "Les boutons, les rubans et les étiquettes du jeu deviennent des plaques de bronze émaillées, avec un rivet à chaque bout. Les étiquettes prennent enfin la même écriture que les boutons.",
