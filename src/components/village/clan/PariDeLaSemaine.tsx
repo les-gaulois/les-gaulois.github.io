@@ -1,8 +1,8 @@
 import { useState } from "preact/hooks";
 import { clan as leClan } from "../../../../config/clan";
 import { call } from "../../../lib/compte/api";
-import { PREDICTION_MAX, clanGap, clanGoalSentence, clanWeekOf, closesLabel, isOfficialClan, predictionProblem, stakeProblem, stakeValue, weekSpan, type Predictions, type WeeklyGoal } from "../../../lib/compte/outils";
-import { PREDICTION_CLOSED, closedSummary, moneyWords, predictionClosed, winsGoalState } from "../../../lib/compte/qg-semaine";
+import { PREDICTION_MAX, clanGap, clanGoalSentence, clanWeekOf, closesLabel, isOfficialClan, predictionProblem, stakeProblem, stakeValue, weekSpan, type ClosedWeek, type Predictions, type WeeklyGoal } from "../../../lib/compte/outils";
+import { PREDICTION_CLOSED, closedSummary, closedWeeks, moneyWords, predictionClosed, winsGoalState } from "../../../lib/compte/qg-semaine";
 import { fmtCount, fmtDayAndTime, fmtInt } from "../../../lib/format";
 import type { ClanWeekFile } from "../../../lib/semaine-du-clan";
 import { Icone, Px } from "../../jeu/Pixels";
@@ -32,12 +32,16 @@ export default function PariDeLaSemaine({ clan, gaulois }: { clan: LeClan; gaulo
   }
   if (clan.outils === undefined) return null;
   const { goal, predictions } = clan.outils;
+  // Le serveur donne deux semaines closes : celle qui se joue et la précédente. Jusqu'au 30 novembre 2026, l'écran prenait
+  // la première pour la « semaine passée » : le lundi, les paris en jeu disparaissaient et le gagnant n'était plus montré.
+  const semaines = predictions ? closedWeeks(predictions.week, predictions.closed) : null;
   return (
     <div class="clan-jeu" data-testid="clan-pari">
       {goal && <Objectif goal={goal} semaine={clan.semaine} />}
-      {predictions && <Pronostic clan={clan} p={predictions} />}
+      {semaines?.current && semaines.current.guesses.length > 0 && <SemaineEnCours week={semaines.current} semaine={clan.semaine} gaulois={gaulois} />}
+      {predictions && <Pronostic clan={clan} p={predictions} passee={semaines?.past ?? null} />}
       {predictions && <Cagnotte p={predictions} gaulois={gaulois} />}
-      {predictions?.closed[0] && <SemainePassee p={predictions} semaine={clan.semaine} gaulois={gaulois} />}
+      {semaines?.past && <SemainePassee week={semaines.past} semaine={clan.semaine} gaulois={gaulois} />}
     </div>
   );
 }
@@ -91,13 +95,13 @@ function Objectif({ goal, semaine }: { goal: WeeklyGoal; semaine: ClanWeekFile |
  * Le pronostic du membre : posé, il ne change plus ; sinon, le nombre de victoires (au clavier, ou de -5 à +5) et la mise,
  * en pièces, avant la clôture. Le résultat relevé de la semaine passée est rappelé à côté, sans être proposé d'office.
  */
-function Pronostic({ clan, p }: { clan: LeClan; p: Predictions }) {
+function Pronostic({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: ClosedWeek | null }) {
   const [victoires, setVictoires] = useState("");
   const [mise, setMise] = useState(0);
   const [probleme, setProbleme] = useState<string | null>(null);
   const clos = predictionClosed(p.closesAt, Date.now());
   const plafond = Math.min(p.stakeMax, p.balance);
-  const derniere = p.closed[0]?.result?.outcome === "regle" ? p.closed[0].result.wins : null;
+  const derniere = passee?.result?.outcome === "regle" ? passee.result.wins : null;
   const pas = (d: number): void => {
     const n = /^\d+$/.test(victoires.trim()) ? Number(victoires.trim()) : (derniere ?? 0);
     setVictoires(String(Math.max(0, Math.min(PREDICTION_MAX, n + d))));
@@ -217,11 +221,71 @@ function Cagnotte({ p, gaulois }: { p: Predictions; gaulois: GauloisDuClan }) {
 }
 
 /**
- * La dernière semaine close, d'un coup d'œil : les victoires du clan, puis le plus près du résultat mis en valeur par sa
+ * La semaine qui se joue : ses paris sont clos depuis son lundi 0 h et sa cagnotte attend le résultat. Ce que chacun a dit
+ * se voit depuis la clôture ; les victoires relevées jusqu'ici sont provisoires, sans plus près avant la fin de la semaine.
+ */
+function SemaineEnCours({ week, semaine, gaulois }: { week: ClosedWeek; semaine: ClanWeekFile | null | undefined; gaulois: GauloisDuClan }) {
+  const bilan = closedSummary(week, semaine ? clanWeekOf(semaine.weeks, week.week) : null);
+  const pieces = Math.max(1, Math.min(8, Math.ceil(week.pot / 100)));
+  return (
+    <Panneau id="clan-en-cours" titre="Cette semaine" testid="clan-en-cours">
+      <div class="clan-pose">
+        {week.pot > 0 && (
+          <>
+            <span class="clan-tas" aria-hidden="true">
+              {Array.from({ length: pieces }, (_, i) => (
+                <Piece key={i} taille={24} echelle={2} />
+              ))}
+            </span>
+            <span class="clan-cagnotte-chiffre">
+              <Px t={fmtInt(week.pot)} couleur="or" classe="clan-grand" dit={fmtCount(week.pot, "statère")} />
+              <Px t="en jeu" couleur="or" muet />
+            </span>
+          </>
+        )}
+        <p class="clan-phrase">Paris clos : la cagnotte attend la fin de la semaine.</p>
+        {bilan.wins !== null && semaine?.until && (
+          <p class="clan-note tnum" data-testid="clan-en-cours-victoires">
+            {bilan.status === "final"
+              ? `Semaine entièrement relevée : ${fmtCount(bilan.wins, "victoire")}.`
+              : `Pour l'instant : ${fmtCount(bilan.wins, "victoire")} (parties relevées jusqu'au ${fmtDayAndTime(semaine.until)}).`}
+          </p>
+        )}
+        <p class="clan-note tnum">{weekSpan(week.week)}</p>
+      </div>
+      <ul class="clan-mises" data-testid="clan-en-cours-paris">
+        {bilan.guesses.map((g, i) => (
+          <li key={`${g.name}-${i}`} class={g.mine ? "clan-moi" : ""}>
+            <Buste tenue={tenueDe(gaulois, g.name)} echelle={1} classe="clan-buste-tete" />
+            <span class="clan-mises-nom">
+              {g.mine ? "Vous" : g.name}
+              <span class="clan-note tnum">
+                {" "}
+                {g.mine ? "avez dit" : "a dit"} {fmtInt(g.wins)}
+              </span>
+            </span>
+            <span class="clan-mises-somme tnum">
+              {g.stake > 0 ? (
+                <>
+                  <Piece taille={12} echelle={1} />
+                  {fmtInt(g.stake)}
+                </>
+              ) : (
+                <span class="clan-note">honneur</span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Panneau>
+  );
+}
+
+/**
+ * La dernière semaine finie, d'un coup d'œil : les victoires du clan, puis le plus près du résultat mis en valeur par sa
  * carte (tous, à égalité), avec ce qu'il a gagné ; enfin, en une ligne, ce qu'a fait le pronostic du membre.
  */
-function SemainePassee({ p, semaine, gaulois }: { p: Predictions; semaine: ClanWeekFile | null | undefined; gaulois: GauloisDuClan }) {
-  const semaineClose = p.closed[0]!;
+function SemainePassee({ week: semaineClose, semaine, gaulois }: { week: ClosedWeek; semaine: ClanWeekFile | null | undefined; gaulois: GauloisDuClan }) {
   const bilan = closedSummary(semaineClose, semaine ? clanWeekOf(semaine.weeks, semaineClose.week) : null);
   const plusPres = bilan.closest.slice(0, 3);
   return (

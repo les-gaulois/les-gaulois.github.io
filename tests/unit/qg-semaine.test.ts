@@ -7,6 +7,7 @@ import {
   clanBars,
   clanGoalState,
   closedSummary,
+  closedWeeks,
   closestWords,
   gapWords,
   mineWords,
@@ -214,6 +215,27 @@ describe("ce que la semaine pronostiquée compte déjà", () => {
     // Le 25 octobre 2026 à 2 h 30 en temps universel : 3 h 30 à Paris, déjà en heure d'hiver (une heure d'avance).
     const autumn = file([week(12, false, "2026-10-19")], "2026-10-25T02:30:00.000Z");
     expect(plain(alreadyCounted("2026-10-19", null, autumn))).toBe("12 victoires déjà au 25 oct., 03:30.");
+  });
+});
+
+describe("les semaines closes rangées", () => {
+  // Le lundi 30 novembre 2026 : on pronostique la semaine du 7 décembre ; le serveur donne celle qui se joue (30 novembre,
+  // en premier) et la précédente (23 novembre, réglée le matin même). La première n'est pas la « semaine passée ».
+  const enJeu = closed([{ name: "Epona", wins: 150, mine: true, stake: 200 }], { week: "2026-11-30", closesAt: "2026-11-29T23:00:00.000Z", pot: 1_020 });
+  const reglee = closed([{ name: "Tarvos", wins: 170, mine: false, stake: 225, gain: 225 }], { week: "2026-11-23", closesAt: "2026-11-22T23:00:00.000Z", pot: 225, result: { outcome: "regle", wins: 168, pot: 225, at: "2026-11-30T06:53:59.939Z" } });
+
+  it("sépare la semaine en jeu de la semaine passée, quel que soit l'ordre reçu", () => {
+    expect(closedWeeks("2026-12-07", [enJeu, reglee])).toEqual({ current: enJeu, past: reglee });
+    expect(closedWeeks("2026-12-07", [reglee, enJeu])).toEqual({ current: enJeu, past: reglee });
+  });
+
+  it("sans semaine en jeu, la plus récente des autres est la semaine passée", () => {
+    const plusVieille = closed([], { week: "2026-11-16" });
+    expect(closedWeeks("2026-12-07", [plusVieille, reglee])).toEqual({ current: null, past: reglee });
+  });
+
+  it("rien de donné, rien de montré", () => {
+    expect(closedWeeks("2026-12-07", [])).toEqual({ current: null, past: null });
   });
 });
 

@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-30",
+    "kind": "corrige",
+    "rank": "minor",
+    "title": "Le pari : les paris en jeu et le gagnant reviennent",
+    "body": "L'écran prenait la semaine en cours pour la semaine passée. « Cette semaine » montre les paris en jeu, « Semaine passée » le vrai résultat et le gagnant. Aucune mise n'a été perdue.",
+    "link": {
+      "href": "/village#pari",
+      "label": "Le pari"
+    }
+  },
+  {
+    "date": "2026-11-30",
     "kind": "ameliore",
     "title": "La main de Gaulois : le vrai boss dans la cinématique",
     "body": "Contre le boss du jour, la cinématique montre son Gaulois unique et son nom, à la place de la machine. Une partie contre lui reprise après un rechargement le retrouve aussi.",

@@ -9,6 +9,7 @@
  */
 import { fmtCount, fmtDayAndTime, fmtInt } from "../format";
 import type { ClanScores, ClanWeek, ClanWeekFile } from "../semaine-du-clan";
+import { addDays } from "../time";
 import { clanWeekOf, closestGuesses, winsProgress, type ClosedWeek, type Guess, type Settlement, type WeeklyGoal, type WinsProgress } from "./outils";
 
 export type Ton = "ok" | "warn" | "danger" | "ally" | "muted";
@@ -176,6 +177,18 @@ export interface ClosedSummary {
   closest: RankedGuess[];
   /** Le pronostic du membre. `null` : il n'en avait pas fait. */
   mine: RankedGuess | null;
+}
+
+/**
+ * Les semaines closes que donne le serveur (`closed` de `get_qg_tools`), rangées : celle qui se joue, dont les pronostics
+ * sont clos depuis son lundi 0 h et dont la cagnotte attend le résultat, et la précédente, la vraie « semaine passée ».
+ * On pronostique toujours la semaine qui suit (`internal.prediction_week`) : celle qui se joue est la semaine d'avant la
+ * semaine ouverte. `null` : le serveur ne l'a pas donnée.
+ */
+export function closedWeeks(openWeek: string, closed: readonly ClosedWeek[]): { current: ClosedWeek | null; past: ClosedWeek | null } {
+  const thisMonday = addDays(openWeek, -7);
+  const older = closed.filter((week) => week.week < thisMonday).sort((a, b) => b.week.localeCompare(a.week));
+  return { current: closed.find((week) => week.week === thisMonday) ?? null, past: older[0] ?? null };
 }
 
 /**
