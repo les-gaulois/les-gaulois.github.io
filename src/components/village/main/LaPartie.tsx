@@ -684,7 +684,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     }
     // 1. Ta combinaison : la cinématique d'une armée complète ou d'une bombe H, puis sa force.
     if (plans.combinaison && d[0]) {
-      const cartes = P0.flatMap((c) => { const emp = emplacementDeLObjet(c.id); return emp ? [{ emp, id: c.id }] : []; });
+      const cartes = P0.flatMap((c) => { const emp = emplacementDeLObjet(c.id); return emp ? [{ emp, id: c.id, fetiche: c.fetiche }] : []; });
       await jouer("combinaison", { cartes, combinaison: nom0.toUpperCase(), fois: `FOIS ${enFois(multTotal(d[0]))}` });
       if (!encore()) return;
     }

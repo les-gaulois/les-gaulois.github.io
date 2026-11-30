@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-30",
+    "kind": "ameliore",
+    "rank": "minor",
+    "title": "La main de Gaulois : les vraies cartes dans la cinématique",
+    "body": "Quand ton armée complète ou ta bombe H passe en cinématique, ce sont tes vraies cartes qui tombent, avec le reflet de leur rareté : prisme du divin, dorure du légendaire, émail du mystique.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-30",
     "kind": "nouveau",
     "title": "La main de Gaulois : les cinématiques entre membres",
     "body": "Les cinématiques du duel se jouent aussi dans les salles en direct et quand tu regardes un match. Dans les salles, elles finissent avant que tes 30 secondes pour poser commencent.",

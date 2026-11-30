@@ -7,7 +7,7 @@ import type { Emplacement } from "../../../../../supabase/functions/code-discord
 import { familleDeLArme, poseDuGeste, POSE_DE_REPOS, type Pose } from "../../../../lib/jeu/gestes-armes";
 import { placeDuMotDOr, type PlanDeCinematique } from "../../../../lib/village/cinematique-du-duel";
 import {
-  W, H, FW, FH, NUIT, Rendu, borne, mix, sortie, entree, rebond, part, cloche, cles, hasard,
+  W, H, FW, FH, NUIT, Rendu, borne, mix, doux, sortie, entree, rebond, part, cloche, cles, hasard,
   ecrireA, ecrireLettres, mot, gerbe, anneau, traitsDeVitesse, rayons, trame, mur, decorALEncre, carteDObjet, laRouelle, type GauloisDuFilm, type EtatDuGaulois,
 } from "./moteur";
 import type { Sono } from "./sons";
@@ -28,8 +28,13 @@ export interface DonneesDuFilm {
    * lecteur d'écran dit « ton Gaulois ».
    */
   nomToi?: string;
-  /** Ta combinaison : ses cartes posées, son nom, son chiffre d'or écrit (le multiplicateur « FOIS 4 », ou le score « SCORE 342 » : salles, match regardé, GIF de l'annonce). */
-  cartes: readonly { emp: Emplacement; id: string }[];
+  /**
+   * Ta combinaison : ses cartes posées (`fetiche` : la fétiche du paquet joué), son nom, son chiffre d'or écrit (le
+   * multiplicateur « FOIS 4 », ou le score « SCORE 342 » : salles, match regardé, GIF de l'annonce).
+   */
+  cartes: readonly { emp: Emplacement; id: string; fetiche?: boolean }[];
+  /** Les vraies cartes, avec leur holo, sont posées par-dessus la toile (`cartes.tsx`, sur le site) : la toile ne les peint pas. */
+  cartesEnPage?: boolean;
   combinaison: string;
   fois: string;
   /** Qui frappe au coup (0 : toi), et les jauges de territoire avant et après le coup, en part de 0 à 1. */
@@ -93,11 +98,46 @@ function confettis(r: Rendu, T: number, t0: number, n: number, couleurs: readonl
     ctx.fillStyle = couleurs[i % couleurs.length]!; ctx.fillRect(Math.round(x - s / 2), Math.round(y - (s * plat) / 2), Math.round(s), Math.max(2, Math.round(s * plat)));
   }
 }
+/** La carte peinte sur la toile (le GIF de l'annonce, sans page) : le dessin de l'objet au rebord de sa rareté, sans holo. */
 function poserCarte(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, x: number, y: number, k: number, rot: number): void {
   ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot);
   ctx.fillStyle = "rgba(7,11,31,.35)"; ctx.fillRect(Math.round((-c.width * k) / 2 + 10), Math.round((-c.height * k) / 2 + 14), Math.round(c.width * k), Math.round(c.height * k));
   ctx.drawImage(c, Math.round((-c.width * k) / 2), Math.round((-c.height * k) / 2), Math.round(c.width * k), Math.round(c.height * k));
   ctx.restore();
+}
+/** La largeur d'une carte posée, en pixels de la toile : 2,8 pixels pour chacune des 70 cases de la vraie carte (98 de haut). */
+export const LARGEUR_DE_LA_CARTE = 196;
+const DEMI_HAUTEUR_DE_LA_CARTE = (LARGEUR_DE_LA_CARTE * 98) / 70 / 2;
+export interface PlaceDeLaCarte {
+  /** Son milieu, en pixels de la toile ; `sol` : là où elle touche (l'anneau et la gerbe). */
+  x: number;
+  y: number;
+  sol: number;
+  echelle: number;
+  /** Sa rotation, en radians. */
+  rot: number;
+  vue: boolean;
+  /** La lumière de la carte (`--cc-x`, `--cc-y`, `--cc-o` de `CarteDeCosmetique`), de 0 à 1. */
+  lumiere: { x: number; y: number; o: number };
+}
+/**
+ * La carte `i` des `n` de ta combinaison, à l'instant `t` du plan : elle tombe en tournant, rebondit en se posant dans
+ * l'éventail, puis un reflet passe une fois sur elle, doucement, de gauche à droite (la carte penche avec lui).
+ */
+export function placeDeLaCarte(i: number, n: number, t: number): PlaceDeLaCarte {
+  const pas = Math.min(168, 900 / Math.max(1, n - 1)), c = i - (n - 1) / 2;
+  const t0 = 120 + i * 170, u = part(t, t0, t0 + 260);
+  const x = W / 2 + c * pas, y = H * 0.44 + Math.abs(c) * 16, rot = c * 0.07;
+  const l = doux(part(t, t0 + 200, t0 + 1500));
+  return {
+    x,
+    y: mix(-260, y, entree(u)),
+    sol: y + DEMI_HAUTEUR_DE_LA_CARTE - 20,
+    echelle: u >= 1 ? 1 + 0.08 * cloche(part(t, t0 + 260, t0 + 420)) : 1,
+    rot: mix(rot - 0.9, rot, sortie(u)),
+    vue: u > 0,
+    lumiere: { x: mix(0.12, 0.88, l), y: mix(0.3, 0.62, l), o: borne(0.4 + 0.25 * l + 0.35 * cloche(l)) },
+  };
 }
 
 /** Le face-à-face : l'écran coupé en biais, toi en bleu, l'adversaire en rouge, « CONTRE » au milieu. */
@@ -137,7 +177,12 @@ function ouverture(r: Rendu, t: number, d: DonneesDuFilm): void {
   }
 }
 
-/** Ta combinaison : tes cartes tombent en éventail, son nom au pinceau, son multiplicateur dans les rayons d'or. */
+/**
+ * Ta combinaison : tes cartes tombent en éventail, son nom au pinceau, son multiplicateur dans les rayons d'or. Les cartes
+ * sont les vraies, avec leur holo (`cartes.tsx`, posées par-dessus la toile aux places de `placeDeLaCarte`) ; la toile
+ * peint l'encre autour d'elles, l'anneau et la gerbe là où chacune touche. Sans page (le GIF de l'annonce sur Discord), la
+ * toile peint elle-même les cartes, aux mêmes places (`carteDObjet`, sans holo).
+ */
 function combinaison(r: Rendu, t: number, d: DonneesDuFilm): void {
   const ctx = r.g;
   ctx.fillStyle = PAPIER; ctx.fillRect(0, 0, W, H);
@@ -145,16 +190,13 @@ function combinaison(r: Rendu, t: number, d: DonneesDuFilm): void {
   trame(r.fx, NUIT, (x, y) => borne((Math.hypot(x - FW / 2, (y - FH / 2) * 1.6) - 120) / 90));
   r.aplatir();
   r.ecran();
-  const n = d.cartes.length, pas = Math.min(168, 900 / Math.max(1, n - 1));
-  d.cartes.forEach(({ emp, id }, i) => {
-    const t0 = 120 + i * 170, u = part(t, t0, t0 + 260);
-    if (u <= 0) return;
-    const x = W / 2 + (i - (n - 1) / 2) * pas, y = H * 0.44 + Math.abs(i - (n - 1) / 2) * 16, rot = (i - (n - 1) / 2) * 0.07;
-    const s = u >= 1 ? 1 + 0.08 * cloche(part(t, t0 + 260, t0 + 420)) : 1;
-    poserCarte(ctx, carteDObjet(emp, id, d.toi.tenue), x, mix(-260, y, entree(u)), 4.4 * s, mix(rot - 0.9, rot, sortie(u)));
-    anneau(r, x, y + 110, t0 + 260, t, { duree: 420, rayon: 120, coul: PAPIER, plat: 0.3, ep: 5 });
-    gerbe(r, { t0: t0 + 260, x, y: y + 110, n: 10, couleurs: [NUIT, OR, PAPIER], vit: 380, g: 900, vie: 520, taille: 16, graine: 40 + i, angle: -Math.PI / 2, ouvert: 2.2 }, t);
-  });
+  const n = d.cartes.length;
+  for (let i = 0; i < n; i++) {
+    const p = placeDeLaCarte(i, n, t), t0 = 380 + i * 170, c = d.cartes[i]!;
+    if (!d.cartesEnPage && p.vue) poserCarte(ctx, carteDObjet(c.emp, c.id, d.toi.tenue), p.x, p.y, 4.4 * p.echelle, p.rot);
+    anneau(r, p.x, p.sol, t0, t, { duree: 420, rayon: 120, coul: PAPIER, plat: 0.3, ep: 5 });
+    gerbe(r, { t0, x: p.x, y: p.sol, n: 10, couleurs: [NUIT, OR, PAPIER], vit: 380, g: 900, vie: 520, taille: 16, graine: 40 + i, angle: -Math.PI / 2, ouvert: 2.2 }, t);
+  }
   // Quand on regarde un match : à qui est cette combinaison, sur un cartouche d'encre en haut à gauche.
   if (d.nomToi) {
     const v = part(t, 150, 400), k = Math.min(5, NOM_AU_PLUS / ecrireA(ctx, d.nomToi, PAPIER, 0, 0, 1, { alpha: 0 }).l);

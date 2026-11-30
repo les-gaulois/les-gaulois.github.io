@@ -1,6 +1,6 @@
 /* Les cinématiques « Encre et éclats » de « La main de Gaulois » (29 novembre 2026, maquette choisie par le pilote) : le
    moteur. Le vrai Gaulois de « Mon Gaulois » (gaulois.ts), ses vrais gestes d'armes (gestes-armes.ts), l'écriture frappée,
-   le vrai mur de l'arène (arene.ts), les cartes au dessin de leur objet. Tout se calcule depuis l'instant du plan : rien
+   le vrai mur de l'arène (arene.ts), les cartes au dessin de leur objet pour une toile seule (le GIF de l'annonce ; sur le site, les vraies cartes et leur holo sont posées par-dessus la toile, cartes.tsx). Tout se calcule depuis l'instant du plan : rien
    ne s'accumule d'une image à l'autre. Les pixels restent nets (échelles posées sans lissage). Rien ne change une valeur. */
 import {
   casesDuGaulois, changerObjet, couleursDeBase, modeleDuGaulois, vignetteDeLObjet, OBJETS, GAULOIS_LARGEUR as GL, type Tenue, type Emplacement,

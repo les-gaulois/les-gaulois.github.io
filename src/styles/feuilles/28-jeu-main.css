@@ -1702,6 +1702,41 @@
     image-rendering: pixelated;
   }
 }
+/* Les vraies cartes du plan « combinaison » (30 novembre 2026, cine/cartes.tsx) : dans la case de la grille de la toile, à sa
+   taille, coupées à son bord. Leur place, leur chute et leur reflet viennent de l'instant du plan, pas de la lumière de la
+   page (lumiere-des-cartes.ts). Le clic les traverse jusqu'au voile, qui passe la cinématique : même la boîte des effets, qui
+   reprend la main ailleurs (`pointer-events: auto`), et même sans `inert`. */
+.mg-cine-ecran,
+.mg-cine-cartes {
+  grid-area: 1 / 1;
+}
+.mg-cine-cartes {
+  position: relative;
+  width: min(100vw, calc(100dvh * 16 / 9));
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+}
+.mg-cine-cartes * {
+  pointer-events: none !important;
+}
+.mg-cine-carte {
+  --cc-max: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* Sa part de la largeur de la toile (`--cine-l`, posée par cartes.tsx depuis `LARGEUR_DE_LA_CARTE` de encre.ts). */
+  width: calc(var(--cine-l, 15) * 1cqw);
+  visibility: hidden;
+  will-change: transform;
+}
+.mg-cine-carte .cc-place {
+  --cc-x: inherit !important;
+  --cc-y: inherit !important;
+  --cc-o: inherit !important;
+}
 .mg-cine-passer {
   position: absolute;
   right: max(16px, env(safe-area-inset-right, 0px));

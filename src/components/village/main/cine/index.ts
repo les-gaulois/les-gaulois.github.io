@@ -9,6 +9,7 @@ import { Px } from "../../../jeu/Pixels";
 import { DUREES_DES_PLANS, type PlanDeCinematique } from "../../../../lib/village/cinematique-du-duel";
 import { Rendu, W, H, FW, FH, toile } from "./moteur";
 import { dessinerPlan, sonsDuPlan, type DonneesDuFilm } from "./encre";
+import { poserLesCartes, type CartesDuFilm } from "./cartes";
 import { Sono } from "./sons";
 
 export type { DonneesDuFilm } from "./encre";
@@ -59,6 +60,8 @@ export function jouerCinematique(plan: PlanDeCinematique, d: DonneesDuFilm): Lec
   bouton.className = "jeu-btn jeu-n9 mg-cine-passer";
   const avant = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
+  // Les vraies cartes de ta combinaison, avec leur holo, par-dessus la toile (`cartes.tsx`) ; la toile ne les peint plus.
+  let cartes: CartesDuFilm | null = null, film = d;
   let image = 0, fini = false, finir: () => void = () => undefined;
   const fin = new Promise<void>((ok) => (finir = ok));
   const touche = (e: KeyboardEvent): void => {
@@ -75,6 +78,7 @@ export function jouerCinematique(plan: PlanDeCinematique, d: DonneesDuFilm): Lec
     voile.classList.add("mg-cine-sort");
     window.setTimeout(() => {
       try { render(null, bouton); } catch { /* déjà vide */ }
+      cartes?.retirer();
       voile.remove();
       // La mémoire de la toile rendue tout de suite (Safari en garde peu).
       ecran.width = 0; ecran.height = 0;
@@ -87,10 +91,16 @@ export function jouerCinematique(plan: PlanDeCinematique, d: DonneesDuFilm): Lec
 
   try {
     render(h(Px, { t: "Passer", couleur: "encre", relief: "plat", dit: "Passer la cinématique" }), bouton);
-    voile.append(ecran, bouton);
+    voile.append(ecran);
+    if (plan === "combinaison" && d.cartes.length > 0) {
+      cartes = poserLesCartes(voile, d.cartes);
+      film = { ...d, cartesEnPage: true };
+    }
+    voile.append(bouton);
     document.body.appendChild(voile);
     bouton.focus({ preventScroll: true });
-    dessinerPlan(r, plan, 0, d);
+    dessinerPlan(r, plan, 0, film);
+    cartes?.poser(0);
   } catch {
     arreter();
     return { fin, arreter };
@@ -110,7 +120,8 @@ export function jouerCinematique(plan: PlanDeCinematique, d: DonneesDuFilm): Lec
     const t = performance.now() - debut;
     if (t >= duree || sansMouvement()) return arreter();
     try {
-      dessinerPlan(r, plan, t, d);
+      dessinerPlan(r, plan, t, film);
+      cartes?.poser(t);
     } catch {
       return arreter();
     }
