@@ -76,6 +76,14 @@ import {
   TRAHISON,
   V3,
   dosAuMur,
+  BOUCLIER,
+  LEURRE,
+  PIEGE,
+  combinaisonDe,
+  conditionEnMots,
+  CONDITION_DE_L_EMPLACEMENT,
+  GENRES_DE_L_EMPLACEMENT,
+  NOMS_DES_GENRES,
   cartesDuPaquet,
   detailDuScore,
   familierDuDuel,
@@ -95,7 +103,7 @@ import { dessinerLArene } from "./arene";
 import { gauloisDuFilm, jouerCinematique, type DonneesDuFilm, type Lecture } from "./cine";
 import { adversaireDuDuel, emplacementDeLObjet, faceAFaceAuDebut, familierDuBoss, partDeLaJauge, plansDeLaManche, titreEnLignes, type AdversaireDuDuel, type BossDuDuel, type PlanDeCinematique } from "../../../lib/village/cinematique-du-duel";
 import { BH, BW, FRONT_Y, SH, U, Z, type Zone } from "./carte-du-front";
-import { partsDuCoup, raisonDeLEffet } from "../../../lib/village/ecran-main-lisible";
+import { bilanDuDuel, cibleDesPieges, etiquetteDeCarte, partsDuCoup, raisonDeLEffet, recitDuPiege, type EtiquetteDeCarte } from "../../../lib/village/ecran-main-lisible";
 
 /* ---------- Ce que la partie reçoit ---------- */
 
@@ -218,6 +226,67 @@ const ETAPES = [
   { titre: "LE PLUS GROS SCORE FRAPPE", texte: "Sa combinaison frappe, plus son avance : plus il gagne large, plus il frappe. Vide le territoire de la machine pour gagner.", ici: "moi" },
 ] as const;
 
+/* ---------- La main lisible : le mémo des règles, ouvert d'un bouton à côté de l'aide ---------- */
+
+const EMPLACEMENTS_DU_MEMO = ["Arme", "Tête", "Haut", "Pieds", "Bas"] as const;
+function Memo({ fermer }: { fermer: () => void }) {
+  const premier = useRef<HTMLButtonElement>(null);
+  useEffect(() => premier.current?.focus({ preventScroll: true }), []);
+  const coups = REGLES.coupDeLaCombinaison;
+  const pieges: [string, string][] = [
+    ["Corsaire", "vole ton plus gros multiplicateur."],
+    ["Leurre", `pare les pièges d'en face, silo compris ; s'il n'y a rien à parer, il vole.`],
+    ["Miroir", "copie deux fois ton plus gros multiplicateur, sans te le prendre."],
+    ["Trahison", "ton plus gros multiplicateur divise au lieu de multiplier."],
+    ["Champ de mines", "reste armé ; la prochaine combinaison d'en face ne compte plus."],
+    ["Silo à missiles", `reste armé ; à la manche suivante, ${V3.silo} de territoire en moins en face, sauf leurre.`],
+  ];
+  return (
+    <div class="jeu-panneau jeu-n9 mg-aide mg-memo" role="dialog" aria-label="Le mémo des règles" onKeyDown={(e) => e.key === "Escape" && fermer()} data-testid="main-memo-panneau">
+      <span class="mg-px mg-aide-titre">
+        <Px t="LE MÉMO" couleur="or" />
+      </span>
+      <div class="mg-memo-corps">
+        <p class="mg-memo-titre">Ton score : la force de tes cartes, fois ta combinaison, fois chaque carte.</p>
+        <table class="mg-memo-table">
+          <thead>
+            <tr>
+              <th scope="col">Emplacement</th>
+              <th scope="col">Multiplie plus</th>
+              <th scope="col">Ses bonus</th>
+            </tr>
+          </thead>
+          <tbody>
+            {EMPLACEMENTS_DU_MEMO.map((nom, slot) => (
+              <tr key={nom}>
+                <th scope="row">{nom}</th>
+                <td>{conditionEnMots(CONDITION_DE_L_EMPLACEMENT[slot]!, slot)}</td>
+                <td>{GENRES_DE_L_EMPLACEMENT[slot]!.map((g) => NOMS_DES_GENRES[g]).join(", ")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p class="mg-memo-titre">Les pièges visent toujours ton plus gros multiplicateur. Un bouclier pare le premier.</p>
+        <ul class="mg-memo-liste">
+          {pieges.map(([n, t]) => (
+            <li key={n}>
+              <b>{n}</b> : {t}
+            </li>
+          ))}
+        </ul>
+        <p class="mg-memo-titre">
+          Le coup : le plus gros score frappe. Sa combinaison donne {coups[0]} sans combinaison, {coups[1]} ou {coups[2]} pour un assaut groupé, {coups[3]} pour une alliance, {coups[4]} pour une armée complète, {coups[5]} pour une bombe H ; son avance ajoute jusqu'à {REGLES.coupDeLEcart} ; {REGLES.plafond} au plus.
+        </p>
+      </div>
+      <div class="mg-aide-boutons">
+        <button ref={premier} type="button" class="jeu-btn jeu-n9" onClick={fermer}>
+          <Px t="FERMER" couleur="encre" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /* ---------- La main lisible : le calcul de la manche, rempli pas à pas pendant la révélation ---------- */
 
 function LeCalcul({ calc }: { calc: Calcul }) {
@@ -266,6 +335,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
   const [reserveOuverte, setReserveOuverte] = useState(false);
   const [nouvelles, setNouvelles] = useState<ReadonlySet<number>>(() => new Set(p.partie.manches.length ? [] : p.partie.moi.main));
   const [aide, setAide] = useState<number | null>(p.aideAuDebut && !p.partie.fini ? 0 : null);
+  const [memo, setMemo] = useState(false);
   const [allumee, setAllumee] = useState<number | null>(null);
   const [bullesDuDebut, setBullesDuDebut] = useState<Bulle[]>([]);
   const spec = useRef<Spectacle | null>(null);
@@ -410,6 +480,34 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       return null;
     }
   }, [P, cm, ca, masque]);
+  // La main lisible : l'étiquette de chaque carte de la main et de la pose, ce qu'elle donnerait posée maintenant (avec la
+  // pose en cours), calculée par le moteur.
+  const etiquettes = useMemo(() => {
+    const m = new Map<number, EtiquetteDeCarte>();
+    if (enSpectacle || phase === "fin") return m;
+    const effetsDe = (Q: readonly CarteDeLaMain[]): ReturnType<typeof effetsDeLaPose> => {
+      try {
+        return effetsDeLaPose(Q, cm, ca, combinaisonDe(Q, cm));
+      } catch {
+        return [];
+      }
+    };
+    const E = effetsDe(P);
+    pose.forEach((place, k) => {
+      const x = P[k];
+      if (x) m.set(place, etiquetteDeCarte(x, E[k] ?? null));
+    });
+    for (const place of cm.main) {
+      const x = cm.paquet[place];
+      if (!x || m.has(place)) continue;
+      const E2 = effetsDe([...P, x]);
+      m.set(place, etiquetteDeCarte(x, E2[E2.length - 1] ?? null));
+    }
+    return m;
+  }, [P, pose, cm, ca, enSpectacle, phase]);
+  // La carte qu'un piège d'en face viserait (ton plus gros multiplicateur), et si elle est protégée : marquée sur la pose.
+  const cible = useMemo(() => (detail && !enSpectacle ? cibleDesPieges(P, detail.effets) : null), [detail, P, enSpectacle]);
+  const placeVisee = cible ? (pose[cible.k] ?? -1) : -1;
   const vif = P.some((x) => (x.k[VIF] ?? 0) > 0) ? 1 : 0;
   const placesMax = cm.limite + vif;
   const idees = useMemo(() => (phase === "choix" && !enSpectacle ? combinaisonsDeLaMain(cm, ca, 2) : []), [cm, ca, phase, enSpectacle]);
@@ -842,9 +940,23 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       else if (pg.issue === "explose") fx.missile(depuis, fx.bandeDe(o), `MOINS ${V3.silo}`);
       else if (pg.issue === "desamorce") fx.rebond(depuis, fx.bandeDe(o));
     };
+    // Les marques qui restent sur les cartes jusqu'au coup : la carte volée, copiée ou retournée, et le piège qui l'a fait ;
+    // le piège paré, et la carte qui l'a paré.
+    const marquer = (pg: NonNullable<typeof r.pieges>[number]): void => {
+      const o = 1 - pg.camp;
+      if (pg.issue === "prend" && pg.carte >= 0) {
+        bulle(`c${o}-${pg.carte}`, pg.sorte === MIROIR ? "COPIÉ" : pg.sorte === TRAHISON ? "RETOURNÉ" : "VOLÉ", "vole");
+        if (pg.k >= 0) bulle(`c${pg.camp}-${pg.k}`, pg.sorte === TRAHISON ? "IL DIVISE" : pg.sorte === MIROIR ? `FOIS ${enFois(pg.fois)} DEUX FOIS` : `PLUS FOIS ${enFois(pg.fois)}`, "prise");
+      } else if (pg.issue === "leurre" || pg.issue === "bouclier" || pg.issue === "chef" || pg.issue === "sam" || pg.issue === "desamorce") {
+        if (pg.k >= 0) bulle(`c${pg.camp}-${pg.k}`, "PARÉ", "pare");
+        const j = (o ? P1 : P0).findIndex((x) => (pg.issue === "bouclier" ? x.effet !== PIEGE && x.genre === BOUCLIER : x.effet === PIEGE && x.sorte === LEURRE));
+        if (j >= 0) bulle(`c${o}-${j}`, "PARADE", "pare");
+      }
+    };
     for (const pg of r.pieges ?? []) {
       const a = annonceDuPiege(pg);
       const o = 1 - pg.camp;
+      const avantLui: [number, number] = [enCours[0]!, enCours[1]!];
       if (pg.apres) {
         enCours[0] = pg.apres[0];
         enCours[1] = pg.apres[1];
@@ -855,9 +967,12 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       s.eclats = new Set([pg.k >= 0 ? `c${pg.camp}-${pg.k}` : "", pg.carte >= 0 ? `c${o}-${pg.carte}` : "", (pg.carte2 ?? -1) >= 0 ? `c${o}-${pg.carte2}` : ""].filter(Boolean));
       secouer(a.fort);
       window.setTimeout(() => geste(pg), 60);
+      marquer(pg);
       apresLePiege([enCours[0]!, enCours[1]!]);
       if (sonore()) SONS.piege(pg.camp === 0);
-      if (!(await annoncer([...a.lignes, { t: `TOI ${enCours[0]}, MACHINE ${enCours[1]}`, ton: "creme" }], 2000, "piege"))) return;
+      // Le récit : qui joue quel piège, ce qu'il fait et sur quelle carte, puis les scores avant et après lui.
+      const recit = recitDuPiege({ ...pg, apres: [enCours[0]!, enCours[1]!] }, [P0, P1], avantLui);
+      if (!(await annoncer(recit.map((t, i) => ({ t, ton: i === 0 ? "violet" : / DEVIENT /.test(t) ? "or" : "creme" })), 2600, "piege"))) return;
     }
     if (r.pieges?.length) apresLePiege([r.scores[0], r.scores[1]]);
     // 6. Le coup, avant de partir : qui gagne et de combien, ce que frappe sa combinaison, son avance, le coup.
@@ -1045,6 +1160,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     const fiche = ficheDeLaMain(id);
     const fetiche = camp === 0 && cm.paquet[place]?.id === id && !!cm.paquet[place]?.fetiche;
     const prise = camp === 0 && !!vue.moi.v3?.otages.some((x) => x.place === place);
+    const etiquette = camp === 0 && !s ? etiquettes.get(place) : undefined;
     return (
       <div key={`p${place}`} class={classes} data-ou={o.ou} data-loupe={`o:${id}${fetiche ? ":f" : ""}`} data-vol={place} data-fam={fam ?? undefined} data-fx={eclat ? (fiche?.rarete ?? "base") : undefined} style={fam !== null ? `--fam:${couleurDe.get(fam)}` : undefined}>
         <CarteDuDuel id={id} fetiche={fetiche} bouton={{ onClick: () => basculer(place), "aria-pressed": presse ? "true" : "false", "data-place": String(place) }} />
@@ -1056,6 +1172,17 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
         {fetiche && (
           <span class="mg-insigne mg-insigne-fetiche">
             <Px t="FÉTICHE" couleur="encre" dit="Ta fétiche" />
+          </span>
+        )}
+        {o.posee && !s && place === placeVisee && cible && (
+          <span class={`mg-visee ${cible.protege ? "mg-visee-protegee" : ""}`} title={cible.protege ? `${cible.ligne}. ${cible.protege}` : cible.ligne}>
+            {cible.marque}
+          </span>
+        )}
+        {etiquette && (
+          <span class={`mg-etiq mg-etiq-${etiquette.ton}`}>
+            <b>{etiquette.haut}</b>
+            <small>{etiquette.bas}</small>
           </span>
         )}
         {o.ou && bullesDe(o.ou)}
@@ -1543,9 +1670,14 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
   return (
     <>
       {p.tete(
-        <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9 mg-aide-btn" aria-label="Comment jouer" onClick={() => setAide(0)} data-testid="main-aide">
-          <Px t="AIDE" couleur="creme" muet />
-        </button>,
+        <>
+          <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9 mg-aide-btn" aria-label="Comment jouer" onClick={() => setAide(0)} data-testid="main-aide">
+            <Px t="AIDE" couleur="creme" muet />
+          </button>
+          <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9 mg-aide-btn" aria-label="Le mémo des règles" aria-expanded={memo ? "true" : "false"} onClick={() => setMemo((m) => !m)} data-testid="main-memo">
+            <Px t="MÉMO" couleur="creme" muet />
+          </button>
+        </>,
       )}
       <div ref={zone} class={`mg-plateau mg-entree ${mesure.etroite ? "mg-telephone" : ""} ${phase === "fin" ? "mg-fini" : ""} ${vite.current ? "mg-vite" : ""}`} onPointerOver={suivreLaFamille} onFocusIn={suivreLaFamille} data-testid="main-plateau" data-phase={phase}>
         <div class={`mg-scene ${mesure.etroite ? "mg-etroite" : ""}`}>
@@ -1558,6 +1690,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
             </div>
           )}
           {mesure.etroite && camp("moi")}
+          {memo && <Memo fermer={() => setMemo(false)} />}
           {aide !== null && (
             <Aide
               n={aide}
@@ -1642,6 +1775,7 @@ function FinDeLaPartie({ partie, joueur, adversaire, banniereDeLaMachine, rejoue
   const machine = partie.verdict === -1;
   const nul = partie.verdict === 0;
   const best = plusBelleCombinaison(partie);
+  const bilan = bilanDuDuel(partie.manches);
   const premier = useRef<HTMLButtonElement>(null);
   useEffect(() => premier.current?.focus({ preventScroll: true }), []);
   return (
@@ -1659,6 +1793,12 @@ function FinDeLaPartie({ partie, joueur, adversaire, banniereDeLaMachine, rejoue
       <span class="mg-px">
         <Px t={partie.abandon ? "PAR ABANDON" : `À LA MANCHE ${partie.manche}`} couleur="texte" plie />
       </span>
+      {partie.manches.length > 0 && (
+        <span class="mg-px mg-fin-bilan">
+          <Px t={`MANCHES GAGNÉES : ${bilan.manches[0]} CONTRE ${bilan.manches[1]}, TON PLUS GROS COUP : ${bilan.plusGrosCoup}`} couleur="texte" plie />
+          <Px t={`TES VOLS : ${bilan.vols}, TES PARADES : ${bilan.parades}, VOLÉS CHEZ TOI : ${bilan.volesChezToi}`} couleur="texte" plie />
+        </span>
+      )}
       <div class="mg-fin-milieu">
         <div class="mg-fin-carte" role="img" aria-label={machine ? `La carte ${adversaire.de}, qui gagne` : gagne ? "Ta carte, qui gagne" : "Ta carte"}>
           <MaCarteDuDuel tenue={machine ? adversaire.tenue : joueur.tenue} banniere={machine ? banniereDeLaMachine : joueur.banniere} finition={machine ? null : joueur.finition} nom={machine ? adversaire.carte : "TOI"} />
