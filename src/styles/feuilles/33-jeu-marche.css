@@ -6,11 +6,8 @@
    courbes en écrans de cours lisses, marine dans les deux thèmes (`.ec`, demande du pilote du même soir), avec leurs mots
    posés dessus. Tout sous `.marche-jeu`, sauf la septième tuile du hall et le lien de la boutique. */
 
-/* Dans le hall « Les bandeaux » (un membre validé) : la tuile du marché à côté du pari et du conseil, chacune sur deux
-   demi-colonnes, sans rangée de plus. */
-.jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-clan {
-  grid-template-areas: "pari pari conseil conseil marche marche";
-}
+/* Dans le hall « Les bandeaux » (un membre validé) : la tuile du marché à la place de celle de la boutique, retirée
+   (maquette du 30 novembre 2026), entre le pass et les boosters. */
 .jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="marche"] {
   grid-area: marche;
 }

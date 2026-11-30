@@ -447,10 +447,10 @@ function Atelier() {
               ) : (
                 <p class="forge-mot" data-testid="forge-sans-objet">
                   Seuls les objets à rareté se gravent :{" "}
-                  <a class="forge-lien" href={`${basePath()}${ADRESSE_BOUTIQUE}`}>
-                    la boutique
+                  <a class="forge-lien" href={`${basePath()}/village#pochettes`}>
+                    les boosters
                   </a>{" "}
-                  en vend.
+                  et le marché en donnent.
                 </p>
               )}
               <p class="fj-note" data-testid="forge-vues">

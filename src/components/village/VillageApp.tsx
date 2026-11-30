@@ -72,7 +72,6 @@ const ONGLETS: PartieDuJeu[] = [
   { id: "gaulois", label: "Le vestiaire", mot: "Vestiaire", dessin: "vestiaire-fine" },
   { id: ANCRE_SENTIER, label: "Le pass", mot: "Pass", dessin: "sentier-fine" },
   { id: "forge", label: "La forge", mot: "Forge", dessin: "forge-fine" },
-  { id: "boutique", label: "La boutique", mot: "Boutique", dessin: "boutique-fine" },
   // « Le marché » (maquette du 29 novembre 2026, « séparer le marché de la boutique ») : les échanges entre Gaulois, leur cote
   // et leurs courbes, à part de ce que vend le jeu. `/village#marche` y mène.
   { id: ANCRE_MARCHE, label: "Le marché", mot: "Marché", dessin: "marche-fine" },
@@ -95,8 +94,10 @@ const IDS = ONGLETS.map((onglet) => onglet.id);
 const ALIAS: Readonly<Record<string, string>> = {
   [ANCRE_MAIN]: ANCRE_DUEL,
   [ANCRE_FAMILIERS]: RAYON_POCHETTES,
-  [ANCRE_BANNIERES]: "boutique",
-  [ANCRE_MODELES]: "boutique",
+  // La boutique retirée (maquette du 30 novembre 2026) : son adresse mène au marché, celles de ses rayons aux boosters.
+  boutique: ANCRE_MARCHE,
+  [ANCRE_BANNIERES]: RAYON_POCHETTES,
+  [ANCRE_MODELES]: RAYON_POCHETTES,
   salons: ANCRE_ENSEMBLE,
   "ce-soir": ANCRE_ENSEMBLE,
   evenements: ANCRE_ENSEMBLE,
@@ -106,7 +107,7 @@ const ALIAS: Readonly<Record<string, string>> = {
 };
 const PREFIXE = "village";
 /** Les tuiles du hall : à gauche de la carte, celles du Gaulois ; sous les chiffres, celles où l'on joue (le duel en or). */
-const AILE: readonly string[] = ["gaulois", "forge", "vitrine", ANCRE_SENTIER, "boutique", RAYON_POCHETTES];
+const AILE: readonly string[] = ["gaulois", "forge", "vitrine", ANCRE_SENTIER, ANCRE_MARCHE, RAYON_POCHETTES];
 const JOUER: readonly string[] = [ANCRE_DUEL, ANCRE_CASINO, ANCRE_LOTERIE];
 /** Les tuiles du clan, sous celles où l'on joue. */
 const CLAN: readonly string[] = [ANCRE_ENSEMBLE, ANCRE_PARI, ANCRE_CONSEIL];
@@ -349,7 +350,7 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
               </h2>
               {/* Un compte en attente n'ouvre la forge, la boutique et le QG qu'une fois validé : le texte ne lui promet rien de plus. */}
               <p class="mt-3 text-muted">
-                {me.status === "validated" ? "La forge, la boutique, le clan et la carte de l'alliance s'ouvrent dès qu'il est créé." : "Dernière étape de l'inscription : ensuite, un officier valide votre compte."}
+                {me.status === "validated" ? "La forge, le marché, le clan et la carte de l'alliance s'ouvrent dès qu'il est créé." : "Dernière étape de l'inscription : ensuite, un officier valide votre compte."}
               </p>
             </div>
           </Ecran>
@@ -368,9 +369,9 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
                 versLeVestiaire={() => ouvrir("gaulois")}
                 // « Le marché » (29 novembre 2026) : avec les tuiles du clan, à côté du pari et du conseil, ce qui se passe entre
                 // Gaulois, sans rangée de plus ; dans le hall d'avant (sans le clan), septième tuile de l'aile.
-                aile={<AileDuHall parties={dans(clanVisible ? AILE : [...AILE, ANCRE_MARCHE])} onSelect={ouvrir} />}
+                aile={<AileDuHall parties={dans(AILE)} onSelect={ouvrir} />}
                 jouer={<JouerDuHall parties={dans(JOUER)} onSelect={ouvrir} />}
-                clan={<ClanDuHall parties={dans(clanVisible ? [ANCRE_PARI, ANCRE_CONSEIL, ANCRE_MARCHE] : [])} onSelect={ouvrir} />}
+                clan={<ClanDuHall parties={dans(clanVisible ? [ANCRE_PARI, ANCRE_CONSEIL] : [])} onSelect={ouvrir} />}
                 appel={<AppelDuHall parties={dans([ANCRE_ENSEMBLE])} onSelect={ouvrir} />}
                 ecran={<EcranDesTempsForts temps={tempsForts} />}
               />
@@ -423,15 +424,6 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
               La forge
             </h2>
             {active === "forge" && <AtelierDeLaForge />}
-          </Partie>
-        )}
-        {!aCreer && (
-          <Partie sansOnglets prefix={PREFIXE} id="boutique" active={active} slide={slide}>
-            <h2 id={`${PREFIXE}-onglet-boutique`} class="sr-only">
-              La boutique
-            </h2>
-            {/* La boutique est habillée en écran de jeu (21 novembre 2026) : ses propres panneaux, sans le cadre des parties d'avant. */}
-            {active === "boutique" && <Boutique marcheAPart />}
           </Partie>
         )}
         {!aCreer && (

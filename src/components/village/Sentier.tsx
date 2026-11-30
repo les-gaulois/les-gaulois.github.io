@@ -338,7 +338,7 @@ function Etal({ sentier, onAcheter }: { sentier: MonSentier; onAcheter: () => vo
           <span class="pj-ancien-prix">
             <span class="sr-only">au lieu de </span>
             <s class="tnum">{etal.prix_boutique}</s>
-            <span class="sr-only"> statères</span> à la boutique
+            <span class="sr-only"> statères</span> au plus au marché
           </span>
           {raison ? (
             <p class="pj-raison" data-testid="sentier-etal-raison">

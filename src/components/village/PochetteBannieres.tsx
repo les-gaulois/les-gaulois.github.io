@@ -144,7 +144,7 @@ export function FicheDesBannieres({ lib, mes, possedees, raison, gagnees, onOuvr
       raison={raison}
       onOuvrir={onOuvrir}
       lignes={lignesDuKit}
-      regle={<p>Les trésors du booster ne s'obtiennent qu'ici, jamais à la boutique. Le booster ne donne jamais une bannière que vous avez déjà.</p>}
+      regle={<p>Les trésors du booster ne s'obtiennent qu'ici, jamais au marché. Le booster ne donne jamais une bannière que vous avez déjà.</p>}
     />
   );
 }

@@ -167,11 +167,11 @@ export function albumDuPalier(palier: number, rarete: Exclude<RareteDObjet, type
   }
   const nom = RARETES_DES_OBJETS[rarete].nom.toLowerCase();
   const sous = !inventaire
-    ? `Un objet ${nom} de la boutique, parmi ${objets(refs.length)}`
+    ? `Un objet ${nom} de la garde-robe, parmi ${objets(refs.length)}`
     : manque > 1
-      ? `Un objet ${nom} de la boutique, parmi les ${manque} que vous n'avez pas encore`
+      ? `Un objet ${nom} de la garde-robe, parmi les ${manque} que vous n'avez pas encore`
       : manque === 1
-        ? `L'objet ${nom} de la boutique que vous n'avez pas encore`
+        ? `L'objet ${nom} de la garde-robe que vous n'avez pas encore`
         : "Vous avez tous les objets de cette rareté : ce sera un double";
   return { titre: `Palier ${palier}`, sous, libelleDesGroupes: "Montrer un rayon", elements, motDeLaChance: "à ce palier" };
 }

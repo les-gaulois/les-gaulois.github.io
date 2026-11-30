@@ -368,7 +368,7 @@ function GauloisEnGrand({ fiche, lib, inventaire, Fenetre, onFermer }: { fiche: 
           // La carte des cosmétiques, modèle unique (28 novembre 2026) : l'objet, ou le Gaulois unique (son corps seul) ; d'où
           // il vient, sous elle.
           const modele = ligne.modele ? modeleParId(ligne.modele) : null;
-          const ou = ligne.objet ? provenance(ligne.objet.emplacement, ligne.objet.id) : lien("Boutique ou booster", "gaulois-uniques");
+          const ou = ligne.objet ? provenance(ligne.objet.emplacement, ligne.objet.id) : lien("Booster des uniques", "pochettes", "modeles");
           const etat = <MotDeLaProvenance ou={ou} onAller={onFermer} />;
           return (
             <li key={ligne.partie} class="vitrine-grand-carte" data-lien={ou?.kind === "lien" ? "" : undefined}>
@@ -393,7 +393,7 @@ function GauloisEnGrand({ fiche, lib, inventaire, Fenetre, onFermer }: { fiche: 
             <CarteDeBanniereCouchee
               lib={lib}
               carte={{ id: banniere.id, nom: banniere.nom, rarete: banniere.rarete, prix: null, mot: null, marque: null }}
-              etat={<MotDeLaProvenance ou={lib.estDeLaPochette(banniere) ? lien("Booster des trésors", "pochettes", "bannieres") : lien("À la boutique", "bannieres")} onAller={onFermer} />}
+              etat={<MotDeLaProvenance ou={lib.estDeLaPochette(banniere) ? lien("Booster des trésors", "pochettes", "bannieres") : lien("Booster des bannières", "pochettes", "fanions")} onAller={onFermer} />}
             />
           </li>
         )}

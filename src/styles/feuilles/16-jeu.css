@@ -1109,7 +1109,7 @@
   margin: 0;
 }
 .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-aile {
-  grid-template-areas: "vitrine vitrine vitrine vitrine gaulois gaulois" "vitrine vitrine vitrine vitrine forge forge" "sentier sentier boutique boutique pochettes pochettes";
+  grid-template-areas: "vitrine vitrine vitrine vitrine gaulois gaulois" "vitrine vitrine vitrine vitrine forge forge" "sentier sentier marche marche pochettes pochettes";
 }
 .jeu-carte.jeu-hall:has(> .jeu-clan) > .jeu-jouer {
   grid-template-areas: "duel duel duel duel duel duel" "casino casino casino loterie loterie loterie";
@@ -1125,9 +1125,6 @@
 }
 .jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="sentier"] {
   grid-area: sentier;
-}
-.jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="boutique"] {
-  grid-area: boutique;
 }
 .jeu-carte.jeu-hall:has(> .jeu-clan) [data-partie="pochettes"] {
   grid-area: pochettes;

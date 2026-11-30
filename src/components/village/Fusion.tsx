@@ -228,11 +228,11 @@ export function Fusion({ fusion, onForge, onRelire }: { fusion: FusionDeLaForge;
       <section class="fusion fj-panneau jeu-panneau jeu-n9" aria-labelledby="fusion-titre" data-testid="fusion">
         <Ruban t="La fusion" bleu id="fusion-titre" />
         <p class="forge-mot" data-testid="fusion-sans-objet">
-          {regleDeLaRarete(ORDRE_RARETES[0]!, fusion.nombre)} Les objets de{" "}
-          <a class="forge-lien" href={`${basePath()}${ADRESSE_BOUTIQUE}`}>
-            la boutique
+          {regleDeLaRarete(ORDRE_RARETES[0]!, fusion.nombre)} Les objets des{" "}
+          <a class="forge-lien" href={`${basePath()}/village#pochettes`}>
+            boosters
           </a>{" "}
-          et des boosters se fondent ici.
+          et du marché se fondent ici.
         </p>
       </section>
     );

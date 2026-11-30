@@ -39,7 +39,7 @@ export function PochetteFamiliers({ mes, solde, gagnees = 0, onOuvrir }: { mes: 
         raison={raison}
         onOuvrir={onOuvrir}
         lignes={lignes ? lignes.map(({ rarete, chance, reste }) => ({ kind: "rarete" as const, rarete, chance: reste > 0 ? pourcent(chance) : null, touteA: "tous à vous" })) : null}
-        regle={<p>Un familier ne s'obtient qu'ici, jamais à la boutique ni au marché. Le booster ne donne jamais un familier que vous avez déjà.</p>}
+        regle={<p>Un familier ne s'obtient qu'ici, jamais au marché. Le booster ne donne jamais un familier que vous avez déjà.</p>}
       />
     </div>
   );

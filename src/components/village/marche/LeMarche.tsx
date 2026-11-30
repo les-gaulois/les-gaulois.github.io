@@ -229,8 +229,8 @@ function PartDuPrix({ prix, prixBoutique }: { prix: number | null; prixBoutique:
   if (part === null) return null;
   return (
     <span class="marche-carte-part">
-      <Px t={`${part} %`} relief="ombre" dit={`${part} % du prix de la boutique`} />
-      <Px t="du prix boutique" couleur="doux" taille="petite" plie muet classe="marche-carte-part-mots" />
+      <Px t={`${part} %`} relief="ombre" dit={`${part} % du plafond`} />
+      <Px t="du plafond" couleur="doux" taille="petite" plie muet classe="marche-carte-part-mots" />
     </span>
   );
 }
@@ -279,7 +279,7 @@ function BandeauDuVendeur({ cours, vendeurs, maintenant }: { cours: Lisible; ven
 function motsDeLaCarte(cours: Lisible, carte: CarteDuDefile, vendeurs: readonly Vendeur[] | null, maintenant: number, aujourdhui: string, doubles = 0): string {
   const dernier = derniereVente(cours);
   const pied = carte.prix !== null ? stateres(carte.prix) : (carte.mot ?? "").toLowerCase();
-  const mots = [cours.nom, placeDe(cours).toLowerCase(), RARETES[cours.rarete].nom.toLowerCase(), cours.enRayon ? null : "hors rayon", motDesDoubles(doubles) ?? null, pied, dernier ? `dernière vente ${jourEnMots(dernier.jour, aujourdhui)}` : "pas de vente ces 30 jours"];
+  const mots = [cours.nom, placeDe(cours).toLowerCase(), RARETES[cours.rarete].nom.toLowerCase(), motDesDoubles(doubles) ?? null, pied, dernier ? `dernière vente ${jourEnMots(dernier.jour, aujourdhui)}` : "pas de vente ces 30 jours"];
   if (vendeurs) {
     const v = vendeurDeLObjet(vendeurs, cours);
     if (v) mots.push(`${v.offre.a_moi ? "votre offre" : `vendu par ${v.offre.vendeur}`} à ${stateres(v.offre.prix)}, encore ${finDeLOrdre(v.offre.expire_le, maintenant).toLowerCase()}`, v.autres > 0 ? `et ${v.autres} ${v.autres > 1 ? "autres offres" : "autre offre"}` : null);
@@ -356,7 +356,7 @@ function LesObjets({ cours, vendeurs, doubles, onOuvrir }: { cours: CoursDuMarch
       prix: dernier?.prix ?? (vendeurs === null ? o.meilleureOffre : null),
       mot: dernier ? null : o.offres > 0 ? "En vente" : o.demandes > 0 || o.connu ? "Cherché" : "Pas de vente",
       // Un cadre ou un effet n'est jamais hors du rayon : la marque dit ses doubles.
-      marque: !o.enRayon ? "Hors rayon" : n > 1 ? `${fmtInt(n)} doubles` : n === 1 ? "1 double" : null,
+      marque: n > 1 ? `${fmtInt(n)} doubles` : n === 1 ? "1 double" : null,
     };
     return { ...carte, dit: motsDeLaCarte(o, carte, vendeurs, maintenant, cours.aujourdhui, n) };
   });
@@ -448,7 +448,7 @@ function SaisieDuPrix({ sens, nom, plafond, depart, occupe, onValider, onAnnuler
       </label>
       <input id="marche-prix-propose" class="marche-saisie-champ" type="number" inputMode="numeric" min={1} max={plafond} step={1} value={texte} onInput={(e) => setTexte(e.currentTarget.value)} required />
       <Px t={sens === "demande" ? "Pris tout seul dès qu'un Gaulois le vend à ce prix ou moins. Vos statères sont mis de côté." : "Vendu tout seul dès qu'un Gaulois paie ce prix ou plus."} couleur="doux" plie />
-      {!valide && <Px t={`De 1 à ${fmtInt(plafond)}, le prix de la boutique`} couleur="or" plie />}
+      {!valide && <Px t={`De 1 à ${fmtInt(plafond)}, le plafond`} couleur="or" plie />}
       <div class="marche-geste-boutons">
         <button type="submit" class="jeu-btn jeu-n9" disabled={occupe || !valide}>
           <Px t="Valider" couleur="encre" muet />
@@ -500,14 +500,14 @@ function FicheDeLObjet({
   const neon = couleurDe(cours.rarete);
   const dessin = useMemo(() => {
     const plafond = hauteurDuPrix(prixBoutique, max, H);
-    const bandes = bandesDeJours((fiche?.joursEnRayon ?? []).filter((j) => j >= depuis)).map((b) => ({ de: colonne(b.de, depuis, a, L), a: colonne(b.a, depuis, a, L) }));
+    const bandes = bandesDeJours([]).map((b) => ({ de: colonne(b.de, depuis, a, L), a: colonne(b.a, depuis, a, L) }));
     const pieces: PointDuTrait[] = cours.ventes.map((v) => [placeDuJour(v.jour, depuis, a, L), hauteurDuPrix(v.prix, max, H)]);
     const jours = pointsDuCours(cours.ventes, depuis, a, L, H, max);
     return { plafond, bandes, pieces, jours, derniere: jours[jours.length - 1] ?? null };
   }, [fiche, cours, depuis, a, max, prixBoutique]);
   const dernier = cours.ventes[cours.ventes.length - 1] ?? null;
   const mots: MotDePlanche[] = [
-    ...(prixConnu !== null ? [{ x: 3, y: dessin.plafond - 4, aGauche: true, contenu: <span class="ec-mot ec-mot-boutique">Boutique {fmtInt(prixConnu)}</span> }] : []),
+    ...(prixConnu !== null ? [{ x: 3, y: dessin.plafond - 4, aGauche: true, contenu: <span class="ec-mot ec-mot-boutique">Plafond {fmtInt(prixConnu)}</span> }] : []),
     ...dessin.bandes.filter((b) => b.a - b.de >= 24).map((b) => ({ x: Math.round((b.de + b.a) / 2), y: H - 5, secondaire: true, contenu: <span class="ec-mot">En rayon</span> })),
   ];
   const offre = fiche?.offre ?? null;
@@ -535,7 +535,6 @@ function FicheDeLObjet({
           <span class="marche-case">
             <CaseObjet objet={cours} mention={cours.connu ? `${fmtInt(cours.exemplaires)} dans le clan` : undefined} />
           </span>
-          {!cours.enRayon && <Etiquette t="Hors rayon" ton="or" dit={cours.revientLe ? `pas à la boutique avant ${jourEnMots(cours.revientLe.slice(0, 10), a)}` : "pas à la boutique cette semaine"} />}
         </div>
         <Planche
           courbe={{
@@ -614,7 +613,7 @@ function LesPrix({ cours }: { cours: CoursDuMarche }) {
   return (
     <>
       <section class="marche-parts jeu-panneau jeu-n9" aria-labelledby="marche-raretes-titre">
-        <SousTitre t="Ce qu'on paie, en part du prix boutique" id="marche-raretes-titre" icone="action-marche" />
+        <SousTitre t="Ce qu'on paie, en part du plafond" id="marche-raretes-titre" icone="action-marche" />
         <ul class="marche-parts-liste">
           {cours.parRarete.map((r) => {
             const jours = r.jours.filter((j) => j.part !== null && j.jour >= cours.depuis);

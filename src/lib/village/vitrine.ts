@@ -115,7 +115,7 @@ export function provenanceDeLObjet(emplacement: (typeof EMPLACEMENTS_OBJETS)[num
   if (possede) return { kind: "a-moi" };
   if (objet.rarete === RARETE_DIVINE) return { kind: "lien", mots: "Booster surprise", ancre: "pochettes", pochette: "surprise" };
   if (objet.rarete === RARETE_DE_SAISON) return { kind: "lien", mots: "Dernier palier de la saison", ancre: "sentier" };
-  return { kind: "lien", mots: "À la boutique", ancre: "boutique", rayon: emplacement };
+  return { kind: "lien", mots: "Au marché", ancre: "marche", rayon: emplacement };
 }
 
 /** Un nom sans accent ni majuscule, pour le comparer à ce qu'on tape. */

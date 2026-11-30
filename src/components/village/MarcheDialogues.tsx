@@ -256,7 +256,7 @@ export function DialogueVente({
                 data-testid="marche-prix"
               />
               <p id="marche-prix-aide" class="info-discrete mt-1">
-                De 1 à {fmtInt(plafond)}, son prix à la boutique.
+                De 1 à {fmtInt(plafond)}, son plafond.
               </p>
             </div>
           )}
@@ -446,7 +446,7 @@ export function DialogueDemande({
               data-testid="demande-prix"
             />
             <p id="demande-prix-aide" class="info-discrete mt-1">
-              De 1 à {fmtInt(plafond)}, son prix à la boutique.
+              De 1 à {fmtInt(plafond)}, son plafond.
             </p>
           </div>
           {prixRefuse && (
