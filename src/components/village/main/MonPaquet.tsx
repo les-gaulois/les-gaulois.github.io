@@ -700,13 +700,13 @@ function TonDeck({
           ))}
         </ul>
         <h5>Les défenses</h5>
-        <p>Dans l'ordre : le chef d'en face (contre-espion, armure de bronze), le leurre, le SAM (qui renvoie le piège), le bouclier. Un leurre qui n'a rien arrêté vole comme un corsaire.</p>
+        <p>Les pièges visent toujours le plus gros multiplicateur d'en face. Ils ratent, dans l'ordre, contre le chef d'en face (contre-espion, armure de bronze), le leurre (silo compris) et le bouclier. Un leurre qui n'a rien arrêté vole comme un corsaire.</p>
         <h5>{`${R.genres.length} bonus`}</h5>
-        <p>Une carte sans piège sur deux garde son bonus classique (fois, et plus sous sa condition). L'autre prend un genre ; les légendaires, de saison et divines en prennent toujours un fort (chaîne, écho, montée, pari, homme du front). Les chiffres sont ceux d'une carte épique.</p>
+        <p>Chaque emplacement a sa condition : l'arme multiplie plus si tu es devant, la tête dans une pose de 5 cartes, le haut si tu es derrière, les pieds après une manche gagnée, le bas dès la manche 6. Une carte sans piège sur deux garde ce bonus classique ; l'autre prend l'un des deux genres de son emplacement, et les légendaires, de saison et divines le second, le plus fort. Les chiffres sont ceux d'une carte épique.</p>
         <ul>
           {R.genres.map((x) => (
             <li key={x.nom}>
-              <b>{x.nom}</b> : {x.texte}
+              <b>{x.nom}</b> ({x.precision}) : {x.texte}
             </li>
           ))}
         </ul>

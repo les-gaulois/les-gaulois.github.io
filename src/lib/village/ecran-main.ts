@@ -17,7 +17,7 @@ import {
   EPIQUE,
   FAMILLES,
   FAMILLES_DE_FAMILIERS,
-  GENRES,
+  GENRES_DE_L_EMPLACEMENT,
   MIROIR,
   MIRV,
   MOTS,
@@ -433,17 +433,18 @@ const RARETES_DES_PIEGES = ["base", "commune", "peu commune", "épique", "mystiq
 const EXEMPLE_DE_GENRE = CARTES_DE_LA_MAIN.find((c) => c.rar === EPIQUE && c.effet !== PIEGE);
 const capitale = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 /**
- * Les règles du deck (version 3) en mots, tirées du moteur : les 13 pièges et leurs raretés, les 13 genres de bonus (l'exemple
- * d'une carte épique), les 6 doctrines et les 14 chefs, chacun avec son porteur.
+ * Les règles du deck en mots, tirées du moteur : les pièges en jeu et leurs raretés (6 depuis les règles lisibles du 30 novembre
+ * 2026), les genres de bonus en jeu et leur emplacement (10, deux par emplacement ; l'exemple d'une carte épique), les 6
+ * doctrines et les 14 chefs, chacun avec son porteur.
  */
 export function reglesDuDeck(): { pieges: RegleEnMots[]; genres: RegleEnMots[]; doctrines: RegleEnMots[]; chefs: RegleEnMots[] } {
-  const pieges = SORTES.map((_, s) => ({
+  const pieges = SORTES.flatMap((_, s) => (SORTES_PAR_RARETE.some((p) => p.includes(s)) ? [s] : [])).map((s) => ({
     nom: NOMS_DES_SORTES[s] ?? "",
     texte: capitale(texteDuPiege(s, 1).replace(/^Piège( armé| qui défend)? : /, "").replace("d’une tête d’en face", "d’une carte de son emplacement")),
     precision: SORTES_PAR_RARETE.flatMap((p, r) => (p.includes(s) ? [RARETES_DES_PIEGES[r]!] : [])).join(", "),
   }));
   const genres = EXEMPLE_DE_GENRE
-    ? GENRES.flatMap((_, g) => (g ? [{ nom: NOMS_DES_GENRES[g] ?? "", texte: texteSurLaCarte({ ...EXEMPLE_DE_GENRE, effet: 0, sorte: -1, genre: g, frontDuGenre: 1, fetiche: false }), precision: "" }] : []))
+    ? GENRES_DE_L_EMPLACEMENT.flatMap((deux, slot) => deux.map((g) => ({ nom: NOMS_DES_GENRES[g] ?? "", texte: texteSurLaCarte({ ...EXEMPLE_DE_GENRE, effet: 0, sorte: -1, genre: g, frontDuGenre: 1, fetiche: false }), precision: NOMS_DES_EMPLACEMENTS[slot] ?? "" })))
     : [];
   const doctrines = NOMS_DES_DOCTRINES.flatMap((nom, d) => (d ? [{ nom, texte: TEXTES_DES_DOCTRINES[d] ?? "", precision: "" }] : []));
   const chefs = NOMS_DES_CHEFS.flatMap((nom, k) => (k ? [{ nom, texte: TEXTES_DES_CHEFS[k] ?? "", precision: PORTEURS_DES_CHEFS[k] ?? "" }] : []));

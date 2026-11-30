@@ -97,7 +97,7 @@ function Enigme({ e, rang, fermer, reussie }: { e: EnigmeDeLaMain; rang: number;
         <p class="mgb-but">
           Manche {e.manche}
           {usure ? ", l'usure frappe" : ""}. Trouve la pose qui fait tomber la machine cette manche, sans tomber toi-même.
-          {FRONTS_EN_MOTS[e.front] ? ` Front : ${FRONTS_EN_MOTS[e.front]!.nom.toLowerCase()}, ${FRONTS_EN_MOTS[e.front]!.texte.toLowerCase()}` : ""}
+          {e.front > 0 && FRONTS_EN_MOTS[e.front] ? ` Front : ${FRONTS_EN_MOTS[e.front]!.nom.toLowerCase()}, ${FRONTS_EN_MOTS[e.front]!.texte.toLowerCase()}` : ""}
         </p>
         <section class="mgb-camp" aria-label="La machine">
           <h3 class="mgb-tete">

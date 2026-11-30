@@ -407,11 +407,11 @@ export function RegarderLeMatch({ match, retour }: { match: number; retour: () =
       : ouverte
         ? `MANCHE ${m.manche} : ${reste} S POUR POSER`
         : `MANCHE ${m.manche} S'OUVRE`;
-  // Le coup de la dernière manche : qui frappe, et de combien ; sans gagnant, une mêlée (version 2 : deux scores à un dixième
-  // l'un de l'autre, égaux compris).
+  // Le coup de la dernière manche : qui frappe, et de combien ; sans gagnant, une égalité (depuis les règles lisibles du
+  // 30 novembre 2026, plus de mêlée).
   const coup = (x: NonNullable<typeof d>): string =>
     x.gagnant < 0
-      ? "MÊLÉE, CHACUN PERD"
+      ? "ÉGALITÉ, PERSONNE NE FRAPPE"
       : `${nom(x.gagnant as 0 | 1)} FRAPPE DE ${x.degats}`;
   const resultat = d && !r ? `MANCHE ${d.num} : ${coup(d)}` : r && r.coup && d ? coup(d) : null;
   const panneau = (

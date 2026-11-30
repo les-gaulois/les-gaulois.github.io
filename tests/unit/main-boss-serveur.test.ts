@@ -58,8 +58,8 @@ const sources = async (uid: string): Promise<string[]> =>
 describe("le boss du jour sur le serveur", () => {
   it("la dernière migration qui porte le bloc des boss le recopie depuis boss.ts", () => {
     const avecBloc = migrations().filter((m) => readFileSync(`supabase/migrations/${m}`, "utf8").includes("-- <main-boss>"));
-    // la phase 5, puis les versions 2 et 3 des règles, qui règlent de nouveau leur territoire en plus
-    expect(avecBloc).toEqual([MIGRATION, "20261129010000_main_de_gaulois_v2.sql", "20261130003000_main_de_gaulois_v3.sql"]);
+    // la phase 5, puis les versions 2 et 3 des règles et les règles lisibles (version 4), qui règlent de nouveau leur territoire en plus
+    expect(avecBloc).toEqual([MIGRATION, "20261129010000_main_de_gaulois_v2.sql", "20261130003000_main_de_gaulois_v3.sql", "20261201000000_main_de_gaulois_lisible.sql"]);
     const sql = readFileSync(`supabase/migrations/${avecBloc.at(-1)!}`, "utf8").replace(/\r\n/g, "\n");
     expect(blocDansLaMigration(sql, "boss")).toBe(blocSqlDesBoss());
   });

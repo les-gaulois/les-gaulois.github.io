@@ -10,7 +10,6 @@ import {
   DOCTRINES,
   ECONOME,
   FAMILLES,
-  GENRES,
   GENRES_EN_BREF,
   JOUEUR,
   MINES,
@@ -23,7 +22,6 @@ import {
   PIEGE,
   REGLES,
   SILO,
-  SORTES,
   SORTES_EN_BREF,
   V3,
   bonusDe,
@@ -265,13 +263,13 @@ describe("écran de la main de Gaulois : la version 3", () => {
     expect(piegesArmesEnMots([{ sorte: -1 }, { sorte: -1 }], false)).toBe("2 PIÈGES ARMÉS");
   });
 
-  it("écrit les règles du deck depuis le moteur : 13 pièges et leurs raretés, 13 bonus, 6 doctrines, 14 chefs", () => {
+  it("écrit les règles du deck depuis le moteur : 6 pièges et leurs raretés, 10 bonus et leur emplacement, 6 doctrines, 14 chefs", () => {
     const R = reglesDuDeck();
-    expect(R.pieges).toHaveLength(SORTES.length);
-    expect(R.genres).toHaveLength(GENRES.length - 1);
     expect(R.doctrines).toHaveLength(DOCTRINES.length - 1);
     expect(R.chefs).toHaveLength(CHEFS.length - 1);
-    expect([R.pieges.length, R.genres.length, R.doctrines.length, R.chefs.length]).toEqual([13, 13, 6, 14]);
+    expect([R.pieges.length, R.genres.length, R.doctrines.length, R.chefs.length]).toEqual([6, 10, 6, 14]);
+    expect(R.pieges.map((x) => x.nom)).toEqual(["Corsaire", "Leurre", "Miroir", "Champ de mines", "Trahison", "Silo à missiles"]);
+    expect(R.genres.map((x) => x.precision)).toEqual(["Arme", "Arme", "Tête", "Tête", "Haut", "Haut", "Pieds", "Pieds", "Bas", "Bas"]);
     for (const x of [...R.pieges, ...R.genres, ...R.doctrines, ...R.chefs]) {
       expect(x.nom.length).toBeGreaterThan(0);
       expect(x.texte.length).toBeGreaterThan(0);

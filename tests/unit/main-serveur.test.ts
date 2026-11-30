@@ -181,7 +181,7 @@ async function rejouer(uid: string, niveau: NiveauDeLaMain, numero: number, paqu
 describe("la main de Gaulois jouée par l'écran", () => {
   it("rend, partie après partie, le même duel que le moteur rejoué dans le même ordre", async () => {
     // Le hasard du serveur fixé par une graine : le nombre de manches des quatre parties ne dépend plus du tirage du jour.
-    await db.query("insert into public.t_hasard_fixe (graine) values ('main-serveur-17')");
+    await db.query("insert into public.t_hasard_fixe (graine) values ('main-serveur-21')");
     try {
       await quatreParties();
       // le hasard fixé a bien servi : sans lui, le serveur aurait tiré dans le vrai hasard
@@ -215,14 +215,15 @@ describe("la main de Gaulois jouée par l'écran", () => {
       rares += r.rares;
       pieges += r.pieges;
     }
-    // Avec la graine « main-serveur-17 » (version 3 des règles) : toujours 45 manches, 2 tirages rares (la farce des Drôles)
-    // et 77 lignes de pièges (version 3 : chaque piège dit ce qu'il a fait, même sans rien prendre). Plus de 30 manches, pour que la comparaison couvre beaucoup de manches : si un changement du
+    // Avec la graine « main-serveur-21 » (règles lisibles, version 4) : toujours 35 manches, 2 tirages rares (la farce des
+    // Drôles) et 56 lignes de pièges (chaque piège dit ce qu'il a fait, même sans rien prendre). La graine 17 de la version 3
+    // ne tirait plus aucune farce. Plus de 30 manches, pour que la comparaison couvre beaucoup de manches : si un changement du
     // serveur ou du moteur change ces nombres, les remesurer sans passer sous 30 manches ni à 0 tirage rare ou piège (au
     // besoin, une autre graine).
     expect(manches).toBeGreaterThan(30);
     expect(rares).toBeGreaterThan(0);
     expect(pieges).toBeGreaterThan(0);
-    expect([manches, rares, pieges]).toEqual([45, 2, 77]);
+    expect([manches, rares, pieges]).toEqual([35, 2, 56]);
     const e = ok(await etat(titulaire));
     expect(e.partie).toBeNull();
     expect(e.derniere).toMatchObject({ fini: true, niveau: "econome", numero: 1 });
@@ -233,7 +234,7 @@ describe("la main de Gaulois jouée par l'écran", () => {
   it("montre la collection, les familiers, le paquet de départ et les paquets", async () => {
     const uid = await nouveauMembre(db);
     const e0 = ok(await commeMembre<Reponse<EtatDeLaMain>>(db, titulaire, "select public.get_main_gaulois() as r"));
-    expect(e0).toMatchObject({ ouvert: false, version: 3, depart: { cartes: [...PAQUET_DE_DEPART] }, decks: [], chefs: [1, 2, 3] });
+    expect(e0).toMatchObject({ ouvert: false, version: 4, depart: { cartes: [...PAQUET_DE_DEPART] }, decks: [], chefs: [1, 2, 3] });
     expect(e0.paquets.map((p) => [p.numero, p.defense, p.refus])).toEqual([[1, true, null], [2, false, null]]);
     // un membre neuf : les cartes de base, aucun familier ; le familier de départ est celui que son Gaulois montre
     await db.query("update internal.main_ouverte set ouvert = true where id");
@@ -428,7 +429,9 @@ describe("l'interrupteur et les droits de la main de Gaulois", () => {
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where (n.nspname = 'internal' and p.proname like 'main\\_%') or (n.nspname = 'public' and p.proname like '%main\\_gaulois')`)).rows;
     expect(new Set(droits.map((d) => d.f))).toEqual(new Set([...internes, ...publiques]));
-    expect(droits.length).toBe(internes.length + publiques.length);
+    // les règles lisibles (version 4) ajoutent une seconde signature à internal.main_effet et internal.main_genre (avec l'emplacement)
+    expect(droits.length).toBe(internes.length + publiques.length + 2);
+    expect(droits.filter((d) => d.f === "internal.main_effet" || d.f === "internal.main_genre")).toHaveLength(4);
     for (const d of droits) {
       expect(d.anon, d.f).toBe(false);
       expect(d.auth, d.f).toBe(d.f.startsWith("public."));

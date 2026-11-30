@@ -8,8 +8,8 @@ import {
   AUTOMATE, AXOLOTL, BATISSEUR, BLOCUS, BOMBARDIER, BOUCLIER, CALME, CAPITALE, CARTES_DE_LA_MAIN, CARTE_DE_LA_MAIN, CHAINE, CIBLE,
   CLASSIQUE, CONDITIONS, CONTRE_ESPION, CORSAIRE, DEBARQUEMENT, DERNIER_CARRE, DIPLOMATE, DIVIN, DRAGON, ECHO, ECONOME, EMBARGO,
   FAMILLES, GENRES, GIVRE, GRAND_COUP, GUERRE_TOTALE, HOMME_DU_FRONT, LEURRE, LEZARD, LOUP, MAGMA, MINES, MIROIR, MIRV, MONTEE, NAVIRE,
-  PAQUET_DE_DEPART, PARI, PIEGE, PIRATE, PORT, RAVITAILLEMENT, RELANCE, RETOUR, REVANCHE, SAM, SANGLIER, SILO, SORTES, SORTES_PAR_RARETE,
-  SOUFFLE, SQUELETTE, TRAHISON, USINE, V3, VERSION_DE_LA_MAIN, VISITEUR, avantLaPose, campDeLaV3, carteDeLaMain, cartesDuPaquet,
+  PAQUET_DE_DEPART, PARI, PIEGE, PIRATE, PORT, RAVITAILLEMENT, RELANCE, RETOUR, REVANCHE, SAM, SANGLIER, SILO, SORTES_PAR_RARETE,
+  SOUFFLE, SQUELETTE, TRAHISON, USINE, V3, VERSION_DE_LA_MAIN, VISITEUR, GENRES_DE_L_EMPLACEMENT, avantLaPose, campDeLaV3, carteDeLaMain, cartesDuPaquet,
   debutDeManche, defausser, duelEntier, echangerReserve, effetEnBref, hasardDe, nouveauDuel, paquetModeste, relancer, resoudre, scoreDe,
   texteDeLEffet,
 } from "../../supabase/functions/code-discord/duel/main/index.ts";
@@ -45,8 +45,8 @@ const manche = (c: Camp, a: Camp, o: { front?: number; num?: number; masks?: [nu
 const proie = (slot = 1): CarteDeLaMain => bonus(slot);
 
 describe("les cartes de la version 3", () => {
-  it("tirent leur effet du seul nom, le même pour tous", () => {
-    expect(VERSION_DE_LA_MAIN).toBe(3);
+  it("tirent leur effet du nom et de l'emplacement, le même pour tous (règles lisibles)", () => {
+    expect(VERSION_DE_LA_MAIN).toBe(4);
     for (const c of CARTES_DE_LA_MAIN) {
       expect(carteDeLaMain(c.id)).toEqual(c);
       if (c.effet === PIEGE) {
@@ -56,7 +56,10 @@ describe("les cartes de la version 3", () => {
         expect(c.sorte).toBe(-1);
         expect(c.genre).toBeGreaterThanOrEqual(0);
         expect(c.genre).toBeLessThan(GENRES.length);
-        if (c.rare) expect([CHAINE, ECHO, MONTEE, PARI, HOMME_DU_FRONT]).toContain(c.genre);
+        // deux genres par emplacement, le second pour une légendaire, de saison ou divine (une chaîne sans famille devient un écho)
+        const deux = GENRES_DE_L_EMPLACEMENT[c.slot]!;
+        if (c.rare) expect(c.genre === deux[1] || (deux[1] === CHAINE && c.genre === ECHO)).toBe(true);
+        else expect([CLASSIQUE, ...deux, ...(deux.includes(CHAINE) ? [ECHO] : [])]).toContain(c.genre);
         if (c.genre === CHAINE) expect(c.fam).toBeGreaterThanOrEqual(0);
         expect(c.frontDuGenre).toBeGreaterThanOrEqual(1);
         expect(c.frontDuGenre).toBeLessThanOrEqual(6);
@@ -68,7 +71,8 @@ describe("les cartes de la version 3", () => {
     const classiques = ordinaires.filter((c) => c.genre === CLASSIQUE).length / ordinaires.length;
     expect(classiques).toBeGreaterThan(0.4);
     expect(classiques).toBeLessThan(0.6);
-    expect(new Set(CARTES_DE_LA_MAIN.filter((c) => c.effet === PIEGE).map((c) => c.sorte)).size).toBe(SORTES.length);
+    expect(new Set(CARTES_DE_LA_MAIN.filter((c) => c.effet === PIEGE).map((c) => c.sorte))).toEqual(new Set(SORTES_PAR_RARETE.flat()));
+    expect(new Set(SORTES_PAR_RARETE.flat()).size).toBe(6);
   });
   it("comptent la fétiche une rareté au-dessus, jamais un piège", () => {
     const ids = [...PAQUET_DE_DEPART];
@@ -84,7 +88,7 @@ describe("les cartes de la version 3", () => {
   it("disent leur effet en mots", () => {
     expect(effetEnBref(piege(0, MIRV))).toBe("MIRV");
     expect(effetEnBref(bonus(0, USINE))).toBe("Usine");
-    expect(texteDeLEffet(piege(0, SILO))).toBe(`Piège armé : à la manche suivante, ${V3.silo} de territoire en moins en face, sauf si l’autre pose un SAM.`);
+    expect(texteDeLEffet(piege(0, SILO))).toBe(`Piège armé : à la manche suivante, ${V3.silo} de territoire en moins en face, sauf si l’autre pose un leurre.`);
     expect(texteDeLEffet(bonus(0, USINE, 3))).toBe("Usine : fois 1,75 ; fois 0,25 de plus par carte de base de la pose.");
     expect(texteDeLEffet(bonus(0, PARI, 3))).toBe("Pari : fois 3 ; si tu perds la manche, 10 de territoire en moins.");
   });

@@ -18,8 +18,9 @@ import { graineEparpillee, paquetRiche } from "../../scripts/essai-main-de-gaulo
 import { DOSSIER_DES_MIGRATIONS, baseDeTest, migrations, texteDeMigration } from "./banc-pglite";
 import { ATTENDU, NOM, texteAColler } from "../../scripts/a-coller-main-de-gaulois-v3";
 import { ATTENDU as ATTENDU_V2, NOM as NOM_V2, texteAColler as texteAColler_V2 } from "../../scripts/a-coller-main-de-gaulois-v2";
+import { ATTENDU as ATTENDU_V4, NOM as NOM_V4, texteAColler as texteAColler_V4 } from "../../scripts/a-coller-main-de-gaulois-lisible";
 
-const MIGRATION = "20261130003000_main_de_gaulois_v3.sql";
+const MIGRATION = "20261201000000_main_de_gaulois_lisible.sql";
 let db: PGlite;
 beforeAll(async () => {
   db = await baseDeTest();
@@ -93,8 +94,10 @@ describe("la main de Gaulois sur le serveur", () => {
   it("s'installe deux fois sans erreur, et la ligne de contrôle le dit", async () => {
     const res = await db.exec(texteDeMigration(MIGRATION));
     const pieges = CARTES_DE_LA_MAIN.filter((c) => c.effet === PIEGE).length, bonus = CARTES_DE_LA_MAIN.filter((c) => c.genre > 0).length;
-    expect(res.at(-1)!.rows[0]).toEqual({ controle: `main de Gaulois : règles version ${VERSION_DE_LA_MAIN}, ${pieges} pièges de ${SORTES.length} sortes, ${bonus} bonus nouveaux sur ${CARTES_DE_LA_MAIN.length} cartes, fermée` });
-    expect(VERSION_DE_LA_MAIN).toBe(3);
+    const sortes = new Set(CARTES_DE_LA_MAIN.filter((c) => c.effet === PIEGE).map((c) => c.sorte)).size;
+    expect(res.at(-1)!.rows[0]).toEqual({ controle: `main de Gaulois : règles lisibles, version ${VERSION_DE_LA_MAIN}, ${pieges} pièges de ${sortes} sortes, ${bonus} bonus sur ${CARTES_DE_LA_MAIN.length} cartes, fermée` });
+    expect(VERSION_DE_LA_MAIN).toBe(4);
+    expect(sortes).toBe(6);
     expect(await une("select ouvert as r from internal.main_ouverte where id")).toBe(false);
   });
 
@@ -112,7 +115,9 @@ describe("la main de Gaulois sur le serveur", () => {
     const lignes = (await db.query<{ objet: string; rang: number; slot: number; rar: number; fam: number; pieces: number; k: number[]; effet: number }>("select objet, rang, slot, rar, fam, pieces, k, effet, sorte, genre, front_g from internal.main_cartes order by rang")).rows;
     expect(lignes).toEqual(CARTES_DE_LA_MAIN.map((c) => ({ objet: c.id, rang: c.rang, slot: c.slot, rar: c.rar, fam: c.fam, pieces: c.pieces, k: [...c.k], effet: c.effet,
       sorte: c.sorte, genre: c.genre, front_g: c.effet === PIEGE ? 0 : c.frontDuGenre })));
-    expect(new Set(CARTES_DE_LA_MAIN.map((c) => c.genre)).size).toBe(GENRES.length);
+    // les règles lisibles : le bonus classique et dix genres, deux par emplacement ; six sortes de pièges
+    expect(new Set(CARTES_DE_LA_MAIN.map((c) => c.genre)).size).toBe(11);
+    expect(GENRES.length).toBe(14);
     // les mots-clés valent 0 ; à peu près une carte sur trois de la base au mystique est un piège, aucune ultra rare
     expect(CARTES_DE_LA_MAIN.every((c) => c.k.every((v) => v === 0))).toBe(true);
     const ordinaires = CARTES_DE_LA_MAIN.filter((c) => c.rar <= 4), pieges = ordinaires.filter((c) => c.effet === PIEGE).length;
@@ -233,19 +238,22 @@ describe("la main de Gaulois sur le serveur", () => {
         for (const mv of m.rapport.mouvements) causes.add(mv.cause);
       }
     }
-    // chaque sorte de piège a pris, et les défenses, les pièges armés, les chefs et les cartes prises ont joué
-    for (let s = 0; s < SORTES.length; s++) if (![2, 4, 6, 10].includes(s)) expect(issues, SORTES[s]).toContain(`${s}:prend`);
+    // les six pièges des règles lisibles ont joué : le corsaire, le miroir et la trahison ont pris, le leurre a paré et volé,
+    // le champ de mines a sauté, le silo a explosé et a été désamorcé ; les défenses et les chefs ont joué
+    for (const s of [0, 3, 9]) expect(issues, SORTES[s]).toContain(`${s}:prend`);
     for (const x of ["2:prend", "4:saute", "10:explose", "10:desamorce"]) expect(issues).toContain(x);
-    for (const x of ["leurre", "sam", "bouclier", "chef", "vide"]) expect([...issues].some((y) => y.endsWith(":" + x)), x).toBe(true);
+    for (const x of ["leurre", "bouclier", "chef", "vide"]) expect([...issues].some((y) => y.endsWith(":" + x)), x).toBe(true);
+    expect([...issues].filter((y) => ![0, 2, 3, 4, 9, 10, -2].includes(Number(y.split(":")[0])))).toEqual([]);
     expect(chefs.size).toBeGreaterThanOrEqual(10);
-    for (const x of ["retour", "ravitaillement", "pari", "silo", "chef", "revenant"]) expect(causes, x).toContain(x);
-    expect(otages).toBeGreaterThan(0);
-    // l'essai passe bien par les tirages, les pièges, les mêlées, tous les fronts et les alliances
+    for (const x of ["ravitaillement", "pari", "silo", "chef", "revenant"]) expect(causes, x).toContain(x);
+    expect(otages).toBe(0);
+    // l'essai passe bien par les tirages, les pièges et les alliances ; plus de mêlée ni de front (règles lisibles)
     expect(manches).toBeGreaterThan(1200);
     expect(farces).toBeGreaterThan(0);
     expect(pieges).toBeGreaterThan(0);
-    expect(melees).toBeGreaterThan(0);
-    expect(fronts.size).toBe(FRONTS.length);
+    expect(melees).toBe(0);
+    expect([...fronts]).toEqual([0]);
+    expect(FRONTS.length).toBe(7);
     expect(alliances).toBeGreaterThan(0);
   }, 600_000);
 });
@@ -261,10 +269,13 @@ describe("le fichier à coller de la version 3", () => {
       const r = await base.exec(texteAColler());
       expect(r.at(-1)!.rows[0], `passage ${i + 1}`).toEqual({ controle: ATTENDU });
     }
-    // la partie d'avant passe aux nouvelles règles à sa manche suivante : la sorte, le genre et le front de chaque place
-    const c = (await base.query<{ c: { sortes: number[]; genres: number[]; rars_e: number[]; posees: number[]; doctrine: number; chef: number; reserve: string[]; vie: number } }>(
+    // puis les règles lisibles (version 4), collées après elle : la partie d'avant passe aux règles d'aujourd'hui à sa manche
+    // suivante, l'effet, la sorte et le genre de chaque place compris
+    expect((await base.exec(texteAColler_V4())).at(-1)!.rows[0]).toEqual({ controle: ATTENDU_V4 });
+    const c = (await base.query<{ c: { effets: number[]; sortes: number[]; genres: number[]; rars_e: number[]; posees: number[]; doctrine: number; chef: number; reserve: string[]; vie: number } }>(
       "select to_jsonb(internal.main_camp_v3(jsonb_populate_record(null::internal.main_camp, $1::jsonb), 3)) as c", [ancien])).rows[0]!.c;
     const cartes = Array.from({ length: 20 }, (_, p) => CARTES_DE_LA_MAIN[ancien.cartes[p * 28]! - 1]!);
+    expect(c.effets).toEqual(cartes.map((x) => x.effet));
     expect(c.sortes).toEqual(cartes.map((x) => x.sorte));
     expect(c.genres).toEqual(cartes.map((x) => x.genre));
     expect(c.rars_e).toEqual(cartes.map((x) => x.rar));
@@ -296,7 +307,9 @@ describe("le fichier à coller de la version 2", () => {
       "select to_jsonb(internal.main_camp_v2(jsonb_populate_record(null::internal.main_camp, $1::jsonb), 3)) as c", [ancien])).rows[0]!.c;
     expect(c.cartes.filter((v, i) => i % 28 >= 5 && v > 0)).toEqual([]);
     expect(c.effets).toHaveLength(ancien.cartes.length / 28);
-    expect(c.effets).toEqual(Array.from({ length: c.effets.length }, (_, p) => CARTES_DE_LA_MAIN[ancien.cartes[p * 28]! - 1]!.effet));
+    // l'effet de la version 2 : piège, sinon la condition tirée du nom (avant les règles lisibles, où elle suit l'emplacement)
+    const effetV2 = (x: CarteDeLaMain): number => (x.rar <= 4 && hache(x.id + "p") % 100 < 33 ? PIEGE : hache(x.id) % 14);
+    expect(c.effets).toEqual(Array.from({ length: c.effets.length }, (_, p) => effetV2(CARTES_DE_LA_MAIN[ancien.cartes[p * 28]! - 1]!)));
     expect(c.bonus.every((v) => v === 0)).toBe(true);
     expect(c).toMatchObject({ vie: 200, num: 3, front: 0, issue: 0 });
     await base.close();
@@ -307,5 +320,22 @@ describe("le fichier à coller de la version 2", () => {
     await expect(sans.exec(texteAColler_V2())).rejects.toThrow(/pas installés/);
     await sans.query("rollback");
     await sans.close();
+  }, 120_000);
+});
+
+describe("le fichier à coller des règles lisibles (version 4)", () => {
+  it("s'installe sur le vrai projet tel qu'il est, deux fois, et la dernière ligne le dit", async () => {
+    const base = await baseDeTest({ sauf: migrations().filter((m) => m >= `${NOM_V4}.sql`) });
+    for (let i = 0; i < 2; i++) {
+      const r = await base.exec(texteAColler_V4());
+      expect(r.at(-1)!.rows[0], `passage ${i + 1}`).toEqual({ controle: ATTENDU_V4 });
+    }
+  }, 120_000);
+
+  it("s'arrête sans rien changer quand la version 3 n'est pas installée", async () => {
+    const sans = await baseDeTest({ sauf: migrations().filter((m) => m >= "20261130003000") });
+    await expect(sans.exec(texteAColler_V4())).rejects.toThrow(/pas installée/);
+    await sans.query("rollback");
+    expect((await sans.query<{ v: number }>("select internal.main_version() as v")).rows[0]!.v).toBe(2);
   }, 120_000);
 });

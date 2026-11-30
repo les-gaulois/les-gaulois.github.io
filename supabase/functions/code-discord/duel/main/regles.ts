@@ -33,7 +33,7 @@ import { CATALOGUE_DU_DUEL } from "../catalogue.ts";
 import { FAMILIERS } from "../../familiers/index.ts";
 
 /** La version des règles, que dit la ligne de contrôle de la migration. */
-export const VERSION_DE_LA_MAIN = 3;
+export const VERSION_DE_LA_MAIN = 4;
 
 export const EMPLACEMENTS = ["arme", "tete", "haut", "pieds", "bas"] as const;
 export const ARME = 0, TETE = 1, HAUT = 2, PIEDS = 3, BAS = 4;

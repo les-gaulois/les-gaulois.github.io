@@ -158,7 +158,7 @@ export function MatchEnDirect({ match: m, lien, retour }: { match: MatchDeLaMain
       </div>
       <p class="ms-temps" role="status" data-testid="main-salles-temps">
         <Px t={`Manche ${m.manche}`} couleur="texte" />
-        {FRONTS_EN_MOTS[m.moi.front] && <span>{`Front : ${FRONTS_EN_MOTS[m.moi.front]!.nom.toLowerCase()}, ${FRONTS_EN_MOTS[m.moi.front]!.texte.toLowerCase()}`}</span>}
+        {m.moi.front > 0 && FRONTS_EN_MOTS[m.moi.front] && <span>{`Front : ${FRONTS_EN_MOTS[m.moi.front]!.nom.toLowerCase()}, ${FRONTS_EN_MOTS[m.moi.front]!.texte.toLowerCase()}`}</span>}
         <span>
           {temps.phase === "revelation" ? "La manche s'ouvre…" : temps.phase === "echu" ? "Temps écoulé." : `${temps.secondes} secondes pour poser.`}
         </span>
