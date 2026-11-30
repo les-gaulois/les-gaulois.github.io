@@ -16,6 +16,14 @@
  * multiplicateur de carte (son effet en relief, `fx.ts` et `fx3d.ts`), la farce des Drôles, le combo, les pièges, la
  * machine ; puis le résultat au milieu, et la manche suivante qui vient seule. Aucune animation ne change une valeur : les
  * chiffres sont ceux du moteur et du rapport du serveur.
+ *
+ * Version 3 (29 novembre 2026, maquette « Duel aux mille decks » validée par le pilote) : le chef joué s'annonce avant la
+ * combinaison ; chaque multiplicateur dit le nom de son genre ; chaque piège s'annonce seul, dans l'ordre du moteur, avec ce
+ * qu'il a fait (`annonceDuPiege`) et le score juste après lui ; le revenant se dit sans chiffre. Sous ta carte, tes pièges
+ * armés (ceux d'en face, en nombre), les boutons CHEF (`mainDeGaulois.jouerChef`) et RÉSERVE (`echangerReserve`, une fois
+ * par duel, la carte choisie de ta main contre une de ta réserve) ; dans la main d'en face, les cartes que montrent
+ * l'espion et l'augure ; sur tes cartes, PRISE (débarquement) et FÉTICHE. Une partie commencée avant la version 3 n'a rien de
+ * tout cela : l'écran la joue comme avant.
  */
 import type { ComponentChildren, JSX } from "preact";
 import { createPortal } from "preact/compat";
@@ -43,10 +51,12 @@ import {
   combinaisonsDeLaMain,
   enFois,
   famillesEnJeu,
+  annonceDuPiege,
   ficheDeLaMain,
   masqueDesPlaces,
   nomDeLaFamille,
   nomDeLaFamilleDuFamilier,
+  piegesArmesEnMots,
   rareteDuFamilier,
   sansPoint,
   texteDuCompagnon,
@@ -57,7 +67,12 @@ import {
   FAMILLES,
   CIEL,
   FERME,
+  GENRES_EN_BREF,
+  NOMS_DES_CHEFS,
+  NOMS_DES_GENRES,
   REGLES,
+  TEXTES_DES_CHEFS,
+  CORBEAU,
   VIF,
   cartesDuPaquet,
   detailDuScore,
@@ -66,6 +81,8 @@ import {
   refusDeLaDefausse,
   refusDeLaPose,
   scoreDe,
+  type Camp,
+  type CarteDeLaMain,
   type DetailDuScore,
   effetsDeLaPose,
 } from "../../../../supabase/functions/code-discord/duel/main/index";
@@ -145,6 +162,16 @@ const QUI = ["TOI", "MACHINE"] as const;
 const signe = (n: number): string => (n < 0 ? "MOINS " : "PLUS ") + Math.abs(n);
 const px = (cases: number): string => `${cases * U}px`;
 const pluriel = (n: number, un: string, plusieurs: string): string => `${n} ${n > 1 ? plusieurs : un}`;
+/**
+ * Les cartes posées d'un camp, lues à leur place dans son paquet (sa fétiche comprise : `campDuMoteur`) ; une carte que le
+ * paquet ne connaît pas à cette place se lit par son nom.
+ */
+function cartesPosees(c: Camp, places: readonly number[], ids: readonly string[]): CarteDeLaMain[] {
+  return ids.map((id, k) => {
+    const x = c.paquet[places[k] ?? -1];
+    return x && x.id === id ? x : cartesDuPaquet([id])[0]!;
+  });
+}
 /** Le multiplicateur total d'un détail (combinaison et familier), en centièmes. */
 const multTotal = (d: DetailDuScore): number => Math.floor((d.mult * d.fois) / 100);
 /** La secousse de la planche quand un gros effet tombe (rien avec « réduire les animations » ni la pause). */
@@ -169,7 +196,7 @@ function familierDeLaMachine(fam: number, rang: number, partie: number): Familie
 
 const ETAPES = [
   { titre: "CHOISIS TES CARTES", texte: "Prends 1 à 5 cartes de ta main. Même emplacement, même famille ou une de chaque : ton score est multiplié, puis chaque carte le multiplie encore, plus quand sa condition tient.", ici: "main" },
-  { titre: "POSE-LES", texte: "La machine pose face cachée. On retourne tout : un piège vole le plus gros multiplicateur d'en face, puis le plus gros score frappe. Deux scores trop proches : mêlée, chacun perd.", ici: "boutons" },
+  { titre: "POSE-LES", texte: "La machine pose face cachée. On retourne tout : les pièges jouent (voler, copier, attendre armés…), puis le plus gros score frappe. Deux scores trop proches : mêlée, chacun perd.", ici: "boutons" },
   { titre: "TON FAMILIER T'AIDE", texte: "Son bonus vaut tout le duel. Chaque manche a son front, qui change une règle. Vide le territoire de la machine pour gagner.", ici: "moi" },
 ] as const;
 
@@ -183,6 +210,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
   const [jetees, setJetees] = useState<number[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
+  const [reserveOuverte, setReserveOuverte] = useState(false);
   const [nouvelles, setNouvelles] = useState<ReadonlySet<number>>(() => new Set(p.partie.manches.length ? [] : p.partie.moi.main));
   const [aide, setAide] = useState<number | null>(p.aideAuDebut && !p.partie.fini ? 0 : null);
   const [allumee, setAllumee] = useState<number | null>(null);
@@ -313,7 +341,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
   /* ---------- Le choix ---------- */
   const [cm, ca] = camps;
   const masque = masqueDesPlaces(cm.main, pose);
-  const P = useMemo(() => cartesDuPaquet(pose.map(idDe)), [pose, paquet]);
+  const P = useMemo(() => cartesPosees(cm, pose, pose.map(idDe)), [pose, cm]);
   const detail = useMemo(() => {
     if (!P.length || masque <= 0) return null;
     try {
@@ -424,6 +452,68 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     if (code === "mauvaise_manche" || code === "partie_finie" || code === "duel_inconnu") p.onPerdue();
   };
 
+  /* ---------- Version 3 : le chef et la réserve ---------- */
+  const v3 = partie.moi.v3;
+  const chef = v3?.chef ?? 0;
+  const reserve = partie.moi.reserve ?? [];
+  const reservePrete = !!v3 && !v3.reserveFaite && reserve.length > 0;
+  /** Ton chef : la relance pioche tout de suite ; un autre se prépare pour la pose de la manche, ou se retire. */
+  const jouerLeChef = async (): Promise<void> => {
+    if (envoi || phase !== "choix" || !v3 || !chef) return;
+    if (v3.chefFait || (chef === CORBEAU && v3.chefCetteManche)) return setMessage(sansPoint(errorMessage("chef_refuse")));
+    setEnvoi(true);
+    try {
+      const r = await mainDeGaulois.jouerChef(partie.partie, partie.manche);
+      if (!vivant.current) return;
+      SONS.clic();
+      if (r.piochees) {
+        setPose([]);
+        setNouvelles(new Set(r.piochees));
+      }
+      setPartie(r.partie);
+      setMessage(null);
+    } catch (e) {
+      erreur(e);
+    } finally {
+      setEnvoi(false);
+    }
+  };
+  const UNE_CARTE_PUIS_LA_RESERVE = "Choisis une seule carte de ta main, puis la réserve";
+  const ouvrirLaReserve = (): void => {
+    if (envoi || phase !== "choix") return;
+    if (reserveOuverte) return setReserveOuverte(false);
+    if (pose.length !== 1) return setMessage(UNE_CARTE_PUIS_LA_RESERVE);
+    if (v3?.otages.some((x) => x.place === pose[0])) return setMessage("Une carte prise ne s'échange pas");
+    SONS.clic();
+    setMessage(null);
+    setReserveOuverte(true);
+  };
+  /** La carte choisie de ta main contre la carte `k` de ta réserve, une fois par duel. */
+  const echanger = async (k: number): Promise<void> => {
+    if (envoi) return;
+    const place = pose[0];
+    if (pose.length !== 1 || place === undefined) {
+      setReserveOuverte(false);
+      return setMessage(UNE_CARTE_PUIS_LA_RESERVE);
+    }
+    setEnvoi(true);
+    try {
+      const r = await mainDeGaulois.echangerReserve(partie.partie, partie.manche, place, k);
+      if (!vivant.current) return;
+      SONS.prise();
+      setReserveOuverte(false);
+      setPose([]);
+      setNouvelles(new Set([r.nouvelle]));
+      setPartie(r.partie);
+      setMessage(null);
+    } catch (e) {
+      setReserveOuverte(false);
+      erreur(e);
+    } finally {
+      setEnvoi(false);
+    }
+  };
+
   const versLaDefausse = (): void => {
     if (phase === "jeter") {
       setPhase("choix");
@@ -496,7 +586,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     const r = manche.rapport;
     const c0 = campDuMoteur(avant.moi);
     const c1 = campDuMoteur(avant.machine, MACHINE_DU_NIVEAU[avant.niveau]);
-    const P0 = cartesDuPaquet(manche.cartes[0]);
+    const P0 = cartesPosees(c0, r.poses[0], manche.cartes[0]);
     const P1 = cartesDuPaquet(manche.cartes[1]);
     const detailDe = (Px_: typeof P0, c: typeof c0, a: typeof c0): DetailDuScore | null => {
       try {
@@ -580,6 +670,12 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     const produit: [number, number] = [100, 100];
     const base: [number, number] = [enCours[0], enCours[1]];
     const plans = plansDeLaManche({ combinaisons: r.combinaisons, gagnant: r.gagnant, fini: apres.fini, verdict: apres.verdict });
+    // 0. Les chefs joués cette manche (version 3), avant la combinaison.
+    for (const i of [0, 1] as const) {
+      const ch = r.chefs?.[i] ? ((i ? apres.machine : apres.moi).v3?.chef ?? 0) : 0;
+      if (!ch) continue;
+      if (!(await annoncer([{ t: i ? "LE CHEF D'EN FACE" : "TON CHEF", ton: i ? "rouge" : "or" }, { t: (NOMS_DES_CHEFS[ch] ?? "").toUpperCase(), ton: "creme" }], 1400, i ? "machine" : "fois-or"))) return;
+    }
     // 1. Ta combinaison : la cinématique d'une armée complète ou d'une bombe H, puis sa force.
     if (plans.combinaison && d[0]) {
       const cartes = P0.flatMap((c) => { const emp = emplacementDeLObjet(c.id); return emp ? [{ emp, id: c.id }] : []; });
@@ -600,9 +696,9 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       maillons++;
       s.eclats = new Set([`c0-${k}`]);
       secouer(e.double || (CARTE_DE_LA_MAIN.get(P0[k]!.id)?.rar ?? 0) >= 5);
-      { const carte = P0[k]!, texte = `FOIS ${enFois(e.fois)}`, double = e.double; window.setTimeout(() => fx.effetDeCarte(carte, texte, double), 40); }
+      { const carte = P0[k]!, texte = e.genre ? `${(GENRES_EN_BREF[e.genre] ?? "").toUpperCase()} FOIS ${enFois(e.fois)}` : `FOIS ${enFois(e.fois)}`, double = e.double; window.setTimeout(() => fx.effetDeCarte(carte, texte, double), 40); }
       if (sonore()) SONS.carte(FAMILLES[P0[k]!.fam]?.id ?? null, P0[k]!.slot, e.double, maillons);
-      const l = [{ t: `FOIS ${enFois(e.fois)}`, ton: e.double ? "or" : "rouge" }, { t: `SCORE ${enCours[0]}`, ton: e.double ? "score-arc" : "score" }];
+      const l = [...(e.genre ? [{ t: (NOMS_DES_GENRES[e.genre] ?? "").toUpperCase(), ton: "or" }] : []), { t: `FOIS ${enFois(e.fois)}`, ton: e.double ? "or" : "rouge" }, { t: `SCORE ${enCours[0]}`, ton: e.double ? "score-arc" : "score" }];
       if (maillons >= 2) l.push({ t: `COMBO DE ${maillons}`, ton: "or" });
       if (!(await annoncer(l, Math.max(520, 1000 - 90 * maillons), e.double ? "fois-or" : "fois"))) return;
     }
@@ -623,25 +719,27 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       if (sonore()) SONS.combo(produit[0] >= 2000 ? 3 : produit[0] >= 800 ? 2 : 1);
       if (!(await annoncer([{ t: produit[0] >= 2000 ? "COMBO DÉCHAÎNÉ" : produit[0] >= 800 ? "GROS COMBO" : "BEAU COMBO", ton: "or" }, { t: `SCORE ${enCours[0]}`, ton: "score-arc" }], 1200, "combo", produit[0] >= 2000 ? 3 : produit[0] >= 800 ? 2 : 1))) return;
     }
-    // 4. Les pièges : une annonce pour les tiens, une pour ceux d'en face (dans l'ordre où le moteur les joue).
-    const pieges = r.pieges ?? [];
-    for (const camp of [0, 1]) {
-      const ceux = pieges.filter((pg) => pg.camp === camp);
-      if (!ceux.length) continue;
-      const o = 1 - camp;
-      for (const pg of ceux) {
+    // 4. Les pièges (version 3) : un à la fois, dans l'ordre du moteur, chacun avec ce qu'il a fait et les scores juste après
+    // lui. Une partie commencée avant la version 3 n'a ni ces scores ni l'issue : ses pièges volent, comptés ici.
+    if (r.avantPieges) {
+      enCours[0] = r.avantPieges[0];
+      enCours[1] = r.avantPieges[1];
+    }
+    for (const pg of r.pieges ?? []) {
+      const a = annonceDuPiege(pg);
+      const o = 1 - pg.camp;
+      if (pg.apres) {
+        enCours[0] = pg.apres[0];
+        enCours[1] = pg.apres[1];
+      } else {
         enCours[o] = Math.floor((enCours[o]! * 100) / pg.fois);
-        enCours[camp] = Math.floor((enCours[camp]! * pg.fois) / 100);
+        enCours[pg.camp] = Math.floor((enCours[pg.camp]! * pg.fois) / 100);
       }
-      s.eclats = new Set(ceux.flatMap((pg) => [`c${camp}-${pg.k}`, `c${o}-${pg.carte}`]));
-      secouer(true);
-      window.setTimeout(() => fx.pirates(camp === 0), 40);
-      if (sonore()) SONS.piege(camp === 0);
-      const vols = ceux.map((pg) => `FOIS ${enFois(pg.fois)}`).join(" ET ");
-      const l = camp === 0
-        ? [{ t: ceux.length > 1 ? "TES PIÈGES" : "TON PIÈGE", ton: "violet" }, { t: `TU VOLES ${vols}`, ton: "creme" }, { t: `SCORE ${enCours[0]}`, ton: "score-arc" }]
-        : [{ t: ceux.length > 1 ? "PIÈGES EN FACE" : "PIÈGE EN FACE", ton: "violet" }, { t: `ON TE VOLE ${vols}`, ton: "creme" }, { t: `SCORE ${enCours[0]}`, ton: "score" }];
-      if (!(await annoncer(l, 1500, "piege"))) return;
+      s.eclats = new Set([pg.k >= 0 ? `c${pg.camp}-${pg.k}` : "", pg.carte >= 0 ? `c${o}-${pg.carte}` : "", (pg.carte2 ?? -1) >= 0 ? `c${o}-${pg.carte2}` : ""].filter(Boolean));
+      secouer(a.fort);
+      if (a.pirates) window.setTimeout(() => fx.pirates(pg.camp === 0), 40);
+      if (sonore()) SONS.piege(pg.camp === 0);
+      if (!(await annoncer([...a.lignes, { t: `SCORE ${enCours[0]}`, ton: pg.camp === 0 ? "score-arc" : "score" }], 1350, "piege"))) return;
     }
     // 5. La machine, en une annonce.
     s.eclats = new Set(P1.map((_, k) => `c1-${k}`));
@@ -708,8 +806,9 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       s.vies = [...s.vies] as [number, number];
       s.vies[m.camp as 0 | 1] += m.n;
       s.deltas = [...s.deltas] as Spectacle["deltas"];
-      s.deltas[m.camp as 0 | 1] = { t: signe(m.n), gain: m.n > 0 };
-      noter(`${QUI[m.camp as 0 | 1]} : ${(CAUSES[m.cause] ?? m.cause).toUpperCase()} ${signe(m.n)}`);
+      s.deltas[m.camp as 0 | 1] = m.n ? { t: signe(m.n), gain: m.n > 0 } : null;
+      const cause = (CAUSES[m.cause] ?? m.cause).toUpperCase();
+      noter(m.n ? `${QUI[m.camp as 0 | 1]} : ${cause} ${signe(m.n)}` : `${QUI[m.camp as 0 | 1]} : ${cause}`);
       if (sonore() && m.cause === "usure") SONS.usure(Math.round(-m.n / 8));
       else if (sonore() && m.cause === "pillage") SONS.pillage();
       montrer();
@@ -824,9 +923,21 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       .join(" ");
     const presse = o.posee || (phase === "jeter" && ajeter.includes(place));
     const fiche = ficheDeLaMain(id);
+    const fetiche = camp === 0 && cm.paquet[place]?.id === id && !!cm.paquet[place]?.fetiche;
+    const prise = camp === 0 && !!vue.moi.v3?.otages.some((x) => x.place === place);
     return (
-      <div key={`p${place}`} class={classes} data-loupe={`o:${id}`} data-vol={place} data-fam={fam ?? undefined} data-fx={eclat ? (fiche?.rarete ?? "base") : undefined} style={fam !== null ? `--fam:${couleurDe.get(fam)}` : undefined}>
-        <CarteDuDuel id={id} bouton={{ onClick: () => basculer(place), "aria-pressed": presse ? "true" : "false", "data-place": String(place) }} />
+      <div key={`p${place}`} class={classes} data-loupe={`o:${id}${fetiche ? ":f" : ""}`} data-vol={place} data-fam={fam ?? undefined} data-fx={eclat ? (fiche?.rarete ?? "base") : undefined} style={fam !== null ? `--fam:${couleurDe.get(fam)}` : undefined}>
+        <CarteDuDuel id={id} fetiche={fetiche} bouton={{ onClick: () => basculer(place), "aria-pressed": presse ? "true" : "false", "data-place": String(place) }} />
+        {prise && (
+          <span class="mg-insigne mg-insigne-prise">
+            <Px t="PRISE" couleur="creme" dit="Prise en face" />
+          </span>
+        )}
+        {fetiche && (
+          <span class="mg-insigne mg-insigne-fetiche">
+            <Px t="FÉTICHE" couleur="encre" dit="Ta fétiche" />
+          </span>
+        )}
         {o.ou && bullesDe(o.ou)}
       </div>
     );
@@ -869,6 +980,41 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     ),
   ];
 
+  // Le chef et la réserve, sous ta carte, le temps du choix (version 3).
+  const actionsV3 =
+    phase === "choix" && v3 && (chef > 0 || reservePrete) ? (
+      <div class="mg-actions" role="group" aria-label="Ton chef et ta réserve">
+        {chef > 0 && (
+          <button
+            type="button"
+            class={`jeu-btn jeu-n9 mg-chef ${v3.chefCetteManche ? "jeu-btn-clair" : "jeu-btn-bleu"}`}
+            aria-pressed={v3.chefCetteManche ? "true" : "false"}
+            aria-disabled={v3.chefFait || (chef === CORBEAU && v3.chefCetteManche) || envoi ? "true" : "false"}
+            aria-label={`Ton chef, ${NOMS_DES_CHEFS[chef] ?? ""} : ${TEXTES_DES_CHEFS[chef] ?? ""}${v3.chefFait ? " Déjà joué." : v3.chefCetteManche ? " Prêt pour cette manche." : ""}`}
+            title={`${NOMS_DES_CHEFS[chef] ?? ""} : ${TEXTES_DES_CHEFS[chef] ?? ""}${v3.chefFait ? " Déjà joué." : ""}`}
+            onClick={() => void jouerLeChef()}
+            data-testid="main-chef"
+          >
+            <Px t={v3.chefFait ? "CHEF JOUÉ" : v3.chefCetteManche ? "CHEF PRÊT" : "CHEF"} couleur={v3.chefCetteManche ? "encre" : "creme"} muet />
+          </button>
+        )}
+        {reservePrete && (
+          <button
+            type="button"
+            class="jeu-btn jeu-btn-bleu jeu-n9 mg-reserve-btn"
+            aria-expanded={reserveOuverte ? "true" : "false"}
+            aria-disabled={envoi ? "true" : "false"}
+            aria-label="Ta réserve : une fois par duel, la carte choisie de ta main contre une de ta réserve"
+            title="Une fois par duel : la carte choisie de ta main contre une de ta réserve"
+            onClick={ouvrirLaReserve}
+            data-testid="main-reserve"
+          >
+            <Px t="RÉSERVE" couleur="creme" muet />
+          </button>
+        )}
+      </div>
+    ) : null;
+
   const camp = (qui: "moi" | "machine"): JSX.Element => {
     const i = qui === "moi" ? 0 : 1;
     const f = qui === "moi" ? monFamilier : familierMachine;
@@ -878,6 +1024,9 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     const banniere = qui === "moi" ? p.joueur.banniere : p.banniereDeLaMachine;
     const delta = s?.deltas[i] ?? null;
     const lui = Math.max(0, vue.machine.main - machinePosees);
+    // L'espion (une carte) et l'augure (toute la main) montrent des cartes d'en face, hors de sa pose, le temps du choix.
+    const vues = s ? [] : (vue.machine.vues ?? []).slice(0, lui);
+    const armes = piegesArmesEnMots((qui === "moi" ? vue.moi : vue.machine).v3?.armes ?? [], qui === "moi");
     const z = Z[qui].joueur;
     return (
       <div class={`mg-joueur mg-joueur-${qui} ${aide !== null && ETAPES[aide]!.ici === qui ? "mg-aide-ici" : ""}`} style={mesure.etroite ? undefined : { left: px(z.x), top: px(z.y) }}>
@@ -886,10 +1035,18 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
             <MaCarteDuDuel tenue={qui === "moi" ? p.joueur.tenue : TENUE_DE_LA_MACHINE} banniere={banniere} finition={qui === "moi" ? p.joueur.finition : null} nom={QUI[i]} />
           </div>
           {qui === "machine" && (
-            <div class="mg-main-lui" role="img" aria-label={lui === 1 ? "Une carte en main" : `${lui} cartes en main`}>
-              {Array.from({ length: lui }, (_, k) => (
-                <Dos key={k} />
-              ))}
+            <div class="mg-main-lui" role={vues.length ? "group" : "img"} aria-label={`${lui === 1 ? "Une carte en main" : `${lui} cartes en main`}${vues.length ? `, dont ${vues.length === 1 ? "une que tu vois" : `${vues.length} que tu vois`}` : ""}`}>
+              {Array.from({ length: lui }, (_, k) => {
+                const id = vues[k];
+                const f = id ? ficheDeLaMain(id) : null;
+                return id && f ? (
+                  <div key={`v${k}`} class="mg-carte mg-cc mg-vue-lui" data-loupe={`o:${id}`} tabIndex={0} role="img" aria-label={`Une carte de sa main que tu vois : ${f.nom}`} title="Une carte de sa main que tu vois">
+                    <CarteDuDuel id={id} />
+                  </div>
+                ) : (
+                  <Dos key={k} />
+                );
+              })}
             </div>
           )}
         </div>
@@ -902,6 +1059,12 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
           ) : (
             qui === "moi" && <span class="mg-sans-familier">{bullesDe("f0")}</span>
           )}
+          {armes && (
+            <span class="mg-armes" role="status">
+              <Px t={armes} couleur="creme" />
+            </span>
+          )}
+          {qui === "moi" && actionsV3}
           <div class="mg-identite">
             <div class={`jeu-tube jeu-n9 mg-bande ${delta?.gain ? "mg-bande-gain" : ""}`} role="meter" aria-label={qui === "moi" ? "Ton territoire" : "Le territoire de la machine"} aria-valuemin={0} aria-valuemax={max} aria-valuenow={v}>
               <span class="mg-fantome" style={{ width: `${((100 * Math.min(max, v)) / Math.max(1, max)).toFixed(2)}%` }} aria-hidden="true" />
@@ -1042,6 +1205,34 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
           </button>
         )}
       </div>
+      {reserveOuverte && phase === "choix" && pose.length === 1 && (
+        <div
+          class="jeu-panneau jeu-n9 mg-reserve"
+          role="dialog"
+          aria-label="Ta réserve : choisis la carte qui entre"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setReserveOuverte(false);
+          }}
+          data-testid="main-reserve-panneau"
+        >
+          <span class="mg-px">
+            <Px t="TA RÉSERVE : CHOISIS LA CARTE QUI ENTRE" couleur="texte" plie muet />
+          </span>
+          <div class="mg-reserve-cartes">
+            {reserve.map((id, k) => {
+              const f = ficheDeLaMain(id);
+              return (
+                <div key={`r${k}`} class="mg-carte mg-cc" data-loupe={`o:${id}`}>
+                  <CarteDuDuel id={id} bouton={{ onClick: () => void echanger(k), "aria-label": `Faire entrer ${f?.nom ?? id}${f ? `. ${f.nomDeLEffet ?? "Effet"} : ${f.texteDeLaCarte}` : ""}` }} />
+                </div>
+              );
+            })}
+          </div>
+          <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9" onClick={() => setReserveOuverte(false)} data-testid="main-reserve-fermer">
+            <Px t="FERMER" couleur="creme" />
+          </button>
+        </div>
+      )}
     </div>
   );
 
@@ -1447,12 +1638,12 @@ function Loupe({
   if (typeof document === "undefined") return null;
   let contenu: JSX.Element | null = null;
   if (vue) {
-    const [sorte, id] = vue.quoi.split(":") as [string, string];
+    const [sorte, id, marque] = vue.quoi.split(":") as [string, string, string | undefined];
     if (sorte === "o") {
       const f = ficheDeLaMain(id);
       contenu = f ? (
         <div class="mg-carte mg-cc">
-          <CarteDuDuel id={id} largeur={vue.l} />
+          <CarteDuDuel id={id} largeur={vue.l} fetiche={marque === "f"} />
         </div>
       ) : null;
     } else if (sorte === "f") {
@@ -1487,7 +1678,7 @@ export function scoreAnnonce(partie: PartieDeLaMain, places: readonly number[]):
   const a = campDuMoteur(partie.machine, MACHINE_DU_NIVEAU[partie.niveau]);
   const m = masqueDesPlaces(c.main, places);
   if (m <= 0 || refusDeLaPose(c, m)) return null;
-  const [score, combinaison] = scoreDe(cartesDuPaquet(places.map((x) => partie.moi.paquet[x]!)), c, a);
+  const [score, combinaison] = scoreDe(cartesPosees(c, places, places.map((x) => partie.moi.paquet[x]!)), c, a);
   return { score, combinaison };
 }
 

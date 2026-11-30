@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import { BOSS_DE_LA_MAIN, bossDuJourDeLaMain, cartesDuBoss, familierDuBoss, poserLeBoss } from "../../supabase/functions/code-discord/duel/main/boss";
-import { JOUEUR, PAQUET_DE_DEPART, REGLES, cartesDuPaquet, choisir, choisirDefausse, debutDeManche, defausser, nouveauDuel, resoudre } from "../../supabase/functions/code-discord/duel/main/index";
+import { JOUEUR, PAQUET_DE_DEPART, REGLES, avantLaPose, cartesDuPaquet, choisir, debutDeManche, nouveauDuel, resoudre } from "../../supabase/functions/code-discord/duel/main/index";
 import { journalDuHasard } from "./main-journal";
 import { blocDansLaMigration } from "../../scripts/fabriquer-sql-main";
 import { blocSqlDesBoss } from "../../scripts/fabriquer-sql-main-boss";
@@ -58,8 +58,8 @@ const sources = async (uid: string): Promise<string[]> =>
 describe("le boss du jour sur le serveur", () => {
   it("la dernière migration qui porte le bloc des boss le recopie depuis boss.ts", () => {
     const avecBloc = migrations().filter((m) => readFileSync(`supabase/migrations/${m}`, "utf8").includes("-- <main-boss>"));
-    // la phase 5, puis la version 2 des règles, qui règle de nouveau leur territoire en plus
-    expect(avecBloc).toEqual([MIGRATION, "20261129010000_main_de_gaulois_v2.sql"]);
+    // la phase 5, puis les versions 2 et 3 des règles, qui règlent de nouveau leur territoire en plus
+    expect(avecBloc).toEqual([MIGRATION, "20261129010000_main_de_gaulois_v2.sql", "20261130003000_main_de_gaulois_v3.sql"]);
     const sql = readFileSync(`supabase/migrations/${avecBloc.at(-1)!}`, "utf8").replace(/\r\n/g, "\n");
     expect(blocDansLaMigration(sql, "boss")).toBe(blocSqlDesBoss());
   });
@@ -106,8 +106,7 @@ describe("le boss du jour sur le serveur", () => {
     const places = (m: number): number[] => G.camps[0].main.filter((_, i) => m & (1 << i));
     for (;;) {
       debutDeManche(G, j.graine(G.num + 1));
-      const jm = choisirDefausse(G.camps[1], G.camps[0]);
-      if (jm) defausser(G, 1, jm);
+      avantLaPose(G, 1);
       const posem = choisir(G.camps[1], G.camps[0], G.hasard);
       expect(partie.manche).toBe(G.num);
       expect(partie.moi.main).toEqual(G.camps[0].main);

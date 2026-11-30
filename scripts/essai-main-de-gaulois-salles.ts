@@ -18,11 +18,17 @@
  * communes et peu communes 52. Le nombre de pièges pèse plus que la rareté : un paquet d'épiques et de cartes de base en
  * gagne encore 58 à 60, quels que soient les points des épiques (essayés de 4 à 6).
  *
+ * Version 3 des règles (30 novembre 2026 : 13 sortes de pièges, 13 genres de bonus ; les salles ne jouent pas le deck), mêmes
+ * points, N=600 : avec l'ancien paquet de départ, le plus rare dans la bourse en gagnait 51,8 ; avec le nouveau, 39,4 (45,0
+ * avec un familier légendaire de la ferme) ; le paquet de départ et un familier commun contre le même sans familier, de 52,4 à
+ * 56,2. La bourse tient sans changement.
+ *
  * Usage : `npx tsx scripts/essai-main-de-gaulois-salles.ts` (N=1000 par graine ; `N=200` pour un essai rapide). Rien n'est écrit.
  */
 import {
-  CARTES_DE_LA_MAIN, ECONOME, FAMILLES_DE_FAMILIERS, PAQUET_DE_DEPART, cartesDuPaquet, choisir, choisirDefausse, debutDeManche,
-  defausser, entier, hasardDe, melanger, nouveauDuel, refusDuPaquet, resoudre,
+  avantLaPose,
+  CARTES_DE_LA_MAIN, ECONOME, FAMILLES_DE_FAMILIERS, PAQUET_DE_DEPART, cartesDuPaquet, choisir, debutDeManche,
+  entier, hasardDe, melanger, nouveauDuel, refusDuPaquet, resoudre,
 } from "../supabase/functions/code-discord/duel/main/index.ts";
 import type { CarteDeLaMain, Hasard } from "../supabase/functions/code-discord/duel/main/index.ts";
 import { BOURSE_DE_SALLE, POINTS_DE_BOURSE, bourseDuPaquet } from "../src/lib/village/contrat-main-salles.ts";
@@ -76,10 +82,8 @@ function serie(a: Cote, b: Cote, graine: number, n: number): { gagne: number; ma
     while (!G.fini) {
       // une graine neuve à chaque manche, comme le serveur (le front de la manche s'y lit)
       debutDeManche(G, graineEparpillee(graine * 104729 + g * 211 + G.num + 1));
-      for (let ci = 0; ci < 2; ci++) {
-        const m = choisirDefausse(G.camps[ci]!, G.camps[1 - ci]!);
-        if (m) defausser(G, ci, m);
-      }
+      // la réserve, la relance, la défausse et le chef de chaque machine (version 3)
+      for (let ci = 0; ci < 2; ci++) avantLaPose(G, ci);
       resoudre(G, [choisir(G.camps[0], G.camps[1], G.hasard), choisir(G.camps[1], G.camps[0], G.hasard)]);
     }
     const r = G.fini.gagnant === -1 ? 0.5 : G.fini.gagnant === 0 ? 1 : 0;

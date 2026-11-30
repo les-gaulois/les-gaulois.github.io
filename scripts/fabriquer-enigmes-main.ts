@@ -15,7 +15,8 @@
  */
 import { writeFileSync } from "node:fs";
 import {
-  CARTES_DE_LA_MAIN, ECONOME, choisir, choisirDefausse, debutDeManche, defausser, entier, hasardDe, meilleurePose, melanger,
+  avantLaPose,
+  CARTES_DE_LA_MAIN, ECONOME, choisir, debutDeManche, entier, hasardDe, meilleurePose, melanger,
   nouveauDuel, refusDeLaPose, resoudre, scoreDe,
 } from "../supabase/functions/code-discord/duel/main/index.ts";
 import type { CarteDeLaMain, Duel, Hasard } from "../supabase/functions/code-discord/duel/main/index.ts";
@@ -32,7 +33,10 @@ function paquetSansChance(h: Hasard): CarteDeLaMain[] {
 const copie = (G: Duel): Duel => ({
   ...G,
   hasard: { graine: G.hasard.graine },
-  camps: G.camps.map((c) => ({ ...c, pioche: c.pioche.slice(), main: c.main.slice(), defausse: c.defausse.slice() })) as Duel["camps"],
+  camps: G.camps.map((c) => ({
+    ...c, paquet: c.paquet.slice(), pioche: c.pioche.slice(), main: c.main.slice(), defausse: c.defausse.slice(),
+    armes: c.armes.map((x) => ({ ...x })), otages: c.otages.map((x) => ({ ...x })), poseesId: { ...c.poseesId }, reserve: c.reserve.slice(),
+  })) as unknown as Duel["camps"],
 });
 
 function campDe(G: Duel, ci: number, cartes: readonly number[]): CampDEnigme {
@@ -41,27 +45,29 @@ function campDe(G: Duel, ci: number, cartes: readonly number[]): CampDEnigme {
     cartes: cartes.map((p) => c.paquet[p]!.id), vie: c.vie, vieMax: c.vieMax, elan: c.elan, pan: c.pan, coupBonus: c.coupBonus,
     fuseeFaite: c.fuseeFaite, limite: c.limite, moins: c.moins, saign: c.saign, basUses: c.basUses, perte: c.perte, comp: c.comp, compN: c.compN,
     issue: c.issue,
+    ...(c.serieP ? { serieP: c.serieP } : {}),
+    ...(c.souffle ? { souffle: c.souffle } : {}),
+    ...(cartes.some((p) => c.poseesId[c.paquet[p]!.id]) ? { posees: Object.fromEntries(cartes.map((p) => c.paquet[p]!.id).filter((id) => c.poseesId[id]).map((id) => [id, c.poseesId[id]!])) } : {}),
   };
 }
 
 type Candidate = EnigmeDeLaMain & { ratio: number; comb: number };
 const candidats: Candidate[] = [];
 
-for (let d = 0; d < Number(process.env.DUELS ?? 4000); d++) {
+for (let d = 0; d < Number(process.env.DUELS ?? 8000); d++) {
   const rp = hasardDe(graineEparpillee(d * 7 + 3));
   const familiers: [[number, number], [number, number]] = [[entier(rp, 4), entier(rp, 5)], [entier(rp, 4), entier(rp, 5)]];
   const G = nouveauDuel({ paquets: [paquetSansChance(rp), paquetSansChance(rp)], machines: [ECONOME, ECONOME], graine: graineEparpillee(d * 31 + 11), familiers });
   const mancheEssayee = 3 + entier(rp, 10);
   while (!G.fini) {
     debutDeManche(G);
-    for (let ci = 0; ci < 2; ci++) {
-      const m = choisirDefausse(G.camps[ci]!, G.camps[1 - ci]!);
-      if (m) defausser(G, ci, m);
-    }
+    // la réserve, la relance, la défausse et le chef de chaque machine (version 3)
+    for (let ci = 0; ci < 2; ci++) avantLaPose(G, ci);
     const poseMachine = choisir(G.camps[1], G.camps[0], G.hasard);
     const moi = G.camps[0];
     // une manche par duel, tirée au hasard dès la troisième
-    if (G.num === mancheEssayee && moi.main.length >= 6 && poseMachine) {
+    // (version 3 : jamais quand un piège attend sur la planche ou qu'une carte est prise, ce qu'une énigme ne dit pas)
+    if (G.num === mancheEssayee && moi.main.length >= 6 && poseMachine && G.camps.every((c) => !c.armes.length && !c.otages.length)) {
       const e0: EnigmeDeLaMain = {
         id: "", niveau: 1, manche: G.num, front: moi.front, toi: campDe(G, 0, moi.main),
         machine: campDe(G, 1, G.camps[1].main.filter((_, i) => poseMachine & (1 << i))),

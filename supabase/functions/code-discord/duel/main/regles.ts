@@ -23,12 +23,17 @@
  * règle. Le coup dépend de la combinaison et de l'écart, une manche serrée est une mêlée. Les mots-clés, les rôles des
  * emplacements (défense, ravitaillement, transport, commandement), les bonus de famille et ceux de rareté sont retirés :
  * les mots-clés restent lus du catalogue de « Coup pour coup » mais valent 0 ici.
+ *
+ * Version 3 (29 novembre 2026, maquette « mille decks » validée par le pilote : « Oui, construis ») : les pièges ne font plus
+ * tous que voler (13 sortes, `SORTES`), une carte sur deux prend un genre de bonus (13 genres, `GENRES`), et chacun règle
+ * son deck : une doctrine, un chef (son Gaulois, hors de la main), une carte fétiche et une réserve de trois cartes. L'effet
+ * d'une carte se tire de son seul nom, le même pour tous (`carteDeLaMain`).
  */
 import { CATALOGUE_DU_DUEL } from "../catalogue.ts";
 import { FAMILIERS } from "../../familiers/index.ts";
 
 /** La version des règles, que dit la ligne de contrôle de la migration. */
-export const VERSION_DE_LA_MAIN = 2;
+export const VERSION_DE_LA_MAIN = 3;
 
 export const EMPLACEMENTS = ["arme", "tete", "haut", "pieds", "bas"] as const;
 export const ARME = 0, TETE = 1, HAUT = 2, PIEDS = 3, BAS = 4;
@@ -257,6 +262,16 @@ export interface CarteDeLaMain {
   k: readonly number[];
   /** Légendaire, de saison ou divine : 3 au plus par paquet. */
   rare: boolean;
+  /**
+   * Version 3 : la sorte du piège (rang dans `SORTES`, -1 : aucun), le genre du bonus (rang dans `GENRES`), le front de
+   * l'homme du front (rang dans `FRONTS`, de 1 à 6), la rareté de l'effet (une de plus pour la fétiche) et si la carte est
+   * la fétiche du paquet.
+   */
+  sorte: number;
+  genre: number;
+  frontDuGenre: number;
+  rarE: number;
+  fetiche: boolean;
   /** Son effet : le rang de sa condition dans `CONDITIONS`, ou `PIEGE`. */
   effet: number;
 }
@@ -280,18 +295,202 @@ export function hache(s: string): number {
 /** L'effet d'une carte, tiré de son nom une fois pour toutes : piège (de la base au mystique, à peu près 1 sur 3) ou condition. */
 export const effetDeLaCarte = (id: string, rar: number): number =>
   rar <= MYSTIQUE && hache(id + "p") % 100 < REGLES.partDesPieges ? PIEGE : hache(id) % CONDITIONS.length;
-export const CARTES_DE_LA_MAIN: readonly CarteDeLaMain[] = Object.entries(CATALOGUE_DU_DUEL).map(([id, f], i): CarteDeLaMain => {
+const BASES_DE_LA_MAIN: readonly CarteDeLaMain[] = Object.entries(CATALOGUE_DU_DUEL).map(([id, f], i): CarteDeLaMain => {
   for (const mc of f.m ?? []) if (MOTS.indexOf(mc[0] as Mot) < 0) throw new Error("mot inconnu " + mc[0]);
   const k = MOTS.map(() => 0);
   const slot = EMPLACEMENTS.indexOf(f.e), rar = RARETES.indexOf(f.r), fam = f.p ? FAMILLES.findIndex((x) => x.id === f.p) : -1;
   if (slot < 0 || rar < 0 || (f.p && fam < 0)) throw new Error("fiche illisible " + id);
-  return { id, rang: i + 1, slot, rar, fam, pieces: fam >= 0 ? FAMILLES[fam]!.pieces : 0, k, rare: rar >= LEGENDAIRE, effet: effetDeLaCarte(id, rar) };
+  return { id, rang: i + 1, slot, rar, fam, pieces: fam >= 0 ? FAMILLES[fam]!.pieces : 0, k, rare: rar >= LEGENDAIRE, effet: 0, sorte: -1, genre: 0, frontDuGenre: 0, rarE: rar, fetiche: false };
 });
+const BASE_DE_LA_CARTE = new Map(BASES_DE_LA_MAIN.map((c) => [c.id, c]));
+
+/* ---------- Version 3 (29 novembre 2026) : les sortes de pièges, les genres de bonus, le deck à soi ---------- */
+
+/**
+ * Les sortes de pièges : une carte piège (toujours une carte sur trois de la base au mystique, tirée de son nom) reçoit une
+ * sorte tirée de son nom, parmi celles de sa rareté. Le champ de mines et le silo restent armés sur
+ * la planche ; le leurre et le lance-missiles SAM défendent.
+ */
+export const SORTES = ["corsaire", "embargo", "leurre", "miroir", "mines", "cible", "sam", "blocus", "debarquement", "trahison", "silo", "mirv", "retour"] as const;
+export const CORSAIRE = 0, EMBARGO = 1, LEURRE = 2, MIROIR = 3, MINES = 4, CIBLE = 5, SAM = 6, BLOCUS = 7, DEBARQUEMENT = 8,
+  TRAHISON = 9, SILO = 10, MIRV = 11, RETOUR = 12;
+export const NOMS_DES_SORTES = ["Corsaire", "Embargo", "Leurre", "Miroir", "Champ de mines", "Piège ciblé", "Lance-missiles SAM", "Blocus", "Débarquement", "Trahison", "Silo à missiles", "MIRV", "Retour de flamme"];
+/** Le nom court, sur la face de la carte. */
+export const SORTES_EN_BREF = ["Corsaire", "Embargo", "Leurre", "Miroir", "Mines", "Ciblé", "SAM", "Blocus", "Débarque", "Trahison", "Silo", "MIRV", "Retour"];
+/** Les pièges qui restent armés sur la planche (une place de pose en moins tant qu'ils attendent). */
+export const ARMEES: readonly number[] = [MINES, SILO];
+/** Les pièges qui défendent : ils n'attaquent pas. */
+export const DEFENSES: readonly number[] = [LEURRE, SAM];
+/** Les sortes de chaque rareté, de la base au mystique. */
+export const SORTES_PAR_RARETE: readonly (readonly number[])[] = [
+  [CORSAIRE, EMBARGO, LEURRE],
+  [CORSAIRE, EMBARGO, LEURRE, MIROIR, MINES],
+  [CIBLE, SAM, BLOCUS, MIROIR],
+  [DEBARQUEMENT, TRAHISON, SILO, CIBLE],
+  [MIRV, RETOUR, TRAHISON, DEBARQUEMENT],
+];
+
+/** Les genres de bonus : classique (le multiplicateur sous condition de la v2), ou l'un des 13 genres nouveaux. */
+export const GENRES = ["classique", "chaine", "echo", "montee", "port", "navire", "usine", "capitale", "ravitaillement", "bouclier", "pari", "revanche", "front", "souffle"] as const;
+export const CLASSIQUE = 0, CHAINE = 1, ECHO = 2, MONTEE = 3, PORT = 4, NAVIRE = 5, USINE = 6, CAPITALE = 7, RAVITAILLEMENT = 8,
+  BOUCLIER = 9, PARI = 10, REVANCHE = 11, HOMME_DU_FRONT = 12, SOUFFLE = 13;
+export const NOMS_DES_GENRES = ["", "Chaîne", "Écho", "Montée en puissance", "Port", "Navire de guerre", "Usine", "Capitale", "Ravitaillement", "Bouclier", "Pari", "Revanche", "Homme du front", "Dernier souffle"];
+export const GENRES_EN_BREF = ["", "Chaîne", "Écho", "Montée", "Port", "Navire", "Usine", "Capitale", "Ravitaille", "Bouclier", "Pari", "Revanche", "Front", "Souffle"];
+const GENRES_ORDINAIRES = [CHAINE, ECHO, MONTEE, PORT, NAVIRE, USINE, CAPITALE, RAVITAILLEMENT, BOUCLIER, PARI, REVANCHE, HOMME_DU_FRONT, SOUFFLE];
+const GENRES_DES_ULTRA = [CHAINE, ECHO, MONTEE, PARI, HOMME_DU_FRONT];
+export const NOMS_DES_FRONTS = ["Calme", "Guerre totale", "Bombardement", "Assaut général", "Pillage", "Petite troupe", "Mobilisation"];
+
+/** Les doctrines du paquet : une au choix, pour tout le duel. */
+export const DOCTRINES = ["aucune", "pirate", "batisseur", "bombardier", "espion", "diplomate", "dernier-carre"] as const;
+export const SANS_DOCTRINE = 0, PIRATE = 1, BATISSEUR = 2, BOMBARDIER = 3, ESPION = 4, DIPLOMATE = 5, DERNIER_CARRE = 6;
+export const NOMS_DES_DOCTRINES = ["Sans doctrine", "Pirate", "Bâtisseur", "Bombardier", "Espion", "Diplomate", "Dernier carré"];
+export const TEXTES_DES_DOCTRINES = [
+  "Aucun bonus de doctrine.",
+  "Ce que volent tes pièges compte un quart de plus.",
+  "L'armée complète compte fois 5 au lieu de 4.",
+  "Quand tu gagnes la manche, 5 de coup en plus par arme posée.",
+  "À chaque manche, tu vois une carte de la main d'en face.",
+  "Une alliance compte dès 2 pièces de la même famille.",
+  "Dos au mur dès 100 de territoire, au lieu de 60.",
+];
+
+/** Le chef : ton Gaulois, hors de la main, un pouvoir une fois par duel. */
+export const CHEFS = ["aucun", "relance", "grand-coup", "contre-espion", "lezard", "dragon", "axolotl", "magma", "givre", "sanglier", "loup", "corbeau", "visiteur", "automate", "squelette"] as const;
+export const SANS_CHEF = 0, RELANCE = 1, GRAND_COUP = 2, CONTRE_ESPION = 3, LEZARD = 4, DRAGON = 5, AXOLOTL = 6, MAGMA = 7, GIVRE = 8,
+  SANGLIER = 9, LOUP = 10, CORBEAU = 11, VISITEUR = 12, AUTOMATE = 13, SQUELETTE = 14;
+export const NOMS_DES_CHEFS = ["Sans chef", "Relance", "Grand coup", "Contre-espion", "Mue", "Souffle du dragon", "Régénération", "Éruption", "Grand gel", "Charge", "Meute", "Augure", "Rayon venu d'ailleurs", "Armure de bronze", "Revenant"];
+/** Le Gaulois qui porte le pouvoir : le Gaulois de tous (les trois premiers), ou un Gaulois unique. */
+export const PORTEURS_DES_CHEFS = ["", "Tout Gaulois", "Tout Gaulois", "Tout Gaulois", "Lézard", "Dragon", "Axolotl", "Gaulois de magma", "Gaulois de givre", "Sanglier", "Loup", "Corbeau", "Visiteur des étoiles", "Automate de bronze", "Squelette"];
+export const TEXTES_DES_CHEFS = [
+  "Aucun pouvoir.",
+  "Avant de poser : tu jettes toute ta main et tu repioches autant de cartes.",
+  "Ta carte au plus gros multiplicateur compte trois fois cette manche.",
+  "Tous les pièges d'en face ratent cette manche.",
+  "Tu reprends 30 de territoire.",
+  "Ton score compte fois 2 cette manche.",
+  "Tu reprends le territoire perdu à la manche d'avant, 30 au plus.",
+  "Si tu gagnes la manche, ton coup compte double.",
+  "Les multiplicateurs d'en face ne comptent qu'à moitié cette manche.",
+  "Ton assaut groupé compte deux fois de plus cette manche.",
+  "Fois 0,2 de plus par carte de ta pose cette manche.",
+  "Tu vois toute la main d'en face cette manche.",
+  "Tu voles les deux plus gros multiplicateurs d'en face, sans que rien ne l'arrête.",
+  "Aucun piège d'en face ne prend sur toi, cette manche et la suivante.",
+  "Cette manche, tu ne perds aucun territoire.",
+];
+
+/**
+ * Le Gaulois unique (son modèle, `../../modeles/`) qui porte chaque chef, dans l'ordre de `CHEFS` ; "" : tout Gaulois. Le
+ * serveur le refait (`internal.main_modeles_des_chefs`) : un membre ne prend le chef d'un Gaulois unique que s'il l'a, et le
+ * boss du jour (qui porte le nom de son modèle) joue le sien.
+ */
+export const MODELES_DES_CHEFS = ["", "", "", "", "lezard", "dragon", "axolotl", "magma", "givre", "sanglier", "loup", "corbeau", "ovni", "automate", "squelette"] as const;
+/** Le chef d'un Gaulois unique (son modèle), ou 0. */
+export const chefDuModele = (modele: string): number => Math.max(0, (MODELES_DES_CHEFS as readonly string[]).indexOf(modele));
+/** Les chefs de tout Gaulois. */
+export const CHEFS_DE_TOUS: readonly number[] = [RELANCE, GRAND_COUP, CONTRE_ESPION];
+
+/** Le réglage de la version 3, en entiers (multiplicateurs en centièmes). */
+export const V3 = {
+  /** Une carte sans piège sur 100 reste classique (sa condition de la v2) à peu près autant de fois que ce chiffre. */
+  partClassique: 50,
+  /** Chaîne : en plus par carte de sa famille posée avant elle, selon la rareté. */
+  pasChaine: [10, 15, 20, 25, 30, 40, 40, 50] as readonly number[],
+  /** Montée en puissance : en plus par pose déjà faite de cette carte dans le duel. */
+  pasMontee: [10, 10, 15, 15, 20, 25, 25, 30] as readonly number[],
+  monteeMax: 6,
+  /** Usine : en plus par carte de base de la pose. */
+  pasUsine: 25,
+  capitale: 5,
+  ravitaillement: 5,
+  pariPlus: 50,
+  pariPerte: 10,
+  pasRevanche: 50,
+  revancheMax: 3,
+  souffle: 150,
+  /** Le pirate et le piège ciblé : la part volée compte une fois et demie (en centièmes de la part au-dessus de 1). */
+  unEtDemi: 150,
+  pirate: 125,
+  silo: 30,
+  siloManches: 1,
+  bombardier: 5,
+  dernierCarre: 100,
+  batisseur: 500,
+  lezard: 30,
+  axolotlMax: 30,
+  loup: 20,
+    /** Ce qu'un piège vaut pour la machine qui choisit sa pose, en centièmes de son score, par sorte. */
+  valeurs: [60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60] as readonly number[],
+} as const;
+
+/**
+ * Une carte de la main, avec son effet de la version 3, tiré de son seul nom (choix du pilote du 29 novembre 2026 : « même
+ * effet pour tous ») ; le serveur le refait (`internal.main_cartes`). Qu'elle soit un piège reste celui de la version 2 (une
+ * sur trois de la base au mystique) : un piège reçoit sa sorte parmi celles de sa rareté (hachage du nom suivi de « s ») ;
+ * une autre carte garde sa condition de la version 2 et, une fois sur deux (hachage suivi de « g »), prend un genre de bonus
+ * (hachage suivi de « h ») ; une légendaire, de saison ou divine en prend toujours un fort (hachage suivi de « g »). Une
+ * chaîne sans famille devient un écho ; l'homme du front reçoit son front (hachage suivi de « f »). La fétiche (jamais un
+ * piège) compte une rareté au-dessus, divine au plus.
+ */
+export function carteDeLaMain(id: string, fetiche = false): CarteDeLaMain {
+  const b = BASE_DE_LA_CARTE.get(id);
+  if (!b) throw new Error("carte inconnue " + id);
+  const rar = b.rar;
+  if (rar <= MYSTIQUE && hache(id + "p") % 100 < REGLES.partDesPieges) {
+    const pool = SORTES_PAR_RARETE[rar]!;
+    return { ...b, effet: PIEGE, sorte: pool[hache(id + "s") % pool.length]!, genre: CLASSIQUE, frontDuGenre: 0, rarE: rar, fetiche: false };
+  }
+  const effet = hache(id) % CONDITIONS.length;
+  let genre = CLASSIQUE;
+  if (b.rare) genre = GENRES_DES_ULTRA[hache(id + "g") % GENRES_DES_ULTRA.length]!;
+  else if (hache(id + "g") % 100 >= V3.partClassique) genre = GENRES_ORDINAIRES[hache(id + "h") % GENRES_ORDINAIRES.length]!;
+  if (genre === CHAINE && b.fam < 0) genre = ECHO;
+  const frontDuGenre = 1 + (hache(id + "f") % (FRONTS.length - 1));
+  return { ...b, effet, sorte: -1, genre, frontDuGenre, rarE: fetiche ? Math.min(DIVIN, rar + 1) : rar, fetiche };
+}
+
+export const CARTES_DE_LA_MAIN: readonly CarteDeLaMain[] = BASES_DE_LA_MAIN.map((b) => carteDeLaMain(b.id));
 export const CARTE_DE_LA_MAIN = new Map(CARTES_DE_LA_MAIN.map((c) => [c.id, c]));
 
 /* ---------- Le paquet ---------- */
 
-export const PAQUET_MIN = 20, PAQUET_MAX = 30, COPIES_DE_BASE = 3, RARES_MAX = 3;
+export const PAQUET_MIN = 20, PAQUET_MAX = 30, COPIES_DE_BASE = 3, RARES_MAX = 3, RESERVE_MAX = 3;
+
+/** Le deck d'un paquet (version 3) : sa doctrine, son chef (rangs dans `DOCTRINES` et `CHEFS`), sa fétiche et sa réserve. */
+export interface DeckDeLaMain {
+  doctrine: number;
+  chef: number;
+  fetiche: string | null;
+  reserve: readonly string[];
+}
+export const DECK_NEUF: DeckDeLaMain = { doctrine: 0, chef: 0, fetiche: null, reserve: [] };
+/**
+ * Pourquoi le deck de ce paquet est refusé (null : il est bon), sans regarder ce que le membre possède : la doctrine et le chef
+ * connus ; la fétiche, une carte du paquet qui n'est pas un piège ; la réserve, trois cartes au plus, chacune hors du paquet et
+ * une seule fois, et trois légendaires, de saison ou divines au plus, réserve comprise. Le serveur dit les mêmes mots
+ * (`internal.main_refus_du_deck`).
+ */
+export function refusDuDeck(paquet: readonly string[], d: DeckDeLaMain): string | null {
+  if (!Number.isInteger(d.doctrine) || d.doctrine < 0 || d.doctrine >= DOCTRINES.length) return "Doctrine inconnue.";
+  if (!Number.isInteger(d.chef) || d.chef < 0 || d.chef >= CHEFS.length) return "Chef inconnu.";
+  if (d.fetiche !== null) {
+    const c = CARTE_DE_LA_MAIN.get(d.fetiche);
+    if (!c || !paquet.includes(d.fetiche)) return "La fétiche est une carte du paquet.";
+    if (c.effet === PIEGE) return "Un piège ne peut pas être fétiche.";
+  }
+  if (d.reserve.length > RESERVE_MAX) return `${RESERVE_MAX} cartes au plus dans la réserve.`;
+  let rares = paquet.filter((id) => CARTE_DE_LA_MAIN.get(id)?.rare).length;
+  const vues: string[] = [];
+  for (const id of d.reserve) {
+    const c = CARTE_DE_LA_MAIN.get(id);
+    if (!c) return "Carte inconnue : " + id;
+    if (paquet.includes(id) || vues.includes(id)) return "Une carte de la réserve est hors du paquet, une seule fois.";
+    vues.push(id);
+    if (c.rare) rares++;
+  }
+  if (rares > RARES_MAX) return `${RARES_MAX} cartes légendaires, de saison ou divines au plus, réserve comprise.`;
+  return null;
+}
 /** Pourquoi un paquet est refusé (null : il est bon). De 20 à 30 cartes ; une carte de base jusqu'à 3 fois, les autres une fois ; 3 légendaires, de saison ou divines au plus. */
 export function refusDuPaquet(ids: readonly string[]): string | null {
   if (ids.length < PAQUET_MIN) return `Il faut au moins ${PAQUET_MIN} cartes.`;
@@ -309,12 +508,18 @@ export function refusDuPaquet(ids: readonly string[]): string | null {
   if (rares > RARES_MAX) return `${RARES_MAX} cartes légendaires, de saison ou divines au plus.`;
   return null;
 }
-/** Les cartes d'un paquet, dans son ordre (une carte inconnue lève une erreur). */
-export function cartesDuPaquet(ids: readonly string[]): CarteDeLaMain[] {
+/**
+ * Les cartes d'un paquet, dans son ordre (une carte inconnue lève une erreur) ; avec `fetiche`, la première carte de ce nom
+ * est la fétiche (rien ne change si c'est un piège ou si elle n'y est pas).
+ */
+export function cartesDuPaquet(ids: readonly string[], fetiche: string | null = null): CarteDeLaMain[] {
+  let faite = false;
   return ids.map((id) => {
     const c = CARTE_DE_LA_MAIN.get(id);
     if (!c) throw new Error("carte inconnue " + id);
-    return c;
+    if (faite || id !== fetiche || c.effet === PIEGE) return c;
+    faite = true;
+    return carteDeLaMain(id, true);
   });
 }
 
@@ -355,14 +560,54 @@ export function conditionEnMots(cond: number, slot: number): string {
     "après une manche perdue", "dès la manche 6", "aux manches 1 à 3", "aux manches impaires", "aux manches paires",
   ][cond] ?? "";
 }
-/** L'effet d'une carte, en mots (« Le score compte fois 1,5 ; fois 2 avec un assaut groupé. »). */
-export function texteDeLEffet(c: CarteDeLaMain): string {
-  if (c.effet === PIEGE) return "Piège : vole le plus gros multiplicateur d’en face.";
-  const plus = REGLES.forceDeLEffet[c.rar] ? `Plus ${REGLES.forceDeLEffet[c.rar]} de force. ` : "";
-  return `${plus}Le score compte fois ${enFois(REGLES.foisToujours[c.rar]!)} ; fois ${enFois(REGLES.foisSousCondition[c.rar]!)} ${conditionEnMots(c.effet, c.slot)}.`;
+const CIBLE_EN_MOTS = ["une arme", "une tête", "un haut", "des pieds", "un bas"];
+/** Ce que fait un piège, selon sa sorte, en mots. */
+export function texteDuPiege(sorte: number, slot: number): string {
+  return [
+    "Piège : vole le plus gros multiplicateur d’en face.",
+    "Piège : vole le plus gros multiplicateur d’en face ; ses autres multiplicateurs ne comptent qu’à moitié.",
+    "Piège qui défend : les pièges d’en face ratent cette manche ; s’il n’y en a pas, il vole le plus gros multiplicateur d’en face.",
+    "Piège : copie deux fois le plus gros multiplicateur d’en face, sans le lui prendre.",
+    "Piège armé : reste sur la planche ; dès que l’autre fait une combinaison, elle ne compte plus.",
+    `Piège : vole le plus gros multiplicateur d’${CIBLE_EN_MOTS[slot] ?? "une carte"} d’en face et le compte une fois et demie ; sans elle, vole le plus gros.`,
+    "Piège qui défend : arrête le premier piège d’en face et le lui renvoie ; désamorce ses silos.",
+    "Piège : vole le plus gros multiplicateur d’en face ; à la manche suivante, l’autre ne peut pas défausser.",
+    "Piège : vole le plus gros multiplicateur d’en face et prend sa carte : elle sort de sa pose et passe une manche dans ta main, à la place d’une carte de ta pioche.",
+    "Piège : le plus gros multiplicateur d’en face divise au lieu de multiplier.",
+    `Piège armé : à la manche suivante, ${V3.silo} de territoire en moins en face, sauf si l’autre pose un SAM.`,
+    "Piège : vole le plus gros multiplicateur d’en face, et le deuxième à moitié.",
+    "Piège : si l’autre gagne la manche, tout son coup lui revient.",
+  ][sorte] ?? "Piège.";
 }
-/** L'effet d'une carte en bref, pour sa face : « Fois 1,25 » (son multiplicateur de toujours) ou « Piège ». */
-export const effetEnBref = (c: CarteDeLaMain): string => (c.effet === PIEGE ? "Piège" : `Fois ${enFois(REGLES.foisToujours[c.rar]!)}`);
+/** L'effet d'une carte, en mots : sa sorte de piège, ou son genre de bonus (« Le score compte fois 1,5 ; … »). */
+export function texteDeLEffet(c: CarteDeLaMain): string {
+  if (c.effet === PIEGE) return texteDuPiege(c.sorte, c.slot);
+  const r = c.rarE, T = enFois(REGLES.foisToujours[r]!), S = REGLES.foisSousCondition[r]!;
+  const fet = c.fetiche ? "Fétiche : une rareté au-dessus. " : "";
+  const plus = REGLES.forceDeLEffet[c.rar] ? `Plus ${REGLES.forceDeLEffet[c.rar]} de force. ` : "";
+  const t = `fois ${T}`;
+  const g = [
+    `Le score compte fois ${T} ; fois ${enFois(S)} ${conditionEnMots(c.effet, c.slot)}.`,
+    `${t} ; fois ${enFois(V3.pasChaine[r]!)} de plus par carte de sa famille posée avant elle.`,
+    `recopie le multiplicateur de la carte posée à sa gauche (sans elle : fois ${T}).`,
+    `${t} ; fois ${enFois(V3.pasMontee[r]!)} de plus chaque fois qu’elle a déjà été posée dans ce duel.`,
+    `${t} ; compte comme une pièce de n’importe quelle famille pour faire une alliance.`,
+    `${t} ; compte pour deux cartes dans un assaut groupé.`,
+    `${t} ; fois ${enFois(V3.pasUsine)} de plus par carte de base de la pose.`,
+    `${t} ; ${V3.capitale} de coup en plus si tu gagnes la manche.`,
+    `${t} ; ${V3.ravitaillement} de territoire rendu si tu gagnes la manche.`,
+    `${t} ; le premier piège d’en face rate ta pose.`,
+    `fois ${enFois(S + V3.pariPlus)} ; si tu perds la manche, ${V3.pariPerte} de territoire en moins.`,
+    `${t} ; fois ${enFois(V3.pasRevanche)} de plus par manche perdue d’affilée (${V3.revancheMax} au plus).`,
+    `${t} ; fois ${enFois(2 * S - 100)} sous le front « ${NOMS_DES_FRONTS[c.frontDuGenre]} ».`,
+    `${t} ; défaussée, ta pose de la manche compte fois ${enFois(V3.souffle)}.`,
+  ][c.genre] ?? "";
+  const g2 = plus ? g.charAt(0).toUpperCase() + g.slice(1) : g;
+  return fet + (c.genre ? `${NOMS_DES_GENRES[c.genre]} : ` : "") + plus + g2;
+}
+/** L'effet d'une carte en bref, pour sa face : le nom de son piège, de son genre, ou « Fois 1,25 ». */
+export const effetEnBref = (c: CarteDeLaMain): string =>
+  c.effet === PIEGE ? SORTES_EN_BREF[c.sorte] ?? "Piège" : c.genre ? GENRES_EN_BREF[c.genre]! : `Fois ${enFois(REGLES.foisToujours[c.rarE]!)}`;
 
 /** Le bonus d'un familier, en mots, selon sa famille et sa rareté. */
 export function texteDuFamilier(fam: number, rang: number): string {

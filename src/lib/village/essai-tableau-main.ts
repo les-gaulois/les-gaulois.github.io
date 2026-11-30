@@ -18,7 +18,7 @@
  * Le hasard suit des graines : l'essai rend toujours les mêmes chiffres (`npx tsx scripts/essai-tableau-main.ts`).
  */
 import {
-  ECONOME, GLOUTON, HASARD, choisir, choisirDefausse, debutDeManche, defausser, entier, hasardDe, nouveauDuel, paquetModeste, resoudre,
+  ECONOME, GLOUTON, HASARD, avantLaPose, choisir, debutDeManche, entier, hasardDe, nouveauDuel, paquetModeste, resoudre,
 } from "../../../supabase/functions/code-discord/duel/main/index";
 import type { CarteDeLaMain, Hasard } from "../../../supabase/functions/code-discord/duel/main/index";
 import { BOSS_DE_LA_MAIN, cartesDuBoss, familierDuBoss, poserLeBoss, rangDuBossDuJour } from "../../../supabase/functions/code-discord/duel/main/boss";
@@ -86,10 +86,7 @@ export function jouerUnDuelDeLaMain(a: Equipe, b: Equipe, ta: TalentDeLaMain, tb
   while (!G.fini) {
     debutDeManche(G);
     for (let ci = 0; ci < 2; ci++) G.camps[ci]!.machine = choix() * 100 < t[ci]!.part ? t[ci]!.bonne : HASARD;
-    for (let ci = 0; ci < 2; ci++) {
-      const m = choisirDefausse(G.camps[ci]!, G.camps[1 - ci]!);
-      if (m) defausser(G, ci, m);
-    }
+    for (let ci = 0; ci < 2; ci++) avantLaPose(G, ci);
     resoudre(G, [choisir(G.camps[0], G.camps[1], G.hasard), choisir(G.camps[1], G.camps[0], G.hasard)]);
   }
   return G.fini.gagnant === 0 ? 1 : G.fini.gagnant === -1 ? 0.5 : 0;

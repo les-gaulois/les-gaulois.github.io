@@ -9,10 +9,11 @@
  * Deux graines de N duels par ligne, toutes éparpillées, et une graine neuve à chaque manche, comme le serveur.
  *
  * Usage : `npx tsx scripts/essai-main-boss.ts` (N=600 par graine) ; `REGLER=1` cherche, pour chaque boss, le territoire en
- * plus (de 0 à 150, par 5) le plus proche de sa cible, sans rien écrire.
+ * plus (de -150 à 150, par 5) le plus proche de sa cible, sans rien écrire ; `BOSS=givre,dragon` ne joue que ces boss.
  */
 import {
-  ECONOME, GLOUTON, PAQUET_DE_DEPART, cartesDuPaquet, choisir, choisirDefausse, debutDeManche, defausser, entier, hasardDe,
+  avantLaPose,
+  ECONOME, GLOUTON, PAQUET_DE_DEPART, cartesDuPaquet, choisir, debutDeManche, entier, hasardDe,
   nouveauDuel, resoudre,
 } from "../supabase/functions/code-discord/duel/main/index.ts";
 import { BOSS_DE_LA_MAIN, cartesDuBoss, cibleDuBoss, familierDuBoss, poserLeBoss } from "../supabase/functions/code-discord/duel/main/boss.ts";
@@ -33,10 +34,8 @@ export function contreLeBoss(boss: BossDeLaMain, j: Joueur, graine: number, n: n
     while (!G.fini) {
       // une graine neuve à chaque manche, comme le serveur (le front de la manche s'y lit)
       debutDeManche(G, graineEparpillee(graine * 104729 + g * 211 + G.num + 1));
-      for (let ci = 0; ci < 2; ci++) {
-        const m = choisirDefausse(G.camps[ci]!, G.camps[1 - ci]!);
-        if (m) defausser(G, ci, m);
-      }
+      // la réserve, la relance, la défausse et le chef de chaque machine (version 3)
+      for (let ci = 0; ci < 2; ci++) avantLaPose(G, ci);
       resoudre(G, [choisir(G.camps[0], G.camps[1], G.hasard), choisir(G.camps[1], G.camps[0], G.hasard)]);
     }
     gagne += G.fini.gagnant === 0 ? 1 : G.fini.gagnant === -1 ? 0.5 : 0;
@@ -53,7 +52,9 @@ const virgule = (x: number): string => x.toFixed(1).replace(".", ",");
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("scripts/essai-main-boss.ts")) {
   const n = Number(process.env.N ?? 600);
+  const seuls = process.env.BOSS?.split(",");
   for (const boss of BOSS_DE_LA_MAIN) {
+    if (seuls && !seuls.includes(boss.id)) continue;
     const cible = cibleDuBoss(boss);
     if (process.env.REGLER) {
       let meilleur = { t: 0, machine: ECONOME, gagne: 0, ecart: 1e9 };

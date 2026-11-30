@@ -47,7 +47,7 @@ function situation(c: CampDEnigme, a: CampDEnigme): string[] {
 
 /** Les mouvements de territoire d'un camp, en mots (« Le coup 36, Retombées 1 »). */
 const mouvements = (r: Rapport, camp: number): string =>
-  r.mouvements.filter((m) => m.camp === camp).map((m) => `${CAUSES[m.cause] ?? m.cause} ${m.n > 0 ? `plus ${m.n}` : `moins ${-m.n}`}`).join(", ");
+  r.mouvements.filter((m) => m.camp === camp).map((m) => `${CAUSES[m.cause] ?? m.cause}${m.n > 0 ? ` plus ${m.n}` : m.n < 0 ? ` moins ${-m.n}` : ""}`).join(", ");
 
 function Enigme({ e, rang, fermer, reussie }: { e: EnigmeDeLaMain; rang: number; fermer: () => void; reussie: (id: string) => void }) {
   const boite = useRef<HTMLDialogElement>(null);

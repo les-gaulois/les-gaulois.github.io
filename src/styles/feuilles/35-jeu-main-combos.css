@@ -120,3 +120,59 @@
 :root.fx-off .mg-main .mg-carte, :root.fx-off .mg-carte.mg-posee { animation: none !important; }
 :root.fx-off .mg-ambiance * { animation-play-state: paused !important; }
 :root.fx-off .mg-scene-3d { display: none; }
+
+/* ---------- La version 3 (29 novembre 2026, maquette « Duel aux mille decks » validée par le pilote) ---------- */
+/* Dans la partie : les pièges armés sous la carte de chaque camp, le chef et la réserve sous la tienne, le panneau de la
+   réserve, PRISE et FÉTICHE sur tes cartes, les cartes d'en face que montrent l'espion et l'augure. Puis « Ton deck » dans
+   « Mon paquet ». Les lettres crème restent sur des fonds sombres, les lettres d'encre sur l'or : lisibles dans les deux thèmes. */
+.mg-jeu { --mg-vu: #5a2596; --mg-deck-bord: #1f5fd6; }
+:root[data-mode="sombre"] .mg-jeu { --mg-vu: #b98cff; --mg-deck-bord: #7fa6ff; }
+.mg-armes { display: block; width: max-content; max-width: 100%; padding: 2px 6px; border-radius: 4px; background: #5a2596; zoom: .8; }
+.mg-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; }
+.mg-actions .jeu-btn { zoom: .72; }
+.mg-insigne { position: absolute; left: 50%; top: -10px; z-index: 3; transform: translateX(-50%); padding: 1px 5px; border-radius: 4px; white-space: nowrap; pointer-events: none; zoom: .7; }
+.mg-insigne-prise { background: #a81d2f; }
+.mg-insigne-fetiche { top: auto; bottom: -10px; background: #ffd84a; }
+.mg-reserve { position: fixed; left: 50%; top: 50%; z-index: 90; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 32px); padding: 14px; }
+.mg-reserve-cartes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.mg-reserve-cartes .mg-carte { width: 96px; }
+.mg-main-lui:has(.mg-vue-lui) { flex-wrap: wrap; justify-content: center; max-width: 180px; }
+.mg-main-lui .mg-vue-lui { flex: none; width: 48px; border-radius: 6px; outline: 3px solid var(--mg-vu); outline-offset: 1px; }
+.mg-main-lui .mg-vue-lui:focus-visible { outline-color: var(--jeu-or-focus); }
+/* Sur la planche, la carte vue reste au-dessus de la rivière ; la loupe la montre en grand. */
+.mg-table .mg-main-lui .mg-vue-lui { width: 34px; }
+
+/* « Ton deck », à droite de « Mon paquet » : sa doctrine, son chef, sa fétiche, sa réserve, puis les règles dans un pli. */
+.mg-pq-deck { min-height: 0; overflow: auto; padding: 4px 6px 12px 2px; }
+.mg-pq-etroit .mg-pq-deck { overflow: visible; }
+.mg-deck { display: grid; gap: 12px; min-width: 0; color: var(--dl-texte); }
+.mg-deck-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.mg-deck-titre { margin: 0; }
+.mg-deck-etat { flex: 1 1 12rem; min-width: 0; }
+.mg-deck-bloc { display: grid; gap: 8px; min-width: 0; padding: 12px 14px 14px; color: var(--dl-texte); }
+.mg-deck-bloc h5 { margin: 0; font: 800 15px/1.2 system-ui, "Segoe UI", sans-serif; letter-spacing: .02em; text-transform: uppercase; }
+.mg-deck-aide { margin: 0; font: 500 14px/1.4 system-ui, "Segoe UI", sans-serif; color: var(--dl-doux); }
+.mg-deck-texte { margin: 0; font: 600 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+.mg-deck-sous { margin: 4px 0 0; font: 700 12px/1.2 system-ui, "Segoe UI", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--dl-doux); }
+.mg-deck-boutons { display: flex; flex-wrap: wrap; gap: 6px; }
+.mg-deck-choix { max-width: 100%; padding: 7px 10px; border: 2px solid var(--mg-deck-bord); border-radius: 6px; background: var(--dl-face); color: var(--dl-texte); font: 600 14px/1.15 system-ui, "Segoe UI", sans-serif; text-align: left; cursor: pointer; transition: transform .12s ease; }
+.mg-deck-choix:hover { transform: translateY(-1px); }
+.mg-deck-choix:focus-visible { outline: 3px solid var(--jeu-or-focus); outline-offset: 2px; }
+.mg-deck-choix[aria-pressed="true"] { border-color: #8a5a00; background: #ffd84a; color: #231503; }
+.mg-deck-cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 16px 10px; padding-bottom: 6px; }
+.mg-deck-carte { width: 100%; transition: transform .15s ease; }
+.mg-deck-carte:hover { transform: translateY(-3px); }
+.mg-deck-grise { opacity: .45; }
+.mg-deck-regles { color: var(--dl-texte); font: 500 14px/1.45 system-ui, "Segoe UI", sans-serif; }
+.mg-deck-regles h5 { margin: 12px 0 4px; font: 800 14px/1.2 system-ui, "Segoe UI", sans-serif; letter-spacing: .03em; text-transform: uppercase; }
+.mg-deck-regles p { margin: 0 0 4px; }
+.mg-deck-regles ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; list-style: disc; }
+/* Le paquet de départ ne se change pas : sa liste ne retire rien. */
+.mg-pq-ligne-fixe { cursor: default; }
+.mg-pq-ligne-fixe:hover { outline: none; }
+@media (prefers-reduced-motion: reduce) {
+  .mg-deck-choix, .mg-deck-carte { transition: none; }
+  .mg-deck-choix:hover, .mg-deck-carte:hover { transform: none; }
+}
+:root.fx-off .mg-deck-choix, :root.fx-off .mg-deck-carte { transition: none; }
+:root.fx-off .mg-deck-choix:hover, :root.fx-off .mg-deck-carte:hover { transform: none; }

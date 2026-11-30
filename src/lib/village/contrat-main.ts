@@ -17,6 +17,14 @@
  *   finit ; la dernière entrée de `manches` dit ce qui s'est passé (`PartieDeLaMainRendue`) ;
  * - `abandonner_main_gaulois(p_partie)` : la partie est perdue (`PartieDeLaMainRendue`).
  *
+ * Version 3 (migration 20261130003000_main_de_gaulois_v3) :
+ * - `regler_deck_main_gaulois(p_numero, p_doctrine, p_chef, p_fetiche, p_reserve)` : le deck d'un paquet (0 : celui de
+ *   départ), sa doctrine, son chef, sa fétiche et sa réserve (`DecksDeLaMain`) ;
+ * - `jouer_chef_main_gaulois(p_partie, p_manche)` : ton chef ; la relance pioche tout de suite (`piochees`), un autre chef se
+ *   prépare pour la pose de la manche, ou se retire (`ChefJoue`) ;
+ * - `echanger_reserve_main_gaulois(p_partie, p_manche, p_place, p_k)` : une carte de ta main contre une de ta réserve, une
+ *   fois par duel (`ReserveEchangee`).
+ *
  * Une carte en jeu se désigne par sa place dans le paquet (de 0 à n - 1) : `paquet[place]` est l'objet. Les places envoyées
  * doivent être dans ta main, chacune une fois.
  *
@@ -24,7 +32,7 @@
  * pour tout autre compte, ces fonctions refusent `main_fermee`. Rien ne se gagne encore, même ouvert : aucun statère, aucun
  * pas du pass, aucune annonce. `compte` dit seulement si la partie pourra l'être (jeu ouvert, pas d'essai du mode GOD).
  */
-import { JOUEUR, cartesDuPaquet } from "../../../supabase/functions/code-discord/duel/main/index";
+import { JOUEUR, campDeLaV3, cartesDuPaquet } from "../../../supabase/functions/code-discord/duel/main/index";
 import type { Camp, Rapport } from "../../../supabase/functions/code-discord/duel/main/index";
 
 /** Les machines, de la plus facile à la plus dure. */
@@ -92,7 +100,14 @@ export interface CampPublic {
   issue: number;
 }
 
-/** Ton camp : ton paquet, ta main et ta défausse en places du paquet. */
+/**
+ * L'état de la version 3 d'un camp, avec les noms du `Camp` du moteur (`internal.main_v3_json`) ; pour la machine, son chef
+ * de la manche et ses pièges armés restent cachés (une place et une sorte à -1) jusqu'à la fin, et ses poses ne se disent pas.
+ * Absent d'une partie commencée avant la version 3.
+ */
+export type EtatV3 = Pick<Camp, "doctrine" | "chef" | "chefFait" | "chefCetteManche" | "armes" | "poseesId" | "serieP" | "souffle" | "automate" | "otages" | "reserveFaite" | "piocheMoins" | "sansDefausse">;
+
+/** Ton camp : ton paquet (les cartes prises au débarquement et entrées de la réserve comprises), ta main et ta défausse en places du paquet. */
 export interface MonCamp extends CampPublic {
   paquet: readonly string[];
   familier: string | null;
@@ -100,6 +115,10 @@ export interface MonCamp extends CampPublic {
   defausse: readonly number[];
   /** Les cartes que tu as jetées cette manche. */
   jetees: number;
+  v3?: EtatV3;
+  /** Ta réserve (des objets) et ta fétiche (null : aucune). */
+  reserve?: readonly string[];
+  fetiche?: string | null;
 }
 
 /** Le camp de la machine : seulement des nombres pour sa main et sa défausse ; ce qu'elle a jeté et posé, en nombre de cartes. */
@@ -111,6 +130,9 @@ export interface CampDeLaMachine extends CampPublic {
   /** Les cartes qu'elle a jetées puis posées face cachée cette manche, avant toi (0 quand la partie est finie). */
   jetees: number;
   posees: number;
+  v3?: EtatV3;
+  /** Les cartes de sa main (hors de sa pose) que tu vois : une avec la doctrine de l'espion, toutes sous l'augure. */
+  vues?: readonly string[];
 }
 
 /** Une manche jouée : les cartes jetées (en nombre), les cartes révélées (objets) et le rapport du moteur. */
@@ -163,6 +185,9 @@ export interface EtatDeLaMain {
   /** Le paquet de départ, et le familier qui l'accompagne (celui que son Gaulois montre, ou aucun). */
   depart: { cartes: readonly string[]; familier: string | null };
   paquets: readonly PaquetEnregistre[];
+  /** Les decks réglés (version 3), et les chefs que le membre peut prendre (rangs dans `CHEFS`). */
+  decks?: readonly DeckEnregistre[];
+  chefs?: readonly number[];
   /** La partie en cours, ou null. */
   partie: PartieDeLaMain | null;
   /** La dernière partie finie, ou null. */
@@ -180,6 +205,28 @@ export interface PartieDeLaMainRendue {
   partie: PartieDeLaMain;
 }
 
+/** Le deck réglé d'un paquet (0 : celui de départ). */
+export interface DeckEnregistre {
+  numero: number;
+  doctrine: number;
+  chef: number;
+  fetiche: string | null;
+  reserve: readonly string[];
+  maj_le: string;
+}
+export interface DecksDeLaMain {
+  ok: true;
+  decks: readonly DeckEnregistre[];
+}
+/** Le chef joué : la partie, et les places piochées par la relance. */
+export interface ChefJoue extends PartieDeLaMainRendue {
+  piochees?: readonly number[];
+}
+/** La réserve échangée : la partie, et la place de la carte entrée. */
+export interface ReserveEchangee extends PartieDeLaMainRendue {
+  nouvelle: number;
+}
+
 /**
  * Un camp de l'écran rebâti pour le moteur, pour montrer avant de poser ce que le serveur calculera : `scoreDe`,
  * `detailDuScore`, `allianceDe`, `refusDeLaPose`, `refusDeLaDefausse`. Pour la machine, ni paquet, ni main, ni défausse :
@@ -188,13 +235,16 @@ export interface PartieDeLaMainRendue {
 export function campDuMoteur(c: MonCamp | CampDeLaMachine, machine = JOUEUR): Camp {
   const moi = typeof c.main !== "number" ? (c as MonCamp) : null;
   return {
-    paquet: moi ? cartesDuPaquet(moi.paquet) : [],
+    paquet: moi ? cartesDuPaquet(moi.paquet, moi.fetiche ?? null) : [],
     pioche: [],
     main: moi ? [...moi.main] : [],
     defausse: moi ? [...moi.defausse] : [],
     vie: c.vie, vieMax: c.vie_max, elan: c.elan, elanP: c.elan_p, gelP: c.gel_p, saign: c.saign, basUses: c.bas_uses, pan: c.pan,
     coupBonus: c.coup_bonus, fuseeFaite: c.fusee_faite, limite: c.limite, machine, moins: c.moins, moinsP: c.moins_p, perte: c.perte,
     defausses: c.defausses, comp: c.comp, compN: c.comp_n, num: c.num ?? 0, front: c.front ?? 0, issue: c.issue ?? 0,
+    ...campDeLaV3(),
+    ...(c.v3 ?? {}),
+    reserve: moi ? cartesDuPaquet(moi.reserve ?? []) : [],
   };
 }
 
@@ -231,5 +281,15 @@ export const REFUS_DE_LA_MAIN = [
   "defausse_refusee",
   /** Trop de places pour cette manche. */
   "pose_refusee",
+  /** Version 3 : le deck ne suit pas les règles (sa raison en mots : `refusDuDeck`). */
+  "deck_refuse",
+  /** Le chef d'un Gaulois unique que le membre n'a pas. */
+  "chef_non_possede",
+  /** Une carte de la réserve qui n'est pas de base manque à la garde-robe. */
+  "reserve_non_possedee",
+  /** Pas de chef, il a déjà servi, ou l'augure préparé ne se retire plus. */
+  "chef_refuse",
+  /** La réserve a déjà servi, ce rang n'y est pas, ou la carte de la main est prise au débarquement. */
+  "reserve_refusee",
 ] as const;
 export type RefusDeLaMain = (typeof REFUS_DE_LA_MAIN)[number];

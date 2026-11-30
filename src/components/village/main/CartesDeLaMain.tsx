@@ -2,9 +2,10 @@
  * Les cartes de « La main de Gaulois » : le modèle unique du site (`CarteDeCosmetique`, 28 novembre 2026), aux règles du
  * nouveau duel. Depuis la version 2 (29 novembre 2026, maquette des combos validée par le pilote) : sa force, son
  * emplacement, son effet (son multiplicateur et sa condition, ou piège) et sa famille (les pièces de l'alliance) ; plus de
- * rôle, de mots-clés ni de bonus de rareté ou de famille. Les familiers en carte du même modèle, avec leur bonus de
- * compagnon ; le dos du duel pour une carte cachée ; « Ma carte », la vraie carte du membre (`CarteAnimee`), sans aucun de
- * ses chiffres.
+ * rôle, de mots-clés ni de bonus de rareté ou de famille. Depuis la version 3 (maquette validée le 29 novembre 2026), la
+ * carte écrit le nom de son piège ou de son genre de bonus, puis ce qu'il fait ; la fétiche du paquet joué (`fetiche`) dit
+ * son effet d'une rareté au-dessus. Les familiers en carte du même modèle, avec leur bonus de compagnon ; le dos du duel pour
+ * une carte cachée ; « Ma carte », la vraie carte du membre (`CarteAnimee`), sans aucun de ses chiffres.
  */
 import { CarteDeCosmetique } from "../CarteDeCosmetique";
 import { CarteAnimee } from "../CarteAnimee";
@@ -26,18 +27,20 @@ const urlDuMot = (mot: string): string => urlDeLaPlanche(`duel-mot|${mot}|false`
 
 const EFFETS = new Map<string, EffetsDeCarte | null>();
 /**
- * Ce que la carte d'un objet écrit : son effet (le nom de son effet unique dans « Coup pour coup » quand il en a un, sinon
- * « Effet » ou « Piège ») et sa famille ; sur sa face, sa force, son emplacement et son effet en bref.
+ * Ce que la carte d'un objet écrit : son effet (le nom de son piège ou de son genre de bonus, sinon celui de son effet unique
+ * dans « Coup pour coup » quand il en a un, sinon « Effet »), puis sa famille ; sur sa face, sa force, son emplacement et son
+ * effet en bref. `fetiche` : la fétiche du paquet joué, une rareté au-dessus.
  */
-export function effetsDeLaCarte(id: string): EffetsDeCarte | null {
-  if (EFFETS.has(id)) return EFFETS.get(id) ?? null;
-  const f = ficheDeLaMain(id);
+export function effetsDeLaCarte(id: string, fetiche = false): EffetsDeCarte | null {
+  const cle = fetiche ? `${id}|fetiche` : id;
+  if (EFFETS.has(cle)) return EFFETS.get(cle) ?? null;
+  const f = ficheDeLaMain(id, fetiche);
   let effets: EffetsDeCarte | null = null;
   if (f) {
     const t = TUILE[f.emplacement]!;
     const unique = (CATALOGUE_DU_DUEL as Record<string, { u?: string }>)[id]?.u ?? null;
     const icone = urlDuMot(f.piege ? "voleElan" : "elan");
-    const lignes: LigneDEffet[] = [{ icone, cases: 11, gras: unique ?? (f.piege ? "Piège" : "Effet"), texte: f.roleTexte, ton: "unique" }];
+    const lignes: LigneDEffet[] = [{ icone, cases: 11, gras: f.nomDeLEffet ?? unique ?? (f.piege ? "Piège" : "Effet"), texte: f.texteDeLaCarte, ton: "unique" }];
     if (f.nomDeFamille) lignes.push({ icone: null, cases: 11, gras: f.nomDeFamille, texte: `${f.pieces} pièces font l'alliance.`, ton: "panoplie" });
     effets = {
       duel: {
@@ -54,13 +57,13 @@ export function effetsDeLaCarte(id: string): EffetsDeCarte | null {
       lignes,
     };
   }
-  EFFETS.set(id, effets);
+  EFFETS.set(cle, effets);
   return effets;
 }
 
-/** Une carte d'objet ; `bouton` : ses attributs quand la carte se choisit (la main, le paquet). */
-export function CarteDuDuel({ id, bouton, largeur }: { id: string; bouton?: Record<string, unknown>; largeur?: number }) {
-  const f = ficheDeLaMain(id);
+/** Une carte d'objet ; `bouton` : ses attributs quand la carte se choisit (la main, le paquet) ; `fetiche` : la fétiche du paquet joué. */
+export function CarteDuDuel({ id, bouton, largeur, fetiche = false }: { id: string; bouton?: Record<string, unknown>; largeur?: number; fetiche?: boolean }) {
+  const f = ficheDeLaMain(id, fetiche);
   if (!f) return null;
   return (
     <CarteDeCosmetique
@@ -68,7 +71,7 @@ export function CarteDuDuel({ id, bouton, largeur }: { id: string; bouton?: Reco
       rarete={f.rarete === "base" ? null : f.rarete}
       cle={cleDeLObjet(f.emplacement, id)}
       dessin={vignetteDeLObjet(f.emplacement, id)}
-      effets={effetsDeLaCarte(id)}
+      effets={effetsDeLaCarte(id, fetiche)}
       bouton={bouton as never}
       largeur={largeur}
     />

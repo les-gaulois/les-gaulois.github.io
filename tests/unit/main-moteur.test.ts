@@ -1,13 +1,13 @@
 /**
  * Le moteur de « La main de Gaulois » (`supabase/functions/code-discord/duel/main/`), en TypeScript seul : le hasard, les
  * cartes et les familles, le paquet, le score (version 2 : l'effet de chaque carte, les pièges, les fronts, dos au mur, le
- * coup et la mêlée), la machine et le duel entier. La comparaison au serveur est dans `main-parite.test.ts`.
+ * coup et la mêlée), la machine et le duel entier. La version 3 (sortes de pièges, genres, deck) : `main-moteur-v3.test.ts`. La comparaison au serveur est dans `main-parite.test.ts`.
  */
 import { describe, expect, it } from "vitest";
 import {
   ASSAUT_GENERAL, BOMBARDEMENT, CALME, CARTES_DE_LA_MAIN, CONDITIONS, DROLES, ECONOME, FAMILLES, FAMILLES_DE_FAMILIERS, FERME,
   FRONTS, GLOUTON, GUERRE_TOTALE, HASARD, LEGENDES, MOBILISATION, MOTS, PAQUET_DE_DEPART, PETITE_TROUPE, PIEGE, PILLAGE, REGLES,
-  allianceDe, cartesDuPaquet, chance, choisir, choisirDefausse, debutDeManche, defausser, detailDuScore, duelEntier,
+  CLASSIQUE, CORSAIRE, allianceDe, campDeLaV3, cartesDuPaquet, chance, choisir, choisirDefausse, debutDeManche, defausser, detailDuScore, duelEntier,
   effetEnBref, effetDeLaCarte, entier, familierDeLaMachine, familierDuDuel, hasardDe, meilleurePose, melanger, nouveauDuel,
   paquetModeste, placesDeLaPose, poserFamilier, refusDeLaDefausse, refusDeLaPose, refusDuPaquet, resoudre, scoreDe,
   texteDeLEffet, texteDeLaRarete, texteDuFamilier,
@@ -21,7 +21,7 @@ import { graineEparpillee, paquetRiche } from "../../scripts/essai-main-de-gaulo
 const base = (slot: number): CarteDeLaMain => CARTES_DE_LA_MAIN.find((c) => c.rar === 0 && c.slot === slot)!;
 /** Une carte d'essai : la carte de base de cet emplacement, avec cet effet (un piège par défaut), cette rareté, sans famille. */
 const carte = (slot: number, effet = PIEGE, rar = 0, fam = -1): CarteDeLaMain =>
-  ({ ...base(slot), id: `essai-${slot}-${effet}-${rar}-${fam}`, rar, effet, fam, pieces: fam >= 0 ? FAMILLES[fam]!.pieces : 0, rare: rar >= 5 });
+  ({ ...base(slot), id: `essai-${slot}-${effet}-${rar}-${fam}`, rar, effet, fam, pieces: fam >= 0 ? FAMILLES[fam]!.pieces : 0, rare: rar >= 5, sorte: effet === PIEGE ? CORSAIRE : -1, genre: CLASSIQUE, frontDuGenre: 1, rarE: rar, fetiche: false });
 const COND = (nom: (typeof CONDITIONS)[number]): number => CONDITIONS.indexOf(nom);
 
 /** Un camp d'essai : ce paquet, tout en main, rien d'autre ; la manche 1, front calme. */
@@ -29,7 +29,7 @@ function campDe(paquet: CarteDeLaMain[], o: Partial<Camp> = {}): Camp {
   return {
     paquet, pioche: [], main: paquet.map((_, i) => i), defausse: [], vie: 230, vieMax: 230, elan: 0, elanP: 0, gelP: 0, saign: 0,
     basUses: 0, pan: -1, coupBonus: 0, fuseeFaite: false, limite: 5, machine: ECONOME, moins: 0, moinsP: 0, perte: 0, defausses: 1,
-    comp: -1, compN: 0, num: 1, front: CALME, issue: 0, ...o,
+    comp: -1, compN: 0, num: 1, front: CALME, issue: 0, ...campDeLaV3(), ...o,
   };
 }
 /** Une manche d'essai entre ces deux camps (tout posé par défaut), au front et à la manche donnés. */
@@ -133,7 +133,7 @@ describe("les cartes et les familles", () => {
   it("disent les effets et les bonus en mots", () => {
     for (let r = 0; r < 8; r++) expect(texteDeLaRarete(r)).toBeNull();
     expect(texteDeLEffet(carte(0, PIEGE))).toBe("Piège : vole le plus gros multiplicateur d’en face.");
-    expect(effetEnBref(carte(0, PIEGE))).toBe("Piège");
+    expect(effetEnBref(carte(0, PIEGE))).toBe("Corsaire");
     expect(texteDeLEffet(carte(0, COND("paire"), 3))).toBe("Le score compte fois 1,75 ; fois 2,5 avec une autre arme.");
     expect(effetEnBref(carte(0, COND("paire"), 3))).toBe("Fois 1,75");
     expect(texteDeLEffet(carte(3, COND("seule"), 7))).toBe("Plus 25 de force. Le score compte fois 2,5 ; fois 4 si ce sont tes seuls pieds.");
@@ -302,10 +302,19 @@ describe("la manche et le duel", () => {
         const bouge = r.mouvements.filter((x) => x.camp === i).reduce((s, x) => s + x.n, 0);
         expect(r.vieApres[i]).toBe(Math.min(avant[i]!.vieMax, r.vieAvant[i]! + bouge));
       }
-      // ce qui a été posé est passé à la défausse
-      expect(G.camps[0].defausse.slice(-r.poses[0].length)).toEqual(r.poses[0]);
-      // un camp a toujours 20 cartes, entre pioche, main et défausse
-      for (const c of G.camps) expect(c.pioche.length + c.main.length + c.defausse.length).toBe(c.paquet.length);
+      // ce qui a été posé est passé à la défausse, sauf un piège armé (sur la planche), une carte prise par l'autre et une
+      // carte prise qui est rentrée chez elle
+      for (const p of r.poses[0]) {
+        const ou = G.camps[0].defausse.includes(p) || G.camps[0].armes.some((a) => a.place === p) || G.camps[1].otages.some((o) => o.origine === p) || avant[0].otages.some((o) => o.place === p);
+        expect(ou, `place ${p}`).toBe(true);
+      }
+      // un camp garde ses 20 cartes, entre pioche, main, défausse et planche, moins celles prises chez l'autre, plus les siennes
+      // prises par l'autre ; aucune place deux fois
+      for (const [i, c] of G.camps.entries()) {
+        const places = [...c.pioche, ...c.main, ...c.defausse, ...c.armes.map((a) => a.place)];
+        expect(new Set(places).size).toBe(places.length);
+        expect(places.length - c.otages.length + G.camps[1 - i]!.otages.length).toBe(20);
+      }
       manches++;
       // le duel est fini quand un camp n'a plus de territoire
       if (G.fini) expect(Math.min(...r.vieApres) <= 0 || r.num === REGLES.manchesMax).toBe(true);
@@ -339,7 +348,7 @@ describe("la manche et le duel", () => {
   it("fait voler par un piège le plus gros multiplicateur d'en face", () => {
     // ton piège contre une épique seule, « 3 cartes ou moins » (fois 2,5) : 10 contre 25, puis 25 contre 10
     const r = manche(campDe([carte(0)]), campDe([carte(1, COND("petite"), 3)]));
-    expect(r.pieges).toEqual([{ camp: 0, k: 0, carte: 0, fois: 250 }]);
+    expect(r.pieges).toMatchObject([{ camp: 0, k: 0, carte: 0, fois: 250, sorte: CORSAIRE, issue: "prend", apres: [25, 10] }]);
     expect(r.scores).toEqual([25, 10]);
     expect(r.gagnant).toBe(0);
     // le coup : la force de la combinaison (rien : 10), plus 25 fois l'écart divisé par le score du gagnant
@@ -347,8 +356,8 @@ describe("la manche et le duel", () => {
     expect(r.vieApres).toEqual([230, 230 - 25]);
     // deux pièges ne volent pas deux fois la même carte ; un piège sans multiplicateur en face ne prend rien
     const r2 = manche(campDe([carte(0), carte(1)]), campDe([carte(2, COND("petite"), 3), carte(3, COND("petite"), 1)]));
-    expect(r2.pieges).toEqual([{ camp: 0, k: 0, carte: 0, fois: 250 }, { camp: 0, k: 1, carte: 1, fois: 150 }]);
-    expect(manche(campDe([carte(0)]), campDe([carte(1)])).pieges).toEqual([]);
+    expect(r2.pieges).toMatchObject([{ camp: 0, k: 0, carte: 0, fois: 250, issue: "prend" }, { camp: 0, k: 1, carte: 1, fois: 150, issue: "prend" }]);
+    expect(manche(campDe([carte(0)]), campDe([carte(1)])).pieges).toMatchObject([{ camp: 0, k: 0, carte: -1, issue: "vide" }, { camp: 1, k: 0, carte: -1, issue: "vide" }]);
   });
   it("fait une mêlée d'une manche serrée : chacun perd la moitié de la force de la combinaison d'en face", () => {
     const r = manche(campDe([carte(0), carte(0)]), campDe([carte(1)]), { masks: [0b11, 0b1] });

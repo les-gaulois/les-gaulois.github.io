@@ -275,6 +275,12 @@ export const ERROR_MESSAGES: Record<string, string> = {
   cartes_invalides: "Ces cartes ne sont pas dans votre main. Rechargez la page.",
   defausse_refusee: "Cette défausse n'est pas permise : une seule par manche, de une à trois cartes.",
   pose_refusee: "Cette pose prend trop de places pour cette manche.",
+  // La version 3 (migration 20261130003000_main_de_gaulois_v3) : le deck, le chef et la réserve.
+  deck_refuse: "Ce deck ne suit pas les règles : une fétiche du paquet qui n'est pas un piège, et une réserve de trois cartes au plus, hors du paquet.",
+  chef_non_possede: "Ce chef est celui d'un Gaulois unique que vous n'avez pas.",
+  chef_refuse: "Pas de chef à jouer : il a déjà servi, ou l'augure a déjà montré la main d'en face.",
+  reserve_non_possedee: "Une carte de cette réserve n'est plus dans votre garde-robe.",
+  reserve_refusee: "La réserve ne sert qu'une fois par duel, et une carte prise n'y entre pas.",
 
   // Les salles en direct de la main de Gaulois (contrat : `REFUS_DES_SALLES_DE_LA_MAIN` de
   // src/lib/village/contrat-main-salles.ts, migration 20261129001000_main_de_gaulois_salles). Elles reprennent aussi les

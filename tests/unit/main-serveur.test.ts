@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
-  CARTES_DE_LA_MAIN, EMPLACEMENTS, JOUEUR, PAQUET_DE_DEPART, cartesDuPaquet, choisir, choisirDefausse, debutDeManche, defausser,
+  CARTES_DE_LA_MAIN, EMPLACEMENTS, JOUEUR, PAQUET_DE_DEPART, avantLaPose, cartesDuPaquet, choisir, choisirDefausse, debutDeManche, defausser,
   familierDuDuel, hasardDe, nouveauDuel, refusDeLaDefausse, refusDeLaPose, refusDuPaquet, resoudre, scoreDe,
 } from "../../supabase/functions/code-discord/duel/main/index.ts";
 import type { Camp, CarteDeLaMain } from "../../supabase/functions/code-discord/duel/main/index.ts";
@@ -93,7 +93,7 @@ const scalaires = (c: Camp): Record<string, unknown> => ({
 
 const CLES_DE_LA_MACHINE = ["vie", "vie_max", "elan", "elan_p", "gel_p", "saign", "bas_uses", "pan", "bonus", "coup_bonus", "fusee_faite",
   "limite", "moins", "moins_p", "perte", "defausses", "comp", "comp_n", "pioche", "familier", "main", "defausse", "jetees", "posees",
-  "num", "front", "issue"].sort();
+  "num", "front", "issue", "v3", "vues"].sort();
 
 /**
  * Joue une partie entière par les fonctions de l'écran, et la même par le moteur, dans le même ordre. `style` change ta façon
@@ -119,8 +119,7 @@ async function rejouer(uid: string, niveau: NiveauDeLaMain, numero: number, paqu
   let rares = 0, pieges = 0;
   for (;;) {
     debutDeManche(G, j.graine(G.num + 1));
-    const jm = choisirDefausse(G.camps[1], G.camps[0]);
-    if (jm) defausser(G, 1, jm);
+    const jm = avantLaPose(G, 1);
     const posem = choisir(G.camps[1], G.camps[0], G.hasard);
     const [moi, elle] = G.camps;
 
@@ -160,12 +159,10 @@ async function rejouer(uid: string, niveau: NiveauDeLaMain, numero: number, paqu
     expect(partie.manches.length).toBe(rapport.num);
     expect(derniere.rapport).toEqual(json(rapport));
     expect(derniere.jetees).toEqual([nb(jete), nb(jm)]);
-    expect(derniere.cartes).toEqual([rapport.poses[0].map((p) => paquet[p]), rapport.poses[1].map((p) => pm[p]!.id)]);
-    // le score montré avant de poser est celui du serveur, avant la farce des Drôles et les pièges (version 2)
+    expect(derniere.cartes).toEqual([rapport.poses[0].map((p) => G.camps[0].paquet[p]!.id), rapport.poses[1].map((p) => G.camps[1].paquet[p]!.id)]);
+    // le score montré avant de poser est celui du serveur, avant la farce des Drôles et les pièges (version 3 : avantPieges)
     const doubles = (rapport.farces[0] ? 1 : 0) + rapport.chances[0].length;
-    let attendu = prevu * 2 ** doubles;
-    for (const pg of rapport.pieges) attendu = pg.camp === 0 ? Math.floor((attendu * pg.fois) / 100) : Math.floor((attendu * 100) / pg.fois);
-    expect(attendu).toBe(rapport.scores[0]);
+    expect(prevu * 2 ** doubles).toBe(rapport.avantPieges[0]);
     rares += doubles + (rapport.farces[1] ? 1 : 0) + rapport.chances[1].length;
     pieges += rapport.pieges.length;
     if (G.fini) {
@@ -184,7 +181,7 @@ async function rejouer(uid: string, niveau: NiveauDeLaMain, numero: number, paqu
 describe("la main de Gaulois jouée par l'écran", () => {
   it("rend, partie après partie, le même duel que le moteur rejoué dans le même ordre", async () => {
     // Le hasard du serveur fixé par une graine : le nombre de manches des quatre parties ne dépend plus du tirage du jour.
-    await db.query("insert into public.t_hasard_fixe (graine) values ('main-serveur-15')");
+    await db.query("insert into public.t_hasard_fixe (graine) values ('main-serveur-17')");
     try {
       await quatreParties();
       // le hasard fixé a bien servi : sans lui, le serveur aurait tiré dans le vrai hasard
@@ -218,14 +215,14 @@ describe("la main de Gaulois jouée par l'écran", () => {
       rares += r.rares;
       pieges += r.pieges;
     }
-    // Avec la graine « main-serveur-15 » (version 2 des règles, nouveau paquet de départ) : toujours 43 manches, 1 tirage rare
-    // (la farce des Drôles) et 66 pièges qui prennent. Plus de 30 manches, pour que la comparaison couvre beaucoup de manches : si un changement du
+    // Avec la graine « main-serveur-17 » (version 3 des règles) : toujours 45 manches, 2 tirages rares (la farce des Drôles)
+    // et 77 lignes de pièges (version 3 : chaque piège dit ce qu'il a fait, même sans rien prendre). Plus de 30 manches, pour que la comparaison couvre beaucoup de manches : si un changement du
     // serveur ou du moteur change ces nombres, les remesurer sans passer sous 30 manches ni à 0 tirage rare ou piège (au
     // besoin, une autre graine).
     expect(manches).toBeGreaterThan(30);
     expect(rares).toBeGreaterThan(0);
     expect(pieges).toBeGreaterThan(0);
-    expect([manches, rares, pieges]).toEqual([43, 1, 66]);
+    expect([manches, rares, pieges]).toEqual([45, 2, 77]);
     const e = ok(await etat(titulaire));
     expect(e.partie).toBeNull();
     expect(e.derniere).toMatchObject({ fini: true, niveau: "econome", numero: 1 });
@@ -236,7 +233,7 @@ describe("la main de Gaulois jouée par l'écran", () => {
   it("montre la collection, les familiers, le paquet de départ et les paquets", async () => {
     const uid = await nouveauMembre(db);
     const e0 = ok(await commeMembre<Reponse<EtatDeLaMain>>(db, titulaire, "select public.get_main_gaulois() as r"));
-    expect(e0).toMatchObject({ ouvert: false, version: 2, depart: { cartes: [...PAQUET_DE_DEPART] } });
+    expect(e0).toMatchObject({ ouvert: false, version: 3, depart: { cartes: [...PAQUET_DE_DEPART] }, decks: [], chefs: [1, 2, 3] });
     expect(e0.paquets.map((p) => [p.numero, p.defense, p.refus])).toEqual([[1, true, null], [2, false, null]]);
     // un membre neuf : les cartes de base, aucun familier ; le familier de départ est celui que son Gaulois montre
     await db.query("update internal.main_ouverte set ouvert = true where id");
@@ -357,9 +354,11 @@ describe("les refus de la main de Gaulois", () => {
 
   it("ont chacun un message en français, en mots plutôt qu'en signes, et le serveur n'en emploie pas d'autre", () => {
     const sql = readFileSync(`supabase/migrations/${MIGRATION}`, "utf8");
-    const ecran = sql.slice(sql.indexOf("/* ---------- Les paquets des membres ---------- */"));
+    // la version 3 (20261130003000) ajoute le deck, le chef et la réserve
+    const v3 = readFileSync("supabase/migrations/20261130003000_main_de_gaulois_v3.sql", "utf8");
+    const ecran = sql.slice(sql.indexOf("/* ---------- Les paquets des membres ---------- */")) + v3.slice(v3.indexOf("/* ---------- Le deck des membres ---------- */"));
     const codes = new Set([...ecran.matchAll(/internal\.(?:fail|error_json)\('([a-z_]+)'/g), ...ecran.matchAll(/return '([a-z_]+)';/g)].map((m) => m[1]!));
-    const COMMUNS = ["rate_limited", "invalid_request"];
+    const COMMUNS = ["rate_limited", "invalid_request", "pas_de_boss"];
     expect([...codes].filter((c) => !(REFUS_DE_LA_MAIN as readonly string[]).includes(c) && !COMMUNS.includes(c))).toEqual([]);
     for (const c of REFUS_DE_LA_MAIN) {
       expect(codes.has(c), c).toBe(true);
@@ -408,10 +407,11 @@ describe("l'interrupteur et les droits de la main de Gaulois", () => {
     const internes = [...new Set([...sql.matchAll(/^create or replace function (internal\.main_\w+)\(/gm)].map((m) => m[1]!))];
     let publiques = [...new Set([...sql.matchAll(/^create or replace function (public\.\w+)\(/gm)].map((m) => m[1]!))];
     expect(publiques.sort()).toEqual(["public.abandonner_main_gaulois", "public.choisir_defense_main_gaulois", "public.commencer_boss_main_gaulois",
-      "public.commencer_main_gaulois", "public.defausser_main_gaulois", "public.defausser_salle_main_gaulois", "public.enregistrer_paquet_main_gaulois",
-      "public.entrer_salle_main_gaulois", "public.get_boss_main_gaulois", "public.get_main_gaulois", "public.get_matchs_en_direct_main_gaulois", "public.get_salles_main_gaulois",
+      "public.commencer_main_gaulois", "public.defausser_main_gaulois", "public.defausser_salle_main_gaulois", "public.echanger_reserve_main_gaulois",
+      "public.enregistrer_paquet_main_gaulois", "public.entrer_salle_main_gaulois", "public.get_boss_main_gaulois", "public.get_main_gaulois",
+      "public.get_matchs_en_direct_main_gaulois", "public.get_salles_main_gaulois", "public.jouer_chef_main_gaulois",
       "public.main_annonces_a_envoyer", "public.noter_annonces_main", "public.poser_main_gaulois", "public.poser_salle_main_gaulois",
-      "public.quitter_salle_main_gaulois", "public.regarder_match_main_gaulois"]);
+      "public.quitter_salle_main_gaulois", "public.regarder_match_main_gaulois", "public.regler_deck_main_gaulois"]);
     // La file des annonces de la phase 5 (20261129002000) : pour le robot, avec la clé de service, jamais pour un membre.
     const robot = ["public.main_annonces_a_envoyer", "public.noter_annonces_main"];
     for (const f of robot) {

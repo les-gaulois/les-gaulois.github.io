@@ -8,17 +8,39 @@
  * mots (`FRONTS_EN_MOTS`).
  */
 import {
+  BLOCUS,
   CARTE_DE_LA_MAIN,
+  CARTES_DE_LA_MAIN,
+  DEBARQUEMENT,
+  EMBARGO,
   EMPLACEMENTS,
+  EPIQUE,
   FAMILLES,
   FAMILLES_DE_FAMILIERS,
+  GENRES,
+  MIROIR,
+  MIRV,
   MOTS,
+  NOMS_DES_CHEFS,
+  NOMS_DES_DOCTRINES,
+  NOMS_DES_GENRES,
+  NOMS_DES_SORTES,
+  PORTEURS_DES_CHEFS,
   RANGS_DE_FAMILIERS,
   RARETES,
   REGLES,
+  RETOUR,
   FRONTS,
   PIEGE,
+  SORTES,
+  SORTES_EN_BREF,
+  SORTES_PAR_RARETE,
+  TEXTES_DES_CHEFS,
+  TEXTES_DES_DOCTRINES,
+  TRAHISON,
+  V3,
   bonusDe,
+  carteDeLaMain,
   cartesDuPaquet,
   effetEnBref,
   refusDeLaPose,
@@ -26,10 +48,12 @@ import {
   texteDeLEffet as texteDeLEffetDeLaCarte,
   texteDeLaRarete,
   texteDuFamilier,
+  texteDuPiege,
   type BonusDeFamille,
   type Camp,
   type CarteDeLaMain,
   type Mot,
+  type Piege,
 } from "../../../supabase/functions/code-discord/duel/main/index";
 import { CATALOGUE_DU_DUEL } from "../../../supabase/functions/code-discord/duel/catalogue";
 import { PANOPLIES } from "../../../supabase/functions/code-discord/duel/effets";
@@ -177,11 +201,19 @@ export interface FicheDeLaMain {
   rarete: (typeof RARETES)[number];
   /** La force écrite sur la carte : 10, et 25 de plus pour une légendaire, de saison ou divine (version 2). */
   force: number;
-  /** Le nom de son emplacement (`NOMS_DES_EMPLACEMENTS`), et son effet en mots puis en bref (« Fois 1,25 », « Piège »). */
+  /**
+   * Le nom de son emplacement (`NOMS_DES_EMPLACEMENTS`), et son effet en mots (`texteDeLEffet` du moteur) puis en bref
+   * (« Fois 1,25 », le nom court de son piège ou de son genre).
+   */
   role: string;
   roleTexte: string;
   effetBref: string;
   piege: boolean;
+  /** Version 3 : le nom de son piège ou de son genre de bonus (null : bonus classique), et ce que la carte écrit dessous. */
+  nomDeLEffet: string | null;
+  texteDeLaCarte: string;
+  /** La fétiche du paquet : une rareté au-dessus pour son effet. */
+  fetiche: boolean;
   effets: readonly { mot: Mot; nom: string; texte: string }[];
   /** La famille : son rang (-1 : aucune), son nom, ses pièces pour l'alliance et son bonus. */
   famille: number;
@@ -195,13 +227,39 @@ export interface FicheDeLaMain {
   total: number;
 }
 
+/** Le nom de l'effet d'une carte (version 3) : celui de la sorte de son piège ou de son genre de bonus ; null : bonus classique. */
+export const nomDeLEffet = (c: CarteDeLaMain): string | null => (c.effet === PIEGE ? (NOMS_DES_SORTES[c.sorte] ?? null) : c.genre ? (NOMS_DES_GENRES[c.genre] ?? null) : null);
+
+/** Ce que l'effet d'une fétiche dit d'abord (`texteDeLEffet` du moteur). */
+const FETICHE_EN_MOTS = "Fétiche : une rareté au-dessus. ";
+/**
+ * Ce que la carte écrit sous le nom de son effet : son effet en mots (`texteDeLEffet` du moteur), sans ce nom ni « Piège : »,
+ * en commençant par une capitale ; un piège armé dit « Armé », un piège qui défend « Défend ». La fétiche le dit d'abord.
+ */
+export function texteSurLaCarte(c: CarteDeLaMain): string {
+  let t = texteDeLEffetDeLaCarte(c);
+  const fetiche = t.startsWith(FETICHE_EN_MOTS);
+  if (fetiche) t = t.slice(FETICHE_EN_MOTS.length);
+  const nom = nomDeLEffet(c);
+  if (nom && t.startsWith(`${nom} : `)) t = t.slice(nom.length + 3);
+  if (t.startsWith("Piège armé : ")) t = `Armé : ${t.slice(13)}`;
+  else if (t.startsWith("Piège qui défend : ")) t = `Défend : ${t.slice(19)}`;
+  else if (t.startsWith("Piège : ")) t = t.slice(8);
+  return (fetiche ? FETICHE_EN_MOTS : "") + t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 const FICHES = new Map<string, FicheDeLaMain | null>();
 const MOTS_INDEX = new Map<Mot, number>(MOTS.map((m, i) => [m, i]));
 const TOTAL = Object.keys(CATALOGUE_DU_DUEL).length;
-/** La fiche d'un objet du catalogue, ou null s'il n'y est pas. */
-export function ficheDeLaMain(id: string): FicheDeLaMain | null {
-  if (FICHES.has(id)) return FICHES.get(id) ?? null;
-  const c = CARTE_DE_LA_MAIN.get(id);
+/**
+ * La fiche d'un objet du catalogue, ou null s'il n'y est pas. `fetiche` : la carte est la fétiche du paquet joué (version 3),
+ * son effet compte une rareté au-dessus (rien ne change pour un piège) ; une fiche par objet et par état.
+ */
+export function ficheDeLaMain(id: string, fetiche = false): FicheDeLaMain | null {
+  const cle = fetiche ? `${id}|fetiche` : id;
+  if (FICHES.has(cle)) return FICHES.get(cle) ?? null;
+  const base = CARTE_DE_LA_MAIN.get(id);
+  const c = base && fetiche && base.effet !== PIEGE ? carteDeLaMain(id, true) : base;
   const o = (CATALOGUE_DU_DUEL as Record<string, { m?: readonly (readonly [string] | readonly [string, number])[] }>)[id];
   let fiche: FicheDeLaMain | null = null;
   if (c && o) {
@@ -222,6 +280,9 @@ export function ficheDeLaMain(id: string): FicheDeLaMain | null {
       roleTexte: texteDeLEffetDeLaCarte(c),
       effetBref: effetEnBref(c),
       piege: c.effet === PIEGE,
+      nomDeLEffet: nomDeLEffet(c),
+      texteDeLaCarte: texteSurLaCarte(c),
+      fetiche: c.fetiche,
       effets,
       famille: c.fam,
       nomDeFamille: c.fam >= 0 ? nomDeLaFamille(c.fam) : null,
@@ -232,7 +293,7 @@ export function ficheDeLaMain(id: string): FicheDeLaMain | null {
       total: TOTAL,
     };
   }
-  FICHES.set(id, fiche);
+  FICHES.set(cle, fiche);
   return fiche;
 }
 
@@ -251,7 +312,143 @@ export const CAUSES: Readonly<Record<string, string>> = {
   usure: "Usure",
   melee: "La mêlée",
   pillage: "Le pillage",
+  // Version 3 : le silo qui explose, le retour de flamme, le ravitaillement et le pari d'une carte, le chef, le revenant
+  // (aucun territoire ne bouge : sa ligne se dit sans chiffre).
+  silo: "Silo à missiles",
+  retour: "Retour de flamme",
+  ravitaillement: "Ravitaillement",
+  pari: "Pari perdu",
+  chef: "Le chef",
+  revenant: "Le revenant : aucune perte",
 };
+
+/* ---------- La version 3 : les pièges, les chefs, les règles du deck ---------- */
+
+/** Une ligne d'une annonce de la révélation : son texte en capitales et son ton (`or`, `rouge`, `creme`, `violet`, `score`, `score-arc`). */
+export interface LigneDAnnonce {
+  t: string;
+  ton: string;
+}
+/** L'annonce d'un piège : ses lignes, si la planche tremble fort, si les pirates passent (un vol). */
+export interface AnnonceDuPiege {
+  lignes: LigneDAnnonce[];
+  fort: boolean;
+  pirates: boolean;
+}
+
+/**
+ * Ce qu'un piège de la manche a fait, en une annonce, du côté du joueur (camp 0) : qui l'a posé et sa sorte (l'annonce d'un
+ * piège armé d'en face ne la dit pas ; sa carte, elle, est montrée), puis son issue (`Piege.issue` du moteur) ou ce qu'il a pris. Un piège d'une partie commencée
+ * avant la version 3 n'a ni sorte ni issue : il a volé.
+ */
+export function annonceDuPiege(pg: Pick<Piege, "camp" | "fois"> & Partial<Piege>): AnnonceDuPiege {
+  const moi = pg.camp === 0;
+  const issue = pg.issue ?? "prend";
+  const fois = enFois(pg.fois);
+  const sorte = pg.sorte;
+  const nom = sorte === undefined ? "" : sorte === -2 ? "GRAND GEL" : (NOMS_DES_SORTES[sorte] ?? "Piège").toUpperCase();
+  const tete = pg.chef
+    ? moi
+      ? "TON CHEF"
+      : "LE CHEF D'EN FACE"
+    : pg.renvoi
+      ? `${moi ? "TON" : "SON"} SAM RENVOIE : ${nom}`
+      : !nom
+        ? moi
+          ? "TON PIÈGE"
+          : "PIÈGE EN FACE"
+        : moi
+          ? `TON PIÈGE : ${nom}`
+          : issue === "arme"
+            ? "PIÈGE EN FACE"
+            : `PIÈGE EN FACE : ${nom}`;
+  const dit = (texte: string, fort = false, pirates = false): AnnonceDuPiege => ({ lignes: [{ t: tete, ton: "violet" }, { t: texte, ton: "creme" }], fort, pirates });
+  switch (issue) {
+    case "leurre":
+      return dit(moi ? "SON LEURRE : TON PIÈGE RATE" : "TON LEURRE : SON PIÈGE RATE");
+    case "sam":
+      return dit(moi ? "SON SAM L'ARRÊTE ET TE LE RENVOIE" : "TON SAM L'ARRÊTE ET LE RENVOIE");
+    case "bouclier":
+      return dit(moi ? "SON BOUCLIER L'ARRÊTE" : "TON BOUCLIER L'ARRÊTE");
+    case "chef":
+      return dit(moi ? "SON CHEF L'ARRÊTE" : "TON CHEF L'ARRÊTE");
+    case "vide":
+      return dit("RIEN À PRENDRE");
+    case "arme":
+      return dit(moi ? "IL RESTE ARMÉ SUR LA PLANCHE" : "UN PIÈGE ARMÉ ATTEND");
+    case "saute":
+      return dit(moi ? "SA COMBINAISON NE COMPTE PLUS" : "TA COMBINAISON NE COMPTE PLUS", true);
+    case "explose":
+      return dit(moi ? `IL PERD ${V3.silo} DE TERRITOIRE` : `TU PERDS ${V3.silo} DE TERRITOIRE`, true);
+    case "desamorce":
+      return dit(moi ? "SON SAM DÉSAMORCE TON SILO" : "TON SAM DÉSAMORCE SON SILO");
+    case "gel":
+      return {
+        lignes: [
+          { t: moi ? "TON CHEF : GRAND GEL" : "SON CHEF : GRAND GEL", ton: "violet" },
+          { t: moi ? "SES MULTIPLICATEURS À MOITIÉ" : "TES MULTIPLICATEURS À MOITIÉ", ton: "creme" },
+        ],
+        fort: true,
+        pirates: false,
+      };
+  }
+  const vole = moi ? `TU VOLES FOIS ${fois}` : `ON TE VOLE FOIS ${fois}`;
+  if (pg.chef) return dit(`RAYON : ${vole}`, true, true);
+  switch (sorte) {
+    case EMBARGO:
+      return dit(`${vole}, ${moi ? "SES AUTRES FOIS" : "TES AUTRES FOIS"} À MOITIÉ`, true, true);
+    case MIROIR:
+      return dit(moi ? `TU COPIES DEUX FOIS SON FOIS ${fois}` : `IL COPIE DEUX FOIS TON FOIS ${fois}`, true);
+    case BLOCUS: {
+      const blocus = moi ? "PAS DE DÉFAUSSE POUR LUI" : "PAS DE DÉFAUSSE POUR TOI";
+      return (pg.carte ?? -1) >= 0 ? dit(`${vole}, ${blocus}`, true, true) : dit(blocus);
+    }
+    case DEBARQUEMENT:
+      return dit(`${vole} ET ${moi ? "SA CARTE" : "TA CARTE"}`, true, true);
+    case TRAHISON:
+      return dit(moi ? `SON FOIS ${fois} DIVISE SON SCORE` : `TON FOIS ${fois} DIVISE TON SCORE`, true);
+    case MIRV:
+      return dit((pg.carte2 ?? -1) >= 0 ? `${vole} ET FOIS ${enFois(pg.fois2 ?? 100)}` : vole, true, true);
+    case RETOUR:
+      return dit(moi ? "S'IL GAGNE, SON COUP LUI REVIENT" : "SI TU GAGNES, TON COUP TE REVIENT");
+  }
+  return dit(vole, true, true);
+}
+
+/** Les pièges armés d'un camp, sous sa carte : leurs noms pour les tiens (« MINES ET SILO ARMÉS »), leur nombre pour ceux d'en face ; null : aucun. */
+export function piegesArmesEnMots(armes: readonly { sorte: number }[], miens: boolean): string | null {
+  if (!armes.length) return null;
+  const s = armes.length > 1 ? "S" : "";
+  return miens ? `${armes.map((a) => (SORTES_EN_BREF[a.sorte] ?? "Piège").toUpperCase()).join(" ET ")} ARMÉ${s}` : `${armes.length} PIÈGE${s} ARMÉ${s}`;
+}
+
+/** Une règle du deck en mots : son nom, ce qu'elle fait et, pour un piège, ses raretés ; pour un chef, son porteur. */
+export interface RegleEnMots {
+  nom: string;
+  texte: string;
+  precision: string;
+}
+const RARETES_DES_PIEGES = ["base", "commune", "peu commune", "épique", "mystique"];
+/** Une carte épique sans piège, pour écrire l'exemple de chaque genre de bonus. */
+const EXEMPLE_DE_GENRE = CARTES_DE_LA_MAIN.find((c) => c.rar === EPIQUE && c.effet !== PIEGE);
+const capitale = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+/**
+ * Les règles du deck (version 3) en mots, tirées du moteur : les 13 pièges et leurs raretés, les 13 genres de bonus (l'exemple
+ * d'une carte épique), les 6 doctrines et les 14 chefs, chacun avec son porteur.
+ */
+export function reglesDuDeck(): { pieges: RegleEnMots[]; genres: RegleEnMots[]; doctrines: RegleEnMots[]; chefs: RegleEnMots[] } {
+  const pieges = SORTES.map((_, s) => ({
+    nom: NOMS_DES_SORTES[s] ?? "",
+    texte: capitale(texteDuPiege(s, 1).replace(/^Piège( armé| qui défend)? : /, "").replace("d’une tête d’en face", "d’une carte de son emplacement")),
+    precision: SORTES_PAR_RARETE.flatMap((p, r) => (p.includes(s) ? [RARETES_DES_PIEGES[r]!] : [])).join(", "),
+  }));
+  const genres = EXEMPLE_DE_GENRE
+    ? GENRES.flatMap((_, g) => (g ? [{ nom: NOMS_DES_GENRES[g] ?? "", texte: texteSurLaCarte({ ...EXEMPLE_DE_GENRE, effet: 0, sorte: -1, genre: g, frontDuGenre: 1, fetiche: false }), precision: "" }] : []))
+    : [];
+  const doctrines = NOMS_DES_DOCTRINES.flatMap((nom, d) => (d ? [{ nom, texte: TEXTES_DES_DOCTRINES[d] ?? "", precision: "" }] : []));
+  const chefs = NOMS_DES_CHEFS.flatMap((nom, k) => (k ? [{ nom, texte: TEXTES_DES_CHEFS[k] ?? "", precision: PORTEURS_DES_CHEFS[k] ?? "" }] : []));
+  return { pieges, genres, doctrines, chefs };
+}
 
 /** Les parts d'une force ou d'un score (`detailDuScore` du moteur), en mots. */
 export const PARTS: Readonly<Record<string, string>> = {

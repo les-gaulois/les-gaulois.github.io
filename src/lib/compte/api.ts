@@ -13,7 +13,7 @@ import type { AdversairesDuDuel, ContreQui, EtatDuDuel, MainDuDuel, MainEnregist
 import type { EtatDesSalles } from "../village/contrat-salles";
 import type { EtatDeLaTable } from "../village/contrat-grande-table";
 import type { Geste } from "../village/casino/grande-table";
-import type { EtatDeLaMain, NiveauDeLaMain, NumeroDePaquet, PaquetsDeLaMain, PartieDeLaMainRendue } from "../village/contrat-main";
+import type { ChefJoue, DecksDeLaMain, EtatDeLaMain, NiveauDeLaMain, NumeroDePaquet, PaquetsDeLaMain, PartieDeLaMainRendue, ReserveEchangee } from "../village/contrat-main";
 import type { GainsDeLaMain, PartieDuBossRendue } from "../village/contrat-main-boss";
 import type { EtatDesSallesDeLaMain } from "../village/contrat-main-salles";
 import type {
@@ -278,6 +278,14 @@ export const mainDeGaulois = {
     call<PartieDeLaMainRendue>("poser_main_gaulois", { p_partie: partie, p_manche: manche, p_places: places }),
   /** Abandonne la partie : elle est perdue. */
   abandonner: (partie: number): Promise<PartieDeLaMainRendue> => call<PartieDeLaMainRendue>("abandonner_main_gaulois", { p_partie: partie }),
+  /** Version 3 : le deck du paquet `numero` (0 : celui de départ) : sa doctrine, son chef, sa fétiche (null : aucune) et sa réserve. */
+  reglerDeck: (numero: 0 | NumeroDePaquet, doctrine: number, chef: number, fetiche: string | null, reserve: readonly string[]): Promise<DecksDeLaMain> =>
+    call<DecksDeLaMain>("regler_deck_main_gaulois", { p_numero: numero, p_doctrine: doctrine, p_chef: chef, p_fetiche: fetiche, p_reserve: reserve }),
+  /** Ton chef à cette manche : la relance pioche tout de suite ; un autre chef se prépare pour la pose, ou se retire. */
+  jouerChef: (partie: number, manche: number): Promise<ChefJoue> => call<ChefJoue>("jouer_chef_main_gaulois", { p_partie: partie, p_manche: manche }),
+  /** Ta réserve, une fois par duel : la carte de ta main à la place `place` contre la carte de rang `k` de ta réserve. */
+  echangerReserve: (partie: number, manche: number, place: number, k: number): Promise<ReserveEchangee> =>
+    call<ReserveEchangee>("echanger_reserve_main_gaulois", { p_partie: partie, p_manche: manche, p_place: place, p_k: k }),
 };
 
 /**

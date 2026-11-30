@@ -6,15 +6,16 @@ import { CARTES_DE_LA_MAIN, cartesDuPaquet, entier, melanger, refusDuPaquet } fr
 import type { CarteDeLaMain, Hasard } from "./regles.ts";
 
 /**
- * Le paquet de départ : 20 cartes, 4 par emplacement, de base, communes et peu communes. Choisi de nouveau pour la version 2
- * des règles (29 novembre 2026) parmi 250 paquets « modestes » (`paquetModeste`, graines 50 000 à 50 249 éparpillées, celui
- * de 50 191) : la machine économe qui le joue gagne 53 fois sur 100 contre la machine économe et un paquet modeste (3 000
- * duels, une graine neuve à chaque manche). Celui de la maquette v21 n'en gagnait plus que 45.
+ * Le paquet de départ : 20 cartes, 4 par emplacement, de base, communes et peu communes (28 points de bourse). Choisi de
+ * nouveau pour la version 3 des règles (29 novembre 2026) parmi les paquets « modestes » de 28 points des graines 50 000 à
+ * 50 249 éparpillées (`paquetModeste`, celui de 50 050) : la machine économe qui le joue gagne 53,5 fois sur 100 contre la
+ * machine économe et un paquet modeste (3 000 duels, une graine neuve à chaque manche). Celui de la version 2 n'en gagnait
+ * plus que 47,4 (il en gagnait 53 avec les règles de la version 2).
  */
 export const PAQUET_DE_DEPART: readonly string[] = [
-  "epee-courte", "bouclier-bois", "bouclier-rond-peint", "parapluie", "bonnet", "casque-nasal", "bonnet", "chapeau-paille",
-  "gilet-sauvetage", "tunique", "cape-capuche", "gambison", "bottes-neige", "bottes-pluie", "bottes-fourrees", "bottes",
-  "braies-courtes", "kilt-carreaux", "braies-lacees", "braies-rayees",
+  "fronde", "epee-courte", "baton-marche", "poulet", "chapeau-paille", "chapeau-feutre", "casquette", "bonnet-nuit",
+  "gilet-sauvetage", "chemise-carreaux", "gilet-laine", "veste-kaki", "bottes-neige", "poulaines", "bottes", "bottes-armee",
+  "braies-retroussees", "calecon-pois", "kilt-carreaux", "braies-vertes",
 ];
 const refus = refusDuPaquet(PAQUET_DE_DEPART);
 if (refus) throw new Error("paquet de départ refusé : " + refus);

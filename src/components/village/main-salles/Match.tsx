@@ -1,7 +1,7 @@
 import type { JSX } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import {
-  CARTE_DE_LA_MAIN, COMBINAISONS, cartesDuPaquet, effetEnBref, enFois, refusDeLaDefausse, refusDeLaPose, scoreDe,
+  CARTE_DE_LA_MAIN, COMBINAISONS, NOMS_DES_SORTES, cartesDuPaquet, effetEnBref, enFois, refusDeLaDefausse, refusDeLaPose, scoreDe,
 } from "../../../../supabase/functions/code-discord/duel/main/index";
 import { FRONTS_EN_MOTS, NOMS_DES_EMPLACEMENTS } from "../../../lib/village/ecran-main";
 import { campDeSalleDuMoteur } from "../../../lib/village/contrat-main-salles";
@@ -170,8 +170,10 @@ export function MatchEnDirect({ match: m, lien, retour }: { match: MatchDeLaMain
           <p>{`Toi : ${rapport.scores[0]} (${nomDeLaCombinaison(rapport.combinaisons[0])}) avec ${revelees[0].map(nomDeLaCarte).join(", ")}.`}</p>
           <p>{`${nomDeLAutre} : ${rapport.scores[1]} (${nomDeLaCombinaison(rapport.combinaisons[1])}) avec ${revelees[1].map(nomDeLaCarte).join(", ")}.`}</p>
           {[0, 1].map((camp) => {
-            const vols = (rapport.pieges ?? []).filter((p) => p.camp === camp).map((p) => `fois ${enFois(p.fois)}`);
-            return vols.length ? <p key={camp}>{camp === 0 ? `Tes pièges volent ${vols.join(" et ")}.` : `Les pièges de ${nomDeLAutre} te volent ${vols.join(" et ")}.`}</p> : null;
+            // version 3 : chaque piège qui a pris dit sa sorte et le multiplicateur visé
+            const vols = (rapport.pieges ?? []).filter((p) => p.camp === camp && p.issue === "prend" && p.carte >= 0)
+              .map((p) => `${(NOMS_DES_SORTES[p.sorte] ?? "piège").toLowerCase()} (fois ${enFois(p.fois)})`);
+            return vols.length ? <p key={camp}>{camp === 0 ? `Tes pièges : ${vols.join(", ")}.` : `Les pièges de ${nomDeLAutre} : ${vols.join(", ")}.`}</p> : null;
           })}
           <p>
             {rapport.gagnant < 0

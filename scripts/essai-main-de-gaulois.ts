@@ -9,7 +9,8 @@
  * Usage : `npx tsx scripts/essai-main-de-gaulois.ts` (N=1000 par graine ; `N=200` pour un essai rapide). Rien n'est écrit.
  */
 import {
-  CARTES_DE_LA_MAIN, ECONOME, FAMILLES_DE_FAMILIERS, GLOUTON, HASARD, choisir, choisirDefausse, debutDeManche, defausser, entier,
+  avantLaPose,
+  CARTES_DE_LA_MAIN, ECONOME, FAMILLES_DE_FAMILIERS, GLOUTON, HASARD, choisir, debutDeManche, entier,
   hasardDe, melanger, nouveauDuel, paquetModeste, resoudre,
 } from "../supabase/functions/code-discord/duel/main/index.ts";
 import type { CarteDeLaMain, Hasard } from "../supabase/functions/code-discord/duel/main/index.ts";
@@ -48,10 +49,8 @@ function serie(a: Cote, b: Cote, graine: number, n: number): { gagne: number; ma
     const G = nouveauDuel({ paquets: [d0, d1], machines: [x.machine, y.machine], graine: graineEparpillee(graine * 7919 + g), familiers });
     while (!G.fini) {
       debutDeManche(G);
-      for (let ci = 0; ci < 2; ci++) {
-        const m = choisirDefausse(G.camps[ci]!, G.camps[1 - ci]!);
-        if (m) defausser(G, ci, m);
-      }
+      // la réserve, la relance, la défausse et le chef de chaque machine (version 3)
+      for (let ci = 0; ci < 2; ci++) avantLaPose(G, ci);
       resoudre(G, [choisir(G.camps[0], G.camps[1], G.hasard), choisir(G.camps[1], G.camps[0], G.hasard)]);
     }
     const r = G.fini.gagnant === -1 ? 0.5 : G.fini.gagnant === 0 ? 1 : 0;

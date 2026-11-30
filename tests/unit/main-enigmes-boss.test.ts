@@ -37,11 +37,9 @@ describe("les énigmes de la main de Gaulois", () => {
     expect(jouerLEnigme(e, plusGrosScore(e)).gagne).toBe(false);
     expect(refusDeLaPoseDEnigme(e, [0, 1, 2, 3, 4, 5].slice(0, e.toi.cartes.length))).not.toBeNull();
     expect(refusDeLaPoseDEnigme(e, [])).not.toBeNull();
-    // le score montré est celui d'avant les pièges (version 2), qui le multiplient ou le divisent
+    // le score montré est celui d'avant les pièges (version 3 : avantPieges), qu'ils changent ensuite
     const [score] = scoreDeLEnigme(e, e.solution), r = jouerLEnigme(e, e.solution).rapport;
-    let attendu = score;
-    for (const pg of r.pieges) attendu = pg.camp === 0 ? Math.floor((attendu * pg.fois) / 100) : Math.floor((attendu * 100) / pg.fois);
-    expect(attendu).toBe(r.scores[0]);
+    expect(score).toBe(r.avantPieges[0]);
   });
 });
 

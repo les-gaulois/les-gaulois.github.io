@@ -1,6 +1,6 @@
 /**
  * Les boss du jour de « La main de Gaulois » (phase 5 du chantier, 28 novembre 2026) : les onze Gaulois uniques, chacun avec
- * un paquet à thème, son familier et du territoire en plus, joués par la machine (l'économe, sauf le sanglier). Le même pour tous chaque jour,
+ * un paquet à thème, son familier et du territoire en plus, joués par la machine économe. Le même pour tous chaque jour,
  * dans l'ordre des boss de « Coup pour coup » (`../contenu/boss.ts`, dont ils gardent le titre et les répliques) : les deux
  * duels ont le même boss le même jour.
  *
@@ -10,13 +10,15 @@
  * peu commun doit gagner contre le boss à peu près la part de `CIBLES_DES_BOSS`, selon la rareté du Gaulois unique. Réglé de
  * nouveau pour la version 2 des règles (29 novembre 2026, migration 20261129010000_main_de_gaulois_v2) : les paquets à thème
  * multiplient bien plus qu'avant, avec le nouveau paquet de départ : certains boss partent avec moins de territoire (un
- * chiffre négatif).
+ * chiffre négatif). Réglé de nouveau pour la version 3 (30 novembre 2026, migration 20261130003000_main_de_gaulois_v3) : chaque
+ * boss joue le chef de son Gaulois unique (`poserLeBoss`), avec le nouveau paquet de départ (`REGLER=1`, 600 à 1 200 duels
+ * par territoire essayé ; tous à un point et demi de leur cible au plus, sur 1 200 duels).
  */
 import { BOSS, CIBLES_DES_BOSS, ORDRE_DES_BOSS } from "../contenu/boss.ts";
 import type { RareteDUnique } from "../../modeles/modele.ts";
 import { ECONOME } from "./moteur.ts";
 import type { Duel } from "./moteur.ts";
-import { FAMILLES, cartesDuPaquet, familierDuDuel, refusDuPaquet } from "./regles.ts";
+import { FAMILLES, cartesDuPaquet, chefDuModele, familierDuDuel, refusDuPaquet } from "./regles.ts";
 import type { CarteDeLaMain } from "./regles.ts";
 
 export interface BossDeLaMain {
@@ -50,7 +52,7 @@ interface Fiche {
 /** Les paquets à thème, de l'arme au bas, et le territoire en plus réglé par l'essai. */
 const FICHES: Readonly<Record<string, Fiche>> = {
   lezard: {
-    rarete: "commun", theme: "mer", familier: "tortue-des-mares", territoire: 0,
+    rarete: "commun", theme: "mer", familier: "tortue-des-mares", territoire: -25,
     paquet: [
       "fronde", "lance", "javelot", "canne-peche", "epee-courte", "bandeau", "chapeau-pluie", "chapeau-pecheur", "casque-cuir",
       "cuirasse-ecailles", "vareuse-pecheur", "pelerine-pluie", "gilet-sauvetage", "bottes-ecailles", "bottes-pluie", "bottes-pecheur",
@@ -58,7 +60,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   loup: {
-    rarete: "commun", theme: "sauvage", familier: "loup-gris", territoire: -65,
+    rarete: "commun", theme: "sauvage", familier: "loup-gris", territoire: -90,
     paquet: [
       "epee-courte", "hache", "coutelas", "dague", "gourdin", "bois-cerf", "chapeau-berger", "bonnet-pompon", "cache-oreilles",
       "veste-peau", "manteau-fourrure", "gilet-berger", "gambison", "bottes-fourrees", "bottes-neige", "chaussettes-trouees", "mocassins",
@@ -66,7 +68,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   sanglier: {
-    rarete: "commun", theme: "cuisine", familier: "sanglier-des-chenaies", territoire: 125,
+    rarete: "commun", theme: "cuisine", familier: "sanglier-des-chenaies", territoire: 70,
     paquet: [
       "saucisson", "jambon", "poele", "rouleau-patisserie", "louche", "baton-marche", "marmite", "calot-boulanger", "passoire",
       "barrette-mineur", "tablier-boulanger", "gilet-berger", "pull-tricote", "gilet-laine", "bottes-cavalier", "sabots-bois",
@@ -74,7 +76,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   axolotl: {
-    rarete: "peu-commun", theme: "mer", familier: "loutre-de-riviere", territoire: 5,
+    rarete: "peu-commun", theme: "mer", familier: "loutre-de-riviere", territoire: -15,
     paquet: [
       "canne-peche", "trident", "fronde", "lance", "sceptre-bois-flotte", "chapeau-pluie", "chapeau-pecheur", "bocal-poisson", "tricorne",
       "vareuse-pecheur", "pelerine-pluie", "maillot-marin", "gilet-sauvetage", "bottes-pluie", "bottes-pecheur", "espadrilles",
@@ -82,7 +84,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   corbeau: {
-    rarete: "peu-commun", theme: "plumes", familier: "corbeau-freux", territoire: -25,
+    rarete: "peu-commun", theme: "plumes", familier: "corbeau-freux", territoire: -75,
     paquet: [
       "plume-or", "arc", "arbalete", "fronde", "casque-plumet", "toque-paon", "nid-oiseau", "capuche", "manteau-plumes", "cape-capuche",
       "cape-voyage", "chemise", "bottes-plumes", "guetres", "bottes-lacees", "mocassins", "jupe-plumes", "braies-courtes", "braies-grises",
@@ -98,7 +100,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   givre: {
-    rarete: "epique", theme: "neige", familier: "hermine-blanche", territoire: 90,
+    rarete: "epique", theme: "neige", familier: "hermine-blanche", territoire: 110,
     paquet: [
       "epee-longue", "hache-double", "lance", "fleau-armes", "harpe-or", "cache-oreilles", "toque-fourrure", "chapka", "couronne-givre",
       "manteau-fourrure", "manteau-hermine", "gambison", "plastron-cuir", "bottes-fourrees", "bottes-neige", "patins-glace",
@@ -106,7 +108,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   automate: {
-    rarete: "epique", theme: "bronze", familier: "automate-a-vapeur", territoire: 30,
+    rarete: "epique", theme: "bronze", familier: "automate-a-vapeur", territoire: 15,
     paquet: [
       "bouclier-bronze", "epee-bronze", "rondache-bronze", "masse", "casque-visiere", "casque-crete", "casque-cuir", "casque-apparat",
       "cuirasse-bronze", "plastron-cuir", "gilet-cuir-cloute", "cotte-mailles", "bottes-bronze", "bottes-eperons", "bottes-ressorts",
@@ -114,7 +116,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   magma: {
-    rarete: "mystique", theme: "forge", familier: "salamandre-de-feu", territoire: 85,
+    rarete: "mystique", theme: "forge", familier: "salamandre-de-feu", territoire: 65,
     paquet: [
       "torche", "marteau-forgeron", "marteau-guerre", "epee-flamboyante", "lanterne", "lunettes-forgeron", "candelabre-or",
       "barrette-mineur", "cone", "tablier-forgeron", "armure-dragon", "gilet-cuir-cloute", "plastron-cuir", "bottes-fer",
@@ -122,7 +124,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   ovni: {
-    rarete: "mystique", theme: "fusee", familier: "hibou-de-cristal", territoire: 65,
+    rarete: "mystique", theme: "fusee", familier: "hibou-de-cristal", territoire: 70,
     paquet: [
       "lance-patates", "telecommande-de-tir", "parapluie", "rateau", "soucoupe-curieuse", "ogive", "abat-jour", "entonnoir",
       "nuage-orage", "tunique-etoilee", "cape-etoilee", "blouse-peintre", "chemise-jabot", "bottes-ressorts", "espadrilles", "guetres",
@@ -130,7 +132,7 @@ const FICHES: Readonly<Record<string, Fiche>> = {
     ],
   },
   dragon: {
-    rarete: "legendaire", theme: "or", familier: "phenix", territoire: 55,
+    rarete: "legendaire", theme: "or", familier: "phenix", territoire: 105,
     paquet: [
       "epee-or", "torche", "epee-flamboyante", "hache-double", "casque-or", "heaume", "casque", "dragon-fete", "armure-dragon",
       "cotte-mailles", "plastron-fer", "tunique-brodee", "bottes-ecarlates", "bottes-eperons", "bottes-ecailles", "bottes-cavalier",
@@ -171,10 +173,12 @@ export const familierDuBoss = (b: BossDeLaMain): [number, number] => familierDuD
 
 /**
  * Le territoire en plus du boss, posé sur le camp 1 d'un duel neuf (après `nouveauDuel`, avant la première manche), comme le
- * familier de la ferme : autant de territoire et de maximum.
+ * familier de la ferme : autant de territoire et de maximum ; depuis la version 3, le chef de son Gaulois unique (le boss porte
+ * le nom de son modèle, `chefDuModele`), sauf le corbeau : son augure, qui montre la main d'en face, ne sert qu'à un joueur.
  */
 export function poserLeBoss(G: Duel, b: BossDeLaMain): void {
   if (G.num !== 0) throw new Error("le boss se pose avant la première manche");
   G.camps[1].vie += b.territoire;
   G.camps[1].vieMax += b.territoire;
+  G.camps[1].chef = b.id === "corbeau" ? 0 : chefDuModele(b.id);
 }

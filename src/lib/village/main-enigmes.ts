@@ -11,7 +11,7 @@
  * Elles se jouent dans le navigateur, sans serveur ni gain, comme les défis de « Coup pour coup » ; les énigmes réussies se
  * gardent dans le navigateur (`localStorage`, une commodité : rien ne se perd qui compte).
  */
-import { CHAMPS_DU_BONUS, COMBINAISONS, ECONOME, JOUEUR, bonusDe, cartesDuPaquet, hasardDe, meilleurePose, refusDeLaPose, resoudre, scoreDe } from "../../../supabase/functions/code-discord/duel/main/index";
+import { CHAMPS_DU_BONUS, COMBINAISONS, ECONOME, JOUEUR, bonusDe, campDeLaV3, cartesDuPaquet, hasardDe, meilleurePose, refusDeLaPose, resoudre, scoreDe } from "../../../supabase/functions/code-discord/duel/main/index";
 import type { Camp, CarteDeLaMain, Duel, Rapport } from "../../../supabase/functions/code-discord/duel/main/index";
 import { ENIGMES_DE_LA_MAIN } from "./main-enigmes-liste";
 
@@ -34,6 +34,14 @@ export interface CampDEnigme {
   compN: number;
   /** La manche d'avant : 1 gagnée, -1 perdue, 0 aucune. */
   issue: number;
+  /**
+   * Version 3 : les manches perdues d'affilée (la revanche), le dernier souffle de la manche, et combien de fois chaque carte
+   * de la main a déjà été posée (la montée en puissance) ; absents : 0. Une énigme ne naît jamais d'une manche où un piège
+   * attend sur la planche ou une carte est prise.
+   */
+  serieP?: number;
+  souffle?: number;
+  posees?: Readonly<Record<string, number>>;
 }
 
 export interface EnigmeDeLaMain {
@@ -63,6 +71,10 @@ export function campDeLEnigme(c: CampDEnigme, machine: number, manche: number, f
     paquet, pioche: [], main: paquet.map((_, i) => i), defausse: [], vie: c.vie, vieMax: c.vieMax, elan: c.elan, elanP: 0, gelP: 0,
     saign: c.saign, basUses: c.basUses, pan: c.pan, coupBonus: c.coupBonus, fuseeFaite: c.fuseeFaite, limite: c.limite, machine,
     moins: c.moins, moinsP: 0, perte: c.perte, defausses: 0, comp: c.comp, compN: c.compN, num: manche, front, issue: c.issue,
+    ...campDeLaV3(),
+    serieP: c.serieP ?? 0,
+    souffle: c.souffle ?? 0,
+    poseesId: { ...(c.posees ?? {}) },
   };
 }
 
