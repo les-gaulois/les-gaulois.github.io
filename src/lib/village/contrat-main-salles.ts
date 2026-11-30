@@ -16,6 +16,8 @@
  * - `defausser_salle_main_gaulois(p_match, p_manche, p_places)` : jeter de 1 à 3 cartes, une fois par manche, avant de poser ;
  * - `poser_salle_main_gaulois(p_match, p_manche, p_places)` : poser de 1 à 5 cartes face cachée ; la manche se résout quand
  *   les deux ont posé ;
+ * - `jouer_chef_salle_main_gaulois(p_match, p_manche)` et `echanger_reserve_salle_main_gaulois(p_match, p_manche, p_place, p_k)` :
+ *   ton chef et ta réserve, avant de poser, comme contre la machine (migration 20261130005000_main_de_gaulois_salles_deck) ;
  * - `quitter_salle_main_gaulois(p_match)` : quitter sa salle (rien n'est perdu) ; avec un match, le quitter aussi (il est
  *   perdu). Sans match, un match qui viendrait de commencer n'est jamais touché.
  *
@@ -25,12 +27,12 @@
  * (les autres reçoivent `main_fermee`) ; personne ne peut le rejoindre, alors la machine économe prend la place d'en face au
  * bout de 5 secondes, avec son paquet de défense : c'est un essai, rien n'est misé.
  */
-import { CARTE_DE_LA_MAIN } from "../../../supabase/functions/code-discord/duel/main/index";
-import type { Camp, Rapport } from "../../../supabase/functions/code-discord/duel/main/index";
+import { CARTE_DE_LA_MAIN, CHEFS_DE_TOUS, CONTRE_ESPION, PIRATE } from "../../../supabase/functions/code-discord/duel/main/index";
+import type { Camp, DeckDeLaMain, Rapport } from "../../../supabase/functions/code-discord/duel/main/index";
 import type { GauloisDuDuel } from "./contrat-duel";
 import type { CagnotteDeSaison, FinDeMatch } from "./contrat-salles";
 import { campDuMoteur } from "./contrat-main";
-import type { CampPublic } from "./contrat-main";
+import type { CampPublic, EtatV3 } from "./contrat-main";
 
 /** Les sept salles : 0 sans mise, puis la mise de chacun des deux joueurs (`internal.main_salles_mises`). */
 export const SALLES_DE_LA_MAIN = [0, 25, 50, 100, 250, 500, 1000] as const;
@@ -80,6 +82,54 @@ export function refusDeLaBourse(ids: readonly string[]): string | null {
   return n > BOURSE_DE_SALLE ? `Ce paquet vaut ${n} points : ${BOURSE_DE_SALLE} au plus en salle misée.` : null;
 }
 
+/*
+ * Le deck en salle misée (maquette validée par le pilote le 30 novembre 2026 ; serveur : migration
+ * 20261130005000_main_de_gaulois_salles_deck, `internal.main_deck_en_salle_misee`, la même règle). Mesures de
+ * `scripts/essai-main-salles-deck.ts` (machines économes, 1 200 duels par ligne, contre le paquet de départ joué avec Pirate
+ * et Contre-espion) :
+ * - la doctrine et la fétiche ne s'achètent pas : libres. La fétiche n'y change rien (paquet le plus rare : 43,0 sans, 42,7
+ *   avec) ;
+ * - seulement les trois chefs de tout Gaulois : l'Armure de bronze en gagne 56,5, la Mue et la Régénération 55,0 ; les chefs
+ *   des Gaulois uniques jouent dans la salle sans mise, comme les familiers ;
+ * - la réserve compte dans les 28 points avec le paquet, et sans carte légendaire, de saison ni divine : une légendaire en
+ *   réserve en gagne 57,6 avec le paquet de départ entier et 59,3 en la comptant dans les 28 points (le paquet allégé ne perd
+ *   rien) ; une mystique en réserve n'ajoute rien au même paquet (50,5 contre 50,3 avec le paquet de départ) ;
+ * - un paquet sans deck réglé joue Pirate et Contre-espion, le meilleur deck gratuit : sans deck, il ne gagnait que 36,9
+ *   fois sur 100 contre lui.
+ */
+/** Les chefs permis en salle misée : ceux de tout Gaulois. */
+export const CHEFS_EN_SALLE_MISEE: readonly number[] = CHEFS_DE_TOUS;
+/** Le deck d'un paquet sans deck réglé, en salle misée : la doctrine Pirate et le chef Contre-espion. */
+export const DECK_DE_SALLE_MISEE: DeckDeLaMain = { doctrine: PIRATE, chef: CONTRE_ESPION, fetiche: null, reserve: [] };
+/** Les points de bourse d'un paquet et de sa réserve. */
+export const bourseDuDeck = (paquet: readonly string[], reserve: readonly string[]): number => bourseDuPaquet(paquet) + bourseDuPaquet(reserve);
+/** Ce qui reste dehors du deck en salle misée : un chef de Gaulois unique, une carte rare de la réserve, une carte de réserve qui dépasse la bourse. */
+export type DehorsDuDeck = { raison: "chef"; chef: number } | { raison: "rare" | "bourse"; carte: string };
+/**
+ * Le deck que joue un paquet en salle misée, et ce qui en reste dehors : un chef de Gaulois unique, une carte rare de la
+ * réserve, puis les dernières cartes de la réserve tant que paquet et réserve dépassent la bourse. Sans deck réglé :
+ * `DECK_DE_SALLE_MISEE`.
+ */
+export function deckEnSalleMisee(paquet: readonly string[], d: DeckDeLaMain | null): { deck: DeckDeLaMain; dehors: DehorsDuDeck[] } {
+  if (!d) return { deck: DECK_DE_SALLE_MISEE, dehors: [] };
+  const dehors: DehorsDuDeck[] = [];
+  let chef = d.chef;
+  if (chef && !CHEFS_EN_SALLE_MISEE.includes(chef)) {
+    dehors.push({ raison: "chef", chef });
+    chef = 0;
+  }
+  let reserve: readonly string[] = d.reserve.filter((id) => {
+    const rare = CARTE_DE_LA_MAIN.get(id)?.rare ?? true;
+    if (rare) dehors.push({ raison: "rare", carte: id });
+    return !rare;
+  });
+  while (reserve.length && bourseDuDeck(paquet, reserve) > BOURSE_DE_SALLE) {
+    dehors.push({ raison: "bourse", carte: reserve.at(-1)! });
+    reserve = reserve.slice(0, -1);
+  }
+  return { deck: { ...d, chef, reserve }, dehors };
+}
+
 /** Une salle, vue par un membre : sa mise, et rien d'autre de personne. */
 export interface SalleDeLaMainVue {
   mise: SalleDeLaMain;
@@ -108,6 +158,10 @@ export interface MonCampDeSalle extends CampPublic {
   jetees: number;
   /** Les places de ta pose de cette manche, en attendant l'autre ; null tant que tu n'as pas posé. */
   pose: readonly number[] | null;
+  /** Le deck en salle (30 novembre 2026) : l'état de la version 3 de ton camp, ta réserve et ta fétiche. Absents d'un match commencé avant. */
+  v3?: EtatV3;
+  reserve?: readonly string[];
+  fetiche?: string | null;
 }
 
 /** Le camp d'en face : seulement des nombres pour sa main et sa défausse ; ce qu'il a jeté et posé cette manche, en nombre. */
@@ -118,6 +172,9 @@ export interface CampAdverseDeSalle extends CampPublic {
   jetees: number;
   /** Les cartes qu'il a posées face cachée cette manche (0 : pas encore, ou le match fini). */
   posees: number;
+  /** Le deck en salle : sa doctrine et son chef (sans dire s'il le prépare), ses pièges armés en nombre ; les cartes de sa main que tu vois (l'espion, l'augure). */
+  v3?: EtatV3;
+  vues?: readonly string[];
 }
 
 /** Une manche jouée : les cartes jetées (en nombre) et révélées (objets) de chaque camp du moteur, et le rapport du moteur. */

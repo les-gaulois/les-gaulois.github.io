@@ -28,6 +28,12 @@ export interface LienDesSallesDeLaMain {
   entrer: (mise: number, numero: 0 | NumeroDePaquet) => Promise<boolean>;
   defausser: (match: number, manche: number, places: readonly number[]) => Promise<boolean>;
   poser: (match: number, manche: number, places: readonly number[]) => Promise<boolean>;
+  /**
+   * Le deck en salle (30 novembre 2026) : préparer ou retirer son chef pour la pose de la manche (la relance pioche tout de
+   * suite), et une fois par match la carte `place` de la main contre la carte `k` de la réserve.
+   */
+  jouerChef: (match: number, manche: number) => Promise<boolean>;
+  echangerReserve: (match: number, manche: number, place: number, k: number) => Promise<boolean>;
   /** Quitte la salle ; avec `match`, quitte aussi ce match (il est perdu). */
   quitter: (match?: number | null) => Promise<boolean>;
   effacerErreur: () => void;
@@ -114,6 +120,8 @@ export function useLienDesSallesDeLaMain(): LienDesSallesDeLaMain {
     entrer: (mise, numero) => geste(() => sallesDeLaMain.entrer(mise, numero)),
     defausser: (match, manche, places) => geste(() => sallesDeLaMain.defausser(match, manche, places)),
     poser: (match, manche, places) => geste(() => sallesDeLaMain.poser(match, manche, places)),
+    jouerChef: (match, manche) => geste(() => sallesDeLaMain.jouerChef(match, manche)),
+    echangerReserve: (match, manche, place, k) => geste(() => sallesDeLaMain.echangerReserve(match, manche, place, k)),
     quitter: (match = null) => geste(() => sallesDeLaMain.quitter(match)),
     effacerErreur: () => setErreur(null),
   };

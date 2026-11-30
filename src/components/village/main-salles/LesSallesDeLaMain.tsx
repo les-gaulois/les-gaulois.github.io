@@ -4,7 +4,7 @@ import { sallesDeLaMain } from "../../../lib/compte/api";
 import type { EtatDeLaMain } from "../../../lib/village/contrat-main";
 import type { EtatDesSallesDeLaMain, MatchDeLaMain } from "../../../lib/village/contrat-main-salles";
 import {
-  compteurDeBourse, ecranDesSallesDeLaMain, issueDuMatch, nomDeLaSalle, paquetsPourLesSalles, raisonDeLaSalle, type PaquetPourLesSalles,
+  compteurDeBourse, deckDeSalleEnMots, ecranDesSallesDeLaMain, issueDuMatch, nomDeLaSalle, paquetsPourLesSalles, raisonDeLaSalle, type PaquetPourLesSalles,
 } from "../../../lib/village/ecran-main-salles";
 import { stateresEnMots } from "../../../lib/village/ecran-salles";
 import { Etiquette, Px } from "../../jeu/Pixels";
@@ -21,8 +21,8 @@ import { useLienDesSallesDeLaMain, type LienDesSallesDeLaMain } from "./serveur"
 export interface ProprietesDesSallesDeLaMain {
   /** Revenir à l'accueil de la main. */
   retour: () => void;
-  /** L'état de la main (`get_main_gaulois`) : le paquet de départ et les paquets enregistrés. */
-  main: Pick<EtatDeLaMain, "depart" | "paquets">;
+  /** L'état de la main (`get_main_gaulois`) : le paquet de départ, les paquets enregistrés et leurs decks. */
+  main: Pick<EtatDeLaMain, "depart" | "paquets" | "decks">;
 }
 
 /** L'emblème d'une salle : celui des salles du duel, ou l'icône des salles pour la salle sans mise. */
@@ -32,8 +32,27 @@ function Embleme({ mise }: { mise: number }) {
     : <ImageDesSalles cle={`embleme-${mise}`} planche={() => emblemeDeSalle(mise as MiseDEmbleme)} classe="ds-embleme" />;
 }
 
+/**
+ * Le deck du paquet choisi, en salle misée (30 novembre 2026) : ce qui joue, la bourse du paquet et de sa réserve,
+ * ce qui reste dehors et pourquoi. Sans deck réglé, le deck de la salle misée.
+ */
+function DeckEnSalleMisee({ paquet }: { paquet: PaquetPourLesSalles }) {
+  const d = deckDeSalleEnMots(paquet);
+  return (
+    <div class="jeu-panneau jeu-n9 dl-p ms-deck-salle" data-testid="main-salles-deck">
+      <div class="dl-p-tete">
+        <Px t="Ton deck en salle misée" couleur="texte" />
+      </div>
+      <p>{`${d.joue.join(", ")}.`}</p>
+      {d.parDefaut && <p class="ms-doux">Pas de deck réglé pour ce paquet : en salle misée, il joue celui-ci.</p>}
+      <p class="ms-doux">{`Bourse : ${d.bourse}`}</p>
+      {d.dehors.map((t) => <p key={t} class="ms-raison">{t}</p>)}
+    </div>
+  );
+}
+
 /** Le hall : le paquet à emporter (avec son compteur de bourse), les sept salles, les matchs misés du jour, les règles. */
-function Hall({ e, paquets, numero, setNumero, lien, retour }: {
+export function Hall({ e, paquets, numero, setNumero, lien, retour }: {
   e: EtatDesSallesDeLaMain;
   paquets: readonly PaquetPourLesSalles[];
   numero: number;
@@ -72,6 +91,7 @@ function Hall({ e, paquets, numero, setNumero, lien, retour }: {
           </button>
         ))}
       </div>
+      <DeckEnSalleMisee paquet={paquet} />
       {e.ouvert && (
         <p class="ms-jour" data-testid="main-salles-jour">
           {`Matchs misés aujourd'hui : ${e.jour.joues} sur ${e.jour.au_plus}. Jetons gagnés : ${e.jetons.gagnes} sur ${e.jetons.au_plus}.`}
@@ -121,7 +141,8 @@ function Hall({ e, paquets, numero, setNumero, lien, retour }: {
           <li>Le premier Gaulois qui attend dans la salle est ton adversaire. Ton paquet est fixé en entrant.</li>
           <li>Chaque manche, chacun peut jeter puis pose de une à cinq cartes face cachée (trois au plus à la petite troupe, six à la mobilisation). De l'autre, tu ne vois que combien il a jeté et posé.</li>
           <li>{`${e.regles.secondes} secondes par manche. Qui ne pose pas à temps, ou qui quitte, perd le match.`}</li>
-          <li>{`En salle misée : un paquet de ${e.regles.bourse} points de bourse au plus, et aucun familier. Le gagnant reçoit les deux mises, moins ${e.regles.part_cagnotte} pour cent pour la cagnotte de la saison ; égalité, chacun reprend sa mise. ${e.regles.par_jour} matchs misés par jour.`}</li>
+          <li>Ton deck joue : sa doctrine, sa fétiche, et avant de poser, ton chef et ta réserve, une fois chacun par match. De l'autre, tu vois sa doctrine et son chef, pas quand il le prépare.</li>
+          <li>{`En salle misée : un paquet et sa réserve de ${e.regles.bourse} points de bourse au plus, sans légendaire, de saison ni divine en réserve, les seuls chefs de tout Gaulois, et aucun familier. Le gagnant reçoit les deux mises, moins ${e.regles.part_cagnotte} pour cent pour la cagnotte de la saison ; égalité, chacun reprend sa mise. ${e.regles.par_jour} matchs misés par jour.`}</li>
           <li>Sans mise : ta collection et ton familier comptent pleinement.</li>
           <li>{`Une victoire au combat sur un autre membre donne un jeton du casino de ${stateresEnMots(e.jetons.stateres)} : ${e.jetons.au_plus} par jour au plus, un par adversaire, seulement un jour où tu as joué avec le clan.`}</li>
           <li>L'écran relit le serveur chaque seconde : ce n'est pas du temps réel à la seconde près.</li>

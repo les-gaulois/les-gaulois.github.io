@@ -141,3 +141,31 @@
     transition: none;
   }
 }
+/* ---------- Le deck en salle (maquette du 30 novembre 2026) ---------- */
+/* Le deck du paquet choisi dans le hall, le deck d'en face et ce que tu vois de sa main, le mot du chef et de la réserve
+   au-dessus des gestes, le panneau de la réserve. */
+.ms-salles .ms-deck-salle {
+  margin-bottom: calc(5 * var(--jeu-p));
+}
+.ms-salles .ms-deck-salle p {
+  margin: calc(2 * var(--jeu-p)) 0;
+}
+.ms-salles .ms-doux {
+  color: var(--dl-doux);
+}
+.ms-salles .ms-vues,
+.ms-salles .ms-deck-mot {
+  margin: calc(3 * var(--jeu-p)) 0;
+}
+.ms-salles .ms-deck-mot span + span {
+  margin-left: calc(2 * var(--jeu-p));
+}
+.ms-salles .ms-reserve {
+  margin: calc(4 * var(--jeu-p)) 0;
+}
+.ms-salles .ms-reserve-cartes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(3 * var(--jeu-p));
+  margin: calc(3 * var(--jeu-p)) 0;
+}

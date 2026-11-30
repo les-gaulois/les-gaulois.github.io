@@ -2,6 +2,16 @@
   {
     "date": "2026-11-30",
     "kind": "nouveau",
+    "title": "La main de Gaulois : ton deck dans les salles",
+    "body": "Dans les salles en direct, ton deck joue, avec Chef et Réserve avant de poser. En salle misée : la réserve compte dans les 28 points, sans légendaire, et seuls les chefs de tout Gaulois.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-30",
+    "kind": "nouveau",
     "rank": "top",
     "title": "Deux boosters : les cadres et les effets",
     "body": "Dans « Les boosters », le booster des cadres et celui des effets de ta carte, 400 statères chacun. Un cadre ou un effet que tu as déjà sort en double : vends-le au marché.",

@@ -13,10 +13,10 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  CARTES_DE_LA_MAIN, ECONOME, EMPLACEMENTS, JOUEUR, PAQUET_DE_DEPART, cartesDuPaquet, choisir, choisirDefausse, debutDeManche,
-  defausser, duelEntier, familierDuDuel, hasardDe, melanger, nouveauDuel, resoudre,
+  CARTES_DE_LA_MAIN, DECK_NEUF, ECONOME, EMPLACEMENTS, JOUEUR, PAQUET_DE_DEPART, carteDeLaMain, cartesDuPaquet, choisir, choisirDefausse,
+  debutDeManche, defausser, duelEntier, familierDuDuel, hasardDe, melanger, nouveauDuel, resoudre,
 } from "../../supabase/functions/code-discord/duel/main/index.ts";
-import type { Camp, CarteDeLaMain, Duel } from "../../supabase/functions/code-discord/duel/main/index.ts";
+import type { Camp, CarteDeLaMain, DeckDeLaMain, Duel } from "../../supabase/functions/code-discord/duel/main/index.ts";
 import { FAMILIERS } from "../../supabase/functions/code-discord/familiers/index.ts";
 import { paquetRiche } from "../../scripts/essai-main-de-gaulois.ts";
 import { ATTENDU, NOM, texteAColler } from "../../scripts/a-coller-main-de-gaulois-salles";
@@ -107,18 +107,21 @@ const scalaires = (c: Camp): Record<string, unknown> => ({
 });
 const CLES_D_EN_FACE = ["vie", "vie_max", "elan", "elan_p", "gel_p", "saign", "bas_uses", "pan", "bonus", "coup_bonus", "fusee_faite",
   "limite", "moins", "moins_p", "perte", "defausses", "comp", "comp_n", "pioche", "familier", "main", "defausse", "jetees", "posees",
-  "num", "front", "issue"].sort();
+  "num", "front", "issue", "v3", "vues"].sort();
 
 /** Le duel du moteur nourri du journal du hasard d'un match : ses paquets, ses familiers, ses pioches mélangées. */
 async function duelDuMatch(id: number, machines: [number, number]): Promise<{ G: Duel; j: ReturnType<typeof journalDuHasard>; paquets: [string[], string[]] }> {
   const j = journalDuHasard(db, "main_matchs", id);
   await j.relire();
-  const l = (await lignes<{ pa: string[]; pb: string[]; fa: string | null; fb: string | null }>(
-    "select paquet_a as pa, paquet_b as pb, familier_a as fa, familier_b as fb from internal.main_matchs where id = $1", [id]))[0]!;
+  const l = (await lignes<{ pa: string[]; pb: string[]; fa: string | null; fb: string | null; da: DeckDeLaMain | null; db: DeckDeLaMain | null }>(
+    "select paquet_a as pa, paquet_b as pb, familier_a as fa, familier_b as fb, deck_a as da, deck_b as db from internal.main_matchs where id = $1", [id]))[0]!;
   const fam = (f: string | null): [number, number] | null => (f ? familierDuDuel(f) : null);
+  // le deck posé au début (migration 20261130005000) : en salle misée, Pirate et Contre-espion pour un paquet sans deck
+  const [da, db_] = [l.da ?? DECK_NEUF, l.db ?? DECK_NEUF];
   const G = nouveauDuel({
-    paquets: [cartesDuPaquet(l.pa), cartesDuPaquet(l.pb)], machines, graine: j.graine(1), familiers: [fam(l.fa), fam(l.fb)],
-    pioches: j.pioches(), melangeur: j.melangeur,
+    paquets: [cartesDuPaquet(l.pa, da.fetiche), cartesDuPaquet(l.pb, db_.fetiche)], machines, graine: j.graine(1), familiers: [fam(l.fa), fam(l.fb)],
+    pioches: j.pioches(), melangeur: j.melangeur, doctrines: [da.doctrine, db_.doctrine], chefs: [da.chef, db_.chef],
+    reserves: [da.reserve.map((x) => carteDeLaMain(x)), db_.reserve.map((x) => carteDeLaMain(x))],
   });
   return { G, j, paquets: [l.pa, l.pb] };
 }

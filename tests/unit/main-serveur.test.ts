@@ -408,8 +408,9 @@ describe("l'interrupteur et les droits de la main de Gaulois", () => {
     let publiques = [...new Set([...sql.matchAll(/^create or replace function (public\.\w+)\(/gm)].map((m) => m[1]!))];
     expect(publiques.sort()).toEqual(["public.abandonner_main_gaulois", "public.choisir_defense_main_gaulois", "public.commencer_boss_main_gaulois",
       "public.commencer_main_gaulois", "public.defausser_main_gaulois", "public.defausser_salle_main_gaulois", "public.echanger_reserve_main_gaulois",
+      "public.echanger_reserve_salle_main_gaulois",
       "public.enregistrer_paquet_main_gaulois", "public.entrer_salle_main_gaulois", "public.get_boss_main_gaulois", "public.get_main_gaulois",
-      "public.get_matchs_en_direct_main_gaulois", "public.get_salles_main_gaulois", "public.jouer_chef_main_gaulois",
+      "public.get_matchs_en_direct_main_gaulois", "public.get_salles_main_gaulois", "public.jouer_chef_main_gaulois", "public.jouer_chef_salle_main_gaulois",
       "public.main_annonces_a_envoyer", "public.noter_annonces_main", "public.poser_main_gaulois", "public.poser_salle_main_gaulois",
       "public.quitter_salle_main_gaulois", "public.regarder_match_main_gaulois", "public.regler_deck_main_gaulois"]);
     // La file des annonces de la phase 5 (20261129002000) : pour le robot, avec la clé de service, jamais pour un membre.

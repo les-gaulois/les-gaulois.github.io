@@ -316,6 +316,15 @@ export const sallesDeLaMain = {
   /** Ta pose de la manche, face cachée : elle reste cachée jusqu'à ce que l'autre pose. */
   poser: (match: number, manche: number, places: readonly number[]): Promise<EtatDesSallesDeLaMain> =>
     call<EtatDesSallesDeLaMain>("poser_salle_main_gaulois", { p_match: match, p_manche: manche, p_places: places }),
+  /**
+   * Ton chef, avant ta pose (migration 20261130005000_main_de_gaulois_salles_deck) : la relance pioche tout de suite ; un
+   * autre chef se prépare pour la pose de la manche, ou se retire. Une fois par match.
+   */
+  jouerChef: (match: number, manche: number): Promise<EtatDesSallesDeLaMain> =>
+    call<EtatDesSallesDeLaMain>("jouer_chef_salle_main_gaulois", { p_match: match, p_manche: manche }),
+  /** Ta réserve, une fois par match : la carte de ta main à la place `place` contre la carte `k` (0 à 2) de ta réserve. */
+  echangerReserve: (match: number, manche: number, place: number, k: number): Promise<EtatDesSallesDeLaMain> =>
+    call<EtatDesSallesDeLaMain>("echanger_reserve_salle_main_gaulois", { p_match: match, p_manche: manche, p_place: place, p_k: k }),
   /** Quitte ta salle ; avec `match`, quitte aussi ce match (il est perdu). */
   quitter: (match: number | null = null): Promise<EtatDesSallesDeLaMain> => call<EtatDesSallesDeLaMain>("quitter_salle_main_gaulois", { p_match: match }),
   /**
