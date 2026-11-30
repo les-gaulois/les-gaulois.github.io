@@ -1,5 +1,5 @@
 /**
- * « La main lisible » (maquette du 30 novembre 2026, à valider par le pilote) : ce que la révélation dit pour qu'on comprenne
+ * « La main lisible » (30 novembre 2026, maquette validée par le pilote : « Oui, construis ») : ce que la révélation dit pour qu'on comprenne
  * chaque chiffre. Pour chaque carte, pourquoi son multiplicateur vaut ce qu'il vaut (la condition de son emplacement, tenue ou
  * non, ou ce que compte son genre) ; pour le coup, de quoi il est fait (la force de la combinaison, l'avance, le plafond, les
  * bonus). Tout vient des nombres du moteur (`EffetPose`, `Rapport`, `REGLES`, `V3`) : rien n'est estimé.
@@ -29,6 +29,7 @@ import {
   USINE,
   V3,
   conditionEnMots,
+  type Camp,
   type CarteDeLaMain,
   type EffetPose,
   type Piege,
@@ -48,55 +49,59 @@ export interface RaisonDeLEffet {
   titre: string;
   /** Ce qui compte : « SI TU ES DEVANT », « 2 CARTES DE SA FAMILLE AVANT ELLE ». */
   raison: string;
-  /** Le multiplicateur qui en sort : « OUI : FOIS 1,5 », « NON : FOIS 1,15 », « FOIS 1,45 ». */
+  /** Le multiplicateur qui en sort : « OUI : FOIS 1,5 », « NON : FOIS 1,15 AU LIEU DE 1,25 », « FOIS 1,45 ». */
   verdict: string;
-  /** La condition tient (ou le genre donne plus que son multiplicateur de toujours). */
-  tient: boolean;
+  /** oui : sa condition tient (ou son genre compte quelque chose) ; non : elle ne tient pas ; neutre : un genre sans condition. */
+  ton: "oui" | "non" | "neutre";
 }
+/** Ce que la raison lit du camp : ses poses déjà faites, par nom de carte, et ses manches perdues d'affilée. */
+export type CompteursDuCamp = Pick<Camp, "poseesId" | "serieP">;
 
 /**
  * Pourquoi la carte `k` de ta pose `P` a le multiplicateur `e` (son effet rendu par `effetsDeLaPose`) : la condition de son
- * emplacement pour une carte classique, sinon ce que son genre compte. Les nombres (cartes de la famille, poses déjà faites,
- * manches perdues) se relisent dans le multiplicateur même, qui en est fait.
+ * emplacement pour une carte classique, sinon ce que son genre compte. Les nombres viennent de la pose (cartes de la famille
+ * avant elle, cartes de base) ou du camp avant la manche (`c` : poses déjà faites, manches perdues d'affilée), avec les
+ * plafonds du moteur.
  */
-export function raisonDeLEffet(x: CarteDeLaMain, e: EffetPose, k: number, P: readonly CarteDeLaMain[]): RaisonDeLEffet {
-  const r = x.rarE, T = REGLES.foisToujours[r]!, S = REGLES.foisSousCondition[r]!;
+export function raisonDeLEffet(x: CarteDeLaMain, e: EffetPose, k: number, P: readonly CarteDeLaMain[], c: CompteursDuCamp): RaisonDeLEffet {
+  const S = REGLES.foisSousCondition[x.rarE]!;
   const base = A_TOI[x.slot] ?? "TA CARTE";
   const titre = (nom: string): string => `${base} : ${nom}`;
   const fois = `FOIS ${enFois(e.fois)}`;
+  const selon = (n: number): "oui" | "non" => (n > 0 ? "oui" : "non");
   switch (x.genre) {
     case CLASSIQUE:
-      return { titre: base, raison: conditionEnMots(x.effet, x.slot).toUpperCase(), verdict: e.double ? `OUI : ${fois}` : `NON : ${fois} AU LIEU DE ${enFois(S)}`, tient: e.double };
+      return { titre: base, raison: conditionEnMots(x.effet, x.slot).toUpperCase(), verdict: e.double ? `OUI : ${fois}` : `NON : ${fois} AU LIEU DE ${enFois(S)}`, ton: e.double ? "oui" : "non" };
     case CHAINE: {
       const n = P.slice(0, k).filter((y) => x.fam >= 0 && y.fam === x.fam).length;
-      return { titre: titre("CHAÎNE"), raison: n ? `${pluriel(n, "CARTE", "CARTES")} DE SA FAMILLE AVANT ELLE` : "AUCUNE CARTE DE SA FAMILLE AVANT ELLE", verdict: fois, tient: n > 0 };
+      return { titre: titre("CHAÎNE"), raison: n ? `${pluriel(n, "CARTE", "CARTES")} DE SA FAMILLE AVANT ELLE` : "AUCUNE CARTE DE SA FAMILLE AVANT ELLE", verdict: fois, ton: selon(n) };
     }
     case ECHO:
-      return { titre: titre("ÉCHO"), raison: e.double ? "ELLE RECOPIE LA CARTE À SA GAUCHE" : "RIEN À RECOPIER À SA GAUCHE", verdict: fois, tient: e.double };
+      return { titre: titre("ÉCHO"), raison: e.double ? "ELLE RECOPIE LA CARTE À SA GAUCHE" : "RIEN À RECOPIER À SA GAUCHE", verdict: fois, ton: e.double ? "oui" : "non" };
     case MONTEE: {
-      const pas = V3.pasMontee[r]!, n = pas ? Math.round((e.fois - T) / pas) : 0;
-      return { titre: titre("MONTÉE"), raison: n ? `DÉJÀ POSÉE ${pluriel(n, "FOIS", "FOIS")} DANS CE DUEL` : "PREMIÈRE POSE : ELLE GRANDIRA", verdict: fois, tient: n > 0 };
+      const n = Math.min(V3.monteeMax, c.poseesId[x.id] ?? 0);
+      return { titre: titre("MONTÉE"), raison: n ? `DÉJÀ POSÉE ${pluriel(n, "FOIS", "FOIS")}${n >= V3.monteeMax ? " (AU PLUS)" : ""}` : "PREMIÈRE POSE : ELLE GRANDIRA", verdict: fois, ton: selon(n) };
     }
     case USINE: {
       const n = P.filter((y) => y.rar === 0).length;
-      return { titre: titre("USINE"), raison: n ? `${pluriel(n, "CARTE DE BASE", "CARTES DE BASE")} DANS LA POSE` : "AUCUNE CARTE DE BASE DANS LA POSE", verdict: fois, tient: n > 0 };
+      return { titre: titre("USINE"), raison: n ? `${pluriel(n, "CARTE DE BASE", "CARTES DE BASE")} DANS LA POSE` : "AUCUNE CARTE DE BASE DANS LA POSE", verdict: fois, ton: selon(n) };
     }
     case REVANCHE: {
-      const n = Math.round((e.fois - T) / V3.pasRevanche);
-      return { titre: titre("REVANCHE"), raison: n ? `${pluriel(n, "MANCHE PERDUE", "MANCHES PERDUES")} D'AFFILÉE` : "AUCUNE MANCHE PERDUE D'AFFILÉE", verdict: fois, tient: n > 0 };
+      const n = Math.min(V3.revancheMax, c.serieP);
+      return { titre: titre("REVANCHE"), raison: n ? `${pluriel(n, "MANCHE PERDUE", "MANCHES PERDUES")} D'AFFILÉE${n >= V3.revancheMax ? " (AU PLUS)" : ""}` : "AUCUNE MANCHE PERDUE D'AFFILÉE", verdict: fois, ton: selon(n) };
     }
     case PARI:
-      return { titre: titre("PARI"), raison: `SI TU PERDS : MOINS ${V3.pariPerte} DE TERRITOIRE`, verdict: fois, tient: true };
+      return { titre: titre("PARI"), raison: `SI TU PERDS : MOINS ${V3.pariPerte} DE TERRITOIRE`, verdict: fois, ton: "neutre" };
     case CAPITALE:
-      return { titre: titre("CAPITALE"), raison: `SI TU GAGNES : PLUS ${V3.capitale} DE COUP`, verdict: fois, tient: false };
+      return { titre: titre("CAPITALE"), raison: `SI TU GAGNES : PLUS ${V3.capitale} DE COUP`, verdict: fois, ton: "neutre" };
     case RAVITAILLEMENT:
-      return { titre: titre("RAVITAILLEMENT"), raison: `SI TU GAGNES : PLUS ${V3.ravitaillement} DE TERRITOIRE`, verdict: fois, tient: false };
+      return { titre: titre("RAVITAILLEMENT"), raison: `SI TU GAGNES : PLUS ${V3.ravitaillement} DE TERRITOIRE`, verdict: fois, ton: "neutre" };
     case BOUCLIER:
-      return { titre: titre("BOUCLIER"), raison: "LE PREMIER PIÈGE D'EN FACE RATE", verdict: fois, tient: false };
+      return { titre: titre("BOUCLIER"), raison: "LE PREMIER PIÈGE D'EN FACE RATE", verdict: fois, ton: "neutre" };
     case PORT:
-      return { titre: titre("PORT"), raison: "COMPTE DANS N'IMPORTE QUELLE ALLIANCE", verdict: fois, tient: false };
+      return { titre: titre("PORT"), raison: "COMPTE DANS N'IMPORTE QUELLE ALLIANCE", verdict: fois, ton: "neutre" };
     default:
-      return { titre: base, raison: "", verdict: fois, tient: S === e.fois };
+      return { titre: base, raison: "", verdict: fois, ton: "neutre" };
   }
 }
 
@@ -187,7 +192,7 @@ export function effetEnClair(x: CarteDeLaMain): { gras: string; texte: string } 
     [CLASSIQUE]: `Multiplie ton score par ${T}, et par ${enFois(S)} ${cond}.`,
     [CHAINE]: `Multiplie par ${T}, plus ${enFois(V3.pasChaine[r]!)} pour chaque carte de sa famille posée avant elle.`,
     [ECHO]: `Reprend le multiplicateur de la carte posée juste à sa gauche ; seule, elle multiplie par ${T}.`,
-    [MONTEE]: `Multiplie par ${T}, plus ${enFois(V3.pasMontee[r]!)} pour chaque fois que tu l'as déjà posée dans ce duel.`,
+    [MONTEE]: `Multiplie par ${T}, plus ${enFois(V3.pasMontee[r]!)} pour chaque fois que tu l'as déjà posée dans ce duel (${V3.monteeMax} au plus).`,
     [USINE]: `Multiplie par ${T}, plus ${enFois(V3.pasUsine)} pour chaque carte de base de ta pose.`,
     [REVANCHE]: `Multiplie par ${T}, plus ${enFois(V3.pasRevanche)} pour chaque manche perdue d'affilée (${V3.revancheMax} au plus).`,
     [PARI]: `Multiplie par ${enFois(S + V3.pariPlus)} ; si tu perds la manche, tu perds ${V3.pariPerte} de territoire.`,

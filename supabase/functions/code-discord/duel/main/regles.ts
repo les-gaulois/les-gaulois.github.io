@@ -119,9 +119,9 @@ export const REGLES = {
   /** Le coup du gagnant : la force de sa combinaison (dans l'ordre de `COMBINAISONS`), plus 25 fois l'écart divisé par son score. */
   coupDeLaCombinaison: [10, 20, 30, 30, 40, 50] as readonly number[],
   coupDeLEcart: 25,
-  /** La mêlée : un écart de 1 dixième du plus gros score ou moins ; chacun perd la moitié de la force de la combinaison d'en face. */
+  /** La mêlée avant les règles lisibles (un écart d'un dixième ou moins : chacun perdait la moitié de la force de la combinaison d'en face). Plus de mêlée depuis la version 4. */
   meleeDixiemes: 1,
-  /** Dos au mur : 60 de territoire ou moins et derrière, le score compte fois 1,5. */
+  /** Dos au mur avant les règles lisibles : 60 de territoire ou moins et derrière, fois 1,5. Depuis la version 4, seule la doctrine du dernier carré y met (`V3.dernierCarre`). */
   dosAuMur: 60,
   foisDosAuMur: 150,
   /** Le bombardement : le coup frappe 8 de plus par arme du gagnant ; la petite troupe : 3 places au plus. */
@@ -293,7 +293,7 @@ export function hache(s: string): number {
   return h;
 }
 /**
- * La main lisible (30 novembre 2026, à valider par le pilote) : la condition d'une carte ne vient plus de son nom mais de son
+ * La main lisible (30 novembre 2026, validée par le pilote sur maquette : « Oui, construis ») : la condition d'une carte ne vient plus de son nom mais de son
  * emplacement, une par emplacement, qui suit son rôle : l'arme attaque (si tu es devant), la tête commande (une pose de 5
  * cartes), le haut défend (si tu es derrière), les pieds avancent (après une manche gagnée), le bas nourrit (dès la manche 6).
  */
@@ -363,7 +363,7 @@ export const TEXTES_DES_DOCTRINES = [
   "Quand tu gagnes la manche, 5 de coup en plus par arme posée.",
   "À chaque manche, tu vois une carte de la main d'en face.",
   "Une alliance compte dès 2 pièces de la même famille.",
-  "Dos au mur dès 100 de territoire, au lieu de 60.",
+  "Dos au mur : à 100 de territoire ou moins, et derrière, ton score compte fois 1,5.",
 ];
 
 /** Le chef : ton Gaulois, hors de la main, un pouvoir une fois par duel. */

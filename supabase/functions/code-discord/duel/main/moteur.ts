@@ -282,7 +282,7 @@ export function refusDeLaPose(c: Camp, mask: number): string | null {
 
 /** Le multiplicateur du familier des légendes, en centièmes, quand on a moins de territoire que l'autre. */
 export const foisDuFamilier = (c: Camp, a: Camp): number => (c.comp === LEGENDES && c.vie < a.vie ? c.compN : 100);
-/** Dos au mur : 60 de territoire ou moins, et derrière. */
+/** Dos au mur : seulement avec la doctrine du dernier carré depuis les règles lisibles (100 de territoire ou moins, et derrière). */
 export const dosAuMur = (c: Camp, a: Camp): boolean => c.doctrine === DERNIER_CARRE && c.vie <= V3.dernierCarre && c.vie < a.vie;
 /** Ce que le camp multiplie à tout score, en centièmes : son familier des légendes, puis fois 1,5 dos au mur. */
 export function foisDuCamp(c: Camp, a: Camp): number {
@@ -839,9 +839,9 @@ export function resoudre(G: Duel, masks: readonly [number, number]): Rapport {
     }
     c.armes = reste;
   }
-  const hi = Math.max(s[0], s[1]);
-  // La main lisible : plus de mêlée ; le plus gros score gagne, même de peu (son coup est alors petit).
-  const melee = false && hi > 0 && Math.abs(s[0] - s[1]) * 10 <= hi * R.meleeDixiemes;
+  // La main lisible : plus de mêlée ; le plus gros score gagne, même de peu (son coup est alors petit). Le rapport garde le
+  // champ, toujours faux, pour les manches jouées avant.
+  const melee = false;
   const w: number = melee ? -1 : s[0] > s[1] ? 0 : s[1] > s[0] ? 1 : -1;
   const d = [0, 0];
   const mouvements: Mouvement[] = [];

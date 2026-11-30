@@ -76,6 +76,8 @@ import {
   TRAHISON,
   V3,
   dosAuMur,
+  DRAGON,
+  LOUP,
   BOUCLIER,
   LEURRE,
   PIEGE,
@@ -275,7 +277,7 @@ function Memo({ fermer }: { fermer: () => void }) {
           ))}
         </ul>
         <p class="mg-memo-titre">
-          Le coup : le plus gros score frappe. Sa combinaison donne {coups[0]} sans combinaison, {coups[1]} ou {coups[2]} pour un assaut groupé, {coups[3]} pour une alliance, {coups[4]} pour une armée complète, {coups[5]} pour une bombe H ; son avance ajoute jusqu'à {REGLES.coupDeLEcart} ; {REGLES.plafond} au plus.
+          Le coup : le plus gros score frappe. Sa combinaison donne {coups[0]} sans combinaison, {coups[1]} ou {coups[2]} pour un assaut groupé, {coups[3]} pour une alliance, {coups[4]} pour une armée complète, {coups[5]} pour une bombe H ; son avance ajoute jusqu'à {REGLES.coupDeLEcart} ; {REGLES.plafond} au plus, avant les bonus (capitale, bombardier, éruption).
         </p>
       </div>
       <div class="mg-aide-boutons">
@@ -854,7 +856,14 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       // La main lisible : la recette de la combinaison et son multiplicateur, puis ce que le camp ajoute (chef, familier,
       // dernier carré) ; le multiplicateur entre dans le calcul.
       const recette = RECETTES_DES_COMBINAISONS[r.combinaisons[0]] ?? "";
-      const duCamp = d[0].fois !== 100 ? [{ t: `${r.chefs?.[0] ? "TON CHEF" : c0.comp === LEGENDES && !dosAuMur(c0, c1) ? "TON FAMILIER" : "TON CAMP"} : FOIS ${enFois(d[0].fois)}`, ton: "creme" }] : [];
+      // Ce que le camp multiplie, et qui le fait : le familier des légendes, la doctrine du dernier carré, le chef dragon ou loup
+      // (seuls ces chefs touchent ce multiplicateur) ; plusieurs à la fois : « ton camp ».
+      const sources = [
+        c0.comp === LEGENDES && c0.vie < c1.vie ? "TON FAMILIER" : null,
+        dosAuMur(c0, c1) ? "TA DOCTRINE" : null,
+        r.chefs?.[0] && (c0.chef === DRAGON || c0.chef === LOUP) ? "TON CHEF" : null,
+      ].filter((x): x is string => x !== null);
+      const duCamp = d[0].fois !== 100 ? [{ t: `${sources.length === 1 ? sources[0] : "TON CAMP"} : FOIS ${enFois(d[0].fois)}`, ton: "creme" }] : [];
       s.calc.fois[0] = enFois(multTotal(d[0]));
       s.calc.score[0] = enCours[0];
       window.setTimeout(() => fx.envol(fx.centreDe(".mg-annonce"), `FOIS ${enFois(multTotal(d[0]!))}`, "#c2263a", fx.caseDuCalcul("fois-0")), 500);
@@ -871,12 +880,12 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       maillons++;
       s.eclats = new Set([`c0-${k}`]);
       secouer(e.double || (CARTE_DE_LA_MAIN.get(P0[k]!.id)?.rar ?? 0) >= 5);
-      const pourquoi = raisonDeLEffet(P0[k]!, e, k, P0);
+      const pourquoi = raisonDeLEffet(P0[k]!, e, k, P0, c0);
       s.calc.fois[0] = d[0] ? enFois(Math.floor((multTotal(d[0]) * produit[0]!) / 100)) : null;
       s.calc.score[0] = enCours[0];
       { const carte = P0[k]!, texte = `FOIS ${enFois(e.fois)}`, double = e.double; window.setTimeout(() => fx.effetDeCarte(carte, texte, double, fx.caseDuCalcul("fois-0")), 40); }
       if (sonore()) SONS.carte(FAMILLES[P0[k]!.fam]?.id ?? null, P0[k]!.slot, e.double, maillons);
-      const l = [{ t: pourquoi.titre, ton: "or" }, ...(pourquoi.raison ? [{ t: pourquoi.raison, ton: "creme" }] : []), { t: pourquoi.verdict, ton: pourquoi.tient ? "or" : "rouge" }, { t: `SCORE ${enCours[0]}`, ton: e.double ? "score-arc" : "score" }];
+      const l = [{ t: pourquoi.titre, ton: "or" }, ...(pourquoi.raison ? [{ t: pourquoi.raison, ton: "creme" }] : []), { t: pourquoi.verdict, ton: pourquoi.ton === "oui" ? "or" : pourquoi.ton === "non" ? "rouge" : "creme" }, { t: `SCORE ${enCours[0]}`, ton: e.double ? "score-arc" : "score" }];
       if (!(await annoncer(l, Math.max(1200, 1900 - 120 * maillons), e.double ? "fois-or" : "fois"))) return;
     }
     // La machine : le multiplicateur de chacune de ses cartes en bulle, tous d'un coup.
@@ -1578,8 +1587,6 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
         <Px t={resultat.scores} couleur="creme" relief="cerne" muet />
       </div>
     );
-  // La main lisible (30 novembre 2026) : plus de front qui change une règle à chaque manche, donc plus de plaque.
-  const leFront = (): JSX.Element | null => null;
   const ruban = (style?: JSX.CSSProperties): JSX.Element | null =>
     phase === "fin" || resultat || annonce ? null : s?.ruban ? (
       <span key={`r${s.rubanCle}`} class={`jeu-ruban jeu-n9 mg-posees ${s.rubanCle ? "mg-tombe" : ""}`} style={style}>
@@ -1602,7 +1609,6 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       </div>
       <div class="mg-tel-front">
         {leResultat()}
-        {leFront()}
         {ruban()}
       </div>
       <div class="mg-tel-rang">
@@ -1644,7 +1650,6 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       {tas(Z.machine, vue.machine.pioche, vue.machine.defausse, dessusMachine)}
       {!mesure.etroite && camp("machine")}
       {ruban({ left: px(BW / 2), top: px(16 + SH + 1) })}
-      {leFront()}
       {leResultat({ left: px(BW / 2), top: px(FRONT_Y) })}
       {/* Toi : ta pose (le renfort ouvre la 6e place), ta pioche et ta défausse. */}
       {Z.moi.pose.map((z, i) => place(z, `mg-place-moi ${i === 5 ? "mg-renfort" : ""}`, contenuMoi(i), `t${i}`))}
