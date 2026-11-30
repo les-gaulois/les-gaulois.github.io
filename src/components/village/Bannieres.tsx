@@ -585,7 +585,7 @@ export function SectionDesBannieres({
                   )
                 ) : etatVu === "a-gagner" ? (
                   <p class="banniere-pochette-mot" data-testid="banniere-pochette-mot">
-                    Ne s'achète pas : elle ne sort que du booster des bannières, dans « Les boosters »
+                    Ne s'achète pas : elle ne sort que du booster des trésors, dans « Les boosters »
                     {chanceVue > 0 && (
                       <>
                         , <span class="tnum">{pourcent(chanceVue)}</span> de chance dans votre prochain booster

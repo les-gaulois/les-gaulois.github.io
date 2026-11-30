@@ -186,7 +186,7 @@ export function DialogueVente({
     <Dialogue titre="Vendre un objet" onFermer={onFermer}>
       <p class="marche-regle" data-testid="marche-regle">
         {fmtInt(offresMax)} offres au plus, {MARCHE_DUREE_JOURS} jours chacune. Un objet acheté au marché ne se remet pas en vente.
-        {doubles.length > 0 && " D'un cadre ou d'un effet, seul un double part : le premier reste dans votre collection."}
+        {doubles.length > 0 && " D'un cadre, d'un effet ou d'une bannière, seul un double part : le premier reste dans votre collection."}
       </p>
       {boutique === null ? (
         <p class="form-problem" role="alert">

@@ -5,32 +5,39 @@
  * `20261130000100_boosters_des_cadres_et_des_effets.sql`) : prix, chances, tirage, doubles. Ici, la lecture de ses réponses
  * et les mots de l'écran.
  *
- * Deux genres côté serveur : 'cadre' (les cadres du rayon Cadres, `cadres.ts`) et 'carte' (les finitions du rayon Cartes,
- * `cartes.ts`, appelées « effets » à l'écran et sur le booster). Le premier exemplaire va à la collection ; les suivants
- * sont des doubles, qui se vendent au marché.
+ * Trois genres côté serveur : 'cadre' (les cadres du rayon Cadres, `cadres.ts`), 'carte' (les finitions du rayon Cartes,
+ * `cartes.ts`, appelées « effets » à l'écran et sur le booster) et, depuis le 30 novembre 2026 (migration
+ * `20261130004000_booster_des_bannieres.sql`), 'banniere' : les 40 bannières de la boutique, jamais les 20 trésors, qui
+ * restent au booster des trésors. Le premier exemplaire va à la collection ; les suivants sont des doubles, qui se vendent
+ * au marché.
  */
 import type { SorteDeBooster } from "../jeu/boosters";
+import { BANNIERES_DU_BOOSTER, banniereDuBoosterParId, type BanniereDuBooster } from "./bannieres-du-booster";
 import { cadreParId, type CadreDuRayon } from "./cadres";
 import { finitionParId, type FinitionDuRayon } from "./cartes";
 
-export const GENRES_COSMETIQUES = ["cadre", "carte"] as const;
+export const GENRES_COSMETIQUES = ["cadre", "carte", "banniere"] as const;
 export type GenreCosmetique = (typeof GENRES_COSMETIQUES)[number];
 
 export const RARETES_COSMETIQUES = ["commun", "peu-commun", "epique", "mystique", "legendaire"] as const;
 export type RareteCosmetique = (typeof RARETES_COSMETIQUES)[number];
 
-/** Le prix et les chances des deux boosters, ceux du serveur (internal.booster_cosmetiques_prix et _chances ; un test compare). */
+/** Le nombre de bannières de la boutique, celles du booster des bannières (jamais un trésor) : `bannieres-du-booster.ts`. */
+export const NOMBRE_DE_BANNIERES_DU_BOOSTER = BANNIERES_DU_BOOSTER.length;
+
+/** Le prix et les chances des trois boosters, ceux du serveur (internal.booster_cosmetiques_prix et _chances ; un test compare). */
 export const BOOSTER_COSMETIQUES = {
   prix: 400,
   chances: { commun: 50, "peu-commun": 30, epique: 13, mystique: 5, legendaire: 2 } as Readonly<Record<RareteCosmetique, number>>,
 } as const;
 
 /** Le paquet de chaque genre (`boosters-dessins.ts`) et ses mots. */
-export const SORTE_DU_GENRE: Readonly<Record<GenreCosmetique, Extract<SorteDeBooster, "cadres" | "effets">>> = { cadre: "cadres", carte: "effets" };
-export const GENRE_DE_LA_SORTE: Readonly<Record<"cadres" | "effets", GenreCosmetique>> = { cadres: "cadre", effets: "carte" };
+export const SORTE_DU_GENRE: Readonly<Record<GenreCosmetique, Extract<SorteDeBooster, "cadres" | "effets" | "fanions">>> = { cadre: "cadres", carte: "effets", banniere: "fanions" };
+export const GENRE_DE_LA_SORTE: Readonly<Record<"cadres" | "effets" | "fanions", GenreCosmetique>> = { cadres: "cadre", effets: "carte", fanions: "banniere" };
 export const NOMS_DU_GENRE: Readonly<Record<GenreCosmetique, { booster: string; un: string; des: string; nouveau: string; type: string }>> = {
   cadre: { booster: "Booster des cadres", un: "un cadre", des: "cadres", nouveau: "Nouveau cadre", type: "Cadre de la carte" },
   carte: { booster: "Booster des effets", un: "un effet", des: "effets", nouveau: "Nouvel effet", type: "Effet de la carte" },
+  banniere: { booster: "Booster des bannières", un: "une bannière", des: "bannières", nouveau: "Nouvelle bannière", type: "Bannière" },
 };
 
 /** Ce que le compte a d'un genre : sa collection, et ses doubles par identifiant. */
@@ -50,6 +57,8 @@ export interface MesBoostersCosmetiques {
   valeurs: Record<RareteCosmetique, number>;
   cadre: CollectionCosmetique;
   carte: CollectionCosmetique;
+  /** `null` : un serveur d'avant la migration 20261130004000, sans le booster des bannières. */
+  banniere: CollectionCosmetique | null;
 }
 
 /** La réponse de `ouvrir_booster_cosmetique`. */
@@ -101,10 +110,12 @@ export function lireBoostersCosmetiques(v: unknown): MesBoostersCosmetiques | nu
   const valeurs = lireParRarete(v["valeurs"], (n) => Number.isInteger(n) && n > 0);
   const cadre = lireCollection(v["cadre"]);
   const carte = lireCollection(v["carte"]);
-  if (!chances || !valeurs || !cadre || !carte) return null;
+  // Sans « banniere » (serveur d'avant le booster des bannières), les deux autres boosters marchent quand même.
+  const banniere = v["banniere"] === undefined ? null : lireCollection(v["banniere"]);
+  if (!chances || !valeurs || !cadre || !carte || (v["banniere"] !== undefined && !banniere)) return null;
   const total = RARETES_COSMETIQUES.reduce((s, r) => s + chances[r], 0);
   if (Math.abs(total - 100) > 1e-6) return null;
-  return { solde, peutAcheter: peut_acheter, god, prix, chances, valeurs, cadre, carte };
+  return { solde, peutAcheter: peut_acheter, god, prix, chances, valeurs, cadre, carte, banniere };
 }
 
 /** Lit `ouvrir_booster_cosmetique` réussi ; `null` sinon. Le cadre ou l'effet doit être connu de ce code. */
@@ -118,9 +129,11 @@ export function lireOuvertureCosmetique(v: unknown): OuvertureCosmetique | null 
   return { solde, genre, chose, rarete, double, doubles };
 }
 
-/** Le cadre ou l'effet du catalogue de ce code ; `null` s'il est inconnu. */
-export function choseDuCatalogue(genre: GenreCosmetique, id: string): CadreDuRayon | FinitionDuRayon | null {
-  return genre === "cadre" ? cadreParId(id) : finitionParId(id);
+/** Le cadre, l'effet ou la bannière de la boutique du catalogue de ce code ; `null` s'il est inconnu (un trésor l'est). */
+export function choseDuCatalogue(genre: GenreCosmetique, id: string): CadreDuRayon | FinitionDuRayon | BanniereDuBooster | null {
+  if (genre === "cadre") return cadreParId(id);
+  if (genre === "carte") return finitionParId(id);
+  return banniereDuBoosterParId(id);
 }
 
 /** La valeur moyenne d'un booster aux prix d'aujourd'hui : pour chaque rareté, sa chance fois son prix. */

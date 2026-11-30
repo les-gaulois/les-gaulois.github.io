@@ -11,7 +11,9 @@
  * - `cadres` (29 novembre 2026, dessin de Claude Opus 5.5) : cuivre, bande bleue, un cadre d'or à fleurons d'angle, son
  *   liseré de couleurs et la comète qui en fait le tour, une petite carte au milieu ;
  * - `effets` (29 novembre 2026, dessin de Claude Opus 5.5) : fuchsia, bande cyan, médaillon rond à reflets holographiques
- *   en biais et trois éclats.
+ *   en biais et trois éclats ;
+ * - `fanions` (30 novembre 2026, dessin de Claude Opus 5.5, les bannières de la boutique) : moutarde, bande violette, une
+ *   guirlande de trois petites bannières à queue d'aronde (le jour, la nuit, le couchant) sur sa corde.
  *
  * L'anatomie est fixe, l'animation en dépend : rangées 0 à 9, la bande de déchirure dentelée (que l'animation coupe en
  * quatre morceaux de 15 colonnes) ; rangées 10 à 77, le corps (colonnes 2 à 57, bord d'encre aux colonnes 2 et 57) ;
@@ -24,7 +26,7 @@
 import { Planche, R, rr, grille, poly, ell, lig } from "./planche";
 import { PAL } from "./palette";
 
-export type SorteDeBooster = "surprise" | "stateres" | "familiers" | "bannieres" | "cadres" | "effets" | "modeles" | "loterie";
+export type SorteDeBooster = "surprise" | "stateres" | "familiers" | "fanions" | "bannieres" | "cadres" | "effets" | "modeles" | "loterie";
 
 export const BOOSTER_LARGEUR = 60;
 export const BOOSTER_HAUTEUR = 88;
@@ -54,6 +56,7 @@ const ROBES: Readonly<Record<SorteDeBooster, Robe>> = {
   familiers: { haut: "#1298a6", corps: "#0e8795", trame: "#0a6f7d", bas: "#075866", fond: "#043842", reflet: "#86e6ea", eclat: "#d2f9f8", bordClair: "#d2f9f8", bordDoux: "#93e4e8", bande: ["#ffb866", "#f5760f", "#b54a08"], filet: "#f6f1e3" },
   bannieres: { haut: "#7f52f2", corps: "#6c41e2", trame: "#5631c8", bas: "#3f1fa8", fond: "#2a1278", reflet: "#b9a0ff", eclat: "#e2d6ff", bordClair: "#e2d6ff", bordDoux: "#bda8ff", bande: ["#ff9ac6", "#e8408f", "#a3175c"], filet: "#f6f1e3" },
   cadres: { haut: "#e0742a", corps: "#cc6420", trame: "#ad4f15", bas: "#8a3c0d", fond: "#561f04", reflet: "#ffb27a", eclat: "#ffe0c4", bordClair: "#ffe0c4", bordDoux: "#ffbd8c", bande: ["#8fd3ff", "#2f8fe0", "#145a9e"], filet: "#f6f1e3" },
+  fanions: { haut: "#e6b422", corps: "#d4a017", trame: "#b5860f", bas: "#8f6a0b", fond: "#5a4204", reflet: "#ffe28a", eclat: "#fff6cf", bordClair: "#fff6cf", bordDoux: "#ffe7a0", bande: ["#b9a0ff", "#6c41e2", "#3f1fa8"], filet: "#f6f1e3" },
   effets: { haut: "#e0388f", corps: "#cc2a7e", trame: "#a81c66", bas: "#83104e", fond: "#4f0730", reflet: "#ff9ccb", eclat: "#ffd6ea", bordClair: "#ffd6ea", bordDoux: "#ffa6d0", bande: ["#c9fbf6", "#3fe0d0", "#139c92"], filet: "#f6f1e3" },
   loterie: { haut: "#cf2c40", corps: "#bb1d32", trame: "#9c1227", bas: "#7c0a1d", fond: "#4a0510", reflet: "#ff8f98", eclat: "#ffd3d6", bordClair: "#ffd3d6", bordDoux: "#ff9aa2", bande: ["#fff2a8", "#ffc61a", "#b97a0c"], filet: "#f6f1e3" },
   modeles: { haut: "#343e68", corps: "#283158", trame: "#1d2546", bas: "#131a34", fond: "#080c1c", reflet: "#6a769f", eclat: "#aab4d2", bordClair: "#aab4d2", bordDoux: "#77829f", bande: ["#eef2fc", "#aab3cf", "#6f7ba3"], filet: "#3a4468" },
@@ -343,6 +346,43 @@ function medaillonEffets(g: Planche): void {
   g.drawImage(grille(PETIT_ECLAT, pal), cx - 8, cy + 3);
 }
 
+/* ---------- Fanions : la guirlande des bannières ---------- */
+
+/** Une petite bannière à queue d'aronde de 11 cases sur 17, pendue en (cx, haut), peinte par `peinture(x, y)`. */
+function fanion(g: Planche, cx: number, haut: number, peinture: (dx: number, dy: number) => string): void {
+  const forme = (marge: number): (readonly [number, number])[] => [
+    [cx - 5.5 + marge, haut],
+    [cx + 5.5 - marge, haut],
+    [cx + 5.5 - marge, haut + 17 - marge],
+    [cx, haut + 12.5 - marge],
+    [cx - 5.5 + marge, haut + 17 - marge],
+  ];
+  poly(g, forme(0), PAL.k);
+  poly(g, forme(1), (x, y) => peinture(x - cx, y - haut));
+  // La baguette d'or où l'étoffe est cousue.
+  R(g, Math.round(cx - 6.5), haut - 1, 13, 2, PAL.k);
+  R(g, Math.round(cx - 5.5), haut - 1, 11, 1, PAL.y);
+}
+
+function medaillonFanions(g: Planche): void {
+  // La corde, un peu lâche entre ses deux pommeaux.
+  lig(g, X + 9, 29, X + 28, 32, PAL.k, 2);
+  lig(g, X + 28, 32, X + 47, 29, PAL.k, 2);
+  lig(g, X + 9, 29, X + 28, 32, PAL.N, 1);
+  lig(g, X + 28, 32, X + 47, 29, PAL.N, 1);
+  for (const x of [X + 6, X + 46]) {
+    rr(g, x, 26, 4, 6, 1, PAL.k);
+    R(g, x + 1, 27, 2, 4, PAL.y);
+    R(g, x + 1, 27, 1, 1, PAL.Y);
+  }
+  // Le jour : ciel, soleil, colline verte.
+  fanion(g, X + 16.5, 32, (dx, dy) => (dy >= 9 + (dx * dx) / 10 ? (dy > 12 ? PAL.g : PAL.G) : Math.abs(dx - 1.5) < 2 && Math.abs(dy - 4) < 2 ? PAL.y : "#8fd3ff"));
+  // La nuit : lune, étoiles, monts sombres.
+  fanion(g, X + 28.5, 34, (dx, dy) => (dy >= 10 + Math.abs(dx) * 0.6 ? "#2a1278" : Math.hypot(dx + 1.5, dy - 4.5) < 2.2 ? PAL.Y : (dx === 2 && dy === 2) || (dx === -3 && dy === 8) ? PAL.c : "#1d2546"));
+  // Le couchant : ciel rose et orange, montagnes violettes.
+  fanion(g, X + 40.5, 32, (dx, dy) => (dy >= 8 + Math.abs(dx + 1) * 0.9 ? "#5631c8" : dy < 4 ? "#ff9a7a" : "#ffb866"));
+}
+
 /* ---------- Gaulois uniques : la bête dans la lune ---------- */
 
 const BETE = [
@@ -431,6 +471,7 @@ const MEDAILLONS: Readonly<Record<SorteDeBooster, (g: Planche) => void>> = {
   bannieres: medaillonBannieres,
   cadres: medaillonCadres,
   effets: medaillonEffets,
+  fanions: medaillonFanions,
   modeles: medaillonModeles,
   loterie: medaillonLoterie,
 };
@@ -444,8 +485,8 @@ export function booster(sorte: SorteDeBooster): Planche {
   return g;
 }
 
-/** Les sept sortes de booster, dans l'ordre de l'étal. */
-export const SORTES_DE_BOOSTER: readonly SorteDeBooster[] = ["surprise", "stateres", "familiers", "bannieres", "cadres", "effets", "modeles"];
+/** Les huit sortes de booster, dans l'ordre de l'étal. */
+export const SORTES_DE_BOOSTER: readonly SorteDeBooster[] = ["surprise", "stateres", "familiers", "fanions", "bannieres", "cadres", "effets", "modeles"];
 /** Le booster de loterie du jour : il ne s'achète pas, et n'est donc pas à l'étal. */
 export const SORTE_DE_LOTERIE = "loterie" as const;
 

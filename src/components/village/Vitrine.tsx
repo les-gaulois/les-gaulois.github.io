@@ -393,7 +393,7 @@ function GauloisEnGrand({ fiche, lib, inventaire, Fenetre, onFermer }: { fiche: 
             <CarteDeBanniereCouchee
               lib={lib}
               carte={{ id: banniere.id, nom: banniere.nom, rarete: banniere.rarete, prix: null, mot: null, marque: null }}
-              etat={<MotDeLaProvenance ou={lib.estDeLaPochette(banniere) ? lien("Booster des bannières", "pochettes", "bannieres") : lien("À la boutique", "bannieres")} onAller={onFermer} />}
+              etat={<MotDeLaProvenance ou={lib.estDeLaPochette(banniere) ? lien("Booster des trésors", "pochettes", "bannieres") : lien("À la boutique", "bannieres")} onAller={onFermer} />}
             />
           </li>
         )}

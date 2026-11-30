@@ -211,7 +211,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
 
   // La pochette des bannières (contrat : `RefusBannieres`, migration 20261116000100_pochette_des_bannieres). `tout_possede`
   // y a ses propres mots, dans `bannieres.ts`.
-  pochette_seulement: "Cette bannière ne s'achète pas : elle ne sort que de la pochette des bannières.",
+  pochette_seulement: "Cette bannière ne s'achète pas : elle ne sort que du booster des trésors.",
 
   // Les bannières du Gaulois (contrat : `RefusBannieres` de src/lib/village/contrat.ts, migration
   // 20261115000900_bannieres_du_gaulois). `deja_possede` et `pas_possede` ont leurs propres mots dans `bannieres.ts`.

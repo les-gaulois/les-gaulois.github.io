@@ -356,5 +356,5 @@ export function albumDesTresors(chances: Readonly<Record<Rarete, number>>, posse
         }),
       ),
   );
-  return { titre: "Dans la pochette des bannières", sous: `${elements.filter((e) => e.possede).length} sur ${elements.length} à vous`, libelleDesGroupes: "Montrer une rareté", elements };
+  return { titre: "Dans le booster des trésors", sous: `${elements.filter((e) => e.possede).length} sur ${elements.length} à vous`, libelleDesGroupes: "Montrer une rareté", elements };
 }

@@ -7,6 +7,7 @@ import { TONS } from "../../../lib/jeu/boosters";
 import { PAL } from "../../../lib/jeu/palette";
 import { CADRES } from "../../../lib/village/cadres";
 import { CARTES } from "../../../lib/village/cartes";
+import { BANNIERES_DU_BOOSTER } from "../../../lib/village/bannieres-du-booster";
 import { GENRES_DU_MARCHE, MARCHE_DEMANDES_MAX, MARCHE_OFFRES_MAX, type EmplacementDuMarche, type GenreDuMarche } from "../../../lib/village/contrat";
 import {
   bandesDeJours,
@@ -81,7 +82,7 @@ import { CourbeDuCours, eclaircir, type ProprietesDeLaCourbe } from "./CourbeDuC
 
 /** La couleur d'une rareté sur l'écran marine des courbes : le bord de ses cases (`TONS` des boosters), éclairci. */
 const couleurDe = (rarete: Rarete): string => eclaircir(TONS[rarete][2], 0.22);
-const ICONE_RAYON = { tete: "rayon-tete", haut: "rayon-haut", bas: "rayon-bas", pieds: "rayon-pieds", arme: "rayon-arme", cadre: "rayon-cadres", carte: "rayon-cartes" } as const;
+const ICONE_RAYON = { tete: "rayon-tete", haut: "rayon-haut", bas: "rayon-bas", pieds: "rayon-pieds", arme: "rayon-arme", cadre: "rayon-cadres", carte: "rayon-cartes", banniere: "rayon-banniere" } as const;
 /** Les barres des ventes par jour : le bleu du jeu, éclairci pour l'écran marine ; aujourd'hui, en or. */
 const BLEU_DES_VENTES = eclaircir(PAL.B, 0.18);
 /** Les colonnes laissées au bord droit de la grande courbe pour le dernier prix, comme l'axe d'un écran de cours. */
@@ -98,7 +99,7 @@ type Lisible = CoursDUnObjet & ChoseDuMarche & { connu: boolean };
 type Vendeur = (OffreLisible | OffreDeCosmetique) & { tenue: Tenue | null };
 
 /** Les cadres et les effets du catalogue, dans l'ordre de leur rayon. */
-const CATALOGUE: Readonly<Record<GenreDuMarche, readonly { id: string }[]>> = { cadre: CADRES, carte: CARTES };
+const CATALOGUE: Readonly<Record<GenreDuMarche, readonly { id: string }[]>> = { cadre: CADRES, carte: CARTES, banniere: BANNIERES_DU_BOOSTER };
 
 /** Le cours d'un cadre ou d'un effet que le serveur n'a pas : aucune vente, aucun ordre ; son rayon ne tourne pas. */
 function sansCours(chose: ChoseDuMarche): Lisible {
@@ -846,7 +847,8 @@ export function LeMarche() {
   };
 
   /** Où attend ce qu'on vient de recevoir : un objet au vestiaire, un cadre ou un effet dans sa collection. */
-  const ouIlAttend = (chose: ChoseDuMarche): string => (estCosmetique(chose) ? "Il est dans votre collection, pour votre carte." : "Il vous attend au vestiaire.");
+  const ouIlAttend = (chose: ChoseDuMarche): string =>
+    chose.emplacement === "banniere" ? "Elle est dans vos bannières." : estCosmetique(chose) ? "Il est dans votre collection, pour votre carte." : "Il vous attend au vestiaire.";
   const prendre = (sens: "achat" | "vente", id: number, prix: number) => {
     if (!ouvert) return;
     const nom = ouvert.nom;

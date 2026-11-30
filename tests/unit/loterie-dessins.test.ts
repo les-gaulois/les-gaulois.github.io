@@ -15,9 +15,9 @@ const peintes = (p: Planche): number => {
 const pareilles = (a: Planche, b: Planche): boolean => Buffer.from(a.data).equals(Buffer.from(b.data));
 
 describe("le paquet du booster de loterie", () => {
-  it("n'est pas à l'étal, qui garde ses sept boosters", () => {
+  it("n'est pas à l'étal, qui garde ses huit boosters", () => {
     expect(SORTE_DE_LOTERIE).toBe("loterie");
-    expect(SORTES_DE_BOOSTER).toHaveLength(7);
+    expect(SORTES_DE_BOOSTER).toHaveLength(8);
     expect(SORTES_DE_BOOSTER as readonly string[]).not.toContain("loterie");
   });
 

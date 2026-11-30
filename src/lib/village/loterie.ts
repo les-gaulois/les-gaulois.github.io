@@ -35,7 +35,7 @@ export const NOMS_DES_RANGS: Readonly<Record<Rang, string>> = { 1: "Or", 2: "Arg
 export const NOMS_DES_POCHETTES: Readonly<Record<PochetteGagnee, { une: string; des: string }>> = {
   surprise: { une: "un booster surprise", des: "boosters surprises" },
   familiers: { une: "un booster des familiers", des: "boosters des familiers" },
-  bannieres: { une: "un booster des bannières", des: "boosters des bannières" },
+  bannieres: { une: "un booster des trésors", des: "boosters des trésors" },
   modeles: { une: "un booster des Gaulois uniques", des: "boosters des Gaulois uniques" },
   stateres: { une: "un booster de statères", des: "boosters de statères" },
 };

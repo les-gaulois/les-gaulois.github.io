@@ -108,7 +108,7 @@ describe("Les boosters des cadres et des effets", () => {
     const uid = await nouveauMembre(base);
     await donner(uid, 1000);
     expect((await ouvrir(uid, "cadre", 300)).error).toBe("prix_change");
-    expect((await ouvrir(uid, "banniere")).error).toBe("genre_inconnu");
+    expect((await ouvrir(uid, "familier")).error).toBe("genre_inconnu");
     await base.query("insert into internal.village_god (user_id, sauvegarde) values ($1, '{}'::jsonb)", [uid]);
     expect((await ouvrir(uid, "carte")).error).toBe("mode_god");
     await base.query("delete from internal.village_god where user_id = $1", [uid]);

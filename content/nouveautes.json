@@ -2,6 +2,17 @@
   {
     "date": "2026-11-30",
     "kind": "nouveau",
+    "rank": "top",
+    "title": "Le booster des bannières",
+    "body": "Les 40 bannières de la boutique ont leur booster, 400 statères. Une bannière que tu as déjà sort en double : vends-la au marché. L'ancien booster des bannières s'appelle « Booster des trésors ».",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-30",
+    "kind": "nouveau",
     "title": "La main de Gaulois : ton deck dans les salles",
     "body": "Dans les salles en direct, ton deck joue, avec Chef et Réserve avant de poser. En salle misée : la réserve compte dans les 28 points, sans légendaire, et seuls les chefs de tout Gaulois.",
     "link": {

@@ -213,8 +213,8 @@ const nomPropre = (nom: string) =>
     .join("")
     .trim();
 
-/** Les cadres et les effets du marché : connus, mais pas annoncés (`lireReponseDuMarche`). */
-export const GENRES_SANS_ANNONCE: readonly string[] = ["cadre", "carte"];
+/** Les cadres, les effets et, depuis le 30 novembre 2026, les bannières du marché : connus, mais pas annoncés (`lireReponseDuMarche`). */
+export const GENRES_SANS_ANNONCE: readonly string[] = ["cadre", "carte", "banniere"];
 
 /**
  * La réponse du serveur, relue. `null` : illisible. Une ligne mal formée, ou d'un objet que ce code ne connaît pas, est sautée

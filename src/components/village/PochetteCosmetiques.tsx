@@ -4,6 +4,7 @@ import { TENUE_DE_DEPART, type Tenue } from "../../lib/gaulois";
 import { carteDeRarete, type CarteDeScene } from "../../lib/jeu/boosters";
 import { reveillerLeSon } from "../../lib/jeu/sons-des-boosters";
 import {
+  NOMBRE_DE_BANNIERES_DU_BOOSTER,
   NOMS_DU_GENRE,
   RARETES_COSMETIQUES,
   SORTE_DU_GENRE,
@@ -20,6 +21,7 @@ import { CARTES, finitionParId } from "../../lib/village/cartes";
 import { manque, pourcent, stateres } from "../../lib/village/ecran-boutique";
 import type { Issue } from "./BoutiqueDialogue";
 import { CarteAnimee } from "./CarteAnimee";
+import { CarteDeBanniereCouchee, charger as chargerLesBannieres } from "./Bannieres";
 import { CarteDeCosmetique } from "./CarteDeCosmetique";
 import { BoutonDesBoosters, ConfirmerLeBooster, FenetreDuBooster, FicheDuBooster, ResteEnPixels, StateresEnPixels } from "./KitDesBoosters";
 import { OuvertureDuBooster } from "./OuvertureDuBooster";
@@ -71,8 +73,8 @@ function raisonFermee(mes: MesBoostersCosmetiques, solde: number): string | null
 /** La fiche d'un des deux boosters, sous l'étal : son paquet, son prix, la collection du compte, ses chances et sa règle. */
 export function FicheDesCosmetiques({ genre, mes, solde, onOuvrir }: { genre: GenreCosmetique; mes: MesBoostersCosmetiques; solde: number; onOuvrir: () => void }) {
   const noms = NOMS_DU_GENRE[genre];
-  const total = genre === "cadre" ? CADRES.length : CARTES.length;
-  const collection = mes[genre];
+  const total = genre === "cadre" ? CADRES.length : genre === "carte" ? CARTES.length : NOMBRE_DE_BANNIERES_DU_BOOSTER;
+  const collection = mes[genre] ?? { possedes: [], doubles: {} };
   const doubles = Object.values(collection.doubles).reduce((s, n) => s + n, 0);
   const compte = `${collection.possedes.length} sur ${total} à vous${doubles > 0 ? `, ${doubles} ${doubles > 1 ? "doubles" : "double"}` : ""}`;
   return (
@@ -89,8 +91,8 @@ export function FicheDesCosmetiques({ genre, mes, solde, onOuvrir }: { genre: Ge
       lignes={RARETES_COSMETIQUES.map((rarete) => ({ kind: "rarete" as const, rarete, chance: pourcent(mes.chances[rarete]) }))}
       regle={
         <p>
-          {genre === "cadre" ? "Un cadre" : "Un effet"} déjà à vous peut ressortir : ce double se vend au marché, jusqu'à {stateres(mes.valeurs.commun)} pour un commun et {stateres(mes.valeurs.legendaire)} pour un
-          légendaire.
+          {genre === "cadre" ? "Un cadre" : genre === "carte" ? "Un effet" : "Une bannière"} déjà à vous peut ressortir : ce double se vend au marché, de {stateres(mes.valeurs.commun)} à {stateres(mes.valeurs.legendaire)} au plus selon
+          sa rareté.{genre === "banniere" ? " Les trésors restent au booster des trésors, jamais au marché." : ""}
         </p>
       }
     />
@@ -112,8 +114,17 @@ function useFondDeBanniere(): string | undefined {
   return fond;
 }
 
-/** La carte du cadre ou de l'effet reçu : la carte des cosmétiques, dont l'image est la carte animée du Gaulois qui le porte. */
-function CarteDeLaChose({ recu, tenue, fond }: { recu: OuvertureCosmetique; tenue: Tenue; fond: string | undefined }) {
+type LibDesBannieres = Awaited<ReturnType<typeof chargerLesBannieres>>;
+
+/**
+ * La carte de ce qui est reçu : pour un cadre ou un effet, la carte des cosmétiques dont l'image est la carte animée du
+ * Gaulois qui le porte ; pour une bannière, la carte couchée du rayon des bannières (`CarteDeBanniereCouchee`).
+ */
+function CarteDeLaChose({ recu, tenue, fond, lib }: { recu: OuvertureCosmetique; tenue: Tenue; fond: string | undefined; lib: LibDesBannieres | null }) {
+  if (recu.genre === "banniere") {
+    const b = lib?.banniereParId(recu.chose);
+    return b && lib ? <CarteDeBanniereCouchee lib={lib} carte={{ id: b.id, nom: b.nom, rarete: b.rarete, prix: null, mot: null, marque: null }} grande testid="booster-banniere-tirage" /> : null;
+  }
   const chose = choseDuCatalogue(recu.genre, recu.chose);
   if (!chose) return null;
   const image = (
@@ -155,6 +166,7 @@ export function DialogueCosmetique({
   const [recu, setRecu] = useState<OuvertureCosmetique | null>(null);
   const [carte, setCarte] = useState<CarteDeScene | null>(null);
   const [surLaCarte, setSurLaCarte] = useState<"non" | "envoi" | "oui" | "refus">("non");
+  const [lib, setLib] = useState<LibDesBannieres | null>(null);
   // Le compte montré est celui du moment où la fenêtre s'ouvre : il ne bouge pas quand le solde change derrière.
   const [depart] = useState(solde);
   const fond = useFondDeBanniere();
@@ -166,6 +178,8 @@ export function DialogueCosmetique({
     setRefus(null);
     const issue = await ouvrir();
     const chose = issue.ok ? choseDuCatalogue(issue.valeur.genre, issue.valeur.chose) : null;
+    // Une bannière : son dessin vient de la bibliothèque des bannières, chargée une fois pour la page, avant l'animation.
+    if (issue.ok && chose && issue.valeur.genre === "banniere") setLib(await chargerLesBannieres().catch(() => null));
     if (issue.ok && chose) {
       setCarte(carteDeRarete(chose.nom, chose.rarete, null));
       setRecu(issue.valeur);
@@ -178,7 +192,7 @@ export function DialogueCosmetique({
   const mettreSurLaCarte = async (r: OuvertureCosmetique) => {
     setSurLaCarte("envoi");
     try {
-      await (r.genre === "cadre" ? call("choisir_cadre", { p_cadre: r.chose }) : call("choisir_carte", { p_finition: r.chose }));
+      await (r.genre === "cadre" ? call("choisir_cadre", { p_cadre: r.chose }) : r.genre === "carte" ? call("choisir_carte", { p_finition: r.chose }) : call("choisir_banniere", { p_banniere: r.chose }));
       setSurLaCarte("oui");
     } catch {
       setSurLaCarte("refus");
@@ -189,7 +203,7 @@ export function DialogueCosmetique({
   return (
     <FenetreDuBooster titre={titre} etape={ouverte ? "ouvre" : "confirmer"} occupe={etape === "envoi" || etape === "ouvre"} scene={ouverte} onFermer={onFermer} testid={`dialogue-booster-${genre}`}>
       {ouverte && recu && carte ? (
-        <OuvertureDuBooster sorte={SORTE_DU_GENRE[genre]} carte={carte} revelee={etape === "revele"} onRevelee={() => setEtape((e) => (e === "ouvre" ? "revele" : e))} carteFinale={<CarteDeLaChose recu={recu} tenue={tenue ?? TENUE_DE_DEPART} fond={fond} />}>
+        <OuvertureDuBooster sorte={SORTE_DU_GENRE[genre]} carte={carte} revelee={etape === "revele"} onRevelee={() => setEtape((e) => (e === "ouvre" ? "revele" : e))} carteFinale={<CarteDeLaChose recu={recu} tenue={tenue ?? TENUE_DE_DEPART} fond={fond} lib={lib} />}>
           <span hidden data-chose={`${recu.genre}/${recu.chose}`} />
           <ResteEnPixels solde={recu.solde} />
           {recu.double ? (
@@ -206,12 +220,12 @@ export function DialogueCosmetique({
             </div>
           ) : (
             <>
-              {surLaCarte === "oui" && <p class="bst-mot">Il est sur votre carte.</p>}
-              {surLaCarte === "refus" && <p class="bst-mot">La carte n'a pas pu changer. Réessayez depuis le vestiaire.</p>}
+              {surLaCarte === "oui" && <p class="bst-mot">{recu.genre === "banniere" ? "Elle est derrière votre Gaulois." : "Il est sur votre carte."}</p>}
+              {surLaCarte === "refus" && <p class="bst-mot">{recu.genre === "banniere" ? "La bannière" : "La carte"} n'a pas pu changer. Réessayez depuis le vestiaire.</p>}
             </>
           )}
           <div class="bst-actions">
-            {!recu.double && surLaCarte !== "oui" && <BoutonDesBoosters t="Sur ma carte" dit="Le mettre sur ma carte" or disabled={surLaCarte === "envoi"} onClick={() => void mettreSurLaCarte(recu)} testid={`booster-${genre}-porter`} />}
+            {!recu.double && surLaCarte !== "oui" && <BoutonDesBoosters t={recu.genre === "banniere" ? "La montrer" : "Sur ma carte"} dit={recu.genre === "banniere" ? "La montrer derrière mon Gaulois" : "Le mettre sur ma carte"} or disabled={surLaCarte === "envoi"} onClick={() => void mettreSurLaCarte(recu)} testid={`booster-${genre}-porter`} />}
             <BoutonDesBoosters t={recu.double ? "Le garder" : "Fermer"} dit={recu.double ? "Le garder et fermer" : "Fermer"} onClick={onFermer} testid={`booster-${genre}-fermer`} />
           </div>
         </OuvertureDuBooster>

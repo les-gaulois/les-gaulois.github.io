@@ -368,7 +368,7 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
   useEffect(() => {
     if (pochettes && !cosmetiquesLus) void lireLesCosmetiques();
   }, [pochettes, cosmetiquesLus, lireLesCosmetiques]);
-  const genreSurLEtal = pochetteSurLEtal === "cadres" || pochetteSurLEtal === "effets" ? GENRE_DE_LA_SORTE[pochetteSurLEtal] : null;
+  const genreSurLEtal = pochetteSurLEtal === "cadres" || pochetteSurLEtal === "effets" || pochetteSurLEtal === "fanions" ? GENRE_DE_LA_SORTE[pochetteSurLEtal] : null;
   const [familierRecu, setFamilierRecu] = useState<FamilierRecu | null>(null);
   const modeles = useModeles();
   // Le Gaulois unique que le Gaulois essaie : jamais en même temps qu'un objet.
@@ -1886,7 +1886,7 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
                     <span>Offerts ou gagnés à la loterie, à ouvrir sans rien payer : {gagneesEnMots.join(", ")}.</span>
                   </p>
                 )}
-                {/* Les sept boosters en cartes qui défilent (29 novembre 2026, à la place de l'étal) : celui du milieu montre sa
+                {/* Les huit boosters en cartes qui défilent (29 novembre 2026, à la place de l'étal) : celui du milieu montre sa
                     carte dessous, seule. */}
                 <DefileDesBoosters
                   choisie={pochetteSurLEtal}
@@ -1895,6 +1895,7 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
                     surprise: boutique?.pochette.prix ?? null,
                     stateres: pochetteStateres.ma?.prix ?? null,
                     familiers: familiers.mes?.pochette.prix ?? null,
+                    fanions: cosmetiques.mes?.prix ?? null,
                     bannieres: prixDesBannieres,
                     cadres: cosmetiques.mes?.prix ?? null,
                     effets: cosmetiques.mes?.prix ?? null,
@@ -1904,6 +1905,7 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
                     surprise: <PaquetEnImage sorte="surprise" classe="bst-defile-paquet" />,
                     stateres: <PaquetEnImage sorte="stateres" classe="bst-defile-paquet" />,
                     familiers: <PaquetEnImage sorte="familiers" classe="bst-defile-paquet" />,
+                    fanions: <PaquetEnImage sorte="fanions" classe="bst-defile-paquet" />,
                     bannieres: <PaquetEnImage sorte="bannieres" classe="bst-defile-paquet" />,
                     cadres: <PaquetEnImage sorte="cadres" classe="bst-defile-paquet" />,
                     effets: <PaquetEnImage sorte="effets" classe="bst-defile-paquet" />,
@@ -1925,12 +1927,12 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
                     <Problem message="Le booster de statères ne répond pas pour l'instant." onRetry={() => void pochetteStateres.lire()} />
                   </div>
                 )}
-                {genreSurLEtal && cosmetiques.mes && (
+                {genreSurLEtal && cosmetiques.mes && cosmetiques.mes[genreSurLEtal] && (
                   <div class="pochettes-tiers" data-seule="" data-testid="pochettes-tiers">
                     <FicheDesCosmetiques key={genreSurLEtal} genre={genreSurLEtal} mes={cosmetiques.mes} solde={soldeConnu ?? cosmetiques.mes.solde} onOuvrir={() => setFenetre({ kind: "cosmetique", genre: genreSurLEtal })} />
                   </div>
                 )}
-                {genreSurLEtal && cosmetiques.etat.kind === "panne" && (
+                {genreSurLEtal && (cosmetiques.etat.kind === "panne" || (cosmetiques.mes !== null && cosmetiques.mes[genreSurLEtal] === null)) && (
                   <div data-testid="boosters-cosmetiques-panne">
                     <Problem message="Ce booster ne répond pas pour l'instant." onRetry={() => void cosmetiques.lire()} />
                   </div>

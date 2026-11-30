@@ -118,8 +118,9 @@ export interface RefObjet {
  * (`cartes.ts`, le mot du journal des statères). Seuls leurs doubles se vendent ; le premier exemplaire reste dans la
  * collection.
  */
-export type GenreDuMarche = "cadre" | "carte";
-export const GENRES_DU_MARCHE: readonly GenreDuMarche[] = ["cadre", "carte"];
+export type GenreDuMarche = "cadre" | "carte" | "banniere";
+/** Les cadres, les effets et, depuis le 30 novembre 2026 (migration 20261130004000), les bannières de la boutique. */
+export const GENRES_DU_MARCHE: readonly GenreDuMarche[] = ["cadre", "carte", "banniere"];
 export type EmplacementDuMarche = Emplacement | GenreDuMarche;
 
 /** Une chose du marché : un objet de la garde-robe, un cadre ou un effet. */

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { basePath, call } from "../../lib/compte/api";
 import { casesDuStatere, type TailleStatere } from "../../../supabase/functions/code-discord/statere";
 import { fmtInt } from "../../lib/format";
@@ -12,7 +12,8 @@ import { cleDeLObjet } from "../../lib/village/fonds-objets";
 import { CarteDeCosmetique } from "./CarteDeCosmetique";
 import { VignetteDuCadre } from "./Cadres";
 import { VignetteDeLaFinition } from "./Cartes";
-import { BANNIERE_CHOISIE } from "./Bannieres";
+import { BANNIERE_CHOISIE, charger as chargerLesBannieres } from "./Bannieres";
+import { peindre } from "./BoutiquePixels";
 
 /** La pièce, en pixels nets : décorative, le mot « statères » est écrit ou dit à côté. */
 export function Piece({ taille = 16, echelle = 1 }: { taille?: TailleStatere; echelle?: number }) {
@@ -100,11 +101,39 @@ function useBanniereDuMembre(): HTMLImageElement | null {
 }
 
 /**
+ * Une bannière de la boutique au marché (30 novembre 2026) : son dessin, celui du rayon des bannières, sans Gaulois. Le
+ * catalogue des bannières pèse lourd : il se charge à la demande, une fois pour la page (`charger` de Bannieres.tsx) ; avant,
+ * la carte garde son fond.
+ */
+function VignetteDeBanniere({ id }: { id: string }) {
+  const [lib, setLib] = useState<Awaited<ReturnType<typeof chargerLesBannieres>> | null>(null);
+  useEffect(() => {
+    let vivant = true;
+    void chargerLesBannieres().then(
+      (l) => {
+        if (vivant) setLib(l);
+      },
+      () => undefined,
+    );
+    return () => {
+      vivant = false;
+    };
+  }, []);
+  const vignette = useMemo(() => lib?.vignetteDeLaBanniere(id) ?? null, [lib, id]);
+  const toile = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (vignette) peindre(toile.current, vignette.largeur, vignette.hauteur, vignette.cases);
+  }, [vignette]);
+  return vignette ? <canvas ref={toile} width={vignette.largeur} height={vignette.hauteur} class="pixels" aria-hidden="true" /> : null;
+}
+
+/**
  * L'image fixe d'un cadre ou d'un effet, celle des rayons Cadres et Cartes : posée sur la bannière que le membre montre,
- * comme dans ces rayons, sinon sur le fond marine.
+ * comme dans ces rayons, sinon sur le fond marine. Une bannière de la boutique : son propre dessin.
  */
 export function ImageDuCosmetique({ chose }: { chose: CosmetiqueDuMarche }) {
   const banniere = useBanniereDuMembre();
+  if (chose.emplacement === "banniere") return <VignetteDeBanniere id={chose.objet} />;
   if (estUnCadre(chose)) return <VignetteDuCadre cadre={chose.objet as IdDeCadre} banniere={banniere} />;
   const finition = finitionParId(chose.objet);
   return finition ? <VignetteDeLaFinition finition={finition} banniere={banniere} /> : null;

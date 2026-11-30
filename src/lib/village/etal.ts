@@ -9,9 +9,11 @@ import { POCHETTES_GAGNEES, type PochetteGagnee } from "./contrat";
 
 /**
  * Les pochettes de l'étal, de gauche à droite : l'ordre où elles étaient empilées dans l'onglet, et depuis le 29 novembre
- * 2026 les boosters des cadres et des effets (`boosters-cosmetiques.ts`), qui ne se gagnent ni à la loterie ni aux paliers.
+ * 2026 les boosters des cadres et des effets, et le 30 novembre celui des bannières de la boutique (`fanions`,
+ * `boosters-cosmetiques.ts`), qui ne se gagnent ni à la loterie ni aux paliers. Le booster des bannières d'avant, celui des
+ * 20 trésors (`bannieres`), s'appelle depuis « Le booster des trésors ».
  */
-export const POCHETTES_DE_L_ETAL = ["surprise", "stateres", "familiers", "bannieres", "cadres", "effets", "modeles"] as const;
+export const POCHETTES_DE_L_ETAL = ["surprise", "stateres", "familiers", "fanions", "bannieres", "cadres", "effets", "modeles"] as const;
 export type PochetteDeLEtal = (typeof POCHETTES_DE_L_ETAL)[number];
 
 /** Les boosters offerts ou gagnés de ce genre, à ouvrir sans payer : jamais pour les cadres et les effets. */
@@ -24,7 +26,8 @@ export const NOMS_SUR_L_ETAL: Readonly<Record<PochetteDeLEtal, string>> = {
   surprise: "Surprise",
   stateres: "Statères",
   familiers: "Familiers",
-  bannieres: "Bannières",
+  fanions: "Bannières",
+  bannieres: "Trésors",
   cadres: "Cadres",
   effets: "Effets",
   modeles: "Uniques",
@@ -35,7 +38,8 @@ export const NOMS_ENTIERS: Readonly<Record<PochetteDeLEtal, string>> = {
   surprise: "Le booster surprise",
   stateres: "Le booster de statères",
   familiers: "Le booster des familiers",
-  bannieres: "Le booster des bannières",
+  fanions: "Le booster des bannières",
+  bannieres: "Le booster des trésors",
   cadres: "Le booster des cadres",
   effets: "Le booster des effets",
   modeles: "Le booster des Gaulois uniques",
@@ -60,7 +64,8 @@ const NOMS_EN_PHRASE: Readonly<Record<PochetteDeLEtal, { un: string; des: string
   surprise: { un: "un booster surprise", des: "boosters surprises" },
   stateres: { un: "un booster de statères", des: "boosters de statères" },
   familiers: { un: "un booster des familiers", des: "boosters des familiers" },
-  bannieres: { un: "un booster des bannières", des: "boosters des bannières" },
+  fanions: { un: "un booster des bannières", des: "boosters des bannières" },
+  bannieres: { un: "un booster des trésors", des: "boosters des trésors" },
   cadres: { un: "un booster des cadres", des: "boosters des cadres" },
   effets: { un: "un booster des effets", des: "boosters des effets" },
   modeles: { un: "un booster des Gaulois uniques", des: "boosters des Gaulois uniques" },

@@ -12,6 +12,9 @@ import {
   refusDuBoosterCosmetique,
   valeurMoyenne,
 } from "../../src/lib/village/boosters-cosmetiques";
+import { BANNIERES, estDeLaPochette } from "../../supabase/functions/code-discord/bannieres/index";
+import { BANNIERES_DU_BOOSTER, banniereDuBoosterParId } from "../../src/lib/village/bannieres-du-booster";
+import { NOMBRE_DE_BANNIERES_DU_BOOSTER, choseDuCatalogue } from "../../src/lib/village/boosters-cosmetiques";
 import { CADRES } from "../../src/lib/village/cadres";
 import { CARTES } from "../../src/lib/village/cartes";
 import { texteDeMigration } from "./banc-pglite";
@@ -29,6 +32,7 @@ const reponse = (o: Record<string, unknown> = {}) => ({
   valeurs: { ...VALEURS, divin: 10000 },
   cadre: { possedes: ["corde", "soleil"], doubles: { corde: 2 } },
   carte: { possedes: [], doubles: {} },
+  banniere: { possedes: ["ligne-de-front"], doubles: {} },
   ...o,
 });
 
@@ -92,5 +96,40 @@ describe("les boosters des cadres et des effets", () => {
       expect(refusDuBoosterCosmetique(code).length).toBeGreaterThan(10);
     }
     expect(refusDuBoosterCosmetique("mode_god")).toMatch(/GOD/);
+  });
+});
+
+describe("le booster des bannières de la boutique (30 novembre 2026)", () => {
+  it("a la liste légère des 40 bannières de la boutique, telle que le catalogue, sans un trésor", () => {
+    const duCatalogue = BANNIERES.filter((b) => !estDeLaPochette(b)).map((b) => ({ id: b.id, nom: b.nom, rarete: b.rarete }));
+    expect(BANNIERES_DU_BOOSTER).toEqual(duCatalogue);
+    expect(NOMBRE_DE_BANNIERES_DU_BOOSTER).toBe(40);
+    for (const t of BANNIERES.filter((b) => estDeLaPochette(b))) expect(banniereDuBoosterParId(t.id), t.id).toBeNull();
+  });
+
+  it("a de chaque rareté à donner, et la même valeur moyenne que les cadres", () => {
+    for (const rarete of RARETES_COSMETIQUES) expect(BANNIERES_DU_BOOSTER.some((b) => b.rarete === rarete), rarete).toBe(true);
+    expect(valeurMoyenne(BOOSTER_COSMETIQUES.chances, VALEURS)).toBeCloseTo(580, 6);
+  });
+
+  it("lit une bannière reçue, et jamais un trésor", () => {
+    const b = BANNIERES_DU_BOOSTER[0]!;
+    const bon = { ok: true, solde: 800, genre: "banniere", chose: b.id, rarete: b.rarete, double: false, doubles: 0 };
+    expect(lireOuvertureCosmetique(bon)?.chose).toBe(b.id);
+    expect(choseDuCatalogue("banniere", b.id)?.nom).toBe(b.nom);
+    const tresor = BANNIERES.find((x) => estDeLaPochette(x))!;
+    expect(lireOuvertureCosmetique({ ...bon, chose: tresor.id, rarete: tresor.rarete })).toBeNull();
+    expect(lireBoostersCosmetiques(reponse())?.banniere).toEqual({ possedes: ["ligne-de-front"], doubles: {} });
+    // Un serveur d'avant le booster des bannières : les deux autres boosters se lisent, la bannière est absente.
+    const ancien = lireBoostersCosmetiques(reponse({ banniere: undefined }));
+    expect(ancien?.banniere).toBeNull();
+    expect(ancien?.cadre.possedes).toEqual(["corde", "soleil"]);
+    expect(lireBoostersCosmetiques(reponse({ banniere: { possedes: ["Mal"], doubles: {} } }))).toBeNull();
+  });
+
+  it("a son paquet, à la taille des autres", () => {
+    expect(SORTES_DE_BOOSTER).toContain("fanions");
+    const p = paquetDuBooster("fanions");
+    expect([p.width, p.height]).toEqual([60, 88]);
   });
 });

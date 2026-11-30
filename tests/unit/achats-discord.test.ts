@@ -114,16 +114,23 @@ describe("la réponse du serveur", () => {
     const base = { compte: 7, nom: "Brennos", discord: null, le: "2026-11-29T20:05:00+00:00" };
     const lue = lireReponseDesAchats({
       ok: true,
-      jusqu_a: 5,
+      jusqu_a: 7,
       achats: [
         { ...base, id: 1, nature: "marche_achat", emplacement: "carte", objet: "radar" },
         { ...base, id: 2, nature: "marche_achat", emplacement: "cadre", objet: "corde" },
         { ...base, id: 3, nature: "pochette", emplacement: "cadre", objet: "bois" },
         { ...base, id: 4, nature: "achat", emplacement: "cadre", objet: "corde" },
         { ...base, id: 5, nature: "pochette", emplacement: "carte", objet: "supernova" },
+        // 30 novembre 2026 : une bannière du booster des bannières (« fanion/… ») n'est pas annoncée ; un double acheté au
+        // marché l'est, comme un achat à la boutique.
+        { ...base, id: 6, nature: "pochette", emplacement: "fanion", objet: "ligne-de-front" },
+        { ...base, id: 7, nature: "marche_achat", emplacement: "banniere", objet: "ligne-de-front" },
       ],
     })!;
-    expect(lue.achats.map((a) => [a.id, a.nature, a.emplacement, a.objet])).toEqual([[1, "marche_achat", "carte", "radar"]]);
+    expect(lue.achats.map((a) => [a.id, a.nature, a.emplacement, a.objet])).toEqual([
+      [1, "marche_achat", "carte", "radar"],
+      [7, "marche_achat", "banniere", "ligne-de-front"],
+    ]);
     expect(lue.inconnus).toBe(0);
   });
 

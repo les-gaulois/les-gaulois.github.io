@@ -426,7 +426,7 @@ describe("la lecture des réponses du serveur", () => {
     expect(messageDesBannieres("deja_possede")).toBe("Vous avez déjà cette bannière.");
     expect(messageDesBannieres("pas_possede")).toBe("Vous n'avez pas cette bannière.");
     expect(messageDesBannieres("tout_possede")).toContain("trésors de la pochette");
-    expect(messageDesBannieres("pochette_seulement")).toContain("pochette des bannières");
+    expect(messageDesBannieres("pochette_seulement")).toContain("booster des trésors");
     for (const code of ["not_validated", "no_gaulois", "unknown_banniere", "prix_change", "solde_insuffisant", "pochette_seulement", "tout_possede"]) {
       expect(messageDesBannieres(code), code).not.toBe(code);
       expect(messageDesBannieres(code).length, code).toBeGreaterThan(10);
@@ -587,17 +587,22 @@ describe("une bannière annoncée sur Discord, comme les autres achats", () => {
     const lu = lireReponseDesAchats({ ok: true, jusqu_a: 66, achats: [ligne({ id: 65, nature: "pochette", objet: t.id }), ligne({ id: 66, nature: "achat", objet: t.id })] });
     expect(lu?.achats.map((a) => `${a.nature}/${a.objet}`)).toEqual([`pochette/${t.id}`]);
     expect(lu?.inconnus).toBe(1);
-    expect(origineDe(lu!.achats[0]!)).toEqual({ phrase: "dans la pochette des bannières", court: "Pochette des bannières" });
-    expect(annonceEnMots({ nom: "Brennos", discord: null, achats: lu!.achats }).join(" ")).toContain("dans la pochette des bannières");
+    expect(origineDe(lu!.achats[0]!)).toEqual({ phrase: "dans la pochette des trésors", court: "Pochette des trésors" });
+    expect(annonceEnMots({ nom: "Brennos", discord: null, achats: lu!.achats }).join(" ")).toContain("dans la pochette des trésors");
     expect(banniereBienVenue("achat", b.id)).toBe(true);
     expect(banniereBienVenue("pochette", b.id)).toBe(false);
     expect(banniereBienVenue("marche_achat", t.id)).toBe(false);
   });
 
-  it("se lit au serveur : « banniere », seulement achetée à la boutique", () => {
+  it("se lit au serveur : « banniere », achetée à la boutique ou, en double, au marché (30 novembre 2026)", () => {
     const lu = lireReponseDesAchats({ ok: true, jusqu_a: 64, achats: [ligne(), ligne({ id: 62, objet: "inconnue" }), ligne({ id: 63, nature: "pochette" }), ligne({ id: 64, nature: "marche_achat" })] });
-    expect(lu?.achats.map((a) => `${a.emplacement}/${a.objet}`)).toEqual([`banniere/${b.id}`]);
-    expect(lu?.inconnus).toBe(3);
+    expect(lu?.achats.map((a) => `${a.emplacement}/${a.objet}`)).toEqual([`banniere/${b.id}`, `banniere/${b.id}`]);
+    expect(lu?.inconnus).toBe(2);
+    // Un trésor ne passe jamais par le marché ; une bannière de la boutique, oui, mais jamais d'une pochette.
+    expect(banniereBienVenue("marche_achat", TRESORS[0]!.id)).toBe(false);
+    expect(banniereBienVenue("pochette", TRESORS[0]!.id)).toBe(true);
+    expect(banniereBienVenue("marche_achat", b.id)).toBe(true);
+    expect(banniereBienVenue("pochette", b.id)).toBe(false);
   });
 
   it("se dit en mots : nom, « bannière », rareté, à la boutique", () => {

@@ -6,7 +6,7 @@ import { NOMS_ENTIERS, NOMS_SUR_L_ETAL, POCHETTES_DE_L_ETAL, boostersGagnesEnMot
 
 describe("l'étal des pochettes", () => {
   it("porte toutes les pochettes que la loterie peut faire gagner et les boosters des cadres et des effets, chacune une fois, avec ses deux noms", () => {
-    expect([...POCHETTES_DE_L_ETAL].sort()).toEqual([...POCHETTES_GAGNEES, "cadres", "effets"].sort());
+    expect([...POCHETTES_DE_L_ETAL].sort()).toEqual([...POCHETTES_GAGNEES, "cadres", "effets", "fanions"].sort());
     expect(new Set(POCHETTES_DE_L_ETAL).size).toBe(POCHETTES_DE_L_ETAL.length);
     for (const id of POCHETTES_DE_L_ETAL) {
       expect(NOMS_SUR_L_ETAL[id].length).toBeGreaterThan(0);
@@ -36,7 +36,8 @@ describe("l'étal des pochettes", () => {
 
 describe("les boosters des cadres et des effets sur l'étal", () => {
   it("ne se gagnent jamais : aucun n'est offert, quoi que dise une réponse", () => {
-    const bons = { cadres: 3, effets: 1 } as unknown as Parameters<typeof gagneesDe>[0];
+    const bons = { cadres: 3, effets: 1, fanions: 2 } as unknown as Parameters<typeof gagneesDe>[0];
+    expect(gagneesDe(bons, "fanions")).toBe(0);
     expect(gagneesDe(bons, "cadres")).toBe(0);
     expect(gagneesDe(bons, "effets")).toBe(0);
     expect(gagneesDe({ surprise: 2 }, "surprise")).toBe(2);

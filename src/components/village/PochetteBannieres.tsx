@@ -62,7 +62,7 @@ export function DialoguePochetteBannieres({ lib, prix, solde, ouvrir, montrer, d
     }
   };
   return (
-    <FenetreDuBooster titre={recue && revelee ? "Nouveau trésor" : rendu && revelee ? "Statères rendus" : refus ? "Le booster reste fermé" : "Booster des bannières"} etape={ouverte ? "ouvre" : "confirmer"} occupe={etape === "envoi" || etape === "pose" || etape === "ouvre"} scene={ouverte} onFermer={fermer} testid="dialogue-pochette-bannieres">
+    <FenetreDuBooster titre={recue && revelee ? "Nouveau trésor" : rendu && revelee ? "Statères rendus" : refus ? "Le booster reste fermé" : "Booster des trésors"} etape={ouverte ? "ouvre" : "confirmer"} occupe={etape === "envoi" || etape === "pose" || etape === "ouvre"} scene={ouverte} onFermer={fermer} testid="dialogue-pochette-bannieres">
       {ouverte && tirage && carte && (recue || rendu) ? (
         <OuvertureDuBooster
           sorte="bannieres"
@@ -134,9 +134,9 @@ export function FicheDesBannieres({ lib, mes, possedees, raison, gagnees, onOuvr
   return (
     <FicheDuBooster
       sorte="bannieres"
-      nom="Booster des bannières"
+      nom="Booster des trésors"
       testid="bannieres-pochette"
-      album={{ lireAlbum, nombre: lib.TRESORS.length, nom: "Voir les trésors du booster des bannières" }}
+      album={{ lireAlbum, nombre: lib.TRESORS.length, nom: "Voir les trésors du booster des trésors" }}
       contenu={`${lib.TRESORS.length} trésors`}
       prix={pochette.prix}
       compte={`${aMoi} sur ${lib.TRESORS.length} trésors à vous`}

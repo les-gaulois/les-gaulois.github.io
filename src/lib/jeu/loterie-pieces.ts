@@ -250,6 +250,12 @@ const PETITES_ROBES: Readonly<Record<Exclude<SorteDeBooster, "loterie">, PetiteR
     embleme: ["kkkkkkkkk", "kYyyyyyOk", "kkkkkkkkk", ".kyfffOk.", ".kyfpfOk.", ".kyfffOk.", ".kyOkyOk.", ".kkk.kkk."],
     pal: { f: "#1d0f55", p: "#ff9ac6" },
   },
+  // La guirlande de petites bannières (30 novembre 2026, booster des bannières de la boutique).
+  fanions: {
+    haut: "#e6b422", corps: "#d4a017", trame: "#b5860f", fond: "#5a4204", clair: "#fff6cf", bande: ["#b9a0ff", "#6c41e2"],
+    embleme: ["kkkkkkkkk", "k.......k", "kkkk.kkkk", "kbbkkkppk", "kbbkkkppk", "kggkkkppk", "kgkk.kkpk", "kk.....kk"],
+    pal: { b: "#8fd3ff", g: "#1f8a47", p: "#ff9a7a" },
+  },
   // Le cadre d'or et sa petite carte (29 novembre 2026, booster des cadres).
   cadres: {
     haut: "#e0742a", corps: "#cc6420", trame: "#ad4f15", fond: "#561f04", clair: "#ffe0c4", bande: ["#8fd3ff", "#2f8fe0"],

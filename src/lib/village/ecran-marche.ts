@@ -5,10 +5,11 @@
  */
 import { EMPLACEMENTS_OBJETS, OBJETS, ORDRE_RARETES, RARETES, aUnPrix, type Emplacement, type Rarete } from "../gaulois";
 import { ERROR_MESSAGES } from "../compte/errors";
+import { banniereDuBoosterParId } from "./bannieres-du-booster";
 import { cadreParId } from "./cadres";
 import { finitionParId } from "./cartes";
 import { stateres } from "./ecran-boutique";
-import type { DemandeDuMarche, GenreDuMarche, MaBoutique, Marche, ObjetPossede, OffreDuMarche, RefDuMarche, RefObjet, RefusMarche } from "./contrat";
+import { GENRES_DU_MARCHE, type DemandeDuMarche, type GenreDuMarche, type MaBoutique, type Marche, type ObjetPossede, type OffreDuMarche, type RefDuMarche, type RefObjet, type RefusMarche } from "./contrat";
 
 /** Un objet payant du catalogue, avec ce qu'il faut pour dessiner sa case. */
 export interface ObjetDuMarche {
@@ -33,21 +34,22 @@ export interface CosmetiqueDuMarche {
 export type ChoseDuMarche = ObjetDuMarche | CosmetiqueDuMarche;
 
 /** Un cadre ou un effet ? Les deux genres du marché qui ne sont pas des objets de la garde-robe. */
-export const estCosmetique = <T extends Pick<RefDuMarche, "emplacement">>(chose: T): chose is T & { emplacement: GenreDuMarche } => chose.emplacement === "cadre" || chose.emplacement === "carte";
+export const estCosmetique = <T extends Pick<RefDuMarche, "emplacement">>(chose: T): chose is T & { emplacement: GenreDuMarche } => (GENRES_DU_MARCHE as readonly string[]).includes(chose.emplacement);
 
 /** Un cadre de la carte (et non un effet) ? */
 export const estUnCadre = (chose: Pick<RefDuMarche, "emplacement">): boolean => chose.emplacement === "cadre";
 
 /** La clé de la scène d'un cadre ou d'un effet sur la carte des cosmétiques : celle de son rayon (`cadre/…`, `finition/…`). */
-export const cleDuCosmetique = (chose: Pick<RefDuMarche, "emplacement" | "objet">): string => `${estUnCadre(chose) ? "cadre" : "finition"}/${chose.objet}`;
+export const cleDuCosmetique = (chose: Pick<RefDuMarche, "emplacement" | "objet">): string => `${estUnCadre(chose) ? "cadre" : chose.emplacement === "banniere" ? "banniere" : "finition"}/${chose.objet}`;
 
-/** Les mots de l'écran : « cadre » et « effet » (jamais « finition » ni « carte » au marché). */
-export const NOMS_DES_GENRES: Readonly<Record<GenreDuMarche, { un: string; des: string }>> = { cadre: { un: "Cadre", des: "Cadres" }, carte: { un: "Effet", des: "Effets" } };
+/** Les mots de l'écran : « cadre », « effet » (jamais « finition » ni « carte » au marché) et « bannière ». */
+export const NOMS_DES_GENRES: Readonly<Record<GenreDuMarche, { un: string; des: string }>> = { cadre: { un: "Cadre", des: "Cadres" }, carte: { un: "Effet", des: "Effets" }, banniere: { un: "Bannière", des: "Bannières" } };
 
 /** Le cadre ou l'effet que désignent un genre et un identifiant ; `null` s'il n'est pas au catalogue. */
 export function cosmetiqueDuMarche(emplacement: unknown, objet: unknown): CosmetiqueDuMarche | null {
   if (typeof objet !== "string") return null;
-  const fiche = emplacement === "cadre" ? cadreParId(objet) : emplacement === "carte" ? finitionParId(objet) : null;
+  // Une bannière : seulement une des 40 de la boutique (`bannieres-du-booster.ts`), jamais un trésor.
+  const fiche = emplacement === "cadre" ? cadreParId(objet) : emplacement === "carte" ? finitionParId(objet) : emplacement === "banniere" ? banniereDuBoosterParId(objet) : null;
   if (!fiche || !(ORDRE_RARETES as readonly string[]).includes(fiche.rarete)) return null;
   return { emplacement: emplacement as GenreDuMarche, objet: fiche.id, nom: fiche.nom, rarete: fiche.rarete as Rarete };
 }

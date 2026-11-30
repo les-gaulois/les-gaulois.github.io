@@ -278,8 +278,9 @@ describe("la loterie du lundi, ce que l'écran en dit", () => {
     expect(jourEnMots("2027-02-01")).toBe("lundi 1er février");
     expect(jourCourt("2026-11-16")).toBe("16 novembre");
     expect(pochettesDuLot(LOTS_LOTERIE[0]!)).toEqual(["un booster de chaque sorte"]);
-    expect(pochettesDuLot(LOTS_LOTERIE[1]!)).toEqual(["un booster des familiers", "un booster des bannières"]);
-    expect(pochettesDuLot(LOTS_LOTERIE[2]!)).toEqual(["un booster des bannières", "5 boosters de statères"]);
+    // Le booster des 20 trésors s'appelle « Le booster des trésors » depuis le 30 novembre 2026.
+    expect(pochettesDuLot(LOTS_LOTERIE[1]!)).toEqual(["un booster des familiers", "un booster des trésors"]);
+    expect(pochettesDuLot(LOTS_LOTERIE[2]!)).toEqual(["un booster des trésors", "5 boosters de statères"]);
     expect(messageDuRefusDeLoterie("plafond_billets")).toBe(ERROR_MESSAGES["plafond_billets"]);
     expect(messageDuRefusDeLoterie("solde_insuffisant", { manque: 40 })).toContain("40");
   });

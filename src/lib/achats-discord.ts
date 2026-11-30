@@ -107,6 +107,8 @@ export const MODELE = "modele";
 export const CARTE = "carte";
 /** Un cadre de la carte (« cadre/<identifiant> » au journal) : connu, mais pas encore dessiné par le robot, il n'est pas annoncé. */
 export const CADRE_SANS_ANNONCE = "cadre";
+/** Une bannière sortie du booster des bannières de la boutique (« fanion/<identifiant> » au journal) : pas annoncée. */
+export const FANION_SANS_ANNONCE = "fanion";
 export type EmplacementDAchat = EmplacementDObjet | typeof FAMILIER | typeof BANNIERE | typeof MODELE | typeof CARTE;
 
 /** Un objet reçu par un Gaulois, tel que le robot l'annonce. */
@@ -235,18 +237,22 @@ export const ORIGINES: Readonly<Record<NatureDAchat, { phrase: string; court: st
  */
 export function origineDe(achat: Pick<AchatDuVillage, "emplacement" | "nature">): { phrase: string; court: string } {
   if (achat.emplacement === FAMILIER) return { phrase: "dans la pochette des familiers", court: "Pochette des familiers" };
-  if (achat.emplacement === BANNIERE && achat.nature === "pochette") return { phrase: "dans la pochette des bannières", court: "Pochette des bannières" };
+  // Le booster des 20 trésors s'appelle « Le booster des trésors » depuis le 30 novembre 2026 (le booster des bannières est
+  // celui des 40 bannières de la boutique, dont les ouvertures ne sont pas annoncées).
+  if (achat.emplacement === BANNIERE && achat.nature === "pochette") return { phrase: "dans la pochette des trésors", court: "Pochette des trésors" };
   if (achat.emplacement === MODELE && achat.nature === "pochette") return { phrase: "dans la pochette des Gaulois uniques", court: "Pochette des Gaulois uniques" };
   return ORIGINES[achat.nature];
 }
 
 /**
- * Une bannière vient-elle du bon endroit ? Celles de la boutique s'achètent (« achat »), les trésors de la pochette des
- * bannières sortent d'une pochette (« pochette ») ; aucune ne passe par le marché.
+ * Une bannière vient-elle du bon endroit ? Celles de la boutique s'achètent (« achat ») ou, depuis le 30 novembre 2026, se
+ * vendent au marché en double (« marche_achat », migration 20261130004000) ; les trésors sortent du booster des trésors
+ * (« pochette ») et ne passent jamais par le marché.
  */
 export function banniereBienVenue(nature: string, id: string): boolean {
   const banniere = banniereParId(id);
-  return banniere !== null && nature === (estDeLaPochette(banniere) ? "pochette" : "achat");
+  if (banniere === null) return false;
+  return estDeLaPochette(banniere) ? nature === "pochette" : nature === "achat" || nature === "marche_achat";
 }
 
 /** La réserve de chaque annonce : ce qui a payé ces objets. */
@@ -401,6 +407,9 @@ export function lireReponseDesAchats(data: unknown): Extract<LectureDesAchats, {
     // Un effet (finition de carte) sorti du booster des effets (nature « pochette », « carte/<identifiant> », migration
     // 20261130000100) : une ouverture de booster de ce genre n'est pas annoncée, sans être comptée comme inconnue.
     if (ligne.success && ligne.data.emplacement === CARTE && ligne.data.nature === "pochette") continue;
+    // Une bannière sortie du booster des bannières de la boutique (« fanion/<identifiant> », migration 20261130004000) : non
+    // annoncée non plus, sans être comptée comme inconnue.
+    if (ligne.success && ligne.data.emplacement === FANION_SANS_ANNONCE) continue;
     const nom = ligne.success ? nomPropre(ligne.data.nom) : "";
     const emplacement = ligne.success ? ([...EMPLACEMENTS_OBJETS, FAMILIER, BANNIERE, MODELE, CARTE] as readonly string[]).find((e) => e === ligne.data.emplacement) : undefined;
     // Un familier ne sort que de la pochette des familiers, une bannière que de la boutique ou, pour un trésor, de la

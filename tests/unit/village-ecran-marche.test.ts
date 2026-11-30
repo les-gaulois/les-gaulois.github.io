@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { OBJETS } from "../../src/lib/gaulois";
+import { BANNIERES, estDeLaPochette } from "../../supabase/functions/code-discord/bannieres/index";
+import { BANNIERES_DU_BOOSTER } from "../../src/lib/village/bannieres-du-booster";
 import { ERROR_MESSAGES } from "../../src/lib/compte/errors";
 import { PRIX_PAR_RARETE } from "../../src/lib/village/contrat";
 import type { RefusMarche } from "../../src/lib/village/contrat";
@@ -249,5 +251,17 @@ describe("les refus du marché", () => {
   it("laissent passer un refus qui n'est pas du marché", () => {
     expect(messageDuMarche("network")).toBeNull();
     expect(messageDuMarche("rate_limited")).toBeNull();
+  });
+});
+
+describe("les bannières de la boutique au marché (30 novembre 2026)", () => {
+  it("reconnaît une bannière de la boutique, jamais un trésor, nommée « bannière »", () => {
+    const b = BANNIERES_DU_BOOSTER[0]!;
+    expect(cosmetiqueDuMarche("banniere", b.id)).toEqual({ emplacement: "banniere", objet: b.id, nom: b.nom, rarete: b.rarete });
+    expect(choseDuMarche("banniere", b.id)?.nom).toBe(b.nom);
+    expect(cosmetiqueDuMarche("banniere", "inconnue")).toBeNull();
+    const tresor = BANNIERES.find((x) => estDeLaPochette(x))!;
+    expect(cosmetiqueDuMarche("banniere", tresor.id)).toBeNull();
+    expect(estCosmetique({ emplacement: "banniere" })).toBe(true);
   });
 });
