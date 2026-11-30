@@ -3,6 +3,17 @@
     "date": "2026-11-30",
     "kind": "ameliore",
     "rank": "top",
+    "title": "La boutique laisse la place au marché et aux boosters",
+    "body": "La boutique ferme : tout s'obtient dans les boosters, à la forge, au pass et au marché, qui prend sa place dans le hall. Le prix le plus haut au marché s'appelle le plafond.",
+    "link": {
+      "href": "/village#marche",
+      "label": "Le marché"
+    }
+  },
+  {
+    "date": "2026-11-30",
+    "kind": "ameliore",
+    "rank": "top",
     "title": "La main de Gaulois : en salle misée, un paquet tiré au sort",
     "body": "En salle misée, chacun entre avec son paquet, puis le sort en tire un des deux : vous jouez tous les deux ce paquet-là, avec son deck. Plus de limite de 28 points.",
     "link": {

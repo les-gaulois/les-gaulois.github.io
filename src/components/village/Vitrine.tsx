@@ -10,7 +10,7 @@ import { finitionParId } from "../../lib/village/cartes";
 import { INSTANT_DE_LA_VIGNETTE } from "../../lib/village/cartes-vignette";
 import { monterLesCartes } from "../../scripts/cartes-mouvement";
 import { apercuAvecFamilier, familierDe } from "../../lib/village/familiers";
-import { demanderLaPochette, demanderLeRayon } from "../../lib/village/boutique-rayons";
+import { demanderLaPochette } from "../../lib/village/boutique-rayons";
 import type { PochetteDeLEtal } from "../../lib/village/etal";
 import type { ObjetPossede } from "../../lib/village/contrat";
 import { lireBoutique, quantitePossedee } from "../../lib/village/ecran-boutique";
@@ -426,7 +426,6 @@ function MotDeLaProvenance({ ou, onAller }: { ou: Provenance | null; onAller?: (
         class="vitrine-grand-ou vitrine-grand-lien"
         href={`#${ou.ancre}`}
         onClick={() => {
-          if (ou.rayon) demanderLeRayon(ou.rayon);
           if (ou.pochette) demanderLaPochette(ou.pochette);
           onAller?.();
         }}

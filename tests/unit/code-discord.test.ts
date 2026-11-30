@@ -664,7 +664,7 @@ describe("les commandes du robot, envoyées par Discord", () => {
     expect(body.data.flags).toBe(32768);
     expect(body.data.components[0]?.items).toEqual([{ media: { url: carteGifUrl(SITE_URL, "Ab12Cd34", "0123456789ab") }, description: descriptionDeLaCarte("Brennos") }]);
     expect(body.data.components[0]?.items?.[0]?.media.url).toBe("https://les-gaulois.github.io/cartes/Ab12Cd34.gif?v=0123456789ab");
-    expect(body.data.components[1]?.components?.map((b) => b.url)).toEqual([ficheUrl("Ab12Cd34"), `${SITE_URL}/village#boutique`]);
+    expect(body.data.components[1]?.components?.map((b) => b.url)).toEqual([ficheUrl("Ab12Cd34"), `${SITE_URL}/village#gaulois`]);
     expect(body.data.allowed_mentions).toEqual({ parse: [] });
   });
 

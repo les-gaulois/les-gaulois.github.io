@@ -120,10 +120,9 @@ export function titreDuMarche(image: ImageDuMarche, nom: string): string {
   return n >= 2 ? `${nom} cherche ${objets(n)} au marché` : `${nom} cherche un objet au marché`;
 }
 
-/** Ce que dit la boutique de l'objet : « 2 500 à la boutique », ou qu'il n'y est pas cette semaine. */
-export function boutiqueEnMots(a: Pick<AnnonceDuMarche, "prixBoutique" | "enRayon">): string {
-  if (!a.enRayon) return "pas en rayon à la boutique cette semaine";
-  return a.prixBoutique === null ? "aussi à la boutique" : `${enStateres(a.prixBoutique)} à la boutique`;
+/** Le plafond de l'objet au marché (le prix de sa rareté, celui de l'ancienne boutique, retirée le 30 novembre 2026). */
+export function plafondEnMots(a: Pick<AnnonceDuMarche, "prixBoutique" | "enRayon">): string {
+  return a.prixBoutique === null ? "au plus son plafond" : `plafond ${enStateres(a.prixBoutique)}`;
 }
 
 /**
@@ -132,7 +131,7 @@ export function boutiqueEnMots(a: Pick<AnnonceDuMarche, "prixBoutique" | "enRayo
  */
 export function ligneEnMots(a: AnnonceDuMarche): string {
   const prix = a.sorte === "offre" ? enStateres(a.prix) : "cherché au marché";
-  return `${a.nomObjet} (${placeDe(a.emplacement)}, rareté ${RARETE_ACCORDEE[a.rarete]}) : ${prix}, ${boutiqueEnMots(a)}`;
+  return `${a.nomObjet} (${placeDe(a.emplacement)}, rareté ${RARETE_ACCORDEE[a.rarete]}) : ${prix}, ${plafondEnMots(a)}`;
 }
 
 /** La réserve de chaque annonce : d'où viennent les statères. */

@@ -233,7 +233,8 @@ export const ORIGINES: Readonly<Record<NatureDAchat, { phrase: string; court: st
 
 /**
  * D'où vient un achat : un familier ne sort que de la pochette des familiers, une bannière sortie d'une pochette que de la
- * pochette des bannières (depuis le 16 novembre 2026), un Gaulois unique de la boutique ou de sa pochette.
+ * pochette des bannières (depuis le 16 novembre 2026), un Gaulois unique de la boutique ou de sa pochette ; depuis le 30 novembre
+ * 2026, la boutique retirée, un objet payé au jeu vient de l'étal du jour.
  */
 export function origineDe(achat: Pick<AchatDuVillage, "emplacement" | "nature">): { phrase: string; court: string } {
   if (achat.emplacement === FAMILIER) return { phrase: "dans la pochette des familiers", court: "Pochette des familiers" };
@@ -241,6 +242,9 @@ export function origineDe(achat: Pick<AchatDuVillage, "emplacement" | "nature">)
   // celui des 40 bannières de la boutique, dont les ouvertures ne sont pas annoncées).
   if (achat.emplacement === BANNIERE && achat.nature === "pochette") return { phrase: "dans la pochette des trésors", court: "Pochette des trésors" };
   if (achat.emplacement === MODELE && achat.nature === "pochette") return { phrase: "dans la pochette des Gaulois uniques", court: "Pochette des Gaulois uniques" };
+  // La boutique est retirée depuis le 30 novembre 2026 : un objet de la garde-robe payé au jeu vient de l'étal du jour du pass.
+  // « à la boutique » ne reste que pour les bannières, effets et Gaulois uniques achetés avant.
+  if (achat.nature === "achat" && (EMPLACEMENTS_OBJETS as readonly string[]).includes(achat.emplacement)) return { phrase: "à l'étal du jour", court: "Étal du jour" };
   return ORIGINES[achat.nature];
 }
 

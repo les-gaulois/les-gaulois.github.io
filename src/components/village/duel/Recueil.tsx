@@ -26,7 +26,7 @@ import { SON } from "./sons-du-duel";
  * Le recueil des cartes du duel (chantier 1 du 22 novembre 2026), repris de la maquette validée par le pilote : toutes les
  * cartes, emplacement par emplacement, filtrées par rareté, la carte choisie en grand avec sa finition qui suit le doigt, sa
  * fiche ; puis les mots-clés et les panoplies. Les cartes sont les vrais objets du membre : celles qu'il n'a pas sont
- * grisées, avec où les trouver (la boutique, un booster, le pass).
+ * grisées, avec où les trouver (le marché, un booster, le pass ; la boutique est retirée depuis le 30 novembre 2026).
  *
  * C'est aussi le tiroir où l'on change une carte de sa main (`choix`) : seulement les cartes de l'emplacement, et
  * seulement celles qu'on a peuvent se prendre, sous la bourse.
@@ -45,8 +45,9 @@ const urlDuRole = (e: EmplacementDeLaMain, m: MoteurDuDuel): string => {
 };
 
 /** Où trouver une carte : l'icône de la partie du jeu, son mot, son adresse (le lien y mène). */
-const SOURCES: Readonly<Record<Source, { icone: "boutique" | "pochettes" | "sentier"; mot: string; ancre: string }>> = {
-  boutique: { icone: "boutique", mot: "Boutique", ancre: "#boutique" },
+const SOURCES: Readonly<Record<Source, { icone: "action-marche" | "pochettes" | "sentier"; mot: string; ancre: string }>> = {
+  // La source « boutique » : un objet qui s'achetait, depuis le 30 novembre 2026 au marché.
+  boutique: { icone: "action-marche", mot: "Marché", ancre: "#marche" },
   booster: { icone: "pochettes", mot: "Booster", ancre: "#pochettes" },
   pass: { icone: "sentier", mot: "Pass", ancre: "#sentier" },
 };

@@ -4,7 +4,6 @@ import { errorMessage } from "../../lib/compte/errors";
 import { OBJETS, ORDRE_RARETES, RARETES, vignetteDeLObjet, type Objet, type Rarete } from "../../lib/gaulois";
 import { placeDuCreuset, plusDuCreuset } from "../../lib/jeu/pass-forge";
 import { arreterLaCoulee, sonDuCreuset } from "../../lib/jeu/sons-de-la-forge";
-import { ADRESSE_BOUTIQUE } from "../../lib/village/boutique-rayons";
 import type { FusionDeLaForge, FusionReponse, MaForge, ObjetAFondre } from "../../lib/village/contrat";
 import { exemplaires } from "../../lib/village/ecran-boutique";
 import { cleDeLObjet, nomDeLObjet } from "../../lib/village/ecran-forge";

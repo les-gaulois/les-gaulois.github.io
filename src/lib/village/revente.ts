@@ -82,17 +82,17 @@ export function lireRevente(reponse: unknown): ReventeFaite | null {
 
 /** La règle, en une phrase, en tête de la fenêtre : les deux parts viennent du serveur. */
 export function regleDeLaRevente(taux: MaRevente["taux"]): string {
-  return `Un objet acheté à la boutique se revend ${taux.achat} % de son prix ; tiré d'une pochette payée, ${taux.pochette} %. Un objet reçu sans payer (sentier, loterie, forge) ou acheté au marché ne se revend pas au jeu.`;
+  return `Un objet acheté au jeu (à l'étal du jour, ou à la boutique avant le 30 novembre 2026) se revend ${taux.achat} % de son prix ; tiré d'une pochette payée, ${taux.pochette} %. Un objet reçu sans payer (sentier, loterie, forge) ou acheté au marché ne se revend pas au jeu.`;
 }
 
 /** D'où vient ce que le jeu rend pour cet objet. */
 export function motsDeLaClasse(classe: ClasseDeRevente, taux: MaRevente["taux"]): string {
-  return classe === "achat" ? `Acheté à la boutique : ${taux.achat} % de son prix, ou de ce que vous aviez payé si c'était moins.` : `Tiré d'une pochette payée : ${taux.pochette} % de son prix.`;
+  return classe === "achat" ? `Acheté au jeu : ${taux.achat} % de son prix, ou de ce que vous aviez payé si c'était moins.` : `Tiré d'une pochette payée : ${taux.pochette} % de son prix.`;
 }
 
 const REFUS: Readonly<Record<string, string>> = {
   pas_possede: "Cet objet n'est plus dans votre inventaire.",
-  pas_revendable: "Cet objet ne se revend pas au jeu : il n'a pas été acheté à la boutique ni tiré d'une pochette payée.",
+  pas_revendable: "Cet objet ne se revend pas au jeu : il n'a pas été acheté au jeu ni tiré d'une pochette payée.",
   objet_porte: "Votre Gaulois porte cet objet et vous n'en avez qu'un : retirez-le d'abord.",
   objet_grave: "Cet objet est gravé à la forge et vous n'en avez qu'un : il reste à vous.",
   achete_au_marche: "Il ne vous reste que l'exemplaire acheté au marché : il ne se revend pas au jeu.",

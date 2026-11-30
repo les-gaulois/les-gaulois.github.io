@@ -316,7 +316,7 @@ describe("le message", () => {
     const [legendaire, commun] = [PAR_RARETE[4]!, PAR_RARETE[0]!];
     const mots = annonceEnMots(ANNONCE).map(plain);
     expect(mots[0]).toBe("Brennos habille son Gaulois : 2 nouveaux objets.");
-    expect(mots[1]).toBe(`${legendaire.nom} (${OBJETS_LABEL(legendaire.emplacement)}, rareté légendaire) : à la boutique, le 14 novembre 2026 à 22 h 15.`);
+    expect(mots[1]).toBe(`${legendaire.nom} (${OBJETS_LABEL(legendaire.emplacement)}, rareté légendaire) : à l'étal du jour, le 14 novembre 2026 à 22 h 15.`);
     expect(mots[2]).toBe(`${commun.nom} (${OBJETS_LABEL(commun.emplacement)}, rareté commune) : dans une pochette surprise, le 14 novembre 2026 à 23 h 02.`);
     expect(mots[3]).toBe("Payé en statères, qui viennent des points rapportés au clan.");
     expect(annonceEnMots({ nom: "B", discord: null, achats: [{ ...ANNONCE.achats[0]!, nature: "marche_achat" }] }).map(plain)).toEqual([
@@ -525,7 +525,7 @@ describe("l'image des achats", () => {
     expect(textes).toContain("Le 14 novembre 2026, de 22 h 05 à 22 h 35");
     // Un nom trop long passe sur deux lignes sous sa vitrine : il se lit en entier, ligne après ligne.
     for (const a of annonce.achats) expect(textes.join(" ")).toContain(objetDe(a)!.nom);
-    expect(textes).toContain("Boutique, 22 h 05");
+    expect(textes).toContain("Étal du jour, 22 h 05");
     expect(textes).toContain("Pochette surprise, 22 h 15");
     expect(textes).toContain("Marché, 22 h 25");
     expect(textes.some((t) => t.startsWith("Légendaire, "))).toBe(true);
@@ -533,7 +533,7 @@ describe("l'image des achats", () => {
     expect(textes.join(" ")).not.toMatch(/\d+ statères/);
     const seul = cards.find((c) => c.annonce.achats.length === 1)!.card.texts.map(plainText);
     expect(seul).toContain("Nouvel objet pour son Gaulois");
-    expect(seul).toContain("Boutique");
+    expect(seul).toContain("Étal du jour");
   });
 
   it("le titre : « @ » et le nom Discord, sans ce que la police ne dessine pas ; sinon le nom de secours", () => {
@@ -556,7 +556,7 @@ describe("l'image des achats", () => {
 
   it("sa description dit tout ce que montre l'image", () => {
     const alt = plain(achatsImageAlt(ANNONCE));
-    for (const words of ["Brennos habille son Gaulois : 2 nouveaux objets.", objetEnMots(ANNONCE.achats[0]!), "à la boutique", "dans une pochette surprise", "22 h 15", "23 h 02", "Payé en statères"]) expect(alt).toContain(plain(words));
+    for (const words of ["Brennos habille son Gaulois : 2 nouveaux objets.", objetEnMots(ANNONCE.achats[0]!), "à l'étal du jour", "dans une pochette surprise", "22 h 15", "23 h 02", "Payé en statères"]) expect(alt).toContain(plain(words));
   });
 
   it("se dessine, chaque objet posé sans lissage", async () => {

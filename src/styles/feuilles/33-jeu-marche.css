@@ -4,7 +4,7 @@
 /* L'écran des échanges entre Gaulois, à part de la boutique (maquette allégée validée par le pilote). Les pièces du kit
    (panneaux, rubans, boutons, écriture en pixels) ; les cartes en défilé, chacune sous le bandeau de son vendeur ; les
    courbes en écrans de cours lisses, marine dans les deux thèmes (`.ec`, demande du pilote du même soir), avec leurs mots
-   posés dessus. Tout sous `.marche-jeu`, sauf la septième tuile du hall et le lien de la boutique. */
+   posés dessus. Tout sous `.marche-jeu`, sauf sa tuile du hall. */
 
 /* Dans le hall « Les bandeaux » (un membre validé) : la tuile du marché à la place de celle de la boutique, retirée
    (maquette du 30 novembre 2026), entre le pass et les boosters. */

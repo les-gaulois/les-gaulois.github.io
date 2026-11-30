@@ -31,7 +31,7 @@ const depart = `${base}/compagnon/depart-gaulois.png?v=${VERSION_DESSIN}`;
 const etapes = [
   { icone: "vestiaire", titre: "Crée ton Gaulois", texte: "Visage, coupe, barbe et couleurs sont gratuits : il a ta tête dès le premier jour." },
   { icone: "points", titre: "Joue avec [GAL]", texte: `Chaque point rapporté au clan te donne ${STATERES_PAR_POINT} statères. Ils ne s'achètent pas.` },
-  { icone: "pochettes", titre: "Ouvre, essaie, porte", texte: "Boutique, boosters, forge et pass : du commun au divin." },
+  { icone: "pochettes", titre: "Ouvre, essaie, porte", texte: "Boosters, marché, forge et pass : du commun au divin." },
   { icone: "ma-carte", titre: "Montre-le partout", texte: "Sur ta carte, à côté de ton pseudo, et sur Discord après chaque victoire." },
 ];
 const [gratuit, creer] = await Promise.all([motAuBuild("Gratuit", "creme", "ombre"), motAuBuild("Créer mon Gaulois", "encre")]);

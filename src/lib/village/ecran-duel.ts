@@ -52,12 +52,12 @@ export const nomDeLObjet = (e: EmplacementDeLaMain, id: string): string => OBJET
 
 /* ---------- Où trouver une carte ---------- */
 
-/** Là où un objet s'obtient : la boutique, un booster, le pass. */
+/** Là où un objet s'obtient : « boutique » (le marché depuis que la boutique est retirée, le 30 novembre 2026), un booster, le pass. */
 export type Source = "boutique" | "booster" | "pass";
 
 /**
  * Où trouver la carte d'une rareté : une carte de base est à tous ; le légendaire de saison ne se gagne qu'au dernier palier
- * du pass ; le divin ne sort que du booster surprise ; les autres s'achètent à la boutique, sortent des boosters et des
+ * du pass ; le divin ne sort que du booster surprise ; les autres s'achètent au marché, sortent des boosters et des
  * paliers du pass (CLAUDE.md, « Le village des Gaulois »).
  */
 export function ouTrouver(r: RangDeCarte): readonly Source[] {
@@ -72,7 +72,7 @@ export function ouTrouverEnMots(r: RangDeCarte): string {
   if (r === "base") return "Tout le monde l'a.";
   if (r === "saison") return "Seulement au dernier palier du pass de sa saison.";
   if (r === "divin") return "Seulement dans le booster surprise.";
-  return "À la boutique, dans les boosters ou sur les paliers du pass.";
+  return "Au marché, dans les boosters ou sur les paliers du pass.";
 }
 
 /* ---------- La collection ---------- */

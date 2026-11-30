@@ -121,7 +121,7 @@ export interface ImageDuRendu {
 }
 
 /** Le bouton des deux messages : la bourse et la boutique, dans Mon Gaulois. */
-export const boutonsDuRendu = (siteUrl: string) => [{ label: "Ouvrir Mon Gaulois", url: siteLink(siteUrl, "/village#boutique") }];
+export const boutonsDuRendu = (siteUrl: string) => [{ label: "Ouvrir Mon Gaulois", url: siteLink(siteUrl, "/village") }];
 
 /**
  * Le message public : l'image (le texte y est dessiné) dans un cadre de Discord à la couleur choisie, et le bouton.

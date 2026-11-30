@@ -26,10 +26,9 @@ const rareteEtPlace = (a: AnnonceDuMarche) => `${RARETES[a.rarete].nom}, ${NOMS_
 /** Le prix sur l'image : « 1 800 statères ». */
 const enStateres = (n: number) => `${fmtInt(n)} ${n > 1 ? "statères" : "statère"}`;
 
-/** Ce que dit la boutique, en court, sous le prix : « Boutique : 2 500 », ou « Pas en rayon cette semaine ». */
-export function boutiqueEnCourt(a: Pick<AnnonceDuMarche, "prixBoutique" | "enRayon">): string {
-  if (!a.enRayon) return "Pas en rayon cette semaine";
-  return a.prixBoutique === null ? "Aussi à la boutique" : `Boutique : ${fmtInt(a.prixBoutique)}`;
+/** Le plafond, en court, sous le prix : « Plafond : 2 500 » (le prix de la rareté ; la boutique est retirée depuis le 30 novembre 2026). */
+export function plafondEnCourt(a: Pick<AnnonceDuMarche, "prixBoutique" | "enRayon">): string {
+  return a.prixBoutique === null ? "Au plus son plafond" : `Plafond : ${fmtInt(a.prixBoutique)}`;
 }
 
 /** La période de l'en-tête : « Le 19 novembre 2026 à 20 h 10 », « …, de 20 h 10 à 21 h ». */
@@ -75,8 +74,8 @@ export function marcheCard(image: ImageDuMarche, siteUrl: string, measure: Measu
       // Une offre : son prix, et la boutique dessous. Une demande : la boutique seule, son prix se lit au marché.
       const prix =
         image.sorte === "offre"
-          ? kpiParts([{ label: "Prix", value: enStateres(a.prix), hint: { text: boutiqueEnCourt(a) } }], { x: MARGIN, y: nom.bottom + ecart, width, valueSize: 56, minValueSize: 30 }, measure)
-          : kpiParts([{ label: "À la boutique", value: !a.enRayon ? "Pas en rayon" : a.prixBoutique === null ? "En rayon" : enStateres(a.prixBoutique), hint: { text: "Le prix proposé se lit au marché" } }], { x: MARGIN, y: nom.bottom + ecart, width, valueSize: 56, minValueSize: 30 }, measure);
+          ? kpiParts([{ label: "Prix", value: enStateres(a.prix), hint: { text: plafondEnCourt(a) } }], { x: MARGIN, y: nom.bottom + ecart, width, valueSize: 56, minValueSize: 30 }, measure)
+          : kpiParts([{ label: "Plafond", value: a.prixBoutique === null ? "Pas connu" : enStateres(a.prixBoutique), hint: { text: "Le prix proposé se lit au marché" } }], { x: MARGIN, y: nom.bottom + ecart, width, valueSize: 56, minValueSize: 30 }, measure);
       return { nom, prix };
     };
     const reste = Math.max(0, BOTTOM - blocs(top, 26).prix.bottom);
@@ -100,7 +99,7 @@ export function marcheCard(image: ImageDuMarche, siteUrl: string, measure: Measu
       for (const [j, l] of noms[i]!.entries()) texts.push({ ...l, x: boite.x, y: boite.y + boite.height + 40 + j * INTERLIGNE_DU_NOM, font: "strong", color: C.WHITE });
       const lignes: { text: string; font: CardText["font"]; size: number; min: number; color: string; y: number }[] = [
         { text: image.sorte === "offre" ? enStateres(a.prix) : "Cherché au marché", font: "strong", size: 24, min: 15, color: COULEURS_RARETE[a.rarete].texte, y: boite.y + boite.height + 72 + decalage },
-        { text: boutiqueEnCourt(a), font: "body", size: 21, min: 15, color: C.MUTED, y: boite.y + boite.height + 102 + decalage },
+        { text: plafondEnCourt(a), font: "body", size: 21, min: 15, color: C.MUTED, y: boite.y + boite.height + 102 + decalage },
       ];
       for (const l of lignes) texts.push({ ...fitted(l.text, l.font, l.size, l.min, boite.width, measure), x: boite.x, y: l.y, font: l.font, color: l.color });
     });

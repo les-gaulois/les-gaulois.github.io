@@ -137,7 +137,7 @@ describe("le message public", () => {
   it("met l'image dans un embed avec le bouton, ou part en texte seul", () => {
     const avec = payloadPublic("https://les-gaulois.github.io", 0xd4a537, { alt: "Les prix baissent", filename: "prix-baisses.png" }, "secours");
     expect(avec).toMatchObject({ embeds: [{ color: 0xd4a537, image: { url: "attachment://prix-baisses.png" } }], allowed_mentions: { parse: [] } });
-    expect(JSON.stringify(avec)).toContain("https://les-gaulois.github.io/village#boutique");
+    expect(JSON.stringify(avec)).toContain("https://les-gaulois.github.io/village\"");
     expect(payloadPublic("https://les-gaulois.github.io", 1, null, "secours")).toMatchObject({ content: "secours" });
   });
 });

@@ -95,7 +95,7 @@ export function macarteMessage(site: string, fiche: { id: string; pseudo: string
     null,
     [
       { label: `Voir la fiche de ${fiche.pseudo}`, url: `${site}/membres/${encodeURIComponent(fiche.id)}/` },
-      { label: "Changer ma carte", url: `${site}/village#boutique` },
+      { label: "Changer ma carte", url: `${site}/village#gaulois` },
     ],
     composantsV2,
   );

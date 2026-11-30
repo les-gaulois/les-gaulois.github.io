@@ -5,7 +5,6 @@ import { clicSurBoutonArme, desarmerALaPerte } from "../../lib/compte/discord-et
 import { errorMessage } from "../../lib/compte/errors";
 import { RETOUR_VILLAGE_KEY, changerObjet, tenueDuServeur, vignetteDeLObjet, type Tenue } from "../../lib/gaulois";
 import { sonDeLaGravure } from "../../lib/jeu/sons-de-la-forge";
-import { ADRESSE_BOUTIQUE } from "../../lib/village/boutique-rayons";
 import { PLAQUE_GRANDE } from "../../lib/village/plaque";
 import type { MaForge, ObjetGravable, PartieGravable } from "../../lib/village/contrat";
 import {

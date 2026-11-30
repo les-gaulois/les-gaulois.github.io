@@ -4,11 +4,11 @@ import type { ComponentChildren, ComponentType } from "preact";
 import { ORDRE_RARETES, type Rarete, type Tenue } from "../../lib/gaulois";
 import type { Banniere } from "../../lib/village/bannieres";
 import { finitionParId, type FinitionDuRayon } from "../../lib/village/cartes";
-import { adresseDansLaBoutique } from "../../lib/village/boutique-rayons";
+import { demanderLaPochette } from "../../lib/village/boutique-rayons";
 import type { MesBannieres, PochetteBannieresReponse } from "../../lib/village/contrat";
 import { sansCadre, type DecorDeBanniere } from "../../lib/village/decor-banniere";
 import { trierParRarete } from "../../lib/village/defile";
-import { ANCRE_BANNIERES, BANNIERE_HAUTEUR, BANNIERE_LARGEUR, apresLAchat, banniereDOuverture, idsDesBannieres, messageDuRefusDAchat, raisonDeLaBanniere, raisonDeLaPochetteDesBannieres, sansBanniere } from "../../lib/village/ecran-bannieres";
+import { BANNIERE_HAUTEUR, BANNIERE_LARGEUR, apresLAchat, banniereDOuverture, idsDesBannieres, messageDuRefusDAchat, raisonDeLaBanniere, raisonDeLaPochetteDesBannieres, sansBanniere } from "../../lib/village/ecran-bannieres";
 import { manque, pourcent, stateres } from "../../lib/village/ecran-boutique";
 import type { Familier } from "../../lib/village/familiers";
 import { Problem, Success, messageOf } from "../compte/common";
@@ -819,7 +819,7 @@ export function MaBanniere({ actif, nom, tenue, familier, kit }: { actif?: boole
   if (etat.kind === "aucune" || etat.mes.bannieres.length === 0) {
     return (
       <p class="familier-invite" data-testid="banniere-invite">
-        Pour une bannière derrière votre Gaulois sur /gaulois : <a href={`${basePath()}${adresseDansLaBoutique(ANCRE_BANNIERES)}`}>les bannières de la boutique</a>.
+        Pour une bannière derrière votre Gaulois sur /gaulois : <a href={`${basePath()}/village#pochettes`} onClick={() => demanderLaPochette("fanions")}>le booster des bannières</a>, ou le marché.
       </p>
     );
   }

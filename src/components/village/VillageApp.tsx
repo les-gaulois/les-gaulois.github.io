@@ -61,6 +61,9 @@ export const ANCRE_MA_CARTE = "ma-carte";
  * carte ». « La vitrine » (`#vitrine`, 16 novembre 2026) montre tous les Gaulois du clan. « Les pochettes » (`#pochettes`,
  * le soir du 16 novembre 2026) ont quitté les rayons de la boutique pour leur partie ; `#familiers` l'ouvre et descend à la
  * pochette des familiers. « La loterie » (`#loterie`, 16 novembre 2026) : le tirage du mardi à 21 h 30.
+ *
+ * La boutique est retirée depuis le 30 novembre 2026 (maquette validée : « Oui, construis-la ») : sa tuile part, « Le marché »
+ * prend sa place dans l'aile ; `#boutique` ouvre le marché, `#bannieres` et `#gaulois-uniques` les boosters.
  */
 const ONGLETS: PartieDuJeu[] = [
   { id: ANCRE_MA_CARTE, label: "Ma carte", mot: "Ma carte", dessin: "ma-carte" },
@@ -348,7 +351,7 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
               <h2 id={`${PREFIXE}-onglet-gaulois`} class="section-title-sm">
                 Votre Gaulois
               </h2>
-              {/* Un compte en attente n'ouvre la forge, la boutique et le QG qu'une fois validé : le texte ne lui promet rien de plus. */}
+              {/* Un compte en attente n'ouvre la forge, le marché et le QG qu'une fois validé : le texte ne lui promet rien de plus. */}
               <p class="mt-3 text-muted">
                 {me.status === "validated" ? "La forge, le marché, le clan et la carte de l'alliance s'ouvrent dès qu'il est créé." : "Dernière étape de l'inscription : ensuite, un officier valide votre compte."}
               </p>

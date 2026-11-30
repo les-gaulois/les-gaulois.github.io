@@ -107,15 +107,15 @@ test("« Mon Gaulois » laisse un visiteur ouvrir un booster d'essai, puis l'inv
 
 // « La boutique » (15 novembre 2026) : sa page est devenue, le même jour, un onglet de « Mon Gaulois », à la demande du
 // pilote. L'ancienne adresse y mène, sans aucun appel au serveur ; celle du marché (`#marche`) mène depuis le 29 novembre 2026
-// à « Le marché », sa partie à part. Sans serveur, la porte fermée de /village : ni onglets, ni bourse, ni rayons, ni marché.
-// Ses écrans connectés sont essayés à part.
-test("/boutique et /village#marche mènent à « Mon Gaulois »", async ({ page }) => {
+// à « Le marché », sa partie à part ; depuis le 30 novembre 2026, la boutique retirée, /boutique mène au marché. Sans serveur,
+// la porte fermée de /village : ni onglets, ni bourse, ni rayons, ni marché. Ses écrans connectés sont essayés à part.
+test("/boutique et /village#marche mènent au marché de « Mon Gaulois »", async ({ page }) => {
   const calls: string[] = [];
   page.on("request", (r) => {
     if (r.url().includes("supabase") || r.url().includes("/rest/v1/")) calls.push(r.url());
   });
   await page.goto("/boutique");
-  await expect(page).toHaveURL(/\/village\/?#boutique$/);
+  await expect(page).toHaveURL(/\/village\/?#marche$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mon Gaulois");
   await expect(page.getByTestId("auth-not-open")).toBeVisible();
   await expect(page.getByRole("tab")).toHaveCount(0);

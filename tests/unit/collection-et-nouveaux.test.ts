@@ -76,12 +76,12 @@ describe("où trouver un objet vu dans la vitrine", () => {
     return trouve[0];
   };
 
-  it("dit gratuit, à vous, à la boutique ou dans la pochette surprise", () => {
+  it("dit gratuit, à vous, au marché ou dans la pochette surprise", () => {
     const gratuit = de("haut", (o) => o.gratuit);
     const payant = de("haut", (o) => !o.gratuit && o.rarete !== null && o.rarete !== "divin");
     expect(provenanceDeLObjet("haut", gratuit, false)).toEqual({ kind: "gratuit" });
     expect(provenanceDeLObjet("haut", payant, true)).toEqual({ kind: "a-moi" });
-    expect(provenanceDeLObjet("haut", payant, false)).toEqual({ kind: "lien", mots: "À la boutique", ancre: "boutique", rayon: "haut" });
+    expect(provenanceDeLObjet("haut", payant, false)).toEqual({ kind: "lien", mots: "Au marché", ancre: "marche" });
     expect(provenanceDeLObjet("haut", "objet-inconnu", false)).toBeNull();
   });
 

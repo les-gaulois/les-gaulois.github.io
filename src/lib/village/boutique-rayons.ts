@@ -15,8 +15,8 @@ import { RAISON_EN_VENTE, estEnVente, manque, stateres } from "./ecran-boutique"
 import { offresAAcheter, type OffreLisible } from "./ecran-marche";
 import { compterParRarete, filtreEffectif, filtrerParRarete, rangerLeRayon, type Entree, type Filtre } from "./vestiaire-rayons";
 
-/** La boutique : l'onglet de « Mon Gaulois » (`/boutique` y renvoie). */
-export const ADRESSE_BOUTIQUE = "/village#boutique";
+/** L'ancienne adresse de la boutique, retirée le 30 novembre 2026 : le marché, à sa place (`/boutique` y renvoie). */
+export const ADRESSE_BOUTIQUE = "/village#marche";
 
 /** L'adresse d'une partie de la boutique (`/village#marche`, `/village#familiers`) : elle ouvre l'onglet, qui y descend. */
 export const adresseDansLaBoutique = (ancre: string): string => `/village#${ancre}`;

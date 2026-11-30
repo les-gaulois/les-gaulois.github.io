@@ -100,13 +100,13 @@ export function lignesPortees(tenue: Tenue): LignePortee[] {
 }
 
 /** Où trouver ce que porte un autre Gaulois : déjà à soi, gratuit pour tous, ou un lien vers l'endroit où ça s'obtient. */
-export type Provenance = { kind: "a-moi" } | { kind: "gratuit" } | { kind: "lien"; mots: string; ancre: string; rayon?: (typeof EMPLACEMENTS_OBJETS)[number]; pochette?: PochetteDeLEtal };
+export type Provenance = { kind: "a-moi" } | { kind: "gratuit" } | { kind: "lien"; mots: string; ancre: string; pochette?: PochetteDeLEtal };
 
 /**
  * D'où vient un objet de la garde-robe (17 novembre 2026, « où trouver cet objet ») : un objet gratuit est à tout le
  * monde ; un objet payant qu'on possède est « à vous » ; un objet divin ne sort que de la pochette surprise ; un objet de
- * saison ne se gagne qu'au dernier palier du pass (21 novembre 2026) ; tout autre s'achète à la boutique, dans le rayon de
- * son emplacement. Des règles du jeu déjà écrites ailleurs, rien de plus.
+ * saison ne se gagne qu'au dernier palier du pass (21 novembre 2026) ; tout autre se cherche au marché depuis que la boutique est
+ * retirée (30 novembre 2026). Des règles du jeu déjà écrites ailleurs, rien de plus.
  */
 export function provenanceDeLObjet(emplacement: (typeof EMPLACEMENTS_OBJETS)[number], id: string, possede: boolean): Provenance | null {
   const objet = OBJETS[emplacement][id];
@@ -115,7 +115,7 @@ export function provenanceDeLObjet(emplacement: (typeof EMPLACEMENTS_OBJETS)[num
   if (possede) return { kind: "a-moi" };
   if (objet.rarete === RARETE_DIVINE) return { kind: "lien", mots: "Booster surprise", ancre: "pochettes", pochette: "surprise" };
   if (objet.rarete === RARETE_DE_SAISON) return { kind: "lien", mots: "Dernier palier de la saison", ancre: "sentier" };
-  return { kind: "lien", mots: "Au marché", ancre: "marche", rayon: emplacement };
+  return { kind: "lien", mots: "Au marché", ancre: "marche" };
 }
 
 /** Un nom sans accent ni majuscule, pour le comparer à ce qu'on tape. */

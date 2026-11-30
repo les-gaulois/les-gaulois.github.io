@@ -10,8 +10,6 @@ import { CARTES } from "../../../lib/village/cartes";
 import { BANNIERES_DU_BOOSTER } from "../../../lib/village/bannieres-du-booster";
 import { GENRES_DU_MARCHE, MARCHE_DEMANDES_MAX, MARCHE_OFFRES_MAX, type EmplacementDuMarche, type GenreDuMarche } from "../../../lib/village/contrat";
 import {
-  bandesDeJours,
-  colonne,
   finDeLOrdre,
   hauteurDuPrix,
   jourEnMots,
@@ -68,6 +66,8 @@ import { CourbeDuCours, eclaircir, type ProprietesDeLaCourbe } from "./CourbeDuC
  * les prix (par rareté, et les ventes par jour), mes échanges (privés). Aucune heure de vente : le jour seulement. Le serveur
  * décide de tout (`get_cours_du_marche`, `get_cours_d_un_objet`, `get_mes_echanges`, `get_marche`, `acheter_offre`,
  * `servir_demande`, `demander_au_marche`, `vendre_au_marche`, `retirer_offre`, `retirer_demande`) ; l'écran lit et propose.
+ * Depuis le 30 novembre 2026, la boutique retirée, « le prix de la boutique » (`prix_boutique` du serveur) s'appelle « plafond »
+ * à l'écran : le prix de référence de la rareté, le plus haut permis au marché.
  *
  * Le même soir, à la demande du pilote : les cartes défilent comme le reste du jeu (`DefileDeCartes.tsx`), un bandeau
  * au-dessus de chacune montre le Gaulois et le nom du vendeur de l'offre la moins chère, son prix, ses jours, les autres
@@ -500,15 +500,14 @@ function FicheDeLObjet({
   const neon = couleurDe(cours.rarete);
   const dessin = useMemo(() => {
     const plafond = hauteurDuPrix(prixBoutique, max, H);
-    const bandes = bandesDeJours([]).map((b) => ({ de: colonne(b.de, depuis, a, L), a: colonne(b.a, depuis, a, L) }));
     const pieces: PointDuTrait[] = cours.ventes.map((v) => [placeDuJour(v.jour, depuis, a, L), hauteurDuPrix(v.prix, max, H)]);
     const jours = pointsDuCours(cours.ventes, depuis, a, L, H, max);
-    return { plafond, bandes, pieces, jours, derniere: jours[jours.length - 1] ?? null };
-  }, [fiche, cours, depuis, a, max, prixBoutique]);
+    // Plus de bandes « En rayon » depuis que la boutique est retirée (30 novembre 2026) : la courbe n'a que ses ventes.
+    return { plafond, bandes: [], pieces, jours, derniere: jours[jours.length - 1] ?? null };
+  }, [cours, depuis, a, max, prixBoutique]);
   const dernier = cours.ventes[cours.ventes.length - 1] ?? null;
   const mots: MotDePlanche[] = [
     ...(prixConnu !== null ? [{ x: 3, y: dessin.plafond - 4, aGauche: true, contenu: <span class="ec-mot ec-mot-boutique">Plafond {fmtInt(prixConnu)}</span> }] : []),
-    ...dessin.bandes.filter((b) => b.a - b.de >= 24).map((b) => ({ x: Math.round((b.de + b.a) / 2), y: H - 5, secondaire: true, contenu: <span class="ec-mot">En rayon</span> })),
   ];
   const offre = fiche?.offre ?? null;
   // Le vendeur de l'offre que « Acheter » prend : celui que le serveur dit pour ce numéro-là.

@@ -1,11 +1,11 @@
 import { useCallback, useState } from "preact/hooks";
 import { ServerError, basePath, call } from "../../lib/compte/api";
 import { modeleDuGaulois, type Objet, type Rarete, type Tenue } from "../../lib/gaulois";
-import { adresseDansLaBoutique } from "../../lib/village/boutique-rayons";
+import { demanderLaPochette } from "../../lib/village/boutique-rayons";
 import type { AchatModeleReponse, MesModeles, PochetteModelesReponse } from "../../lib/village/contrat";
 import { manque } from "../../lib/village/ecran-boutique";
 import { modelesPossedes } from "../../lib/village/ecran-modeles";
-import { ANCRE_MODELES, apercuDuModele, apresLAchat, apresLaPochette, apresLaTenue, lireAchatModele, lireMesModeles, lirePochetteModeles, messageDuRefusDesModeles, tenueAvecModele } from "../../lib/village/modeles";
+import { apercuDuModele, apresLAchat, apresLaPochette, apresLaTenue, lireAchatModele, lireMesModeles, lirePochetteModeles, messageDuRefusDesModeles, tenueAvecModele } from "../../lib/village/modeles";
 import { Problem } from "../compte/common";
 import type { Issue } from "./BoutiqueDialogue";
 import { DefileDesObjets, type ObjetDuDefile } from "./DefileDesObjets";
@@ -145,7 +145,7 @@ export function MonCorps({ etat, tenue, enregistree, onChange, onActiver, onReli
       ) : (
         choix.length === 0 && (
           <p class="familier-invite" data-testid="corps-invite">
-            Pour un corps de créature : <a href={`${basePath()}${adresseDansLaBoutique(ANCRE_MODELES)}`}>les Gaulois uniques</a>.
+            Pour un corps de créature : <a href={`${basePath()}/village#pochettes`} onClick={() => demanderLaPochette("modeles")}>le booster des Gaulois uniques</a>.
           </p>
         )
       )}

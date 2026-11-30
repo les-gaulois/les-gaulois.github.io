@@ -45,7 +45,7 @@ describe("l'album d'un palier", () => {
       expect(element.chance).toBeCloseTo(element.possede ? 0 : 100 / manque, 10);
     }
     expect(album.elements.reduce((somme, e) => somme + e.chance, 0)).toBeCloseTo(100, 8);
-    expect(album.sous).toBe(`Un objet ${RARETES_DES_OBJETS.epique.nom.toLowerCase()} de la boutique, parmi les ${manque} que vous n'avez pas encore`);
+    expect(album.sous).toBe(`Un objet ${RARETES_DES_OBJETS.epique.nom.toLowerCase()} de la garde-robe, parmi les ${manque} que vous n'avez pas encore`);
   });
 
   it("un compte qui a tout reçoit un double, au hasard entre tous", () => {
@@ -58,7 +58,7 @@ describe("l'album d'un palier", () => {
   it("ne dit aucune chance ni rien de possédé tant que l'inventaire n'est pas lu", () => {
     const album = albumDuPalier(2, "commun", null);
     expect(album.elements.every((e) => e.chance === 0 && !e.possede)).toBe(true);
-    expect(album.sous).toBe(`Un objet commun de la boutique, parmi ${objetsDeLaPochette("commun").length} objets`);
+    expect(album.sous).toBe(`Un objet commun de la garde-robe, parmi ${objetsDeLaPochette("commun").length} objets`);
   });
 
   it("un objet d'une autre rareté dans l'inventaire ne compte pas", () => {

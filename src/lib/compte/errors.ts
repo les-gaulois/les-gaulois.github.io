@@ -163,7 +163,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
 
   // La boutique et la pochette surprise du village (migration 20261113001900_village_boutique).
   no_gaulois: "Créez d'abord votre Gaulois dans le vestiaire, puis enregistrez-le.",
-  unknown_objet: "Cet objet n'est pas dans la boutique. Rechargez la page.",
+  unknown_objet: "Cet objet n'est pas en vente. Rechargez la page.",
   objet_gratuit: "Cet objet est gratuit : il est déjà dans votre vestiaire.",
   deja_possede: "Vous avez déjà cet objet.",
   solde_insuffisant: "Vous n'avez pas assez de statères.",
@@ -175,7 +175,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   pas_possede: "Cet objet n'est plus dans votre inventaire.",
   objet_porte: "Votre Gaulois porte cet objet : enlevez-le d'abord, dans « Mon Gaulois ».",
   achete_au_marche: "Un objet acheté au marché ne se remet pas en vente.",
-  prix_invalide: "Ce prix n'est pas accepté : un nombre entier, de 1 statère au prix de la boutique.",
+  prix_invalide: "Ce prix n'est pas accepté : un nombre entier, de 1 statère à son plafond.",
   trop_d_offres: "Vous avez déjà toutes vos offres ouvertes : retirez-en une d'abord.",
   offre_fermee: "Cette offre n'est plus ouverte : elle est vendue, retirée ou finie.",
   offre_a_soi: "C'est votre offre : elle se retire, elle ne s'achète pas.",
@@ -184,6 +184,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   // La boutique tournante et les demandes d'achat (contrat : `RefusBoutique` et `RefusMarche`, migration
   // 20261119000100_marche_tournant_et_demandes).
   hors_rayon: "Cet objet n'est pas en rayon cette semaine : demandez-le au marché, ou attendez son retour.",
+  // La boutique retirée le 30 novembre 2026 (migration 20261130010000) : ses fonctions d'achat refusent.
+  boutique_fermee: "La boutique a laissé la place au marché et aux boosters : cherchez l'objet au marché.",
   deja_demande: "Vous demandez déjà cet objet au marché.",
   trop_de_demandes: "Vous avez déjà toutes vos demandes ouvertes : retirez-en une d'abord.",
   demandes_du_jour: "Vous avez posé assez de demandes pour aujourd'hui. Revenez demain.",
