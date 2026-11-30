@@ -82,6 +82,8 @@ Le site s'ouvre sur http://localhost:4321. Aucun secret n'est nécessaire.
 | `npm test` | Tests unitaires (Vitest) |
 | `npm run test:e2e` | Parcours, accessibilité et largeurs d'écran (Playwright). À lancer après `npm run build`. |
 
+`npm run build`, `npm test` et `npm run test:e2e` passent à tour de rôle entre toutes les copies du projet sur le poste, en priorité basse (`scripts/a-tour-de-role.ts`) ; une autre commande lourde s'y range par `npm run a-tour -- <commande>`. `npm run build:direct` construit sans attendre son tour.
+
 Pour les tests Playwright, installez une première fois le navigateur :
 
 ```bash

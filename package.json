@@ -9,7 +9,9 @@
   },
   "scripts": {
     "dev": "npm run assets && astro dev",
-    "build": "npm run assets && astro build",
+    "build": "tsx scripts/a-tour-de-role.ts npm run build:direct",
+    "build:direct": "npm run assets && astro build",
+    "a-tour": "tsx scripts/a-tour-de-role.ts",
     "preview": "astro preview",
     "assets": "npm run brand && tsx scripts/generate-police.ts && tsx scripts/generate-clanmap.ts && tsx scripts/generate-fiches.ts && tsx scripts/generate-accueil-image.ts",
     "brand": "tsx scripts/generate-brand.ts",
@@ -60,8 +62,8 @@
     "verifier:ligne": "tsx scripts/verifier-mise-en-ligne.ts",
     "lint": "eslint .",
     "typecheck": "astro check && tsc --noEmit",
-    "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test": "tsx scripts/a-tour-de-role.ts vitest run",
+    "test:e2e": "tsx scripts/a-tour-de-role.ts playwright test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",

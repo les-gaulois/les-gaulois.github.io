@@ -20,9 +20,9 @@ Dans `tests/e2e/` : `outils-site.ts` (aides communes et `PAGES`, la liste des pa
 
 ```bash
 npm run test:e2e                                                        # tout
-npx playwright test tests/e2e/site.spec.ts --project=desktop            # un fichier, un projet
-npx playwright test -g "parcours principal"                             # un test par son nom
-npx playwright test tests/e2e/site.spec.ts --reporter=line --trace=on   # avec trace en cas d'échec
+npm run test:e2e -- tests/e2e/site.spec.ts --project=desktop       # un fichier, un projet
+npm run test:e2e -- -g "parcours principal"                        # un test par son nom
+npm run test:e2e -- tests/e2e/site.spec.ts --reporter=line --trace=on   # avec trace en cas d'échec
 ```
 
 Les captures, vidéos et traces vont dans `test-results/`, ignoré par Git. `npx playwright show-trace test-results/<dossier>/trace.zip` ouvre une trace.

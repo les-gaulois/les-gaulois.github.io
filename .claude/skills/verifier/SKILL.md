@@ -13,10 +13,12 @@ Si un contrôle de la série échoue : corriger, relancer ce contrôle seul jusq
 
 ## Pendant le travail : les contrôles du changement
 
+**À tour de rôle.** `npm run build`, `npm test` et `npm run test:e2e` attendent qu'aucune autre session n'en fasse tourner un (`scripts/a-tour-de-role.ts`) : l'attente peut durer plusieurs minutes. Les lancer en arrière-plan, ou avec le délai le plus long, et ne jamais en relancer une seconde copie après un délai dépassé : la première attend toujours son tour.
+
 - Tests unitaires : `npx vitest run tests/unit/le-calcul.test.ts`, ou `npx vitest related --run src/lib/le-calcul.ts` (les tests qui importent ce fichier).
 - Lint : `npx eslint les/fichiers/touchés.ts`.
 - Typecheck : `npm run typecheck` quand des types ou des signatures ont changé, sinon à la fin.
-- E2E : un build seulement si la page doit être vue, puis `npx playwright test tests/e2e/le-fichier.spec.ts --project=desktop` ou `-g "nom du test"`.
+- E2E : un build seulement si la page doit être vue, puis `npm run test:e2e -- tests/e2e/le-fichier.spec.ts --project=desktop` ou `-g "nom du test"` (à tour de rôle avec les autres sessions ; une simulation ou une autre config par `npm run a-tour -- …`).
 - Garder les sorties courtes : `--reporter=dot` pour Vitest, `--reporter=line` pour Playwright, `| tail -40` pour un build. Lire en entier seulement ce qui échoue.
 - Un changement qui ne touche que `docs/`, `CLAUDE.md`, `.claude/` ou `README.md` ne demande ni build ni e2e : lint et `npm test` suffisent, pour le cas où un test lirait ces fichiers.
 

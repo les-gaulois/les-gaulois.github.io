@@ -21,11 +21,11 @@ La personne qui pilote le projet ne développe pas et t'a confié le site en aut
 
 Mesure du 26 novembre 2026 : environ 9 600 $ de tokens en trois semaines, dont 75 % dans des sessions à plus de 200 000 tokens de contexte et 33 % dans les sous-agents ; près de 50 heures d'attente des builds et e2e ; plus de 50 000 lignes construites puis retirées.
 
-- **Maquette d'abord.** Une nouvelle fonction (jeu, écran, page, système) commence par une maquette (Artifact, page d'essai ou dessin) que le pilote valide. Ni migration, ni serveur, ni tests avant son accord. Le monde du village (33 000 lignes), la Conquête (16 000) et le coffre du druide (4 800) ont été retirés après avoir été construits en entier.
+- **Maquette d'abord.** Une nouvelle fonction (jeu, écran, page, système) commence par une maquette (Artifact, page d'essai ou dessin) que le pilote valide. Ni migration, ni serveur, ni tests avant son accord.
 - **Une demande, une session.** Quand le pilote passe à un sujet sans lien, ou revient après une longue pause sur une longue session, propose une nouvelle session avec un court brief plutôt que de continuer : chaque action relit toute la conversation.
 - **Vérifier avant de proposer.** Une idée ne se propose qu'après avoir cherché si elle existe déjà (`grep -rni` dans `scripts/`, `src/lib/`, `supabase/`, `docs/direction/`), jamais de mémoire : le 26 novembre 2026, six idées de messages Discord proposées existaient toutes. Lire peu, c'est lire juste, pas ne pas vérifier.
 - **Lire peu.** `grep -n` puis lecture de la partie utile ; `docs/` se lit par parties (`docs/direction/`, `docs/design/`) ; ne pas relire un fichier déjà lu s'il n'a pas changé ; couper les longues sorties (`| head`, `| tail -40`).
-- **Contrôles ciblés pendant le travail, série complète une fois avant de publier** (skill `verifier`).
+- **Contrôles ciblés pendant le travail, série complète une fois avant de publier** (skill `verifier`). **Un calcul lourd à la fois** (l'écran du pilote fige) : build, `npm test` et e2e font la queue ; simulation ou e2e ciblé par `npm run a-tour -- …`.
 - **Sous-agents seulement pour un vrai lot** : brief court, rapport court. Le relecteur tourne sur Sonnet ; Opus dessine et code, Fable seulement s'il ferait mieux, après un aperçu.
 - **Ce fichier reste court** (moins de 25 000 caractères, `tests/unit/claude-md.test.ts`) : une règle, un interdit, un renvoi. Le détail d'une fonction, son histoire et les citations du pilote vont dans `docs/` ou `docs/CARTE-DU-PROJET.md`.
 
