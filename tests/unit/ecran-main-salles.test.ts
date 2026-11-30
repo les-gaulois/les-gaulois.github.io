@@ -1,13 +1,15 @@
 /**
  * L'écran des salles de « La main de Gaulois » (`src/lib/village/ecran-main-salles.ts`) : l'écran qui va, les paquets
- * qu'on emporte et leur bourse, la raison d'une salle fermée (toujours dite), le rapport remis de ton côté, l'issue en mots.
+ * qu'on emporte et leur deck, la raison d'une salle fermée (toujours dite), le paquet tiré au sort d'un match misé, le
+ * rapport remis de ton côté, l'issue en mots.
  */
 import { describe, expect, it } from "vitest";
 import { ECONOME, PAQUET_DE_DEPART, cartesDuPaquet, duelEntier, hasardDe } from "../../supabase/functions/code-discord/duel/main/index.ts";
 import { paquetRiche } from "../../scripts/essai-main-de-gaulois.ts";
 import type { EtatDesSallesDeLaMain, MatchDeLaMain } from "../../src/lib/village/contrat-main-salles";
 import {
-  ecranDesSallesDeLaMain, issueDuMatch, nomDeLaCarte, nomDeLaSalle, paquetsPourLesSalles, raisonDeLaSalle, rapportDeMonCote,
+  deckEnMots, ecranDesSallesDeLaMain, issueDuMatch, nomDeLaCarte, nomDeLaSalle, paquetTireEnMots, paquetsPourLesSalles, raisonDeLaSalle,
+  rapportDeMonCote,
 } from "../../src/lib/village/ecran-main-salles";
 
 const riche = paquetRiche(hasardDe(7)).map((c) => c.id);
@@ -35,14 +37,14 @@ describe("l'écran des salles de la main", () => {
     expect(ecranDesSallesDeLaMain(etat({ dernier: m }), new Set([3]))).toEqual({ kind: "hall" });
   });
 
-  it("dit les paquets à emporter, leur bourse, et pourquoi une salle est fermée", () => {
+  it("dit les paquets à emporter, et pourquoi une salle est fermée ; plus de bourse en salle misée", () => {
     const p = paquetsPourLesSalles(main);
-    expect(p.map((x) => [x.numero, x.bourse <= 28, x.refus !== null])).toEqual([[0, true, false], [1, false, false], [2, true, true]]);
-    expect(p[0]!.refusMise).toBeNull();
-    expect(p[1]!.refusMise).toMatch(/points : 28 au plus/);
+    expect(p.map((x) => [x.numero, x.cartes.length, x.refus !== null])).toEqual([[0, 20, false], [1, riche.length, false], [2, 20, true]]);
     const e = etat();
     expect(raisonDeLaSalle(e, 0, p[1]!)).toBeNull();
-    expect(raisonDeLaSalle(e, 25, p[1]!)).toBe(p[1]!.refusMise);
+    // un paquet riche entre en salle misée : le sort y choisit le paquet que les deux jouent
+    expect(raisonDeLaSalle(e, 25, p[1]!)).toBeNull();
+    expect(raisonDeLaSalle(e, 1000, p[1]!)).toBeNull();
     expect(raisonDeLaSalle(e, 0, p[2]!)).toBe(p[2]!.refus);
     expect(raisonDeLaSalle(e, 25, p[0]!)).toBeNull();
     expect(raisonDeLaSalle(etat({ god: true }), 25, p[0]!)).toMatch(/mode GOD/);
@@ -54,6 +56,20 @@ describe("l'écran des salles de la main", () => {
     expect(nomDeLaSalle(0)).toBe("Sans mise");
     expect(nomDeLaSalle(1000)).toMatch(/^1.000.statères$/);
     expect(nomDeLaCarte(PAQUET_DE_DEPART[0]!)).not.toBe(PAQUET_DE_DEPART[0]);
+  });
+
+  it("dit le deck d'un paquet tel qu'il joue, et le paquet que le sort a choisi", () => {
+    expect(deckEnMots({ deck: null })).toEqual({ joue: ["Sans doctrine", "sans chef", "sans fétiche", "sans réserve"], parDefaut: true });
+    const d = deckEnMots({ deck: { doctrine: 1, chef: 3, fetiche: PAQUET_DE_DEPART[2]!, reserve: ["a", "b"] } });
+    expect(d.parDefaut).toBe(false);
+    expect(d.joue).toEqual(["Doctrine Pirate", "chef Contre-espion", `fétiche ${nomDeLaCarte(PAQUET_DE_DEPART[2]!)}`, "réserve de 2 cartes"]);
+    const m = (paquet_tire: MatchDeLaMain["paquet_tire"], nom: string | null = "Brennos") =>
+      ({ paquet_tire, adversaire: nom === null ? null : { nom }, moi: { paquet: riche } }) as unknown as MatchDeLaMain;
+    expect(paquetTireEnMots(m(null))).toBeNull();
+    expect(paquetTireEnMots(m(undefined))).toBeNull();
+    expect(paquetTireEnMots(m("moi"))).toBe(`Le sort a choisi ton paquet : vous jouez tous les deux ses ${riche.length} cartes, avec ton deck.`);
+    expect(paquetTireEnMots(m("autre"))).toBe(`Le sort a choisi le paquet de Brennos : vous jouez tous les deux ses ${riche.length} cartes, avec son deck.`);
+    expect(paquetTireEnMots(m("autre", null))).toMatch(/^Le sort a choisi le paquet d'en face/);
   });
 
   it("remet un rapport du moteur de ton côté, et le rend tel quel au camp 0", () => {

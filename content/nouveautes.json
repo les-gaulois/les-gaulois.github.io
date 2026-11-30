@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-30",
+    "kind": "ameliore",
+    "rank": "top",
+    "title": "La main de Gaulois : en salle misée, un paquet tiré au sort",
+    "body": "En salle misée, chacun entre avec son paquet, puis le sort en tire un des deux : vous jouez tous les deux ce paquet-là, avec son deck. Plus de limite de 28 points.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-30",
     "kind": "nouveau",
     "rank": "top",
     "title": "Le booster des bannières",

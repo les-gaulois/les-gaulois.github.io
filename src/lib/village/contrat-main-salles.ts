@@ -47,7 +47,17 @@ export const SECONDES_D_ENTREE_DE_LA_MAIN = 4;
 export const MATCHS_MISES_PAR_JOUR = 10;
 
 /**
- * La bourse égale des salles misées (décision du pilote du 27 novembre 2026) : un paquet de 28 points au plus, ce que vaut
+ * Le paquet tiré au sort (choix du pilote du 30 novembre 2026, maquette « La bourse percée » ; serveur : migration
+ * 20261130009000_main_de_gaulois_salles_paquet_tire) : en salle misée, chacun entre avec son paquet ; au début du match, le
+ * serveur en tire un des deux, et les deux camps le jouent avec son deck (`MatchDeLaMain.paquet_tire`). Plus de bourse :
+ * sous les 28 points, un paquet bien choisi battait le paquet de départ jusqu'à 99 fois sur 100, et aucune règle de points,
+ * de pièges ni de forme ne descendait sous 55 ; un paquet joué des deux côtés : 50 (`scripts/essai-main-salles-pieges.ts`).
+ * La bourse et le deck en salle misée ci-dessous ne servent plus aux salles ; leurs fonctions restent au serveur.
+ */
+
+/**
+ * La bourse égale des salles misées (décision du pilote du 27 novembre 2026, remplacée le 30 novembre 2026 par le paquet
+ * tiré au sort) : un paquet de 28 points au plus, ce que vaut
  * le paquet de départ, et aucun familier. Les points d'une carte selon sa rareté (base, commune, peu commune, épique,
  * mystique, légendaire, de saison, divine), réglés de nouveau pour la version 2 des règles (29 novembre 2026) : une
  * légendaire, de saison ou divine coûte bien plus, deux au plus tiennent dans la bourse. Dans la salle sans mise, la
@@ -197,6 +207,11 @@ export interface MatchDeLaMain {
   /** Le match pourra compter (la main ouverte, aucun des deux en essai du mode GOD). */
   compte: boolean;
   cote: 0 | 1;
+  /**
+   * En salle misée (30 novembre 2026), le paquet que le serveur a tiré au sort et que les deux camps jouent, avec son deck :
+   * le tien ou celui d'en face. Null sans mise ; absent d'un serveur d'avant.
+   */
+  paquet_tire?: "moi" | "autre" | null;
   /** Le Gaulois d'en face ; null pendant un essai (la machine), ou si son compte a été effacé. */
   adversaire: GauloisDuDuel | null;
   /** La manche à jouer (la dernière jouée quand le match est fini). */
@@ -257,7 +272,7 @@ export interface EtatDesSallesDeLaMain {
  * `trop_de_matchs`, `match_inconnu`, `match_fini`), du village (`solde_insuffisant`, `mode_god`) et de tout le site.
  */
 export const REFUS_DES_SALLES_DE_LA_MAIN = [
-  /** En salle misée : le paquet dépasse la bourse (detail : { bourse, au_plus }). */
+  /** En salle misée : le paquet dépasse la bourse (detail : { bourse, au_plus }). Plus envoyé depuis le paquet tiré au sort. */
   "bourse_depassee",
   /** Tes cartes sont déjà posées pour cette manche. */
   "cartes_deja_posees",

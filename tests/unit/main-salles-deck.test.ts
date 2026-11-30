@@ -1,8 +1,9 @@
 /**
  * Le deck dans les salles en direct de « La main de Gaulois » (migration 20261130005000_main_de_gaulois_salles_deck), sur le
- * banc PGlite : la bourse égale du deck en salle misée (la même règle que `deckEnSalleMisee`), puis des matchs entre deux
- * membres joués avec la doctrine, la fétiche, la réserve et le chef, rejoués au bit près par le moteur nourri du journal du
- * hasard ; ce que chacun voit du deck d'en face ; le fichier à coller.
+ * banc PGlite : la bourse égale du deck en salle misée (la même règle que `deckEnSalleMisee`, que les salles n'emploient plus
+ * depuis le paquet tiré au sort, 20261130009000), puis des matchs entre deux membres joués avec la doctrine, la fétiche, la
+ * réserve et le chef, rejoués au bit près par le moteur nourri du journal du hasard ; en salle misée, le paquet tiré joué des
+ * deux côtés avec son deck ; ce que chacun voit du deck d'en face ; le fichier à coller.
  */
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -69,6 +70,9 @@ async function donner(uid: string, ids: readonly string[]): Promise<void> {
 }
 const crediter = (uid: string, n: number) => db.query("insert into internal.stateres_mouvements (user_id, nature, montant, ref) values ($1, 'don', $2, 'essai')", [uid, n]);
 const ouvrir = () => db.query("update internal.main_ouverte set ouvert = true where id");
+/** Le tirage du paquet d'un match misé, fixé pour l'essai (0 : celui de qui attendait, 1 : celui de qui rejoint), ou rendu au hasard. */
+const tirage = (t: 0 | 1 | null) => db.exec(`create or replace function internal.main_salle_tirer() returns integer
+  language sql volatile set search_path = public, pg_temp as $$ select ${t === null ? "case when internal.village_hasard() < 0.5 then 0 else 1 end" : t} $$`);
 const fermer = () => db.query("update internal.main_ouverte set ouvert = false where id");
 
 /* ---------- Les paquets et les decks de l'essai ---------- */
@@ -156,12 +160,16 @@ describe("deux membres jouent leur deck en salle", () => {
   });
   afterAll(fermer);
 
-  it("en salle misée : la réserve, la relance et la fétiche jouent comme le moteur au bit près ; l'Armure de bronze reste dehors", async () => {
+  it("en salle misée : le sort tire le paquet de a, et les deux camps le jouent avec son deck (réserve, relance, fétiche) comme le moteur au bit près", async () => {
+    await tirage(0);
     ok(await entrer(a, 100, 0));
     let mb = ok(await entrer(b, 100, 1)).match!;
+    await tirage(null);
     let ma = (await etat(a)).match!;
-    const da = deckEnSalleMisee(PAQUET_DE_DEPART, DECK_A).deck, dbk = deckEnSalleMisee(P_B, DECK_B).deck;
-    const { G, j } = await duelDuMatch(ma.match, [da, dbk]);
+    expect([ma.paquet_tire, mb.paquet_tire]).toEqual(["moi", "autre"]);
+    const da = DECK_A;
+    const { G, j } = await duelDuMatch(ma.match, [DECK_A, DECK_A]);
+    expect(G.camps.map((c) => c.paquet.map((x) => x.id))).toEqual([[...PAQUET_DE_DEPART], [...PAQUET_DE_DEPART]]);
     const [ca, cb] = G.camps;
     let vues = 0, relance = false;
     for (;;) {
@@ -170,16 +178,19 @@ describe("deux membres jouent leur deck en salle", () => {
       mb = (await etat(b)).match!;
       expect(ma.moi.main).toEqual(ca.main);
       expect(mb.moi.main).toEqual(cb.main);
-      // chacun voit son deck, et d'en face sa doctrine et son chef, jamais s'il le prépare
+      // chacun voit son deck, le même des deux côtés, et d'en face sa doctrine et son chef, jamais s'il le prépare
       expect(ma.moi.v3).toMatchObject({ doctrine: ESPION, chef: RELANCE });
+      expect(mb.moi.v3).toMatchObject({ doctrine: ESPION, chef: RELANCE });
       expect(ma.moi.reserve).toEqual(ca.reserve.map((c) => c.id));
-      expect(ma.moi.fetiche).toBe(da.fetiche);
+      expect(mb.moi.reserve).toEqual(cb.reserve.map((c) => c.id));
+      expect([ma.moi.fetiche, mb.moi.fetiche]).toEqual([da.fetiche, da.fetiche]);
       expect(mb.autre.v3).toMatchObject({ doctrine: ESPION, chef: RELANCE, chefCetteManche: false });
-      expect(ma.autre.v3).toMatchObject({ doctrine: BOMBARDIER, chef: 0 });
-      expect(mb.autre.vues).toEqual([]);
-      // l'espion de a voit une carte de la main de b
-      expect(ma.autre.vues!.length).toBeLessThanOrEqual(1);
-      for (const id of ma.autre.vues!) expect(cb.main.map((p) => cb.paquet[p]!.id)).toContain(id);
+      expect(ma.autre.v3).toMatchObject({ doctrine: ESPION, chef: RELANCE });
+      // l'espion de chacun voit une carte de la main d'en face
+      for (const [moi, lui] of [[ma, cb], [mb, ca]] as const) {
+        expect(moi.autre.vues!.length).toBeLessThanOrEqual(1);
+        for (const id of moi.autre.vues!) expect(lui.main.map((p) => lui.paquet[p]!.id)).toContain(id);
+      }
       vues += ma.autre.vues!.length;
       expect(JSON.stringify(ma)).not.toMatch(/graine|melange|jete_|pose_|joueur_|user_id|vue_|deck_/);
       if (G.num === 1) {
@@ -200,7 +211,6 @@ describe("deux membres jouent leur deck en salle", () => {
         expect(ma.moi.main).toEqual(ca.main);
         expect(ma.moi.v3?.chefFait).toBe(true);
         refus(await chef(a, ma), "chef_refuse");
-        refus(await chef(b, mb), "chef_refuse");
         relance = true;
       }
       const ja = G.num % 2 ? choisirDefausse(ca, cb) : 0;
@@ -223,6 +233,25 @@ describe("deux membres jouent leur deck en salle", () => {
     expect(j.restants()).toBe(0);
     expect(relance).toBe(true);
     expect(vues).toBeGreaterThan(0);
+  }, LONG);
+
+  it("en salle misée : le sort tire le paquet de b, et a joue ses cartes et son deck, Armure de bronze comprise", async () => {
+    await tirage(1);
+    ok(await entrer(a, 50, 0));
+    const mb = ok(await entrer(b, 50, 1)).match!;
+    await tirage(null);
+    const ma = (await etat(a)).match!;
+    expect([ma.paquet_tire, mb.paquet_tire]).toEqual(["autre", "moi"]);
+    const l = (await db.query<{ pa: string[]; pb: string[]; t: number; na: number; nb: number }>(
+      "select paquet_a as pa, paquet_b as pb, tire as t, numero_a as na, numero_b as nb from internal.main_matchs where id = $1", [ma.match])).rows[0]!;
+    expect(l).toEqual({ pa: P_B, pb: P_B, t: 1, na: 0, nb: 1 });
+    await duelDuMatch(ma.match, [DECK_B, DECK_B]);
+    expect([...ma.moi.paquet].sort()).toEqual([...P_B].sort());
+    expect(ma.moi.v3).toMatchObject({ doctrine: BOMBARDIER, chef: AUTOMATE });
+    expect(ma.autre.v3).toMatchObject({ doctrine: BOMBARDIER, chef: AUTOMATE });
+    expect(ma.moi.reserve).toEqual(DECK_B.reserve);
+    ok(await appel(a, "public.quitter_salle_main_gaulois($1::bigint)", [ma.match]));
+    expect((await etat(b)).dernier).toMatchObject({ match: ma.match, fin: "quitte", verdict: 1 });
   }, LONG);
 
   it("sans mise : le deck réglé joue tel quel, Gaulois unique compris, et le chef se prépare puis se retire", async () => {

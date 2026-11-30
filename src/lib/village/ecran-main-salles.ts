@@ -8,8 +8,7 @@ import { CARTE_DE_LA_MAIN, EMPLACEMENTS, NOMS_DES_CHEFS, NOMS_DES_DOCTRINES } fr
 import type { DeckDeLaMain, Rapport } from "../../../supabase/functions/code-discord/duel/main/index";
 import { errorMessage } from "../compte/errors";
 import type { EtatDeLaMain } from "./contrat-main";
-import { BOURSE_DE_SALLE, SALLES_DE_LA_MAIN, bourseDuDeck, bourseDuPaquet, deckEnSalleMisee, refusDeLaBourse } from "./contrat-main-salles";
-import type { DehorsDuDeck } from "./contrat-main-salles";
+import { SALLES_DE_LA_MAIN } from "./contrat-main-salles";
 import type { EtatDesSallesDeLaMain, MatchDeLaMain, SalleDeLaMain } from "./contrat-main-salles";
 import { nomDeLObjet } from "./ecran-duel";
 import { stateresEnMots } from "./ecran-salles";
@@ -56,12 +55,8 @@ export interface PaquetPourLesSalles {
   cartes: readonly string[];
   /** Le familier qui l'accompagne dans la salle sans mise ; aucun en salle misée. */
   familier: string | null;
-  /** Ses points de bourse. */
-  bourse: number;
   /** Pourquoi il n'entre dans aucune salle (une carte vendue, un familier perdu…), en mots ; null s'il se joue. */
   refus: string | null;
-  /** Pourquoi il n'entre pas en salle misée (la bourse), en mots ; null s'il y entre. */
-  refusMise: string | null;
   /** Son deck réglé (version 3), null : aucun. */
   deck: DeckDeLaMain | null;
 }
@@ -69,53 +64,52 @@ export interface PaquetPourLesSalles {
 /** Les paquets du membre pour les salles : le paquet de départ, puis ses paquets enregistrés, dans l'ordre. */
 export function paquetsPourLesSalles(main: Pick<EtatDeLaMain, "depart" | "paquets" | "decks">): PaquetPourLesSalles[] {
   const deckDu = (n: number): DeckDeLaMain | null => main.decks?.find((d) => d.numero === n) ?? null;
-  // la bourse d'un paquet compte la réserve qui joue en salle misée (30 novembre 2026)
-  const bourse = (cartes: readonly string[], d: DeckDeLaMain | null): number => bourseDuDeck(cartes, deckEnSalleMisee(cartes, d).deck.reserve);
   const depart: PaquetPourLesSalles = {
-    numero: 0, nom: "Le paquet de départ", cartes: main.depart.cartes, familier: main.depart.familier,
-    bourse: bourse(main.depart.cartes, deckDu(0)), refus: null, refusMise: refusDeLaBourse(main.depart.cartes), deck: deckDu(0),
+    numero: 0, nom: "Le paquet de départ", cartes: main.depart.cartes, familier: main.depart.familier, refus: null, deck: deckDu(0),
   };
   return [depart, ...main.paquets.map((p): PaquetPourLesSalles => ({
-    numero: p.numero, nom: `Paquet ${p.numero}`, cartes: p.cartes, familier: p.familier, bourse: bourse(p.cartes, deckDu(p.numero)),
-    refus: p.refus ? errorMessage(p.refus) : null, refusMise: refusDeLaBourse(p.cartes), deck: deckDu(p.numero),
+    numero: p.numero, nom: `Paquet ${p.numero}`, cartes: p.cartes, familier: p.familier,
+    refus: p.refus ? errorMessage(p.refus) : null, deck: deckDu(p.numero),
   }))];
 }
 
 /**
- * Le deck d'un paquet en salle misée, en mots, pour le hall (30 novembre 2026) : ce qui joue (doctrine, chef,
- * fétiche, réserve), la bourse du paquet et de sa réserve, et ce qui reste dehors, chacun avec sa raison.
+ * Le deck d'un paquet en mots, pour le hall : sa doctrine, son chef, sa fétiche, sa réserve, tels qu'ils jouent (30 novembre
+ * 2026 : en salle misée aussi, puisque le paquet tiré joue des deux côtés avec son deck). Sans deck réglé, `parDefaut`.
  */
-export function deckDeSalleEnMots(p: Pick<PaquetPourLesSalles, "cartes" | "deck">): { joue: string[]; bourse: string; dehors: string[]; parDefaut: boolean } {
-  const { deck, dehors } = deckEnSalleMisee(p.cartes, p.deck);
-  const joue = [
-    `Doctrine ${NOMS_DES_DOCTRINES[deck.doctrine] ?? ""}`,
-    deck.chef ? `chef ${NOMS_DES_CHEFS[deck.chef] ?? ""}` : "sans chef",
-    deck.fetiche ? `fétiche ${nomDeLaCarte(deck.fetiche)}` : "sans fétiche",
-    deck.reserve.length ? (deck.reserve.length > 1 ? `réserve de ${deck.reserve.length} cartes` : "réserve d'une carte") : "sans réserve",
-  ];
-  const r = bourseDuPaquet(deck.reserve), n = bourseDuPaquet(p.cartes);
-  const bourse = r ? `Paquet ${n} et réserve ${r} : ${n + r} points sur ${BOURSE_DE_SALLE}.` : `${n} points sur ${BOURSE_DE_SALLE}.`;
-  const mot = (d: DehorsDuDeck): string =>
-    d.raison === "chef" ? `Le chef ${NOMS_DES_CHEFS[d.chef] ?? ""} joue en salle sans mise : en salle misée, seulement les chefs de tout Gaulois.`
-      : d.raison === "rare" ? `${nomDeLaCarte(d.carte)} reste hors de la réserve : ni légendaire, ni de saison, ni divine en salle misée.`
-        : `${nomDeLaCarte(d.carte)} reste hors de la réserve : paquet et réserve comptent ensemble.`;
-  return { joue, bourse, dehors: dehors.map(mot), parDefaut: !p.deck };
+export function deckEnMots(p: Pick<PaquetPourLesSalles, "deck">): { joue: string[]; parDefaut: boolean } {
+  const d = p.deck;
+  if (!d) return { joue: ["Sans doctrine", "sans chef", "sans fétiche", "sans réserve"], parDefaut: true };
+  return {
+    joue: [
+      d.doctrine ? `Doctrine ${NOMS_DES_DOCTRINES[d.doctrine] ?? ""}` : "Sans doctrine",
+      d.chef ? `chef ${NOMS_DES_CHEFS[d.chef] ?? ""}` : "sans chef",
+      d.fetiche ? `fétiche ${nomDeLaCarte(d.fetiche)}` : "sans fétiche",
+      d.reserve.length ? (d.reserve.length > 1 ? `réserve de ${d.reserve.length} cartes` : "réserve d'une carte") : "sans réserve",
+    ],
+    parDefaut: false,
+  };
+}
+
+/** En salle misée, le paquet que le sort a choisi, en mots ; null sans mise (ou d'un serveur d'avant). */
+export function paquetTireEnMots(m: Pick<MatchDeLaMain, "paquet_tire" | "adversaire" | "moi">): string | null {
+  if (!m.paquet_tire) return null;
+  const n = m.moi.paquet.length;
+  if (m.paquet_tire === "moi") return `Le sort a choisi ton paquet : vous jouez tous les deux ses ${n} cartes, avec ton deck.`;
+  const qui = m.adversaire?.nom ? `de ${m.adversaire.nom}` : "d'en face";
+  return `Le sort a choisi le paquet ${qui} : vous jouez tous les deux ses ${n} cartes, avec son deck.`;
 }
 
 /** Pourquoi on ne peut pas entrer dans cette salle avec ce paquet, en mots ; null : on peut. La raison toujours visible. */
 export function raisonDeLaSalle(e: Pick<EtatDesSallesDeLaMain, "ouvert" | "god" | "salles" | "jour" | "solde">, mise: number, paquet: PaquetPourLesSalles): string | null {
   if (paquet.refus) return paquet.refus;
   if (mise === 0) return null;
-  if (paquet.refusMise) return paquet.refusMise;
   if (!e.ouvert) return null;
   if (e.god) return "Le mode GOD est allumé : pas de mise pendant un essai.";
   if (e.jour.joues >= e.jour.au_plus) return `${e.jour.au_plus} matchs misés aujourd'hui : reviens demain.`;
   if (e.solde < mise) return `Il te faut ${stateresEnMots(mise)}.`;
   return e.salles.find((s) => s.mise === mise)?.permise === false ? "Cette salle t'est fermée pour l'instant." : null;
 }
-
-/** Le compteur de bourse d'un paquet (et de la réserve qui joue en salle misée) : « 24 points sur 28 ». */
-export const compteurDeBourse = (p: Pick<PaquetPourLesSalles, "bourse">): string => `${p.bourse} points sur ${BOURSE_DE_SALLE}`;
 
 /** Le nom d'une carte de la main (l'objet de la garde-robe). */
 export function nomDeLaCarte(id: string): string {

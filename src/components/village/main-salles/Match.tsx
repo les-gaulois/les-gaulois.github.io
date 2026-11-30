@@ -7,7 +7,7 @@ import {
 import { FRONTS_EN_MOTS, NOMS_DES_EMPLACEMENTS } from "../../../lib/village/ecran-main";
 import { campDeSalleDuMoteur } from "../../../lib/village/contrat-main-salles";
 import type { MatchDeLaMain } from "../../../lib/village/contrat-main-salles";
-import { cartesDeMonCote, nomDeLaCarte, nomDeLaSalle, rapportDeMonCote } from "../../../lib/village/ecran-main-salles";
+import { cartesDeMonCote, nomDeLaCarte, nomDeLaSalle, paquetTireEnMots, rapportDeMonCote } from "../../../lib/village/ecran-main-salles";
 import { tempsDeLaManche } from "../../../lib/village/ecran-salles";
 import { Etiquette, Px } from "../../jeu/Pixels";
 import { SON } from "../duel/sons-du-duel";
@@ -134,6 +134,7 @@ export function MatchEnDirect({ match: m, lien, retour }: { match: MatchDeLaMain
     void lien.echangerReserve(m.match, m.manche, place, k);
   };
   const enFace = deckDEnFace(m);
+  const tire = paquetTireEnMots(m);
   const vues = m.autre.vues ?? [];
 
   const basculer = (p: number): void => setChoix((s) => {
@@ -167,6 +168,7 @@ export function MatchEnDirect({ match: m, lien, retour }: { match: MatchDeLaMain
         {m.autre.jetees > 0 && <span>{` a jeté ${m.autre.jetees} ${m.autre.jetees > 1 ? "cartes" : "carte"}`}</span>}
         <span>{m.autre.posees > 0 ? ` a posé ${m.autre.posees} ${m.autre.posees > 1 ? "cartes" : "carte"} face cachée.` : " n'a pas encore posé."}</span>
       </p>
+      {tire && <p class="ms-doux" data-testid="main-salles-paquet-tire">{tire}</p>}
       {enFace && <p class="ms-doux" data-testid="main-salles-deck-autre">{enFace}</p>}
       {vues.length > 0 && <p class="ms-vues" data-testid="main-salles-vues">{`Tu vois dans sa main : ${vues.map(nomDeLaCarte).join(", ")}.`}</p>}
       <div class="ms-main" role="group" aria-label="Ta main" data-testid="main-salles-main">

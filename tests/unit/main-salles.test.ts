@@ -6,7 +6,7 @@
  * - l'essai du titulaire tant que la main est fermée : la machine en face, sans mise, rejouée par le moteur ;
  * - deux membres qui jouent un match entier en salle misée, chaque manche rejouée par le moteur nourri du journal du
  *   hasard, la main et la pose d'en face cachées ;
- * - la bourse égale, le mode GOD, le solde, les dix matchs misés du jour, le temps, l'égalité, le départ ;
+ * - le mode GOD, le solde, les dix matchs misés du jour, le temps, l'égalité, le départ ;
  * - la somme des soldes, des mises en jeu et des cagnottes, qui ne bouge jamais ;
  * - les réglages et refus du contrat, les droits, et le fichier que colle le pilote.
  */
@@ -300,11 +300,9 @@ describe("deux membres en salle misée", () => {
   });
   afterAll(fermer);
 
-  it("refuse un paquet hors de la bourse, puis joue un match entier comme le moteur, en cachant la main et la pose d'en face", async () => {
+  it("joue un match entier comme le moteur, en cachant la main et la pose d'en face", async () => {
     const avant = await somme(), pot0 = await cagnotte();
-    expect(bourseDuPaquet(riche.map((c) => c.id))).toBeGreaterThan(BOURSE_DE_SALLE);
-    const r = refus(await entrer(b, 100, 1), "bourse_depassee");
-    expect(r.detail).toEqual({ bourse: bourseDuPaquet(riche.map((c) => c.id)), au_plus: BOURSE_DE_SALLE });
+    // les deux avec le paquet de départ : le paquet tiré au sort (20261130009000) est le même des deux côtés
     let ea = ok(await entrer(a, 100, 0));
     expect(ea.attente).toMatchObject({ mise: 100 });
     expect((await etat(b)).salles.find((s) => s.mise === 100)!.attente).toBe(true);
