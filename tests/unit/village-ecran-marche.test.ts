@@ -26,7 +26,7 @@ const MARCHE = {
 
 describe("la lecture du marché", () => {
   it("reconnaît un objet payant du catalogue, et lui seul", () => {
-    expect(objetDuMarche("tete", "casque-or")).toEqual({ emplacement: "tete", objet: "casque-or", nom: "Casque d'or", rarete: "legendaire" });
+    expect(objetDuMarche("tete", "casque-or")).toEqual({ emplacement: "tete", objet: "casque-or", nom: "Casque du chevalier d'or", rarete: "legendaire" });
     // Un objet gratuit, une case « rien », le corps, un objet inconnu : rien de tout cela ne se vend.
     expect(objetDuMarche("tete", "bonnet")).toBeNull();
     expect(objetDuMarche("tete", "aucun")).toBeNull();
@@ -41,7 +41,7 @@ describe("la lecture du marché", () => {
     expect(marche?.solde).toBe(300);
     expect(marche?.offresMax).toBe(5);
     expect(marche?.offres.map((o) => o.id)).toEqual([1, 2, 3, 4]);
-    expect(marche?.offres[0]).toMatchObject({ nom: "Casque d'or", rarete: "legendaire", prix: 2000, vendeur: "Vendeur 1", a_moi: false });
+    expect(marche?.offres[0]).toMatchObject({ nom: "Casque du chevalier d'or", rarete: "legendaire", prix: 2000, vendeur: "Vendeur 1", a_moi: false });
   });
 
   it("refuse une réponse qui n'a pas la forme du contrat", () => {

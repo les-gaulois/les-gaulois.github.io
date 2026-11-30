@@ -10,7 +10,8 @@ import { CLE_MODELE, GAULOIS_LARGEUR, TENUE_DE_DEPART, casesDuGaulois, tenueAuHa
 import { MODELES } from "../../supabase/functions/code-discord/modeles/index";
 import { momentDeParis } from "../../supabase/functions/code-discord/scene";
 import { ECHELLE_SCENE, HEIGHT, SCENE_Y, WIDTH, dateDuDuel, duelCard, nomSurLImage, renderDuelCard, titreSurLImage } from "../../src/lib/duels-image";
-import type { VictoireEnDuel } from "../../src/lib/duels-discord";
+import { carteEnClair, type CarteDecisive, type VictoireEnDuel } from "../../src/lib/duels-discord";
+import { EMPLACEMENTS_OBJETS, OBJETS } from "../../src/lib/gaulois";
 import { drawnWidth, GazetteFonts, MARGIN, type CardText } from "../../src/lib/gazette-image";
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -157,6 +158,11 @@ describe("l'image d'une victoire en duel", () => {
   const root = process.cwd();
   const fonts = new GazetteFonts(root);
   const draws = (char: string) => fonts.draws(char, "strong");
+  /** Les quatre cartes décisives au nom le plus large, en pixels, avec la vraie police. */
+  const plusLarges: CarteDecisive[] = EMPLACEMENTS_OBJETS.flatMap((emplacement) => Object.keys(OBJETS[emplacement]).map((objet) => ({ emplacement, objet })))
+    .filter((c) => carteEnClair(c))
+    .sort((a, b) => fonts.width(carteEnClair(b)!.nom, "strong", 10) - fonts.width(carteEnClair(a)!.nom, "strong", 10))
+    .slice(0, 4);
   const cas: [string, VictoireEnDuel][] = [
     ["misé", victoire()],
     ["sans mise", victoire({ salle: null })],
@@ -165,6 +171,8 @@ describe("l'image d'une victoire en duel", () => {
     ["sans bannière", victoire({ lieu: null, manches: 1, salle: 25 })],
     ["carte de base", victoire({ carte: { emplacement: "arme", objet: "gourdin" } })],
     ["carte inconnue", victoire({ carte: "inconnue" })],
+    ...plusLarges.map((carte): [string, VictoireEnDuel] => [`misé, nom de carte le plus large : ${carte.objet}`, victoire({ carte, salle: 1000 })]),
+    ["sans mise, nom de carte le plus large", victoire({ carte: plusLarges[0]!, salle: null })],
   ];
   const cards = cas.map(([id, v]) => ({ id, v, card: duelCard(v, fonts.width, draws) }));
 
@@ -182,6 +190,51 @@ describe("l'image d'une victoire en duel", () => {
       }
     }
   });
+  it("un nom de carte trop large passe sur deux lignes entières, à 22 pixels ou plus, sa rareté dessous ; rien ne chevauche ni ne sort de l'image", () => {
+    const bords = (t: CardText) => {
+      const width = drawnWidth(t, fonts.width);
+      const left = t.anchor === "end" ? t.x - width : t.anchor === "middle" ? t.x - width / 2 : t.x;
+      return { left, right: left + width };
+    };
+    // L'encre d'un texte, à peu près : ses capitales au-dessus de la ligne de base, ses jambages dessous s'il en a.
+    const encre = (t: CardText) => ({ ...bords(t), top: t.y - 0.72 * t.size, bottom: t.y + (/[gjpqyQJ,;(]/.test(t.text) ? 0.2 : 0) * t.size });
+    const larges = cards.filter((c) => c.id.includes("nom de carte"));
+    expect(larges).toHaveLength(5);
+    for (const { id, card, v } of larges) {
+      const carte = carteEnClair(v.carte)!;
+      for (const t of card.texts) {
+        expect(t.text.endsWith("…"), `${id} : ${t.text}`).toBe(false);
+        expect(t.y, `${id} : ${t.text}`).toBeLessThanOrEqual(card.height - 8);
+      }
+      const i = card.texts.findIndex((t) => t.text === carte.nom);
+      const j = card.texts.findIndex((t, k) => `${t.text} ${card.texts[k + 1]?.text}` === carte.nom);
+      // Avec la salle, la colonne est étroite : le nom passe sur deux lignes. Sans elle, il tient sur une.
+      if (v.salle === null) expect(i, id).toBeGreaterThanOrEqual(0);
+      else {
+        expect(j, id).toBeGreaterThanOrEqual(0);
+        const [haut, bas] = [card.texts[j]!, card.texts[j + 1]!];
+        expect([bas.x, bas.font, bas.size], id).toEqual([haut.x, haut.font, haut.size]);
+        expect(haut.size, id).toBeGreaterThanOrEqual(22);
+        const rarete = card.texts.find((t) => t.text === `${carte.rareteEnMots}, ${carte.place}`)!;
+        expect(rarete.y, id).toBeGreaterThan(bas.y);
+        // Le filet de la colonne descend jusque sous la rareté.
+        const vitrine = card.rects.find((r) => r.cut === 12)!;
+        const filet = card.rects.find((r) => r.width === 2 && r.x === vitrine.x - 22 && r.height > 26)!;
+        expect(filet.y + filet.height, id).toBeGreaterThanOrEqual(rarete.y);
+        expect(filet.y + filet.height, id).toBeLessThanOrEqual(card.height);
+      }
+      const rangee = card.texts.filter((t) => t.y > SCENE_Y + SCENE_DU_DUEL.hauteur * ECHELLE_SCENE);
+      for (const [k, a] of rangee.entries()) {
+        for (const b of rangee.slice(k + 1)) {
+          const [p, q] = [encre(a), encre(b)];
+          expect(p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom, `${id} : ${a.text} / ${b.text}`).toBe(false);
+        }
+        const vitrine = card.rects.find((r) => r.cut === 12)!;
+        expect(encre(a).bottom > vitrine.y && encre(a).top < vitrine.y + vitrine.height && bords(a).right > vitrine.x && bords(a).left < vitrine.x + vitrine.width, `${id} : ${a.text}`).toBe(false);
+      }
+    }
+  });
+
   it("ne coupe aucun texte des cas ordinaires", () => {
     for (const { id, card } of cards.filter((c) => c.id !== "pseudos longs")) {
       for (const t of card.texts) expect(t.text.endsWith("…"), `${id} : ${t.text}`).toBe(false);
@@ -189,7 +242,7 @@ describe("l'image d'une victoire en duel", () => {
   });
   it("écrit les manches, la carte décisive et la salle, jamais un solde ni un gain", () => {
     const textes = (id: string) => cards.find((c) => c.id === id)!.card.texts.map((t) => plain(t.text));
-    expect(textes("misé")).toEqual(expect.arrayContaining(["MANCHES", "7", "CARTE DÉCISIVE", "Casque d'or", "Légendaire, tête", "SALLE DES", "250", "statères"]));
+    expect(textes("misé")).toEqual(expect.arrayContaining(["MANCHES", "7", "CARTE DÉCISIVE", "Casque du chevalier d'or", "Légendaire, tête", "SALLE DES", "250", "statères"]));
     expect(textes("sans mise").some((t) => /statère|SALLE/.test(t))).toBe(false);
     expect(textes("sans carte")).toEqual(expect.arrayContaining(["FIN DU DUEL", "Tombé sans coup"]));
     expect(textes("sans bannière")).toContain("MANCHE");

@@ -347,6 +347,26 @@ button.cc-carte {
   text-transform: uppercase;
   color: color-mix(in srgb, var(--c-encre) 82%, transparent);
 }
+/* Un nom trop long pour une ligne, même en petites lettres, passe sur deux (`useNomQuiTient`). */
+.cc-nom[data-deux-lignes] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  line-height: 0.95;
+}
+/* « Inspiré de … » : d'où vient l'idée d'un cosmétique, en tout petit sous son type, sur deux lignes au plus (`inspirations.ts`). */
+.cc-inspire {
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font: italic 600 max(7px, calc(var(--u) * 1.8)) / 1.1 var(--font-sans);
+  color: var(--c-encre);
+}
 .cc-tuile {
   flex: none;
   display: inline-block;
@@ -555,7 +575,7 @@ button.cc-carte {
 .cc-carte[data-flottant="plein"] .cc-pied::before {
   background: linear-gradient(to top, color-mix(in srgb, var(--halo) 55%, transparent), transparent);
 }
-.cc-carte[data-flottant] :is(.cc-nom, .cc-type, .cc-pied),
+.cc-carte[data-flottant] :is(.cc-nom, .cc-type, .cc-inspire, .cc-pied),
 .cc-dessus[data-flottant] .cc-puce {
   text-shadow:
     var(--cerne) 0 0 var(--halo),

@@ -21,6 +21,7 @@ import {
   type MarcheSendState,
 } from "../../src/lib/marche-discord";
 import { accrocheDuMarche, boutiqueEnCourt, marcheCard, marcheImageAlt, periodeDuMarche, renderMarcheCard } from "../../src/lib/marche-image";
+import { EMPLACEMENTS_OBJETS, OBJETS } from "../../src/lib/gaulois";
 
 const SITE = "https://x.test/";
 const NOW = new Date("2026-11-19T20:30:00.000Z");
@@ -46,7 +47,7 @@ const annonce = (sorte: "offre" | "demande", id: number, extra: Partial<AnnonceD
   id,
   emplacement: "tete",
   objet: "casque-or",
-  nomObjet: "Casque d'or",
+  nomObjet: "Casque du chevalier d'or",
   rarete: "legendaire",
   prix: 1800,
   prixBoutique: 2500,
@@ -71,7 +72,7 @@ describe("la lecture des offres et demandes", () => {
     expect(lu.demandesJusquA).toBe(5);
     expect(lu.annonces.map(cleDAnnonce)).toEqual(["o11", "d5"]);
     expect(lu.inconnus).toBe(3);
-    expect(lu.annonces[1]).toMatchObject({ sorte: "demande", nomObjet: "Hache", enRayon: false, discord: null, nom: "Gaulois n° 9" });
+    expect(lu.annonces[1]).toMatchObject({ sorte: "demande", nomObjet: "Hache de l'hôtel Overlook", enRayon: false, discord: null, nom: "Gaulois n° 9" });
     expect(lireReponseDuMarche({ ok: false })).toBeNull();
   });
 
@@ -102,8 +103,8 @@ describe("les mots de l'annonce", () => {
     const image: ImageDuMarche = { sorte: "offre", nom: "Brennos", discord: "brennos", annonces: [annonce("offre", 1)] };
     expect(titreDuMarche(image, "@brennos")).toBe("@brennos vend au marché");
     expect(titreDuMarche({ ...image, sorte: "demande", annonces: [annonce("demande", 1), annonce("demande", 2)] }, "X")).toBe("X cherche 2 objets au marché");
-    expect(plain(ligneEnMots(annonce("offre", 1)))).toBe("Casque d'or (tête, rareté légendaire) : 1 800 statères, 2 500 statères à la boutique");
-    expect(plain(ligneEnMots(annonce("demande", 1, { enRayon: false })))).toBe("Casque d'or (tête, rareté légendaire) : cherché au marché, pas en rayon à la boutique cette semaine");
+    expect(plain(ligneEnMots(annonce("offre", 1)))).toBe("Casque du chevalier d'or (tête, rareté légendaire) : 1 800 statères, 2 500 statères à la boutique");
+    expect(plain(ligneEnMots(annonce("demande", 1, { enRayon: false })))).toBe("Casque du chevalier d'or (tête, rareté légendaire) : cherché au marché, pas en rayon à la boutique cette semaine");
     // Le prix d'une demande ne part pas sur Discord : il dirait un minimum du solde de son auteur.
     const demande: ImageDuMarche = { sorte: "demande", nom: "Brennos", discord: null, annonces: [annonce("demande", 2, { prix: 1234 })] };
     expect(plain(annonceDuMarcheEnMots(demande).join(" "))).not.toContain("1 234");
@@ -173,13 +174,26 @@ describe("l'image d'une annonce du marché", () => {
   const root = process.cwd();
   const fonts = new GazetteFonts(root);
   const draws = (char: string) => fonts.draws(char, "strong");
+  /** Les objets qui peuvent aller au marché (payants, ni divins ni de saison), les quatre au nom le plus large dans cette police, en pixels. */
+  const plusLarges = (font: "cases" | "strong") =>
+    EMPLACEMENTS_OBJETS.flatMap((emplacement) =>
+      Object.entries(OBJETS[emplacement])
+        .filter(([, o]) => !o.gratuit && o.rarete && o.rarete !== "divin" && o.rarete !== "saison")
+        .map(([objet, o]) => ({ emplacement, objet, nomObjet: o.nom, rarete: o.rarete as AnnonceDuMarche["rarete"] })),
+    )
+      .sort((a, b) => fonts.width(b.nomObjet, font, 10) - fonts.width(a.nomObjet, font, 10))
+      .slice(0, 4);
   const cas: [string, ImageDuMarche][] = [
     ["une offre", { sorte: "offre", nom: "Brennos", discord: "brennos", annonces: [annonce("offre", 1)] }],
     ["une demande hors du rayon", { sorte: "demande", nom: "Brennos", discord: null, annonces: [annonce("demande", 1, { enRayon: false })] }],
     [
       "quatre offres, nom Discord large",
-      { sorte: "offre", nom: "Brennos", discord: "W".repeat(32), annonces: [annonce("offre", 1), annonce("offre", 2, { emplacement: "arme", objet: "hache", nomObjet: "Hache", rarete: "commun", prix: 90, prixBoutique: 100 }), annonce("offre", 3), annonce("offre", 4, { enRayon: false })] },
+      { sorte: "offre", nom: "Brennos", discord: "W".repeat(32), annonces: [annonce("offre", 1), annonce("offre", 2, { emplacement: "arme", objet: "hache", nomObjet: "Hache de l'hôtel Overlook", rarete: "commun", prix: 90, prixBoutique: 100 }), annonce("offre", 3), annonce("offre", 4, { enRayon: false })] },
     ],
+    ...plusLarges("cases").map((p): [string, ImageDuMarche] => [`une offre, nom d'objet le plus large : ${p.objet}`, { sorte: "offre", nom: "Brennos", discord: "brennos", annonces: [annonce("offre", 1, { ...p, prix: 99_999 })] }]),
+    ["une demande, nom d'objet le plus large", { sorte: "demande", nom: "Brennos", discord: null, annonces: [annonce("demande", 1, plusLarges("cases")[0])] }],
+    ["quatre offres, noms d'objets les plus larges", { sorte: "offre", nom: "Brennos", discord: "W".repeat(32), annonces: plusLarges("strong").map((p, i) => annonce("offre", i + 1, { ...p, prix: 99_999, enRayon: i !== 3 })) }],
+    ["quatre demandes, noms d'objets les plus larges", { sorte: "demande", nom: "Brennos", discord: null, annonces: plusLarges("strong").map((p, i) => annonce("demande", i + 1, p)) }],
   ];
   const cards = cas.map(([id, image]) => ({ id, image, card: marcheCard(image, SITE, fonts.width, draws) }));
 
@@ -192,6 +206,45 @@ describe("l'image d'une annonce du marché", () => {
         expect(plain(t.text).endsWith("…"), `${id} : ${t.text}`).toBe(false);
         expect(left, `${id} : ${t.text}`).toBeGreaterThanOrEqual(0);
         expect(left + width, `${id} : ${t.text}`).toBeLessThanOrEqual(card.width + 0.5);
+        expect(t.y, `${id} : ${t.text}`).toBeLessThanOrEqual(card.height - 8);
+      }
+    }
+  });
+
+  it("un nom trop large passe sur deux lignes entières, à sa taille minimale ou plus ; rien ne chevauche, la rangée reste alignée", () => {
+    const bords = (t: CardText) => {
+      const width = drawnWidth(t, fonts.width);
+      const left = t.anchor === "end" ? t.x - width : t.anchor === "middle" ? t.x - width / 2 : t.x;
+      return { left, right: left + width };
+    };
+    // L'encre d'un texte, à peu près : ses capitales au-dessus de la ligne de base, ses jambages dessous s'il en a.
+    const encre = (t: CardText) => ({ ...bords(t), top: t.y - 0.72 * t.size, bottom: t.y + (/[gjpqyQJ,;(]/.test(t.text) ? 0.2 : 0) * t.size });
+    const larges = cards.filter((c) => /nom d'objet|noms d'objets/.test(c.id));
+    expect(larges).toHaveLength(7);
+    for (const { id, card, image } of larges) {
+      const vitrines = card.rects.filter((r) => r.cut === 18);
+      for (const a of image.annonces) {
+        const i = card.texts.findIndex((t, k) => `${t.text} ${card.texts[k + 1]?.text}` === a.nomObjet);
+        expect(i, `${id} : ${a.nomObjet}`).toBeGreaterThanOrEqual(0);
+        const [haut, bas] = [card.texts[i]!, card.texts[i + 1]!];
+        expect([bas.x, bas.font, bas.size], `${id} : ${a.nomObjet}`).toEqual([haut.x, haut.font, haut.size]);
+        expect(bas.y, `${id} : ${a.nomObjet}`).toBeGreaterThan(haut.y);
+        expect(haut.size, `${id} : ${a.nomObjet}`).toBeGreaterThanOrEqual(image.annonces.length === 1 ? 32 : 17);
+        // Les lignes d'une vitrine restent dans sa colonne.
+        if (vitrines.length > 1) for (const t of [haut, bas]) expect(bords(t).right, `${id} : ${t.text}`).toBeLessThanOrEqual(vitrines.find((v) => v.x === t.x)!.x + vitrines[0]!.width + 0.5);
+      }
+      if (vitrines.length > 1) {
+        const dessous = card.texts.filter((t) => t.y > vitrines[0]!.y + vitrines[0]!.height && t.y < card.height - 40 && !image.annonces.some((a) => a.nomObjet.startsWith(t.text) || a.nomObjet.endsWith(t.text)));
+        expect(new Set(dessous.map((t) => t.y)).size, id).toBe(2);
+      }
+      const contenu = card.texts.filter((t) => t.y > vitrines[0]!.y);
+      for (const [k, a] of contenu.entries()) {
+        for (const b of contenu.slice(k + 1)) {
+          const [p, q] = [encre(a), encre(b)];
+          expect(p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom, `${id} : ${a.text} / ${b.text}`).toBe(false);
+        }
+        // Rien n'entre dans une vitrine.
+        for (const v of vitrines) expect(encre(a).bottom > v.y && encre(a).top < v.y + v.height && bords(a).right > v.x && bords(a).left < v.x + v.width, `${id} : ${a.text}`).toBe(false);
       }
     }
   });

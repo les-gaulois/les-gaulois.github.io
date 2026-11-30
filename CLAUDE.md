@@ -82,7 +82,7 @@ Le détail, fichier par fichier, est dans `docs/CARTE-DU-PROJET.md` : le lire av
 ### Licences
 
 - Le site est sous AGPL-3.0-only (`LICENSE`, `NOTICE.md`). Le code d'OpenFront (AGPL) et son dossier `resources/` (CC BY-SA 4.0) se réutilisent seulement avec : origine, modification et date en tête du fichier, mention « © OpenFront and Contributors » visible, ligne ajoutée au tableau de `NOTICE.md`. Jamais : son dossier `proprietary/`, les assets de son CDN, son logo, ni une mise en page qui ferait passer le site pour officiel. Détail : skill `donnees-openfront`.
-- Aucune référence à Astérix, pas de copie du site du clan [FR], pas de marque Discord : texte seul sur le bouton.
+- Aucune référence à Astérix ni Tintin, pas de copie du site du clan [FR], pas de marque Discord : texte seul sur le bouton.
 
 ### Design et accessibilité
 
@@ -104,7 +104,7 @@ Le détail de chaque règle et son histoire : `docs/CARTE-DU-PROJET.md`, « Le v
 - **Statères** : 60 par point rapporté au clan (30 jusqu'au 27 novembre 2026), jamais « des victoires » ; ils ne s'achètent pas. Le solde ne se montre qu'à son titulaire, aucun classement des plus riches ; les totaux de l'onglet Village de la Direction s'affichent sans seuil. Seules créations de statères : les points, la loterie, le don du titulaire, les jetons de « La main de Gaulois » (100 statères versés au solde par victoire sur un autre membre, 6 par jour au plus, un par adversaire et par jour, seulement un jour joué avec le clan, jamais en mode GOD), et une fois chacun le trop-payé rendu du 21 novembre 2026 et novembre doublé du 27 novembre 2026 (nature `points_doubles`). Ne pas en ajouter d'autre.
 - **Pas de temps réel** venu d'OpenFront (le robot ne voit que l'état vocal, toutes les 5 minutes) : l'écran le dit. Exceptions : les salles et le match en direct du duel, la grande table du casino, relus chaque seconde, sans abonnement temps réel.
 - **L'API Claude** n'écrit plus rien pour le site : toute dépense ou tout usage se demande au pilote, et une clé n'entre jamais dans le dépôt. Le coffre du druide est fermé ; le duel et le casino tiennent la promesse d'un jeu.
-- Aucun dessin ne rappelle une œuvre existante ; pas de case pour cacher son Gaulois aux autres membres.
+- Clins d'œil en pièces banales, nom du héros seul dans `inspirations.ts` ; rien pour cacher son Gaulois.
 - **Familiers** (100) : seulement dans leur pochette, 1 000 statères (le serveur refuse moins de 500), jamais deux fois le même, jamais à la boutique ni au marché. **Trésors des bannières** (20) : seulement dans la pochette des bannières, 1 000 statères, jamais deux fois ; 40 pochettes sur 100 rendent 20 à 60 % du prix.
 - **Divin** : quatre tenues de cinq pièces, seulement dans la pochette surprise, dix fois moins souvent qu'un légendaire ; jamais à la boutique ni au marché ; la fusion de la forge (trois objets d'une rareté pour un de la suivante) s'arrête au légendaire.
 - **Gaulois uniques** (11 corps) : boutique de 6 000 à 15 000 statères (`internal.modeles_prix`) ou pochette à 1 600, qui rend 85 fois sur 100 de 20 à 60 % du prix, sinon un unique jamais reçu ; jamais au marché. Ne pas reproposer le champignon, l'esprit du chêne, la grenouille ni le golem.

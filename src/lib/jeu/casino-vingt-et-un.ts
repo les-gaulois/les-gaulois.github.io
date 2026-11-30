@@ -142,7 +142,7 @@ export const TENUES_DES_FIGURES: readonly (readonly [Tenue, Tenue, Tenue])[] = [
   ],
 ];
 /** Le druide du conseil. */
-export const TENUE_DU_DRUIDE: Tenue = { cheveux: "longs", teinte_cheveux: "blanc", barbe: "fleuve", yeux: "vifs", tete: "capuche", haut: "cape-capuche" };
+export const TENUE_DU_DRUIDE: Tenue = { cheveux: "longs", teinte_cheveux: "blanc", barbe: "fleuve", yeux: "vifs", tete: "aucun", haut: "cape-capuche" };
 
 /** Les `h` premières rangées d'un vrai Gaulois, sans rognage (48 points de large). */
 function gauloisEntier(t: Tenue, h: number): Toile {

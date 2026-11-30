@@ -75,6 +75,9 @@ const FAMILLE_DE_CHAQUE_ARME: Readonly<Record<string, FamilleDArme>> = {
   "epee-bronze": "lame",
   "epee-flamboyante": "lame",
   "epee-or": "lame",
+  // L'ancien râteau, devenu le 29 novembre 2026 un gant aux quatre lames : il griffe en arc. Une hampe glisse dans
+  // la main, et le gant, qui est la main, partirait sans elle.
+  rateau: "lame",
   // Les masses : elles s'abattent de haut.
   gourdin: "masse",
   hache: "masse",
@@ -94,7 +97,6 @@ const FAMILLE_DE_CHAQUE_ARME: Readonly<Record<string, FamilleDArme>> = {
   trident: "hampe",
   "lance-ceremonie": "hampe",
   "baton-marche": "hampe",
-  rateau: "hampe",
   drapeau: "hampe",
   etendard: "hampe",
   "fourchette-geante": "hampe",

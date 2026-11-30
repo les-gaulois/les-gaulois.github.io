@@ -2,6 +2,8 @@
  * La garde-robe du village, lot « bas » : tout ce qui se porte sous la ceinture (braies, jupes, pagnes, jambières et
  * quelques drôleries). Dessins originaux de Claude Fable 5.2, faits pour le clan [GAL] le 14 novembre 2026 ; aucun
  * n'emprunte un personnage, un objet ni une tenue à une œuvre existante.
+ * Le 29 novembre 2026, quelques-uns ont pris un nom, parfois un dessin, qui fait un clin d'œil à un film ou à un
+ * manga : toujours un objet ordinaire, jamais le visage, le logo ni un dessin officiel d'un personnage.
  *
  * Un bas va des rangées 46 à 57 ; la rangée 46 passe sous l'ourlet du haut, les bottes passent par-dessus dès la
  * rangée 55 (53 pour des bottes hautes). Deux objets montent plus haut que la zone du bas, par leurs bretelles, qu'on
@@ -88,21 +90,21 @@ export const LOT_BAS: readonly ObjetDuLot[] = [
   {
     emplacement: "bas",
     id: "braies-courtes",
-    nom: "Braies courtes",
+    nom: "Short du futur roi des pirates",
     rarete: "commun",
     gratuit: false,
-    couleurs: { p: "#d1a52e", P: "#9c7a1f" },
+    couleurs: { p: "#3f6fb8", P: "#2b4f88" },
     dessin: {
       y: 46,
       lignes: [
-        "..............klllllllllllllllllLk..............",
+        "..............kjjjjjjjjjjjjjjjjjJk..............",
         "..............kpppppppppppppppppPk..............",
         "..............kppppppppPPpppppppPk..............",
         "..............kpppppppPPPPppppppPk..............",
-        ".............kpppppppPPPPPPppppppPk.............",
         ".............kpppppppPPkkPpppppppPk.............",
-        ".............kPPPPPPPPkkkkPPPPPPPPk.............",
-        ".............kkkkkkkkk....kkkkkkkkk.............",
+        ".............kxxXxxxXxkkkkxXxxxXxxk.............",
+        ".............kXxxXxXxXk..kXxXxxXxXk.............",
+        ".............kkkkkkkkkk..kkkkkkkkkk.............",
       ],
     },
   },
@@ -272,7 +274,7 @@ export const LOT_BAS: readonly ObjetDuLot[] = [
   {
     emplacement: "bas",
     id: "kilt-carreaux",
-    nom: "Kilt à carreaux",
+    nom: "Kilt du Highlander",
     rarete: "peu-commun",
     gratuit: false,
     couleurs: { p: "#b03a30", P: "#7e2620", q: "#2f5a44", Q: "#1e3d2e" },
@@ -547,7 +549,7 @@ export const LOT_BAS: readonly ObjetDuLot[] = [
   {
     emplacement: "bas",
     id: "pantalon-bouffant",
-    nom: "Pantalon bouffant",
+    nom: "Pantalon du voleur à la lampe",
     rarete: "epique",
     gratuit: false,
     couleurs: { p: "#a83a8c", P: "#7a2866", q: "#d06ab4" },

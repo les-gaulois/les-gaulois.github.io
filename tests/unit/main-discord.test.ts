@@ -8,7 +8,8 @@ import {
   victoireImageAlt, type LectureDesMains, type MainsSendState, type ServeurDesMains, type VictoireSurLeBoss,
 } from "../../src/lib/main-discord";
 import { HEIGHT, WIDTH, mainCard, titreSurLImage } from "../../src/lib/main-image";
-import { TENUE_DE_DEPART } from "../../src/lib/gaulois";
+import { EMPLACEMENTS_OBJETS, OBJETS, TENUE_DE_DEPART } from "../../src/lib/gaulois";
+import { drawnWidth, GazetteFonts, type CardText } from "../../src/lib/gazette-image";
 import { FAMILIERS } from "../../supabase/functions/code-discord/familiers/index";
 
 const SITE = "https://x.test/";
@@ -101,5 +102,62 @@ describe("l'image", () => {
       for (const t of card.texts) expect(t.x >= 0 && t.x <= WIDTH && t.y > 0 && t.y < HEIGHT).toBe(true);
     }
     expect(titreSurLImage(v1())).toBe("Brennos bat le Dragon rouge");
+  });
+
+  describe("avec les vraies polices et les noms les plus larges du catalogue", () => {
+    const fonts = new GazetteFonts(process.cwd());
+    const bords = (t: CardText) => {
+      const width = drawnWidth(t, fonts.width);
+      const left = t.anchor === "end" ? t.x - width : t.anchor === "middle" ? t.x - width / 2 : t.x;
+      return { left, right: left + width };
+    };
+    // L'encre d'un texte, à peu près : ses capitales au-dessus de la ligne de base, ses jambages dessous s'il en a.
+    const encre = (t: CardText) => ({ ...bords(t), top: t.y - 0.72 * t.size, bottom: t.y + (/[gjpqyQJ,;(]/.test(t.text) ? 0.2 : 0) * t.size });
+    const victoireAvec = (cartes: string[]) => lu(ligne(1, { belle: { manche: 2, score: 99, combinaison: 4, cartes } })).victoires[0]!;
+    // Les cartes que la main sait lire, du nom le plus large au moins large, en pixels : six au plus sur l'image (cinq places, une de plus à la mobilisation).
+    const cartes = EMPLACEMENTS_OBJETS.flatMap((e) => Object.entries(OBJETS[e]).map(([id, o]) => ({ id, nom: o.nom })))
+      .filter((c) => lu(ligne(1, { belle: { manche: 1, score: 1, combinaison: 0, cartes: [c.id] } })).victoires.length === 1)
+      .sort((a, b) => fonts.width(b.nom, "strong", 10) - fonts.width(a.nom, "strong", 10));
+    const cas = [1, 5, 6].map((n) => ({ n, v: victoireAvec(cartes.slice(0, n).map((c) => c.id)) }));
+
+    it("aucun texte n'est coupé ni ne sort de l'image ; un nom trop large passe sur deux lignes entières, à 16 pixels ou plus", () => {
+      for (const { n, v } of cas) {
+        const card = mainCard(v, fonts.width);
+        for (const t of card.texts) {
+          const { left, right } = bords(t);
+          expect(t.text.endsWith("…"), `${n} : ${t.text}`).toBe(false);
+          expect(left, `${n} : ${t.text}`).toBeGreaterThanOrEqual(0);
+          expect(right, `${n} : ${t.text}`).toBeLessThanOrEqual(WIDTH + 0.5);
+          expect(t.y, `${n} : ${t.text}`).toBeLessThanOrEqual(HEIGHT - 8);
+        }
+        for (const c of v.belle.cartes) {
+          const i = card.texts.findIndex((t, k) => `${t.text} ${card.texts[k + 1]?.text}` === c.nom);
+          expect(i, `${n} : ${c.nom}`).toBeGreaterThanOrEqual(0);
+          const [haut, bas] = [card.texts[i]!, card.texts[i + 1]!];
+          expect([bas.x, bas.size, bas.anchor], `${n} : ${c.nom}`).toEqual([haut.x, haut.size, "middle"]);
+          expect(bas.y, `${n} : ${c.nom}`).toBeGreaterThan(haut.y);
+          expect(haut.size, `${n} : ${c.nom}`).toBeGreaterThanOrEqual(16);
+        }
+      }
+    });
+
+    it("rien ne chevauche : ni deux noms voisins, ni un nom et sa rareté, ni une vitrine ; les raretés restent alignées", () => {
+      for (const { n, v } of cas) {
+        const card = mainCard(v, fonts.width);
+        const vitrines = card.rects.filter((r) => r.cut === 18);
+        expect(vitrines, `${n}`).toHaveLength(n);
+        const contenu = card.texts.filter((t) => t.y > vitrines[0]!.y);
+        for (const [k, a] of contenu.entries()) {
+          for (const b of contenu.slice(k + 1)) {
+            const [p, q] = [encre(a), encre(b)];
+            expect(p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom, `${n} : ${a.text} / ${b.text}`).toBe(false);
+          }
+          for (const r of vitrines) expect(encre(a).bottom > r.y && encre(a).top < r.y + r.height && bords(a).right > r.x && bords(a).left < r.x + r.width, `${n} : ${a.text}`).toBe(false);
+        }
+        const raretes = card.texts.filter((t) => t.font === "body" && t.anchor === "middle");
+        expect(raretes, `${n}`).toHaveLength(n);
+        expect(new Set(raretes.map((t) => t.y)).size, `${n}`).toBe(1);
+      }
+    });
   });
 });

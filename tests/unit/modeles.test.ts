@@ -74,7 +74,7 @@ describe("les Gaulois uniques dessinés", () => {
     for (const m of MODELES) {
       expect(m.id, m.id).toMatch(/^[a-z][a-z-]{0,39}$/);
       expect(m.nom.length, m.id).toBeGreaterThan(0);
-      expect(m.nom.length, m.id).toBeLessThanOrEqual(32);
+      expect(m.nom.length, m.id).toBeLessThanOrEqual(40);
       expect(m.description, m.id).toMatch(/^[A-ZÀ-Ý].*\.$/);
       expect(m.description.length, m.id).toBeLessThanOrEqual(200);
       expect(`${m.nom} ${m.description}`, m.id).not.toMatch(/openfront|ast[ée]rix|ob[ée]lix|potion magique/i);
@@ -123,7 +123,7 @@ describe("le Gaulois qui porte un modèle", () => {
     expect(lireTenue({ ...TENUE_DE_DEPART, [CLE_MODELE]: 3 })).toBeNull();
     expect(lireTenue({ ...TENUE_DE_DEPART, [CLE_MODELE]: null })).toBeNull();
     expect(lireTenue({ ...avec("dragon"), autre: "x" })).toBeNull();
-    expect(modeleDuGaulois(avec("loup"))?.nom).toBe("Loup");
+    expect(modeleDuGaulois(avec("loup"))?.nom).toBe("Loup-garou de la pleine lune");
     expect(modeleDuGaulois(TENUE_DE_DEPART)).toBeNull();
   });
 
@@ -173,7 +173,7 @@ describe("le Gaulois qui porte un modèle", () => {
 
   it("se dit en mots : le modèle d'abord, sans la peau humaine", () => {
     const mots = decrireGaulois(avec("magma"));
-    expect(mots).toMatch(/^Gaulois en pixels, Gaulois unique : gaulois de magma\. /);
+    expect(mots).toMatch(/^Gaulois en pixels, Gaulois unique : démon de la Moria\. /);
     expect(mots).not.toMatch(/Peau/);
     expect(mots).toMatch(/Haut : tunique bleue/);
     expect(decrireGaulois(TENUE_DE_DEPART)).toMatch(/^Gaulois en pixels\. Peau : claire/);

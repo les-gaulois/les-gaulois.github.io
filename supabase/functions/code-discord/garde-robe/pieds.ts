@@ -2,6 +2,8 @@
  * La garde-robe du village, lot « pieds » : vingt-cinq paires à mettre aux pieds, des sabots de bois aux bottes
  * couronnées. Dessins originaux de Claude Fable 5.2, faits pour le clan [GAL] le 14 novembre 2026 ; aucun n'emprunte un
  * personnage, un objet ni une tenue à une œuvre existante.
+ * Le 29 novembre 2026, quelques-uns ont pris un nom, parfois un dessin, qui fait un clin d'œil à un film ou à un
+ * manga : toujours un objet ordinaire, jamais le visage, le logo ni un dessin officiel d'un personnage.
  */
 import type { ObjetDuLot } from "../gaulois.ts";
 
@@ -134,7 +136,7 @@ export const LOT_PIEDS: readonly ObjetDuLot[] = [
   {
     emplacement: "pieds",
     id: "chaussettes-trouees",
-    nom: "Chaussettes trouées",
+    nom: "Chaussette de l'elfe libre",
     rarete: "commun",
     gratuit: false,
     dessin: {
@@ -202,7 +204,7 @@ export const LOT_PIEDS: readonly ObjetDuLot[] = [
   {
     emplacement: "pieds",
     id: "bottes-cavalier",
-    nom: "Bottes de cavalier",
+    nom: "Bottes du Chat botté",
     rarete: "peu-commun",
     gratuit: false,
     couleurs: { p: "#4a4552", P: "#2f2c38", q: "#8a8496" },
@@ -341,7 +343,7 @@ export const LOT_PIEDS: readonly ObjetDuLot[] = [
   {
     emplacement: "pieds",
     id: "bottes-eperons",
-    nom: "Bottes à éperons",
+    nom: "Bottes du shérif jouet",
     rarete: "epique",
     gratuit: false,
     dessin: {

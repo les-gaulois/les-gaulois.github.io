@@ -87,7 +87,7 @@ export const LOT_C: readonly ModeleDuGaulois[] = [
   },
   {
     id: "loup",
-    nom: "Loup",
+    nom: "Loup-garou de la pleine lune",
     description:
       "Un Gaulois loup à la fourrure grise et au ventre crème, oreilles dressées, truffe noire, épaisse collerette de fourrure, queue touffue à pointe claire et petites griffes.",
     couleurs: {

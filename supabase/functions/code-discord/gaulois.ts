@@ -17,7 +17,8 @@
  *
  * Les dessins sont originaux, faits pour le clan [GAL] le 13 novembre 2026. Aucun n'emprunte un personnage, un objet ni
  * une tenue à une œuvre existante : ni casque ailé, ni menhir, ni serpe, ni potion ; un nouvel objet se juge aussi
- * assemblé avec les autres.
+ * assemblé avec les autres. Exception voulue par le pilote le 29 novembre 2026 : des clins d'œil à un film ou à un
+ * manga, toujours en objets ordinaires (`src/lib/village/inspirations.ts`).
  *
  * Une grille s'écrit rangée par rangée, 48 cases de large ; « . » est une case vide, chaque autre lettre une couleur
  * (`FIXES`, la peau, les cheveux, puis les couleurs propres à l'objet). Une minuscule est la couleur, sa majuscule son
@@ -516,40 +517,24 @@ const DESSINS = {
       ],
     },
     "capuche": {
-      y: 4,
+      y: 1,
       lignes: [
-        ".................kkkkkkkkkkkkkk.................",
-        "...............kkpppppppppppppPkk...............",
-        "...............kpppppppppppppppPk...............",
-        ".............kkpppppppppppppppppPkk.............",
-        ".............kpppppppppppppppppppPk.............",
-        "...........kkpppppppppppppppppppppPkk...........",
-        "...........kPPPPPPPppppppppppPPPPPPPk...........",
-        ".........kkPPPPPPPPPPppppppPPPPPPPPPPkk.........",
-        ".........kPPPPPPPPPPPPPPPPPPPPPPPPPPPPk.........",
-        "........kPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPk........",
-        "........kppPPPPPPPPPPPPPPPPPPPPPPPPPPpPk........",
-        "........kpppPPkkkkkkkkkkkkkkkkkkkkPPppPk........",
-        "........kpppPP....................PPppPk........",
-        "........kpppPP....................PPppPk........",
-        "........kpppPP....................PPppPk........",
-        "........kpppPP....................PPppPk........",
-        "........kpppPP....................PPppPk........",
-        "........kpppPP....................PPppPk........",
-        "........kpppPP....................PPppPk........",
-        "........kpppPP....................PPppPk........",
-        "........kpppPP....................PPppPk........",
-        "........kpppPP....................PPppPk........",
-        "........kpppPP....................PPppPk........",
-        "........kpppPP....................PPppPk........",
-        "........kpppPP....................PPppPk........",
-        "........kpppPP....................PPppPk........",
-        "........kpppPP....................PPppPk........",
-        "........kpppPPP..................PPPppPk........",
-        "........kPppPPPPP..............PPPPPppPk........",
-        "........kkPpPPPPPP............PPPPPPpPkk........",
-        "........kkkPPPPPPPkk........kkPPPPPPPkkk........",
-        ".........kkkkkkkkkkk........kkkkkkkkkkk.........",
+        ".....................................kk.........",
+        "...................................kkPk.........",
+        "........krRk.....................kkpPPk.........",
+        ".........krRk..................kkppPPk..........",
+        ".........krRk................kkppppPPk..........",
+        "..........krRk.............kkppppppPPk..........",
+        "...........krRk..........kkppppppppPPk..........",
+        "...........krRk.......kkkpppppppppPPk...........",
+        "............krRk....kkppppppppppppPPk...........",
+        ".............krRk.kkppppppppppppppPPk...........",
+        ".............krRkkppppppppppppppppPPk...........",
+        "..............krRppppppppppppppppPPk............",
+        "............kkpppppppppppppppppppPPk............",
+        "...........kqqqqqqqqqqqqqqqqqqqqqqqqk...........",
+        "...........kQQQQQQQQQQQQQQQQQQQQQQQQk...........",
+        "...........kkkkkkkkkkkkkkkkkkkkkkkkkk...........",
       ],
     },
     "casque": {
@@ -820,14 +805,21 @@ const DESSINS = {
         "...................kkkkkkkkkk...................",
         ".................kkddddddddDDkk.................",
         "................kddddddddddddDDk................",
-        "......kkk.....kkdddddddbwrdddddDkk.....kkk......",
-        ".....kdddkkkkkddddddddbbwrrdddddDDkkkkkdDDk.....",
-        ".....kddddddddddddddddbbwrrddddddddddddDDDk.....",
-        ".....kgdddddddddddddddddwdddddddddddddDDDGk.....",
+        "......kkk.....kkdddddddddddddddDkk.....kkk......",
+        ".....kdddkkkkkddddddddddddddddddDDkkkkkdDDk.....",
+        ".....kdddddddddddddddddddddddddddddddddDDDk.....",
+        ".....kgdddddddddddddddddddddddddddddddDDDGk.....",
         "......kggggdddddddddddddddddddddddDDGGGGGk......",
         ".......kkGggggggggggggggggggggggggggGGGkk.......",
         ".........kkkGGGGGGGGGGGGGGGGGGGGGGGGkkk.........",
         "............kkkkkkkkkkkkkkkkkkkkkkkk............",
+        "........kRrrkrrrrrrrrrrrrrrrrrrrrrRk............",
+        ".......kRkRk....................................",
+        ".......kRkyk....................................",
+        ".......kykRk....................................",
+        ".......kRkwk....................................",
+        ".......kwk.k....................................",
+        "........k.......................................",
       ],
     },
     "couronne": {
@@ -1188,15 +1180,11 @@ const DESSINS = {
       ],
     },
     "bottes-ecarlates": {
-      y: 53,
+      y: 57,
       lignes: [
-        "..............kkkkkkkkkkkkkkkkkkkk..............",
-        "..............kyggggggGkkyggggggGk..............",
-        "..............krorrrrrRkkrorrrrrRk..............",
-        "..............krrrrrrrRkkrrrrrrrRk..............",
-        ".............kRRRRygRRRkkRRRygRRRRk.............",
-        ".............krrrrrrrrRkkrrrrrrrrRk.............",
-        "............krrrrrrrrRkkkkrrrrrrrrRk............",
+        ".............kkkkkkkkkkkkkkkkkkkkkk.............",
+        ".............krwrrrrwrRkkrrwrrrrwRk.............",
+        "............krrrwrrrrRkkkkrrrrwrrrRk............",
         "............kkRRRRRRRkkkkkkRRRRRRRkk............",
         ".............kkkkkkkkkkkkkkkkkkkkkk.............",
       ],
@@ -1894,9 +1882,9 @@ const CATALOGUE_DU_LOT_1: Catalogue = {
     aucun: rien("Tête nue"),
     bonnet: couvrant(gratuit("Bonnet de laine", DESSINS.tete.bonnet, { ...ROUGE, ...SECOND_LIN })),
     bandeau: boutique("Bandeau", "commun", DESSINS.tete.bandeau, ROUGE),
-    "chapeau-paille": couvrant(boutique("Chapeau de paille", "commun", DESSINS.tete["chapeau-paille"], { ...PAILLE, ...SECOND_ROUGE })),
+    "chapeau-paille": couvrant(boutique("Chapeau du futur roi des pirates", "commun", DESSINS.tete["chapeau-paille"], { ...PAILLE, ...SECOND_ROUGE })),
     beret: couvrant(boutique("Béret", "commun", DESSINS.tete.beret, BLEU_NUIT)),
-    capuche: couvrant(boutique("Capuche", "peu-commun", DESSINS.tete.capuche, VERT)),
+    capuche: couvrant(boutique("Bonnet de l'enfant qui ne grandit pas", "peu-commun", DESSINS.tete.capuche, { p: "#4f8a3a", P: "#36622a", q: "#3f7330", Q: "#2b5020" })),
     "casque-cuir": couvrant(boutique("Casque de cuir", "peu-commun", DESSINS.tete["casque-cuir"])),
     marmite: couvrant(boutique("Marmite", "peu-commun", DESSINS.tete.marmite)),
     casque: couvrant(boutique("Casque de fer", "epique", DESSINS.tete.casque)),
@@ -1905,8 +1893,8 @@ const CATALOGUE_DU_LOT_1: Catalogue = {
     slip: boutique("Slip", "epique", DESSINS.tete.slip),
     "casque-crete": couvrant(boutique("Casque à crête", "mystique", DESSINS.tete["casque-crete"])),
     cone: couvrant(boutique("Cône de chantier", "mystique", DESSINS.tete.cone)),
-    tricorne: couvrant(boutique("Tricorne", "mystique", DESSINS.tete.tricorne)),
-    "casque-or": couvrant(boutique("Casque d'or", "legendaire", DESSINS.tete["casque-or"])),
+    tricorne: couvrant(boutique("Tricorne du capitaine de la Perle noire", "mystique", DESSINS.tete.tricorne, { d: "#5b3a22", D: "#3d2615", g: "#4a2f1b", G: "#33200f" })),
+    "casque-or": couvrant(boutique("Casque du chevalier d'or", "legendaire", DESSINS.tete["casque-or"])),
     couronne: boutique("Couronne", "legendaire", DESSINS.tete.couronne),
   },
   haut: {
@@ -1924,7 +1912,7 @@ const CATALOGUE_DU_LOT_1: Catalogue = {
     aucun: rien("Pagne"),
     braies: gratuit("Braies brunes", DESSINS.bas.braies, BRUN),
     "braies-carreaux": gratuit("Braies à carreaux", DESSINS.bas["braies-carreaux"], { ...VERT, ...SECOND_JAUNE }),
-    "braies-bleues": boutique("Braies bleues", "commun", DESSINS.bas["braies-bleues"], { ...BLEU, ...SECOND_LIN }),
+    "braies-bleues": boutique("Jean du shérif jouet", "commun", DESSINS.bas["braies-bleues"], { ...BLEU, ...SECOND_LIN }),
     "braies-rayees": boutique("Braies rayées", "peu-commun", DESSINS.bas["braies-rayees"], { ...BRUN, ...SECOND_ROUGE }),
     "braies-cuir": boutique("Braies cloutées", "epique", DESSINS.bas["braies-cuir"]),
     "jambieres-bronze": boutique("Jambières de bronze", "mystique", DESSINS.bas["jambieres-bronze"]),
@@ -1933,23 +1921,23 @@ const CATALOGUE_DU_LOT_1: Catalogue = {
   pieds: {
     nus: rien("Pieds nus"),
     bottes: gratuit("Bottes de cuir", DESSINS.pieds.bottes),
-    sandales: boutique("Sandales", "commun", DESSINS.pieds.sandales),
+    sandales: boutique("Sandales du futur roi des pirates", "commun", DESSINS.pieds.sandales),
     "bottes-fourrees": boutique("Bottes fourrées", "peu-commun", DESSINS.pieds["bottes-fourrees"]),
     "bottes-fer": boutique("Bottes ferrées", "epique", DESSINS.pieds["bottes-fer"]),
-    "bottes-ecarlates": boutique("Bottes écarlates", "mystique", DESSINS.pieds["bottes-ecarlates"]),
+    "bottes-ecarlates": boutique("Souliers du chemin de briques jaunes", "mystique", DESSINS.pieds["bottes-ecarlates"], { r: "#d81d36", R: "#8f1424", w: "#ffd6dc" }),
     "bottes-or": boutique("Bottes dorées", "legendaire", DESSINS.pieds["bottes-or"]),
   },
   arme: {
     aucune: rien("Mains nues"),
     gourdin: gratuit("Gourdin", DESSINS.arme.gourdin),
     baguette: boutique("Baguette de pain", "commun", DESSINS.arme.baguette),
-    poele: boutique("Poêle", "commun", DESSINS.arme.poele),
-    hache: boutique("Hache", "peu-commun", DESSINS.arme.hache),
+    poele: boutique("Poêle de la princesse aux longs cheveux", "commun", DESSINS.arme.poele),
+    hache: boutique("Hache de l'hôtel Overlook", "peu-commun", DESSINS.arme.hache),
     "bouclier-bois": boutique("Bouclier de bois", "peu-commun", DESSINS.arme["bouclier-bois"]),
     poulet: boutique("Poulet en caoutchouc", "peu-commun", DESSINS.arme.poulet),
-    talkie: boutique("Talkie-walkie", "peu-commun", DESSINS.arme.talkie),
-    epee: boutique("Épée de fer", "epique", DESSINS.arme.epee),
-    arc: boutique("Arc", "epique", DESSINS.arme.arc),
+    talkie: boutique("Talkie-walkie de Hawkins", "peu-commun", DESSINS.arme.talkie),
+    epee: boutique("Épée tirée du rocher", "epique", DESSINS.arme.epee),
+    arc: boutique("Arc du geai moqueur", "epique", DESSINS.arme.arc),
     drapeau: boutique("Drapeau du clan", "epique", DESSINS.arme.drapeau),
     masse: boutique("Masse d'armes", "mystique", DESSINS.arme.masse),
     "lance-patates": boutique("Lance-patates", "mystique", DESSINS.arme["lance-patates"]),
@@ -2286,20 +2274,23 @@ export function vignetteDeLObjet(emplacement: Emplacement, id: string, tenue: Te
 /** L'espace insécable avant « : », selon l'usage français. */
 const NBSP = String.fromCharCode(0xa0);
 
+/** Un nom dans une phrase : sa première lettre en minuscule, les noms propres gardés (« bandeau du ninja de la Feuille »). */
+const dansLaPhrase = (nom: string): string => nom.charAt(0).toLowerCase() + nom.slice(1);
+
 /** Le Gaulois en mots, pour qui ne voit pas l'image : son texte de remplacement, sur le site comme sur Discord. */
 export function decrireGaulois(tenue: Tenue): string {
   const parties = EMPLACEMENTS.map((emplacement) => {
     const porte = OBJETS[emplacement][objetPorte(tenue, emplacement)];
     if (!porte) return null;
     const teinte = emplacement === "cheveux" ? POILS[tenue[TEINTE_CHEVEUX] as keyof typeof POILS]?.nom : undefined;
-    const mots = [porte.nom, teinte].filter(Boolean).join(", ").toLowerCase();
+    const mots = [porte.nom, teinte].filter((m): m is string => Boolean(m)).map(dansLaPhrase).join(", ");
     return `${NOMS_EMPLACEMENTS[emplacement]}${NBSP}: ${mots}`;
   }).filter(Boolean);
   const modele = modeleDuGaulois(tenue);
   // Un Gaulois unique se dit d'abord, à la place de la peau, que son corps ne montre pas.
   if (modele) {
     const peau = `${NOMS_EMPLACEMENTS.peau}${NBSP}:`;
-    return `Gaulois en pixels, Gaulois unique${NBSP}: ${modele.nom.toLowerCase()}. ${parties.filter((p) => !p?.startsWith(peau)).join(". ")}.`;
+    return `Gaulois en pixels, Gaulois unique${NBSP}: ${dansLaPhrase(modele.nom)}. ${parties.filter((p) => !p?.startsWith(peau)).join(". ")}.`;
   }
   return `Gaulois en pixels. ${parties.join(". ")}.`;
 }
@@ -2664,4 +2655,4 @@ export const pngDuGaulois = (
  * une bannière, elle remplace le lieu : « … Il pose devant sa bannière « Aube de la bombe H » : Un champignon… ».
  */
 export const decrireLaScene = (tenue: Tenue, scene: Scene, nomDuFamilier?: string | null, banniere?: { nom: string; description: string } | null): string =>
-  `${decrireGaulois(tenue)} ${banniere ? `Il pose devant sa bannière «${NBSP}${banniere.nom}${NBSP}»${NBSP}: ${banniere.description}` : `Il est ${LIEUX_EN_MOTS[scene.lieu]}, ${PHASES_EN_MOTS[scene.moment.phase]}.`}${nomDuFamilier ? ` Son familier${NBSP}: ${nomDuFamilier.toLowerCase()}.` : ""}`;
+  `${decrireGaulois(tenue)} ${banniere ? `Il pose devant sa bannière «${NBSP}${banniere.nom}${NBSP}»${NBSP}: ${banniere.description}` : `Il est ${LIEUX_EN_MOTS[scene.lieu]}, ${PHASES_EN_MOTS[scene.moment.phase]}.`}${nomDuFamilier ? ` Son familier${NBSP}: ${dansLaPhrase(nomDuFamilier)}.` : ""}`;

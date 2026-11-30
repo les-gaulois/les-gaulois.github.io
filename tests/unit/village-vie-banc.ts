@@ -30,8 +30,8 @@ export const GUERRIER = c(0x2694, 0xfe0f);
  */
 export const FAITS_DU_BANC = {
   place: { heure: "9 h 47", moment: "matin", lieu: "place", points: null, objets: ["Tunique bleue", "Braies à carreaux", "Bottes de cuir", "Gourdin"] },
-  taverne: { heure: "9 h 47", moment: "matin", lieu: "taverne", points: "1,65", objets: ["Casque de fer", "Cotte de mailles", "Braies à carreaux", "Bottes de cuir", "Épée de fer"] },
-  bataille: { heure: "14 h 05", moment: "apres-midi", lieu: "bataille", points: "2", objets: ["Bonnet de laine", "Chemise de lin", "Braies brunes", "Bottes de cuir", "Poêle"] },
+  taverne: { heure: "9 h 47", moment: "matin", lieu: "taverne", points: "1,65", objets: ["Casque de fer", "Cotte de mailles", "Braies à carreaux", "Bottes de cuir", "Épée tirée du rocher"] },
+  bataille: { heure: "14 h 05", moment: "apres-midi", lieu: "bataille", points: "2", objets: ["Bonnet de laine", "Chemise de lin", "Braies brunes", "Bottes de cuir", "Poêle de la princesse aux longs cheveux"] },
   soir: { heure: "21 h 05", moment: "soir", lieu: "place", points: null, objets: ["Couronne", "Cape de chef", "Braies brodées d'or", "Bottes dorées", "Carnyx d'or"] },
 } as const satisfies Record<string, FaitsDuGaulois>;
 

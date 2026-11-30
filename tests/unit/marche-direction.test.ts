@@ -58,9 +58,9 @@ describe("la lecture du tableau du marché", () => {
     expect(t.parSemaine[0]?.semaine).toBe(-1);
     expect(t.prix30).toEqual([{ rarete: "legendaire", ventes: 2, partMoyenne: 80 }]);
     expect(t.delais30).toEqual({ offres: 7200, demandes: null });
-    expect(t.plusDemandes.map((o) => o.nom)).toEqual(["Casque d'or"]);
+    expect(t.plusDemandes.map((o) => o.nom)).toEqual(["Casque du chevalier d'or"]);
     expect(t.dernieresVentes).toHaveLength(2);
-    expect(t.dernieresVentes[0]).toMatchObject({ nom: "Casque d'or", voie: "demande", horsRayon: true, prixBoutique: 2500 });
+    expect(t.dernieresVentes[0]).toMatchObject({ nom: "Casque du chevalier d'or", voie: "demande", horsRayon: true, prixBoutique: 2500 });
     // Une vente d'avant la rotation : ni en rayon, ni hors du rayon.
     expect(t.dernieresVentes[1]?.horsRayon).toBeNull();
   });

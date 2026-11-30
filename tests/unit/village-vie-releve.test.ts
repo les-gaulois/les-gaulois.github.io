@@ -431,13 +431,13 @@ describe("les faits d'une bulle", () => {
 
   it("nomment les objets portés par le catalogue, sans les cases « rien »", () => {
     expect(objetsPortes(TENUE_DE_DEPART)).toEqual(["Tunique bleue", "Braies à carreaux", "Bottes de cuir", "Gourdin"]);
-    expect(objetsPortes(TENUE_RICHE)).toEqual(["Casque d'or", "Braies à carreaux", "Bottes de cuir", "Carnyx d'or"]);
+    expect(objetsPortes(TENUE_RICHE)).toEqual(["Casque du chevalier d'or", "Braies à carreaux", "Bottes de cuir", "Carnyx d'or"]);
   });
 
   it("ne disent rien de l'identité du joueur", () => {
     const t = lu(travail([gaulois(1, { partie_le: "2026-11-14T19:40:00+00:00", points: 1.65, tenue: TENUE_RICHE })]));
     const faits = faitsDuGaulois(t.gaulois[0]!, t.maintenant);
-    expect(faits).toEqual({ heure: "21 h 05", moment: "soir", lieu: "bataille", points: "1,65", objets: ["Casque d'or", "Braies à carreaux", "Bottes de cuir", "Carnyx d'or"] });
+    expect(faits).toEqual({ heure: "21 h 05", moment: "soir", lieu: "bataille", points: "1,65", objets: ["Casque du chevalier d'or", "Braies à carreaux", "Bottes de cuir", "Carnyx d'or"] });
     expect(Object.keys(faits!).sort()).toEqual(["heure", "lieu", "moment", "objets", "points"]);
     expect(JSON.stringify(faits)).not.toContain(discordDe(1));
     expect(JSON.stringify(faits)).not.toContain(numeroDe(1));
@@ -521,7 +521,7 @@ describe("le lieu des faits, celui de l'écran sans l'état vocal", () => {
 
 /* ---------- L'appel à Claude ---------- */
 
-const FAITS: FaitsDuGaulois = { heure: "21 h 05", moment: "soir", lieu: "taverne", points: "1,65", objets: ["Casque d'or", "Gourdin"] };
+const FAITS: FaitsDuGaulois = { heure: "21 h 05", moment: "soir", lieu: "taverne", points: "1,65", objets: ["Casque du chevalier d'or", "Gourdin"] };
 const LOT = [
   { g: "g1", n: numeroDe(1), faits: FAITS },
   { g: "g2", n: numeroDe(2), faits: { ...FAITS, lieu: "place" as const, points: null } },
@@ -559,7 +559,7 @@ describe("la demande à Claude", () => {
     expect(message).toContain("à la taverne");
     expect(message).toContain('"points_rapportes_au_clan_par_sa_derniere_partie":"1,65"');
     // Les objets sans leur majuscule, que Claude recopiait au milieu d'une phrase.
-    expect(message).toContain('"porte":["casque d\'or","gourdin"]');
+    expect(message).toContain('"porte":["casque du chevalier d\'or","gourdin"]');
     expect(message).not.toContain("Casque");
     // Sans points, pas de champ des points.
     expect(message.split('"g":"g2"')[1]).not.toContain("points");
@@ -572,7 +572,7 @@ describe("la demande à Claude", () => {
     const message = corpsDeLaDemande("claude-haiku-5-5", LOT).messages[0]!.content as string;
     expect(message).not.toContain("heure");
     expect(message).not.toMatch(/21|05/);
-    expect(faitsEcrits(LOT[0]!)).toEqual({ g: "g1", moment: "le soir", ou: "à la taverne, au retour de sa dernière partie", points_rapportes_au_clan_par_sa_derniere_partie: "1,65", porte: ["casque d'or", "gourdin"] });
+    expect(faitsEcrits(LOT[0]!)).toEqual({ g: "g1", moment: "le soir", ou: "à la taverne, au retour de sa dernière partie", points_rapportes_au_clan_par_sa_derniere_partie: "1,65", porte: ["casque du chevalier d'or", "gourdin"] });
     expect(LOT[0]!.faits.heure).toBe("21 h 05");
   });
 

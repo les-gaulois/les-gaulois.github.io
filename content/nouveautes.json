@@ -53,6 +53,17 @@
   },
   {
     "date": "2026-11-29",
+    "kind": "nouveau",
+    "rank": "top",
+    "title": "Les cosmétiques font des clins d'œil",
+    "body": "77 objets, familiers et Gaulois uniques prennent un nom qui rappelle un film, une série, un manga ou un conte, et 30 changent d'allure. Leur carte dit en petit d'où vient l'idée.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-11-29",
     "kind": "ameliore",
     "title": "Le vestiaire enregistre d'une touche",
     "body": "Touche la carte du milieu du défilé pour l'enregistrer : plus de bouton « Enregistrer » ni « Au hasard ». Chaque case porte une petite icône à la place de son nom, et l'écran est recentré.",

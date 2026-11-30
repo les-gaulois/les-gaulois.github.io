@@ -6,7 +6,7 @@ import type { ModeleDuGaulois } from "./modele.ts";
 export const LOT_D: readonly ModeleDuGaulois[] = [
   {
     id: "ovni",
-    nom: "Visiteur des étoiles",
+    nom: "Visiteur qui veut téléphoner maison",
     description: "Un Gaulois venu d'ailleurs à la peau mauve, grand crâne bombé, deux antennes lumineuses et une petite soucoupe volante qui flotte près de lui.",
     couleurs: { s: "#b9a0ec", S: "#8e72cc", t: "#e6dcff", T: "#5b3f96", p: "#dccdfa", q: "#5ee6e0", Q: "#2aa7b4" },
     corps: {
@@ -152,9 +152,9 @@ export const LOT_D: readonly ModeleDuGaulois[] = [
   },
   {
     id: "squelette",
-    nom: "Squelette",
-    description: "Un Gaulois tout en os ivoire, bonhomme et rond : crâne aux orbites sombres, côtes, colonne et os des bras et des jambes bien articulés.",
-    couleurs: { s: "#efe6cf", S: "#c2b594", t: "#fffaf0", T: "#6e5f48", i: "#fffdf4", O: "#8a7c66", V: "#3b3340" },
+    nom: "Squelette roi d'Halloween",
+    description: "Un Gaulois tout en os ivoire, bonhomme et rond : crâne aux orbites sombres, nœud papillon noir en forme de chauve-souris au cou, côtes et os des bras et des jambes bien articulés.",
+    couleurs: { s: "#efe6cf", S: "#c2b594", t: "#fffaf0", T: "#6e5f48", i: "#fffdf4", O: "#8a7c66", V: "#3b3340", q: "#251e2c", p: "#6c6180" },
     corps: {
       y: 10,
       lignes: [
@@ -179,10 +179,10 @@ export const LOT_D: readonly ModeleDuGaulois[] = [
         ".............kkssssssssssssssssSSkk.............",
         "...............kSsSsSsSsSsSsSsSSk...............",
         "...............kkSSSSSSSSSSSSSSkk...............",
-        ".................kkkkkkkkkkkkkk.................",
-        ".....................kssssk.....................",
-        ".....................kSSSSk.....................",
-        ".........kkkkkkkkkkkkksssskkkkkkkkkkkkk.........",
+        "..............kk.kkkkkkkkkkkkkk.kk..............",
+        "..............kqqk..kkqssqkk..kqqk..............",
+        "..............kqqqkkqqqppqqqkkqqqk..............",
+        ".........kkkkkkkqsqqsqqppqqsqqsqkkkkkkk.........",
         "........kissssssssssssssssssssssssssssSk........",
         "........ksssSkkkVVVVVVVssVVVVVVVkkksssSk........",
         "........kssSk..ksssssssssssssssSk..kssSk........",

@@ -19,7 +19,7 @@ import { COULEURS_RARETE, renderAchatsCard, vitrine, type AchatsCard, type Boite
 import { dateLongue, heureEnMots } from "./achats-discord";
 import { carteEnClair, SANS_PSEUDO, SANS_PSEUDO_APRES, type GauloisDuDuel, type VictoireEnDuel } from "./duels-discord";
 import { fmtInt } from "./format";
-import { CARD_COLORS as C, MARGIN, fitted, kpiParts, promptParts, type CardRect, type CardText, type GazetteFonts, type Measure } from "./gazette-image";
+import { CARD_COLORS as C, MARGIN, fitted, fittedLines, kpiParts, promptParts, type CardRect, type CardText, type GazetteFonts, type Measure } from "./gazette-image";
 import { vignetteDeLObjet, type Vignette } from "./gaulois";
 
 export const WIDTH = 1200;
@@ -38,6 +38,11 @@ const RANGEE_Y = SCENE_Y + SCENE_DU_DUEL.hauteur * ECHELLE_SCENE + 18;
 const RANGEE_HAUTEUR = 110;
 const COLONNES = { manches: { x: MARGIN, width: 190 }, carte: { x: MARGIN + 214 }, salle: { x: MARGIN + 838, width: 290 } } as const;
 const VITRINE = { width: 132, marge: 9, maxEchelle: 6, coupe: 12 } as const;
+/**
+ * Le nom de la carte décisive et sa rareté, sous le libellé : sur une ligne, de 34 à 22 pixels ; un nom trop long passe sur
+ * deux, de 28 à 22, et la rareté descend sous lui, avec le filet de la colonne. Les lignes de base, sous le haut de la rangée.
+ */
+const NOM_DE_LA_CARTE = { taille: 34, deuxLignes: 28, min: 22, une: { nom: [66], rarete: 102 }, deux: { nom: [56, 88], rarete: 120 } } as const;
 
 /** L'image : la carte du robot (en-tête, rangée, filets), puis la scène et la carte décisive, posées en cases entières. */
 export type DuelCard = AchatsCard;
@@ -109,28 +114,30 @@ export function duelCard(v: VictoireEnDuel, measure: Measure, draws?: (char: str
   // La carte décisive : le filet des chiffres clés, sa vitrine, son nom et sa rareté ; sans elle, comment le duel a fini.
   const cx = COLONNES.carte.x;
   const largeurCarte = (v.salle === null ? WIDTH - MARGIN : COLONNES.salle.x - 24) - cx;
-  // Une carte inconnue de ce code ne fait rien écrire, ni filet : la colonne reste vide plutôt que d'inventer une fin.
-  if (v.carte !== "inconnue") rects.push({ x: cx, y, width: 2, height: RANGEE_HAUTEUR, radius: 0, color: C.HAIRLINE }, { x: cx, y, width: 2, height: 26, radius: 0, color: C.WHITE });
   const carte = carteEnClair(v.carte);
+  const tx = cx + 22 + VITRINE.width + 20;
+  const room = largeurCarte - (tx - cx) - 12;
+  const nom = carte ? fittedLines(carte.nom, "strong", NOM_DE_LA_CARTE.taille, NOM_DE_LA_CARTE.min, room, measure, NOM_DE_LA_CARTE.deuxLignes) : [];
+  const lignes = nom.length > 1 ? NOM_DE_LA_CARTE.deux : NOM_DE_LA_CARTE.une;
+  // Une carte inconnue de ce code ne fait rien écrire, ni filet : la colonne reste vide plutôt que d'inventer une fin.
+  if (v.carte !== "inconnue") rects.push({ x: cx, y, width: 2, height: Math.max(RANGEE_HAUTEUR, lignes.rarete + 8), radius: 0, color: C.HAIRLINE }, { x: cx, y, width: 2, height: 26, radius: 0, color: C.WHITE });
   if (carte && v.carte && v.carte !== "inconnue") {
     const boite: Boite = { x: cx + 22, y, width: VITRINE.width, height: RANGEE_HAUTEUR };
     // Une carte de base n'a pas de rareté : sa vitrine garde le filet des autres cadres.
     rects.push(carte.rarete ? { ...vitrine(boite, carte.rarete), cut: VITRINE.coupe } : { ...boite, radius: 0, color: C.SURFACE, to: C.SURFACE_2, stroke: C.LINE_STRONG, cut: VITRINE.coupe });
     const dessin = placerDansLaBoite(vignetteDeLObjet(v.carte.emplacement, v.carte.objet), boite, VITRINE.marge, VITRINE.maxEchelle);
     if (dessin) dessins.push(dessin);
-    const tx = boite.x + boite.width + 20;
-    const room = largeurCarte - (tx - cx) - 12;
     texts.push(libelle("Carte décisive", tx, y + 21));
-    texts.push({ ...fitted(carte.nom, "strong", 34, 22, room, measure), x: tx, y: y + 66, font: "strong", color: C.WHITE });
+    nom.forEach((l, j) => texts.push({ ...l, x: tx, y: y + lignes.nom[j]!, font: "strong", color: C.WHITE }));
     // La rareté en toutes lettres : la couleur du cadre ne la dit pas seule.
     const mots = `${carte.rareteEnMots}, ${carte.place}`;
-    texts.push({ ...fitted(mots, "strong", 24, 22, room, measure), x: tx, y: y + 102, font: "strong", color: carte.rarete ? COULEURS_RARETE[carte.rarete].texte : C.MUTED });
+    texts.push({ ...fitted(mots, "strong", 24, 22, room, measure), x: tx, y: y + lignes.rarete, font: "strong", color: carte.rarete ? COULEURS_RARETE[carte.rarete].texte : C.MUTED });
   } else if (v.carte === null) {
     // Le serveur dit que le vaincu est tombé sans coup. Une carte inconnue de ce code, elle, ne fait rien écrire.
-    const room = largeurCarte - 34;
+    const place = largeurCarte - 34;
     texts.push(libelle("Fin du duel", cx + 22, y + 21));
-    texts.push({ ...fitted("Tombé sans coup", "strong", 34, 22, room, measure), x: cx + 22, y: y + 66, font: "strong", color: C.WHITE });
-    texts.push({ ...fitted("fatigue ou blessures", "body", 24, 22, room, measure), x: cx + 22, y: y + 102, font: "body", color: C.MUTED });
+    texts.push({ ...fitted("Tombé sans coup", "strong", 34, 22, place, measure), x: cx + 22, y: y + 66, font: "strong", color: C.WHITE });
+    texts.push({ ...fitted("fatigue ou blessures", "body", 24, 22, place, measure), x: cx + 22, y: y + 102, font: "body", color: C.MUTED });
   }
 
   if (v.salle !== null) {

@@ -101,7 +101,7 @@ describe("les demandes d'achat, à l'écran", () => {
     expect(marche.demandes?.map((d) => d.id)).toEqual([1, 2, 3, 4]);
     expect(marche.demandesMax).toBe(5);
     expect(marche.misDeCote).toBe(140);
-    expect(marche.demandes?.[0]).toMatchObject({ nom: "Casque d'or", rarete: "legendaire", acheteur: "Acheteur 1" });
+    expect(marche.demandes?.[0]).toMatchObject({ nom: "Casque du chevalier d'or", rarete: "legendaire", acheteur: "Acheteur 1" });
   });
 
   it("un serveur d'avant ne connaît pas les demandes : l'écran ne les montre pas", () => {

@@ -78,7 +78,8 @@ export const PRISES: Readonly<Record<string, PriseDeLArme>> = {
   javelot: hampe,
   "fourche-guerre": hampe,
   "faux-guerre": hampe,
-  rateau: hampe,
+  // Le gant aux quatre lames (29 novembre 2026) est la main elle-même : on la garde telle qu'elle est dessinée.
+  rateau: dessinee,
   drapeau: hampe,
   hallebarde: hampe,
   trident: hampe,
@@ -87,7 +88,8 @@ export const PRISES: Readonly<Record<string, PriseDeLArme>> = {
   // Long et lourd : posé sur le sol, tenu par le manche.
   hache: posee,
   "hache-double": posee,
-  "marteau-guerre": posee,
+  // Le marteau du dieu du tonnerre (29 novembre 2026) a un manche court : il se tient au poing, la tête en haut.
+  "marteau-guerre": serre,
   "marteau-forgeron": posee,
   masse: posee,
   "masse-ailettes": posee,

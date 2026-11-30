@@ -8,7 +8,7 @@
  * 1 200 × 660 : 1,82 fois plus large que haut, au-dessus des 1,55 qu'il faut pour que Discord la montre en grand.
  */
 import { NOMS_EMPLACEMENTS, RARETES_DES_OBJETS as RARETES, vignetteDeLObjet } from "./gaulois";
-import { COULEURS_RARETE, RANGEE, SEULE, carresDuRang, nomSurLImage, ombreDuDessin, placeDansLaVitrine, renderAchatsCard, vitrine, type AchatsCard, type Boite, type DessinPose } from "./achats-image";
+import { COULEURS_RARETE, INTERLIGNE_DU_NOM, NOM_SUR_DEUX_LIGNES, RANGEE, SEULE, carresDuRang, lignesDuNom, nomSurLImage, ombreDuDessin, placeDansLaVitrine, renderAchatsCard, vitrine, type AchatsCard, type Boite, type DessinPose } from "./achats-image";
 import { dateLongue, heureEnMots } from "./achats-discord";
 import { annonceDuMarcheEnMots, STATERES_DU_CLAN, type AnnonceDuMarche, type ImageDuMarche } from "./marche-discord";
 import { fmtInt } from "./format";
@@ -71,7 +71,7 @@ export function marcheCard(image: ImageDuMarche, siteUrl: string, measure: Measu
     }
     const width = boite.x - SEULE.gap - MARGIN;
     const blocs = (y: number, ecart: number) => {
-      const nom = kpiParts([{ label: "Objet", value: a.nomObjet, hint: { text: rareteEtPlace(a), color: COULEURS_RARETE[a.rarete].texte, strong: true } }], { x: MARGIN, y, width, valueSize: 64, minValueSize: 32 }, measure);
+      const nom = kpiParts([{ label: "Objet", value: a.nomObjet, hint: { text: rareteEtPlace(a), color: COULEURS_RARETE[a.rarete].texte, strong: true } }], { x: MARGIN, y, width, valueSize: 64, minValueSize: 32, wrapSize: NOM_SUR_DEUX_LIGNES }, measure);
       // Une offre : son prix, et la boutique dessous. Une demande : la boutique seule, son prix se lit au marché.
       const prix =
         image.sorte === "offre"
@@ -85,6 +85,9 @@ export function marcheCard(image: ImageDuMarche, siteUrl: string, measure: Measu
     texts.push(...nom.texts, ...prix.texts);
   } else {
     const width = (WIDTH - 2 * MARGIN - (n - 1) * RANGEE.gap) / n;
+    // Un nom trop long passe sur deux lignes, et descend le prix et la boutique de toute la rangée, alignés (`achats-image.ts`).
+    const noms = annonces.map((a) => lignesDuNom(a.nomObjet, Math.floor(width), measure));
+    const decalage = noms.some((l) => l.length > 1) ? INTERLIGNE_DU_NOM : 0;
     annonces.forEach((a, i) => {
       const boite: Boite = { x: Math.round(MARGIN + i * (width + RANGEE.gap)), y: top, width: Math.floor(width), height: RANGEE.height };
       rects.push(vitrine(boite, a.rarete));
@@ -94,10 +97,10 @@ export function marcheCard(image: ImageDuMarche, siteUrl: string, measure: Measu
         rects.push(ombreDuDessin(dessin, boite));
         dessins.push(dessin);
       }
+      for (const [j, l] of noms[i]!.entries()) texts.push({ ...l, x: boite.x, y: boite.y + boite.height + 40 + j * INTERLIGNE_DU_NOM, font: "strong", color: C.WHITE });
       const lignes: { text: string; font: CardText["font"]; size: number; min: number; color: string; y: number }[] = [
-        { text: a.nomObjet, font: "strong", size: 28, min: 17, color: C.WHITE, y: boite.y + boite.height + 40 },
-        { text: image.sorte === "offre" ? enStateres(a.prix) : "Cherché au marché", font: "strong", size: 24, min: 15, color: COULEURS_RARETE[a.rarete].texte, y: boite.y + boite.height + 72 },
-        { text: boutiqueEnCourt(a), font: "body", size: 21, min: 15, color: C.MUTED, y: boite.y + boite.height + 102 },
+        { text: image.sorte === "offre" ? enStateres(a.prix) : "Cherché au marché", font: "strong", size: 24, min: 15, color: COULEURS_RARETE[a.rarete].texte, y: boite.y + boite.height + 72 + decalage },
+        { text: boutiqueEnCourt(a), font: "body", size: 21, min: 15, color: C.MUTED, y: boite.y + boite.height + 102 + decalage },
       ];
       for (const l of lignes) texts.push({ ...fitted(l.text, l.font, l.size, l.min, boite.width, measure), x: boite.x, y: l.y, font: l.font, color: l.color });
     });

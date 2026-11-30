@@ -17,7 +17,7 @@ import sharp, { type OverlayOptions } from "sharp";
 import type { Decor } from "./village/decor";
 import { annonceEnMots, BANNIERE, CARTE, choseDe, dateLongue, FAMILIER, heureEnMots, MODELE, nouveautes, origineDe, PAYE_EN_STATERES, type AchatDuVillage, type AnnonceDesAchats, type ChoseRecue } from "./achats-discord";
 import { RARETES_DES_OBJETS as RARETES, type RareteDObjet as Rarete, type Vignette } from "./gaulois";
-import { CARD_COLORS as C, fitted, kpiParts, LOGO, MARGIN, pageFoot, pageHead, renderGazetteCard, type CardRect, type CardText, type GazetteCard, type GazetteFonts, type Measure } from "./gazette-image";
+import { CARD_COLORS as C, fitted, fittedLines, kpiParts, LOGO, MARGIN, pageFoot, pageHead, renderGazetteCard, type CardRect, type CardText, type GazetteCard, type GazetteFonts, type Measure } from "./gazette-image";
 import { shownAddress } from "./salon-discord";
 
 /** Un dessin posé sur l'image : ses cases, le coin haut gauche en pixels, le côté d'une case. */
@@ -63,6 +63,8 @@ const BOTTOM = HEIGHT - 70;
 export const SEULE = { width: 420, gap: 32, maxScale: 10 } as const;
 /** Les vitrines côte à côte : l'écart, leur hauteur, la plus grande case. */
 export const RANGEE = { gap: 24, height: 232, maxScale: 8 } as const;
+/** La taille d'où part le nom d'un objet seul qui passe sur deux lignes : la plus grande où les plus larges du catalogue tiennent. */
+export const NOM_SUR_DEUX_LIGNES = 44;
 /** Le jour autour du dessin, dans sa vitrine. */
 const MARGE_VITRINE = 24;
 /** Le coin coupé d'une vitrine, comme une scène du site. */
@@ -212,7 +214,7 @@ export function achatsCard(annonce: AnnonceDesAchats, vignettes: readonly (Vigne
     const width = boite.x - SEULE.gap - MARGIN;
     // Les deux chiffres clés occupent la hauteur de la vitrine : ce qui reste sous eux passe entre les deux, et au-dessus.
     const blocs = (y: number, ecart: number) => {
-      const nom = kpiParts([{ label: sorteDeLAchat(achat), value: objet.nom, hint: { text: rareteEtPlace(objet), color: COULEURS_RARETE[objet.rarete].texte, strong: true } }], { x: MARGIN, y, width, valueSize: 64, minValueSize: 32 }, measure);
+      const nom = kpiParts([{ label: sorteDeLAchat(achat), value: objet.nom, hint: { text: rareteEtPlace(objet), color: COULEURS_RARETE[objet.rarete].texte, strong: true } }], { x: MARGIN, y, width, valueSize: 64, minValueSize: 26, wrapSize: NOM_SUR_DEUX_LIGNES }, measure);
       const origine = kpiParts([{ label: "Origine", value: origineDe(achat).court, hint: { text: detailDeLOrigine(achat) } }], { x: MARGIN, y: nom.bottom + ecart, width, valueSize: 56, minValueSize: 30 }, measure);
       return { nom, origine };
     };
@@ -223,6 +225,9 @@ export function achatsCard(annonce: AnnonceDesAchats, vignettes: readonly (Vigne
   } else {
     const width = (WIDTH - 2 * MARGIN - (n - 1) * RANGEE.gap) / n;
     const unJour = memeJour(achats);
+    const noms = achats.map((achat) => lignesDuNom(choseDe(achat)!.nom, Math.floor(width), measure));
+    // Un nom sur deux lignes descend la rareté et l'origine de toute la rangée, pour qu'elles restent alignées.
+    const decalage = noms.some((l) => l.length > 1) ? INTERLIGNE_DU_NOM : 0;
     achats.forEach((achat, i) => {
       const objet = choseDe(achat)!;
       const boite: Boite = { x: Math.round(MARGIN + i * (width + RANGEE.gap)), y: top, width: Math.floor(width), height: RANGEE.height };
@@ -234,10 +239,11 @@ export function achatsCard(annonce: AnnonceDesAchats, vignettes: readonly (Vigne
         dessins.push(dessin);
       }
       const quand = unJour ? heureEnMots(achat.le) : `${dateLongue(achat.le).replace(/ \d{4}$/, "")} à ${heureEnMots(achat.le)}`;
+      const nom = noms[i]!;
+      for (const [j, l] of nom.entries()) texts.push({ ...l, x: boite.x, y: boite.y + boite.height + 40 + j * INTERLIGNE_DU_NOM, font: "strong", color: C.WHITE });
       const lignes: { text: string; font: CardText["font"]; size: number; min: number; color: string; y: number }[] = [
-        { text: objet.nom, font: "strong", size: 28, min: 17, color: C.WHITE, y: boite.y + boite.height + 40 },
-        { text: rareteEtPlace(objet), font: "strong", size: 22, min: 15, color: COULEURS_RARETE[objet.rarete].texte, y: boite.y + boite.height + 72 },
-        { text: `${origineDe(achat).court}, ${quand}`, font: "body", size: 21, min: 15, color: C.MUTED, y: boite.y + boite.height + 102 },
+        { text: rareteEtPlace(objet), font: "strong", size: 22, min: 15, color: COULEURS_RARETE[objet.rarete].texte, y: boite.y + boite.height + 72 + decalage },
+        { text: `${origineDe(achat).court}, ${quand}`, font: "body", size: 21, min: 15, color: C.MUTED, y: boite.y + boite.height + 102 + decalage },
       ];
       for (const l of lignes) texts.push({ ...fitted(l.text, l.font, l.size, l.min, boite.width, measure), x: boite.x, y: l.y, font: l.font, color: l.color });
     });
@@ -246,6 +252,17 @@ export function achatsCard(annonce: AnnonceDesAchats, vignettes: readonly (Vigne
   texts.push(...pageFoot(shownAddress(siteUrl, "/village"), PAYE_EN_STATERES, HEIGHT - 24, measure).texts);
   return { width: WIDTH, height: HEIGHT, rects, texts, logo: LOGO, dessins };
 }
+
+/**
+ * Le nom d'un objet sous sa vitrine : une ligne s'il y tient, même en petit ; sinon deux, coupées entre deux mots au plus
+ * près du milieu (« Tricorne du capitaine de la Perle noire », 29 novembre 2026), jamais plus petites que la ligne seule.
+ */
+export function lignesDuNom(nom: string, largeur: number, measure: Measure): { text: string; size: number }[] {
+  return fittedLines(nom, "strong", 28, 17, largeur, measure, 26);
+}
+
+/** L'écart entre les deux lignes d'un nom sous sa vitrine, et ce dont la rangée descend alors. */
+export const INTERLIGNE_DU_NOM = 28;
 
 /** Ce que l'image dit, pour un lecteur d'écran : Discord le lit comme description du fichier. */
 export const achatsImageAlt = (annonce: AnnonceDesAchats): string => annonceEnMots(annonce).join(" ").slice(0, 1024);

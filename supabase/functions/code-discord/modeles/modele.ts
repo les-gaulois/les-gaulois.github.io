@@ -26,7 +26,7 @@ import type { Calque } from "../gaulois.ts";
 export interface ModeleDuGaulois {
   /** De 1 à 40 lettres minuscules sans accent et tirets, la première une lettre (règle du serveur pour les objets). */
   id: string;
-  /** Son nom en français, court : « Lézard », « Gaulois de magma ». */
+  /** Son nom en français, court : « Lézard », « Démon de la Moria ». */
   nom: string;
   /** Une phrase qui le décrit pour qui ne voit pas l'image : son texte de remplacement. */
   description: string;

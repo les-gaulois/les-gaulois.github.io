@@ -245,7 +245,7 @@ export function premiereALaLoupe(elements: readonly ElementDeLAlbum[]): ElementD
 
 /**
  * Ce que la case dit à un lecteur d'écran, comme la loupe le montre : « Licorne, Mystique, Légendes, Grand, 0,53 % de
- * chance », « Loup gris, Épique, Forêt, Moyen, à vous ».
+ * chance », « Grand méchant loup, Épique, Forêt, Moyen, à vous ».
  */
 export function decrireLaCase(element: ElementDeLAlbum): string {
   const morceaux = [element.nom, RARETES_DES_OBJETS[element.rarete].nom, ...element.detail.split(" · ")];

@@ -17,8 +17,8 @@ export type Croupier = (typeof CROUPIERS)[number];
 /** Leur tenue, posée sur la tenue de départ du jeu (maquette de Claude Fable 5.2). */
 export const TENUES_DES_CROUPIERS: Readonly<Record<Croupier, Tenue>> = {
   donneur: { cheveux: "raie", teinte_cheveux: "noir", barbe: "guidon", tete: "chapeau-feutre", haut: "gilet-cuir-cloute", bas: "braies-grises", arme: "aucune", yeux: "severe", bouche: "en-coin" },
-  roue: { peau: "doree", cheveux: "queue-de-cheval", teinte_cheveux: "chatain", barbe: "courte", tete: "bandeau", haut: "tunique-rayee", bas: "braies-bleues", arme: "aucune", bouche: "grand-sourire" },
-  forgeron: { peau: "mate", cheveux: "degarni", teinte_cheveux: "gris", barbe: "grande", tete: "lunettes-forgeron", haut: "tablier-forgeron", bas: "braies-cuir", pieds: "bottes-fer", arme: "aucune" },
+  roue: { peau: "doree", cheveux: "queue-de-cheval", teinte_cheveux: "chatain", barbe: "courte", tete: "bandeau", haut: "maillot-marin", bas: "braies-bleues", arme: "aucune", bouche: "grand-sourire" },
+  forgeron: { peau: "mate", cheveux: "degarni", teinte_cheveux: "gris", barbe: "grande", tete: "bandeau", haut: "tablier-forgeron", bas: "braies-cuir", pieds: "bottes-fer", arme: "aucune" },
   course: { cheveux: "tresses", teinte_cheveux: "blond", barbe: "aucune", tete: "chapeau-berger", haut: "gilet-berger", bas: "braies-carreaux", arme: "aucune", yeux: "rieurs", bouche: "grand-sourire" },
   palissade: { peau: "foncee", cheveux: "courts", teinte_cheveux: "noir", barbe: "bouc", tete: "casque-cuir", haut: "plastron-cuir", bas: "braies-lacees", arme: "aucune", bouche: "sourire" },
   des: { cheveux: "meches", teinte_cheveux: "roux", barbe: "longue-moustache", tete: "bonnet", haut: "chemise-jabot", bas: "braies-rayees", arme: "aucune", yeux: "clin-d-oeil", bouche: "en-coin" },

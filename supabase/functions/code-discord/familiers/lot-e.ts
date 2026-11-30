@@ -3,6 +3,8 @@
  * du canard de bain à l'automate à vapeur plus haut que le Gaulois. Dessins originaux de Claude Fable 5.2, faits pour le
  * clan [GAL] le 15 novembre 2026 (deuxième série, grille de 64 × 64) ; aucun n'emprunte un personnage ni une créature à
  * une œuvre existante.
+ * Le 29 novembre 2026, quelques-uns ont pris un nom, parfois un dessin, qui fait un clin d'œil à un film ou à un
+ * manga : toujours un objet ordinaire, jamais le visage, le logo ni un dessin officiel d'un personnage.
  */
 import type { Familier } from "./familier.ts";
 
@@ -154,10 +156,10 @@ export const LOT_E: readonly Familier[] = [
   },
   {
     id: "rat-de-tranchee",
-    nom: "Rat de tranchée",
+    nom: "Petit rat cuisinier",
     famille: "Drôles",
     rarete: "commun",
-    couleurs: { q: "#9a887c", Q: "#6b5d54", p: "#eda6ae", P: "#b86f7a", i: "#8c9c50" },
+    couleurs: { q: "#9a887c", Q: "#6b5d54", p: "#eda6ae", P: "#b86f7a" },
     dessin: [
       "................................................................",
       "................................................................",
@@ -205,12 +207,12 @@ export const LOT_E: readonly Familier[] = [
       "................................................................",
       "................................................................",
       "................................................................",
-      "................................................................",
-      "..........kkkkkk................................................",
-      ".........kiivvvvk...............................................",
-      "........kivvvvvvVk..............................................",
-      ".......kivvvvvvvVVk.............................................",
-      "......kVVVVVVVVVVVVk............................................",
+      "........kkk.kkk.................................................",
+      ".......knnnknwwWk...............................................",
+      "......knnwwwwwwwWk..............................................",
+      "......kwwwwwwwwWWk..............................................",
+      ".......kWWWWWWWWkkk.............................................",
+      "........kwnwWwWkpPk.............................................",
       ".......kkqqqqqqpPkk.............................................",
       ".......kqqnkqqqpPk..............................................",
       "......kpqqkkqqqqQk..............................................",
@@ -664,7 +666,7 @@ export const LOT_E: readonly Familier[] = [
   },
   {
     id: "mouette-aux-frites",
-    nom: "Mouette voleuse de frites",
+    nom: "Mouette qui crie «\u00a0À moi\u00a0!\u00a0»",
     famille: "Drôles",
     rarete: "peu-commun",
     couleurs: { p: "#aab2c6" },
@@ -1321,7 +1323,7 @@ export const LOT_E: readonly Familier[] = [
   },
   {
     id: "cochon-tirelire",
-    nom: "Cochon tirelire aux statères",
+    nom: "Cochon tirelire du coffre à jouets",
     famille: "Drôles",
     rarete: "legendaire",
     couleurs: { q: "#fde0e7", p: "#f4a6b8", P: "#d27d93", E: "#a3566b" },
@@ -1394,7 +1396,7 @@ export const LOT_E: readonly Familier[] = [
   },
   {
     id: "canard-dore-couronne",
-    nom: "Grand canard doré couronné",
+    nom: "Canard le plus riche du monde",
     famille: "Drôles",
     rarete: "legendaire",
     couleurs: { q: "#fff6c4", E: "#7a560a", h: "#ffb04d" },

@@ -32,7 +32,7 @@ describe("les objets de la forge", () => {
   });
 
   it("nomme un objet par le catalogue, et par son emplacement s'il n'y est pas", () => {
-    expect(nomDeLObjet({ emplacement: "arme", objet: "epee" })).toBe("Épée de fer");
+    expect(nomDeLObjet({ emplacement: "arme", objet: "epee" })).toBe("Épée tirée du rocher");
     expect(nomDeLObjet({ emplacement: "arme", objet: "toString" })).toBe("Arme");
     expect(nomDeLObjet({ emplacement: "arme", objet: "inconnu" })).toBe("Arme");
   });

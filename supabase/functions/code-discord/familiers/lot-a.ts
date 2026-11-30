@@ -885,7 +885,7 @@ export const LOT_A: readonly Familier[] = [
   },
   {
     id: "ane-gris",
-    nom: "Âne gris",
+    nom: "Âne bavard du marais",
     famille: "Ferme",
     rarete: "epique",
     couleurs: { a: "#9c968e", A: "#6c6766", b: "#c2baac", B: "#494647", c: "#f0ebe0", C: "#a4a09c", d: "#4d453f", D: "#373131", e: "#e9a0a8" },
@@ -1104,7 +1104,7 @@ export const LOT_A: readonly Familier[] = [
   },
   {
     id: "chat-noir-aux-yeux-d-or",
-    nom: "Chat noir aux yeux d'or",
+    nom: "Chat noir de la petite sorcière livreuse",
     famille: "Ferme",
     rarete: "mystique",
     couleurs: { a: "#474763", A: "#33334c", b: "#6c6c8e", B: "#222236", c: "#ffd23c", C: "#d49a17", d: "#e58a8a" },

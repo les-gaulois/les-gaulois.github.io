@@ -368,6 +368,8 @@ describe("l'image des achats", () => {
     discord,
     achats: objets.map((p, i) => ({ id: 300 + i, nature: NATURES[i % 3]!, emplacement: p.emplacement, objet: p.objet, compte: 7, nom, discord, le: new Date(Date.parse("2026-11-14T21:05:00.000Z") + i * (jours ? 86_400_000 : 600_000)).toISOString() })),
   });
+  /** Les quatre objets payants au nom le plus large dans cette police, en pixels, pas en lettres. */
+  const plusLarges = (font: "cases" | "strong") => [...PAYANTS].sort((a, b) => fonts.width(b.nom, font, 10) - fonts.width(a.nom, font, 10)).slice(0, 4);
   const cas: [string, AnnonceDesAchats][] = [
     ...[PLUS_HAUT, PLUS_LARGE, PLUS_LONG, PLUS_PETIT, ...PAR_RARETE].map((p): [string, AnnonceDesAchats] => [`seul : ${p.emplacement}/${p.objet}`, annonceDe([p])]),
     ["deux", annonceDe([PLUS_HAUT, PLUS_LARGE])],
@@ -376,6 +378,9 @@ describe("l'image des achats", () => {
     ["quatre, nom très long", annonceDe(PAR_RARETE.slice(0, 4), "Un pseudo vraiment très très long pour voir")],
     ["seul, nom Discord le plus large", annonceDe([PLUS_LARGE], "Brennos", false, "W".repeat(32))],
     ["quatre, nom Discord le plus large", annonceDe(PAR_RARETE.slice(0, 4), "Brennos", false, "W".repeat(32))],
+    // Les noms les plus larges du catalogue, mesurés avec la vraie police : l'onciale de cases d'un objet seul, l'Inter des vitrines côte à côte.
+    ...plusLarges("cases").map((p): [string, AnnonceDesAchats] => [`seul, nom d'objet le plus large : ${p.objet}`, annonceDe([p])]),
+    ["quatre noms d'objets les plus larges", annonceDe(plusLarges("strong"))],
   ];
   const draws = (char: string) => fonts.draws(char, "strong");
   const cards = cas.map(([id, annonce]) => ({ id, annonce, card: achatsCard(annonce, annonce.achats.map((a) => vignetteDeLAchat(a)), SITE, fonts.width, draws) }));
@@ -397,6 +402,37 @@ describe("l'image des achats", () => {
         expect(left, `${id} : ${t.text}`).toBeGreaterThanOrEqual(0);
         expect(right, `${id} : ${t.text}`).toBeLessThanOrEqual(card.width + 0.5);
         expect(t.y, `${id} : ${t.text}`).toBeLessThanOrEqual(card.height - 8);
+      }
+    }
+  });
+
+  it("le nom le plus large passe sur deux lignes entières, coupées entre deux mots, à sa taille minimale ou plus, sans rien chevaucher", () => {
+    // L'encre d'un texte, à peu près : ses capitales au-dessus de la ligne de base, ses jambages dessous s'il en a.
+    const encre = (t: CardText) => ({ ...bords(t), top: t.y - 0.72 * t.size, bottom: t.y + (/[gjpqyQJ,;(]/.test(t.text) ? 0.2 : 0) * t.size });
+    const larges = cards.filter((c) => /nom d'objet|noms d'objets/.test(c.id));
+    expect(larges).toHaveLength(5);
+    for (const { id, card, annonce } of larges) {
+      const vitrines = card.rects.filter((r) => r.cut === 18);
+      for (const a of annonce.achats) {
+        const nom = objetDe(a)!.nom;
+        const i = card.texts.findIndex((t, k) => `${t.text} ${card.texts[k + 1]?.text}` === nom);
+        expect(i, `${id} : ${nom}`).toBeGreaterThanOrEqual(0);
+        const [haut, bas] = [card.texts[i]!, card.texts[i + 1]!];
+        expect([bas.x, bas.font, bas.size], `${id} : ${nom}`).toEqual([haut.x, haut.font, haut.size]);
+        expect(bas.y, `${id} : ${nom}`).toBeGreaterThan(haut.y);
+        expect(haut.size, `${id} : ${nom}`).toBeGreaterThanOrEqual(annonce.achats.length === 1 ? 26 : 17);
+      }
+      // Sous des vitrines côte à côte, la rareté et l'origine restent alignées d'une colonne à l'autre.
+      if (vitrines.length > 1) {
+        const dessous = card.texts.filter((t) => t.y > vitrines[0]!.y + vitrines[0]!.height && t.y < card.height - 40 && !annonce.achats.some((x) => objetDe(x)!.nom.startsWith(t.text) || objetDe(x)!.nom.endsWith(t.text)));
+        expect(new Set(dessous.map((t) => t.y)).size, id).toBe(2);
+      }
+      const contenu = card.texts.filter((t) => t.y > vitrines[0]!.y);
+      for (const [k, a] of contenu.entries()) {
+        for (const b of contenu.slice(k + 1)) {
+          const [p, q] = [encre(a), encre(b)];
+          expect(p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom, `${id} : ${a.text} / ${b.text}`).toBe(false);
+        }
       }
     }
   });
@@ -463,7 +499,8 @@ describe("l'image des achats", () => {
     expect(textes).toContain("Brennos");
     expect(textes).toContain("4 nouveaux objets pour son Gaulois");
     expect(textes).toContain("Le 14 novembre 2026, de 22 h 05 à 22 h 35");
-    for (const a of annonce.achats) expect(textes).toContain(objetDe(a)!.nom);
+    // Un nom trop long passe sur deux lignes sous sa vitrine : il se lit en entier, ligne après ligne.
+    for (const a of annonce.achats) expect(textes.join(" ")).toContain(objetDe(a)!.nom);
     expect(textes).toContain("Boutique, 22 h 05");
     expect(textes).toContain("Pochette surprise, 22 h 15");
     expect(textes).toContain("Marché, 22 h 25");

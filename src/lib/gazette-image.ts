@@ -142,6 +142,28 @@ export function fitted(text: string, font: CardFont, size: number, minSize: numb
   return { text: `${cut.join("")}…`, size: minSize };
 }
 
+/**
+ * Un nom qui ne se coupe jamais en « … » (un nom d'objet du village : « Tricorne du capitaine de la Perle noire », 29 novembre
+ * 2026). Une ligne s'il y tient, réduit jusqu'à `minSize` comme avec `fitted` ; sinon deux, coupées entre deux mots au plus près
+ * du milieu (en largeur dessinée), à la même taille, de `wrapSize` à `minSize`. Un seul mot trop long reste coupé : les tests des
+ * images le voient.
+ */
+export function fittedLines(text: string, font: CardFont, size: number, minSize: number, maxWidth: number, measure: Measure, wrapSize = size): { text: string; size: number }[] {
+  const one = fitted(text, font, size, minSize, maxWidth, measure);
+  const words = text.split(" ");
+  if (one.text === text || words.length < 2) return [one];
+  const start = Math.max(minSize, wrapSize);
+  let lines: [string, string] = [words[0]!, words.slice(1).join(" ")];
+  let widest = Infinity;
+  for (let k = 1; k < words.length; k++) {
+    const pair: [string, string] = [words.slice(0, k).join(" "), words.slice(k).join(" ")];
+    const width = Math.max(measure(pair[0], font, start), measure(pair[1], font, start));
+    if (width < widest) [widest, lines] = [width, pair];
+  }
+  const shared = Math.min(...lines.map((line) => fitted(line, font, start, minSize, maxWidth, measure).size));
+  return lines.map((line) => fitted(line, font, shared, minSize, maxWidth, measure));
+}
+
 /** Ce que la lettrine agrandit au début d'un texte : sa première lettre, avec la ponctuation qui la touche. Rien s'il commence par un signe. */
 export function lettrineOf(text: string): string {
   return /^\p{L}/u.test(text) ? lettrineDe(text) : "";
@@ -300,26 +322,36 @@ export const kpiHeight = (valueSize: number, withHint = true) => Math.round(36 +
 /**
  * Des chiffres clés côte à côte, comme ceux du site : un filet à gauche avec son repère blanc en haut, le libellé de la machine
  * en capitales, le chiffre en onciale de cases avec sa lueur bleue, puis ce qu'il compte. Sans case : ils se posent sur le décor.
+ * `wrapSize` : une valeur qui ne tient pas sur une ligne à `minValueSize` passe sur deux (`fittedLines`), à partir de cette taille ;
+ * la rangée descend alors d'autant, et les lignes d'explication restent alignées d'une colonne à l'autre.
  */
-export function kpiParts(kpis: readonly Kpi[], box: { x: number; y: number; width: number; gap?: number; valueSize?: number; minValueSize?: number; muted?: string }, measure: Measure): CardParts & { bottom: number } {
-  const { x, y, width, gap = 24, valueSize = 80, minValueSize = 40, muted = MUTED } = box;
+export function kpiParts(kpis: readonly Kpi[], box: { x: number; y: number; width: number; gap?: number; valueSize?: number; minValueSize?: number; wrapSize?: number; muted?: string }, measure: Measure): CardParts & { bottom: number } {
+  const { x, y, width, gap = 24, valueSize = 80, minValueSize = 40, wrapSize, muted = MUTED } = box;
   const rects: CardRect[] = [];
   const texts: CardText[] = [];
   const columnWidth = (width - (kpis.length - 1) * gap) / kpis.length;
-  const height = kpiHeight(valueSize, kpis.some((kpi) => kpi.hint));
+  const room = columnWidth - 26;
+  const valueBaseline = Math.round(y + 36 + valueSize * 0.72 + 4);
+  // Chaque valeur, en lignes : la première sous le libellé, comme un chiffre de sa taille ; la seconde un interligne plus bas,
+  // de quoi passer les accents de l'onciale (0,90 de sa taille) sous ses jambages (0,20).
+  const values = kpis.map((kpi) => {
+    const lines = wrapSize === undefined ? [fitted(kpi.value, "cases", valueSize, minValueSize, room, measure)] : fittedLines(kpi.value, "cases", valueSize, minValueSize, room, measure, wrapSize);
+    if (lines.length === 1) return lines.map((line) => ({ ...line, y: valueBaseline }));
+    const first = Math.round(y + 36 + lines[0]!.size * 0.72 + 4);
+    return lines.map((line, j) => ({ ...line, y: first + j * Math.ceil(line.size * 1.12) }));
+  });
+  const extra = Math.max(0, ...values.map((lines) => lines.at(-1)!.y - valueBaseline));
+  const height = kpiHeight(valueSize, kpis.some((kpi) => kpi.hint)) + extra;
   const tracked: Measure = (text, font, size) => drawnWidth({ text, font, size, tracking: 0.06 }, measure);
   kpis.forEach((kpi, i) => {
     const left = x + i * (columnWidth + gap);
     rects.push({ x: left, y, width: 2, height, radius: 0, color: HAIRLINE }, { x: left, y, width: 2, height: 26, radius: 0, color: WHITE });
     const inner = left + 22;
-    const room = columnWidth - 26;
     texts.push({ ...fitted(kpi.label.toLocaleUpperCase("fr"), "monoStrong", 23, 15, room, tracked), x: inner, y: y + 21, font: "monoStrong", color: muted, tracking: 0.06 });
-    const value = fitted(kpi.value, "cases", valueSize, minValueSize, room, measure);
-    const valueBaseline = Math.round(y + 36 + valueSize * 0.72 + 4);
-    texts.push({ ...value, x: inner, y: valueBaseline, font: "cases", color: WHITE, glow: true });
+    for (const line of values[i]!) texts.push({ ...line, x: inner, font: "cases", color: WHITE, glow: true });
     if (kpi.hint) {
       const font: CardFont = kpi.hint.strong ? "strong" : "body";
-      texts.push({ ...fitted(kpi.hint.text, font, kpi.hint.strong ? 28 : 26, 17, room, measure), x: inner, y: valueBaseline + 42, font, color: kpi.hint.color ?? muted });
+      texts.push({ ...fitted(kpi.hint.text, font, kpi.hint.strong ? 28 : 26, 17, room, measure), x: inner, y: valueBaseline + 42 + extra, font, color: kpi.hint.color ?? muted });
     }
   });
   return { rects, texts, bottom: y + height };

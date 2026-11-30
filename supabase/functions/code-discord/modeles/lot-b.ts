@@ -6,7 +6,7 @@ import type { ModeleDuGaulois } from "./modele.ts";
 export const LOT_B: readonly ModeleDuGaulois[] = [
   {
     id: "magma",
-    nom: "Gaulois de magma",
+    nom: "Démon de la Moria",
     description:
       "Un Gaulois de roche noire dont les fentes rougeoient de lave orange, au visage de braise, avec des flammes qui dansent sur le crâne et les épaules.",
     couleurs: {
@@ -92,7 +92,7 @@ export const LOT_B: readonly ModeleDuGaulois[] = [
   },
   {
     id: "givre",
-    nom: "Gaulois de givre",
+    nom: "Marcheur blanc",
     description:
       "Un Gaulois de glace bleu clair taillée en facettes, hérissé de cristaux pointus au crâne et aux épaules, poudré de neige, un cœur bleu vif au torse.",
     couleurs: {

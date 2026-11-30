@@ -100,14 +100,17 @@ describe("la garde-robe", () => {
     expect(total).toBe(74 + GARDE_ROBE.length);
   });
 
-  it("a des noms courts, uniques, que les bulles du village laissent passer", () => {
+  // Les clins d'œil du 29 novembre 2026 (« Bandeau du ninja de la Feuille », « Masque du vendredi treize ») ont besoin d'un
+  // nom propre et de plus de 28 signes : la carte passe le nom sur deux lignes s'il ne tient pas sur une. Jamais de
+  // chiffre : le serveur le refuse dans un nom d'objet (internal.village_vie_faits_valides).
+  it("a des noms uniques, assez courts pour la carte, sans rien d'Astérix", () => {
     for (const emplacement of EMPLACEMENTS) {
       const noms = Object.values(OBJETS[emplacement]).map((o) => o.nom.toLowerCase());
       expect(new Set(noms).size, emplacement).toBe(noms.length);
     }
     for (const o of GARDE_ROBE) {
-      expect(o.nom, o.id).toMatch(/^[A-ZÀÂÄÉÈÊËÎÏÔÖÙÛÜŸÇŒÆ][a-zàâäéèêëîïôöùûüÿçœæ' -]*[a-zàâäéèêëîïôöùûüÿçœæ]$/);
-      expect([...o.nom].length, o.id).toBeLessThanOrEqual(28);
+      expect(o.nom, o.id).toMatch(/^[A-ZÀÂÄÉÈÊËÎÏÔÖÙÛÜŸÇŒÆ][A-Za-zÀÂÄÉÈÊËÎÏÔÖÙÛÜŸÇŒÆàâäéèêëîïôöùûüÿçœæ' -]*[a-zàâäéèêëîïôöùûüÿçœæ]$/);
+      expect([...o.nom].length, o.id).toBeLessThanOrEqual(40);
       expect(SIGNES_PERMIS.test(o.nom), o.id).toBe(true);
       const mots = normaliserPourLesMots(o.nom);
       expect(MOTS_INTERDITS.filter((m) => mots.includes(m)), o.id).toEqual([]);

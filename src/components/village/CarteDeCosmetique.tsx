@@ -34,6 +34,7 @@ import {
   type RareteDeLaCarte,
 } from "../../lib/jeu/carte-du-cosmetique";
 import { accentDeLaChose } from "../../lib/village/fonds-objets";
+import { mentionDInspiration } from "../../lib/village/inspirations";
 import { IconeDeRarete } from "./IconeDeRarete";
 import { suivreLaCarte } from "./lumiere-des-cartes";
 import type { EffetsDeCarte } from "./effets-des-cartes";
@@ -252,7 +253,10 @@ function Plans({ rarete, teinte, cle, dessin, pose, scene: donnee, forme, auPlus
   );
 }
 
-/** Le nom tient sur sa ligne : la lettre rapetisse plutôt que d'être coupée (de 6,4 à 3,6 cases). */
+/**
+ * Le nom tient sur sa ligne : la lettre rapetisse plutôt que d'être coupée (de 6,4 à 3,6 cases). Un nom qui ne tient
+ * toujours pas (« Tricorne du capitaine de la Perle noire ») passe sur deux lignes, en lettres de 4,4 cases.
+ */
 function useNomQuiTient(nom: string): { current: HTMLSpanElement | null } {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -260,10 +264,15 @@ function useNomQuiTient(nom: string): { current: HTMLSpanElement | null } {
     if (!el) return;
     const ajuster = (): void => {
       el.style.removeProperty("--nom");
+      el.removeAttribute("data-deux-lignes");
       let f = 6.4;
       while (el.scrollWidth > el.clientWidth + 1 && f > 3.6) {
         f -= 0.2;
         el.style.setProperty("--nom", f.toFixed(1));
+      }
+      if (el.scrollWidth > el.clientWidth + 1) {
+        el.setAttribute("data-deux-lignes", "");
+        el.style.setProperty("--nom", "4.4");
       }
     };
     ajuster();
@@ -370,6 +379,7 @@ export function CarteDeCosmetique(p: ProprietesDeLaCarte) {
   const style = { "--c-haut": t.haut, "--c-bas": t.bas, "--c-bord": t.bord, "--c-encre": t.encre, "--c-rebord": REBORDS[teinte] } as JSX.CSSProperties;
   const mot = type ?? motDeLaChose(cle);
   const emplacement = motDeLaChose(cle);
+  const inspire = mentionDInspiration(cle);
   // Le pied redit l'emplacement quand le rôle du duel a pris sa place sous le nom ; sans duel, la boîte des effets prise,
   // les mots de plus (la taille d'un familier) vont au pied.
   const ou = duel || mot !== emplacement ? emplacement : effets && sous ? sous : "";
@@ -397,6 +407,7 @@ export function CarteDeCosmetique(p: ProprietesDeLaCarte) {
                 mot
               )}
             </span>
+            {inspire && <span class="cc-inspire">{inspire}</span>}
           </span>
           {duel && (
             <span class="cc-force">
