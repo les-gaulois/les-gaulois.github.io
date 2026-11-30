@@ -314,7 +314,11 @@ function BoiteDesEffets({ nom, effets, attributs }: { nom: string; effets: Effet
       >
         <span class="sr-only">{ouverte ? "Fermer les effets de" : "Lire les effets de"} « {nom} »</span>
         <span class="cc-bref" aria-hidden="true">
-          {duel && duel.icones.length > 0
+          {premiere?.ton?.startsWith("vif-") ? (
+            <span class="cc-puce cc-puce-vif" data-ton={premiere.ton}>
+              <b>{premiere.gras}</b> <span>{premiere.texte}</span>
+            </span>
+          ) : duel && duel.icones.length > 0
             ? duel.icones.map((m, i) => (
                 <span key={i} class="cc-puce">
                   <i class="cc-icone" style={{ backgroundImage: m.url }} />

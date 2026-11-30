@@ -7,14 +7,14 @@
 import {
   BOUCLIER,
   CORSAIRE,
-  GENRES_EN_BREF,
   LEURRE,
   MINES,
   MIROIR,
+  NOMS_DES_GENRES,
   NOMS_DES_SORTES,
+  SORTES_EN_BREF,
   PIEGE,
   SILO,
-  SORTES_EN_BREF,
   TRAHISON,
   CAPITALE,
   CHAINE,
@@ -126,33 +126,77 @@ export function partsDuCoup(r: Pick<Rapport, "gagnant" | "scores" | "combinaison
 
 /* ---------- La carte elle-même : son étiquette, ce qu'elle donnerait maintenant ---------- */
 
-/** La condition de chaque emplacement, en deux mots, pour l'étiquette de la carte. */
-const CONDITIONS_EN_BREF: Readonly<Record<number, string>> = { 1: "SI DERRIÈRE", 2: "SI DEVANT", 6: "POSE DE 5", 8: "APRÈS VICTOIRE", 10: "DÈS MANCHE 6" };
-/** Ce que fait chaque piège, en un verbe (rang dans `SORTES`). */
+/** La condition de chaque emplacement, en quelques mots, pour la carte. */
+const CONDITIONS_EN_BREF: Readonly<Record<number, string>> = { 1: "si tu es derrière", 2: "si tu es devant", 6: "dans une pose de 5", 8: "après une victoire", 10: "dès la manche 6" };
+/** La même, en deux ou trois mots, pour la bande de la carte en main (une carte de 80 pixels). */
+const CONDITIONS_EN_DEUX_MOTS: Readonly<Record<number, string>> = { 1: "si derrière", 2: "si devant", 6: "si pose de 5", 8: "après victoire", 10: "dès manche 6" };
+/** Quand elle tient : pourquoi, en deux ou trois mots. */
+const CONDITIONS_TENUES: Readonly<Record<number, string>> = { 1: "tu es derrière", 2: "tu es devant", 6: "pose de 5", 8: "tu as gagné", 10: "manche 6 passée" };
+/** Ce que fait chaque piège, en un ou deux mots, pour la bande de la carte en main. */
+const PIEGES_EN_DEUX_MOTS: Readonly<Record<number, string>> = {
+  [CORSAIRE]: "vole", [LEURRE]: "protège", [MIROIR]: "copie", [TRAHISON]: "retourne", [MINES]: "casse la combinaison", [SILO]: `missile de ${V3.silo}`,
+};
+/** Ce que fait chaque piège, en une ligne courte (rang dans `SORTES`), pour la face de la carte. */
 export const VERBES_DES_PIEGES: Readonly<Record<number, string>> = {
-  [CORSAIRE]: "VOLE", [LEURRE]: "PARE", [MIROIR]: "COPIE", [TRAHISON]: "RETOURNE", [MINES]: "MINE", [SILO]: "MISSILE",
+  [CORSAIRE]: "vole le plus gros multiplicateur d'en face",
+  [LEURRE]: "protège ta pose des pièges d'en face",
+  [MIROIR]: "copie deux fois le plus gros multiplicateur d'en face",
+  [TRAHISON]: "le plus gros multiplicateur d'en face divise",
+  [MINES]: "casse la prochaine combinaison d'en face",
+  [SILO]: `retire ${V3.silo} de territoire en face, la manche d'après`,
+};
+/** Ce que fait chaque piège, en entier, pour la carte ouverte et la loupe. */
+const PIEGES_EN_CLAIR: Readonly<Record<number, string>> = {
+  [CORSAIRE]: "Piège. Il prend le plus gros multiplicateur de la pose d'en face : son score le perd, le tien le gagne.",
+  [LEURRE]: `Piège qui protège. Les pièges d'en face ratent ta pose cette manche, le silo compris. S'il n'y a rien à parer, il vole comme un corsaire.`,
+  [MIROIR]: "Piège. Il copie deux fois le plus gros multiplicateur d'en face dans ton score, sans le lui prendre.",
+  [TRAHISON]: "Piège. Le plus gros multiplicateur d'en face divise son score au lieu de le multiplier.",
+  [MINES]: "Piège caché. Il reste sur la planche ; dès que l'autre fait une combinaison, elle saute et ne compte plus.",
+  [SILO]: `Piège caché. Il reste sur la planche ; à la manche suivante, son missile retire ${V3.silo} de territoire en face, sauf si l'autre pose un leurre.`,
 };
 export interface EtiquetteDeCarte {
-  /** Le grand mot : « FOIS 2 », ou le nom du piège. */
+  /** Le grand mot : « Fois 2 », ou le nom du piège. */
   haut: string;
-  /** Le petit : « SI DEVANT : OUI », « 2 SI DEVANT », le genre, ou le verbe du piège. */
+  /** La suite : « après une victoire : oui », « fois 2 après une victoire », le genre, ou ce que fait le piège. */
   bas: string;
   /** actif : sa condition tient (ou son genre donne plus) ; repos : elle ne tient pas ; bonus : un genre sans condition ; piege. */
   ton: "actif" | "repos" | "bonus" | "piege";
 }
 /**
- * L'étiquette lisible d'une carte, posée sur sa face dans la main et la pose : ce qu'elle donnerait si on la posait maintenant
- * (`e` : son effet calculé par le moteur avec la pose en cours), et pourquoi.
+ * Ce que la carte écrit dans sa bande d'effet pendant qu'on joue : ce qu'elle donnerait si on la posait maintenant (`e` : son
+ * effet calculé par le moteur avec la pose en cours), et pourquoi.
  */
 export function etiquetteDeCarte(x: CarteDeLaMain, e: EffetPose | null): EtiquetteDeCarte {
-  if (x.effet === PIEGE) return { haut: (SORTES_EN_BREF[x.sorte] ?? "PIÈGE").toUpperCase(), bas: VERBES_DES_PIEGES[x.sorte] ?? "PIÈGE", ton: "piege" };
+  if (x.effet === PIEGE) return { haut: SORTES_EN_BREF[x.sorte] ?? "Piège", bas: PIEGES_EN_DEUX_MOTS[x.sorte] ?? "piège", ton: "piege" };
   const r = x.rarE, T = REGLES.foisToujours[r]!, S = REGLES.foisSousCondition[r]!;
   const fois = e ? e.fois : T;
   if (x.genre === CLASSIQUE) {
-    const cond = CONDITIONS_EN_BREF[x.effet] ?? "";
-    return e?.double ? { haut: `FOIS ${enFois(fois)}`, bas: `${cond} : OUI`, ton: "actif" } : { haut: `FOIS ${enFois(T)}`, bas: `${enFois(S)} ${cond}`, ton: "repos" };
+    return e?.double
+      ? { haut: `Fois ${enFois(fois)}`, bas: CONDITIONS_TENUES[x.effet] ?? "", ton: "actif" }
+      : { haut: `Fois ${enFois(T)}`, bas: `${enFois(S)} ${CONDITIONS_EN_DEUX_MOTS[x.effet] ?? ""}`, ton: "repos" };
   }
-  return { haut: `FOIS ${enFois(fois)}`, bas: (GENRES_EN_BREF[x.genre] ?? "").toUpperCase(), ton: e?.double ? "actif" : "bonus" };
+  return { haut: `Fois ${enFois(fois)}`, bas: NOMS_DES_GENRES[x.genre] ?? "", ton: e?.double ? "actif" : "bonus" };
+}
+/** Ce que fait une carte, en entier et en clair, pour la carte ouverte et la loupe : un nom en gras, puis sa phrase. */
+export function effetEnClair(x: CarteDeLaMain): { gras: string; texte: string } {
+  if (x.effet === PIEGE) return { gras: NOMS_DES_SORTES[x.sorte] ?? "Piège", texte: PIEGES_EN_CLAIR[x.sorte] ?? "" };
+  const r = x.rarE, T = enFois(REGLES.foisToujours[r]!), S = REGLES.foisSousCondition[r]!;
+  const cond = CONDITIONS_EN_BREF[x.effet] ?? "";
+  const plus = REGLES.forceDeLEffet[x.rar] ? ` Plus ${REGLES.forceDeLEffet[x.rar]} de force.` : "";
+  const textes: Readonly<Record<number, string>> = {
+    [CLASSIQUE]: `Multiplie ton score par ${T}, et par ${enFois(S)} ${cond}.`,
+    [CHAINE]: `Multiplie par ${T}, plus ${enFois(V3.pasChaine[r]!)} pour chaque carte de sa famille posée avant elle.`,
+    [ECHO]: `Reprend le multiplicateur de la carte posée juste à sa gauche ; seule, elle multiplie par ${T}.`,
+    [MONTEE]: `Multiplie par ${T}, plus ${enFois(V3.pasMontee[r]!)} pour chaque fois que tu l'as déjà posée dans ce duel.`,
+    [USINE]: `Multiplie par ${T}, plus ${enFois(V3.pasUsine)} pour chaque carte de base de ta pose.`,
+    [REVANCHE]: `Multiplie par ${T}, plus ${enFois(V3.pasRevanche)} pour chaque manche perdue d'affilée (${V3.revancheMax} au plus).`,
+    [PARI]: `Multiplie par ${enFois(S + V3.pariPlus)} ; si tu perds la manche, tu perds ${V3.pariPerte} de territoire.`,
+    [CAPITALE]: `Multiplie par ${T} ; si tu gagnes la manche, ton coup frappe ${V3.capitale} de plus.`,
+    [RAVITAILLEMENT]: `Multiplie par ${T} ; si tu gagnes la manche, tu reprends ${V3.ravitaillement} de territoire.`,
+    [BOUCLIER]: `Multiplie par ${T} ; le premier piège d'en face rate ta pose.`,
+    [PORT]: `Multiplie par ${T} ; compte comme une pièce de n'importe quelle famille pour une alliance.`,
+  };
+  return { gras: x.genre === CLASSIQUE ? "Effet" : (NOMS_DES_GENRES[x.genre] ?? "Effet"), texte: (textes[x.genre] ?? "") + plus };
 }
 
 /* ---------- Les pièges : qui vise quoi, et ce qu'il s'est passé ---------- */
@@ -204,7 +248,8 @@ export function recitDuPiege(pg: Pick<Piege, "camp" | "k" | "carte" | "fois" | "
     case "sam": l.push("ARRÊTÉ ET RENVOYÉ"); break;
     case "vide": l.push("RIEN À PRENDRE", "AUCUN MULTIPLICATEUR EN FACE"); break;
     case "arme":
-      l.push(pg.sorte === SILO ? `ARMÉ : MOINS ${V3.silo} EN FACE` : "ARMÉ SOUS LA PLANCHE", pg.sorte === SILO ? "À LA MANCHE SUIVANTE, SAUF LEURRE" : "SAUTE SOUS LA COMBINAISON SUIVANTE");
+      if (pg.sorte === SILO) l.push("PRÊT À TIRER", `MANCHE SUIVANTE : MOINS ${V3.silo} ${moi ? "POUR LA MACHINE" : "POUR TOI"}`, "SAUF SI UN LEURRE EST POSÉ");
+      else l.push("CACHÉ SOUS LA PLANCHE", `${laSienne} PROCHAINE COMBINAISON SAUTERA`);
       break;
     case "saute": l.push(`${laSienne} COMBINAISON NE COMPTE PLUS`); break;
     case "explose": l.push(`MOINS ${V3.silo} DE TERRITOIRE ${moi ? "POUR LA MACHINE" : "POUR TOI"}`); break;

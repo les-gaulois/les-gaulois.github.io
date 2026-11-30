@@ -18,6 +18,8 @@ import { cleDeLObjet } from "../../../lib/village/fonds-objets";
 import type { Familier } from "../../../lib/village/familiers";
 import type { FinitionDuRayon } from "../../../lib/village/cartes";
 import { ficheDeLaMain } from "../../../lib/village/ecran-main";
+import { effetEnClair, type EtiquetteDeCarte } from "../../../lib/village/ecran-main-lisible";
+import { cartesDuPaquet } from "../../../../supabase/functions/code-discord/duel/main/index";
 import { CATALOGUE_DU_DUEL } from "../../../../supabase/functions/code-discord/duel/catalogue";
 
 /** La tuile de chaque rôle : celle du duel actuel pour le même emplacement (un dessin ; le nom vient du nouveau duel). */
@@ -40,7 +42,10 @@ export function effetsDeLaCarte(id: string, fetiche = false): EffetsDeCarte | nu
     const t = TUILE[f.emplacement]!;
     const unique = (CATALOGUE_DU_DUEL as Record<string, { u?: string }>)[id]?.u ?? null;
     const icone = urlDuMot(f.piege ? "voleElan" : "elan");
-    const lignes: LigneDEffet[] = [{ icone, cases: 11, gras: f.nomDeLEffet ?? unique ?? (f.piege ? "Piège" : "Effet"), texte: f.texteDeLaCarte, ton: "unique" }];
+    // La main lisible (30 novembre 2026) : l'effet en clair, ce qu'il fait vraiment, plutôt que la phrase des règles.
+    const carte = cartesDuPaquet([id], fetiche ? id : null)[0];
+    const clair = carte ? effetEnClair(carte) : null;
+    const lignes: LigneDEffet[] = [{ icone, cases: 11, gras: clair?.gras ?? f.nomDeLEffet ?? unique ?? (f.piege ? "Piège" : "Effet"), texte: clair?.texte ?? f.texteDeLaCarte, ton: "unique" }];
     if (f.nomDeFamille) lignes.push({ icone: null, cases: 11, gras: f.nomDeFamille, texte: `${f.pieces} pièces font l'alliance.`, ton: "panoplie" });
     effets = {
       duel: {
@@ -62,16 +67,21 @@ export function effetsDeLaCarte(id: string, fetiche = false): EffetsDeCarte | nu
 }
 
 /** Une carte d'objet ; `bouton` : ses attributs quand la carte se choisit (la main, le paquet) ; `fetiche` : la fétiche du paquet joué. */
-export function CarteDuDuel({ id, bouton, largeur, fetiche = false }: { id: string; bouton?: Record<string, unknown>; largeur?: number; fetiche?: boolean }) {
+export function CarteDuDuel({ id, bouton, largeur, fetiche = false, vif }: { id: string; bouton?: Record<string, unknown>; largeur?: number; fetiche?: boolean; vif?: EtiquetteDeCarte | undefined }) {
   const f = ficheDeLaMain(id, fetiche);
   if (!f) return null;
+  const base = effetsDeLaCarte(id, fetiche);
+  // La main lisible : pendant qu'on joue, la bande d'effet dit ce que la carte donnerait posée maintenant ; ouverte (ou à la
+  // loupe), la suite dit tout en clair.
+  const ligneVive: LigneDEffet | null = vif ? { icone: null, cases: 11, gras: vif.haut, texte: vif.bas, ton: `vif-${vif.ton}` } : null;
+  const effets = ligneVive && base ? { ...base, lignes: [ligneVive, ...base.lignes] } : base;
   return (
     <CarteDeCosmetique
       nom={f.nom}
       rarete={f.rarete === "base" ? null : f.rarete}
       cle={cleDeLObjet(f.emplacement, id)}
       dessin={vignetteDeLObjet(f.emplacement, id)}
-      effets={effetsDeLaCarte(id, fetiche)}
+      effets={effets}
       bouton={bouton as never}
       largeur={largeur}
     />

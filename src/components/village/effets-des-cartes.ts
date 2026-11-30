@@ -13,7 +13,8 @@ export interface LigneDEffet {
   cases: number;
   gras: string;
   texte: string;
-  ton: "unique" | "alerte" | "panoplie" | null;
+  /** `vif-…` : la ligne vivante du duel (ce que la carte donnerait posée maintenant), écrite en grand dans la bande. */
+  ton: "unique" | "alerte" | "panoplie" | "vif-actif" | "vif-repos" | "vif-bonus" | "vif-piege" | null;
 }
 
 /** La carte du duel d'un objet : son rôle, sa force et ses mots-clés. Ni énergie ni repos : le nouveau duel n'en a pas. */

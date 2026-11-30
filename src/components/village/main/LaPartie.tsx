@@ -103,7 +103,7 @@ import { dessinerLArene } from "./arene";
 import { gauloisDuFilm, jouerCinematique, type DonneesDuFilm, type Lecture } from "./cine";
 import { adversaireDuDuel, emplacementDeLObjet, faceAFaceAuDebut, familierDuBoss, partDeLaJauge, plansDeLaManche, titreEnLignes, type AdversaireDuDuel, type BossDuDuel, type PlanDeCinematique } from "../../../lib/village/cinematique-du-duel";
 import { BH, BW, FRONT_Y, SH, U, Z, type Zone } from "./carte-du-front";
-import { bilanDuDuel, cibleDesPieges, etiquetteDeCarte, partsDuCoup, raisonDeLEffet, recitDuPiege, type EtiquetteDeCarte } from "../../../lib/village/ecran-main-lisible";
+import { bilanDuDuel, cibleDesPieges, effetEnClair, etiquetteDeCarte, partsDuCoup, raisonDeLEffet, recitDuPiege, type EtiquetteDeCarte } from "../../../lib/village/ecran-main-lisible";
 
 /* ---------- Ce que la partie reçoit ---------- */
 
@@ -1162,8 +1162,8 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
     const prise = camp === 0 && !!vue.moi.v3?.otages.some((x) => x.place === place);
     const etiquette = camp === 0 && !s ? etiquettes.get(place) : undefined;
     return (
-      <div key={`p${place}`} class={classes} data-ou={o.ou} data-loupe={`o:${id}${fetiche ? ":f" : ""}`} data-vol={place} data-fam={fam ?? undefined} data-fx={eclat ? (fiche?.rarete ?? "base") : undefined} style={fam !== null ? `--fam:${couleurDe.get(fam)}` : undefined}>
-        <CarteDuDuel id={id} fetiche={fetiche} bouton={{ onClick: () => basculer(place), "aria-pressed": presse ? "true" : "false", "data-place": String(place) }} />
+      <div key={`p${place}`} class={classes} data-ou={o.ou} data-vif={etiquette && etiquette.ton !== "piege" ? `Maintenant : ${etiquette.haut.toLowerCase()}, ${etiquette.bas}` : undefined} data-loupe={`o:${id}${fetiche ? ":f" : ""}`} data-vol={place} data-fam={fam ?? undefined} data-fx={eclat ? (fiche?.rarete ?? "base") : undefined} style={fam !== null ? `--fam:${couleurDe.get(fam)}` : undefined}>
+        <CarteDuDuel id={id} fetiche={fetiche} vif={etiquette} bouton={{ onClick: () => basculer(place), "aria-pressed": presse ? "true" : "false", "data-place": String(place) }} />
         {prise && (
           <span class="mg-insigne mg-insigne-prise">
             <Px t="PRISE" couleur="creme" dit="Prise en face" />
@@ -1177,12 +1177,6 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
         {o.posee && !s && place === placeVisee && cible && (
           <span class={`mg-visee ${cible.protege ? "mg-visee-protegee" : ""}`} title={cible.protege ? `${cible.ligne}. ${cible.protege}` : cible.ligne}>
             {cible.marque}
-          </span>
-        )}
-        {etiquette && (
-          <span class={`mg-etiq mg-etiq-${etiquette.ton}`}>
-            <b>{etiquette.haut}</b>
-            <small>{etiquette.bas}</small>
           </span>
         )}
         {o.ou && bullesDe(o.ou)}
@@ -1585,7 +1579,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       </div>
     );
   // La main lisible (30 novembre 2026) : plus de front qui change une règle à chaque manche, donc plus de plaque.
-  const leFront = (_style?: JSX.CSSProperties): JSX.Element | null => null;
+  const leFront = (): JSX.Element | null => null;
   const ruban = (style?: JSX.CSSProperties): JSX.Element | null =>
     phase === "fin" || resultat || annonce ? null : s?.ruban ? (
       <span key={`r${s.rubanCle}`} class={`jeu-ruban jeu-n9 mg-posees ${s.rubanCle ? "mg-tombe" : ""}`} style={style}>
@@ -1650,7 +1644,7 @@ export default function LaPartie(p: ProprietesDeLaPartie) {
       {tas(Z.machine, vue.machine.pioche, vue.machine.defausse, dessusMachine)}
       {!mesure.etroite && camp("machine")}
       {ruban({ left: px(BW / 2), top: px(16 + SH + 1) })}
-      {leFront({ left: px(14), top: px(16 + SH + 1) })}
+      {leFront()}
       {leResultat({ left: px(BW / 2), top: px(FRONT_Y) })}
       {/* Toi : ta pose (le renfort ouvre la 6e place), ta pioche et ta défausse. */}
       {Z.moi.pose.map((z, i) => place(z, `mg-place-moi ${i === 5 ? "mg-renfort" : ""}`, contenuMoi(i), `t${i}`))}
@@ -1851,7 +1845,7 @@ function Loupe({
   adversaire: AdversaireDuDuel;
   banniereDeLaMachine: string;
 }) {
-  const [vue, setVue] = useState<{ quoi: string; x: number; y: number; l: number } | null>(null);
+  const [vue, setVue] = useState<{ quoi: string; x: number; y: number; l: number; vif?: string | undefined } | null>(null);
   useEffect(() => {
     const el = racine.current;
     if (!el) return;
@@ -1863,7 +1857,8 @@ function Loupe({
       const quoi = c.dataset["loupe"]!;
       const grande = quoi.startsWith("m:") ? 200 : 250;
       const L = Math.min(grande, window.innerWidth - 24);
-      const H = quoi.startsWith("m:") ? (L * 80) / 48 + 70 : (L * 98) / 70 + 90;
+      // Une carte d'objet : son effet en clair sous elle (la main lisible), d'où la place en plus.
+      const H = quoi.startsWith("m:") ? (L * 80) / 48 + 70 : (L * 98) / 70 + (quoi.startsWith("o:") ? 170 : 90);
       const r = c.getBoundingClientRect();
       // Une carte de la main : la loupe se pose au bout de la main, pour ne cacher ni elle ni sa famille.
       const m = c.closest(".mg-main");
@@ -1872,7 +1867,7 @@ function Loupe({
       const gauche = a.left - 14 - L >= 8;
       const x = droite ? a.right + 14 : gauche ? a.left - 14 - L : Math.max(8, Math.min(window.innerWidth - L - 8, r.left + r.width / 2 - L / 2));
       const y = Math.max(8, Math.min(window.innerHeight - H - 8, r.top + r.height / 2 - H / 2));
-      setVue({ quoi, x, y, l: L });
+      setVue({ quoi, x, y, l: L, vif: c.dataset["vif"] });
     };
     const survol = (e: PointerEvent): void => {
       if (e.pointerType === "touch") return;
@@ -1905,9 +1900,19 @@ function Loupe({
     const [sorte, id, marque] = vue.quoi.split(":") as [string, string, string | undefined];
     if (sorte === "o") {
       const f = ficheDeLaMain(id);
+      const x = cartesDuPaquet([id], marque === "f" ? id : null)[0];
+      const clair = x ? effetEnClair(x) : null;
       contenu = f ? (
         <div class="mg-carte mg-cc">
           <CarteDuDuel id={id} largeur={vue.l} fetiche={marque === "f"} />
+          {clair && (
+            <p class="mg-loupe-clair">
+              {vue.vif && <b class="mg-loupe-vif">{vue.vif}</b>}
+              <span>
+                <b>{clair.gras}</b> : {clair.texte}
+              </span>
+            </p>
+          )}
         </div>
       ) : null;
     } else if (sorte === "f") {
