@@ -64,6 +64,13 @@ describe("lireVitrine", () => {
     expect(lus?.[0]).toMatchObject({ familier: null, banniere: null });
   });
 
+  it("lit les points de rareté et le rang du classement (20 décembre 2026), seulement s'ils sont des entiers", () => {
+    const lus = lireVitrine({ ok: true, gaulois: [gaulois({ points: 201, rang: 1, objets: 37 }), gaulois({ points: "beaucoup", rang: 2 }), gaulois({})] });
+    expect(lus?.[0]).toMatchObject({ points: 201, rang: 1, objets: 37 });
+    expect(lus?.[1]?.rang).toBeUndefined();
+    expect(lus?.[2]?.points).toBeUndefined();
+  });
+
   it("refuse une réponse illisible ou un refus du serveur", () => {
     expect(lireVitrine(null)).toBeNull();
     expect(lireVitrine({ ok: false, error: "not_validated" })).toBeNull();

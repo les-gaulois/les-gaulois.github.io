@@ -7,7 +7,7 @@
  */
 import { lastSendSentence, outcomeSentence, type LastSend, type SendOutcome } from "./discord-appels";
 
-export type RobotSalonId = "nouvelles" | "encadrement" | "victoires" | "alliance" | "achats" | "duels" | "casino";
+export type RobotSalonId = "nouvelles" | "encadrement" | "victoires" | "alliance" | "achats" | "duels" | "casino" | "marche";
 
 export interface RobotSalonText {
   id: RobotSalonId;
@@ -91,6 +91,16 @@ export const ROBOT_SALON_TEXTS: readonly RobotSalonText[] = [
     intro: "Chaque coup du casino qui gagne 1 000 statères ou plus, en image : le nom Discord du joueur, le jeu, les statères gagnés et la vraie chance du coup, sans aucun solde, quelques minutes après le coup.",
     secret: null,
     repli: { phrase: "Sans lien ici, les gains du casino partent dans le salon des achats du village, ou dans celui des nouvelles s'il n'est pas branché.", etat: "Suit les achats" },
+    optional: true,
+  },
+  {
+    // Migration 20261220000100 (idée n° 10 du conseil, 20 décembre 2026) : le salon #marché, où le robot de la GitHub Action
+    // poste chaque nouvelle offre et demande du marché, toutes les 5 minutes ; sans lien ici, elles suivent le salon des achats.
+    id: "marche",
+    title: "Le salon du marché",
+    intro: "Chaque nouvelle offre et demande du marché des Gaulois, en image, quelques minutes après qu'elle est posée, dans un salon où les membres peuvent en parler.",
+    secret: null,
+    repli: { phrase: "Sans lien ici, les offres et demandes du marché partent dans le salon des achats du village, ou dans celui des nouvelles s'il n'est pas branché.", etat: "Suit les achats" },
     optional: true,
   },
 ];

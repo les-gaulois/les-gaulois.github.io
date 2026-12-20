@@ -278,6 +278,7 @@ export function CartesDeLaVitrine({
   enGrand = false,
   Fenetre = FenetreDAvant,
   moi = <span class="vitrine-moi">Moi</span>,
+  rang = (n: number) => <span class="vitrine-rang">{n}</span>,
 }: {
   gaulois: readonly GauloisVitrine[];
   testid?: string;
@@ -285,6 +286,8 @@ export function CartesDeLaVitrine({
   enGrand?: boolean;
   Fenetre?: FenetreDeLaVitrine;
   moi?: ComponentChildren;
+  /** La marque du rang d'un Gaulois classé (maquette du 20 décembre 2026, points de rareté du serveur). */
+  rang?: (n: number) => ComponentChildren;
 }) {
   const fiches = useMemo(() => fichesDe(gaulois), [gaulois]);
   // La carte ouverte en grand : sa place dans la liste ; rien tant qu'on n'a cliqué sur aucune.
@@ -324,7 +327,13 @@ export function CartesDeLaVitrine({
               <span class="sr-only"> {f.description}</span>
               {banniere && <span class="sr-only"> Bannière : {banniere.nom}.</span>}
               {f.rarete && <MarqueDeRarete rarete={f.rarete} />}
+              {f.gaulois.points !== undefined && (
+                <span class="vitrine-points" data-testid="vitrine-points">
+                  {f.gaulois.points} {f.gaulois.points > 1 ? "points" : "point"} de rareté
+                </span>
+              )}
             </div>
+            {f.gaulois.rang !== undefined && <span class="vitrine-rang-place" data-rang={f.gaulois.rang <= 3 ? f.gaulois.rang : undefined}>{rang(f.gaulois.rang)}<span class="sr-only">, {f.gaulois.rang === 1 ? "premier" : `${f.gaulois.rang}e`} de la vitrine</span></span>}
             {f.gaulois.moi && moi}
             {/* Toute la carte ouvre le Gaulois en grand : un bouton sans dessin, posé par-dessus. */}
             {enGrand && <button type="button" class="vitrine-carte-ouvrir" aria-label={`Voir ${f.gaulois.nom} en grand`} onClick={() => setOuverte(f.cle)} data-testid="vitrine-ouvrir" />}

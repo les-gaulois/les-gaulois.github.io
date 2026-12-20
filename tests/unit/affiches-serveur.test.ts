@@ -1,5 +1,5 @@
 /**
- * Les affiches de la loterie et du pass, côté serveur (migration 20261220000100), sur le banc PGlite : ce que le robot lit,
+ * Les affiches de la loterie et du pass, côté serveur (migration 20261220000200), sur le banc PGlite : ce que le robot lit,
  * ce qu'il note, et qui a le droit d'appeler.
  */
 import type { PGlite } from "@electric-sql/pglite";

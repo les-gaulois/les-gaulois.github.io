@@ -2,7 +2,7 @@
  * Annonce les nouvelles offres et demandes du marché des Gaulois sur Discord, en image, toutes les 5 minutes, après les achats
  * (workflow victoires.yml, lancé par la tâche « Victoires GAL » de cron-job.org).
  *   npm run marche:annoncer
- * Le salon des achats, réglé dans Direction > Discord ; sans lui, le salon des nouvelles (lien de la Direction, sinon le
+ * Le salon du marché, réglé dans Direction > Discord (depuis le 20 décembre 2026) ; sans lui, le salon des achats, puis celui des nouvelles (lien de la Direction, sinon le
  * secret DISCORD_WEBHOOK_GAZETTE). Les offres et demandes se lisent au serveur avec SUPABASE_URL et SUPABASE_SECRET_KEY
  * (fonction annonces_du_marche). Sans lien ou sans serveur, ne fait rien, et ne note rien.
  * Les derniers numéros traités et les annonces parties sont notés dans data/marche-envoi.json, et dans sa copie
@@ -20,14 +20,14 @@ const CACHED_STATE_FILE = ".cache/marche-envoi.json";
 
 const readText = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : null);
 
-// Le même salon que les achats : sans lecture de la Direction, rien ne part dans un autre ; le passage suivant réessaie.
-const { link, warning: linkWarning } = await salonLink("achats");
+// Le salon du marché, sinon celui des achats : sans lecture de la Direction, rien ne part dans un autre ; le passage suivant réessaie.
+const { link, warning: linkWarning } = await salonLink("marche");
 if (linkWarning) {
   console.log(`::notice::Marché des Gaulois : ${linkWarning} ; le salon choisi n'est pas connu, rien n'est envoyé ce passage-ci.`);
   process.exit(0);
 }
 if (!link) {
-  console.log("Pas de lien pour le salon des achats ni pour celui des nouvelles, ni dans la Direction ni dans DISCORD_WEBHOOK_GAZETTE : rien n'est annoncé.");
+  console.log("Pas de lien pour le salon du marché, celui des achats ni celui des nouvelles, ni dans la Direction ni dans DISCORD_WEBHOOK_GAZETTE : rien n'est annoncé.");
   process.exit(0);
 }
 if (!isWebhookUrl(link)) {

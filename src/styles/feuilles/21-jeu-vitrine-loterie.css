@@ -1249,3 +1249,23 @@ button.loterie-jeu-case:disabled .loterie-jeu-mini {
     animation: none;
   }
 }
+
+/* Le classement par points de rareté (maquette du 20 décembre 2026, idée n° 11 du conseil) : le rang en étiquette du kit, en
+   haut à gauche de la carte (« Moi » est à droite), d'or pour les trois premiers ; les points sous le nom ; la règle dans un pli. */
+.vitrine-jeu .vitrine-carte > .vitrine-rang-place {
+  position: absolute;
+  z-index: 4;
+  top: calc(-6 * var(--jeu-p));
+  left: calc(-6 * var(--jeu-p));
+  filter: drop-shadow(0 var(--jeu-p) 0 var(--jeu-ombre));
+}
+.vitrine-jeu .vitrine-points {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+.vitrine-jeu .vitrine-jeu-regle {
+  max-width: calc(420 * var(--jeu-p));
+  margin: 0 auto calc(8 * var(--jeu-p));
+  font-size: 0.8125rem;
+}

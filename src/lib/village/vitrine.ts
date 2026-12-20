@@ -6,8 +6,10 @@ import type { PochetteDeLEtal } from "./etal";
  * La vitrine des Gaulois (demande du pilote, 15 novembre 2026 : « une vitrine dans la page gaulois avec tous les gaulois avec
  * leurs cosmétiques + nom » ; il a choisi les cartes le 16 novembre, avec « derrière leur bannière qu'ils ont choisie en
  * faible opacité »). L'onglet « La vitrine » de « Mon Gaulois » lit `get_village()` (migration
- * 20261116000200_vitrine_des_gaulois) : tous les Gaulois des comptes validés, dans l'ordre du serveur (leur création), chacun
- * avec son nom, sa tenue, son familier et sa bannière. Rien n'est trié, compté ni noté : aucun classement des plus riches.
+ * 20261116000200_vitrine_des_gaulois) : tous les Gaulois des comptes validés, chacun avec son nom, sa tenue, son familier et
+ * sa bannière. Depuis le 20 décembre 2026, maquette validée (idée n° 11 du conseil, choix du pilote : « sur tout ce qu'il possède ») : le
+ * serveur range les Gaulois par leurs points de rareté, ceux de toute leur garde-robe payante et de leurs familiers (1 pour
+ * un commun, puis le double à chaque rareté, 32 pour un divin), et donne à chacun ses points et son rang.
  */
 
 /**
@@ -19,6 +21,11 @@ export interface GauloisVitrine extends Pick<GauloisDeLaPlace, "nom" | "tenue" |
   banniere: string | null;
   /** La finition de carte qu'il montre (rayon « Cartes ») ; absente ou `null` : aucune, ou un serveur d'avant la migration 20261117001500. */
   carte?: string | null;
+  /** Ses points de rareté et son rang dans la vitrine (ex aequo au même rang) ; absents : un serveur d'avant le classement. */
+  points?: number;
+  rang?: number;
+  /** Combien d'objets payants et de familiers comptent. */
+  objets?: number;
 }
 
 const estObjet = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -52,7 +59,11 @@ function lireGaulois(v: unknown): GauloisVitrine | null {
   const nom = typeof v["nom"] === "string" ? v["nom"].trim() : "";
   const tenue = tenueDeLaVitrine(v["tenue"]);
   if (nom === "" || !tenue) return null;
-  return { nom, tenue, moi: v["moi"] === true, familier: identifiant(v["familier"]), banniere: identifiant(v["banniere"]), carte: identifiant(v["carte"]) };
+  const entier = (x: unknown): number | undefined => (typeof x === "number" && Number.isSafeInteger(x) && x >= 0 ? x : undefined);
+  const points = entier(v["points"]);
+  const rang = entier(v["rang"]);
+  const objets = entier(v["objets"]);
+  return { nom, tenue, moi: v["moi"] === true, familier: identifiant(v["familier"]), banniere: identifiant(v["banniere"]), carte: identifiant(v["carte"]), ...(points !== undefined && rang ? { points, rang, objets: objets ?? 0 } : {}) };
 }
 
 /**
@@ -123,7 +134,7 @@ const simple = (texte: string): string => texte.normalize("NFD").replace(/\p{Dia
 
 /**
  * La recherche de la vitrine : les Gaulois dont le nom contient ce qu'on a tapé, sans tenir compte des accents ni des
- * majuscules, dans l'ordre reçu. Rien de tapé : tous. Rien n'est trié ni classé.
+ * majuscules, dans l'ordre reçu, celui du classement. Rien de tapé : tous. La recherche ne trie rien.
  */
 export function chercherDansLaVitrine<G extends Pick<GauloisVitrine, "nom">>(gaulois: readonly G[], texte: string): G[] {
   const cherche = simple(texte);

@@ -1,0 +1,108 @@
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- « Mes statères » de « Mon Gaulois » (maquette du 20 décembre 2026) ---------- */
+/* Le relevé de sa bourse, sous les panneaux du clan (`clan-jeu`, `clan-panneau`) : le solde, les familles, le jour par jour.
+   Composant : src/components/village/MesStateres.tsx. */
+
+.releve-tete {
+  justify-items: center;
+  text-align: center;
+}
+.releve-solde {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--jeu-p));
+}
+.releve-bilan {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(4 * var(--jeu-p));
+  width: 100%;
+  margin: 0;
+}
+.releve-case {
+  padding: calc(3 * var(--jeu-p)) calc(4 * var(--jeu-p));
+  border: 2px solid var(--color-line);
+  border-radius: 4px;
+}
+.releve-case dt {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+.releve-case dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.releve-case-gain dd,
+.releve-plus {
+  color: var(--color-ok);
+}
+.releve-case-depense dd,
+.releve-moins {
+  color: var(--color-danger);
+}
+.releve-choix {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(3 * var(--jeu-p));
+}
+.releve-liste-familles,
+.releve-lignes {
+  display: grid;
+  gap: calc(3 * var(--jeu-p));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.releve-famille {
+  display: grid;
+  grid-template-columns: minmax(6rem, auto) minmax(0, 1fr) minmax(4.5rem, auto);
+  align-items: center;
+  gap: calc(4 * var(--jeu-p));
+  font-size: 0.875rem;
+}
+.releve-famille-gain {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ok);
+}
+.releve-jeu {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+.releve-tete {
+  grid-column: 1 / -1;
+}
+@media (max-width: 767px) {
+  .releve-jeu {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.releve-jour {
+  padding-top: calc(3 * var(--jeu-p));
+  border-top: 1px solid var(--color-line);
+}
+.releve-jour-titre {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 calc(2 * var(--jeu-p));
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.releve-ligne {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.releve-fois {
+  color: var(--color-muted);
+}
+/* La bourse de la barre du jeu, enveloppée dans un bouton comme le pass (`.jeu-capsule-lien` de 16-jeu.css, son contour au
+   clavier compris) ; sans le pas du palier à sa gauche, elle garde sa place. */
+.jeu-capsule-lien-bourse {
+  padding-left: 0;
+}

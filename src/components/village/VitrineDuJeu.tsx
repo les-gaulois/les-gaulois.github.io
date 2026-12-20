@@ -13,7 +13,8 @@ import { CartesDeLaVitrine, type FenetreDeLaVitrine } from "./Vitrine";
  * recherche par nom, et la carte en grand au clic, avec ses objets en cases à rareté et « où trouver cet objet ». Le pilote :
  * « je veux que tu conserves les fonctionnalités existantes du jeu comme dans la vitrine » : les cartes et leur fenêtre sont
  * celles d'avant (`Vitrine.tsx`, 15-17 novembre 2026), seul leur habit change (feuille `21-jeu-vitrine-loterie.css`, tout
- * sous `.vitrine-jeu`). L'ordre est celui du serveur (`get_village`, leur création) : rien n'est trié, compté ni noté.
+ * sous `.vitrine-jeu`). L'ordre est celui du serveur (`get_village`). Depuis le 20 décembre 2026, maquette validée (idée n° 11 du conseil) :
+ * le serveur classe les Gaulois par leurs points de rareté ; chaque carte porte son rang, et l'écran dit comment ils se comptent.
  */
 
 /** Le plus large, en cases, qu'un nom écrit en pixels prend dans le ruban d'une fenêtre ; au-delà, il s'écrit en lettres du site. */
@@ -84,6 +85,7 @@ export default function VitrineDuJeu({ actif }: { actif: boolean }) {
     );
   }
   const compte = `${trouves.length} sur ${tous.length}`;
+  const classee = tous.some((g) => g.rang !== undefined);
   return (
     <div class="vitrine-jeu" data-testid="vitrine-jeu">
       <div class="vitrine-jeu-recherche">
@@ -98,7 +100,16 @@ export default function VitrineDuJeu({ actif }: { actif: boolean }) {
           </p>
         )}
       </div>
-      <CartesDeLaVitrine gaulois={trouves} enGrand Fenetre={FenetreDuJeu} moi={<Etiquette t="Moi" ton="rouge" classe="vitrine-moi" dit="Moi" />} />
+      {classee && (
+        <details class="fold vitrine-jeu-regle" data-testid="vitrine-regle">
+          <summary>Classée par points de rareté</summary>
+          <p>
+            Chaque objet payant de la garde-robe et chaque familier compte une fois : 1 point pour un commun, 2 pour un peu commun, 4 pour un épique, 8 pour un mystique, 16 pour un légendaire ou un
+            objet de saison, 32 pour un divin. Les objets gratuits ne comptent pas. Le serveur fait le compte ; deux Gaulois à égalité ont le même rang.
+          </p>
+        </details>
+      )}
+      <CartesDeLaVitrine gaulois={trouves} enGrand Fenetre={FenetreDuJeu} moi={<Etiquette t="Moi" ton="rouge" classe="vitrine-moi" dit="Moi" />} rang={(n) => <Etiquette t={n === 1 ? "1er" : `${n}e`} ton={n <= 3 ? "or" : "bleu"} classe="vitrine-rang" />} />
     </div>
   );
 }

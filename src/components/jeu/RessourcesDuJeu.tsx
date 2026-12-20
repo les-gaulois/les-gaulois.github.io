@@ -15,7 +15,7 @@ import { Icone, Px } from "./Pixels";
  * a donné (`SOLDE_ANNONCE`). Un solde nul ou inconnu ne s'écrit pas : le serveur rend aussi zéro pour une bourse pas encore
  * comptée. Rien n'est calculé de neuf.
  */
-export function RessourcesDuJeu({ sentier, versLePass }: { sentier: MonSentier | null; versLePass: () => void }) {
+export function RessourcesDuJeu({ sentier, versLePass, versLaBourse }: { sentier: MonSentier | null; versLePass: () => void; versLaBourse: () => void }) {
   const [solde, setSolde] = useState<number | null>(sentier?.solde ?? null);
   const soldeDuSentier = sentier?.solde ?? null;
   useEffect(() => {
@@ -53,15 +53,18 @@ export function RessourcesDuJeu({ sentier, versLePass }: { sentier: MonSentier |
         </button>
       )}
       {solde !== null && solde > 0 && (
-        <span class="jeu-capsule jeu-capsule-bourse jeu-n9" data-testid="jeu-bourse">
-          <span class="jeu-capsule-image" aria-hidden="true">
-            <Piece taille={24} echelle={2} />
+        // Un clic ouvre « Mes statères » (20 décembre 2026) : le bouton enveloppe la capsule, comme celui du pass.
+        <button type="button" class="jeu-capsule-lien jeu-capsule-lien-bourse" onClick={versLaBourse} title="Mes statères" data-testid="jeu-bourse-lien">
+          <span class="jeu-capsule jeu-capsule-bourse jeu-n9" data-testid="jeu-bourse">
+            <span class="jeu-capsule-image" aria-hidden="true">
+              <Piece taille={24} echelle={2} />
+            </span>
+            <Px t={nombreEcrit(solde)} couleur="creme" relief="cerne" taille="petite" muet />
           </span>
-          <Px t={nombreEcrit(solde)} couleur="creme" relief="cerne" taille="petite" muet />
           <span class="sr-only">
-            {nombreEcrit(solde)} {motStatere(solde)}
+            {nombreEcrit(solde)} {motStatere(solde)} : voir mon relevé
           </span>
-        </span>
+        </button>
       )}
     </>,
     place,

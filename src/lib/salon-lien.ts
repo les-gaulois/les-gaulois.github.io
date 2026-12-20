@@ -15,14 +15,16 @@
  *   nouvelles.
  * - Le salon du casino, depuis le 26 novembre 2026 (migration `20261126000100_casino_sur_discord.sql`) : l'image de chaque
  *   coup du casino qui gagne 1 000 statères ou plus. Sans lien réglé pour lui, il suit le salon des achats, comme les duels.
+ * - Le salon du marché, depuis le 20 décembre 2026 (migration `20261220000100_releve_vitrine_classee_salon_marche.sql`) :
+ *   chaque nouvelle offre et demande du marché. Sans lien réglé pour lui, il suit le salon des achats, comme le casino.
  * À chaque passage, le robot lit aussi chaque webhook sans rien poster (`probeWebhook`) et note la réponse de Discord pour
  * l'espace Direction : un webhook supprimé s'y voit.
  * Le lien vaut un mot de passe pour le salon : il n'est écrit dans aucun journal, même d'erreur.
  */
 import { isWebhookUrl } from "./gazette-discord";
 
-export type RobotSalon = "nouvelles" | "encadrement" | "victoires" | "achats" | "duels" | "casino";
-export const ROBOT_SALONS: readonly RobotSalon[] = ["nouvelles", "encadrement", "victoires", "achats", "duels", "casino"];
+export type RobotSalon = "nouvelles" | "encadrement" | "victoires" | "achats" | "duels" | "casino" | "marche";
+export const ROBOT_SALONS: readonly RobotSalon[] = ["nouvelles", "encadrement", "victoires", "achats", "duels", "casino", "marche"];
 
 /**
  * Le secret GitHub de chaque salon, qui sert quand rien n'est réglé dans la Direction. Les achats, les duels et le casino
@@ -35,13 +37,14 @@ export const SALON_SECRETS: Record<RobotSalon, string> = {
   achats: "DISCORD_WEBHOOK_GAZETTE",
   duels: "DISCORD_WEBHOOK_GAZETTE",
   casino: "DISCORD_WEBHOOK_GAZETTE",
+  marche: "DISCORD_WEBHOOK_GAZETTE",
 };
 
 /**
  * Le salon dont un salon prend le lien quand rien n'est réglé pour lui dans la Direction. Un repli peut avoir le sien : les
  * duels et le casino suivent les achats, qui suivent les nouvelles.
  */
-export const SALON_REPLI: Partial<Record<RobotSalon, RobotSalon>> = { achats: "nouvelles", duels: "achats", casino: "achats" };
+export const SALON_REPLI: Partial<Record<RobotSalon, RobotSalon>> = { achats: "nouvelles", duels: "achats", casino: "achats", marche: "achats" };
 
 /** « Salon des nouvelles », pour le journal de l'Action. */
 export const SALON_LABELS: Record<RobotSalon, string> = {
@@ -51,6 +54,7 @@ export const SALON_LABELS: Record<RobotSalon, string> = {
   achats: "Salon des achats du village",
   duels: "Salon des duels",
   casino: "Salon du casino",
+  marche: "Salon du marché",
 };
 
 /** D'où vient le lien : réglé dans la Direction, secret GitHub, ou aucun. */

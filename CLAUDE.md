@@ -19,7 +19,7 @@ La personne qui pilote le projet ne développe pas et t'a confié le site en aut
 
 ## Travailler sans gaspiller
 
-Mesure du 26 novembre 2026 : environ 9 600 $ de tokens en trois semaines, dont 75 % dans des sessions à plus de 200 000 tokens de contexte et 33 % dans les sous-agents ; près de 50 heures d'attente des builds et e2e ; plus de 50 000 lignes construites puis retirées.
+Mesure du 26 novembre 2026 : environ 9 600 $ de tokens en trois semaines, 75 % dans des sessions à plus de 200 000 tokens (détail : `docs/CARTE-DU-PROJET.md`).
 
 - **Maquette d'abord.** Une nouvelle fonction (jeu, écran, page, système) commence par une maquette (Artifact, page d'essai ou dessin) que le pilote valide. Ni migration, ni serveur, ni tests avant son accord.
 - **Une demande, une session.** Quand le pilote passe à un sujet sans lien, ou revient après une longue pause sur une longue session, propose une nouvelle session avec un court brief plutôt que de continuer : chaque action relit toute la conversation.
@@ -101,7 +101,7 @@ Le détail, fichier par fichier, est dans `docs/CARTE-DU-PROJET.md` : le lire av
 
 Le détail de chaque règle et son histoire : `docs/CARTE-DU-PROJET.md`, « Le village des Gaulois », et la partie du même nom de `docs/DIRECTION.md`.
 
-- **Statères** : 60 par point rapporté au clan (30 jusqu'au 27 novembre 2026), jamais « des victoires » ; ils ne s'achètent pas. Le solde ne se montre qu'à son titulaire, aucun classement des plus riches ; les totaux de l'onglet Village de la Direction s'affichent sans seuil. Seules créations de statères : les points, la loterie, le don du titulaire, les jetons de « La main de Gaulois » (100 statères versés au solde par victoire sur un autre membre, 6 par jour au plus, un par adversaire et par jour, seulement un jour joué avec le clan, jamais en mode GOD), et une fois chacun le trop-payé rendu du 21 novembre 2026 et novembre doublé du 27 novembre 2026 (nature `points_doubles`). Ne pas en ajouter d'autre.
+- **Statères** : 60 par point rapporté au clan (30 jusqu'au 27 novembre 2026), jamais « des victoires » ; ils ne s'achètent pas. Le solde et son relevé (« Mes statères ») : à leur seul titulaire ; aucun classement en statères, mais la vitrine se classe en points de rareté de tout ce qu'on a (20 déc. 2026) ; les totaux de l'onglet Village de la Direction s'affichent sans seuil. Seules créations de statères : les points, la loterie, le don du titulaire, les jetons de « La main de Gaulois » (100 statères versés au solde par victoire sur un autre membre, 6 par jour au plus, un par adversaire et par jour, seulement un jour joué avec le clan, jamais en mode GOD), et une fois chacun le trop-payé rendu du 21 novembre 2026 et novembre doublé du 27 novembre 2026 (nature `points_doubles`). Ne pas en ajouter d'autre.
 - **Pas de temps réel** venu d'OpenFront (le robot ne voit que l'état vocal, toutes les 5 minutes) : l'écran le dit. Exceptions : les salles et le match en direct du duel, la grande table du casino, relus chaque seconde, sans abonnement temps réel.
 - **L'API Claude** n'écrit plus rien pour le site : toute dépense ou tout usage se demande au pilote, et une clé n'entre jamais dans le dépôt.
 - Clins d'œil en pièces banales, nom du héros seul dans `inspirations.ts` ; rien pour cacher son Gaulois.

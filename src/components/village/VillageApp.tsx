@@ -25,6 +25,7 @@ import PointsDoubles from "./PointsDoubles";
 import VestiaireDuJeu from "./VestiaireDuJeu";
 import LeSentier, { objetsQuiAttendent, useSentier } from "./Sentier";
 import VitrineDuJeu from "./VitrineDuJeu";
+import MesStateres from "./MesStateres";
 import { ANCRE_DUEL, useAccesAuDuel } from "./duel/acces";
 import { ANCRE_CASINO, casinoDejaVu, noterCasinoVu, useCasinoDuServeur } from "./casino/acces";
 import { ANCRE_MAIN, useMainDuServeur } from "./main/acces";
@@ -42,6 +43,8 @@ import PariDeLaSemaine from "./clan/PariDeLaSemaine";
 
 /** « Ma carte », la première partie du jeu depuis le 21 novembre 2026 : `/village` s'ouvre sur elle. */
 export const ANCRE_MA_CARTE = "ma-carte";
+/** « Mes statères » (maquette du 20 décembre 2026) : le relevé de sa bourse, sans tuile au hall, ouvert de la bourse de la barre. */
+export const ANCRE_STATERES = "stateres";
 
 /**
  * Les parties du jeu : « Ma carte » (21 novembre 2026, l'écran d'accueil du jeu, son hall depuis le 28 novembre 2026), « Le duel » (22
@@ -91,6 +94,7 @@ const ONGLETS: PartieDuJeu[] = [
   { id: ANCRE_ENSEMBLE, label: "L'appel du clan", mot: "Appel", rouge: true },
   { id: ANCRE_PARI, label: "Le pari de la semaine", mot: "Pari", dessin: "pari-fine" },
   { id: ANCRE_CONSEIL, label: "Le conseil", mot: "Conseil", dessin: "conseil-fine" },
+  { id: ANCRE_STATERES, label: "Mes statères", mot: "Statères" },
 ];
 const IDS = ONGLETS.map((onglet) => onglet.id);
 // Les adresses des onglets du QG (`/qg#salons`, `#semaine`, `#idees`…), pour les liens déjà envoyés, mènent à leur partie.
@@ -317,10 +321,15 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
   const sentierVisible = sentier.etat.kind === "pret" || active === ANCRE_SENTIER;
   // Le tirage du mardi : les jours qui restent, en mots. Le serveur seul tire ; ceci ne fait que compter jusqu'à mardi.
   const avantLeTirage = motsAvantLeTirage(joursAvantLeTirage(new Date()));
-  // La grande tuile de la vitrine montre de vrais Gaulois du clan : le sien au milieu, deux autres de la vitrine autour.
-  const autresDeLaVitrine = gauloisDuClan ? [...gauloisDuClan.values()].filter((g) => !g.moi).slice(0, 2).map((g) => g.nom) : [];
-  const leMien = gauloisDuClan ? ([...gauloisDuClan.values()].find((g) => g.moi)?.nom ?? null) : null;
-  const nomsDeLaVitrine = [autresDeLaVitrine[0], leMien, autresDeLaVitrine[1]].filter((n): n is string => !!n);
+  // La grande tuile de la vitrine montre de vrais Gaulois du clan. Classée (maquette du 20 décembre 2026) : les trois premiers,
+  // le premier au milieu. Sinon, le sien au milieu, deux autres de la vitrine autour.
+  const tousLesGaulois = gauloisDuClan ? [...gauloisDuClan.values()] : [];
+  // Le podium de la vitrine classée : les rangs 1 à 3 seulement, jamais le 4e à la place d'un nom que deux comptes portent.
+  const podiumClasse = tousLesGaulois.filter((g) => g.rang !== undefined && g.rang <= 3).sort((x, y) => (x.rang ?? 0) - (y.rang ?? 0)).slice(0, 3).map((g) => g.nom);
+  const podium = podiumClasse.length > 0 ? podiumClasse : null;
+  const autresDeLaVitrine = tousLesGaulois.filter((g) => !g.moi).slice(0, 2).map((g) => g.nom);
+  const leMien = tousLesGaulois.find((g) => g.moi)?.nom ?? null;
+  const nomsDeLaVitrine = (podium ? [podium[1], podium[0], podium[2]] : [autresDeLaVitrine[0], leMien, autresDeLaVitrine[1]]).filter((n): n is string => !!n);
   const vignetteDeLaVitrine = nomsDeLaVitrine.length > 0 ? <Foule noms={nomsDeLaVitrine} n={nomsDeLaVitrine.length} gaulois={gauloisDuClan} echelle={2} /> : null;
   const pronostic = clan.outils?.predictions ?? null;
   const pronosticAPoser = pronostic !== null && predictionToDo(pronostic.placed, predictionClosed(pronostic.closesAt, Date.now()));
@@ -332,7 +341,7 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
     if (onglet.id === ANCRE_CASINO && casinoNouveau) return { ...onglet, count: { value: 1, text: "Nouveau", words: "nouveau", tone: "vif" } };
     if (onglet.id === ANCRE_SENTIER && attendent > 0) return { ...onglet, count: { value: attendent, words: `${attendent} ${attendent > 1 ? "objets" : "objet"} à prendre`, tone: "vif" } };
     if (onglet.id === RAYON_POCHETTES && aOuvrir > 0 && !surLesPochettes) return { ...onglet, count: { value: aOuvrir, words: `${aOuvrir} ${aOuvrir > 1 ? "boosters offerts" : "booster offert"} à ouvrir`, tone: "vif" } };
-    if (onglet.id === "vitrine" && vignetteDeLaVitrine) return { ...onglet, vignette: vignetteDeLaVitrine };
+    if (onglet.id === "vitrine" && vignetteDeLaVitrine) return { ...onglet, vignette: vignetteDeLaVitrine, ...(podium ? { count: { value: 1, text: "Top 3", words: `les trois premiers : ${podium.join(", ")}` } } : {}) };
     if (onglet.id === ANCRE_LOTERIE) return { ...onglet, count: { value: 1, text: avantLeTirage, words: `tirage ${avantLeTirage === "ce soir" || avantLeTirage === "demain" ? avantLeTirage : `dans ${avantLeTirage}`}` } };
     return onglet;
   });
@@ -341,7 +350,7 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
     <div class="village" data-testid="village">
       {!aCreer && <VersLeHall visible={!surMaCarte} onSelect={() => ouvrir(ANCRE_MA_CARTE)} />}
       {!aCreer && clanVisible && <AppelDansLaBarre gaulois={gauloisDuClan} ouvrir={ouvrirLAppel} />}
-      {!aCreer && <RessourcesDuJeu sentier={sentier.etat.kind === "pret" ? sentier.etat.sentier : null} versLePass={() => select(ANCRE_SENTIER)} />}
+      {!aCreer && <RessourcesDuJeu sentier={sentier.etat.kind === "pret" ? sentier.etat.sentier : null} versLePass={() => select(ANCRE_SENTIER)} versLaBourse={() => select(ANCRE_STATERES)} />}
       {/* Novembre doublé (27 novembre 2026) : le message, une seule fois, à qui a reçu le rattrapage. */}
       {!aCreer && <PointsDoubles actif={gauloisCree} />}
       <div class="jeu-parties">
@@ -456,6 +465,14 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
             </h2>
             {/* La vitrine et la loterie sont habillées en écran de jeu (21 novembre 2026) : leurs propres panneaux. */}
             <VitrineDuJeu actif={active === "vitrine"} />
+          </Partie>
+        )}
+        {!aCreer && (
+          <Partie sansOnglets prefix={PREFIXE} id={ANCRE_STATERES} active={active} slide={slide}>
+            <h2 id={`${PREFIXE}-onglet-${ANCRE_STATERES}`} class="sr-only">
+              Mes statères
+            </h2>
+            <MesStateres actif={active === ANCRE_STATERES} />
           </Partie>
         )}
         {!aCreer && (

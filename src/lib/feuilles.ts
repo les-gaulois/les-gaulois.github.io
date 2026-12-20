@@ -110,6 +110,8 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   // « La main de Gaulois », version 2 des règles (29 novembre 2026) : les annonces de la révélation et leurs fonds, le front
   // de la manche, les combinaisons en boutons colorés, la main qui flotte, l'arène vivante. Sur l'écran de la main, `mg-…`.
   { fichier: "35-jeu-main-combos.css", pages: ["/village", "/direction"] },
+  // « Mes statères » (maquette du 20 décembre 2026) : le relevé de sa bourse, ouvert de la bourse de la barre du jeu.
+  { fichier: "36-jeu-releve.css", pages: ["/village", "/direction"] },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */

@@ -3,6 +3,38 @@
     "date": "2026-12-20",
     "kind": "nouveau",
     "rank": "top",
+    "title": "Mes statères : le relevé de ta bourse",
+    "body": "Un clic sur ta bourse, en haut du jeu, montre où partent tes statères et d'où ils viennent : par famille, puis jour par jour, sur 30 jours, 90 jours ou un an. Toi seul le vois. Une idée du conseil.",
+    "link": {
+      "href": "/village#stateres",
+      "label": "Mes statères"
+    }
+  },
+  {
+    "date": "2026-12-20",
+    "kind": "nouveau",
+    "title": "La vitrine classée par rareté",
+    "body": "Objets payants et familiers rapportent des points de rareté, de 1 pour un commun à 32 pour un divin. La vitrine classe les Gaulois, et sa tuile montre les trois premiers. Une idée du conseil.",
+    "link": {
+      "href": "/village#vitrine",
+      "label": "La vitrine"
+    }
+  },
+  {
+    "date": "2026-12-20",
+    "kind": "nouveau",
+    "rank": "staff",
+    "title": "Un salon pour le marché",
+    "body": "Direction > Discord a un « Salon du marché » : les offres et demandes du marché y partent. Sans réglage, elles restent dans le salon des achats.",
+    "link": {
+      "href": "/direction",
+      "label": "Direction"
+    }
+  },
+  {
+    "date": "2026-12-20",
+    "kind": "nouveau",
+    "rank": "top",
     "title": "Les Gaulois à l'affiche sur Discord",
     "body": "Ton Gaulois part en grand sur Discord, devant ta bannière : ta flamme dès 5 victoires de suite avec le clan, le podium de la loterie du mardi, et ton arrivée au bout du pass.",
     "link": {
