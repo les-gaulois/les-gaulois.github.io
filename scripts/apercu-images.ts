@@ -353,4 +353,42 @@ for (const [file, annonce] of achatsExemples) {
     console.log(`${file} : ${e instanceof Error ? e.message : String(e)}`);
   }
 }
+// Les affiches des Gaulois : la flamme (image et GIF), le bout du pass, le podium de la loterie (image et GIF). Noms
+// d'exemple, tenues tirées au sort, bannières du catalogue.
+{
+  const { afficheDeLaFlamme, afficheDuPass, loterieDeLImage } = await import("../src/lib/affiches-discord");
+  const { renderAffiche, renderAfficheGif, renderLoterie, renderLoterieGif } = await import("../src/lib/affiches-image");
+  const { BANNIERES } = await import("../supabase/functions/code-discord/bannieres/index");
+  const banniere = (i: number) => BANNIERES[(i * 7 + 3) % BANNIERES.length]!.id;
+  const le = "2026-12-20T21:14:00.000Z";
+  const flamme = afficheDeLaFlamme({ id: "a", username: name(2), victoires: 5, palier: 5, allumage: true, le, depuis: le }, TAG, tenueAuHasard(hasard), banniere(1));
+  const grande = afficheDeLaFlamme({ id: "b", username: name(7), victoires: 20, palier: 20, allumage: false, le, depuis: le }, TAG, null, null);
+  const pass = afficheDuPass({ ref: "pass/saison-1/7", le, saison: "Saison 1", paliers: 30, emplacement: "tete", objet: "couronne-solstice", nom: "@" + name(1), tenue: tenueAuHasard(hasard), banniere: banniere(2) });
+  const loterie = loterieDeLImage({
+    ref: "loterie/2026-12-22",
+    tireLe: "2026-12-22T20:30:00.000Z",
+    gagnants: [
+      { rang: 1, gain: 3000, boosters: 5, nom: name(0), tenue: tenueAuHasard(hasard), banniere: banniere(3) },
+      { rang: 2, gain: 1500, boosters: 2, nom: "@" + name(1), tenue: tenueAuHasard(hasard), banniere: banniere(4) },
+      { rang: 3, gain: 750, boosters: 6, nom: name(7), tenue: tenueAuHasard(hasard), banniere: null },
+    ],
+  });
+  const affiches: [string, () => Promise<Buffer>][] = [
+    ["19-flamme.png", () => renderAffiche(flamme, SITE, fonts, root)],
+    ["19-flamme.gif", () => renderAfficheGif(flamme, SITE, fonts, root)],
+    ["19-flamme-sans-gaulois.png", () => renderAffiche(grande, SITE, fonts, root)],
+    ["20-pass.png", () => renderAffiche(pass, SITE, fonts, root)],
+    ["21-loterie.png", () => renderLoterie(loterie, SITE, fonts, root)],
+    ["21-loterie.gif", () => renderLoterieGif(loterie, SITE, fonts, root)],
+  ];
+  for (const [file, dessiner] of affiches) {
+    try {
+      const image = await dessiner();
+      writeFileSync(join(OUT, file), image);
+      console.log(`${file} : ${Math.round(image.length / 1024)} ko`);
+    } catch (e) {
+      console.log(`${file} : ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+}
 console.log(`Images dans ${OUT}`);

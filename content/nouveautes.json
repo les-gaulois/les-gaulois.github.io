@@ -1,5 +1,16 @@
 [
   {
+    "date": "2026-12-20",
+    "kind": "nouveau",
+    "rank": "top",
+    "title": "Les Gaulois à l'affiche sur Discord",
+    "body": "Ton Gaulois part en grand sur Discord, devant ta bannière : ta flamme dès 5 victoires de suite avec le clan, le podium de la loterie du mardi, et ton arrivée au bout du pass.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
     "date": "2026-11-30",
     "kind": "corrige",
     "rank": "minor",

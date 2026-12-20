@@ -48,6 +48,41 @@ export const FLAMME: Decor = (() => {
   return planche.decor();
 })();
 
+/** Les couleurs des lettres du dessin. */
+const LETTRES = { o: FEU.contour, r: FEU.braise, e: FEU.orange, j: FEU.jaune, c: FEU.coeur };
+
+/** De combien de cases glisse chacune des quatre rangées du haut, vue par vue : la pointe penche, puis revient. */
+const PENCHE = [
+  [0, 0, 0, 0],
+  [1, 0, 0, 0],
+  [1, 1, 0, 0],
+  [0, 0, 0, 0],
+  [-1, 0, 0, 0],
+  [-1, -1, 0, 0],
+] as const;
+const glisse = (ligne: string, de: number): string => (de > 0 ? ".".repeat(de) + ligne.slice(0, -de) : de < 0 ? ligne.slice(-de) + ".".repeat(-de) : ligne);
+
+/** Le nombre de vues de la flamme qui danse avant qu'elle ne reprenne. */
+export const VUES_DE_LA_FLAMME = 6;
+
+/**
+ * La flamme qui danse, pour le GIF de l'annonce sur Discord (`affiches-image.ts`, 20 décembre 2026) : la même forme, dont
+ * la pointe penche d'une case, le cœur clair monte une vue sur deux, et la langue de droite se couche une vue sur trois.
+ * La vue 0 est `FLAMME`, case pour case. Mouvement lent, sans clignotement.
+ */
+export function flammeQuiDanse(vue: number): Decor {
+  const v = ((Math.trunc(vue) % VUES_DE_LA_FLAMME) + VUES_DE_LA_FLAMME) % VUES_DE_LA_FLAMME;
+  const lignes = LIGNES.map((ligne, i) => (i < 4 ? glisse(ligne, PENCHE[v]![i]!) : ligne));
+  if (v % 2 === 1) lignes[8] = "oreejcjeero";
+  if (v % 3 === 2) {
+    lignes[4] = "..oreero...";
+    lignes[5] = "..oreeero..";
+  }
+  const planche = new Planche(LIGNES[0].length, LIGNES.length);
+  planche.lettres(0, 0, lignes, LETTRES);
+  return planche.decor();
+}
+
 /** L'or du record personnel, du bord au cœur : le contour, le vieil or, l'or, l'or clair, l'éclat. Ni rouge ni orange. */
 const OR = {
   contour: "#3a2606",

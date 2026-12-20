@@ -32,6 +32,8 @@
     "alertes:envoyer": "tsx scripts/envoyer-alertes.ts",
     "records:envoyer": "tsx scripts/envoyer-records.ts",
     "paliers:envoyer": "tsx scripts/envoyer-paliers.ts",
+    "flammes:envoyer": "tsx scripts/envoyer-flammes.ts",
+    "affiches:envoyer": "tsx scripts/envoyer-affiches.ts",
     "hier:envoyer": "tsx scripts/envoyer-hier.ts",
     "bienvenue:envoyer": "tsx scripts/envoyer-bienvenue.ts",
     "actifs:envoyer": "tsx scripts/envoyer-actifs.ts",

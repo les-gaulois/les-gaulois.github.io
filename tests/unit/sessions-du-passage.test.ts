@@ -302,6 +302,9 @@ describe("le workflow des victoires", () => {
       ".cache/duels-envoi.json",
       ".cache/main-envoi.json",
       ".cache/main-envoi.json",
+      // Les affiches de la loterie et du pass (20 décembre 2026).
+      ".cache/affiches-envoi.json",
+      ".cache/affiches-envoi.json",
       ".cache/casino-envoi.json",
       ".cache/casino-envoi.json",
       ".cache/rendus-prix-envoi.json",
