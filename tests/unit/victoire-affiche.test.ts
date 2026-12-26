@@ -6,7 +6,7 @@ import { COULEUR_EQUIPE, COULEUR_GAULOIS, EtatFinalMeta, type EtatFinal, type Rg
 import { GazetteFonts, type CardText } from "../../src/lib/gazette-image";
 import { imagesDuFilm } from "../../src/lib/rejeu/film";
 import { ouvrirFilmBrut, UNITES_DU_FILM } from "../../src/lib/rejeu/film-brut";
-import { compterBatiments, descriptionDeLAffiche, gifOuAffiche, jusquAuxCotes, MAX_OCTETS_GIF, partDite, pointsSignes, preparerAffiche, rythmeDuGif } from "../../src/lib/victoire-affiche";
+import { compterBatiments, descriptionDeLAffiche, gifOuAffiche, jusquAuxCotes, MAX_OCTETS_GIF, partDite, pointsSignes, preparerAffiche, rythmeDuGif, suivreLesTerritoires } from "../../src/lib/victoire-affiche";
 import { AFFICHE, cadrer, equipeGagnante, nuances, palette, peindre, poserBlocs, territoires, tramer, type Boite } from "../../src/lib/victoire-carte";
 import type { Victory } from "../../src/lib/victoires";
 import { TENUE_DE_DEPART } from "../../supabase/functions/code-discord/gaulois.ts";
@@ -110,9 +110,21 @@ describe("la carte de l'affiche", () => {
   const nous = equipeGagnante(couleurs);
   it("reconnaît l'équipe gagnante, et donne une nuance à chacun", () => {
     expect([...nous]).toEqual([1, 2, 3]);
-    const n = nuances(couleurs);
-    expect(n.get(1)).not.toEqual(n.get(2));
-    expect(n.get(1)).toEqual(COULEUR_GAULOIS);
+    const n = nuances(couleurs, nous, etat());
+    expect(new Set([1, 2, 3].map((k) => String(n.get(k)))).size).toBe(3);
+    expect(n.get(4)).toEqual([200, 60, 40]);
+  });
+  it("donne des bleus bien séparés à des voisins, même dans une grande équipe", () => {
+    // Trente équipiers en damier de 6 sur 5 : chacun touche jusqu'à quatre autres.
+    const [l, h] = [60, 50];
+    const proprio = Uint16Array.from({ length: l * h }, (_, i) => 1 + Math.floor((i % l) / 10) + 6 * Math.floor(Math.floor(i / l) / 10));
+    const equipe = new Map<number, Rgb>(Array.from({ length: 30 }, (_, i) => [i + 1, COULEUR_EQUIPE]));
+    const n = nuances(equipe, new Set(equipe.keys()), { largeur: l, proprio });
+    const loin = (a: number, b: number) => Math.hypot(...n.get(a)!.map((c, k) => c - n.get(b)![k]!));
+    for (let k = 1; k <= 30; k++) {
+      if (k % 6) expect(loin(k, k + 1), `${k} et ${k + 1}`).toBeGreaterThan(70);
+      if (k <= 24) expect(loin(k, k + 6), `${k} et ${k + 6}`).toBeGreaterThan(70);
+    }
   });
   it("montre la carte entière quand l'équipe est partout, un coin quand elle n'y tient que lui", () => {
     const { proprio } = grille();
@@ -244,6 +256,11 @@ describe("le GIF de la conquête", () => {
     expect(lu.delay).toEqual([1_500, 5_000, 5_000, 5_000, 5_000]);
     // Le temps écoulé ne dépasse jamais la durée de la partie.
     expect(ecrits.map((t) => t.text)).not.toContain("12 min");
+    // Chaque pseudo est écrit (contour et texte) dès que le joueur a une terre : Alpha aux trois images, Beta aux deux dernières.
+    const fois = (nom: string) => ecrits.filter((t) => t.text === nom).length / 2;
+    expect([fois("Alpha"), fois("Beta")]).toEqual([3, 2]);
+    // Gamma n'a pas de territoire ; l'équipier et l'adversaire ne sont jamais nommés.
+    expect(ecrits.map((t) => t.text).join(" ")).not.toMatch(/Gamma(?!, 1)|c8|c9/);
   });
   it("montre une minute de partie en 1,25 seconde, du début à la fin du film, 25 secondes au plus", () => {
     const dure = (secondes: number, images = 360) => {
@@ -257,6 +274,25 @@ describe("le GIF de la conquête", () => {
     // Une partie très courte reste lisible ; un film d'une image ne plante pas.
     expect(dure(60)).toBe(6);
     expect([...rythmeDuGif(60, 1).montrees]).toEqual([0]);
+  });
+  it("fait glisser un pseudo avec son territoire, sans saut, et l'enlève quand il n'a plus de terre", () => {
+    const { meta, film } = filmBrut();
+    const lu = ouvrirFilmBrut(meta, film, "abc123");
+    const vue = cadrer(etat(), new Set());
+    const zone: Boite = { x: 0, y: AFFICHE.haut, w: AFFICHE.largeur, h: 690 };
+    const suivre = suivreLesTerritoires(lu, vue, new Map([[1, { w: 100, h: 30 }]]), zone);
+    const terre = (de: number, a: number) => Int32Array.from({ length: L * H }, (_, i) => (i % L >= de && i % L < a && i >= 10 * L && i < 90 * L ? 2 : 0));
+    const milieu = (de: number, a: number) => {
+      const b = suivre(terre(de, a)).get(1)!;
+      return b.x + b.w / 2;
+    };
+    const depart = milieu(20, 40);
+    const suite = [1, 2, 3, 4, 5, 6, 7, 8].map(() => milieu(100, 120));
+    const arrivee = depart + 80 / vue.ech;
+    expect(suite[0]!).toBeLessThan(depart + 0.5 * (arrivee - depart));
+    suite.forEach((x, i) => i > 0 && expect(x).toBeGreaterThan(suite[i - 1]!));
+    expect(Math.abs(suite.at(-1)! - arrivee)).toBeLessThan(30);
+    expect(suivre(new Int32Array(L * H)).size).toBe(0);
   });
   it("étend les territoires sur l'eau du bord, jamais sur la terre libre", () => {
     const terrain = Uint8Array.from([TERRE, 0, 0, 0, TERRE]);

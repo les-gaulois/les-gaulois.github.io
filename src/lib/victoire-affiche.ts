@@ -51,7 +51,8 @@ const LIGNES_MAX = 10;
 const LOGO = { x: 32, y: 26, cote: 112 } as const;
 
 const css = (c: Rgb) => `rgb(${c.map(Math.round).join(",")})`;
-const nb = (n: number) => String(Math.round(n * 10) / 10);
+const nbre = (n: number) => Math.round(n * 10) / 10;
+const nb = (n: number) => String(nbre(n));
 
 /** Le milieu d'une case de la carte, en pixels de l'affiche. */
 export const surLaVue = (vue: Pick<Vue, "x" | "y" | "ech">, x: number, y: number) => [(x + 0.5 - vue.x) / vue.ech, (y + 0.5 - vue.y) / vue.ech] as const;
@@ -162,6 +163,43 @@ export async function personnages(id: string | null, gaulois: GauloisParJoueur, 
   }
 }
 
+/* ---------- Les pseudos pendant la partie ---------- */
+
+const TAILLE_DU_NOM = 28;
+/** À chaque image, un nom fait cette part du chemin vers sa nouvelle place : il glisse au lieu de sauter. */
+const GLISSE = 0.4;
+
+/**
+ * Où écrire le nom de chaque joueur à chaque image du film : au milieu du plus grand carré de son territoire, sans couvrir un
+ * autre nom. À appeler une fois par image, dans l'ordre. Un joueur sans terre, ou hors du cadre, n'y est pas.
+ */
+export function suivreLesTerritoires(film: Pick<FilmBrutLu, "film" | "terrain">, vue: Pick<Vue, "x" | "y" | "ech" | "largeur">, tailles: ReadonlyMap<number, { w: number; h: number }>, zone: Boite, pris: readonly Boite[] = []): (proprio: Int32Array) => Map<number, Boite> {
+  const { facteur, largeur, hauteur } = film.film;
+  const vueDuFilm = { x: vue.x / facteur, y: vue.y / facteur, ech: vue.ech / facteur, largeur: vue.largeur };
+  const joueurs = new Set(tailles.keys());
+  const qui = new Uint16Array(largeur * hauteur);
+  const milieux = new Map<number, { cx: number; cy: number }>();
+  return (proprio) => {
+    for (let c = 0; c < qui.length; c++) qui[c] = proprio[c]! >> 1;
+    const terres = territoires({ largeur, hauteur, proprio: qui, terrain: film.terrain }, joueurs, vueDuFilm);
+    const presents: number[] = [];
+    for (const n of joueurs) {
+      const centre = terres.get(n)?.centre;
+      if (!centre) {
+        milieux.delete(n);
+        continue;
+      }
+      const [cx, cy] = [(centre.x - vueDuFilm.x) / vueDuFilm.ech, (centre.y - vueDuFilm.y) / vueDuFilm.ech];
+      const avant = milieux.get(n);
+      milieux.set(n, avant ? { cx: avant.cx + (cx - avant.cx) * GLISSE, cy: avant.cy + (cy - avant.cy) * GLISSE } : { cx, cy });
+      presents.push(n);
+    }
+    // Toujours dans le même ordre : c'est toujours le même nom qui cède la place à l'autre.
+    const boites = poserBlocs(presents.map((n) => ({ ...milieux.get(n)!, ...tailles.get(n)! })), zone, pris);
+    return new Map(presents.map((n, i) => [n, boites[i]!]));
+  };
+}
+
 /* ---------- L'affiche ---------- */
 
 export interface AfficheDeps {
@@ -199,7 +237,7 @@ export const calqueSvg = (dedans: string): OverlayOptions => ({ input: Buffer.fr
 export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, root, gaulois, familiers, bilans }: AfficheDeps): Promise<Affiche> {
   const camps = couleursDesJoueurs(etat.joueurs, new Set(v.clients ?? []), v.team ?? null);
   const nous = equipeGagnante(camps);
-  const couleurs = nuances(camps);
+  const couleurs = nuances(camps, nous, etat);
   const encres = palette(couleurs, nous);
   const lignes = (v.postes ?? [])
     .flatMap((p) => (p.id && bilans?.has(p.id) ? [{ name: p.name, bilan: bilans.get(p.id)! }] : []))
@@ -237,6 +275,12 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
   const zone: Boite = { x: 12, y: HAUT - 4, w: vue.largeur - 24, h: H - HAUT - BAS - 4 };
   const boites = poserBlocs(aPoser, zone, mini ? [mini.boite] : []);
 
+  /** Une ligne écrite sur la carte, bordée de nuit pour se lire sur toutes les couleurs. */
+  const cernee = (t: { text: string; x: number; y: number; size: number }) => {
+    const ligne = { ...t, anchor: "middle" as const };
+    const contour = fonts.paths({ font: "strong", color: NUIT, ...ligne }).replaceAll("<path ", '<path vector-effect="non-scaling-stroke" ');
+    return `<g stroke="${NUIT}" stroke-width="${nb(t.size * 0.28)}" stroke-linejoin="round">${contour}</g>${texte(ligne)}`;
+  };
   let dessinDesGaulois = "";
   aPoser.forEach((p, i) => {
     const b = boites[i]!;
@@ -248,9 +292,7 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
     }
     let base = b.y + p.hauteurDessins + p.taille * 0.86;
     for (const l of p.lignes) {
-      const ligne = { text: l.text, x: milieu, y: Math.round(base * 10) / 10, size: l.size, anchor: "middle" as const };
-      const contour = fonts.paths({ font: "strong", color: NUIT, ...ligne }).replaceAll("<path ", '<path vector-effect="non-scaling-stroke" ');
-      dessinDesGaulois += `<g stroke="${NUIT}" stroke-width="${nb(l.size * 0.28)}" stroke-linejoin="round">${contour}</g>${texte(ligne)}`;
+      dessinDesGaulois += cernee({ text: l.text, x: milieu, y: Math.round(base * 10) / 10, size: l.size });
       base += p.taille * 0.9;
     }
   });
@@ -293,8 +335,22 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
     .png()
     .toBuffer();
 
-  const conquete = (film: FilmBrutLu, largeur: number, jusqua = Infinity): Promise<Buffer> =>
-    animer({ film, largeur, jusqua, etat, vue, encres, fixe, duree: v.seconds, calques, dessus: ({ secondes, debout, bombes }) => signes(debout, mini ? [mini.boite] : []) + bombes + decor(secondes, compterBatiments(debout, nous)) });
+  const conquete = (film: FilmBrutLu, largeur: number, jusqua = Infinity): Promise<Buffer> => {
+    // Le pseudo de chacun, dès qu'il a une terre (demande du pilote, 26 décembre 2026) : il suit son territoire.
+    const noms = new Map(
+      postes.map((p) => {
+        const nom = fitted(p.name, "strong", TAILLE_DU_NOM, 18, 260, fonts.width);
+        return [p.n, { ...nom, w: large(nom.text, "strong", nom.size) + 12, h: nom.size * 1.3 }];
+      }),
+    );
+    const suivre = suivreLesTerritoires(film, vue, new Map([...noms].map(([n, { w, h }]) => [n, { w, h }])), zone, mini ? [mini.boite] : []);
+    const dessus = ({ secondes, debout, bombes, proprio }: InstantDuFilm) => {
+      const places = suivre(proprio);
+      const ecrits = [...places].map(([n, b]) => cernee({ text: noms.get(n)!.text, x: nbre(b.x + b.w / 2), y: nbre(b.y + b.h * 0.76), size: noms.get(n)!.size })).join("");
+      return signes(debout, [...places.values(), ...(mini ? [mini.boite] : [])]) + bombes + decor(secondes, compterBatiments(debout, nous)) + ecrits;
+    };
+    return animer({ film, largeur, jusqua, etat, vue, encres, fixe, duree: v.seconds, calques, dessus });
+  };
 
   const autres = [
     ...(etat.joueurs.some((j) => couleurs.has(j.n) && !nous.has(j.n) && j.type !== "BOT") ? ["dans d'autres couleurs celles des adversaires"] : []),

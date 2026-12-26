@@ -147,7 +147,7 @@ export async function preparerDefaite({ etat, ouvrirFilm, defaite: d, tag, siteU
   const clients = new Set(d.clients ?? []);
   const camps = couleursDesJoueurs(etat.joueurs, clients, equipeDesGaulois(etat.joueurs, clients));
   const nous = equipeGagnante(camps);
-  const couleurs = nuances(camps);
+  const couleurs = nuances(camps, nous, etat);
   const encres = palette(couleurs, nous);
   const numeros = new Map(etat.joueurs.flatMap((j) => (j.client ? [[j.client, j.n] as const] : [])));
   const presents = d.joueurs.flatMap((j) => (numeros.has(j.client) ? [{ ...j, n: numeros.get(j.client)! }] : []));

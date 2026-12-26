@@ -60,16 +60,64 @@ export function cadrer(etat: Pick<EtatFinal, "largeur" | "hauteur" | "proprio">,
   return { x: caler((x0 + x1) / 2, place * ech, largeur), y: caler((y0 + y1) / 2, libre * ech, hauteur) - AFFICHE.haut * ech, ech, largeur: place, entiere: false };
 }
 
-/** Une nuance par joueur dans la couleur de son camp : chaque territoire se distingue de ses voisins. */
+/** Une nuance par joueur dans la couleur de son camp, pour les autres équipes. */
 const NUANCES = [0, 0.24, -0.2, 0.4, -0.34, 0.12];
-export function nuances(couleurs: ReadonlyMap<number, Rgb>): Map<number, Rgb> {
+/**
+ * Les bleus de l'équipe des Gaulois, du plus foncé au presque blanc et du turquoise au bleu roi (le pilote, 26 décembre 2026 :
+ * « des nuances de bleu plus prononcé qu'on arrive bien a distinguer les terres de chaque joueurs »). Ni violet ni vert : ce
+ * sont les couleurs d'autres équipes et des retombées.
+ */
+export const BLEUS: readonly Rgb[] = [
+  [20, 84, 255],
+  [150, 214, 255],
+  [16, 44, 150],
+  [0, 176, 232],
+  [214, 236, 255],
+  [62, 110, 170],
+  [98, 146, 255],
+  [0, 116, 160],
+];
+/** Deux bleus plus éloignés que cela se distinguent d'un coup d'œil : au-delà, on préfère le moins employé. */
+const ECART_FRANC = 130;
+const ecart = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+/**
+ * La couleur de chaque joueur : dans l'équipe `nous`, du plus grand territoire au plus petit, le bleu le plus éloigné de ceux
+ * de ses voisins ; chez les autres, une nuance de la couleur de leur équipe.
+ */
+export function nuances(couleurs: ReadonlyMap<number, Rgb>, nous: ReadonlySet<number>, carte: Pick<EtatFinal, "largeur" | "proprio">): Map<number, Rgb> {
   const rangs = new Map<Rgb, number>();
   const out = new Map<number, Rgb>();
   for (const [n, c] of couleurs) {
+    if (nous.has(n)) continue;
     const rang = rangs.get(c) ?? 0;
     rangs.set(c, rang + 1);
     const t = NUANCES[rang % NUANCES.length]!;
     out.set(n, mele(c, t > 0 ? [255, 255, 255] : [4, 10, 40], Math.abs(t)));
+  }
+  const tailles = new Map<number, number>([...nous].map((n) => [n, 0]));
+  const voisins = new Map<number, Set<number>>([...nous].map((n) => [n, new Set()]));
+  const { largeur, proprio } = carte;
+  for (let i = 0; i < proprio.length; i++) {
+    const n = proprio[i]!;
+    if (n === 0 || !nous.has(n)) continue;
+    tailles.set(n, tailles.get(n)! + 1);
+    for (const m of [(i + 1) % largeur ? proprio[i + 1]! : 0, proprio[i + largeur] ?? 0]) {
+      if (m === n || m === 0 || !nous.has(m)) continue;
+      voisins.get(n)!.add(m);
+      voisins.get(m)!.add(n);
+    }
+  }
+  const emplois = BLEUS.map(() => 0);
+  for (const n of [...nous].sort((a, b) => tailles.get(b)! - tailles.get(a)! || a - b)) {
+    const poses = [...voisins.get(n)!].map((m) => out.get(m)).filter((c): c is Rgb => c !== undefined);
+    let mieux = { franc: -1, emplois: Infinity, k: 0 };
+    BLEUS.forEach((bleu, k) => {
+      const franc = Math.min(ECART_FRANC, ...poses.map((c) => ecart(bleu, c)));
+      if (franc > mieux.franc || (franc === mieux.franc && emplois[k]! < mieux.emplois)) mieux = { franc, emplois: emplois[k]!, k };
+    });
+    emplois[mieux.k]!++;
+    out.set(n, BLEUS[mieux.k]!);
   }
   return out;
 }
