@@ -35,7 +35,8 @@ const fin = `
 
 insert into supabase_migrations.schema_migrations (version, name, statements)
 values ('${VERSION}', 'boosters_sur_discord', array[]::text[])
-on conflict (version) do nothing;
+-- Ce numéro a d'abord servi, le 26 décembre 2026, à noter l'achat du marché sur Discord, renuméroté depuis en 20261226000300.
+on conflict (version) do update set name = excluded.name;
 
 commit;
 
