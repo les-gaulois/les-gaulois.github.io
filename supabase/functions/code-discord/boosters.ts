@@ -63,6 +63,9 @@ const payerId = (sorte: Sorte, prix: number, cle: string): string => `${BOOSTERS
 export const RAPPELS_TIC = "/rappels/tic";
 const REVEIL_PATH = `/functions/v1/code-discord${RAPPELS_TIC}`;
 export const PANNEAU_FILE = "boosters.png";
+export const PANNEAU_GIF = "boosters.gif";
+/** Le temps laissé à Discord pour recevoir le GIF : quelques mégaoctets. */
+const PANNEAU_TIMEOUT_MS = 25_000;
 export const RAPPEL_FILE = "rappel.png";
 
 /** Les mesures du message privé, communes au fond que dessine le site (`src/lib/boosters-discord.ts`) et au Gaulois posé ici. */
@@ -91,6 +94,7 @@ export const BOOSTERS_MESSAGES = {
   noImage: "L'image du panneau ne se lit pas sur le site pour l'instant : relancez /boosters dans un moment.",
   posted: "Panneau posé dans ce salon.",
   refused: (status: number | null): string => `Discord n'a pas pris le panneau${status === null ? "" : ` (code d'erreur ${status})`} : rien n'est parti. Relancez /boosters dans un moment.`,
+  muet: "Discord n'a pas répondu à temps. Regardez si le panneau est arrivé avant de relancer /boosters.",
   incertain: "**Le site n'a pas répondu à temps**\nTon booster est peut-être déjà ouvert. Ce bouton te le montre ; il ne peut ni l'ouvrir ni le payer une seconde fois.",
   down: "Le site ne répond pas pour l'instant. Réessaie dans un moment.",
   late: "Le clic est arrivé trop tard : rien n'a changé. Reclique.",
@@ -125,14 +129,14 @@ const lien = (label: string, url: string) => ({ type: 2, style: 5, label, url })
 const VOIR_LE_PASS = lien("Voir mon pass", PASS_URL);
 
 /** Le panneau : l'image du site, puis ses trois boutons. */
-export function panneauMessage(alt: string): Loose {
+export function panneauMessage(alt: string, fichier: string = PANNEAU_FILE): Loose {
   return {
     flags: COMPONENTS_V2,
     components: [
-      { type: 12, items: [{ media: { url: `attachment://${PANNEAU_FILE}` }, description: alt }] },
+      { type: 12, items: [{ media: { url: `attachment://${fichier}` }, description: alt }] },
       { type: 1, components: [bouton(3, "Ouvrir mes boosters", BOOSTERS_BOUTONS.ouvrir), bouton(1, "Acheter un booster", BOOSTERS_BOUTONS.acheter), bouton(2, "Me prévenir en privé", BOOSTERS_BOUTONS.prevenir)] },
     ],
-    attachments: [{ id: 0, filename: PANNEAU_FILE, description: alt }],
+    attachments: [{ id: 0, filename: fichier, description: alt }],
     allowed_mentions: muet,
   };
 }
@@ -404,13 +408,24 @@ async function poserLePanneau(channelId: string, deps: Deps): Promise<string> {
   if (essai?.["error"] !== "invalid_request") return BOOSTERS_MESSAGES.noServer;
   const index = await deps.commandes();
   const panneau = index?.boosters ?? null;
-  const image = panneau ? await deps.siteImage(panneau.image) : null;
-  if (!panneau || !image) return BOOSTERS_MESSAGES.noImage;
+  // Le GIF d'abord ; l'image fixe s'il ne se lit pas, ou si Discord le refuse.
+  const gif = panneau?.gif ? await deps.siteImage(panneau.gif) : null;
+  const image = panneau && !gif ? await deps.siteImage(panneau.image) : null;
+  if (!panneau || !(gif ?? image)) return BOOSTERS_MESSAGES.noImage;
   // Les petits paquets des boutons : sans eux, les boutons gardent leur nom seul.
   await ensureEmojis(BOOSTERS_EMOJIS, index, deps).catch(() => null);
-  const poste = await deps.discord("POST", `/channels/${channelId}/messages`, { body: panneauMessage(panneau.alt), files: [{ name: PANNEAU_FILE, type: "image/png", bytes: image }] });
+  const poser = (name: string, type: string, bytes: Uint8Array<ArrayBuffer>) =>
+    deps.discord("POST", `/channels/${channelId}/messages`, { body: panneauMessage(panneau.alt, name), files: [{ name, type, bytes }], timeoutMs: PANNEAU_TIMEOUT_MS });
+  let poste = gif ? await poser(PANNEAU_GIF, "image/gif", gif) : await poser(PANNEAU_FILE, "image/png", image!);
+  if (gif && (poste?.status === 400 || poste?.status === 413)) {
+    deps.log(`panneau des boosters : GIF refusé (${poste.status}), image fixe à la place`);
+    const fixe = await deps.siteImage(panneau.image);
+    if (fixe) poste = await poser(PANNEAU_FILE, "image/png", fixe);
+  }
   if (poste && poste.status >= 200 && poste.status < 300) return BOOSTERS_MESSAGES.posted;
-  return poste?.status === 403 ? BOOSTERS_MESSAGES.channelRights : BOOSTERS_MESSAGES.refused(poste?.status ?? null);
+  // Sans réponse, le panneau a pu partir : on ne dit pas de relancer tout de suite.
+  if (!poste) return BOOSTERS_MESSAGES.muet;
+  return poste.status === 403 ? BOOSTERS_MESSAGES.channelRights : BOOSTERS_MESSAGES.refused(poste.status);
 }
 
 /** /boosters : le panneau, dans le salon où elle est tapée, par qui peut gérer le serveur. */

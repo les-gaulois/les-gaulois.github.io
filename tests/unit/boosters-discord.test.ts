@@ -20,7 +20,7 @@ const NOW = 1_798_000_000;
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 const mesure: Measure = (texte, _police, taille) => texte.length * taille * 0.6;
 
-function monde(o: { rpc?: (name: string, args: Loose) => Loose | null; discord?: (path: string) => DiscordReply | null; image?: Uint8Array<ArrayBuffer> | null; index?: boolean; robot?: boolean } = {}) {
+function monde(o: { rpc?: (name: string, args: Loose) => Loose | null; discord?: (path: string) => DiscordReply | null; image?: Uint8Array<ArrayBuffer> | null; gif?: Uint8Array<ArrayBuffer> | null; index?: boolean; robot?: boolean } = {}) {
   const vu = { rpc: [] as { name: string; args: Loose }[], discord: [] as { path: string; body: Loose; files: number }[], hooks: [] as Loose[], logs: [] as string[], taches: [] as Promise<unknown>[] };
   const deps = {
     guildId: GUILD,
@@ -30,8 +30,8 @@ function monde(o: { rpc?: (name: string, args: Loose) => Loose | null; discord?:
     rpc: async (name: string, args: Loose) => (vu.rpc.push({ name, args }), o.rpc?.(name, args) ?? null),
     discord: async (_m: string, path: string, call?: { body?: unknown; files?: unknown[] }) => (vu.discord.push({ path, body: (call?.body ?? {}) as Loose, files: call?.files?.length ?? 0 }), o.discord ? o.discord(path) : { status: 200, body: { id: SALON } }),
     webhook: async (_m: string, _p: string, call?: { body?: unknown }) => (vu.hooks.push(call?.body as Loose), { status: 200, body: null }),
-    commandes: async () => (o.index === false ? null : { boosters: { image: "/commandes/boosters.png", alt: PANNEAU_ALT }, rappels: NOMBRES_DES_RAPPELS.map((nombre) => ({ nombre, image: `/commandes/rappel-${nombre}.png`, alt: "x" })), objets: { "tete/bob": { nom: "Bob", image: "/commandes/objet-tete-bob.png?v=aaaaaaaaaaaa" } }, emojis: [] }),
-    siteImage: async () => (o.image === undefined ? PNG : o.image),
+    commandes: async () => (o.index === false ? null : { boosters: { image: "/commandes/boosters.png", alt: PANNEAU_ALT, gif: "/commandes/boosters.gif?v=aaaaaaaaaaaa" }, rappels: NOMBRES_DES_RAPPELS.map((nombre) => ({ nombre, image: `/commandes/rappel-${nombre}.png`, alt: "x" })), objets: { "tete/bob": { nom: "Bob", image: "/commandes/objet-tete-bob.png?v=aaaaaaaaaaaa" } }, emojis: [] }),
+    siteImage: async (path: string) => (path.includes(".gif") ? (o.gif ?? null) : o.image === undefined ? PNG : o.image),
     botAccepted: async () => o.robot ?? true,
     background: (t: Promise<unknown>) => void vu.taches.push(t),
     sleep: async () => undefined,
@@ -185,6 +185,27 @@ describe("/boosters", () => {
     expect(vu.discord.at(-1)).toEqual({ path: `/channels/${SALON}/messages`, body: panneauMessage(PANNEAU_ALT), files: 1 });
     for (const mot of ["Ouvrir mes boosters", "Acheter un booster", "Me prévenir en privé"]) expect(texte(vu.discord.at(-1))).toContain(mot);
     expect(vu.hooks[0]?.["content"]).toBe(BOOSTERS_MESSAGES.posted);
+  });
+  it("pose le GIF quand il se lit, et l'image fixe si Discord n'en veut pas", async () => {
+    const GIF = new Uint8Array([71, 73, 70, 56]);
+    const rpc = () => ({ ok: false, error: "invalid_request" });
+    const envois = (vu: { discord: { path: string; body: Loose }[] }) => vu.discord.filter((x) => x.path.endsWith("/messages")).map((x) => x.body);
+    const bon = monde({ rpc, gif: GIF });
+    await boostersCommand(commande(), NOW, bon.deps);
+    await bon.fini();
+    expect(envois(bon.vu)).toEqual([panneauMessage(PANNEAU_ALT, "boosters.gif")]);
+    const lourd = monde({ rpc, gif: GIF, discord: (() => { let n = 0; return (path: string) => ({ status: path.endsWith("/messages") && n++ === 0 ? 413 : 200, body: {} }) as DiscordReply; })() });
+    await boostersCommand(commande(), NOW, lourd.deps);
+    await lourd.fini();
+    expect(envois(lourd.vu)).toEqual([panneauMessage(PANNEAU_ALT, "boosters.gif"), panneauMessage(PANNEAU_ALT)]);
+    expect(lourd.vu.hooks[0]?.["content"]).toBe(BOOSTERS_MESSAGES.posted);
+  });
+  it("si Discord ne répond pas, ne poste rien d'autre et le dit", async () => {
+    const m = monde({ rpc: () => ({ ok: false, error: "invalid_request" }), gif: new Uint8Array([71, 73, 70, 56]), discord: (path) => (path.endsWith("/messages") ? null : { status: 200, body: {} }) });
+    await boostersCommand(commande(), NOW, m.deps);
+    await m.fini();
+    expect(m.vu.discord.filter((x) => x.path.endsWith("/messages"))).toHaveLength(1);
+    expect(m.vu.hooks[0]?.["content"]).toBe(BOOSTERS_MESSAGES.muet);
   });
   it("refuse qui ne gère pas le serveur, et ne pose rien sans la migration", async () => {
     const { deps, vu, fini } = monde();

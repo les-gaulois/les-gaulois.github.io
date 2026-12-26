@@ -130,7 +130,7 @@ const COMMANDES: CommandIndex = {
     { tag: "ULT", rank: 9, ...entry("/commandes/rival-ULT.png?v=333333333333", "/rivaux") },
   ],
   roles: { image: "/commandes/roles.png?v=444444444444", alt: "Choisissez vos rôles, sur le serveur Discord du clan." },
-  boosters: { image: "/commandes/boosters.png?v=777777777777", alt: "Un booster de loterie." },
+  boosters: { image: "/commandes/boosters.png?v=777777777777", alt: "Un booster de loterie.", gif: "/commandes/boosters.gif?v=777777777777" },
   objets: { "tete/bob": { nom: "Bob", image: "/commandes/objet-tete-bob.png?v=999999999999" } },
   rappels: [{ nombre: 3, image: "/commandes/rappel-3.png?v=888888888888", alt: "3 boosters t'attendent." }],
   // Les émojis du robot et les vignettes, comme le site les publie (`src/lib/emojis-discord.ts`).
@@ -2214,6 +2214,9 @@ describe("le vrai monde", () => {
           expect(await liveDeps(env({}), outside.fetcher).siteImage(path), path).toBeNull();
           expect(outside.sent).toEqual([]);
         }
+        // Un GIF seulement à une adresse de GIF.
+        expect(await liveDeps(env({}), server(() => png(200, "image/gif")).fetcher).siteImage("/commandes/boosters.gif?v=abc")).toEqual(PNG);
+        expect(await liveDeps(env({}), server(() => png(200, "image/gif")).fetcher).siteImage("/commandes/roles.png")).toBeNull();
         expect(await liveDeps(env({}), server(() => png(404)).fetcher).siteImage("/commandes/roles.png")).toBeNull();
         expect(await liveDeps(env({}), server(() => png(200, "text/html")).fetcher).siteImage("/commandes/roles.png")).toBeNull();
         expect(await liveDeps(env({}), server(() => new Error("réseau")).fetcher).siteImage("/commandes/roles.png")).toBeNull();

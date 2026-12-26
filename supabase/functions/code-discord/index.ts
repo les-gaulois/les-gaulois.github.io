@@ -624,8 +624,8 @@ export interface CommandIndex {
   rivaux: (CommandEntry & { tag: string; rank: number })[];
   /** L'image du panneau des rôles (/roles), sans page : ses boutons donnent les rôles. */
   roles: PanelEntry | null;
-  /** L'image du panneau des boosters (/boosters), et les fonds du message privé du lundi, un par nombre de boosters (`boosters.ts`). */
-  boosters?: PanelEntry | null;
+  /** L'image du panneau des boosters (/boosters), sa version animée (`gif`), et les fonds du message privé du lundi, un par nombre de boosters (`boosters.ts`). */
+  boosters?: (PanelEntry & { gif?: string | null }) | null;
   rappels?: (PanelEntry & { nombre: number })[];
   /** Les objets que donnent les boosters, par « genre/objet » : leur nom et l'adresse de leur image (`boosters.ts`). */
   objets?: Record<string, { nom: string; image: string }>;
@@ -708,7 +708,7 @@ export function parseCommandes(value: unknown): CommandIndex | null {
     guide,
     rivaux,
     roles: parsePanel(body["roles"]),
-    boosters: parsePanel(body["boosters"]),
+    boosters: parseBoosters(body["boosters"]),
     objets: parseObjets(body["objets"]),
     rappels: (Array.isArray(body["rappels"]) ? body["rappels"] : []).flatMap((item) => {
       const panel = parsePanel(item);
@@ -726,6 +726,12 @@ function parsePanel(value: unknown): PanelEntry | null {
   const alt = entry?.["alt"];
   if (!image || typeof alt !== "string" || alt.trim() === "") return null;
   return { image, alt: alt.slice(0, 1024) };
+}
+
+/** Le panneau des boosters : son image fixe, et l'adresse de son GIF s'il y en a un. */
+function parseBoosters(value: unknown): CommandIndex["boosters"] {
+  const panel = parsePanel(value);
+  return panel && { ...panel, gif: sitePath(record(value)?.["gif"]) };
 }
 
 /** Ce que voit tout le salon : l'image du site en grand et un bouton vers sa page. */
@@ -1648,12 +1654,12 @@ async function readSiteFile<T>(fetcher: typeof fetch, url: string, parse: (value
   return lastGood;
 }
 
-/** L'image du panneau des rôles : quelques centaines de kilo-octets au plus, loin des limites de Discord. */
+/** Les images des panneaux : quelques centaines de kilo-octets, moins de quatre mégaoctets pour le GIF des boosters. */
 const MAX_PANEL_BYTES = 5_000_000;
 /** Le temps laissé au site pour donner l'image : /roles a déjà répondu « en cours », rien ne presse. */
 const SITE_IMAGE_TIMEOUT_MS = 8000;
 
-/** Une image du site (le panneau des rôles, le fond d'un billet de la tombola) : un PNG, ou `null`, et la raison au journal. */
+/** Une image du site (le panneau des rôles, le fond d'un billet de la tombola) : un PNG, un GIF si l'adresse le dit, ou `null`, et la raison au journal. */
 async function readSiteImage(fetcher: typeof fetch, path: string, log: (message: string) => void): Promise<Uint8Array<ArrayBuffer> | null> {
   if (!sitePath(path)) return null;
   try {
@@ -1663,8 +1669,9 @@ async function readSiteImage(fetcher: typeof fetch, path: string, log: (message:
       return null;
     }
     const type = res.headers.get("content-type") ?? "";
-    if (!type.startsWith("image/png")) {
-      log(`image ${path} : pas un PNG (${type.split(";")[0] || "type inconnu"})`);
+    const attendu = /\.gif(\?|$)/.test(path) ? "gif" : "png";
+    if (!type.startsWith(`image/${attendu}`)) {
+      log(`image ${path} : pas un ${attendu.toUpperCase()} (${type.split(";")[0] || "type inconnu"})`);
       return null;
     }
     const bytes = new Uint8Array(await res.arrayBuffer());

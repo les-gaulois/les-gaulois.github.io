@@ -1,3 +1,4 @@
+import { panneauGifDuSite } from "../lib/boosters-gif";
 import { clanEntry, commandImagesForBuild, commandIndex, extraOfBuild } from "../lib/commandes-discord";
 import { guideChapters } from "../lib/guide-collection";
 
@@ -9,5 +10,6 @@ import { guideChapters } from "../lib/guide-collection";
 export async function GET() {
   const { images } = await commandImagesForBuild(await guideChapters());
   const index = commandIndex(images, clanEntry(), new Date().toISOString(), extraOfBuild);
+  if (index.boosters) index.boosters.gif = (await panneauGifDuSite()).adresse;
   return new Response(JSON.stringify(index), { headers: { "Content-Type": "application/json" } });
 }

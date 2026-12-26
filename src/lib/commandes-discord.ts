@@ -60,8 +60,8 @@ export interface CommandIndex {
   guide: (CommandEntry & { id: string; court: string })[];
   rivaux: (CommandEntry & { tag: string; rank: number })[];
   roles: PanelEntry | null;
-  /** L'image du panneau des boosters, que pose /boosters, et les fonds du message privé du lundi (`boosters-discord.ts`). */
-  boosters: PanelEntry | null;
+  /** L'image du panneau des boosters, que pose /boosters (`gif` : la même, animée, `boosters-gif.ts`), et les fonds du message privé du lundi (`boosters-discord.ts`). */
+  boosters: (PanelEntry & { gif?: string }) | null;
   rappels: (PanelEntry & { nombre: number })[];
   /** Les objets que donnent les boosters, par « genre/objet » : leur nom et la version de leur image, `/commandes/objet-….png`. */
   objets: Record<string, [nom: string, version: string]>;

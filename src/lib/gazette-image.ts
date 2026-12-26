@@ -674,7 +674,7 @@ export class GazetteFonts {
 
 /** Le badge du clan, en rond, ou rien s'il n'a pas été déposé. Préparé une fois par taille : la construction du site dessine une image par fiche. */
 const logos = new Map<string, Promise<Buffer | null>>();
-function logoLayer(root: string, size: number): Promise<Buffer | null> {
+export function logoLayer(root: string, size: number): Promise<Buffer | null> {
   const key = `${root}|${size}`;
   let layer = logos.get(key);
   if (!layer) {

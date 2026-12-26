@@ -237,7 +237,7 @@ describe("l'index des commandes", () => {
     expect(index.roles).toEqual({ image: expect.stringMatching(/^\/commandes\/roles\.png\?v=[0-9a-f]{12}$/), alt: rolesImageAlt(SITE) });
     // Tout ce que la fonction lit revient à l'identique ; l'heure de construction ne la regarde pas.
     expect(index.guichet).toEqual({ image: expect.stringMatching(/^\/commandes\/guichet\.png\?v=[0-9a-f]{12}$/), alt: guichetImageAlt(), page: "/rejoindre" });
-    expect(parseCommandes(JSON.parse(JSON.stringify(index)))).toEqual({ clan: index.clan, records: index.records, carte: index.carte, guichet: index.guichet, guide: index.guide, rivaux: index.rivaux, roles: index.roles, boosters: index.boosters, rappels: index.rappels, objets: Object.fromEntries(Object.entries(index.objets).map(([cle, [nom, v]]) => [cle, { nom, image: `/commandes/objet-${cle.replace("/", "-")}.png?v=${v}` }])), emojis: index.emojis, vignettes: index.vignettes });
+    expect(parseCommandes(JSON.parse(JSON.stringify(index)))).toEqual({ clan: index.clan, records: index.records, carte: index.carte, guichet: index.guichet, guide: index.guide, rivaux: index.rivaux, roles: index.roles, boosters: { ...index.boosters, gif: null }, rappels: index.rappels, objets: Object.fromEntries(Object.entries(index.objets).map(([cle, [nom, v]]) => [cle, { nom, image: `/commandes/objet-${cle.replace("/", "-")}.png?v=${v}` }])), emojis: index.emojis, vignettes: index.vignettes });
     // Les émojis et les vignettes du robot, chacun à son adresse versionnée.
     expect(index.emojis.map((e) => e.name)).toEqual([...DISCORD_EMOJIS, ...EMOJIS_DES_BOOSTERS].map((e) => e.name));
     expect(index.vignettes.map((v) => v.name)).toEqual([...VIGNETTE_ICONES]);
