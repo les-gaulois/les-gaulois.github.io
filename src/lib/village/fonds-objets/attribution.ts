@@ -134,6 +134,7 @@ export const ATTRIBUTION: Readonly<Record<string, IdDeScene>> = {
   "objet/haut/cuirasse-bronze": "champ-de-bataille",
   "objet/haut/manteau-plumes": "ciel-des-dieux",
   "objet/haut/cape-etoilee": "espace",
+  "objet/haut/cape-aurore": "nuit-etoilee",
   "objet/haut/armure-os": "antre-du-dragon",
   // Hauts légendaires : l'or au trésor, le royal au palais.
   "objet/haut/torque-or": "salle-du-tresor",

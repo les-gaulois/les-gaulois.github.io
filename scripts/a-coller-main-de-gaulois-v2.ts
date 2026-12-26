@@ -14,8 +14,8 @@ import { CARTES_DE_LA_MAIN, PIEGE } from "../supabase/functions/code-discord/due
 export const VERSION = "20261129010000";
 export const NOM = `${VERSION}_main_de_gaulois_v2`;
 export const FICHIER = ".cache/a-coller-main-de-gaulois-v2.sql";
-/** La dernière ligne quand tout est installé : la version et le nombre de pièges (les cartes du catalogue d'aujourd'hui). */
-export const ATTENDU = `main de Gaulois : règles version 2 installées, ${CARTES_DE_LA_MAIN.filter((c) => c.effet === PIEGE).length} pièges sur ${CARTES_DE_LA_MAIN.length} cartes`;
+/** La dernière ligne quand tout est installé : la version et le nombre de pièges (les 273 cartes du catalogue de ce jour-là). */
+export const ATTENDU = `main de Gaulois : règles version 2 installées, ${CARTES_DE_LA_MAIN.filter((c) => c.effet === PIEGE).length} pièges sur 273 cartes`;
 
 const entete = `-- LA MAIN DE GAULOIS, VERSION 2 DES RÈGLES (29 novembre 2026), à coller en un seul fichier, AVANT la mise en ligne du site.
 -- Chaque carte multiplie le score (plus quand sa condition tient), une carte sur trois de la base au mystique est un piège

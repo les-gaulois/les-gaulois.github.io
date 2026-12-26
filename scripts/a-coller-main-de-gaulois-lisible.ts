@@ -15,8 +15,8 @@ export const VERSION = "20261201000000";
 export const NOM = `${VERSION}_main_de_gaulois_lisible`;
 export const FICHIER = ".cache/a-coller-main-de-gaulois-lisible.sql";
 const SORTES_EN_JEU = new Set(CARTES_DE_LA_MAIN.filter((c) => c.effet === PIEGE).map((c) => c.sorte)).size;
-/** La dernière ligne quand tout est installé : la version, les pièges et leurs sortes, les cartes du catalogue d'aujourd'hui. */
-export const ATTENDU = `main de Gaulois : règles lisibles installées (version 4), ${CARTES_DE_LA_MAIN.filter((c) => c.effet === PIEGE).length} pièges de ${SORTES_EN_JEU} sortes sur ${CARTES_DE_LA_MAIN.length} cartes`;
+/** La dernière ligne quand tout est installé : la version, les pièges et leurs sortes, les 273 cartes du catalogue de ce jour-là. */
+export const ATTENDU = `main de Gaulois : règles lisibles installées (version 4), ${CARTES_DE_LA_MAIN.filter((c) => c.effet === PIEGE).length} pièges de ${SORTES_EN_JEU} sortes sur 273 cartes`;
 
 const entete = `-- LA MAIN DE GAULOIS, RÈGLES LISIBLES (version 4, 30 novembre 2026), à coller en un seul fichier, AVANT la mise en ligne du site.
 -- Moins de règles, et chacune se voit : plus de front qui change une règle à chaque manche, plus de mêlée, le dos au mur

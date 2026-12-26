@@ -7,7 +7,7 @@ import { boosterDuPass, cocheDeMission, dalleDuPalier, etendardDuDefi, jourDuCal
 import { reveillerLeSon } from "../../lib/jeu/sons-des-boosters";
 import { albumDuPalier, rognerLeDessin } from "../../lib/village/album-pochette";
 import { objetsDeLaPochette } from "../../lib/village/boutique";
-import type { MonSentier, ObjetPossede, PalierDuSentier, PalierReponse, RareteDePalier, RefObjet } from "../../lib/village/contrat";
+import type { MonSentier, ObjetPossede, PalierDuSentier, PalierReponse, PassDAvant, RareteDePalier, RefObjet } from "../../lib/village/contrat";
 import { instant, lireAchat, lireBoutique, manque, objetPayant, points } from "../../lib/village/ecran-boutique";
 import { datesDeLaSaison, estUnJalon, etatDeLaDalle, etatsDuCalendrier, joursEnMots, motDuJour, partDeLaBarre, rareteDuPalier, seuilEnMots } from "../../lib/village/ecran-pass";
 import {
@@ -15,6 +15,7 @@ import {
   PALIERS_PAR_RANGEE,
   apresLEtal,
   apresLePalier,
+  apresLePalierDAvant,
   avancee,
   avantLeCadeau,
   casesDuCalendrier,
@@ -24,6 +25,7 @@ import {
   joursRestants,
   lireMonSentier,
   lirePalierPris,
+  lirePassDAvant,
   messageDuRefusDuSentier,
   motPas,
   palierAtteint,
@@ -62,24 +64,28 @@ type EtatDuSentier = { kind: "lecture" } | { kind: "panne" } | { kind: "pret"; s
  */
 export function useSentier() {
   const [etat, setEtat] = useState<EtatDuSentier>({ kind: "lecture" });
+  // La saison d'avant, tant que ses paliers se prennent encore (26 décembre 2026). Une panne, ou un serveur d'avant : rien.
+  const [avant, setAvant] = useState<PassDAvant | null>(null);
 
   const lire = useCallback(async (discret = false): Promise<MonSentier | null> => {
     const sentier = await call<unknown>("get_mon_sentier").then(lireMonSentier, () => null);
     // Une relecture qui échoue garde ce qui est à l'écran : la panne ne se dit que si rien n'a encore été lu.
     if (sentier) setEtat({ kind: "pret", sentier });
     else if (!discret) setEtat((e) => (e.kind === "pret" ? e : { kind: "panne" }));
+    if (sentier) void call<unknown>("get_pass_d_avant").then((r) => setAvant(lirePassDAvant(r)), () => undefined);
     return sentier;
   }, []);
 
   const prendre = useCallback(
-    async (palier: number): Promise<Issue<PalierReponse>> => {
+    async (palier: number, dAvant = false): Promise<Issue<PalierReponse>> => {
       try {
-        const recu = lirePalierPris(await call<unknown>("prendre_palier", { p_palier: palier }));
+        const recu = lirePalierPris(await call<unknown>(dAvant ? "prendre_palier_d_avant" : "prendre_palier", { p_palier: palier }));
         if (!recu) {
           void lire(true);
           return { ok: false, message: ILLISIBLE };
         }
-        setEtat((e) => (e.kind === "pret" ? { kind: "pret", sentier: apresLePalier(e.sentier, recu) } : e));
+        if (dAvant) setAvant((a) => apresLePalierDAvant(a, recu.palier));
+        else setEtat((e) => (e.kind === "pret" ? { kind: "pret", sentier: apresLePalier(e.sentier, recu) } : e));
         return { ok: true, valeur: recu };
       } catch (e) {
         void lire(true);
@@ -107,14 +113,14 @@ export function useSentier() {
     [lire],
   );
 
-  return { etat, lire, prendre, acheter };
+  return { etat, avant, lire, prendre, acheter };
 }
 
 export type Sentier = ReturnType<typeof useSentier>;
 
 /** Ce que l'onglet annonce : les objets des paliers atteints qui attendent d'être pris. */
 export function objetsQuiAttendent(sentier: Sentier): number {
-  return sentier.etat.kind === "pret" ? paliersAPrendre(sentier.etat.sentier) : 0;
+  return sentier.etat.kind === "pret" ? paliersAPrendre(sentier.etat.sentier) + (sentier.avant?.a_prendre.length ?? 0) : 0;
 }
 
 /**
@@ -567,13 +573,13 @@ export default function LeSentier({ sentier: s }: { sentier: Sentier }) {
   const paveOr = imageEnCases("pass-pave|or", () => paveDeLaRoute(true));
   const route = `--pj-pave-gris:${paveGris.url};--pj-pave-or:${paveOr.url};--pj-pave-w:${paveGris.largeur};--pj-pave-h:${paveGris.hauteur}`;
 
-  const prendre = async (palier: PalierDuSentier) => {
+  const prendre = async (palier: Pick<PalierDuSentier, "palier">, dAvant = false) => {
     // Dans le clic : sinon certains navigateurs gardent la scène du booster muette.
     reveillerLeSon();
     setOccupe(true);
     setProbleme(null);
     setReussite(null);
-    const issue = await s.prendre(palier.palier);
+    const issue = await s.prendre(palier.palier, dAvant);
     setOccupe(false);
     if (issue.ok) {
       const recu = issue.valeur;
@@ -621,6 +627,22 @@ export default function LeSentier({ sentier: s }: { sentier: Sentier }) {
       <p class="form-success pj-message" role="status" data-testid="sentier-reussite">
         {reussite}
       </p>
+
+      {s.avant && (
+        <section class="pj-avant jeu-panneau jeu-n9" aria-label={`Les boosters de la ${s.avant.nom.toLowerCase()}`} data-testid="pass-d-avant">
+          <BoosterDuPalier rarete={s.avant.a_prendre[0]!.rarete} classe="pj-booster-mini" />
+          <p class="pj-note">
+            {s.avant.nom} : {s.avant.a_prendre.length} {s.avant.a_prendre.length > 1 ? "boosters" : "booster"} à ouvrir jusqu'au {jourEnMots(s.avant.prendre_jusqu_au)}.
+          </p>
+          <BoutonDuJeu
+            t="Ouvrir"
+            dit={`Ouvrir le booster du palier ${s.avant.a_prendre[0]!.palier} de la ${s.avant.nom.toLowerCase()}`}
+            disabled={occupe}
+            onClick={() => void prendre(s.avant!.a_prendre[0]!, true)}
+            testid="pass-d-avant-ouvrir"
+          />
+        </section>
+      )}
 
       {saison ? (
         <>

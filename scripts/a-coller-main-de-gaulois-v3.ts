@@ -14,8 +14,8 @@ import { CARTES_DE_LA_MAIN, PIEGE, SORTES } from "../supabase/functions/code-dis
 export const VERSION = "20261130003000";
 export const NOM = `${VERSION}_main_de_gaulois_v3`;
 export const FICHIER = ".cache/a-coller-main-de-gaulois-v3.sql";
-/** La dernière ligne quand tout est installé : la version, les pièges et leurs sortes, les cartes du catalogue d'aujourd'hui. */
-export const ATTENDU = `main de Gaulois : règles version 3 installées, ${CARTES_DE_LA_MAIN.filter((c) => c.effet === PIEGE).length} pièges de ${SORTES.length} sortes sur ${CARTES_DE_LA_MAIN.length} cartes`;
+/** La dernière ligne quand tout est installé : la version, les pièges et leurs sortes, les 273 cartes du catalogue de ce jour-là. */
+export const ATTENDU = `main de Gaulois : règles version 3 installées, ${CARTES_DE_LA_MAIN.filter((c) => c.effet === PIEGE).length} pièges de ${SORTES.length} sortes sur 273 cartes`;
 
 const entete = `-- LA MAIN DE GAULOIS, VERSION 3 DES RÈGLES (29 novembre 2026), à coller en un seul fichier, AVANT la mise en ligne du site.
 -- Treize sortes de pièges (corsaire, embargo, leurre, SAM, miroir, champ de mines, silo, piège ciblé, blocus, débarquement,

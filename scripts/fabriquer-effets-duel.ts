@@ -97,6 +97,8 @@ const UNIQUES: Readonly<Record<string, readonly [string, readonly MotDeCarte[]]>
   // légendaire de saison, saison 1 (le pass, du 17 novembre au 28 décembre 2026) : la glace et le soleil du solstice.
   // Proposition de la session du moteur, le 22 novembre 2026 ; à changer si le pilote le demande.
   "couronne-solstice": ["Solstice", [["gel", 1], ["brule", 1]]],
+  // légendaire de saison, saison 2 (du 29 décembre 2026 au 8 février 2027) : l'aurore, le jour qui revient.
+  "cape-aurore": ["Aurore", [["reveil"], ["regal", 2]]],
   // divins : l'introuvable
   "tete-introuvable": ["Erreur 404", [["gel", 2], ["assomme", 2]]],
   "torse-en-chargement": ["Chargement", [["elan", 4]]],
@@ -133,6 +135,12 @@ export interface CatalogueFabrique {
   compte: Partial<Record<MotCle, number>>;
 }
 
+/**
+ * Les objets ajoutés après l'ouverture du duel, rangés à la fin du catalogue dans l'ordre de leur ajout. Le rang d'une carte
+ * est écrit dans les parties en cours (`internal.duel_cartes.rang`) : un ajout au milieu changerait les cartes de ces parties.
+ */
+const AJOUTS_EN_FIN: readonly string[] = ["cape-aurore"];
+
 /** Le catalogue tiré des objets du dépôt. Lève une erreur si un objet unique n'a pas son effet ou si un mot-clé est mal placé. */
 export function fabriquerLeCatalogue(): CatalogueFabrique {
   const cartes: Record<string, FicheDeCarte> = {}, compte: Partial<Record<MotCle, number>> = {}, sansUnique: string[] = [];
@@ -166,6 +174,12 @@ export function fabriquerLeCatalogue(): CatalogueFabrique {
       }
       cartes[id] = fiche;
     }
+  }
+  for (const id of AJOUTS_EN_FIN) {
+    const fiche = cartes[id];
+    if (!fiche) throw new Error(`ajout inconnu : ${id}`);
+    delete cartes[id];
+    cartes[id] = fiche;
   }
   if (sansUnique.length) throw new Error(`sans effet unique : ${sansUnique.join(", ")}`);
   for (const id of Object.keys(UNIQUES)) if (!cartes[id]) throw new Error(`effet unique d'un objet inconnu : ${id}`);

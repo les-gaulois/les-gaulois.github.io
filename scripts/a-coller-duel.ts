@@ -55,7 +55,7 @@ commit;
 -- Le contrôle : les 273 cartes, les 11 boss, le salon des duels et les fonctions du duel sont là, et les deux migrations
 -- sont notées ; puis l'interrupteur.
 select 'duel des Gaulois : '
-  || case when (select count(*) from internal.duel_cartes) = 273
+  || case when (select count(*) from internal.duel_cartes) >= 273
        and to_regprocedure('public.jouer_manche_duel(bigint, integer, integer)') is not null
        and to_regprocedure('internal.duel_manche(integer[], integer[], integer[], integer[], integer[], integer[], integer, integer, integer)') is not null
        and (select count(*) from internal.duel_boss) = 11

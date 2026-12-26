@@ -55,3 +55,65 @@ export const LOT_SAISON_1: readonly ObjetDuLot[] = [
     },
   },
 ];
+
+/** L'aurore boréale (Q, P, p la nuit ; i, I, E les rubans de lumière), la glace du col (q, K, N) et le revers sombre (Y). */
+const NUIT_DE_L_AURORE = { Q: "#141d52", P: "#22348a", p: "#2f62b8", i: "#22a5a8", I: "#3fd69a", E: "#b6f7b0", Y: "#0c1236", q: "#f1fbff", K: "#a9e4fb", N: "#4f9fdc" };
+
+/**
+ * Saison 2, du mardi 29 décembre 2026 au lundi 8 février 2027, le cœur de l'hiver : la « Cape de l'aurore ». Une cape de nuit
+ * étoilée où tombent les rubans d'une aurore boréale, un col de fourrure et de cristaux de glace, un croissant de lune d'or
+ * au fermoir. Dessin original de Claude, fait pour le clan [GAL], tracé par programme puis écrit ici en clair.
+ */
+export const LOT_SAISON_2: readonly ObjetDuLot[] = [
+  {
+    emplacement: "haut",
+    id: "cape-aurore",
+    nom: "Cape de l'aurore",
+    rarete: "saison",
+    gratuit: false,
+    couleurs: NUIT_DE_L_AURORE,
+    dessin: {
+      y: 24,
+      lignes: [
+        "........k..............................k........",
+        ".......kKk............................kKk.......",
+        "......kqKNk..........................kqKNk......",
+        "......kqKNk..........................kqKNk......",
+        ".....kkqKNk..........................kqKNkk.....",
+        "....kKkqKNkk........................kkqKNkKk....",
+        "...kqKNqKNkqk......................kqkqKNqKNk...",
+        "...kqKNqKNkqk......................kqkqKNqKNk...",
+        "...kqKNqKNkqkkkkkkkkkkk..kkkkkkkkkkkqkqKNqKNk...",
+        "...kqKNqKNQqnnnnnnQQQQQkkQQQQQnnnnnnqQqKNqKNk...",
+        "...kqKNqKNnqXxxxxXnnQQk..kQQnnxxXxxxqnqKNqKNk...",
+        "...kqQQQnnXxxxxXxxxxnkkkkknnxxXxxxxXxxnnQQQNk...",
+        "...kQQQnXxxxxXxxxxXxkyygkkxxXxxxxXxxxxXxnQQQk...",
+        "...kQQQxxxxXxQQxQQxxkygkQkkxxxQQxQQxXxxxxQQQk...",
+        "...kQQQxxXQQQQQppPxPkygQKQkxPXQQQQQQQQxXxQQQk...",
+        "...kQQQXQxPPQQQppPPPkggkQkkPPPQQQQQQPQxQxQQQk...",
+        "...kQQQQQQPPQQyppPPPkGggkkPPPKQQQyQPPPQQQQQPk...",
+        "...kPQyQQPPPPQQppPKPPkkkkkPPPPQQQQPPPPQQQQPPk...",
+        "...kPQQQPPPPPPQppPPPPPKPPPKPPPQQQPPPPPPQQyPPk...",
+        "...kPPQPPPpYkkkkkkkkkkkkkkkkkkkkkkkkYPPPQPPPk...",
+        "...kPPPPPypYk.kGggGggGggGggGggGggk.kYpPPPPPpk...",
+        "...kpPPPPppYk.kGGGGGGGGGGGGGGGGGGk.kYpyPPPppk...",
+        "...kpPPPpppYk.kppPPPPPPPPPPPPPQQQk.kYppPPPppk...",
+        "...kpyPpppiYk..kkkkkkkkkkkkkkkkkk..kYpppPpppk...",
+        "...kppppppiYk......................kYippppyik...",
+        "...kippppiiYk......................kYippppiik...",
+        "..kiipppiiYk........................kYipppiiIk..",
+        "..kIiipiiiYk........................kYiipiiIIk..",
+        "..kIIiiiiIYk........................kYiiiiIIIk..",
+        "..kIIiiiIIYk........................kYIiiiIIEk..",
+        "..kEIIiIIIYk........................kYIIiIIEEk..",
+        "..kEEIIIIEYk........................kYIIIIEEQk..",
+        "..kQEIIIEEYk........................kYEIIIEQQk..",
+        "..kQQEIEEQYk........................kYEEIEQQQk..",
+        "..kQQEEEQYk..........................kYEEEQQQk..",
+        "..kQQQEQQYk..........................kYQEQQQQk..",
+        "..kQQQQQQYk..........................kYQQQQQQk..",
+        "...kkkkkkk............................kkkkkkk...",
+      ],
+    },
+  },
+];

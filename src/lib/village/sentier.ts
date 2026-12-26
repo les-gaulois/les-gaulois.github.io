@@ -5,7 +5,7 @@
  * le serveur le fait (`contrat.ts`, « Le sentier des Gaulois » ; migration 20261116001100_sentier_des_gaulois).
  */
 import { errorMessage } from "../compte/errors";
-import { MISSIONS_DU_SENTIER, type DefiDuClan, type EtalDuJour, type InsigneDuPass, type MissionDuJour, type MissionDuSentier, type MonSentier, type PalierDuSentier, type PalierReponse, type RareteDePalier, type SaisonDuSentier } from "./contrat";
+import { MISSIONS_DU_SENTIER, type DefiDuClan, type EtalDuJour, type InsigneDuPass, type MissionDuJour, type MissionDuSentier, type MonSentier, type PalierDuSentier, type PalierReponse, type PassDAvant, type RareteDePalier, type SaisonDuSentier } from "./contrat";
 import { manque, messageDuRefus, objetPayant, points, stateres } from "./ecran-boutique";
 
 /** L'ancre de l'onglet dans « Mon Gaulois ». */
@@ -132,6 +132,26 @@ export function lirePalierPris(reponse: unknown): PalierReponse | null {
   const i = reponse["insigne"];
   const insigne = estObjetJson(i) && typeof i["saison"] === "string" && typeof i["nom"] === "string" ? { saison: i["saison"], nom: i["nom"] } : null;
   return { ok: true, palier: reponse["palier"], objet: { emplacement: ref.emplacement, objet: ref.objet, rarete: r, double: reponse["objet"]["double"] === true }, ...(i === undefined ? {} : { insigne }) };
+}
+
+/** `get_pass_d_avant()` lue : la saison d'avant et ce qui s'y prend encore ; `null` s'il n'y a rien, ou si la réponse est illisible. */
+export function lirePassDAvant(reponse: unknown): PassDAvant | null {
+  if (!estObjetJson(reponse) || reponse["ok"] !== true || !estObjetJson(reponse["saison"])) return null;
+  const { id, nom, prendre_jusqu_au, a_prendre } = reponse["saison"];
+  if (typeof id !== "string" || typeof nom !== "string" || nom === "" || typeof prendre_jusqu_au !== "string" || !JOUR.test(prendre_jusqu_au) || !Array.isArray(a_prendre)) return null;
+  const liste = a_prendre.flatMap((ligne): PassDAvant["a_prendre"] => {
+    if (!estObjetJson(ligne) || !entier(ligne["palier"], 1)) return [];
+    const r = ligne["rarete"] === "saison" ? "saison" : rarete(ligne["rarete"]);
+    return r ? [{ palier: ligne["palier"], rarete: r }] : [];
+  });
+  liste.sort((a, b) => a.palier - b.palier);
+  return liste.length > 0 ? { id, nom, prendre_jusqu_au, a_prendre: liste } : null;
+}
+
+/** La saison d'avant une fois ce palier pris ; `null` quand il n'y reste rien. */
+export function apresLePalierDAvant(avant: PassDAvant | null, palier: number): PassDAvant | null {
+  const reste = avant?.a_prendre.filter((p) => p.palier !== palier) ?? [];
+  return avant && reste.length > 0 ? { ...avant, a_prendre: reste } : null;
 }
 
 /** Le dernier palier atteint : 0 avant le premier, jamais plus que le nombre de paliers. */

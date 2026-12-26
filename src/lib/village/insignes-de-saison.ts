@@ -10,7 +10,10 @@
  * devant lui un « 1 » taillé dans la glace, comme les cristaux de la « Couronne du solstice », l'objet de la saison
  * (`supabase/functions/code-discord/garde-robe/saison.ts`).
  *
- * Dessins originaux de Claude Fable 5.2, faits pour le clan [GAL] ; ils n'empruntent rien à une œuvre existante.
+ * Saison 2 (29 décembre 2026 au 8 février 2027, le cœur de l'hiver) : une aurore boréale dans la nuit et un « 2 » de glace,
+ * comme la « Cape de l'aurore ».
+ *
+ * Dessins originaux de Claude, faits pour le clan [GAL] ; ils n'empruntent rien à une œuvre existante.
  */
 export interface InsigneDeSaison {
   /** L'identifiant de la saison du pass : « saison-1 ». */
@@ -52,6 +55,38 @@ export const INSIGNES_DE_SAISON: readonly InsigneDeSaison[] = [
       "...kwwbbbbbbBBBBBBwwk...",
       "...kkwwbbbbyyBBBBwwkk...",
       ".....kwwwbBBBBBwwwk.....",
+      "......kkkwwwwwwkkk......",
+      "........kkkkkkkk........",
+    ],
+  },
+  {
+    saison: "saison-2",
+    nom: "Insigne de l'aurore",
+    // Le contour (k) et le liseré (w), le ciel de nuit (N, b), l'aurore (t, T, e), deux étoiles (y), la glace du « 2 » (q, i, p, P).
+    couleurs: { k: "#081028", w: "#eaf6ff", N: "#141d52", b: "#22348a", t: "#22a5a8", T: "#3fd69a", e: "#b6f7b0", y: "#ffe07a", q: "#f6fcff", i: "#bfeaff", p: "#7cc8f5", P: "#3f86d6" },
+    lignes: [
+      "........kkkkkkkk........",
+      "......kkkwwwwwwkkk......",
+      ".....kwwwNNNNNNwwwk.....",
+      "...kkwwNNNNNyNNNNwwkk...",
+      "...kwwNNNNNNNNNNNywwk...",
+      "..kwwNyNNNNNNNNNNNNwwk..",
+      ".kwwNNNNNbbbNNNNNbbNwwk.",
+      ".kwbNNNNbkkkkkkNbbbbNwk.",
+      "kkwbbNNNkqqqqipkbbbybwkk",
+      "kwttbbbbkqikkqipkttbbbwk",
+      "kwttbbbbkkktkqipktttbbwk",
+      "kwtttbbbtttkqipktttttbwk",
+      "kwTTtttttTkqipkttTTtttwk",
+      "kwTTttttTkqipkttTTTTttwk",
+      "kwTTTtttkqipkkkkkTTTTtwk",
+      "kkweTTTTkqqqiippkeeTTwkk",
+      ".kweTTTTkiippPPPkeeeTwk.",
+      ".kwweTTTkkkkkkkkkNNewwk.",
+      "..kwweeeNNNNeeeeNNNwwk..",
+      "...kwweeNNNNNeeNNNwwk...",
+      "...kkwwNNNNNNNNNNwwkk...",
+      ".....kwwwNNNNNNwwwk.....",
       "......kkkwwwwwwkkk......",
       "........kkkkkkkk........",
     ],

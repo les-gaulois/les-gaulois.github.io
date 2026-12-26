@@ -280,6 +280,7 @@ export const CATALOGUE_DU_DUEL: Readonly<Record<string, FicheDeCarte>> = {
   "braies-de-vache": {"e":"bas","r":"divin","p":"vache","u":"Lait frais","m":[["regal",5]]},
   "braies-etanches": {"e":"bas","r":"divin","p":"atomique","u":"Sas","m":[["antiFatigue"],["regal",4],["vif"]]},
   "ailerons": {"e":"bas","r":"divin","p":"fusee","u":"Stabilité","m":[["reveil"],["regal",3]]},
+  "cape-aurore": {"e":"haut","r":"saison","u":"Aurore","m":[["reveil"],["regal",2]]},
 };
 
 /** Les pièces de chaque panoplie, dans l'ordre du catalogue. */

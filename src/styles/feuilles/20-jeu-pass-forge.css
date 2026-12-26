@@ -279,6 +279,18 @@
   }
 }
 
+/* Les boosters de la saison d'avant, encore à ouvrir : une ligne, son booster, son bouton. */
+.pj-avant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--jeu-p)) calc(8 * var(--jeu-p));
+}
+.pj-avant .pj-note {
+  margin: 0;
+}
+
 /* La récompense de fin de saison : l'objet dans sa case, l'insigne à côté, la règle dessous. */
 .pj-fin {
   justify-items: center;

@@ -194,7 +194,8 @@ const somme = async (): Promise<number> =>
 const PARIS_24_NOV = Date.parse("2026-11-17T20:30:00Z");
 
 beforeAll(async () => {
-  db = await baseDeTest();
+  // Sans la saison 2 du pass (26 décembre 2026) : ce banc pose lui-même la saison qui reçoit les restes de la saison 1.
+  db = await baseDeTest({ sauf: migrations().filter((m) => m.startsWith("20261226000100")) });
   await db.query("update internal.duel_ouvert set ouvert = true, maj_le = now() where id");
   for (let i = 0; i < 9; i++) membres.push(await nouveauMembre(db));
   horsDeLaListe = await nouveauMembre(db, { valide: false });

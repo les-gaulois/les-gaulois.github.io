@@ -38,6 +38,8 @@ const HEALTHY: Record<string, Route> = {
   "/rest/v1/rpc/get_pochette_stateres": { status: 401, body: {} },
   "/rest/v1/rpc/ouvrir_pochette_stateres": { status: 401, body: {} },
   "/rest/v1/rpc/get_mon_sentier": { status: 401, body: {} },
+  "/rest/v1/rpc/get_pass_d_avant": { status: 401, body: {} },
+  "/rest/v1/rpc/prendre_palier_d_avant": { status: 401, body: {} },
   "/rest/v1/rpc/prendre_palier": { status: 401, body: {} },
   "/rest/v1/rpc/noter_parties_sentier": { status: 401, body: {} },
   "/rest/v1/rpc/get_loterie": { status: 401, body: {} },

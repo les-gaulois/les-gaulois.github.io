@@ -905,6 +905,20 @@ export const PALIERS_DE_LA_SAISON_1: readonly RareteDePalier[] = [
   "legendaire",
 ];
 
+/**
+ * La deuxième saison : six semaines, du 29 décembre 2026 au 8 février 2027, et son objet. Ses trente paliers ont les raretés
+ * de la première. La même que le serveur (migration 20261226000100).
+ */
+export const SAISON_2 = {
+  id: "saison-2",
+  nom: "Saison 2",
+  debut: "2026-12-29",
+  fin: "2027-02-08",
+  paliers: 30,
+  pas_par_palier: 30,
+  objet: { emplacement: "haut", objet: "cape-aurore" },
+} as const;
+
 /** Une saison du sentier : son premier et son dernier jour, compris, à l'heure de Paris. */
 export interface SaisonDuSentier {
   id: string;
@@ -994,6 +1008,18 @@ export interface PalierReponse {
   palier: number;
   objet: RefObjet & { rarete: RareteDePalier | "saison"; double: boolean };
   insigne?: { saison: string; nom: string } | null;
+}
+
+/**
+ * `get_pass_d_avant()` : la saison qui vient de finir, tant que ses paliers atteints se prennent encore alors qu'une autre a
+ * commencé (migration 20261226000100). `null` : rien à prendre. Un palier se prend par `prendre_palier_d_avant(p_palier)`.
+ */
+export interface PassDAvant {
+  id: string;
+  nom: string;
+  prendre_jusqu_au: string;
+  /** Les paliers atteints et pas encore pris, dans l'ordre. */
+  a_prendre: { palier: number; rarete: RareteDePalier | "saison" }[];
 }
 
 /**

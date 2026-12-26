@@ -350,6 +350,16 @@ export async function runPreflight({ url, publishableKey, secretKey, fetcher = f
   const palierAnswer = palier.ok ? ((await palier.json().catch(() => null)) as { ok?: boolean } | null) : null;
   if (isClosed(palier.status) || palier.status === 404 || (palier.ok && palierAnswer?.ok === false)) add("Un visiteur ne prend pas de palier", "ok");
   else add("Un visiteur ne prend pas de palier", "fail", `Réponse ${palier.status}. Ne mettez pas en ligne : seul un compte validé avec son Gaulois prend l'objet d'un palier.`);
+  // La saison 2 et les paliers de la saison d'avant (migration 20261226000100, fichier .cache/a-coller-pass-saison-2.sql).
+  const passDAvant = await rpc("get_pass_d_avant");
+  const passDAvantAnswer = passDAvant.ok ? ((await passDAvant.json().catch(() => null)) as { ok?: boolean } | null) : null;
+  if (passDAvant.status === 404) add("La saison 2 du pass est installée", "warn", "get_pass_d_avant est absente : collez le fichier .cache/a-coller-pass-saison-2.sql (sa dernière ligne dit « saison 2 du pass : installée »).");
+  else if (isClosed(passDAvant.status) || (passDAvant.ok && passDAvantAnswer?.ok === false)) add("Un visiteur ne lit pas la saison d'avant du pass", "ok");
+  else add("Un visiteur ne lit pas la saison d'avant du pass", "fail", `Réponse ${passDAvant.status}. Ne mettez pas en ligne : seul un compte connecté lit ses paliers.`);
+  const palierDAvant = await rpc("prendre_palier_d_avant", { p_palier: 1 });
+  const palierDAvantAnswer = palierDAvant.ok ? ((await palierDAvant.json().catch(() => null)) as { ok?: boolean } | null) : null;
+  if (isClosed(palierDAvant.status) || palierDAvant.status === 404 || (palierDAvant.ok && palierDAvantAnswer?.ok === false)) add("Un visiteur ne prend pas de palier de la saison d'avant", "ok");
+  else add("Un visiteur ne prend pas de palier de la saison d'avant", "fail", `Réponse ${palierDAvant.status}. Ne mettez pas en ligne : seul un compte validé avec son Gaulois prend l'objet d'un palier.`);
   const partiesDuSentier = await rpc("noter_parties_sentier", { p_parties: [] });
   if (isClosed(partiesDuSentier.status) || partiesDuSentier.status === 404) add("Un visiteur ne note pas de parties pour le sentier", "ok");
   else add("Un visiteur ne note pas de parties pour le sentier", "fail", `Réponse ${partiesDuSentier.status}. Ne mettez pas en ligne : seule la clé de service note les parties du sentier.`);
