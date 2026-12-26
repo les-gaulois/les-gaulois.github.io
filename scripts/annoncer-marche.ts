@@ -5,6 +5,8 @@
  * Le salon du marché, réglé dans Direction > Discord (depuis le 20 décembre 2026) ; sans lui, le salon des achats, puis celui des nouvelles (lien de la Direction, sinon le
  * secret DISCORD_WEBHOOK_GAZETTE). Les offres et demandes se lisent au serveur avec SUPABASE_URL et SUPABASE_SECRET_KEY
  * (fonction annonces_du_marche). Sans lien ou sans serveur, ne fait rien, et ne note rien.
+ * Le robot « Le Gaulois » poste chaque objet avec son bouton d'achat (src/lib/marche-robot.ts) ; à la fin de chaque passage, il
+ * efface ceux qui ne sont plus en vente, si la base ne l'a pas déjà réveillé.
  * Les derniers numéros traités et les annonces parties sont notés dans data/marche-envoi.json, et dans sa copie
  * .cache/marche-envoi.json, gardée par le cache du workflow. Voir src/lib/marche-discord.ts.
  */
@@ -13,6 +15,7 @@ import { dirname } from "node:path";
 import { clan } from "../config/clan";
 import { isWebhookUrl } from "../src/lib/gazette-discord";
 import { lireLeMarche, marchePass, mergeMarcheStates, parseMarcheState, sendMarche, type MarcheSendState } from "../src/lib/marche-discord";
+import { robotDuMarche, salonDuLien } from "../src/lib/marche-robot";
 import { salonLink } from "../src/lib/salon-lien";
 
 const STATE_FILE = "data/marche-envoi.json";
@@ -48,15 +51,21 @@ try {
     mkdirSync(dirname(CACHED_STATE_FILE), { recursive: true });
     writeFileSync(CACHED_STATE_FILE, text);
   };
+  const url = process.env["SUPABASE_URL"]?.trim();
+  const key = process.env["SUPABASE_SECRET_KEY"]?.trim();
+  // Le salon n'est demandé à Discord qu'au premier envoi du passage.
+  let robot: ReturnType<typeof robotDuMarche> | undefined;
+  const leRobot = async () => (url && key ? (robot ??= robotDuMarche({ url, key, salon: await salonDuLien(link, fetch), fetch })) : undefined);
   const result = await marchePass({
     stored,
     lire: (offres, demandes) => lireLeMarche(offres, demandes),
     now,
     note: ecrire,
-    send: (image) =>
+    send: async (image) =>
       sendMarche({
         link,
         image,
+        robot: await leRobot(),
         // Chargé seulement au moment d'envoyer : si le dessin ne marche pas, le message part quand même, en texte.
         renderImage: async (a) => {
           const { GazetteFonts } = await import("../src/lib/gazette-image");
@@ -74,6 +83,7 @@ try {
   });
   const state = result.state ?? (stored && JSON.stringify(stored) !== JSON.stringify(noted.state) ? stored : null);
   if (state) ecrire(state);
+  if (url && key && !(await robotDuMarche({ url, key, salon: null, fetch }).ranger())) console.log("::notice::Marché des Gaulois : le robot n'a pas pu ranger les objets vendus, il réessaiera au prochain passage.");
   if (result.failed) process.exitCode = 1;
 } catch (e) {
   // Le message d'une erreur ne contient jamais le lien : seul l'appel à Discord le reçoit.

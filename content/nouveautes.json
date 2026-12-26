@@ -2,6 +2,17 @@
   {
     "date": "2026-12-26",
     "kind": "nouveau",
+    "rank": "top",
+    "title": "Acheter au marché depuis Discord",
+    "body": "Chaque nouvel objet de la garde-robe mis en vente a son image et son bouton « Acheter » au salon du marché. L'image disparaît une fois l'objet vendu.",
+    "link": {
+      "href": "/village#marche",
+      "label": "Le marché"
+    }
+  },
+  {
+    "date": "2026-12-26",
+    "kind": "nouveau",
     "title": "Les nouveautés arrivent dans le jeu",
     "body": "Un Gaulois au carnyx annonce les dernières nouveautés du jeu au coin de « Ma carte ». Un clic mène au bon endroit, et une nouveauté fermée ne revient pas.",
     "link": {

@@ -41,6 +41,9 @@
  * Et aux boosters de loterie (« Les boosters sur Discord », `boosters.ts`) : /boosters pose leur panneau ; la porte
  * `POST …/code-discord/rappels/tic`, que la base réveille le lundi soir, envoie le message privé de qui l'a demandé.
  *
+ * Et au marché des Gaulois (`marche.ts`) : `POST …/code-discord/marche/annonce`, avec la clé de service, poste une image par
+ * objet en vente ; son bouton « Acheter » l'achète ; `POST …/code-discord/marche/tic` efface ce qui n'est plus en vente.
+ *
  * Et aux commandes elles-mêmes (`inscription.ts`) : la fonction met à jour sur le serveur du clan celles que décrit
  * `definitions.ts`, au premier appel de chaque instance (une neuve après chaque mise en ligne), avec le jeton du robot. Une
  * nouvelle commande ne demande donc plus de « Reset Token » : seulement la mise en ligne de la fonction.
@@ -56,7 +59,7 @@
  * (`verify_jwt = false`, `supabase/config.toml`) : Discord n'en envoie pas, et la fonction vérifie elle-même chaque appel.
  * Elle ne note jamais un code, une adresse ni un jeton dans ses journaux.
  *
- * Sept fichiers, `index.ts`, `tickets.ts`, `concours.ts`, `billets.ts`, `emojis.ts`, `definitions.ts` et `inscription.ts`,
+ * Huit fichiers, `index.ts`, `tickets.ts`, `concours.ts`, `marche.ts`, `billets.ts`, `emojis.ts`, `definitions.ts` et `inscription.ts`,
  * que la commande `supabase functions deploy` envoie ensemble ; les tests du dépôt les lisent avec Node
  * (`tests/unit/code-discord.test.ts`, `tests/unit/tickets-discord.test.ts`, `tests/unit/concours-discord.test.ts`,
  * `tests/unit/billets-tombola.test.ts`, `tests/unit/emojis-discord.test.ts`, `tests/unit/inscription-commandes.test.ts`).
@@ -67,6 +70,7 @@ import { RETIRED_COMMANDS } from "./definitions.ts";
 import { BOOSTERS_COMMAND_NAME, BOOSTERS_PREFIX, boostersCommand, boostersInteraction, RAPPELS_TIC, rappelsTic } from "./boosters.ts";
 import { TICKET_PREFIX, TICKETS_COMMAND_NAME, ticketInteraction, ticketsCommand } from "./tickets.ts";
 import { CONCOURS_COMMAND_NAME, CONCOURS_PREFIX, concoursCommand, concoursImage, concoursInteraction, concoursTic } from "./concours.ts";
+import { MARCHE_PREFIX, marcheAnnonce, marcheInteraction, marcheTic } from "./marche.ts";
 import { buttonEmoji, ensureEmojis, vignetteUrl, type EmojiIds } from "./emojis.ts";
 import { decrireGaulois, decrireLaScene, lireTenue, pngDuGaulois, type Tenue } from "./gaulois.ts";
 import { insignesDeLaScene } from "./insignes.ts";
@@ -180,6 +184,11 @@ export interface Deps {
   randomBytes(n: number): Uint8Array<ArrayBuffer>;
   /** Une fonction SQL avec la clé de service : sa réponse, ou `null` si le serveur ne répond pas. */
   rpc(name: string, args: Record<string, unknown>): Promise<Record<string, unknown> | null>;
+  /**
+   * Cette clé est-elle une clé de service de ce projet ? Le serveur le dit : elle seule peut lire `marche_message_voir`.
+   * `null` : le serveur n'a pas répondu. Absent des tests qui n'en parlent pas.
+   */
+  cleDeService?(cle: string): Promise<boolean | null>;
   /** Crée le compte d'un joueur au code, son identifiant Discord dans ses métadonnées d'application. Son numéro, ou `null`. */
   createUser(email: string, discordId: string): Promise<string | null>;
   deleteUser(id: string): Promise<void>;
@@ -1416,6 +1425,7 @@ async function discordRoute(req: Request, deps: Deps): Promise<Response> {
     if (interaction["type"] === 3 && typeof customId === "string" && customId.startsWith(BOOSTERS_PREFIX)) return boostersInteraction(interaction, sentAt, deps);
     if (typeof customId === "string" && customId.startsWith(TICKET_PREFIX)) return ticketInteraction(interaction, deps);
     if (typeof customId === "string" && customId.startsWith(CONCOURS_PREFIX)) return concoursInteraction(interaction, deps);
+    if (interaction["type"] === 3 && typeof customId === "string" && customId.startsWith(MARCHE_PREFIX)) return marcheInteraction(interaction, customId, sentAt, deps);
     return ephemeral(MESSAGES.unknown);
   }
   if (interaction["type"] === 2 && name === ROLES_COMMAND) return rolesCommand(interaction, sentAt, deps);
@@ -1539,7 +1549,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const inscription = deps.commandSync ? await Promise.race([deps.commandSync(), deps.sleep(ETAT_SYNC_WAIT_MS).then(() => false)]) : false;
     // /feu : l'état du monde du village se lit sur le site et a la forme attendue.
     const feu = deps.monde ? (await deps.monde()) !== null : false;
-    return json({ ok: true, discord, service, signature: await signatureWorks(), fiches, commandes, moi, gaulois, robot, concours, boosters, inscription, feu }, 200, CORS);
+    // L'achat au marché : sa migration est installée.
+    const marche = deps.serviceReady ? (await deps.rpc("discord_offre", { p_discord_id: "etat", p_id: 0 }))?.["error"] === "sans_compte" : false;
+    return json({ ok: true, discord, service, signature: await signatureWorks(), fiches, commandes, moi, gaulois, robot, concours, boosters, inscription, feu, marche }, 200, CORS);
   }
   if (req.method === "GET" || req.method === "HEAD") {
     const billet = await concoursImage(path, req.method === "HEAD", deps);
@@ -1548,6 +1560,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== "POST") return new Response("Méthode refusée.", { status: 405 });
   if (path.endsWith(RAPPELS_TIC)) return rappelsTic(deps);
   if (path.endsWith("/concours/tic")) return concoursTic(deps);
+  if (path.endsWith("/marche/annonce")) return marcheAnnonce(req, deps);
+  if (path.endsWith("/marche/tic")) return marcheTic(deps);
   if (path.endsWith("/discord")) return discordRoute(req, deps);
   if (path.endsWith("/session")) return sessionRoute(req, deps);
   return new Response("Adresse inconnue.", { status: 404 });
@@ -1751,6 +1765,22 @@ export function liveDeps(env: Env, fetcher: typeof fetch = fetch): Deps {
         return null;
       }
       return record(res.body);
+    },
+    async cleDeService(cle) {
+      if (url === "" || !/^[\w.-]{20,}$/.test(cle)) return false;
+      try {
+        const res = await fetcher(`${url}/rest/v1/rpc/marche_message_voir`, {
+          method: "POST",
+          headers: { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json" },
+          body: JSON.stringify({ p_sorte: "offre", p_id: 0 }),
+          signal: AbortSignal.timeout(5000),
+        });
+        if (res.status === 200) return record(await res.json())?.["ok"] === true;
+        // Refusée, ou la migration du marché n'est pas installée (404). Le reste est une panne.
+        return [401, 403, 404].includes(res.status) ? false : null;
+      } catch {
+        return null;
+      }
     },
     async createUser(email, discordId) {
       // Les métadonnées d'application ne s'écrivent qu'avec la clé de service : discord_code_attach les exige.

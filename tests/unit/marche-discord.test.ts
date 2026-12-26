@@ -149,11 +149,11 @@ describe("le passage du robot", () => {
     expect(r.state).toMatchObject({ offres_jusqu_a: 20, demandes_jusqu_a: 10, envoyees: [] });
   });
 
-  it("envoie une image par membre et par sorte, puis avance", async () => {
+  it("envoie une image par objet, puis avance", async () => {
     const envois: ImageDuMarche[] = [];
     const annonces = [annonce("offre", 11), annonce("offre", 12), annonce("demande", 5), annonce("offre", 13, { compte: 8, nom: "Cassivel", discord: null }), annonce("offre", 9)];
     const r = await marchePass({ stored: STORED, lire: lu(annonces), now: NOW, send: async (i) => (envois.push(i), true), log: () => {} });
-    expect(envois.map((i) => `${i.sorte}:${i.nom}:${i.annonces.map((a) => a.id).join(",")}`)).toEqual(["demande:Brennos:5", "offre:Brennos:11,12", "offre:Cassivel:13"]);
+    expect(envois.map((i) => `${i.sorte}:${i.nom}:${i.annonces.map((a) => a.id).join(",")}`)).toEqual(["demande:Brennos:5", "offre:Brennos:11", "offre:Brennos:12", "offre:Cassivel:13"]);
     expect(r.state).toMatchObject({ offres_jusqu_a: 20, demandes_jusqu_a: 10, envoyees: [] });
     expect(r.failed).toBe(false);
   });
@@ -165,11 +165,11 @@ describe("le passage du robot", () => {
     expect(r.state).toMatchObject({ offres_jusqu_a: 10, demandes_jusqu_a: 4, envoyees: ["d5"] });
   });
 
-  it("n'annonce plus ce qui a plus de 48 heures, et pas plus de cinq images par passage", async () => {
+  it("n'annonce plus ce qui a plus de 48 heures, et pas plus de dix images par passage", async () => {
     const envois: ImageDuMarche[] = [];
     const vieille = annonce("offre", 11, { le: "2026-11-17T10:00:00.000Z" });
-    const beaucoup = Array.from({ length: 7 }, (_, i) => annonce("offre", 30 + i, { compte: 100 + i, nom: `G${i}` }));
-    const r = await marchePass({ stored: STORED, lire: lu([vieille, ...beaucoup], 40), now: NOW, send: async (i) => (envois.push(i), true), log: () => {} });
+    const beaucoup = Array.from({ length: 12 }, (_, i) => annonce("offre", 30 + i, { compte: 100 + i, nom: `G${i}` }));
+    const r = await marchePass({ stored: STORED, lire: lu([vieille, ...beaucoup], 45), now: NOW, send: async (i) => (envois.push(i), true), log: () => {} });
     expect(envois).toHaveLength(IMAGES_PAR_PASSAGE);
     expect(envois.some((i) => i.annonces.some((a) => a.id === 11))).toBe(false);
     // Deux images attendent : les numéros n'avancent pas, ce qui est parti est noté.
@@ -177,9 +177,9 @@ describe("le passage du robot", () => {
     expect(r.state?.envoyees).toHaveLength(IMAGES_PAR_PASSAGE);
   });
 
-  it("range quatre objets au plus par image", () => {
+  it("ne met qu'un objet par image", () => {
     const images = imagesDuMarche(Array.from({ length: 6 }, (_, i) => annonce("demande", i + 1)));
-    expect(images.map((i) => i.annonces.length)).toEqual([4, 2]);
+    expect(images.map((i) => i.annonces.length)).toEqual([1, 1, 1, 1, 1, 1]);
   });
 });
 

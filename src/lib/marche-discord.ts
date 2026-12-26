@@ -11,9 +11,11 @@
  *   rareté, le prix d'une offre (celui que tout membre validé voit au marché), et le prix de l'objet à la boutique, ou qu'il
  *   n'est pas en rayon cette semaine. Le prix d'une demande ne part pas : ses statères sont mis de côté, il dirait un
  *   minimum du solde de son auteur ; il se lit au marché, entre membres. Jamais un solde.
- * - **Une image** par membre et par sorte (offres ou demandes), quatre objets au plus, cinq images au plus par passage ; le
- *   reste part au suivant. Un bouton mène au marché (`/village#marche`), sans texte ; le texte ne part que si l'image ne se
- *   dessine pas, ou si Discord la refuse (`discord-post.ts`).
+ * - **Une image par objet** (26 décembre 2026, demande du pilote ; quatre objets au plus par image avant), dix images au plus
+ *   par passage ; le reste part au suivant. Le robot « Le Gaulois » la poste (`marche-robot.ts`), avec « Acheter » sous une
+ *   offre et « Voir le marché », et l'efface quand l'objet n'est plus en vente. S'il ne peut pas, l'image part par le lien du
+ *   salon, avec le seul bouton du marché ; le texte ne part que si l'image ne se dessine pas, ou si Discord la refuse
+ *   (`discord-post.ts`).
  * - **Au premier passage**, le robot note les derniers numéros sans rien envoyer : ce qui est déjà au marché ne part pas. Plus
  *   de 48 heures après sa mise au marché, une offre ou une demande n'est plus une nouvelle.
  * - **Une annonce partie ne repart pas** : les derniers numéros traités, et au-delà les annonces parties, notés après chaque
@@ -26,13 +28,14 @@ import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import { parseNoted, siteLink } from "./salon-discord";
 import { dateLongue, heureEnMots, nomAffiche, nomDiscord } from "./achats-discord";
 import { fmtInt } from "./format";
+import type { RobotDuMarche } from "./marche-robot";
 
 const isoDate = z.iso.datetime();
 
-/** Les objets d'un même membre sur une image : au-delà, une autre image. */
-export const OBJETS_PAR_IMAGE = 4;
+/** Un objet par image : son bouton « Acheter » n'achète que lui, et son image s'efface avec lui. */
+export const OBJETS_PAR_IMAGE = 1;
 /** Les images d'un passage : au-delà, la suite part au passage suivant. */
-export const IMAGES_PAR_PASSAGE = 5;
+export const IMAGES_PAR_PASSAGE = 10;
 /** Une offre ou une demande plus vieille n'est plus annoncée. */
 export const TROP_ANCIEN_MS = 48 * 3_600_000;
 /** Le nom de la migration, pour l'avertissement d'une fonction encore absente. */
@@ -159,12 +162,31 @@ export interface MarcheSendDeps {
   image: ImageDuMarche;
   renderImage: (image: ImageDuMarche) => Promise<RenderedImage>;
   siteUrl: string;
+  /** Le robot « Le Gaulois » : absent, l'image part par le lien du salon, sans bouton d'achat. */
+  robot?: RobotDuMarche;
   fetch: typeof fetch;
   log: (line: string) => void;
 }
 
-/** Envoie l'annonce en image, ou en texte si elle ne se dessine pas. Un échec se retente au passage suivant. */
-export function sendMarche({ link, image, renderImage, siteUrl, fetch, log }: MarcheSendDeps): Promise<boolean> {
+/**
+ * Envoie l'annonce en image, par le robot, sinon par le lien du salon, ou en texte si elle ne se dessine pas. Un échec se
+ * retente au passage suivant.
+ */
+export async function sendMarche({ link, image, renderImage: dessiner, siteUrl, robot, fetch, log }: MarcheSendDeps): Promise<boolean> {
+  let dessinee: Promise<RenderedImage> | null = null;
+  const renderImage = (i: ImageDuMarche) => (dessinee ??= dessiner(i));
+  const [seule] = image.annonces;
+  if (robot && seule && image.annonces.length === 1) {
+    // Une image qui ne se dessine pas : l'envoi par le lien, plus bas, le dit et part en texte.
+    const prete = await renderImage(image).catch(() => null);
+    const envoi = prete ? await robot.poster(seule, prete.png, prete.alt) : null;
+    if (envoi?.etat === "poste") return true;
+    if (envoi?.etat === "panne") {
+      log(`::warning::Marché des Gaulois : le robot n'a pas confirmé l'envoi (${envoi.raison}). Nouvel essai au prochain passage.`);
+      return false;
+    }
+    if (envoi) log(`::warning::Marché des Gaulois : ${envoi.raison} ; l'annonce part sans bouton d'achat.`);
+  }
   return postWithImage({
     link,
     label: "Marché des Gaulois",
@@ -301,7 +323,7 @@ export async function lireLeMarche(offresApres: number | null, demandesApres: nu
 
 /* ---------- Le passage du robot ---------- */
 
-/** Les images à envoyer : les annonces rangées par membre et par sorte, dans l'ordre de la première, quatre par image. */
+/** Les images à envoyer : une par annonce, rangées par membre et par sorte, dans l'ordre de la première. */
 export function imagesDuMarche(annonces: readonly AnnonceDuMarche[]): ImageDuMarche[] {
   const groupes = new Map<string, AnnonceDuMarche[]>();
   for (const a of [...annonces].sort((x, y) => Date.parse(x.le) - Date.parse(y.le) || x.id - y.id)) {

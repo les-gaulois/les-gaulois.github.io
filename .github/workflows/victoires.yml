@@ -237,8 +237,9 @@ jobs:
           done
           echo "::warning::Achats du village : état des envois non enregistré sur main. Sa copie gardée en cache évite de renvoyer ces achats ; il sera de nouveau enregistré avec le prochain envoi."
           exit 1
-      # Les nouvelles offres et demandes du marché des Gaulois (19 novembre 2026, choix du pilote) : une image par membre,
-      # dans le salon des achats, lues au serveur (annonces_du_marche). Après les achats et à part d'eux. Au premier passage,
+      # Les nouvelles offres et demandes du marché des Gaulois (19 novembre 2026, choix du pilote) : une image par objet
+      # (26 décembre 2026), postée par « Le Gaulois » avec un bouton d'achat (src/lib/marche-robot.ts), dans le salon du marché,
+      # sinon celui des achats, lues au serveur (annonces_du_marche). Après les achats et à part d'eux. Au premier passage,
       # ce qui est déjà au marché est noté sans être annoncé. Même garde-fou : une copie de l'état dans le cache du workflow.
       - name: Restaurer l'état des annonces du marché
         if: ${{ !cancelled() }}
