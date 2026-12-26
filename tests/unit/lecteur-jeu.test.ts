@@ -11,8 +11,12 @@ import {
   drapeauxDeLaFiche,
   ficheNettoyee,
   IMAGE_DU_LECTEUR,
+  IMAGE_VIDE,
   lireRecette,
+  raisonDeLaPanne,
   RECETTE_DU_LECTEUR,
+  sansIconesAbsentes,
+  sansImagesProprietaires,
   RECETTE_MINIMALE,
   recettePubliable,
   RETOUCHES_DU_CODE,
@@ -354,5 +358,30 @@ describe("la fiche publiée", () => {
     expect(() => ficheNettoyee(fiche, "autre")).toThrow("autre partie");
     const drapeau = JSON.stringify({ info: { gameID: "p", players: [{ cosmetics: { flag: "https://ailleurs/x.svg" } }] } });
     expect(JSON.parse(ficheNettoyee(drapeau, "p")).info.players[0]).toEqual({ persistentID: null });
+  });
+
+  it("retire des feuilles de style les images du dossier propriétaire, et rien d'autre", () => {
+    const css = [
+      '-webkit-mask-image: url("../../proprietary/images/OpenFrontLogo.svg");',
+      "mask-image: url('../../proprietary/images/OpenFrontLogo.svg');",
+      "background: url(../../proprietary/a.png), url(#logo-gradient);",
+      'content: url("../../resources/images/christmas-santa-hat.png");',
+    ].join("\n");
+    expect(sansImagesProprietaires(css)).toBe(
+      [`-webkit-mask-image: ${IMAGE_VIDE};`, `mask-image: ${IMAGE_VIDE};`, `background: ${IMAGE_VIDE}, url(#logo-gradient);`, 'content: url("../../resources/images/christmas-santa-hat.png");'].join("\n"),
+    );
+  });
+
+  it("retire de la fiche d'application du jeu les icônes absentes, et la laisse telle quelle si elles y sont toutes", () => {
+    const fiche = JSON.stringify({ icons: [{ src: "/icons/a.png" }, { src: "/icons/b.png" }], name: "x" });
+    expect(sansIconesAbsentes(fiche, new Set(["icons/a.png", "icons/b.png"]))).toBe(fiche);
+    expect(JSON.parse(sansIconesAbsentes(fiche, new Set(["icons/a.png"])))).toEqual({ icons: [{ src: "/icons/a.png" }], name: "x" });
+    expect(sansIconesAbsentes("{}", new Set())).toBe("{}");
+  });
+
+  it("dit la raison d'une construction ratée, pas la fin de sa pile d'appels", () => {
+    expect(raisonDeLaPanne("error during build:\n\u001b[31mError: Could not resolve './logo.svg'\u001b[39m\n    at async build (cli.js:1)\n    at async CAC.<anonymous> (cli.js:2)\n")).toBe("Error: Could not resolve './logo.svg'");
+    expect(raisonDeLaPanne("arrêt\n    at x (y.js:1)\n")).toBe("arrêt");
+    expect(raisonDeLaPanne("")).toBe("");
   });
 });

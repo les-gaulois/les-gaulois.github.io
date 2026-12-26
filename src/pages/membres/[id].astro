@@ -199,7 +199,7 @@ const tiles = member.team
             <p class="min-w-0">
               <span class="block font-display text-2xl font-bold">d'utilité, rang {fmtInt(utiles.rangs.get(username)!)} des plus utiles</span>
               <span class="block text-sm text-muted">
-                Moyenne sur ses {fmtInt(utilite.parties)} parties à revoir, 100 étant la part moyenne d'un Gaulois{utiliteTitres.length > 0 && ` ; ${utiliteTitres.join(", ")}`}{utiles.fait && `, à jour du ${fmtDateTime(utiles.fait)}`}.{" "}
+                Moyenne sur ses {fmtInt(utilite.parties)} dernières parties qui ont leur bilan, 100 étant la part moyenne d'un Gaulois{utiliteTitres.length > 0 && ` ; ${utiliteTitres.join(", ")}`}{utiles.fait && `, à jour du ${fmtDateTime(utiles.fait)}`}.{" "}
                 <a class="link" href={`${base}/utiles`}>Les plus utiles</a>
               </span>
             </p>

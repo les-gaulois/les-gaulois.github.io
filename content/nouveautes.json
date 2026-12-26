@@ -1,5 +1,16 @@
 [
   {
+    "date": "2026-12-26",
+    "kind": "corrige",
+    "rank": "minor",
+    "title": "« Les plus utiles » de retour",
+    "body": "Le classement s'était vidé après une mise à jour du jeu. Il ne dépend plus du replay des parties.",
+    "link": {
+      "href": "/utiles",
+      "label": "Les plus utiles"
+    }
+  },
+  {
     "date": "2026-12-20",
     "kind": "nouveau",
     "rank": "top",

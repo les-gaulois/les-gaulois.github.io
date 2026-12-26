@@ -184,7 +184,7 @@ test.describe("le bilan des Gaulois", () => {
 });
 
 test("« Les plus utiles » montre le classement général des bilans publiés, ou dit qu'il n'y a pas de données", async ({ page }) => {
-  const bilans = parties.flatMap((f) => (f.jeu && f.bilan ? [bilanALEcran(JSON.parse(readFileSync(`${LISTE_DES_FILMS.replace(/liste\.json$/, "")}${f.partie}.bilan.json`, "utf8")), f.partie)!] : []));
+  const bilans = films.flatMap((f) => (f.bilan ? [bilanALEcran(JSON.parse(readFileSync(`${LISTE_DES_FILMS.replace(/liste\.json$/, "")}${f.partie}.bilan.json`, "utf8")), f.partie)!] : []));
   const membres = (JSON.parse(readFileSync("data/members.json", "utf8")) as { members: { username: string | null; publicId: string | null }[] }).members;
   const porteurs = porteursDesPseudos(membres);
   const classement = classementGeneral(bilans, PARTIES_MIN_DU_CLASSEMENT, (nom) => porteurs.get(nom)?.length === 1);

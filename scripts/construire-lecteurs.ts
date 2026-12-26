@@ -14,7 +14,7 @@
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { appliquerRetouche, commandeDeConstruction, dependanceHorsRegistre, DEPOT_DU_JEU, lireRecette, RECETTE_DU_LECTEUR, RETOUCHES_DU_CODE, DOSSIER_DES_LECTEURS, IMAGE_DU_LECTEUR, manifesteDuLecteur, MANIFESTE_DU_JEU, MANIFESTE_DU_SITE, MOTIFS_DU_LECTEUR, svgRepris } from "../src/lib/rejeu/lecteur-jeu";
+import { appliquerRetouche, commandeDeConstruction, dependanceHorsRegistre, DEPOT_DU_JEU, lireRecette, RECETTE_DU_LECTEUR, RETOUCHES_DU_CODE, DOSSIER_DES_LECTEURS, IMAGE_DU_LECTEUR, manifesteDuLecteur, MANIFESTE_DU_JEU, MANIFESTE_DU_SITE, MOTIFS_DU_LECTEUR, raisonDeLaPanne, sansIconesAbsentes, sansImagesProprietaires, svgRepris } from "../src/lib/rejeu/lecteur-jeu";
 import { INDEX_DES_FILMS, lireIndex } from "../src/lib/rejeu/films-index";
 
 
@@ -32,7 +32,7 @@ function lancer(commande: string, args: readonly string[], limiteMs: number, opt
     const enfant = spawn(commande, args, { cwd: options.cwd, env: options.env ?? process.env, stdio: ["ignore", "ignore", "pipe"], shell: process.platform === "win32" && (commande === "npm" || commande === "npx") });
     let erreur = "";
     enfant.stderr.on("data", (d: Buffer) => {
-      erreur = (erreur + d.toString()).slice(-2_000);
+      erreur = (erreur + d.toString()).slice(-8_000);
     });
     const minuterie = setTimeout(() => {
       // Un conteneur ne s'arrête pas avec le client docker qui l'a lancé.
@@ -46,7 +46,7 @@ function lancer(commande: string, args: readonly string[], limiteMs: number, opt
     enfant.on("close", (code) => {
       clearTimeout(minuterie);
       if (code === 0) ok();
-      else ko(new Error(`${commande} : code ${code} ${erreur.trim().split("\n").pop() ?? ""}`.trim()));
+      else ko(new Error(`${commande} : code ${code} ${raisonDeLaPanne(erreur)}`.trim()));
     });
   });
 }
@@ -92,19 +92,20 @@ function recetteDe(dossier: string): number | null {
   return lstatSync(chemin, { throwIfNoEntry: false })?.isFile() ? lireRecette(readFileSync(chemin, "utf8")) : null;
 }
 
-/** Les SVG d'un dossier, chemins relatifs. */
-function svgs(dossier: string, prefixe = ""): string[] {
+/** Les fichiers d'une extension dans un dossier, chemins relatifs. */
+function fichiersEn(extension: string, dossier: string, prefixe = ""): string[] {
   if (!existsSync(dossier)) return [];
   const out: string[] = [];
   for (const nom of readdirSync(dossier)) {
     const chemin = join(dossier, nom);
     const s = lstatSync(chemin);
-    if (s.isDirectory()) out.push(...svgs(chemin, `${prefixe}${nom}/`));
+    if (s.isDirectory()) out.push(...fichiersEn(extension, chemin, `${prefixe}${nom}/`));
     else if (!s.isFile()) continue;
-    else if (nom.endsWith(".svg")) out.push(`${prefixe}${nom}`);
+    else if (nom.endsWith(extension)) out.push(`${prefixe}${nom}`);
   }
   return out;
 }
+const svgs = (dossier: string) => fichiersEn(".svg", dossier);
 
 async function construire(commit: string, drapeaux: boolean): Promise<void> {
   const final = join(DOSSIER_DES_LECTEURS, commit);
@@ -134,6 +135,15 @@ async function construire(commit: string, drapeaux: boolean): Promise<void> {
     if (!config.includes(MANIFESTE_DU_JEU)) throw new Error("la configuration du jeu a changé (manifeste)");
     writeFileSync(join(travail, "vite.config.ts"), config.replace(MANIFESTE_DU_JEU, MANIFESTE_DU_SITE));
     for (const r of RETOUCHES_DU_CODE) writeFileSync(join(travail, r.fichier), appliquerRetouche(readFileSync(join(travail, r.fichier), "utf8"), r));
+    const ficheDAppli = join(travail, "resources", "manifest.json");
+    if (existsSync(ficheDAppli)) writeFileSync(ficheDAppli, sansIconesAbsentes(readFileSync(ficheDAppli, "utf8"), new Set(fichiers)));
+    // Les images du dossier propriétaire du jeu, absent ici : sans elles, la construction s'arrête.
+    for (const f of fichiersEn(".css", join(travail, "src"))) {
+      const chemin = join(travail, "src", f);
+      const css = readFileSync(chemin, "utf8");
+      const sans = sansImagesProprietaires(css);
+      if (sans !== css) writeFileSync(chemin, sans);
+    }
     // `npm ci` tourne hors du conteneur : pas de réglages npm venus du jeu (déjà écartés par les motifs), et seulement des
     // bibliothèques du registre public, vérifiées par leur empreinte, jamais tirées de Git ou d'une autre adresse.
     rmSync(join(travail, ".npmrc"), { force: true });

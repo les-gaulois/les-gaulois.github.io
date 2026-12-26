@@ -429,6 +429,45 @@ export function appliquerRetouche(texte: string, r: Retouche): string {
   return morceaux.join(r.apres);
 }
 
+/** Une image vide : ce qui remplace, dans les feuilles de style du jeu, une image de son dossier `proprietary/`. */
+export const IMAGE_VIDE = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E")`;
+
+/**
+ * Une feuille de style du jeu sans ses renvois vers `proprietary/`, que le site ne reprend jamais. Depuis décembre 2026, le
+ * thème de Noël du jeu (`src/client/christmas.css`) y prend son logo : le fichier absent arrêtait la construction, et plus
+ * aucune partie n'avait de replay (26 décembre 2026).
+ */
+export function sansImagesProprietaires(css: string): string {
+  return css.replace(/url\(\s*(?:"[^"\n]*\/proprietary\/[^"\n]*"|'[^'\n]*\/proprietary\/[^'\n]*'|[^"'()\s]*\/proprietary\/[^"'()\s]*)\s*\)/g, () => IMAGE_VIDE);
+}
+
+/**
+ * La fiche d'application du jeu (`resources/manifest.json`) sans les icônes que le site n'a pas : en décembre 2026, le jeu les a
+ * rangées dans `proprietary/`, et sa construction s'arrête sur une icône citée mais absente. `fichiers` : les chemins de `resources/`.
+ */
+export function sansIconesAbsentes(manifeste: string, fichiers: ReadonlySet<string>): string {
+  const lu = JSON.parse(manifeste) as { icons?: { src?: unknown }[] };
+  if (!Array.isArray(lu.icons)) return manifeste;
+  const icons = lu.icons.filter((i) => typeof i.src === "string" && fichiers.has(i.src.replace(/^\//, "")));
+  return icons.length === lu.icons.length ? manifeste : `${JSON.stringify({ ...lu, icons }, null, 2)}\n`;
+}
+
+/**
+ * Les lignes utiles de la sortie d'erreur d'une commande, pour l'annonce publique de l'Action : la dernière ligne n'est souvent que
+ * la fin de la pile d'appels, qui ne dit rien de la panne. Les trois premières qui parlent d'erreur, sans les titres de Vite (« error during build: »), sinon
+ * la dernière hors de la pile.
+ */
+export function raisonDeLaPanne(sortie: string): string {
+  const couleurs = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+  const lignes = sortie
+    .replace(couleurs, "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l !== "" && !/^at\s/.test(l) && !/error during build:$|failed to load config from/i.test(l));
+  const erreurs = [...new Set(lignes.filter((l) => /error|could not|cannot|unresolved|ENOENT/i.test(l)))].slice(0, 3);
+  return erreurs.length > 0 ? erreurs.join(" ; ") : (lignes.at(-1) ?? "");
+}
+
 /** La notice posée avec les lecteurs (`/jeu/LISEZ-MOI.txt`) : d'où viennent le code et les fichiers, sous quelles licences, ce qui a changé. */
 export function noticeDuLecteur(commits: readonly string[]): string {
   return [
@@ -442,6 +481,8 @@ export function noticeDuLecteur(commits: readonly string[]): string {
     `  avant : ${MANIFESTE_DU_JEU}`,
     `  après : ${MANIFESTE_DU_SITE}`,
     ...RETOUCHES_DU_CODE.flatMap((r) => [`depuis le 16 novembre 2026, dans ${r.fichier} (${r.raison}) :`, `  avant : ${r.avant}`, `  après : ${r.apres.replace(/\n\s*/g, " ")}`]),
+    "depuis le 26 décembre 2026, dans les feuilles de style (src/**/*.css), chaque image du dossier proprietary/ est remplacée par",
+    "une image vide, et les icônes absentes (rangées dans proprietary/) sont retirées de resources/manifest.json ;",
     "page sans aucun script de publicité ni de mesure, avec une règle de sécurité qui n'autorise que ce site et le dépôt du jeu sur",
     "GitHub, un titre, un bandeau, et un renvoi vers le site du clan quand aucune partie n'est choisie ; sans logos ni icônes de",
     "l'application.",

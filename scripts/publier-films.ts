@@ -140,10 +140,11 @@ for (const { partie, commit } of index.films) {
       }
     }
     // Le bilan des Gaulois, relu, sans les pseudos qui ne sont plus sur la liste du clan. Absent ou refusé : pas de bilan
-    // pour cette partie, qui ne compte pas non plus au classement général.
+    // pour cette partie, qui ne compte pas non plus au classement général. Publié même sans replay : le classement « Les plus
+    // utiles » n'a pas besoin du lecteur du jeu, dont la panne le vidait (26 décembre 2026).
     let bilan = false;
     const nomBilan = nomDuBilan(partie);
-    if (jeu && nomBilan && lstatSync(join(DOSSIER_FILMS, nomBilan), { throwIfNoEntry: false })?.isFile()) {
+    if (nomBilan && lstatSync(join(DOSSIER_FILMS, nomBilan), { throwIfNoEntry: false })?.isFile()) {
       try {
         if (lstatSync(join(DOSSIER_FILMS, nomBilan)).size > MAX_OCTETS_BILAN) throw new Error("trop lourd");
         writeFileSync(join(DOSSIER_PUBLIC_FILMS, nomBilan), JSON.stringify(bilanPublie(lireBilan(readFileSync(join(DOSSIER_FILMS, nomBilan), "utf8"), partie), nomEncorePublie)));

@@ -43,22 +43,22 @@ const lignes = classement.map((l) => {
 const PREMIERES = 12;
 ---
 
-<Base title="Les plus utiles" description="Les Gaulois les plus utiles du clan GAL dans les parties à revoir : or produit, combat et dons, en parts de l'équipe.">
+<Base title="Les plus utiles" description="Les Gaulois les plus utiles du clan GAL dans les dernières parties : or produit, combat et dons, en parts de l'équipe.">
   <div class="wrap">
-    <PageHeader title="Les plus utiles" intro="Qui pèse le plus dans l'effort des Gaulois, en moyenne sur les parties à revoir.">
+    <PageHeader title="Les plus utiles" intro="Qui pèse le plus dans l'effort des Gaulois, en moyenne sur les dernières parties du clan.">
       {fait && <p class="info-discrete tnum mt-2" data-testid="utiles-date">À jour du {fmtDayAndTime(fait)}.</p>}
     </PageHeader>
 
     {
       lignes.length === 0 ? (
         <Empty title="Pas de données" data-testid="utiles-vide">
-          Le classement paraît quand un membre au pseudo public a joué {PARTIES_MIN_DU_CLASSEMENT} parties à revoir qui ont leur bilan.
+          Le classement paraît quand un membre au pseudo public a joué {PARTIES_MIN_DU_CLASSEMENT} parties récentes qui ont leur bilan.
         </Empty>
       ) : (
         <section class="bilan bilan-vu" aria-labelledby="utiles-titre" data-testid="utiles-classement">
           <h2 id="utiles-titre" class="sr-only">Le classement</h2>
           <p class="info-discrete tnum">
-            Sur {parties > 1 ? `les ${fmtInt(parties)} parties à revoir qui ont leur bilan` : "la partie à revoir qui a son bilan"}
+            Sur {parties > 1 ? `les ${fmtInt(parties)} dernières parties qui ont leur bilan` : "la dernière partie qui a son bilan"}
             {depuis && `, depuis le ${fmtDayAndTime(depuis)}`}, pour les membres au pseudo public qui en ont joué {PARTIES_MIN_DU_CLASSEMENT} au moins. 100 : la part moyenne d'un Gaulois de la partie. La flèche : les places gagnées ou perdues avec les parties du jour.
           </p>
           <ol class="bilan-liste">
@@ -82,15 +82,15 @@ const PREMIERES = 12;
     }
 
     <p class="mt-6">
-      <a class="link" href={`${base}/revoir`} data-testid="utiles-revoir">Le bilan de chaque partie est sous son replay, dans « Revoir une partie »</a>
+      <a class="link" href={`${base}/revoir`} data-testid="utiles-revoir">Quand une partie a son replay, son bilan est dessous, dans « Revoir une partie »</a>
     </p>
 
     <ReadingNote page>
-      <p>Chaque partie à revoir a son bilan : pour chaque joueur au tag du clan, ce que le jeu écrit à la fin de la partie (l'or produit par le travail, le commerce et les trains, les troupes envoyées à l'attaque, les unités et bâtiments ennemis détruits ou pris) et les dons relevés quand le robot du site rejoue la partie.</p>
+      <p>Chaque partie rejouée par le robot du site a son bilan : pour chaque joueur au tag du clan, ce que le jeu écrit à la fin de la partie (l'or produit par le travail, le commerce et les trains, les troupes envoyées à l'attaque, les unités et bâtiments ennemis détruits ou pris) et les dons relevés quand le robot du site rejoue la partie.</p>
       <p>Dans une partie, chaque axe est la part du joueur dans le total des Gaulois : Économie pour l'or produit, Combat pour la moyenne des troupes à l'attaque et des prises, Soutien pour la moyenne des troupes et de l'or donnés. L'utilité est la moyenne de ces parts, 100 étant la part moyenne d'un Gaulois de la partie. Ici, chaque nombre est la moyenne du membre sur ses parties.</p>
       <p>Ce classement compare les Gaulois entre eux, partie par partie. Il ne mesure pas le niveau d'un joueur : la place de départ, les dons reçus et une élimination précoce pèsent sur le score. Ce ne sont ni les stats du clan, ni le classé du jeu.</p>
-      <p>Seuls les membres au pseudo public y sont, avec {PARTIES_MIN_DU_CLASSEMENT} parties au moins. Les parties à revoir sont les dernières du clan, sept jours au plus : le classement bouge avec elles.</p>
-      <p>La flèche à côté du rang compare ce classement à celui que donneraient les mêmes parties sans celles commencées le jour de la dernière mise à jour, heure de Paris : les places gagnées ou perdues avec elles. « Nouveau » : le membre n'avait pas ses {PARTIES_MIN_DU_CLASSEMENT} parties sans elles. Ce n'est pas un relevé de la veille : une partie sortie depuis de la liste à revoir n'y est plus.</p>
+      <p>Seuls les membres au pseudo public y sont, avec {PARTIES_MIN_DU_CLASSEMENT} parties au moins. Les parties comptées sont les dernières du clan, sept jours au plus : le classement bouge avec elles.</p>
+      <p>La flèche à côté du rang compare ce classement à celui que donneraient les mêmes parties sans celles commencées le jour de la dernière mise à jour, heure de Paris : les places gagnées ou perdues avec elles. « Nouveau » : le membre n'avait pas ses {PARTIES_MIN_DU_CLASSEMENT} parties sans elles. Ce n'est pas un relevé de la veille : une partie sortie depuis de la liste n'y est plus.</p>
     </ReadingNote>
   </div>
 </Base>

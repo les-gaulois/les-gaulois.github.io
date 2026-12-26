@@ -32,7 +32,7 @@ let classement: ClassementDuSite | null = null;
 export function classementDuSite(): ClassementDuSite {
   if (classement) return classement;
   const liste = loadFilms();
-  const films = (liste?.films ?? []).filter((f) => f.jeu && f.bilan);
+  const films = (liste?.films ?? []).filter((f) => f.bilan);
   const lus = films.flatMap((f) => {
     const bilan = loadBilan(f.partie);
     return bilan ? [{ bilan, debut: f.debut }] : [];
