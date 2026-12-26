@@ -53,6 +53,8 @@ export interface PartieSuivie {
   joueurs: Map<number, Suivi>;
   /** 1 là où l'équipe a tenu un jour, par case de la grille. */
   tenu: Uint8Array;
+  /** Le joueur de chaque case du film quand l'équipe tient le plus de terres : qui est voisin de qui, pour choisir les bleus. */
+  apogee: Uint16Array;
   /** Le plus grand nombre de constructions finies de chaque genre. */
   auPlusFort: number[];
 }
@@ -65,22 +67,30 @@ export function suivreLaPartie(film: FilmBrutLu, suivis: ReadonlySet<number>, no
   const { largeur, facteur, images } = film.film;
   const terres = Math.max(1, film.terrain.reduce((n, octet) => n + (seConquiert(octet) ? 1 : 0), 0));
   const tenu = new Uint8Array(film.terrain.length);
+  const apogee = new Uint16Array(film.terrain.length);
+  let plusGrand = 0;
   const auPlusFort = BATIMENTS.map(() => 0);
   const vus = new Map([...suivis].map((n) => [n, { max: 0, fin: 0, dernier: -1, haut: [0, 0], bas: [0, 0] }]));
   const unites = new Map<number, BatimentFinal>();
   let k = 0;
   for (const { proprio, unites: changees } of film.images()) {
     const sommes = new Map<number, { n: number; x: number; y: number }>();
+    let cases = 0;
     for (let c = 0; c < proprio.length; c++) {
       const n = proprio[c]! >> 1;
       if (n === 0 || !nous.has(n)) continue;
       tenu[c] = 1;
+      cases++;
       if (!suivis.has(n) || !seConquiert(film.terrain[c]!)) continue;
       const s = sommes.get(n) ?? { n: 0, x: 0, y: 0 };
       s.n++;
       s.x += c % largeur;
       s.y += Math.floor(c / largeur);
       sommes.set(n, s);
+    }
+    if (cases > plusGrand) {
+      plusGrand = cases;
+      for (let c = 0; c < proprio.length; c++) apogee[c] = proprio[c]! >> 1;
     }
     for (const [n, v] of vus) {
       const s = sommes.get(n);
@@ -107,7 +117,7 @@ export function suivreLaPartie(film: FilmBrutLu, suivis: ReadonlySet<number>, no
     const [x, y] = v.fin >= 0.01 ? v.bas : v.haut;
     joueurs.set(n, { max: v.max, fin: v.fin, tombe: v.dernier === images - 1 ? null : Math.max(0, v.dernier), x: x!, y: y! });
   }
-  return { joueurs, tenu, auPlusFort };
+  return { joueurs, tenu, apogee, auPlusFort };
 }
 
 export interface DefaiteDeps {
@@ -147,11 +157,12 @@ export async function preparerDefaite({ etat, ouvrirFilm, defaite: d, tag, siteU
   const clients = new Set(d.clients ?? []);
   const camps = couleursDesJoueurs(etat.joueurs, clients, equipeDesGaulois(etat.joueurs, clients));
   const nous = equipeGagnante(camps);
-  const couleurs = nuances(camps, nous, etat);
-  const encres = palette(couleurs, nous);
   const numeros = new Map(etat.joueurs.flatMap((j) => (j.client ? [[j.client, j.n] as const] : [])));
   const presents = d.joueurs.flatMap((j) => (numeros.has(j.client) ? [{ ...j, n: numeros.get(j.client)! }] : []));
   const suivi = suivreLaPartie(film, new Set(presents.map((j) => j.n)), nous);
+  // Pas d'après la carte de fin, où des Gaulois tombés n'ont plus de voisins.
+  const couleurs = nuances(camps, nous, { largeur: film.film.largeur, proprio: suivi.apogee });
+  const encres = palette(couleurs, nous);
 
   // Le cadre se calcule sur la grille du film, puis se remet à l'échelle de la carte.
   const { facteur, largeur, hauteur, pas, images } = film.film;

@@ -58,6 +58,8 @@ describe("suivreLaPartie", () => {
     expect(s.joueurs.get(1)).toMatchObject({ max: 0.25, fin: 0.25, tombe: null, x: 20 });
     expect(s.joueurs.get(2)).toMatchObject({ max: 0.25, fin: 0, tombe: images - 2, x: 60 });
     expect(s.auPlusFort[0]).toBe(1);
+    // La carte où l'équipe est au plus fort garde Bran, tombé à la fin, voisin d'Alix : leurs bleus diffèrent.
+    expect([s.apogee[39], s.apogee[40]]).toEqual([1, 2]);
     expect(s.tenu.reduce((a, b) => a + b, 0)).toBe(80 * H);
   });
 });
