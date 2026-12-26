@@ -385,6 +385,19 @@ export async function runPreflight({ url, publishableKey, secretKey, fetcher = f
   if (booster.status === 404) add("Les boosters de loterie sont installés", "warn", "ouvrir_booster_loterie est absente : collez le fichier .cache/a-coller-regles-mon-gaulois.sql (sa dernière ligne dit « règles de Mon Gaulois : installées ») avant de mettre en ligne ce qui s'en sert.");
   else if (isClosed(booster.status) || (booster.ok && boosterAnswer?.ok === false)) add("Un visiteur n'ouvre pas de booster de loterie", "ok");
   else add("Un visiteur n'ouvre pas de booster de loterie", "fail", `Réponse ${booster.status}. Ne mettez pas en ligne : seul un compte validé avec son Gaulois ouvre ses boosters de loterie.`);
+  // Les boosters sur Discord (migration 20261226000200, fichier .cache/a-coller-boosters-discord.sql) : la clé de service seule.
+  // Des valeurs mal formées : même ouverte par erreur, aucune n'écrirait quoi que ce soit.
+  for (const [nom, args] of [
+    ["discord_boosters", { p_discord_id: "essai", p_ouvrir: false }],
+    ["discord_rappel", { p_discord_id: "essai", p_actif: false, p_reveil: null }],
+    ["rappels_a_envoyer", { p_nombre: 0 }],
+    ["rappel_rendu", { p_discord_id: "essai", p_resultat: "essai" }],
+  ] as const) {
+    const reponse = await rpc(nom, args);
+    if (reponse.status === 404) add(`${nom} est fermée aux visiteurs`, "warn", `${nom} est absente : collez le fichier .cache/a-coller-boosters-discord.sql (sa dernière ligne dit « boosters sur Discord : installés »).`);
+    else if (isClosed(reponse.status)) add(`${nom} est fermée aux visiteurs`, "ok");
+    else add(`${nom} est fermée aux visiteurs`, "fail", `Réponse ${reponse.status}. Seule la clé de service, celle du robot, l'appelle.`);
+  }
   const paliersDeVictoires = await rpc("noter_paliers_victoires", { p_entries: [] });
   if (isClosed(paliersDeVictoires.status) || paliersDeVictoires.status === 404) add("Un visiteur ne note pas de paliers de victoires", "ok");
   else add("Un visiteur ne note pas de paliers de victoires", "fail", `Réponse ${paliersDeVictoires.status}. Ne mettez pas en ligne : seule la clé de service note les paliers de victoires et offre leurs boosters.`);

@@ -130,6 +130,8 @@ const COMMANDES: CommandIndex = {
     { tag: "ULT", rank: 9, ...entry("/commandes/rival-ULT.png?v=333333333333", "/rivaux") },
   ],
   roles: { image: "/commandes/roles.png?v=444444444444", alt: "Choisissez vos rôles, sur le serveur Discord du clan." },
+  boosters: { image: "/commandes/boosters.png?v=777777777777", alt: "Un booster de loterie." },
+  rappels: [{ nombre: 3, image: "/commandes/rappel-3.png?v=888888888888", alt: "3 boosters t'attendent." }],
   // Les émojis du robot et les vignettes, comme le site les publie (`src/lib/emojis-discord.ts`).
   emojis: ["gal_cor", "gal_cadeau", "gal_epees", "gal_bouclier", "gal_casque", "gal_porte", "gal_corbeau", "gal_poignard", "gal_tour", "gal_cle"].map((name) => ({ name, image: `/commandes/emojis/${name}.png?v=555555555555` })),
   vignettes: ["cor", "cadeau", "epees", "bouclier", "porte", "corbeau", "poignard"].map((name) => ({ name, image: `/commandes/vignettes/${name}.png?v=666666666666` })),
@@ -953,6 +955,8 @@ describe("l'index des commandes publié par le site", () => {
       guide: [{ ...ok, id: "03-attaque", court: "L'attaque" }],
       rivaux: [{ ...ok, tag: "LUX", rank: 3 }],
       roles: null,
+      boosters: null,
+      rappels: [],
       emojis: [],
       vignettes: [],
     });
@@ -1129,22 +1133,24 @@ describe("le code tapé sur le site", () => {
         discord_moi: () => ({ ok: false, error: "invalid_request" }),
         discord_gaulois: () => ({ ok: false, error: "invalid_request" }),
         concours_liste: () => ({ ok: false, error: "invalid_request" }),
+        discord_boosters: () => ({ ok: false, error: "invalid_request" }),
       },
       // Un délai qui ne finit jamais : la comparaison des commandes répond la première, quel que soit son nombre d'étapes.
       { botAccepted: async () => true, commandSync: async () => true, sleep: () => new Promise<void>(() => undefined), monde: async () => ({ releve: "2026-11-14T12:53:28.840Z", feu: null }) },
     );
-    expect(await reply(await handle(fromSite(null, "GET", "/etat"), ready.deps))).toEqual({ ok: true, discord: true, service: true, signature: true, fiches: true, commandes: true, moi: true, gaulois: true, robot: true, concours: true, inscription: true, feu: true });
+    expect(await reply(await handle(fromSite(null, "GET", "/etat"), ready.deps))).toEqual({ ok: true, discord: true, service: true, signature: true, fiches: true, commandes: true, moi: true, gaulois: true, robot: true, concours: true, boosters: true, inscription: true, feu: true });
     // Une empreinte et des identifiants mal formés : les fonctions SQL les refusent sans rien lire ni écrire.
     expect(ready.calls.rpc).toEqual([
       { name: "discord_code_redeem", args: { p_code_hash: "etat" } },
       { name: "discord_moi", args: { p_discord_id: "etat" } },
       { name: "discord_gaulois", args: { p_discord_id: "etat" } },
       { name: "concours_liste", args: { p_guild: "etat", p_filtre: null } },
+      { name: "discord_boosters", args: { p_discord_id: "etat", p_ouvrir: false } },
     ]);
     const noBase = world();
     expect(await reply(await handle(fromSite(null, "GET", "/etat"), noBase.deps))).toMatchObject({ service: false, moi: false });
     const unset = world({ discord_code_redeem: () => ({ ok: false, error: "invalid_request" }) });
-    expect(await reply(await handle(fromSite(null, "GET", "/etat"), { ...unset.deps, guildId: "", serviceReady: false }))).toEqual({ ok: true, discord: false, service: false, signature: true, fiches: true, commandes: true, moi: false, gaulois: false, robot: false, concours: false, inscription: false, feu: false });
+    expect(await reply(await handle(fromSite(null, "GET", "/etat"), { ...unset.deps, guildId: "", serviceReady: false }))).toEqual({ ok: true, discord: false, service: false, signature: true, fiches: true, commandes: true, moi: false, gaulois: false, robot: false, concours: false, boosters: false, inscription: false, feu: false });
     expect(unset.calls.rpc).toEqual([]);
     const noSite = world({}, { fiches: async () => null, commandes: async () => null, monde: async () => null });
     expect(await reply(await handle(fromSite(null, "GET", "/etat"), noSite.deps))).toMatchObject({ fiches: false, commandes: false, feu: false });

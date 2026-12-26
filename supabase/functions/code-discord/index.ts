@@ -38,6 +38,9 @@
  * robot. Et `GET …/code-discord/concours/billet/17.png` (ou `gagnant`) donne à Discord l'image d'un billet de la tombola,
  * sans secret ni donnée : un numéro posé sur le fond que publie le site (`billets.ts`).
  *
+ * Et aux boosters de loterie (« Les boosters sur Discord », `boosters.ts`) : /boosters pose leur panneau ; la porte
+ * `POST …/code-discord/rappels/tic`, que la base réveille le lundi soir, envoie le message privé de qui l'a demandé.
+ *
  * Et aux commandes elles-mêmes (`inscription.ts`) : la fonction met à jour sur le serveur du clan celles que décrit
  * `definitions.ts`, au premier appel de chaque instance (une neuve après chaque mise en ligne), avec le jeton du robot. Une
  * nouvelle commande ne demande donc plus de « Reset Token » : seulement la mise en ligne de la fonction.
@@ -61,6 +64,7 @@
 import { newSyncState, syncCommands, type SyncState } from "./inscription.ts";
 import { RETIRED_COMMANDS } from "./definitions.ts";
 
+import { BOOSTERS_COMMAND_NAME, BOOSTERS_PREFIX, boostersCommand, boostersInteraction, RAPPELS_TIC, rappelsTic } from "./boosters.ts";
 import { TICKET_PREFIX, TICKETS_COMMAND_NAME, ticketInteraction, ticketsCommand } from "./tickets.ts";
 import { CONCOURS_COMMAND_NAME, CONCOURS_PREFIX, concoursCommand, concoursImage, concoursInteraction, concoursTic } from "./concours.ts";
 import { buttonEmoji, ensureEmojis, vignetteUrl, type EmojiIds } from "./emojis.ts";
@@ -611,6 +615,9 @@ export interface CommandIndex {
   rivaux: (CommandEntry & { tag: string; rank: number })[];
   /** L'image du panneau des rôles (/roles), sans page : ses boutons donnent les rôles. */
   roles: PanelEntry | null;
+  /** L'image du panneau des boosters (/boosters), et les fonds du message privé du lundi, un par nombre de boosters (`boosters.ts`). */
+  boosters?: PanelEntry | null;
+  rappels?: (PanelEntry & { nombre: number })[];
   /** Les émojis du robot, que la fonction dépose chez Discord (`ensureEmojis`) : leur nom et l'adresse de leur PNG. */
   emojis: IconImage[];
   /** Les vignettes des rôles et des demandes de ticket : le nom de l'icône et l'adresse de son PNG. */
@@ -679,6 +686,12 @@ export function parseCommandes(value: unknown): CommandIndex | null {
     guide,
     rivaux,
     roles: parsePanel(body["roles"]),
+    boosters: parsePanel(body["boosters"]),
+    rappels: (Array.isArray(body["rappels"]) ? body["rappels"] : []).flatMap((item) => {
+      const panel = parsePanel(item);
+      const nombre = record(item)?.["nombre"];
+      return panel && typeof nombre === "number" && Number.isInteger(nombre) && nombre >= 0 ? [{ ...panel, nombre }] : [];
+    }),
     emojis: parseIcons(body["emojis"]),
     vignettes: parseIcons(body["vignettes"]),
   };
@@ -1400,11 +1413,13 @@ async function discordRoute(req: Request, deps: Deps): Promise<Response> {
   if (interaction["type"] === 3 || interaction["type"] === 5) {
     const customId = data?.["custom_id"];
     if (interaction["type"] === 3 && typeof customId === "string" && customId.startsWith(ROLE_BUTTON)) return roleButton(interaction, customId, sentAt, deps);
+    if (interaction["type"] === 3 && typeof customId === "string" && customId.startsWith(BOOSTERS_PREFIX)) return boostersInteraction(interaction, sentAt, deps);
     if (typeof customId === "string" && customId.startsWith(TICKET_PREFIX)) return ticketInteraction(interaction, deps);
     if (typeof customId === "string" && customId.startsWith(CONCOURS_PREFIX)) return concoursInteraction(interaction, deps);
     return ephemeral(MESSAGES.unknown);
   }
   if (interaction["type"] === 2 && name === ROLES_COMMAND) return rolesCommand(interaction, sentAt, deps);
+  if (interaction["type"] === 2 && name === BOOSTERS_COMMAND_NAME) return boostersCommand(interaction, sentAt, deps);
   if (interaction["type"] === 2 && name === TICKETS_COMMAND_NAME) return ticketsCommand(interaction, deps);
   if ((interaction["type"] === 2 || interaction["type"] === 4) && name === CONCOURS_COMMAND_NAME) return concoursCommand(interaction, deps);
   // Le coffre du druide est arrêté : une de ses commandes, tapée avant que Discord l'ait retirée, reçoit cette réponse.
@@ -1517,18 +1532,21 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const robot = await deps.botAccepted();
     // Les concours : un serveur mal formé, refusé sans rien lire, prouve que leur migration est installée.
     const concours = deps.serviceReady ? (await deps.rpc("concours_liste", { p_guild: "etat", p_filtre: null }))?.["error"] === "invalid_request" : false;
+    // De même pour les boosters sur Discord : leur migration est installée.
+    const boosters = deps.serviceReady ? (await deps.rpc("discord_boosters", { p_discord_id: "etat", p_ouvrir: false }))?.["error"] === "invalid_request" : false;
     // Les commandes du serveur Discord, comparées à celles du code : juste après une mise en ligne, cette page attend la fin
     // de la comparaison, quinze secondes au plus (elle continue en tâche de fond), et dit si elles sont à jour.
     const inscription = deps.commandSync ? await Promise.race([deps.commandSync(), deps.sleep(ETAT_SYNC_WAIT_MS).then(() => false)]) : false;
     // /feu : l'état du monde du village se lit sur le site et a la forme attendue.
     const feu = deps.monde ? (await deps.monde()) !== null : false;
-    return json({ ok: true, discord, service, signature: await signatureWorks(), fiches, commandes, moi, gaulois, robot, concours, inscription, feu }, 200, CORS);
+    return json({ ok: true, discord, service, signature: await signatureWorks(), fiches, commandes, moi, gaulois, robot, concours, boosters, inscription, feu }, 200, CORS);
   }
   if (req.method === "GET" || req.method === "HEAD") {
     const billet = await concoursImage(path, req.method === "HEAD", deps);
     if (billet) return billet;
   }
   if (req.method !== "POST") return new Response("Méthode refusée.", { status: 405 });
+  if (path.endsWith(RAPPELS_TIC)) return rappelsTic(deps);
   if (path.endsWith("/concours/tic")) return concoursTic(deps);
   if (path.endsWith("/discord")) return discordRoute(req, deps);
   if (path.endsWith("/session")) return sessionRoute(req, deps);

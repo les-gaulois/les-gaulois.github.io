@@ -94,7 +94,7 @@ describe("la commande /fiche", () => {
 
   it("part avec /code et les commandes du robot, chacune à part, sans doublon", () => {
     const names = COMMANDS.map((c) => c.name);
-    expect(names).toEqual([CODE_COMMAND.name, FICHE_COMMAND.name, "clan", "records", "carte", "guide", "rival", "moi", "gaulois", "feu", "macarte", "roles", "tickets", "concours"]);
+    expect(names).toEqual([CODE_COMMAND.name, FICHE_COMMAND.name, "clan", "records", "carte", "guide", "rival", "moi", "gaulois", "feu", "macarte", "roles", "tickets", "boosters", "concours"]);
     expect(new Set(names).size).toBe(names.length);
   });
 
@@ -112,9 +112,9 @@ describe("la commande /roles", () => {
   it("n'est proposée qu'à qui peut gérer les rôles : le même droit que la fonction vérifie", () => {
     expect(ROLES_COMMAND.default_member_permissions).toBe(MANAGE_ROLES);
     expect(BigInt(MANAGE_ROLES)).toBe(1n << 28n);
-    // Les seules commandes réservées, à l'encadrement : /roles, /tickets et /concours (gérer le serveur, vérifié dans
+    // Les seules commandes réservées, à l'encadrement : /roles, /tickets, /boosters et /concours (gérer le serveur, vérifié dans
     // tests/unit/concours-discord.test.ts) ; les autres restent ouvertes à tous les membres.
-    expect(COMMANDS.filter((c) => "default_member_permissions" in c).map((c) => c.name)).toEqual(["roles", "tickets", "concours"]);
+    expect(COMMANDS.filter((c) => "default_member_permissions" in c).map((c) => c.name)).toEqual(["roles", "tickets", "boosters", "concours"]);
   });
 });
 

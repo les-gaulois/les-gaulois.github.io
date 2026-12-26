@@ -15,6 +15,8 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { clan } from "../../config/clan";
 import { ACCUEIL_IMAGE, accueilFacts, accueilImageAlt, accueilRanking } from "./accueil-image";
+import { NOMBRES_DES_RAPPELS, PANNEAU_ALT, panneauCard, rappelCard } from "./boosters-discord";
+import { titreDuRappel } from "../../supabase/functions/code-discord/boosters.ts";
 import { clanRgb } from "./clanmap/codec";
 import { clanFigures } from "./compare";
 import { guideCard, guideImageAlt, mapCard, mapImageAlt, recordsCard, recordsImageAlt, rivalCard, rivalImageAlt, type GuideChapter, type MapFacts, type MapShape } from "./commandes-image";
@@ -57,6 +59,9 @@ export interface CommandIndex {
   guide: (CommandEntry & { id: string; court: string })[];
   rivaux: (CommandEntry & { tag: string; rank: number })[];
   roles: PanelEntry | null;
+  /** L'image du panneau des boosters de loterie, que pose /boosters, et les fonds du message privé du lundi (`boosters-discord.ts`). */
+  boosters: PanelEntry | null;
+  rappels: (PanelEntry & { nombre: number })[];
   /** Les émojis du robot (`emojis-discord.ts`), que la fonction dépose chez Discord : leur nom et l'adresse de leur PNG. */
   emojis: IconEntry[];
   /** Les vignettes des icônes des rôles et des demandes de ticket : le nom de l'icône et l'adresse du PNG. */
@@ -69,7 +74,7 @@ export interface IconEntry {
   image: string;
 }
 
-export type CommandImageKind = { kind: "records" } | { kind: "carte" } | { kind: "guide"; id: string; court: string } | { kind: "rival"; tag: string; rank: number } | { kind: "roles" } | { kind: "guichet" };
+export type CommandImageKind = { kind: "records" } | { kind: "carte" } | { kind: "guide"; id: string; court: string } | { kind: "rival"; tag: string; rank: number } | { kind: "roles" } | { kind: "guichet" } | { kind: "boosters" } | { kind: "rappel"; nombre: number };
 
 export type CommandImage = CommandImageKind & {
   /** Le nom du fichier, sans « .png » : « records », « carte », « guide-03-attaque », « rival-UN », « roles ». */
@@ -160,6 +165,9 @@ export function commandImages(input: CommandInput, measure: Measure, skipped: (n
   add("roles", () => ({ kind: "roles", name: "roles", card: rolesCard(input.siteUrl, measure), alt: rolesImageAlt(input.siteUrl) }));
   // Le guichet des tickets ne dépend d'aucune donnée : il se dessine toujours.
   add("guichet", () => ({ kind: "guichet", name: "guichet", card: guichetCard(input.siteUrl, measure), alt: guichetImageAlt() }));
+  // Le panneau des boosters et les fonds du message privé du lundi non plus.
+  add("boosters", () => ({ kind: "boosters", name: "boosters", card: panneauCard(measure), alt: PANNEAU_ALT }));
+  for (const nombre of NOMBRES_DES_RAPPELS) add(`rappel-${nombre}`, () => ({ kind: "rappel", nombre, name: `rappel-${nombre}`, card: rappelCard(nombre, measure), alt: `${titreDuRappel(nombre)}.` }));
   return images;
 }
 
@@ -176,6 +184,7 @@ export function commandIndex(images: readonly CommandImage[], clanEntry: Command
   const carte = images.find((i) => i.kind === "carte");
   const roles = images.find((i) => i.kind === "roles");
   const guichet = images.find((i) => i.kind === "guichet");
+  const boosters = images.find((i) => i.kind === "boosters");
   return {
     builtAt,
     clan: clanEntry,
@@ -185,6 +194,8 @@ export function commandIndex(images: readonly CommandImage[], clanEntry: Command
     guide: images.flatMap((i) => (i.kind === "guide" ? [{ id: i.id, court: i.court, ...entry(i, `/debuter#${ancreDuChapitre(i.id)}`) }] : [])),
     rivaux: images.flatMap((i) => (i.kind === "rival" ? [{ tag: i.tag, rank: i.rank, ...entry(i, "/rivaux") }] : [])),
     roles: roles ? { image: commandImagePath(roles, extraOf(roles)), alt: roles.alt } : null,
+    boosters: boosters ? { image: commandImagePath(boosters, extraOf(boosters)), alt: boosters.alt } : null,
+    rappels: images.flatMap((i) => (i.kind === "rappel" ? [{ nombre: i.nombre, image: commandImagePath(i, extraOf(i)), alt: i.alt }] : [])),
     emojis: emojiEntries(),
     vignettes: vignetteEntries(),
   };
@@ -274,5 +285,7 @@ export async function renderCommandImage(image: CommandImage, fonts: GazetteFont
   const root = process.cwd();
   const layers = image.map ? [{ input: await sharp(join(root, image.map.file)).resize(image.map.width, image.map.height, { fit: "fill" }).toBuffer(), left: image.map.left, top: image.map.top }] : [];
   const png = await renderGazetteCard(image.card, fonts, root, layers);
+  // Le fond du message privé reste en pleines couleurs : la fonction, qui y pose le Gaulois, ne lit pas les palettes (`lirePng`).
+  if (image.kind === "rappel") return sharp(png).removeAlpha().png({ compressionLevel: 9 }).toBuffer();
   return sharp(png).png({ palette: true, compressionLevel: 9 }).toBuffer();
 }

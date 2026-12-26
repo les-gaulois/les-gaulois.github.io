@@ -94,6 +94,12 @@ export const TICKETS_COMMAND = {
   ],
 } as const;
 
+/**
+ * /boosters (docs/direction/28-2-les-boosters-sur-discord.md) : pose dans le salon le panneau des boosters de loterie. Pour qui
+ * peut « Gérer le serveur » (32) ; la fonction le vérifie aussi (`boosters.ts`).
+ */
+export const BOOSTERS_COMMAND = { name: "boosters", type: 1, description: "Poser ici le panneau des boosters de loterie (équipe gauloise)", default_member_permissions: "32" } as const;
+
 /** Le concours à choisir, pour terminer, annuler ou remplacer un gagnant : proposé pendant la saisie. */
 const CONCOURS_OPTION = { type: 3, name: "concours", description: "Le concours : tapez le début de son titre, puis choisissez", required: true, autocomplete: true, max_length: 100 } as const;
 
@@ -146,4 +152,4 @@ export const CONCOURS_COMMAND = {
 export const RETIRED_COMMANDS = ["coffre", "perceurs", "indices", "indice", "help"] as const;
 
 /** Les commandes du serveur du clan : la fonction les crée ou les remet à jour, chacune à part (`inscription.ts`). */
-export const COMMANDS = [CODE_COMMAND, FICHE_COMMAND, CLAN_COMMAND, RECORDS_COMMAND, CARTE_COMMAND, GUIDE_COMMAND, RIVAL_COMMAND, MOI_COMMAND, GAULOIS_COMMAND, FEU_COMMAND, MACARTE_COMMAND, ROLES_COMMAND, TICKETS_COMMAND, CONCOURS_COMMAND] as const;
+export const COMMANDS = [CODE_COMMAND, FICHE_COMMAND, CLAN_COMMAND, RECORDS_COMMAND, CARTE_COMMAND, GUIDE_COMMAND, RIVAL_COMMAND, MOI_COMMAND, GAULOIS_COMMAND, FEU_COMMAND, MACARTE_COMMAND, ROLES_COMMAND, TICKETS_COMMAND, BOOSTERS_COMMAND, CONCOURS_COMMAND] as const;

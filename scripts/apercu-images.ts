@@ -33,6 +33,7 @@ import { gazetteEditions } from "../src/lib/gazette";
 import { GazetteFonts, gazetteCard, renderGazetteCard, type GazetteCard } from "../src/lib/gazette-image";
 import { groupsCard } from "../src/lib/groupes-image";
 import { guichetCard } from "../src/lib/guichet-image";
+import { panneauCard, rappelCard } from "../src/lib/boosters-discord";
 import { rolesCard } from "../src/lib/roles-discord";
 import { hierCard } from "../src/lib/hier-image";
 import { isHeadline } from "../src/lib/nouveautes";
@@ -276,6 +277,10 @@ await saveBoth(
 await save("15-guichet-tickets.png", () => guichetCard(SITE, measure));
 // Le panneau des rôles, que pose /roles : il ne lit aucune donnée non plus.
 await save("16-panneau-roles.png", () => rolesCard(SITE, measure));
+// Le panneau des boosters de loterie et deux fonds du message privé du lundi (sans le Gaulois, que pose la fonction).
+await save("16-boosters-panneau.png", () => panneauCard(measure));
+await save("16-boosters-rappel-3.png", () => rappelCard(3, measure));
+await save("16-boosters-rappel-pass.png", () => rappelCard(0, measure));
 
 // La victoire, avec la vignette de la carte si elle se lit.
 const victory = {

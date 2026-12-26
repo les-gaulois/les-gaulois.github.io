@@ -78,6 +78,9 @@ const INPUT: CommandInput = {
   faceOffs: [FACE_OFF],
 };
 
+/** Le panneau des boosters et les fonds du message privé du lundi : toujours là (`boosters-discord.test.ts`). */
+const DES_BOOSTERS = ["boosters", ...[0, 1, 2, 3, 4, 5, 6, 7].map((n) => `rappel-${n}`)];
+
 describe("les images des commandes", () => {
   it("/records : les quatre records de la page, avec leur marque et leur date", () => {
     const text = textsOf(recordsCard(RECORDS, "GAL", SITE, "2026-04-10", "2026-11-12T19:53:00Z", measure));
@@ -190,13 +193,13 @@ describe("les images des commandes", () => {
 describe("l'index des commandes", () => {
   it("une image par commande, par chapitre et par clan de la liste officielle, GAL excepté", () => {
     const images = commandImages(INPUT, measure);
-    expect(images.map((i) => i.name)).toEqual(["records", "carte", "guide-03-attaque", "rival-UN", "rival-LUX", "roles", "guichet"]);
+    expect(images.map((i) => i.name)).toEqual(["records", "carte", "guide-03-attaque", "rival-UN", "rival-LUX", "roles", "guichet", ...DES_BOOSTERS]);
     expect(images.find((i) => i.kind === "carte")?.map).toMatchObject({ file: INPUT.map!.file, left: 36, top: 230 });
   });
 
   it("rien pour ce qui manque : pas de records, pas de carte, GAL hors de la liste, ni pour un aide-mémoire ; le guichet, toujours", () => {
     const images = commandImages({ ...INPUT, records: null, map: null, chapters: [CHAPTER, MEMO], clans: CLANS.filter((c) => c.clanTag !== "GAL") }, measure);
-    expect(images.map((i) => i.name)).toEqual(["guide-03-attaque", "roles", "guichet"]);
+    expect(images.map((i) => i.name)).toEqual(["guide-03-attaque", "roles", "guichet", ...DES_BOOSTERS]);
   });
 
   it("une image qui ne se dessine pas est sautée, et n'arrête jamais les autres", () => {
@@ -209,7 +212,7 @@ describe("l'index des commandes", () => {
     const skipped: string[] = [];
     const images = commandImages({ ...INPUT, chapters: [arrow], clans: [...CLANS, ranked(4, "X/Y")] }, strict, (name) => skipped.push(name));
     expect(skipped).toEqual(["guide-03-attaque", "rival-X/Y"]);
-    expect(images.map((i) => i.name)).toEqual(["records", "carte", "rival-UN", "rival-LUX", "roles", "guichet"]);
+    expect(images.map((i) => i.name)).toEqual(["records", "carte", "rival-UN", "rival-LUX", "roles", "guichet", ...DES_BOOSTERS]);
   });
 
   it("l'adresse d'une image change avec son dessin, et avec l'image posée dessus", () => {
@@ -232,7 +235,7 @@ describe("l'index des commandes", () => {
     expect(index.roles).toEqual({ image: expect.stringMatching(/^\/commandes\/roles\.png\?v=[0-9a-f]{12}$/), alt: rolesImageAlt(SITE) });
     // Tout ce que la fonction lit revient à l'identique ; l'heure de construction ne la regarde pas.
     expect(index.guichet).toEqual({ image: expect.stringMatching(/^\/commandes\/guichet\.png\?v=[0-9a-f]{12}$/), alt: guichetImageAlt(), page: "/rejoindre" });
-    expect(parseCommandes(JSON.parse(JSON.stringify(index)))).toEqual({ clan: index.clan, records: index.records, carte: index.carte, guichet: index.guichet, guide: index.guide, rivaux: index.rivaux, roles: index.roles, emojis: index.emojis, vignettes: index.vignettes });
+    expect(parseCommandes(JSON.parse(JSON.stringify(index)))).toEqual({ clan: index.clan, records: index.records, carte: index.carte, guichet: index.guichet, guide: index.guide, rivaux: index.rivaux, roles: index.roles, boosters: index.boosters, rappels: index.rappels, emojis: index.emojis, vignettes: index.vignettes });
     // Les émojis et les vignettes du robot, chacun à son adresse versionnée.
     expect(index.emojis.map((e) => e.name)).toEqual(DISCORD_EMOJIS.map((e) => e.name));
     expect(index.vignettes.map((v) => v.name)).toEqual([...VIGNETTE_ICONES]);
