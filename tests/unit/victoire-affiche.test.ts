@@ -6,7 +6,7 @@ import { COULEUR_EQUIPE, COULEUR_GAULOIS, EtatFinalMeta, type EtatFinal, type Rg
 import { GazetteFonts, type CardText } from "../../src/lib/gazette-image";
 import { imagesDuFilm } from "../../src/lib/rejeu/film";
 import { ouvrirFilmBrut, UNITES_DU_FILM } from "../../src/lib/rejeu/film-brut";
-import { compterBatiments, descriptionDeLAffiche, gifOuAffiche, jusquAuxCotes, MAX_OCTETS_GIF, partDite, pointsSignes, preparerAffiche, rythmeDuGif, suivreLesTerritoires } from "../../src/lib/victoire-affiche";
+import { compterBatiments, descriptionDeLAffiche, GAIN, gifOuAffiche, jusquAuxCotes, MAX_OCTETS_GIF, partDite, PERTE, pointsSignes, preparerAffiche, rythmeDuGif, suivreLesTerritoires } from "../../src/lib/victoire-affiche";
 import { AFFICHE, cadrer, equipeGagnante, nuances, palette, peindre, poserBlocs, territoires, tramer, type Boite } from "../../src/lib/victoire-carte";
 import type { Victory } from "../../src/lib/victoires";
 import { TENUE_DE_DEPART } from "../../supabase/functions/code-discord/gaulois.ts";
@@ -223,6 +223,10 @@ describe("l'affiche", () => {
     expect(textes()).toEqual(expect.arrayContaining(["Leurs points sur 30 jours", "+23,85", "14 V  4 D", "+24,75", "−0,90", "−0,22", "0 V  2 D"]));
     const total = (t: string) => ecrits.find((e) => e.text === t && e.font === "title")!;
     expect(total("+23,85").y).toBeLessThan(total("−0,22").y);
+    // Les points gagnés en vert, les perdus en orange, au panneau comme au pied ; un zéro de la petite ligne reste clair.
+    const couleur = (t: string) => [...new Set(ecrits.filter((e) => e.text === t).map((e) => e.color))];
+    expect(["+23,85", "+24,75", "+4,90"].map(couleur)).toEqual([[GAIN], [GAIN], [GAIN]]);
+    expect([couleur("−0,90"), couleur("−0,22"), couleur("0")]).toEqual([[PERTE], [PERTE], ["#C9D6F5"]]);
     // Beta est anonyme : nommé sur la carte, sans bilan.
     expect(ecrits.filter((t) => t.text === "Beta" && t.anchor !== "middle")).toEqual([]);
     // Les noms posés sur la carte restent à gauche du panneau.

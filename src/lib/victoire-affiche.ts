@@ -44,6 +44,10 @@ const BLEU = "#8FB4FF";
 const ROUGE = "#FF8A93";
 /** L'orange d'une perte, déjà celui d'une baisse sur les images du robot. */
 export const PERTE = "#FF9A4A";
+/** Les points gagnés, à la demande du pilote (26 décembre 2026) ; leur signe « + » les dit aussi. */
+export const GAIN = "#7BE495";
+/** La couleur d'un nombre de points : gagnés, perdus, ou zéro. */
+const couleurDesPoints = (n: number, zero = BLANC) => (n > 0 ? GAIN : n < 0 ? PERTE : zero);
 /** La largeur du panneau des points, à droite. */
 export const PANNEAU = 430;
 /** Au-delà, les lignes seraient trop petites pour se lire. */
@@ -563,11 +567,11 @@ function panneauDesPoints(toutes: Habits["lignes"], texte: Habits["texte"], font
     const total = pointsSignes(b.total);
     const place = droite - gauche - fonts.width(total, "title", taille * 1.12) - 16;
     out += `<rect x="${gauche}" y="${nb(y)}" width="${droite - gauche}" height="1.5" fill="${BLANC}" fill-opacity=".22"/>`;
-    out += texte({ ...fitted(name, "strong", taille, Math.min(18, taille), place, fonts.width), x: gauche, y: y1 }) + texte({ text: total, x: droite, y: y1, size: taille * 1.12, font: "title", anchor: "end", color: b.total < 0 ? PERTE : BLANC });
+    out += texte({ ...fitted(name, "strong", taille, Math.min(18, taille), place, fonts.width), x: gauche, y: y1 }) + texte({ text: total, x: droite, y: y1, size: taille * 1.12, font: "title", anchor: "end", color: couleurDesPoints(b.total) });
     const petit = taille * 0.7;
     const perdus = pointsSignes(b.perdus);
     out += texte({ text: `${fmtInt(b.victoires)} V  ${fmtInt(b.defaites)} D`, x: gauche, y: y2, size: petit, color: CLAIR });
-    out += texte({ text: perdus, x: droite, y: y2, size: petit, anchor: "end", color: PERTE }) + texte({ text: pointsSignes(b.gagnes), x: droite - fonts.width(perdus, "strong", petit) - 20, y: y2, size: petit, anchor: "end", color: BLEU });
+    out += texte({ text: perdus, x: droite, y: y2, size: petit, anchor: "end", color: couleurDesPoints(b.perdus, CLAIR) }) + texte({ text: pointsSignes(b.gagnes), x: droite - fonts.width(perdus, "strong", petit) - 20, y: y2, size: petit, anchor: "end", color: couleurDesPoints(b.gagnes, CLAIR) });
   });
   if (reste > 0) out += texte({ text: `et ${reste} ${reste > 1 ? "autres" : "autre"}`, x: gauche, y: haut + 20 + montrees.length * pas + 28, size: 22, color: CLAIR });
   return out;
@@ -616,9 +620,9 @@ export function habiller({ v, tag, siteUrl, comptesFinaux, lignes, horsCarte, te
   // Au pied : les chiffres de la partie à gauche, les constructions à droite, serrés ensemble si la ligne déborde.
   const stateres = STATERES_SUR_LES_VICTOIRES && !defaite ? stateresDeVictoire(v.points, v.gaulois) : 0;
   const chiffres = [
-    ...(defaite ? [{ valeur: pointsSignes(defaite.points), nom: defaite.points > -2 ? "point" : "points", piece: false, duree: false, perte: true }] : []),
+    ...(defaite ? [{ valeur: pointsSignes(defaite.points), nom: defaite.points > -2 ? "point" : "points", piece: false, duree: false, couleur: couleurDesPoints(defaite.points) }] : []),
     { valeur: fmtInt(v.gaulois), nom: `Gaulois sur ${fmtInt(v.players)}`, piece: false, duree: false },
-    ...(v.points === null ? [] : [{ valeur: `+${fmtScore(v.points)}`, nom: v.points < 2 ? "point" : "points", piece: false, duree: false }]),
+    ...(v.points === null ? [] : [{ valeur: `+${fmtScore(v.points)}`, nom: v.points < 2 ? "point" : "points", piece: false, duree: false, couleur: couleurDesPoints(v.points) }]),
     { valeur: tileLength(v.seconds), nom: "de partie", piece: false, duree: true },
     ...(stateres > 0 ? [{ valeur: fmtInt(stateres), nom: fmtCount(stateres, "statère").replace(/^\S+\s/, ""), piece: true, duree: false }] : []),
   ];
@@ -639,7 +643,7 @@ export function habiller({ v, tag, siteUrl, comptesFinaux, lignes, horsCarte, te
     const a = x;
     if (c.piece) fixe += coinRects(a, y - 38, 16, 2).map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.width}" height="${r.height}" fill="${r.color}"/>`).join("");
     fixe += texte({ text: c.nom, x: a, y: y + 34, size: 24 * s, color: CLAIR });
-    const valeur = (t: string) => texte({ text: t, x: a + (c.piece ? 42 : 0), y, size: 58 * s, font: "title", color: "perte" in c ? PERTE : BLANC });
+    const valeur = (t: string) => texte({ text: t, x: a + (c.piece ? 42 : 0), y, size: 58 * s, font: "title", color: "couleur" in c ? c.couleur : BLANC });
     if (c.duree) ecrits.push((secondes) => valeur(tileLength(secondes)));
     else fixe += valeur(c.valeur);
     x += mesures.chiffres[i]! + 46 * s;
