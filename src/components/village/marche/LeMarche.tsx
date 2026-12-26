@@ -89,6 +89,8 @@ const BLEU_DES_VENTES = eclaircir(PAL.B, 0.18);
 const GOUTTIERE = 24;
 
 type Volet = "objets" | "prix" | "miens";
+/** Ce que montre « Les objets » : la liste (en vente, ou pas) et le rayon. Gardé par l'écran : revenir d'une fiche n'y change rien. */
+type VueDuMarche = { enVente: boolean; rayon: EmplacementDuMarche | null };
 /**
  * Une chose du marché et son cours. `connu` : le serveur l'a dans son cours (échangée, en vente ou cherchée) ; sinon, un
  * cadre ou un effet du catalogue que personne n'échange encore, montré dans son rayon pour être demandé ou vendu : rien de
@@ -315,12 +317,15 @@ function SousLaCarte({ cours, vendeurs, onOuvrir }: { cours: Lisible; vendeurs: 
 /**
  * Le volet « Les objets » : les rayons, puis les cartes qui défilent (29 novembre 2026, demande du pilote : « que les cartes
  * du marché défilent comme le reste du jeu »), les plus échangées d'abord, chacune sous le bandeau de son vendeur. Un appui
- * sur la carte du milieu, ou « Voir son cours », ouvre sa fiche. « Tout » et les rayons d'objets montrent ce que le marché
- * échange ; les rayons Cadres et Effets montrent tout leur catalogue, les échangés d'abord, puis ceux dont l'appelant a des
- * doubles (`doubles`, les siens), pour demander ce que personne ne vend encore ou mettre un double en vente.
+ * sur la carte du milieu, ou « Voir son cours », ouvre sa fiche.
+ *
+ * L'écran s'ouvre sur « En vente » : les seuls objets qu'un Gaulois vend, et les seuls rayons qui en ont (26 décembre 2026,
+ * demande du pilote : « qu'au marché on voit uniquement les objets en vente »). « Pas en vente » garde le reste, pour le
+ * demander ou servir une demande : ce que le marché a échangé ou cherche et, aux rayons Cadres, Effets et Bannières, tout
+ * leur catalogue, ceux dont l'appelant a des doubles (`doubles`, les siens) avant les autres.
  */
-function LesObjets({ cours, vendeurs, doubles, onOuvrir }: { cours: CoursDuMarche; vendeurs: readonly Vendeur[] | null; doubles: readonly DoubleLisible[]; onOuvrir: (o: Lisible) => void }) {
-  const [rayon, setRayon] = useState<EmplacementDuMarche | null>(null);
+function LesObjets({ cours, vendeurs, doubles, montre, onMontrer, onOuvrir }: { cours: CoursDuMarche; vendeurs: readonly Vendeur[] | null; doubles: readonly DoubleLisible[]; montre: VueDuMarche; onMontrer: (v: VueDuMarche) => void; onOuvrir: (o: Lisible) => void }) {
+  const { enVente, rayon } = montre;
   const [vue, setVue] = useState<string | null>(null);
   const maintenant = Date.now();
   const lisibles = useMemo(
@@ -335,7 +340,7 @@ function LesObjets({ cours, vendeurs, doubles, onOuvrir }: { cours: CoursDuMarch
   );
   const doublesDe = (o: ChoseDuMarche): number => (estCosmetique(o) ? (doubles.find((d) => d.emplacement === o.emplacement && d.objet === o.objet)?.quantite ?? 0) : 0);
   const montres = useMemo(() => {
-    if (!rayon || !estCosmetique({ emplacement: rayon })) return lisibles.filter((o) => !rayon || o.emplacement === rayon);
+    if (enVente || !rayon || !estCosmetique({ emplacement: rayon })) return lisibles.filter((o) => o.offres > 0 === enVente && (!rayon || o.emplacement === rayon));
     const genre = rayon as GenreDuMarche;
     const combien = (id: string) => doubles.find((d) => d.emplacement === genre && d.objet === id)?.quantite ?? 0;
     return CATALOGUE[genre]
@@ -343,8 +348,12 @@ function LesObjets({ cours, vendeurs, doubles, onOuvrir }: { cours: CoursDuMarch
         const chose = cosmetiqueDuMarche(genre, c.id);
         return chose ? [lisibleDe(cours, chose)] : [];
       })
+      .filter((o) => o.offres === 0)
       .sort((p, q) => activite(q) - activite(p) || combien(q.objet) - combien(p.objet));
-  }, [rayon, lisibles, cours, doubles]);
+  }, [enVente, rayon, lisibles, cours, doubles]);
+  const nombreEnVente = lisibles.filter((o) => o.offres > 0).length;
+  // « En vente » ne montre que les rayons qui ont une offre ; celui qu'on regarde reste, même vidé par un achat.
+  const rayons = [...EMPLACEMENTS_OBJETS, ...GENRES_DU_MARCHE].filter((e) => !enVente || e === rayon || lisibles.some((o) => o.offres > 0 && o.emplacement === e));
   const parId = new Map<string, Lisible>(montres.map((o) => [`${o.emplacement}/${o.objet}`, o]));
   const cartes = montres.map((o): CarteDuDefile => {
     const dernier = derniereVente(o);
@@ -378,17 +387,21 @@ function LesObjets({ cours, vendeurs, doubles, onOuvrir }: { cours: CoursDuMarch
   const nomDuRayon = (e: EmplacementDuMarche): string => (estCosmetique({ emplacement: e }) ? NOMS_DES_GENRES[e as GenreDuMarche].des : NOMS_EMPLACEMENTS[e as Emplacement]);
   return (
     <section class="marche-objets jeu-panneau jeu-n9" aria-label="Les objets du marché" data-testid="marche-objets">
+      <div class="marche-filtre" role="group" aria-label="En vente ou non">
+        <BoutonDuJeu t={nombreEnVente > 0 ? `En vente ${fmtInt(nombreEnVente)}` : "En vente"} bleu={!enVente} presse={enVente} icone="action-marche" testid="marche-en-vente" onClick={() => onMontrer({ enVente: true, rayon: lisibles.some((o) => o.offres > 0 && o.emplacement === rayon) ? rayon : null })} />
+        <BoutonDuJeu t="Pas en vente" bleu={enVente} presse={!enVente} testid="marche-pas-en-vente" onClick={() => onMontrer({ enVente: false, rayon })} />
+      </div>
       <div class="marche-filtre" role="group" aria-label="Montrer un rayon">
-        <BoutonDuJeu t="Tout" bleu={rayon !== null} presse={rayon === null} onClick={() => setRayon(null)} />
-        {[...EMPLACEMENTS_OBJETS, ...GENRES_DU_MARCHE].map((e) => (
-          <BoutonDuJeu key={e} t={nomDuRayon(e)} bleu={rayon !== e} presse={rayon === e} icone={ICONE_RAYON[e]} testid={estCosmetique({ emplacement: e }) ? `marche-rayon-${e}` : undefined} onClick={() => setRayon(rayon === e ? null : e)} />
+        <BoutonDuJeu t="Tout" bleu={rayon !== null} presse={rayon === null} onClick={() => onMontrer({ enVente, rayon: null })} />
+        {rayons.map((e) => (
+          <BoutonDuJeu key={e} t={nomDuRayon(e)} bleu={rayon !== e} presse={rayon === e} icone={ICONE_RAYON[e]} testid={estCosmetique({ emplacement: e }) ? `marche-rayon-${e}` : undefined} onClick={() => onMontrer({ enVente, rayon: rayon === e ? null : e })} />
         ))}
       </div>
       {montres.length > 0 ? (
         <div class="dc-vitrine dc-objets marche-defile">
           {/* Les bandeaux arrivent après les cartes : la bande se remesure alors, à la hauteur de la carte et de son bandeau. */}
           <DefileDeCartes
-            key={`${rayon ?? "tout"}-${vendeurs ? "vendeurs" : "seules"}`}
+            key={`${enVente ? "vente" : "reste"}-${rayon ?? "tout"}-${vendeurs ? "vendeurs" : "seules"}`}
             cartes={cartes}
             choisie={vue}
             onChoisir={setVue}
@@ -405,7 +418,7 @@ function LesObjets({ cours, vendeurs, doubles, onOuvrir }: { cours: CoursDuMarch
           </DefileDeCartes>
         </div>
       ) : (
-        <Px t={rayon ? "Rien de ce rayon au marché pour l'instant" : "Rien au marché pour l'instant"} couleur="doux" plie classe="marche-vide" />
+        <Px t={enVente ? (rayon ? "Rien en vente à ce rayon" : "Rien en vente pour l'instant") : rayon ? "Rien d'autre à ce rayon" : "Rien d'autre au marché pour l'instant"} couleur="doux" plie classe="marche-vide" />
       )}
     </section>
   );
@@ -757,6 +770,7 @@ export function LeMarche() {
   const [miens, setMiens] = useState<MesEchanges | null>(null);
   const [miensEnPanne, setMiensEnPanne] = useState<string | null>(null);
   const [volet, setVolet] = useState<Volet>("objets");
+  const [montre, setMontre] = useState<VueDuMarche>({ enVente: true, rayon: null });
   const [ouvert, setOuvert] = useState<Lisible | null>(null);
   const [fiche, setFiche] = useState<FicheDuCours | null>(null);
   const [dit, setDit] = useState<Dit>(null);
@@ -939,7 +953,7 @@ export function LeMarche() {
         (ouvert ? (
           <FicheDeLObjet key={`${ouvert.emplacement}/${ouvert.objet}`} cours={ouvert} fiche={fiche} vendeurs={vendeurs} depuis={cours.depuis} aujourdhui={cours.aujourdhui} occupe={occupe} onFermer={() => setOuvert(null)} onPrendre={prendre} onProposer={proposer} />
         ) : (
-          <LesObjets cours={cours} vendeurs={vendeurs} doubles={miens?.doubles ?? []} onOuvrir={ouvrir} />
+          <LesObjets cours={cours} vendeurs={vendeurs} doubles={miens?.doubles ?? []} montre={montre} onMontrer={setMontre} onOuvrir={ouvrir} />
         ))}
       {volet === "prix" && <LesPrix cours={cours} />}
       {volet === "miens" &&
