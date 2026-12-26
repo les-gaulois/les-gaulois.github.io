@@ -45,6 +45,8 @@ const HEALTHY: Record<string, Route> = {
   "/rest/v1/rpc/get_loterie": { status: 401, body: {} },
   "/rest/v1/rpc/acheter_billets_loterie": { status: 401, body: {} },
   "/rest/v1/rpc/discord_boosters": { status: 401, body: {} },
+  "/rest/v1/rpc/discord_mes_boosters": { status: 401, body: {} },
+  "/rest/v1/rpc/discord_ouvrir_booster": { status: 401, body: {} },
   "/rest/v1/rpc/discord_rappel": { status: 401, body: {} },
   "/rest/v1/rpc/rappels_a_envoyer": { status: 401, body: {} },
   "/rest/v1/rpc/rappel_rendu": { status: 401, body: {} },

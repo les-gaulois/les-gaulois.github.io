@@ -95,10 +95,10 @@ export const TICKETS_COMMAND = {
 } as const;
 
 /**
- * /boosters (docs/direction/28-2-les-boosters-sur-discord.md) : pose dans le salon le panneau des boosters de loterie. Pour qui
+ * /boosters (docs/direction/28-2-les-boosters-sur-discord.md) : pose dans le salon le panneau des boosters. Pour qui
  * peut « Gérer le serveur » (32) ; la fonction le vérifie aussi (`boosters.ts`).
  */
-export const BOOSTERS_COMMAND = { name: "boosters", type: 1, description: "Poser ici le panneau des boosters de loterie (équipe gauloise)", default_member_permissions: "32" } as const;
+export const BOOSTERS_COMMAND = { name: "boosters", type: 1, description: "Poser ici le panneau des boosters (équipe gauloise)", default_member_permissions: "32" } as const;
 
 /** Le concours à choisir, pour terminer, annuler ou remplacer un gagnant : proposé pendant la saisie. */
 const CONCOURS_OPTION = { type: 3, name: "concours", description: "Le concours : tapez le début de son titre, puis choisissez", required: true, autocomplete: true, max_length: 100 } as const;

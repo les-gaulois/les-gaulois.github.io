@@ -8,6 +8,7 @@
  */
 import { createHash } from "node:crypto";
 import { CARD_COLORS as C } from "./gazette-image";
+import { paquetDuBooster, type SorteDeBooster } from "./jeu/boosters-dessins";
 import { iconRects } from "./lignes-icones-image";
 import { ICONES_PARTIES, type IconePartieNom } from "./icones-parties";
 
@@ -50,6 +51,26 @@ export function emojiSvg(icone: IconePartieNom): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${EMOJI_SIZE}" height="${EMOJI_SIZE}" viewBox="0 0 ${EMOJI_SIZE} ${EMOJI_SIZE}" shape-rendering="crispEdges">${rects}</svg>`;
 }
 
+/** Les boosters en petit, sur les boutons des boosters (`boosters.ts`, `emojiDuBooster` : un test compare les noms). */
+export const EMOJIS_DES_BOOSTERS: readonly { name: string; sorte: SorteDeBooster }[] = (["surprise", "stateres", "fanions", "cadres", "effets", "familiers", "bannieres", "modeles", "loterie"] as const).map((sorte) => ({ name: `gal_booster_${sorte}`, sorte }));
+
+/** Le paquet du booster, en couleurs, à la hauteur de l'émoji. */
+export function boosterSvg(sorte: SorteDeBooster): string {
+  const { data, width, height } = paquetDuBooster(sorte);
+  const cases: string[] = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; ) {
+      const at = (y * width + x) * 4;
+      const couleur = (data[at + 3] ?? 0) < 128 ? null : `rgb(${data[at]},${data[at + 1]},${data[at + 2]})`;
+      let fin = x + 1;
+      while (fin < width && couleur === ((data[(y * width + fin) * 4 + 3] ?? 0) < 128 ? null : `rgb(${data[(y * width + fin) * 4]},${data[(y * width + fin) * 4 + 1]},${data[(y * width + fin) * 4 + 2]})`)) fin++;
+      if (couleur) cases.push(`<rect x="${x}" y="${y}" width="${fin - x}" height="1" fill="${couleur}"/>`);
+      x = fin;
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${EMOJI_SIZE}" height="${EMOJI_SIZE}" viewBox="${(width - height) / 2} 0 ${height} ${height}">${cases.join("")}</svg>`;
+}
+
 /**
  * Les vignettes : l'icône d'un rôle ou d'une demande, dans la case sombre bordée des images du robot, à côté du texte d'une
  * réponse (« Rôle ajouté ») ou du message d'accueil d'un ticket. Une par icône du panneau et du guichet.
@@ -72,5 +93,5 @@ export function vignetteSvg(icone: IconePartieNom): string {
 const versioned = (path: string, svg: string): string => `${path}?v=${createHash("sha256").update(svg).digest("hex").slice(0, 12)}`;
 
 /** Ce que l'index des commandes (`/commandes.json`) donne à la fonction : où lire chaque émoji et chaque vignette. */
-export const emojiEntries = (): { name: string; image: string }[] => DISCORD_EMOJIS.map((e) => ({ name: e.name, image: versioned(`/commandes/emojis/${e.name}.png`, emojiSvg(e.icone)) }));
+export const emojiEntries = (): { name: string; image: string }[] => [...DISCORD_EMOJIS.map((e) => ({ name: e.name, svg: emojiSvg(e.icone) })), ...EMOJIS_DES_BOOSTERS.map((e) => ({ name: e.name, svg: boosterSvg(e.sorte) }))].map(({ name, svg }) => ({ name, image: versioned(`/commandes/emojis/${name}.png`, svg) }));
 export const vignetteEntries = (): { name: string; image: string }[] => VIGNETTE_ICONES.map((icone) => ({ name: icone, image: versioned(`/commandes/vignettes/${icone}.png`, vignetteSvg(icone)) }));

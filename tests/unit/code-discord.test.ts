@@ -131,6 +131,7 @@ const COMMANDES: CommandIndex = {
   ],
   roles: { image: "/commandes/roles.png?v=444444444444", alt: "Choisissez vos rôles, sur le serveur Discord du clan." },
   boosters: { image: "/commandes/boosters.png?v=777777777777", alt: "Un booster de loterie." },
+  objets: { "tete/bob": { nom: "Bob", image: "/commandes/objet-tete-bob.png?v=999999999999" } },
   rappels: [{ nombre: 3, image: "/commandes/rappel-3.png?v=888888888888", alt: "3 boosters t'attendent." }],
   // Les émojis du robot et les vignettes, comme le site les publie (`src/lib/emojis-discord.ts`).
   emojis: ["gal_cor", "gal_cadeau", "gal_epees", "gal_bouclier", "gal_casque", "gal_porte", "gal_corbeau", "gal_poignard", "gal_tour", "gal_cle"].map((name) => ({ name, image: `/commandes/emojis/${name}.png?v=555555555555` })),
@@ -957,6 +958,7 @@ describe("l'index des commandes publié par le site", () => {
       roles: null,
       boosters: null,
       rappels: [],
+      objets: {},
       emojis: [],
       vignettes: [],
     });
@@ -970,7 +972,7 @@ describe("l'index des commandes publié par le site", () => {
       const sent: string[] = [];
       const fetcher = (async (input: string | URL | Request) => {
         sent.push(String(input));
-        return String(input) === COMMANDES_URL ? new Response(JSON.stringify(COMMANDES)) : new Response("{}", { status: 500 });
+        return String(input) === COMMANDES_URL ? new Response(JSON.stringify({ ...COMMANDES, objets: { "tete/bob": ["Bob", "999999999999"] } })) : new Response("{}", { status: 500 });
       }) as typeof fetch;
       const deps = liveDeps({ get: () => undefined }, fetcher);
       expect(await deps.commandes()).toEqual(COMMANDES);
@@ -1133,7 +1135,7 @@ describe("le code tapé sur le site", () => {
         discord_moi: () => ({ ok: false, error: "invalid_request" }),
         discord_gaulois: () => ({ ok: false, error: "invalid_request" }),
         concours_liste: () => ({ ok: false, error: "invalid_request" }),
-        discord_boosters: () => ({ ok: false, error: "invalid_request" }),
+        discord_mes_boosters: () => ({ ok: false, error: "invalid_request" }),
         discord_offre: () => ({ ok: false, error: "sans_compte" }),
       },
       // Un délai qui ne finit jamais : la comparaison des commandes répond la première, quel que soit son nombre d'étapes.
@@ -1146,7 +1148,7 @@ describe("le code tapé sur le site", () => {
       { name: "discord_moi", args: { p_discord_id: "etat" } },
       { name: "discord_gaulois", args: { p_discord_id: "etat" } },
       { name: "concours_liste", args: { p_guild: "etat", p_filtre: null } },
-      { name: "discord_boosters", args: { p_discord_id: "etat", p_ouvrir: false } },
+      { name: "discord_mes_boosters", args: { p_discord_id: "etat" } },
       { name: "discord_offre", args: { p_discord_id: "etat", p_id: 0 } },
     ]);
     const noBase = world();

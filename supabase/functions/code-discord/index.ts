@@ -38,7 +38,7 @@
  * robot. Et `GET …/code-discord/concours/billet/17.png` (ou `gagnant`) donne à Discord l'image d'un billet de la tombola,
  * sans secret ni donnée : un numéro posé sur le fond que publie le site (`billets.ts`).
  *
- * Et aux boosters de loterie (« Les boosters sur Discord », `boosters.ts`) : /boosters pose leur panneau ; la porte
+ * Et aux boosters (« Les boosters sur Discord », `boosters.ts`) : /boosters pose leur panneau ; la porte
  * `POST …/code-discord/rappels/tic`, que la base réveille le lundi soir, envoie le message privé de qui l'a demandé.
  *
  * Et au marché des Gaulois (`marche.ts`) : `POST …/code-discord/marche/annonce`, avec la clé de service, poste une image par
@@ -627,6 +627,8 @@ export interface CommandIndex {
   /** L'image du panneau des boosters (/boosters), et les fonds du message privé du lundi, un par nombre de boosters (`boosters.ts`). */
   boosters?: PanelEntry | null;
   rappels?: (PanelEntry & { nombre: number })[];
+  /** Les objets que donnent les boosters, par « genre/objet » : leur nom et l'adresse de leur image (`boosters.ts`). */
+  objets?: Record<string, { nom: string; image: string }>;
   /** Les émojis du robot, que la fonction dépose chez Discord (`ensureEmojis`) : leur nom et l'adresse de leur PNG. */
   emojis: IconImage[];
   /** Les vignettes des rôles et des demandes de ticket : le nom de l'icône et l'adresse de son PNG. */
@@ -669,6 +671,17 @@ function parseEntry(value: unknown): CommandEntry | null {
   return { image, page, alt: alt.slice(0, 1024) };
 }
 
+/** Les objets des boosters, « genre/objet » : [nom, version de l'image]. Une entrée douteuse est écartée. */
+function parseObjets(value: unknown): Record<string, { nom: string; image: string }> {
+  return Object.fromEntries(
+    Object.entries(record(value) ?? {}).flatMap(([cle, item]) => {
+      const [nom, version] = Array.isArray(item) ? (item as unknown[]) : [];
+      if (!/^[a-z]+\/[a-z0-9-]{1,60}$/.test(cle) || typeof nom !== "string" || nom === "" || nom.length > 100 || typeof version !== "string" || !/^[0-9a-f]{12}$/.test(version)) return [];
+      return [[cle, { nom, image: `/commandes/objet-${cle.replace("/", "-")}.png?v=${version}` }]];
+    }),
+  );
+}
+
 /** L'index du site, relu sans lui faire confiance : `null` s'il n'a pas la forme attendue ; une entrée mal formée est écartée. */
 export function parseCommandes(value: unknown): CommandIndex | null {
   const body = record(value);
@@ -696,6 +709,7 @@ export function parseCommandes(value: unknown): CommandIndex | null {
     rivaux,
     roles: parsePanel(body["roles"]),
     boosters: parsePanel(body["boosters"]),
+    objets: parseObjets(body["objets"]),
     rappels: (Array.isArray(body["rappels"]) ? body["rappels"] : []).flatMap((item) => {
       const panel = parsePanel(item);
       const nombre = record(item)?.["nombre"];
@@ -1543,7 +1557,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     // Les concours : un serveur mal formé, refusé sans rien lire, prouve que leur migration est installée.
     const concours = deps.serviceReady ? (await deps.rpc("concours_liste", { p_guild: "etat", p_filtre: null }))?.["error"] === "invalid_request" : false;
     // De même pour les boosters sur Discord : leur migration est installée.
-    const boosters = deps.serviceReady ? (await deps.rpc("discord_boosters", { p_discord_id: "etat", p_ouvrir: false }))?.["error"] === "invalid_request" : false;
+    const boosters = deps.serviceReady ? (await deps.rpc("discord_mes_boosters", { p_discord_id: "etat" }))?.["error"] === "invalid_request" : false;
     // Les commandes du serveur Discord, comparées à celles du code : juste après une mise en ligne, cette page attend la fin
     // de la comparaison, quinze secondes au plus (elle continue en tâche de fond), et dit si elles sont à jour.
     const inscription = deps.commandSync ? await Promise.race([deps.commandSync(), deps.sleep(ETAT_SYNC_WAIT_MS).then(() => false)]) : false;

@@ -1,13 +1,13 @@
 /**
- * Les images des boosters de loterie sur Discord (docs/direction/28-2-les-boosters-sur-discord.md, maquette validée le 26
- * décembre 2026) : le panneau fixe que pose /boosters, et les fonds du message privé du lundi, un par nombre de boosters,
- * plus un pour qui n'a que des paliers du pass à ouvrir. Dessinées à la construction du site avec les images des commandes
+ * Les images des boosters sur Discord (docs/direction/28-2-les-boosters-sur-discord.md, maquette validée le 26
+ * décembre 2026) : le panneau fixe que pose /boosters, les fonds du message privé du lundi, un par nombre de boosters,
+ * plus un sans nombre, et une carte par objet qu'un booster peut donner (`boosters-objets.ts`). Dessinées à la construction du site avec les images des commandes
  * (`commandes-discord.ts`) ; la fonction `code-discord` les lit dans `/commandes.json` et pose le Gaulois du joueur sur le
  * fond, à la place que donne `RAPPEL`. Ce fichier dit quoi écrire et où ; il se teste sans police.
  */
 import { BOOSTERS_MAX, RAPPEL, titreDuRappel } from "../../supabase/functions/code-discord/boosters.ts";
 import { fitted, type CardDessin, type CardRect, type CardText, type GazetteCard, type Measure } from "./gazette-image";
-import { BOOSTER_HAUTEUR, BOOSTER_LARGEUR, paquetDuBooster, SORTE_DE_LOTERIE, type SorteDeBooster } from "./jeu/boosters-dessins";
+import { BOOSTER_HAUTEUR, BOOSTER_LARGEUR, paquetDuBooster, type SorteDeBooster } from "./jeu/boosters-dessins";
 
 /** Le fond carmin du booster de loterie, son or, et l'écriture claire. */
 const C = { haut: "#BB1D32", bas: "#4A0510", halo: "#E8485A", or: "#FFC61A", clair: "#FFF6E0" } as const;
@@ -38,23 +38,28 @@ function lignes(un: string, deux: string, height: number, large: number, measure
   ];
 }
 
-export const PANNEAU = { width: 1200, height: 440 } as const;
-export const PANNEAU_ALT = "Un booster de loterie. Tirage mardi à 21 h 30.";
+export const PANNEAU = { width: 1200, height: 520 } as const;
+export const PANNEAU_ALT = "Ouvre tes boosters : pass, loterie, surprise, statères, familiers, bannières, trésors, cadres, effets et Gaulois uniques.";
+/** L'éventail du panneau, de gauche à droite : ceux d'un rang impair passent devant, un peu plus bas. */
+export const EVENTAIL: readonly SorteDeBooster[] = ["fanions", "familiers", "bannieres", "surprise", "loterie", "modeles", "stateres", "cadres", "effets"];
 
 export function panneauCard(measure: Measure): GazetteCard {
   const { width, height } = PANNEAU;
-  const x = 860;
+  const echelle = 3;
+  const pas = 108;
+  const gauche = (width - (pas * (EVENTAIL.length - 1) + BOOSTER_LARGEUR * echelle)) / 2;
+  const poses = EVENTAIL.map((sorte, i) => paquet(sorte, gauche + i * pas, i % 2 === 1 ? 214 : 196, echelle));
   return {
     width,
     height,
-    rects: fond(width, height, { cx: x + 120, r: 200 }),
-    texts: lignes("Tirage mardi", "21 h 30", height, x - 100 - MARGE, measure),
-    dessins: [paquet(SORTE_DE_LOTERIE, x, 44, 4)],
-    logo: { x: width - 88, y: 24, size: 64 },
+    rects: fond(width, height, { cx: width / 2, r: 230 }),
+    texts: [{ ...fitted("Ouvre tes boosters", "cases", 104, 40, width - 2 * MARGE, measure), x: width / 2, y: 144, font: "cases", color: C.clair, anchor: "middle" }],
+    dessins: [...poses.filter((_, i) => i % 2 === 0), ...poses.filter((_, i) => i % 2 === 1)],
+    logo: { x: width - 88, y: 24, size: 56 },
   };
 }
 
-/** Les nombres dont un fond existe : de 1 à 7 boosters, et 0 pour les seuls paliers du pass. */
+/** Les nombres dont un fond existe : de 1 à `BOOSTERS_MAX`, et 0 pour le fond sans nombre. */
 export const NOMBRES_DES_RAPPELS: readonly number[] = Array.from({ length: BOOSTERS_MAX + 1 }, (_, n) => n);
 
 /** Le fond du message privé pour `nombre` boosters : la place du Gaulois reste vide, à droite. */
@@ -68,7 +73,7 @@ export function rappelCard(nombre: number, measure: Measure): GazetteCard {
     height,
     rects: fond(width, height, { cx: gaulois.x + 24 * gaulois.echelle, r: 190 }),
     texts: lignes(un, deux, height, x - 28 - MARGE, measure),
-    dessins: [paquet(nombre > 0 ? SORTE_DE_LOTERIE : "surprise", x, 68, 3)],
+    dessins: [paquet("surprise", x, 68, 3)],
     logo: { x: 24, y: 24, size: 56 },
   };
 }

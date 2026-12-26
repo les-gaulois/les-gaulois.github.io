@@ -16,6 +16,7 @@ import sharp from "sharp";
 import { clan } from "../../config/clan";
 import { ACCUEIL_IMAGE, accueilFacts, accueilImageAlt, accueilRanking } from "./accueil-image";
 import { NOMBRES_DES_RAPPELS, PANNEAU_ALT, panneauCard, rappelCard } from "./boosters-discord";
+import { objetsDesBoosters, objetCard, type ObjetDeBooster } from "./boosters-objets";
 import { titreDuRappel } from "../../supabase/functions/code-discord/boosters.ts";
 import { clanRgb } from "./clanmap/codec";
 import { clanFigures } from "./compare";
@@ -59,9 +60,11 @@ export interface CommandIndex {
   guide: (CommandEntry & { id: string; court: string })[];
   rivaux: (CommandEntry & { tag: string; rank: number })[];
   roles: PanelEntry | null;
-  /** L'image du panneau des boosters de loterie, que pose /boosters, et les fonds du message privé du lundi (`boosters-discord.ts`). */
+  /** L'image du panneau des boosters, que pose /boosters, et les fonds du message privé du lundi (`boosters-discord.ts`). */
   boosters: PanelEntry | null;
   rappels: (PanelEntry & { nombre: number })[];
+  /** Les objets que donnent les boosters, par « genre/objet » : leur nom et la version de leur image, `/commandes/objet-….png`. */
+  objets: Record<string, [nom: string, version: string]>;
   /** Les émojis du robot (`emojis-discord.ts`), que la fonction dépose chez Discord : leur nom et l'adresse de leur PNG. */
   emojis: IconEntry[];
   /** Les vignettes des icônes des rôles et des demandes de ticket : le nom de l'icône et l'adresse du PNG. */
@@ -74,7 +77,7 @@ export interface IconEntry {
   image: string;
 }
 
-export type CommandImageKind = { kind: "records" } | { kind: "carte" } | { kind: "guide"; id: string; court: string } | { kind: "rival"; tag: string; rank: number } | { kind: "roles" } | { kind: "guichet" } | { kind: "boosters" } | { kind: "rappel"; nombre: number };
+export type CommandImageKind = { kind: "records" } | { kind: "carte" } | { kind: "guide"; id: string; court: string } | { kind: "rival"; tag: string; rank: number } | { kind: "roles" } | { kind: "guichet" } | { kind: "boosters" } | { kind: "rappel"; nombre: number } | { kind: "objet"; objet: ObjetDeBooster };
 
 export type CommandImage = CommandImageKind & {
   /** Le nom du fichier, sans « .png » : « records », « carte », « guide-03-attaque », « rival-UN », « roles ». */
@@ -165,9 +168,10 @@ export function commandImages(input: CommandInput, measure: Measure, skipped: (n
   add("roles", () => ({ kind: "roles", name: "roles", card: rolesCard(input.siteUrl, measure), alt: rolesImageAlt(input.siteUrl) }));
   // Le guichet des tickets ne dépend d'aucune donnée : il se dessine toujours.
   add("guichet", () => ({ kind: "guichet", name: "guichet", card: guichetCard(input.siteUrl, measure), alt: guichetImageAlt() }));
-  // Le panneau des boosters et les fonds du message privé du lundi non plus.
+  // Le panneau des boosters et les fonds du message privé du lundi non plus, ni les objets des boosters.
   add("boosters", () => ({ kind: "boosters", name: "boosters", card: panneauCard(measure), alt: PANNEAU_ALT }));
   for (const nombre of NOMBRES_DES_RAPPELS) add(`rappel-${nombre}`, () => ({ kind: "rappel", nombre, name: `rappel-${nombre}`, card: rappelCard(nombre, measure), alt: `${titreDuRappel(nombre)}.` }));
+  for (const objet of objetsDesBoosters()) add(`objet-${objet.genre}-${objet.id}`, () => ({ kind: "objet", objet, name: `objet-${objet.genre}-${objet.id}`, card: objetCard(objet, measure), alt: objet.nom }));
   return images;
 }
 
@@ -196,6 +200,7 @@ export function commandIndex(images: readonly CommandImage[], clanEntry: Command
     roles: roles ? { image: commandImagePath(roles, extraOf(roles)), alt: roles.alt } : null,
     boosters: boosters ? { image: commandImagePath(boosters, extraOf(boosters)), alt: boosters.alt } : null,
     rappels: images.flatMap((i) => (i.kind === "rappel" ? [{ nombre: i.nombre, image: commandImagePath(i, extraOf(i)), alt: i.alt }] : [])),
+    objets: Object.fromEntries(images.flatMap((i) => (i.kind === "objet" ? [[`${i.objet.genre}/${i.objet.id}`, [i.objet.nom, imageVersion(i.card)] as [string, string]]] : []))),
     emojis: emojiEntries(),
     vignettes: vignetteEntries(),
   };
@@ -287,5 +292,7 @@ export async function renderCommandImage(image: CommandImage, fonts: GazetteFont
   const png = await renderGazetteCard(image.card, fonts, root, layers);
   // Le fond du message privé reste en pleines couleurs : la fonction, qui y pose le Gaulois, ne lit pas les palettes (`lirePng`).
   if (image.kind === "rappel") return sharp(png).removeAlpha().png({ compressionLevel: 9 }).toBuffer();
+  // Près de cinq cents cartes d'objets : un encodage plus rapide, pour une image à peine plus lourde.
+  if (image.kind === "objet") return sharp(png).png({ palette: true, compressionLevel: 9, effort: 1 }).toBuffer();
   return sharp(png).png({ palette: true, compressionLevel: 9 }).toBuffer();
 }
