@@ -345,7 +345,7 @@ export async function animer({ film, largeur, jusqua = Infinity, etat, vue, encr
   const { film: grille } = film;
   const trame = tramer(etat, vue, W, H);
   const cellules = trame.cases.map((t) => (t < 0 ? -1 : Math.floor(Math.floor(t / etat.largeur) / grille.facteur) * grille.largeur + Math.floor((t % etat.largeur) / grille.facteur)));
-  const montrees = imagesMontrees(grille.images);
+  const { montrees, ms } = rythmeDuGif(duree, grille.images);
   const hauteur = Math.round((largeur * H) / W);
   // Chaque image est réduite avant d'être réunie aux autres : réduire le film réuni n'en garderait qu'une.
   const reduire = (image: Sharp) => image.png({ compressionLevel: 1 }).toBuffer().then((b) => sharp(b).resize(largeur, hauteur).png({ compressionLevel: 1 }).toBuffer());
@@ -390,7 +390,7 @@ export async function animer({ film, largeur, jusqua = Infinity, etat, vue, encr
           ]),
         ),
       );
-      delais.push(MS_PAR_IMAGE);
+      delais.push(ms);
     }
   }
   images.push(finale);
@@ -425,16 +425,26 @@ export async function gifOuAffiche(affiche: Pick<Affiche, "fixe" | "conquete">, 
   }
 }
 
-/** L'affiche d'abord, pour qui ne voit que la première image ; la partie en six secondes ; l'affiche encore, le temps de la lire. */
-const IMAGES_DU_GIF = 46;
-const MS_PAR_IMAGE = 130;
+/** L'affiche d'abord, pour qui ne voit que la première image ; puis la partie ; l'affiche encore, le temps de la lire. */
 const MS_AFFICHE_AVANT = 1_500;
 const MS_AFFICHE_APRES = 5_000;
+/**
+ * Une minute de partie dure 1,25 seconde (réglé avec le pilote, 26 décembre 2026 : six secondes pour toute partie allait trop
+ * vite, deux secondes par minute étaient trop longues). Au-delà de vingt minutes, le GIF accélère : 25 secondes au plus.
+ */
+const MS_PAR_MINUTE = 1_250;
+const MS_PARTIE = { min: 6_000, max: 25_000 } as const;
+/** Au moins un quart de seconde par image, et 80 images au plus : le temps de les dessiner, et le poids que Discord accepte. */
+const MS_PAR_IMAGE_MIN = 250;
+const IMAGES_DU_GIF = 80;
 
-/** Les images du film que le GIF montre : réparties du début à la fin, la dernière comprise. */
-export function imagesMontrees(images: number): Set<number> {
-  const n = Math.min(images, IMAGES_DU_GIF);
-  return new Set(Array.from({ length: n }, (_, i) => (n === 1 ? 0 : Math.round((i * (images - 1)) / (n - 1)))));
+/** Le rythme du GIF d'une partie de `duree` secondes filmée en `images` images : les images montrées, du début à la fin, et leur durée. */
+export function rythmeDuGif(duree: number, images: number): { montrees: Set<number>; ms: number } {
+  const total = Math.min(MS_PARTIE.max, Math.max(MS_PARTIE.min, (duree / 60) * MS_PAR_MINUTE));
+  const n = Math.min(images, IMAGES_DU_GIF, Math.round(total / MS_PAR_IMAGE_MIN));
+  const montrees = new Set(Array.from({ length: n }, (_, i) => (n === 1 ? 0 : Math.round((i * (images - 1)) / (n - 1)))));
+  // Un GIF compte ses durées en centièmes de seconde.
+  return { montrees, ms: Math.round(total / n / 10) * 10 };
 }
 
 /**

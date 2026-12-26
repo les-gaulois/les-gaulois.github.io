@@ -6,7 +6,7 @@ import { COULEUR_EQUIPE, COULEUR_GAULOIS, EtatFinalMeta, type EtatFinal, type Rg
 import { GazetteFonts, type CardText } from "../../src/lib/gazette-image";
 import { imagesDuFilm } from "../../src/lib/rejeu/film";
 import { ouvrirFilmBrut, UNITES_DU_FILM } from "../../src/lib/rejeu/film-brut";
-import { compterBatiments, descriptionDeLAffiche, gifOuAffiche, imagesMontrees, jusquAuxCotes, MAX_OCTETS_GIF, partDite, pointsSignes, preparerAffiche } from "../../src/lib/victoire-affiche";
+import { compterBatiments, descriptionDeLAffiche, gifOuAffiche, jusquAuxCotes, MAX_OCTETS_GIF, partDite, pointsSignes, preparerAffiche, rythmeDuGif } from "../../src/lib/victoire-affiche";
 import { AFFICHE, cadrer, equipeGagnante, nuances, palette, peindre, poserBlocs, territoires, tramer, type Boite } from "../../src/lib/victoire-carte";
 import type { Victory } from "../../src/lib/victoires";
 import { TENUE_DE_DEPART } from "../../supabase/functions/code-discord/gaulois.ts";
@@ -241,16 +241,22 @@ describe("le GIF de la conquête", () => {
     const gif = await affiche.conquete(ouvrirFilmBrut(meta, film, "abc123"), 400);
     const lu = await sharp(gif, { animated: true }).metadata();
     expect(lu).toMatchObject({ format: "gif", pages: 5, loop: 0, width: 400 });
-    expect(lu.delay).toEqual([1_500, 130, 130, 130, 5_000]);
+    expect(lu.delay).toEqual([1_500, 5_000, 5_000, 5_000, 5_000]);
     // Le temps écoulé ne dépasse jamais la durée de la partie.
     expect(ecrits.map((t) => t.text)).not.toContain("12 min");
   });
-  it("répartit ses images du début à la fin du film", () => {
-    expect([...imagesMontrees(3)]).toEqual([0, 1, 2]);
-    const longues = [...imagesMontrees(360)];
-    expect(longues).toHaveLength(46);
-    expect([longues[0], longues.at(-1)]).toEqual([0, 359]);
-    expect([...imagesMontrees(1)]).toEqual([0]);
+  it("montre une minute de partie en 1,25 seconde, du début à la fin du film, 25 secondes au plus", () => {
+    const dure = (secondes: number, images = 360) => {
+      const { montrees, ms } = rythmeDuGif(secondes, images);
+      const rangs = [...montrees];
+      expect([rangs[0], rangs.at(-1)]).toEqual([0, images - 1]);
+      expect(rangs.length).toBeLessThanOrEqual(80);
+      return Math.round((rangs.length * ms) / 1000);
+    };
+    expect([8, 12, 20, 90].map((minutes) => dure(minutes * 60))).toEqual([10, 15, 25, 25]);
+    // Une partie très courte reste lisible ; un film d'une image ne plante pas.
+    expect(dure(60)).toBe(6);
+    expect([...rythmeDuGif(60, 1).montrees]).toEqual([0]);
   });
   it("étend les territoires sur l'eau du bord, jamais sur la terre libre", () => {
     const terrain = Uint8Array.from([TERRE, 0, 0, 0, TERRE]);
