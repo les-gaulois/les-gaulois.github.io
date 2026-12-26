@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-26",
+    "kind": "nouveau",
+    "rank": "top",
+    "title": "La saison 2 du pass arrive mardi",
+    "body": "Trente nouveaux paliers et, au bout, la Cape de l'aurore, qu'on n'obtient que là. La saison 1 finit lundi soir ; ses boosters gagnés s'ouvrent jusqu'au 4 janvier.",
+    "link": {
+      "href": "/village#sentier",
+      "label": "Le pass"
+    }
+  },
+  {
+    "date": "2026-12-26",
     "kind": "ameliore",
     "title": "Le marché montre d'abord ce qui est en vente",
     "body": "Le marché s'ouvre sur les seuls objets en vente, avec leur nombre et les rayons qui en ont. Le reste est rangé dans « Pas en vente », pour demander un objet que personne ne vend.",
