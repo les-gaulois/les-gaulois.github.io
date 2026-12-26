@@ -392,6 +392,14 @@ Les victoires passées sont notées dans `data/victoires-envoi.json` (identifian
 
 **La tâche de cron-job.org, à créer par le clan** : comme « Collecte GAL », une requête `POST` vers `https://api.github.com/repos/les-gaulois/les-gaulois.github.io/actions/workflows/victoires.yml/dispatches`, corps `{"ref":"main"}`, avec les mêmes en-têtes et le même jeton (droit **Actions** sur ce dépôt), toutes les 5 minutes. Le plus simple : dupliquer « Collecte GAL », la nommer « Victoires GAL », changer `site.yml` en `victoires.yml` dans l'adresse et l'horaire en « toutes les 5 minutes ». Chaque passage dure environ une minute de machine GitHub, gratuite pour un dépôt public. Les conditions de GitHub Actions écartent les usages sans lien avec le projet du dépôt ; ces envois publient les résultats du clan, comme la gazette, mais 288 passages par jour pèsent plus qu'un passage par heure : si GitHub le jugeait abusif, toute la publication du site en souffrirait. Pour revenir à un envoi par heure, il suffit de mettre la tâche « Victoires GAL » en pause.
 
+## Les défaites, pour l'équipe gauloise
+
+Depuis le 26 décembre 2026, à la demande du pilote : chaque défaite du clan part en GIF dans un **salon privé**, le salon des défaites, réglé dans Direction > Discord (migration `20261226000600`). Ni secret GitHub ni salon de repli : sans lien, rien ne part nulle part.
+
+- **Quoi** (`src/lib/defaites.ts`, `scripts/envoyer-defaites.ts`, dessin `src/lib/defaite-affiche.ts`) : la partie rejouée, chaque membre du clan qui y jouait, sous son nom dans la partie, et ses points gagnés, perdus et au total sur 30 jours (`bilan-30-jours.ts`, le même calcul que l'affiche des victoires). « Tombé » veut dire moins de 0,1 % des terres jusqu'à la fin : battu ou parti, le site ne le sait pas.
+- **Quand** : le workflow `.github/workflows/defaites.yml` suit chaque passage des victoires, à part, pour ne jamais les retarder. Cinq défaites au plus par passage. Une défaite attend son rejeu une demi-heure au plus après la fin de la partie, puis part sans carte.
+- **État** : dans le cache du workflow seulement (`.cache/defaites-envoi.json`). Au premier passage, les défaites du moment sont notées sans être envoyées. Le journal, public, n'écrit ni nom ni identifiant de joueur.
+
 ## Les films des parties
 
 Depuis le 15 novembre 2026, à la demande du pilote (« regarde l'historique des victoires ou défaites déjà faites ») : la page **Revoir une partie** (`/revoir`) montre une partie du clan (depuis le 16 novembre 2026, dans le vrai replay du jeu seulement), et chaque partie qui a son replay a un lien « Revoir » dans « Dernières parties ». OpenFront interdit d'afficher son jeu dans un autre site, et son API refuse les appels du navigateur : le site rejoue donc lui-même les parties, comme la carte de fin des victoires.

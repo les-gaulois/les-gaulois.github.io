@@ -5,6 +5,7 @@
  * l'Action, seulement dans un conteneur sans réseau ni droits (`commandeIsolee`), et jamais sans lui. Sur un ordinateur, il le
  * lance directement, ce que le pilote a accepté.
  *   npm run victoires:rejouer
+ *   npm run defaites:rejouer                               (les défaites, pour le salon de l'équipe gauloise : src/lib/defaites.ts)
  *   npm run victoires:rejouer -- --partie <identifiant>   (une partie précise, pour essayer)
  *
  * Pour chaque victoire, dans l'ordre de l'envoi (`victoriesToAnnounce`) : la fiche de la partie avec toutes ses étapes
@@ -26,6 +27,7 @@ import { join, resolve } from "node:path";
 import { clan } from "../config/clan";
 import { lireEtatFinal, MAX_OCTETS_CASES, MAX_OCTETS_DESCRIPTION } from "../src/lib/carte-finale";
 import { MAX_OCTETS_FILM_BRUT_GZ } from "../src/lib/rejeu/film-brut";
+import { defaitesAAnnoncer, EtatDefaites, FICHIER_ETAT } from "../src/lib/defaites";
 import { loadSessions, unreadableSessionFiles } from "../src/lib/data";
 import { mapKey } from "../src/lib/map-names";
 import { ApiClient } from "../src/lib/pipeline";
@@ -127,22 +129,32 @@ const noterPassage = (fini: boolean) => {
 noterPassage(false);
 
 const demandee = process.argv.indexOf("--partie");
-let parties: string[];
-if (demandee >= 0) {
-  parties = [process.argv[demandee + 1] ?? ""];
-} else {
-  // Les mêmes victoires que l'envoi, dans le même ordre : l'état noté (et sa copie en cache), les sessions des dernières heures.
-  const cached = parseNoted(VictoryState, readText(".cache/victoires-envoi.json"), "elle est ignorée").state;
-  const stored = mergeStates(parseNoted(VictoryState, readText("data/victoires-envoi.json"), "rien n'est rejoué").state, cached);
-  const { games: resend } = parseResend(readText("config/victoires-rattrapage.json"));
-  const now = new Date();
+const defaites = process.argv.includes("--defaites");
+/** Les sessions du passage : la collecte et les dernières heures, lues sur l'API. */
+async function lireSessions(now: Date) {
   let fresh = null;
   try {
     fresh = await readRecentSessions(new ApiClient({ fetch, sleep, delayMs: 300 }), clan.tag, now);
   } catch (e) {
     console.log(`Rejeu : sessions des dernières heures illisibles (${message(e)}).`);
   }
-  const { sessions } = passSessions(unreadableSessionFiles().length > 0 ? null : loadSessions(), fresh);
+  return passSessions(unreadableSessionFiles().length > 0 ? null : loadSessions(), fresh).sessions;
+}
+let parties: string[];
+if (demandee >= 0) {
+  parties = [process.argv[demandee + 1] ?? ""];
+} else if (defaites) {
+  // Sans état, le salon n'est pas branché ou c'est le premier passage : rien à rejouer, et rien à lire.
+  const etat = parseNoted(EtatDefaites, readText(FICHIER_ETAT), "rien n'est rejoué").state;
+  const now = new Date();
+  parties = etat ? defaitesAAnnoncer(etat, await lireSessions(now), now).map((s) => s.gameId) : [];
+} else {
+  // Les mêmes victoires que l'envoi, dans le même ordre : l'état noté (et sa copie en cache), les sessions des dernières heures.
+  const cached = parseNoted(VictoryState, readText(".cache/victoires-envoi.json"), "elle est ignorée").state;
+  const stored = mergeStates(parseNoted(VictoryState, readText("data/victoires-envoi.json"), "rien n'est rejoué").state, cached);
+  const { games: resend } = parseResend(readText("config/victoires-rattrapage.json"));
+  const now = new Date();
+  const sessions = await lireSessions(now);
   parties = victoriesToAnnounce(stored, sessions, now, resend).map((s) => s.gameId);
   // Puis les victoires déjà annoncées dont le score d'utilité n'est pas encore parti : il se calcule sur leur rejeu.
   const dues = utilitiesToRetry(stored, now).filter((id) => !parties.includes(id));
@@ -162,7 +174,7 @@ for (const partie of parties) {
   faites++;
   noterPassage(false);
 }
-if (parties.length === 0) console.log("Rejeu : aucune victoire à rejouer.");
+if (parties.length === 0) console.log(`Rejeu : aucune ${defaites ? "défaite" : "victoire"} à rejouer.`);
 rangerMoteurs();
 rangerCartes();
 noterPassage(true);

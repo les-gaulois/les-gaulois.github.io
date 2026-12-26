@@ -1,0 +1,132 @@
+name: Défaites sur Discord
+
+# Chaque défaite du clan dans le salon privé de l'équipe gauloise, en GIF (demande du pilote, 26 décembre 2026). Lancé après
+# chaque passage des victoires (victoires.yml, toutes les 5 minutes), et à part : un rejeu de défaite ne retarde jamais une
+# victoire. Rien ne part tant que le salon des défaites n'est pas réglé dans Direction > Discord : ni secret ni salon de repli.
+# Voir src/lib/defaites.ts.
+on:
+  workflow_run:
+    workflows: ["Victoires et arrivées sur Discord"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: defaites
+  cancel-in-progress: false
+
+jobs:
+  # Comme le job « rejouer » de victoires.yml, et avec les mêmes garanties : aucun secret, le seul droit de lire le dépôt, et le
+  # code du jeu seulement dans un conteneur sans réseau ni droits. Il ne transmet que des données, que l'envoi vérifie.
+  rejouer:
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      # L'état des envois d'abord : sans lui, le salon n'est pas branché, et le job s'arrête sans rien installer.
+      - name: Restaurer l'état des envois
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache/defaites-envoi.json
+          key: defaites-envoi-${{ github.run_id }}
+          restore-keys: defaites-envoi-
+      - name: Regarder si le salon est branché
+        id: salon
+        run: |
+          if [ -f .cache/defaites-envoi.json ]; then
+            mkdir -p "$RUNNER_TEMP/etat" && cp .cache/defaites-envoi.json "$RUNNER_TEMP/etat/"
+            echo "branche=oui" >> "$GITHUB_OUTPUT"
+          else
+            echo "Pas d'état des envois : rien à rejouer."
+          fi
+      - uses: actions/checkout@v7
+        if: steps.salon.outputs.branche == 'oui'
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: steps.salon.outputs.branche == 'oui'
+        with:
+          node-version: 22
+      - name: Installer
+        if: steps.salon.outputs.branche == 'oui'
+        run: |
+          npm ci
+          mkdir -p .cache && cp "$RUNNER_TEMP/etat/defaites-envoi.json" .cache/
+      # Les moteurs gardés par le rejeu des victoires : une même version du jeu ne se construit qu'une fois.
+      - name: Restaurer les moteurs du jeu
+        if: steps.salon.outputs.branche == 'oui'
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache/openfront/moteurs
+          key: openfront-moteurs-${{ github.run_id }}
+          restore-keys: openfront-moteurs-
+      - name: Rejouer les nouvelles défaites
+        if: steps.salon.outputs.branche == 'oui'
+        continue-on-error: true
+        timeout-minutes: 9
+        run: npm run defaites:rejouer
+      # Gardées un jour, comme celles des victoires : des cases de carte, les équipes et les identifiants en partie, déjà publics
+      # dans la fiche de la partie, et la notice de licence du terrain. Ni nom ni points : ceux-là ne vont que dans le salon.
+      - name: Transmettre les parties rejouées
+        if: ${{ !cancelled() && steps.salon.outputs.branche == 'oui' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: defaites-rejouees
+          path: .cache/cartes-finales/
+          retention-days: 1
+          if-no-files-found: ignore
+
+  envoyer:
+    needs: rejouer
+    if: ${{ !cancelled() && github.ref_name == 'main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Ce qui est déjà parti, hors de Git : des identifiants de partie et des heures de début, déjà publics. Perdu, les défaites
+      # du moment servent de départ : il peut en manquer, jamais en repartir deux fois. Sans copie lisible, l'étape s'arrête.
+      - name: Restaurer l'état des envois
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache/defaites-envoi.json
+          key: defaites-envoi-${{ github.run_id }}
+          restore-keys: defaites-envoi-
+      - name: Récupérer les parties rejouées
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: defaites-rejouees
+          path: .cache/cartes-finales/
+      - name: Envoyer les nouvelles défaites
+        continue-on-error: true
+        timeout-minutes: 9
+        run: npm run defaites:envoyer
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      # La clé suit le contenu : un état inchangé ne crée pas de nouveau cache.
+      - name: Conserver l'état des envois
+        if: ${{ !cancelled() && hashFiles('.cache/defaites-envoi.json') != '' }}
+        uses: actions/cache/save@v6
+        with:
+          path: .cache/defaites-envoi.json
+          key: defaites-envoi-${{ hashFiles('.cache/defaites-envoi.json') }}

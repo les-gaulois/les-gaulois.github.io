@@ -174,7 +174,7 @@ export function peindre(trame: Trame, qui: Uint16Array, retombees: Uint8Array, c
 }
 
 /** Une case de terre qui se conquiert : ni eau, ni bord infranchissable de la carte (magnitude 31). */
-const seConquiert = (octet: number) => estTerre(octet) && (octet & 0x1f) !== 31;
+export const seConquiert = (octet: number) => estTerre(octet) && (octet & 0x1f) !== 31;
 
 export interface Territoire {
   /** Sa part des terres de la carte, de 0 à 1. */

@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-26",
+    "kind": "nouveau",
+    "rank": "staff",
+    "title": "Les défaites du clan, pour l'équipe gauloise",
+    "body": "Chaque défaite arrive en GIF dans un salon privé, avec les points gagnés et perdus de chaque Gaulois sur 30 jours. Le salon se branche dans Direction > Discord.",
+    "link": {
+      "href": "/direction#discord",
+      "label": "Direction"
+    }
+  },
+  {
+    "date": "2026-12-26",
     "kind": "ameliore",
     "rank": "top",
     "title": "Chaque victoire rejouée en GIF",

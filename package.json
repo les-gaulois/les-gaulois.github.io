@@ -46,6 +46,8 @@
     "main:envoyer": "tsx scripts/envoyer-main.ts",
     "casino:envoyer": "tsx scripts/envoyer-casino.ts",
     "rendus:envoyer": "tsx scripts/envoyer-rendus-prix.ts",
+    "defaites:envoyer": "tsx scripts/envoyer-defaites.ts",
+    "defaites:rejouer": "tsx scripts/rejouer-victoires.ts --defaites",
     "victoires:envoyer": "tsx scripts/envoyer-victoires.ts",
     "victoires:rejouer": "tsx scripts/rejouer-victoires.ts",
     "parties:filmer": "tsx scripts/filmer-parties.ts",
