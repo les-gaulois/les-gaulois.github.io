@@ -14,6 +14,7 @@ import {
   marchePayload,
   mergeMarcheStates,
   parseMarcheState,
+  rattraperLeMarche,
   titreDuMarche,
   type AnnonceDuMarche,
   type ImageDuMarche,
@@ -175,6 +176,28 @@ describe("le passage du robot", () => {
     // Deux images attendent : les numéros n'avancent pas, ce qui est parti est noté.
     expect(r.state?.offres_jusqu_a).toBe(10);
     expect(r.state?.envoyees).toHaveLength(IMAGES_PAR_PASSAGE);
+  });
+
+  it("reposte une fois ce qui était au marché avant le bouton « Acheter », même ancien ; un refus n'arrête pas les suivantes, une panne si", async () => {
+    const vieilles = [annonce("offre", 1, { le: "2026-11-10T10:00:00.000Z" }), annonce("offre", 2), annonce("demande", 1)];
+    const demandes: number[][] = [];
+    const lire = async (o: number, d: number) => (demandes.push([o, d]), lu(vieilles)());
+    const partis: ImageDuMarche[] = [];
+    expect(await rattraperLeMarche({ lire, poster: async (i) => (partis.push(i), "poste"), log: () => {} })).toBe(true);
+    expect(demandes).toEqual([[0, 0]]);
+    expect(partis).toHaveLength(3);
+    let n = 0;
+    expect(await rattraperLeMarche({ lire, poster: async () => (++n === 1 ? "refuse" : "poste"), log: () => {} })).toBe(false);
+    expect(n).toBe(3);
+    n = 0;
+    expect(await rattraperLeMarche({ lire, poster: async () => (++n === 2 ? "panne" : "poste"), log: () => {} })).toBe(false);
+    expect(n).toBe(2);
+    expect(await rattraperLeMarche({ lire: async () => ({ etat: "panne", warning: "x" }), poster: async () => "poste", log: () => {} })).toBe(false);
+    // Fait une fois, noté : les deux copies de l'état et les passages suivants le gardent.
+    expect(mergeMarcheStates({ ...STORED, rattrape: true }, STORED)?.rattrape).toBe(true);
+    const suite = await marchePass({ stored: { ...STORED, rattrape: true }, lire: lu([]), now: NOW, send: async () => true, log: () => {} });
+    expect(suite.state?.rattrape).toBe(true);
+    expect(parseMarcheState(JSON.stringify({ ...STORED, rattrape: true })).state?.rattrape).toBe(true);
   });
 
   it("ne met qu'un objet par image", () => {

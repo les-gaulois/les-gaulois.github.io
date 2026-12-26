@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { clan } from "../config/clan";
 import { isWebhookUrl } from "../src/lib/gazette-discord";
-import { lireLeMarche, marchePass, mergeMarcheStates, parseMarcheState, sendMarche, type MarcheSendState } from "../src/lib/marche-discord";
+import { lireLeMarche, marchePass, mergeMarcheStates, parseMarcheState, rattraperLeMarche, sendMarche, type ImageDuMarche, type MarcheSendState } from "../src/lib/marche-discord";
 import { robotDuMarche, salonDuLien } from "../src/lib/marche-robot";
 import { salonLink } from "../src/lib/salon-lien";
 
@@ -56,6 +56,15 @@ try {
   // Le salon n'est demandé à Discord qu'au premier envoi du passage.
   let robot: ReturnType<typeof robotDuMarche> | undefined;
   const leRobot = async () => (url && key ? (robot ??= robotDuMarche({ url, key, salon: await salonDuLien(link, fetch), fetch })) : undefined);
+  // Chargé seulement au moment d'envoyer : si le dessin ne marche pas, le message part quand même, en texte.
+  const renderImage = async (a: ImageDuMarche) => {
+    const { GazetteFonts } = await import("../src/lib/gazette-image");
+    const { marcheCard, marcheImageAlt, renderMarcheCard } = await import("../src/lib/marche-image");
+    const root = process.cwd();
+    const fonts = new GazetteFonts(root);
+    const card = marcheCard(a, clan.links.site, fonts.width, (char) => fonts.draws(char, "strong"));
+    return { png: await renderMarcheCard(card, fonts, root), alt: marcheImageAlt(a) };
+  };
   const result = await marchePass({
     stored,
     lire: (offres, demandes) => lireLeMarche(offres, demandes),
@@ -66,15 +75,7 @@ try {
         link,
         image,
         robot: await leRobot(),
-        // Chargé seulement au moment d'envoyer : si le dessin ne marche pas, le message part quand même, en texte.
-        renderImage: async (a) => {
-          const { GazetteFonts } = await import("../src/lib/gazette-image");
-          const { marcheCard, marcheImageAlt, renderMarcheCard } = await import("../src/lib/marche-image");
-          const root = process.cwd();
-          const fonts = new GazetteFonts(root);
-          const card = marcheCard(a, clan.links.site, fonts.width, (char) => fonts.draws(char, "strong"));
-          return { png: await renderMarcheCard(card, fonts, root), alt: marcheImageAlt(a) };
-        },
+        renderImage,
         siteUrl: clan.links.site,
         fetch,
         log: console.log,
@@ -83,6 +84,20 @@ try {
   });
   const state = result.state ?? (stored && JSON.stringify(stored) !== JSON.stringify(noted.state) ? stored : null);
   if (state) ecrire(state);
+  const etat = state ?? stored;
+  if (etat && !etat.rattrape && !result.failed && url && key) {
+    const fini = await rattraperLeMarche({
+      lire: lireLeMarche,
+      poster: async (image) => {
+        const dessin = await renderImage(image).catch(() => null);
+        const envoi = dessin ? await (await leRobot())!.poster(image.annonces[0]!, dessin.png, dessin.alt) : ({ etat: "refuse", raison: "image impossible à dessiner" } as const);
+        if (envoi.etat !== "poste") console.log(`::warning::Marché des Gaulois : rattrapage en attente, ${envoi.raison}.`);
+        return envoi.etat;
+      },
+      log: console.log,
+    });
+    if (fini) ecrire({ ...etat, rattrape: true });
+  }
   if (url && key && !(await robotDuMarche({ url, key, salon: null, fetch }).ranger())) console.log("::notice::Marché des Gaulois : le robot n'a pas pu ranger les objets vendus, il réessaiera au prochain passage.");
   if (result.failed) process.exitCode = 1;
 } catch (e) {

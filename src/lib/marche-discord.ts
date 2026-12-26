@@ -18,6 +18,7 @@
  *   (`discord-post.ts`).
  * - **Au premier passage**, le robot note les derniers numéros sans rien envoyer : ce qui est déjà au marché ne part pas. Plus
  *   de 48 heures après sa mise au marché, une offre ou une demande n'est plus une nouvelle.
+ *   Une exception, une seule fois : le rattrapage du 26 décembre 2026 (`rattraperLeMarche`).
  * - **Une annonce partie ne repart pas** : les derniers numéros traités, et au-delà les annonces parties, notés après chaque
  *   envoi accepté, dans `data/marche-envoi.json` et sa copie gardée par le cache du workflow (comme les achats).
  */
@@ -55,6 +56,8 @@ export const MarcheSendState = z.object({
   envoyees: z.array(z.string().regex(/^[od][1-9][0-9]{0,17}$/)),
   /** L'heure du dernier message accepté par Discord. */
   dernier_envoi: isoDate.nullable(),
+  /** Les offres et demandes annoncées avant le bouton « Acheter » ont été repostées par le robot (`rattraperLeMarche`). */
+  rattrape: z.literal(true).optional(),
 });
 export type MarcheSendState = z.infer<typeof MarcheSendState>;
 
@@ -73,7 +76,7 @@ export function mergeMarcheStates(...states: readonly (MarcheSendState | null)[]
   const demandes = Math.max(...present.map((s) => s.demandes_jusqu_a));
   const envoyees = [...new Set(present.flatMap((s) => s.envoyees))].filter((c) => numeroDeCle(c) > (c.startsWith("o") ? offres : demandes)).sort();
   const envois = present.map((s) => s.dernier_envoi).filter((d): d is string => d !== null).sort();
-  return { depuis: present.map((s) => s.depuis).sort()[0]!, offres_jusqu_a: offres, demandes_jusqu_a: demandes, envoyees, dernier_envoi: envois.at(-1) ?? null };
+  return { depuis: present.map((s) => s.depuis).sort()[0]!, offres_jusqu_a: offres, demandes_jusqu_a: demandes, envoyees, dernier_envoi: envois.at(-1) ?? null, ...(present.some((s) => s.rattrape) ? { rattrape: true as const } : {}) };
 }
 
 /** Une offre ou une demande, telle que le robot l'annonce. */
@@ -338,6 +341,27 @@ export function imagesDuMarche(annonces: readonly AnnonceDuMarche[]): ImageDuMar
     for (let i = 0; i < liste.length; i += OBJETS_PAR_IMAGE) images.push({ sorte, nom, discord, annonces: liste.slice(i, i + OBJETS_PAR_IMAGE) });
   }
   return images;
+}
+
+/**
+ * Une seule fois (26 décembre 2026, demande du pilote) : ce qui était déjà au marché avant le bouton « Acheter », quel que soit
+ * son âge, est reposté par le robot, une image par objet. Le serveur ne laisse pas poster deux fois la même annonce : un
+ * rattrapage coupé reprend sans doublon. Jamais par le lien du salon. Une annonce refusée n'arrête pas les suivantes, une panne
+ * si. `true` : tout est posté ; sinon, la suite au passage suivant.
+ */
+export async function rattraperLeMarche({ lire, poster, log }: { lire: (offresApres: number, demandesApres: number) => Promise<LectureDuMarche>; poster: (image: ImageDuMarche) => Promise<"poste" | "refuse" | "panne">; log: (line: string) => void }): Promise<boolean> {
+  const lecture = await lire(0, 0);
+  if (lecture.etat !== "lu") return false;
+  const images = imagesDuMarche(lecture.annonces);
+  let refus = 0;
+  for (const image of images) {
+    const envoi = await poster(image);
+    if (envoi === "panne") return false;
+    if (envoi === "refuse") refus++;
+  }
+  if (refus > 0) return false;
+  log(`::notice::Marché des Gaulois : rattrapage fini, ${images.length} annonce${images.length > 1 ? "s" : ""} au nouveau format.`);
+  return true;
 }
 
 export interface MarchePassDeps {
