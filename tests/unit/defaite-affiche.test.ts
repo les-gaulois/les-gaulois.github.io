@@ -58,7 +58,7 @@ describe("suivreLaPartie", () => {
     expect(s.joueurs.get(1)).toMatchObject({ max: 0.25, fin: 0.25, tombe: null, x: 20 });
     expect(s.joueurs.get(2)).toMatchObject({ max: 0.25, fin: 0, tombe: images - 2, x: 60 });
     expect(s.auPlusFort[0]).toBe(1);
-    // La carte où l'équipe est au plus fort garde Bran, tombé à la fin, voisin d'Alix : leurs bleus diffèrent.
+    // La carte où l'équipe est au plus fort garde Bran, tombé à la fin, voisin d'Alix : c'est elle qui choisit leurs bleus.
     expect([s.apogee[39], s.apogee[40]]).toEqual([1, 2]);
     expect(s.tenu.reduce((a, b) => a + b, 0)).toBe(80 * H);
   });
@@ -73,22 +73,54 @@ describe("l'affiche d'une défaite", () => {
     const gif = await sharp(await a.conquete(film(), 300), { animated: true }).metadata();
     expect(gif).toMatchObject({ format: "gif", pages: images + 2 });
   });
-  it("écrit chaque pseudo dès la première image, et le laisse avec sa minute une fois le joueur tombé", { timeout: 60_000 }, async () => {
-    const ecrits: string[] = [];
+  it("fait suivre chaque pseudo, le laisse en gris à sa place une fois tombé, et nomme même qui n'a eu que quelques cases", { timeout: 60_000 }, async () => {
+    // Six images. Alix passe de la gauche à la droite de la carte ; Bran perd tout à la troisième ; Caius n'a que douze cases, à la deuxième et à la troisième.
+    const six = { pas, images: 6 };
+    const caius = (i: number) => i % L >= 140 && i % L < 144 && i >= 50 * L && i < 53 * L;
+    const maitre = (k: number, i: number) => (k > 0 && k < 3 && caius(i) ? 4 : k < 2 ? depart(i) : i % L >= 40 * Math.min(k - 1, 2) && i % L < 40 * Math.min(k - 1, 2) + 40 ? 1 : 3);
+    const joueurs = [...JOUEURS, { n: 4, client: "c3", equipe: "Red", type: "HUMAN" }];
+    const tours = pas * (six.images - 1) + 1;
+    const entete = { ...meta, tours, toursFiche: tours, joueurs };
+    const octets: number[] = Array.from({ length: L * H }, () => TERRE);
+    for (let k = 0; k < six.images; k++) {
+      const cases = Array.from({ length: L * H }, (_, i) => i).filter((i) => k === 0 || maitre(k, i) !== maitre(k - 1, i));
+      varint(octets, cases.length);
+      let avant = -1;
+      for (const i of cases) {
+        varint(octets, i - avant - 1);
+        varint(octets, maitre(k, i) * 2);
+        avant = i;
+      }
+      varint(octets, 0);
+    }
+    const lire = () => ouvrirFilmBrut(JSON.stringify({ ...entete, film: { facteur: 1, largeur: L, hauteur: H, ...six, unites: [...UNITES_DU_FILM] } }), gzipSync(Buffer.from(octets)), "abc123");
+    const ecrits: { text: string; x: number; y: number; color?: string }[] = [];
     class Temoin extends GazetteFonts {
       override paths(t: Parameters<GazetteFonts["paths"]>[0]) {
-        ecrits.push(t.text);
+        ecrits.push(t);
         return super.paths(t);
       }
     }
-    const a = await preparerDefaite({ ...commun, fonts: new Temoin(process.cwd()), etat: etat(), ouvrirFilm: film });
+    const a = await preparerDefaite({
+      ...commun,
+      defaite: defaite({ clients: ["c1", "c2", "c3"], joueurs: [...defaite().joueurs, { nom: "Caius", client: "c3", id: null, bilan: null }] }),
+      fonts: new Temoin(process.cwd()),
+      etat: { ...etat(), ...entete, proprio: Uint16Array.from({ length: L * H }, (_, i) => maitre(5, i)) } as unknown as EtatFinal,
+      ouvrirFilm: lire,
+    });
     ecrits.length = 0;
-    await a.conquete(film(), 300);
-    // Deux fois par image : le contour, puis le texte. Le bilan de droite n'est pas redessiné.
-    const fois = (t: string) => ecrits.filter((e) => e === t).length / 2;
-    expect([fois("Alix"), fois("Bran")]).toEqual([images, images]);
-    expect(ecrits.filter((e) => e.startsWith("tombé")).length / 2).toBe(1);
-    expect(fois("25,0 %")).toBe(2 * images - 1);
+    await a.conquete(lire(), 300);
+    // Chaque texte est écrit deux fois, le contour en nuit puis la couleur : on ne garde que la couleur.
+    const vus = (nom: string) => ecrits.filter((t) => t.text === nom && t.color !== "#06102E").map(({ x, y, color }) => ({ x, y, color }));
+    const [alix, bran, petit] = [vus("Alix"), vus("Bran"), vus("Caius")];
+    expect(alix).toHaveLength(6);
+    expect(alix.at(-1)!.x).toBeGreaterThan(alix[0]!.x + 100);
+    expect(new Set(alix.map((t) => t.color)).size).toBe(1);
+    expect(bran).toHaveLength(6);
+    expect(bran[0]!.color).toBe(alix[0]!.color);
+    for (const t of bran.slice(2)) expect(t).toEqual({ x: bran[1]!.x, y: bran[1]!.y, color: "#C3CBDD" });
+    expect(petit).toHaveLength(5);
+    expect(petit.at(-1)).toEqual({ ...petit[0]!, color: "#C3CBDD" });
   });
   it("se dessine sans carte quand la partie ne s'est pas rejouée", { timeout: 60_000 }, async () => {
     const a = await preparerDefaite({ ...commun, etat: null, ouvrirFilm: () => null });

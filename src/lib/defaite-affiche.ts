@@ -3,8 +3,8 @@
  * en gif et dans la même ADN » que celle des victoires, maquette validée le même jour). Le même dessin que `victoire-affiche.ts`,
  * en orange, avec ce qui change quand on perd :
  *   - la carte est cadrée sur tout ce que l'équipe a tenu pendant la partie, et non sur ce qui lui reste ;
- *   - chaque Gaulois reste à la même place d'un bout à l'autre du GIF, avec sa part des terres du moment ; il devient gris quand il
- *     tombe : moins de 0,1 % des terres jusqu'à la fin. Cela ne dit pas s'il a été battu ou s'il est parti ;
+ *   - pendant la partie, chaque pseudo suit le territoire de son joueur, avec sa part du moment ; tombé (moins de 0,1 % des terres
+ *     jusqu'à la fin), il reste en gris à sa dernière place. Cela ne dit pas s'il a été battu ou s'il est parti ;
  *   - les constructions du pied sont celles de l'équipe à son plus fort, genre par genre ;
  *   - le panneau des points va du total le plus bas au plus haut.
  * Sans film de la partie (rejeu impossible), l'affiche n'a pas de carte : les points et les chiffres seuls. L'image porte le
@@ -255,7 +255,8 @@ export async function preparerDefaite({ etat, ouvrirFilm, defaite: d, tag, siteU
     // territoire. Tombé, il reste à sa dernière place, et les autres noms l'évitent.
     const tailles = new Map(aPoser.map((j) => [j.n, { w: Math.max(fonts.width(j.nomEcrit.text, "strong", j.nomEcrit.size), fonts.width("moins de 0,1 %", "strong", petit), fonts.width(chute(images), "strong", petit)) + 12, h: j.nomEcrit.size * 0.9 + petit + 12 }]));
     const tombes: Boite[] = [];
-    const places = new Map<number, Boite>();
+    /** La dernière place connue de chaque nom, même quand son joueur n'a plus de terre à l'image. */
+    const dernieres = new Map<number, Boite>();
     const figes = new Set<number>();
     const suivre = suivreLesTerritoires(lu, vue, tailles, zone, tombes);
     return animer({
@@ -275,16 +276,17 @@ export async function preparerDefaite({ etat, ouvrirFilm, defaite: d, tag, siteU
           if (suivi.joueurs.has(n) && seConquiert(film.terrain[c]!)) parts.set(n, (parts.get(n) ?? 0) + 1 / terres);
         }
         for (const j of aPoser) {
-          if (j.tombe === null || rang <= j.tombe || figes.has(j.n)) continue;
+          const derniere = dernieres.get(j.n);
+          // Jamais encore nommé (il n'a eu que quelques cases) : il l'est d'abord là où elles sont.
+          if (j.tombe === null || rang <= j.tombe || figes.has(j.n) || !derniere) continue;
           figes.add(j.n);
-          const derniere = places.get(j.n);
-          if (derniere) tombes.push(derniere);
+          tombes.push(derniere);
         }
-        for (const n of places.keys()) if (!figes.has(n)) places.delete(n);
-        for (const [n, b] of suivre(figes.size > 0 ? proprio.map((v) => (figes.has(v >> 1) ? 0 : v)) : proprio)) places.set(n, b);
+        const places = suivre(figes.size > 0 ? proprio.map((v) => (figes.has(v >> 1) ? 0 : v)) : proprio);
+        for (const [n, b] of places) dernieres.set(n, b);
         const noms = aPoser.map((j) => {
-          const b = places.get(j.n);
           const tombe = figes.has(j.n);
+          const b = tombe ? dernieres.get(j.n) : places.get(j.n);
           return b ? nomme(j, Math.round(b.x + b.w / 2), Math.round(b.y + j.nomEcrit.size * 0.9), tombe, tombe ? chute(j.tombe!) : part(parts.get(j.n) ?? 0)) : "";
         });
         return signes(batiments) + bombes + decor(secondes, compterBatiments(batiments, nous)) + noms.join("");
