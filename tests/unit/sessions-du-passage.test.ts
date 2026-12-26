@@ -273,11 +273,19 @@ describe("le workflow des victoires", () => {
 
   it("lance les deux étapes dans le même job, les victoires d'abord : le fichier passe de l'une à l'autre", () => {
     // Depuis le 15 novembre 2026, le rejeu des cartes de fin passe d'abord, dans un job à lui, sans secret.
-    expect([...jobs.matchAll(/^ {2}([\w-]+):\s*$/gm)].map((m) => m[1])).toEqual(["rejouer", "envoyer"]);
-    const envoyer = jobs.slice(jobs.search(/^ {2}envoyer:\s*$/m));
+    expect([...jobs.matchAll(/^ {2}([\w-]+):\s*$/gm)].map((m) => m[1])).toEqual(["rejouer", "envoyer", "defaites"]);
+    const envoyer = jobs.slice(jobs.search(/^ {2}envoyer:\s*$/m), jobs.search(/^ {2}defaites:\s*$/m));
     const victoires = envoyer.indexOf("run: npm run victoires:envoyer");
     expect(victoires).toBeGreaterThan(0);
     expect(envoyer.indexOf("run: npm run stateres:crediter")).toBeGreaterThan(victoires);
+  });
+
+  it("lance les défaites une fois les victoires parties, dans un job sans secret", () => {
+    // Depuis le 26 décembre 2026 : leur propre workflow, que les victoires n'attendent jamais.
+    const defaites = jobs.slice(jobs.search(/^ {2}defaites:\s*$/m));
+    expect(defaites).toContain("needs: envoyer");
+    expect(defaites).toContain("gh workflow run defaites.yml");
+    expect(defaites).not.toContain("secrets.");
   });
 
   it("ne garde pas le fichier dans son cache : il ne passe jamais d'un passage à l'autre", () => {
@@ -320,5 +328,22 @@ describe("le workflow des victoires", () => {
     expect(rejouer).toContain("retention-days: 1");
     // L'envoi part même si le rejeu échoue : les victoires gardent alors la vignette.
     expect(jobs).toMatch(/needs: rejouer\s+[\s\S]*?if: \$\{\{ !cancelled\(\) && github\.ref_name == 'main' \}\}/);
+  });
+});
+
+describe("le workflow des défaites", () => {
+  const yml = readFileSync(".github/workflows/defaites.yml", "utf8");
+  const code = yml.replace(/^\s*#.*$/gm, "");
+
+  it("n'est pas lancé par workflow_run, où GitHub ne laisse que lire le cache qui tient son état", () => {
+    expect(code).not.toContain("workflow_run");
+    expect(code).toContain("workflow_dispatch");
+  });
+
+  it("rejoue sans aucun secret, et n'écrit rien dans le dépôt", () => {
+    const rejouer = code.slice(code.indexOf("  rejouer:"), code.search(/^ {2}envoyer:/m));
+    expect(rejouer.length).toBeGreaterThan(200);
+    expect(rejouer).not.toMatch(/secrets\.|vars\./);
+    expect(code).not.toContain(": write");
   });
 });
