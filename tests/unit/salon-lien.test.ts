@@ -335,3 +335,14 @@ describe("le salon du casino", () => {
     expect(await salonLink("casino", ENV, answering({ nouvelles: NEWS, encadrement: null, achats: ACHATS, duels: null, casino: CASINO }))).toEqual({ link: CASINO, source: "direction", warning: null });
   });
 });
+
+describe("le salon des défaites", () => {
+  const ACHATS = "https://discord.com/api/webhooks/523456789012345678/achatsachatsachatsachatsac";
+  it("ne prend jamais le lien d'un autre salon, ni un secret d'un autre salon", async () => {
+    const tout = { nouvelles: NEWS, encadrement: STAFF, victoires: NEWS, achats: ACHATS, duels: ACHATS, casino: ACHATS, marche: ACHATS };
+    expect(await salonLink("defaites", ENV, answering({ ...tout, defaites: null }))).toEqual({ link: null, source: "none", warning: null });
+    expect((await salonLink("defaites", ENV, answering(tout))).link).toBeNull();
+    expect((await salonLink("defaites", ENV, failing("panne"))).link).toBeNull();
+    expect((await salonLink("defaites", ENV, answering({ ...tout, defaites: STAFF }))).link).toBe(STAFF);
+  });
+});

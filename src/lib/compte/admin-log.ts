@@ -107,6 +107,7 @@ const ROBOT_SALONS: Record<string, string> = {
   duels: "le salon Discord des duels",
   casino: "le salon Discord du casino",
   marche: "le salon Discord du marché",
+  defaites: "le salon Discord des défaites",
 };
 
 /** L'état d'une zone de l'alliance, comme le journal l'écrit (migration 20261113001000). */

@@ -79,7 +79,7 @@ describe("les phrases", () => {
 describe("le salon des victoires", () => {
   const WINS = ROBOT_SALON_TEXTS.find((t) => t.id === "victoires")!;
   it("vient après les deux autres, avec son secret de secours", () => {
-    expect(ROBOT_SALON_TEXTS.map((t) => t.id)).toEqual(["nouvelles", "encadrement", "victoires", "alliance", "achats", "duels", "casino", "marche"]);
+    expect(ROBOT_SALON_TEXTS.map((t) => t.id)).toEqual(["nouvelles", "encadrement", "victoires", "alliance", "achats", "duels", "casino", "marche", "defaites"]);
     expect(WINS.secret).toBe("DISCORD_WEBHOOK_VICTOIRES");
   });
   it("un serveur sans sa migration ne le rend pas : la page montre les deux autres, sans erreur", () => {
@@ -145,7 +145,7 @@ describe("le salon des achats du village", () => {
 describe("le salon des duels", () => {
   const DUELS = ROBOT_SALON_TEXTS.find((t) => t.id === "duels")!;
   it("vient avant le casino, sans secret à lui, et suit le salon des achats sans lien ici", () => {
-    expect(ROBOT_SALON_TEXTS.at(-3)?.id).toBe("duels");
+    expect(ROBOT_SALON_TEXTS.at(-4)?.id).toBe("duels");
     expect(DUELS.secret).toBeNull();
     expect(DUELS.optional).toBe(true);
     expect(phraseSansReglage(DUELS)).toBe("Sans lien ici, les duels partent dans le salon des achats du village, ou dans celui des nouvelles s'il n'est pas branché.");
@@ -162,7 +162,7 @@ describe("le salon des duels", () => {
 describe("le salon du casino", () => {
   const CASINO = ROBOT_SALON_TEXTS.find((t) => t.id === "casino")!;
   it("vient avant le marché, sans secret à lui, et suit le salon des achats sans lien ici", () => {
-    expect(ROBOT_SALON_TEXTS.at(-2)?.id).toBe("casino");
+    expect(ROBOT_SALON_TEXTS.at(-3)?.id).toBe("casino");
     expect(CASINO.secret).toBeNull();
     expect(CASINO.optional).toBe(true);
     expect(phraseSansReglage(CASINO)).toBe("Sans lien ici, les gains du casino partent dans le salon des achats du village, ou dans celui des nouvelles s'il n'est pas branché.");
@@ -178,8 +178,8 @@ describe("le salon du casino", () => {
 
 describe("le salon du marché", () => {
   const MARCHE = ROBOT_SALON_TEXTS.find((t) => t.id === "marche")!;
-  it("vient en dernier, sans secret à lui, et suit le salon des achats sans lien ici", () => {
-    expect(ROBOT_SALON_TEXTS.at(-1)?.id).toBe("marche");
+  it("n'a pas de secret à lui, et suit le salon des achats sans lien ici", () => {
+    expect(ROBOT_SALON_TEXTS.at(-2)?.id).toBe("marche");
     expect(MARCHE.secret).toBeNull();
     expect(MARCHE.optional).toBe(true);
     expect(phraseSansReglage(MARCHE)).toBe("Sans lien ici, les offres et demandes du marché partent dans le salon des achats du village, ou dans celui des nouvelles s'il n'est pas branché.");
@@ -188,5 +188,16 @@ describe("le salon du marché", () => {
     const sept = ["nouvelles", "encadrement", "victoires", "alliance", "achats", "duels", "casino"] as const;
     expect(parseDiscordSalons(answer(sept.map((s) => unset(s))))?.map((s) => s.id)).toEqual([...sept]);
     expect(parseDiscordSalons(answer([...sept.map((s) => unset(s)), unset("marche")]))?.map((s) => s.id)).toEqual([...sept, "marche"]);
+  });
+});
+
+describe("le salon des défaites", () => {
+  const DEFAITES = ROBOT_SALON_TEXTS.find((t) => t.id === "defaites")!;
+  it("est privé : ni secret ni salon de repli, rien ne part sans lien ici", () => {
+    expect(DEFAITES.secret).toBeNull();
+    expect(DEFAITES.repli).toBeUndefined();
+    expect(DEFAITES.optional).toBe(true);
+    expect(phraseSansReglage(DEFAITES)).toBe("Rien ne part dans ce salon tant qu'il n'est pas branché ici.");
+    expect(DEFAITES.intro).toContain("salon privé");
   });
 });

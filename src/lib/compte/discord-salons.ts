@@ -7,7 +7,7 @@
  */
 import { lastSendSentence, outcomeSentence, type LastSend, type SendOutcome } from "./discord-appels";
 
-export type RobotSalonId = "nouvelles" | "encadrement" | "victoires" | "alliance" | "achats" | "duels" | "casino" | "marche";
+export type RobotSalonId = "nouvelles" | "encadrement" | "victoires" | "alliance" | "achats" | "duels" | "casino" | "marche" | "defaites";
 
 export interface RobotSalonText {
   id: RobotSalonId;
@@ -101,6 +101,15 @@ export const ROBOT_SALON_TEXTS: readonly RobotSalonText[] = [
     intro: "Chaque nouvelle offre et demande du marché des Gaulois, en image, quelques minutes après qu'elle est posée, dans un salon où les membres peuvent en parler.",
     secret: null,
     repli: { phrase: "Sans lien ici, les offres et demandes du marché partent dans le salon des achats du village, ou dans celui des nouvelles s'il n'est pas branché.", etat: "Suit les achats" },
+    optional: true,
+  },
+  {
+    // Migration 20261226000600 (demande du pilote, 26 décembre 2026) : réservé à l'équipe gauloise. Ni secret ni salon de repli :
+    // sans lien ici, une défaite ne part nulle part.
+    id: "defaites",
+    title: "Le salon des défaites",
+    intro: "Chaque défaite du clan, en image animée : la partie rejouée, et les points gagnés et perdus de chaque Gaulois sur 30 jours. Choisissez un salon privé de l'équipe gauloise.",
+    secret: null,
     optional: true,
   },
 ];
