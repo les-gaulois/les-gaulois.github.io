@@ -114,7 +114,7 @@ try {
     official,
     now,
     lirePartie: (id) => readVictoryGame(id, fetch, sleep),
-    estMembre: (id) => isClanMember(api, id, clan.tag),
+    estMembre: async (id) => (await isClanMember(api, id, clan.tag)) !== false,
     // Il faut les sessions du mois : sans la collecte, pas de bilan plutôt qu'un bilan faux.
     lireBilans: async (ids, session) =>
       collected ? lireBilans30Jours(ids, session, { api, sessions: parPartie, tag: clan.tag, jusqua: Date.now() + 60_000, log: (l) => console.log(l.replace(/^Victoires/, "Défaites")) }) : new Map(),

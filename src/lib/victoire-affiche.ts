@@ -42,6 +42,9 @@ const CLAIR = "#C9D6F5";
 const PALE = "#AFC0E8";
 const BLEU = "#8FB4FF";
 const ROUGE = "#FF8A93";
+/** La raison d'un bilan absent, « en rouge vive » (le pilote, 27 décembre 2026) : contraste de 5,3 sur le marine du panneau. */
+export const ALERTE = "#FF4050";
+export const SANS_PSEUDO = "Pas de pseudo public sur OpenFront";
 /** L'orange d'une perte, déjà celui d'une baisse sur les images du robot. */
 export const PERTE = "#FF9A4A";
 /** Les points gagnés, à la demande du pilote (26 décembre 2026) ; leur signe « + » les dit aussi. */
@@ -243,9 +246,11 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
   const nous = equipeGagnante(camps);
   const couleurs = nuances(camps, nous, etat);
   const encres = palette(couleurs, nous);
-  const lignes = (v.postes ?? [])
-    .flatMap((p) => (p.id && bilans?.has(p.id) ? [{ name: p.name, bilan: bilans.get(p.id)! }] : []))
-    .sort((a, b) => b.bilan.total - a.bilan.total || (a.name < b.name ? -1 : 1));
+  const lignes = [
+    ...(v.postes ?? []).flatMap((p) => (p.id && bilans?.has(p.id) ? [{ name: p.name, bilan: bilans.get(p.id)! }] : [])).sort((a, b) => b.bilan.total - a.bilan.total || (a.name < b.name ? -1 : 1)),
+    // Sans pseudo public, pas de points, et la raison en rouge : le joueur sait quoi faire pour les voir.
+    ...(bilans ? (v.postes ?? []).filter((p) => p.sansPseudo).map((p) => ({ name: p.name, bilan: null, sansPseudo: true })) : []),
+  ];
   const vue = cadrer(etat, nous, lignes.length > 0 ? W - PANNEAU : W);
   const enPixels = (x: number, y: number) => surLaVue(vue, x, y);
 
@@ -364,7 +369,7 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
   const parts = surLaCarte
     .map((p) => {
       const bilan = p.id ? bilans?.get(p.id) : undefined;
-      return `${p.name}, ${partDite(p.part)}${bilan ? `, ${pointsSignes(bilan.total)} sur ${JOURS_DU_BILAN} jours` : ""}`;
+      return `${p.name}, ${partDite(p.part)}${bilan ? `, ${pointsSignes(bilan.total)} sur ${JOURS_DU_BILAN} jours` : bilans && p.sansPseudo ? `, ${SANS_PSEUDO.toLowerCase().replace("openfront", "OpenFront")}` : ""}`;
     });
   const mots = (n: number) => `${debut}.${n > 0 && parts.length > 0 ? ` À la fin : ${parts.slice(0, n).join(" ; ")}.` : ""}`;
   return { fixe, conquete, mots };
@@ -556,12 +561,12 @@ function panneauDesPoints(toutes: Habits["lignes"], texte: Habits["texte"], font
   const pas = Math.min(112, (H - BAS - haut - 30 - (reste > 0 ? 34 : 0)) / montrees.length);
   const taille = Math.min(34, pas * 0.36);
   let out = texte({ text: `Leurs points sur ${JOURS_DU_BILAN} jours`, x: gauche, y: haut, size: 25, color: CLAIR });
-  montrees.forEach(({ name, bilan: b }, i) => {
+  montrees.forEach(({ name, bilan: b, sansPseudo }, i) => {
     const y = haut + 20 + i * pas;
     const [y1, y2] = [y + pas * 0.44, y + pas * 0.8];
     if (!b) {
       out += `<rect x="${gauche}" y="${nb(y)}" width="${droite - gauche}" height="1.5" fill="${BLANC}" fill-opacity=".22"/>`;
-      out += texte({ ...fitted(name, "strong", taille, Math.min(18, taille), droite - gauche, fonts.width), x: gauche, y: y1 }) + texte({ text: "ses parties ne se lisent pas", x: gauche, y: y2, size: taille * 0.7, color: CLAIR });
+      out += texte({ ...fitted(name, "strong", taille, Math.min(18, taille), droite - gauche, fonts.width), x: gauche, y: y1 }) + texte({ ...fitted(sansPseudo ? SANS_PSEUDO : "ses parties ne se lisent pas", "strong", taille * 0.7, 10, droite - gauche, fonts.width), x: gauche, y: y2, color: sansPseudo ? ALERTE : CLAIR });
       return;
     }
     const total = pointsSignes(b.total);
@@ -585,7 +590,7 @@ interface Habits {
   siteUrl: string;
   comptesFinaux: readonly number[];
   /** Les lignes du panneau des points, du plus grand total au plus petit. */
-  lignes: readonly { name: string; bilan: Bilan30Jours | null }[];
+  lignes: readonly { name: string; bilan: Bilan30Jours | null; sansPseudo?: boolean }[];
   /** Les Gaulois que la carte ne montre pas (plus de terre, ou hors du cadre), puis ceux qui sont seulement comptés : dans l'en-tête. */
   horsCarte: readonly string[];
   texte: (t: Partial<CardText> & { text: string; x: number; y: number; size: number }) => string;

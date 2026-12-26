@@ -6,7 +6,7 @@ import { COULEUR_EQUIPE, COULEUR_GAULOIS, EtatFinalMeta, type EtatFinal, type Rg
 import { GazetteFonts, type CardText } from "../../src/lib/gazette-image";
 import { imagesDuFilm } from "../../src/lib/rejeu/film";
 import { ouvrirFilmBrut, UNITES_DU_FILM } from "../../src/lib/rejeu/film-brut";
-import { compterBatiments, descriptionDeLAffiche, GAIN, gifOuAffiche, jusquAuxCotes, MAX_OCTETS_GIF, partDite, PERTE, pointsSignes, preparerAffiche, rythmeDuGif, suivreLesTerritoires } from "../../src/lib/victoire-affiche";
+import { compterBatiments, descriptionDeLAffiche, ALERTE, GAIN, gifOuAffiche, jusquAuxCotes, MAX_OCTETS_GIF, partDite, PERTE, pointsSignes, preparerAffiche, rythmeDuGif, SANS_PSEUDO, suivreLesTerritoires } from "../../src/lib/victoire-affiche";
 import { AFFICHE, cadrer, equipeGagnante, nuances, palette, peindre, poserBlocs, territoires, tramer, type Boite } from "../../src/lib/victoire-carte";
 import type { Victory } from "../../src/lib/victoires";
 import { TENUE_DE_DEPART } from "../../supabase/functions/code-discord/gaulois.ts";
@@ -227,12 +227,32 @@ describe("l'affiche", () => {
     const couleur = (t: string) => [...new Set(ecrits.filter((e) => e.text === t).map((e) => e.color))];
     expect(["+23,85", "+24,75", "+4,90"].map(couleur)).toEqual([[GAIN], [GAIN], [GAIN]]);
     expect([couleur("−0,90"), couleur("−0,22"), couleur("0")]).toEqual([[PERTE], [PERTE], ["#C9D6F5"]]);
-    // Beta est anonyme : nommé sur la carte, sans bilan.
+    // Beta n'a pas de bilan, et rien ne dit pourquoi : nommé sur la carte seulement.
     expect(ecrits.filter((t) => t.text === "Beta" && t.anchor !== "middle")).toEqual([]);
     // Les noms posés sur la carte restent à gauche du panneau.
     for (const e of ecrits.filter((t) => t.anchor === "middle")) expect(e.x + FONTS.width(e.text, e.font, e.size) / 2).toBeLessThanOrEqual(AFFICHE.largeur - 430);
     expect(affiche.mots(6)).toContain("Alpha, 35,7 % des terres, −0,22 sur 30 jours");
     expect([pointsSignes(0), pointsSignes(1.5)]).toEqual(["0", "+1,50"]);
+  });
+  it("dit en rouge vif, sous les autres, pourquoi un membre sans pseudo public n'a pas de points", async () => {
+    const { fonts, ecrits } = polices();
+    const v = { ...VICTOIRE, postes: VICTOIRE.postes!.map((p) => (p.id ? p : { ...p, sansPseudo: true as const })) };
+    const alpha = new Map<string, Bilan30Jours>([["id-alpha", { victoires: 0, defaites: 2, gagnes: 0, perdus: -0.22, total: -0.22 }]]);
+    const affiche = await preparer(fonts, v, alpha);
+    const auPanneau = (t: string) => ecrits.find((e) => e.text === t && e.anchor !== "middle" && e.x > AFFICHE.largeur - 430)!;
+    const raison = auPanneau(SANS_PSEUDO);
+    expect(raison.color).toBe(ALERTE);
+    expect(raison.x + FONTS.width(raison.text, raison.font, raison.size)).toBeLessThanOrEqual(AFFICHE.largeur - 36);
+    expect(auPanneau("Beta").y).toBeGreaterThan(auPanneau("Alpha").y);
+    expect(raison.y).toBeGreaterThan(auPanneau("Beta").y);
+    expect(affiche.mots(6)).toMatch(/Beta, [\d,]+ % des terres, pas de pseudo public sur OpenFront/);
+    // Personne au pseudo public : la raison s'affiche quand même. Points non lus à ce passage : pas de panneau du tout.
+    ecrits.length = 0;
+    await preparer(fonts, v, new Map());
+    expect(auPanneau(SANS_PSEUDO)).toBeDefined();
+    ecrits.length = 0;
+    await preparer(fonts, v);
+    expect(ecrits.some((e) => e.text === SANS_PSEUDO)).toBe(false);
   });
   it("garde le crédit entier dans la description, même avec de longs noms", () => {
     const long = Array.from({ length: 6 }, (_, i) => ({ name: `${i}`.repeat(40), id: null }));

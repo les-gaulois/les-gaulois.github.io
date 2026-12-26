@@ -136,6 +136,8 @@ export interface CrewMember {
   /** L'identifiant public d'un membre avec pseudo, pour le lien vers sa fiche, déjà publique. `null` : pas de fiche. */
   id: string | null;
 }
+/** Un membre posé sur l'affiche. `client` : son identifiant dans la partie ; `sansPseudo` : sa fiche dit qu'il n'a pas de pseudo public. */
+export type Poste = CrewMember & { client: string | null; sansPseudo?: true };
 
 export interface Victory {
   id: string;
@@ -171,7 +173,7 @@ export interface Victory {
    */
   clients?: string[];
   /** Ceux que `crew` nomme, avec leur identifiant dans la partie : leur Gaulois et leur nom se posent sur leur territoire. */
-  postes?: (CrewMember & { client: string | null })[];
+  postes?: Poste[];
   /** L'équipe gagnante, celle du clan (`winner` de la partie) ; `null` dans une partie sans équipes. */
   team?: string | null;
 }
@@ -229,14 +231,14 @@ export function toVerify(game: ApiVictoryGame, members: StoredMembers | null, ta
 /**
  * Le message d'une victoire : la session, et le détail de la partie pour la carte, la durée et les membres qui y ont joué.
  * `confirmed` : les identifiants hors de la liste du clan dont l'appartenance au clan vient d'être vérifiée. `official` : les
- * tags du classement officiel, dans son ordre, pour les clans en face.
+ * tags du classement officiel, dans son ordre, pour les clans en face. `anonymes` : ceux de `confirmed` sans pseudo public.
  */
-export function victoryOf(session: StoredSession, game: ApiVictoryGame, members: StoredMembers | null, tag: string, confirmed: ReadonlySet<string> = new Set(), official: readonly string[] = []): Victory {
+export function victoryOf(session: StoredSession, game: ApiVictoryGame, members: StoredMembers | null, tag: string, confirmed: ReadonlySet<string> = new Set(), official: readonly string[] = [], anonymes: ReadonlySet<string> = new Set()): Victory {
   const known = namedMembers(members);
   const crew: CrewMember[] = [];
   const linked = new Set<string>();
   const clients: string[] = [];
-  const postes: (CrewMember & { client: string | null })[] = [];
+  const postes: Poste[] = [];
   let unnamed = 0;
   let outsiders = 0;
   for (const p of game.info.players) {
@@ -253,7 +255,7 @@ export function victoryOf(session: StoredSession, game: ApiVictoryGame, members:
     const name = crewName(p.username) || (pseudo ? crewName(pseudo) : "");
     if (name) {
       crew.push({ name, id });
-      postes.push({ name, id, client: p.clientID ?? null });
+      postes.push({ name, id, client: p.clientID ?? null, ...(p.publicID && anonymes.has(p.publicID) ? { sansPseudo: true as const } : {}) });
     } else unnamed++;
   }
   const winner = game.info.winner;
@@ -306,12 +308,13 @@ export async function readVictoryGame(gameId: string, get: typeof fetch, sleep: 
 
 /**
  * Le joueur est-il membre du clan, d'après sa fiche publique d'OpenFront ? Seuls les tags de ses clans sont lus. Un compte
- * inconnu (404, par exemple supprimé) n'est pas membre. Lève une erreur si la fiche ne se lit pas : la victoire attend.
+ * inconnu (404, par exemple supprimé) n'est pas membre. « anonyme » : membre, et la fiche dit qu'il n'a pas de pseudo public. Lève une erreur si la fiche ne se lit pas : la victoire attend.
  */
-export async function isClanMember(api: ApiClient, publicID: string, tag: string): Promise<boolean> {
+export async function isClanMember(api: ApiClient, publicID: string, tag: string): Promise<boolean | "anonyme"> {
   try {
-    const { clans } = await api.get(`/player/${encodeURIComponent(publicID)}`, ApiPlayerClans);
-    return clans.some((c) => c.tag.toUpperCase() === tag.toUpperCase());
+    const { clans, username } = await api.get(`/player/${encodeURIComponent(publicID)}`, ApiPlayerClans);
+    const membre = clans.some((c) => c.tag.toUpperCase() === tag.toUpperCase());
+    return membre && username === null ? "anonyme" : membre;
   } catch (e) {
     if (e instanceof Error && e.message.startsWith("HTTP 404 ")) return false;
     // Le message de l'API contient le chemin, donc l'identifiant : il n'en sort pas.
@@ -385,7 +388,7 @@ export interface VictoryPassDeps {
   now: Date;
   readGame: (gameId: string) => Promise<ApiVictoryGame>;
   /** Vérifie qu'un porteur du tag est membre du clan. Lève une erreur sans réponse lisible : la victoire attend le passage suivant. */
-  isMember: (publicID: string) => Promise<boolean>;
+  isMember: (publicID: string) => Promise<boolean | "anonyme">;
   send: (victory: Victory) => Promise<boolean>;
   pause: (ms: number) => Promise<void>;
   /** Après chaque message accepté, l'état à écrire tout de suite : un passage coupé en route ne renverra pas ce qui est parti. */
@@ -478,7 +481,7 @@ export async function victoryPass({ stored, sessions, members, tag, official = [
   if (asked > 0) log(`Victoires : ${asked > 1 ? `${asked} victoires à renvoyer` : "1 victoire à renvoyer"} (config/victoires-rattrapage.json).`);
   if (todo.length > MAX_PER_PASS) log(`Victoires : ${todo.length - MAX_PER_PASS} de plus attendent le passage suivant.`);
   // Un même joueur revient souvent dans la soirée : il n'est vérifié qu'une fois par passage.
-  const checked = new Map<string, boolean>();
+  const checked = new Map<string, boolean | "anonyme">();
   let sent = 0;
   let waiting = 0;
   let failed = false;
@@ -553,6 +556,7 @@ export async function victoryPass({ stored, sessions, members, tag, official = [
     // Les porteurs du tag hors de la liste relue : vérifiés un par un. Si une fiche ne se lit pas, la victoire attend le passage
     // suivant plutôt que de partir avec un Gaulois compté au lieu d'être nommé : un message posté ne se corrige pas.
     const confirmed = new Set<string>();
+    const anonymes = new Set<string>();
     let unreadable = false;
     for (const id of toVerify(game, members, tag)) {
       if (!checked.has(id)) {
@@ -563,7 +567,9 @@ export async function victoryPass({ stored, sessions, members, tag, official = [
           break;
         }
       }
-      if (checked.get(id)) confirmed.add(id);
+      const membre = checked.get(id);
+      if (membre) confirmed.add(id);
+      if (membre === "anonyme") anonymes.add(id);
     }
     if (unreadable) {
       // L'identifiant d'un joueur n'est jamais écrit, même ici.
@@ -572,7 +578,7 @@ export async function victoryPass({ stored, sessions, members, tag, official = [
     }
     if (sent > 0 || spoke) await pause(PAUSE_MS);
     spoke = false;
-    if (!(await send(victoryOf(session, game, members, tag, confirmed, official)))) {
+    if (!(await send(victoryOf(session, game, members, tag, confirmed, official, anonymes)))) {
       failed = true;
       break;
     }

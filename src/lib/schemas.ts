@@ -156,6 +156,8 @@ export const ApiPlayerClans = z.object({
     .array(z.object({ tag: z.string() }))
     .nullable()
     .transform((v) => v ?? []),
+  /** `null` : le compte n'a pas de pseudo public. Absent : la fiche ne le dit pas. */
+  username: z.string().nullable().optional(),
 });
 
 const PlayerGameResult = z.enum(["victory", "defeat", "incomplete"]);

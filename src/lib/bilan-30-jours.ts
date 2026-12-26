@@ -8,7 +8,7 @@
  *     ses Gaulois, sans partage. Une partie sans session du clan, ou seul contre des robots, ne compte pas ;
  *   - la partie de l'image comprise, la dernière.
  * Les points sont comptés en centièmes entiers. Seuls les membres au pseudo public ont un bilan : un membre anonyme est nommé
- * sur l'image comme dans la partie, mais son bilan n'est pas montré. Une liste qui ne se lit pas en entier ne donne pas de bilan
+ * sur l'image comme dans la partie, et le panneau dit qu'il n'a pas de pseudo public à la place de ses points. Une liste qui ne se lit pas en entier ne donne pas de bilan
  * (pas de données, ce n'est pas zéro).
  */
 import type { ApiClient } from "./pipeline";

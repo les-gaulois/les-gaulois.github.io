@@ -108,6 +108,12 @@ describe("victoryOf", () => {
     expect(v.unnamed).toBe(1);
     expect(v.postes).toContainEqual({ name: "alpha", id: "id-alpha", client: null });
   });
+  it("marque sur l'affiche les seuls membres que leur fiche dit sans pseudo public", () => {
+    const [cache] = [...CONFIRMED];
+    const marques = (anonymes: Set<string>) => victoryOf(session("x", "2026-11-11T17:00:00.000Z"), GAME, MEMBERS, "GAL", CONFIRMED, [], anonymes).postes!.filter((p) => p.sansPseudo);
+    expect(marques(new Set([cache!]))).toEqual([{ name: "Caché", id: null, client: "c3", sansPseudo: true }]);
+    expect(marques(new Set())).toEqual([]);
+  });
   it("ne nomme jamais un porteur du tag que rien ne donne membre du clan", () => {
     const v = victoryOf(session("x", "2026-11-11T17:00:00.000Z"), GAME, MEMBERS, "GAL");
     expect(v.crew.map((p) => p.name)).toEqual(["alpha", "Zoé en jeu"]);
@@ -276,6 +282,10 @@ describe("isClanMember", () => {
   const api = (status: number, body: unknown) => new ApiClient({ fetch: (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch, sleep: async () => {}, delayMs: 0 });
   it("lit les clans de la fiche publique du joueur", async () => {
     expect(await isClanMember(api(200, { publicId: "x", username: "Caché", stats: {}, clans: [{ tag: "gal", role: "member" }] }), "x", "GAL")).toBe(true);
+    // Sans pseudo public : membre, et la fiche le dit. Une fiche qui n'en parle pas n'est pas « anonyme ».
+    expect(await isClanMember(api(200, { username: null, clans: [{ tag: "GAL" }] }), "x", "GAL")).toBe("anonyme");
+    expect(await isClanMember(api(200, { username: null, clans: [{ tag: "UN" }] }), "x", "GAL")).toBe(false);
+    expect(await isClanMember(api(200, { clans: [{ tag: "GAL" }] }), "x", "GAL")).toBe(true);
     expect(await isClanMember(api(200, { clans: [{ tag: "UN" }] }), "x", "GAL")).toBe(false);
     expect(await isClanMember(api(200, { clans: null }), "x", "GAL")).toBe(false);
   });
