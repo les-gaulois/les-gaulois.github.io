@@ -1,0 +1,277 @@
+import { gzipSync } from "node:zlib";
+import sharp from "sharp";
+import { describe, expect, it } from "vitest";
+import type { Bilan30Jours } from "../../src/lib/bilan-30-jours";
+import { COULEUR_EQUIPE, COULEUR_GAULOIS, EtatFinalMeta, type EtatFinal, type Rgb } from "../../src/lib/carte-finale";
+import { GazetteFonts, type CardText } from "../../src/lib/gazette-image";
+import { imagesDuFilm } from "../../src/lib/rejeu/film";
+import { ouvrirFilmBrut, UNITES_DU_FILM } from "../../src/lib/rejeu/film-brut";
+import { compterBatiments, descriptionDeLAffiche, gifOuAffiche, imagesMontrees, jusquAuxCotes, MAX_OCTETS_GIF, partDite, pointsSignes, preparerAffiche } from "../../src/lib/victoire-affiche";
+import { AFFICHE, cadrer, equipeGagnante, nuances, palette, peindre, poserBlocs, territoires, tramer, type Boite } from "../../src/lib/victoire-carte";
+import type { Victory } from "../../src/lib/victoires";
+import { TENUE_DE_DEPART } from "../../supabase/functions/code-discord/gaulois.ts";
+import { familierDe } from "../../supabase/functions/code-discord/familiers/index.ts";
+
+const TERRE = 0x80;
+const [L, H] = [160, 100];
+/** Une carte inventée : une île au milieu d'une mer ; à gauche deux Gaulois et leur équipier, à droite un adversaire. */
+const JOUEURS = [
+  { n: 1, client: "c1", equipe: "Red", type: "HUMAN" },
+  { n: 2, client: "c2", equipe: "Red", type: "HUMAN" },
+  { n: 3, client: "c8", equipe: "Red", type: "HUMAN" },
+  { n: 4, client: "c9", equipe: "Blue", type: "HUMAN" },
+];
+const proprietaire = (x: number, y: number) => (x < 10 || x >= 150 || y < 10 || y >= 90 ? 0 : x < 60 ? 1 : x < 90 ? (y < 50 ? 2 : 3) : 4);
+const grille = () => {
+  const terrain = new Uint8Array(L * H);
+  const proprio = new Uint16Array(L * H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < L; x++) {
+      const n = proprietaire(x, y);
+      if (n) [terrain[y * L + x], proprio[y * L + x]] = [TERRE | 3, n];
+    }
+  }
+  return { terrain, proprio };
+};
+const BATIMENTS: [number, number, number, number, number, number][] = [
+  [0, 20, 20, 1, 3, 0],
+  [0, 25, 70, 1, 1, 1],
+  [5, 70, 60, 3, 1, 0],
+  [0, 120, 40, 4, 1, 0],
+];
+const etat = (): EtatFinal => ({ format: 1, partie: "abc123", commit: "a".repeat(40), largeur: L, hauteur: H, tours: 21, toursFiche: 21, empreintes: 2, joueurs: JOUEURS, batiments: BATIMENTS, retombees: new Uint8Array(L * H), ...grille() }) as EtatFinal;
+
+const VICTOIRE: Victory = {
+  id: "abc123",
+  start: "2026-12-26T17:49:00.000Z",
+  map: "World",
+  seconds: 720,
+  format: "Trios",
+  gaulois: 3,
+  players: 20,
+  points: 4.9,
+  crew: [{ name: "Alpha", id: "id-alpha" }, { name: "Beta", id: null }, { name: "Gamma", id: "id-gamma" }],
+  unnamed: 1,
+  outsiders: 0,
+  rivals: ["UN"],
+  clients: ["c1", "c2", "c3"],
+  // Gamma a quitté la carte avant la fin : pas de territoire, son nom passe dans l'en-tête.
+  postes: [{ name: "Alpha", id: "id-alpha", client: "c1" }, { name: "Beta", id: null, client: "c2" }, { name: "Gamma", id: "id-gamma", client: "c3" }],
+  team: "Red",
+};
+
+const varint = (sortie: number[], v: number) => {
+  while (v >= 0x80) {
+    sortie.push((v & 0x7f) | 0x80);
+    v = Math.floor(v / 128);
+  }
+  sortie.push(v);
+};
+/** Le film brut de la même partie : trois images, l'île se remplit de gauche à droite, une ville à la deuxième. */
+function filmBrut(autre: (octets: number[]) => void = () => {}) {
+  const { pas, images } = imagesDuFilm(20);
+  const meta = { format: 1, partie: "abc123", commit: "a".repeat(40), largeur: L, hauteur: H, tours: 21, toursFiche: 21, empreintes: 2, joueurs: JOUEURS, film: { facteur: 1, largeur: L, hauteur: H, pas, images, unites: [...UNITES_DU_FILM] } };
+  const { terrain, proprio } = grille();
+  const octets: number[] = [...terrain];
+  [[0, 40], [40, 90], [90, L]].forEach(([de, a], k) => {
+    const changees = [...proprio.keys()].filter((i) => proprio[i] !== 0 && i % L >= de! && i % L < a!);
+    varint(octets, changees.length);
+    let avant = -1;
+    for (const i of changees) {
+      varint(octets, i - avant - 1);
+      varint(octets, proprio[i]! * 2);
+      avant = i;
+    }
+    varint(octets, k === 1 ? 1 : 0);
+    if (k === 1) for (const v of [7 * 2 + 1, 0, 20, 20, 1, 1, 0]) varint(octets, v);
+  });
+  autre(octets);
+  return { meta: JSON.stringify(meta), film: gzipSync(Uint8Array.from(octets)) };
+}
+
+const FONTS = new GazetteFonts(process.cwd());
+/** Les vraies polices, en notant chaque texte écrit. */
+function polices() {
+  const ecrits: CardText[] = [];
+  const fonts = Object.assign(Object.create(FONTS) as GazetteFonts, {
+    paths: (t: CardText) => {
+      ecrits.push(t);
+      return FONTS.paths(t);
+    },
+  });
+  return { fonts, ecrits, textes: () => ecrits.map((t) => t.text) };
+}
+const FAMILIER = "grand-duc";
+const preparer = (fonts: GazetteFonts, v = VICTOIRE, bilans?: ReadonlyMap<string, Bilan30Jours>) =>
+  preparerAffiche({ etat: etat(), victoire: v, tag: "GAL", siteUrl: "https://les-gaulois.github.io", fonts, root: process.cwd(), gaulois: new Map([["id-alpha", TENUE_DE_DEPART]]), familiers: new Map([["id-alpha", FAMILIER]]), bilans });
+
+describe("la carte de l'affiche", () => {
+  const couleurs = new Map<number, Rgb>([[1, COULEUR_GAULOIS], [2, COULEUR_GAULOIS], [3, COULEUR_EQUIPE], [4, [200, 60, 40]]]);
+  const nous = equipeGagnante(couleurs);
+  it("reconnaît l'équipe gagnante, et donne une nuance à chacun", () => {
+    expect([...nous]).toEqual([1, 2, 3]);
+    const n = nuances(couleurs);
+    expect(n.get(1)).not.toEqual(n.get(2));
+    expect(n.get(1)).toEqual(COULEUR_GAULOIS);
+  });
+  it("montre la carte entière quand l'équipe est partout, un coin quand elle n'y tient que lui", () => {
+    const { proprio } = grille();
+    expect(cadrer({ largeur: L, hauteur: H, proprio }, new Set()).entiere).toBe(true);
+    const grande = { largeur: 1000, hauteur: 600, proprio: new Uint16Array(600_000) };
+    for (let y = 400; y < 500; y++) grande.proprio.fill(1, y * 1000 + 700, y * 1000 + 850);
+    const vue = cadrer(grande, nous);
+    expect(vue.entiere).toBe(false);
+    // Le coin est en entier entre l'en-tête et le pied, et la vue ne sort pas de la carte.
+    expect((700 - vue.x) / vue.ech).toBeGreaterThan(0);
+    expect((850 - vue.x) / vue.ech).toBeLessThan(AFFICHE.largeur);
+    expect((400 - vue.y) / vue.ech).toBeGreaterThanOrEqual(AFFICHE.haut);
+    expect((500 - vue.y) / vue.ech).toBeLessThanOrEqual(AFFICHE.hauteur - AFFICHE.bas);
+    expect(vue.x).toBeGreaterThanOrEqual(0);
+    expect(vue.x + AFFICHE.largeur * vue.ech).toBeLessThanOrEqual(1000);
+  });
+  it("compte la part des terres et se tient au milieu du plus grand carré", () => {
+    const e = etat();
+    const t = territoires(e, new Set([1, 2]), cadrer(e, new Set()));
+    expect(t.get(1)!.part).toBeCloseTo(50 / 140, 5);
+    expect(t.get(2)!.part).toBeCloseTo((30 * 40) / (140 * 80), 5);
+    expect(t.get(2)!.centre).toMatchObject({ cote: 30, x: 75 });
+    expect(t.has(4)).toBe(false);
+  });
+  it("trace le front en clair contre l'adversaire, jamais entre équipiers, et laisse la mer", () => {
+    const e = etat();
+    const trame = tramer(e, { x: 0, y: 0, ech: 1 }, L, H);
+    const image = peindre(trame, e.proprio, e.retombees, palette(couleurs, nous), 1);
+    const en = (x: number, y: number) => [...image.subarray((y * L + x) * 3, (y * L + x) * 3 + 3)];
+    expect(en(89, 30)).toEqual([240, 246, 255]);
+    expect(en(59, 30)).not.toEqual([240, 246, 255]);
+    expect(en(2, 2)).toEqual([...trame.fond.subarray((2 * L + 2) * 3, (2 * L + 2) * 3 + 3)]);
+  });
+  it("ne pose aucun bloc sur un autre, ni sur la petite carte, ni hors de sa zone", () => {
+    const zone: Boite = { x: 12, y: 146, w: 1576, h: 696 };
+    const mini: Boite = { x: 1300, y: 158, w: 250, h: 160 };
+    const poses = poserBlocs(Array.from({ length: 10 }, (_, i) => ({ cx: 1290 + i * 5, cy: 250, w: 200, h: 170 })), zone, [mini]);
+    const croise = (a: Boite, b: Boite) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    poses.forEach((a, i) => {
+      expect(a.x >= zone.x && a.y >= zone.y && a.x + a.w <= zone.x + zone.w && a.y + a.h <= zone.y + zone.h).toBe(true);
+      for (const b of [mini, ...poses.slice(i + 1)]) expect(croise(a, b)).toBe(false);
+    });
+  });
+});
+
+describe("les constructions venues du rejeu", () => {
+  const lus = (batiments: unknown) => EtatFinalMeta.parse({ ...etat(), batiments }).batiments;
+  it("compte les constructions finies de l'équipe, pas les chantiers ni celles des autres", () => {
+    expect(compterBatiments(BATIMENTS, new Set([1, 2, 3]))).toEqual([1, 0, 0, 0, 0, 1, 0]);
+  });
+  it("des constructions illisibles manquent seulement : elles n'écartent pas la description de la carte", () => {
+    expect(lus(BATIMENTS)).toEqual(BATIMENTS);
+    for (const mauvais of ["x", [[9, 1, 1, 1, 1, 0]], [[0, -1, 1, 1, 1, 0]], [[0, 1, 1, 1, 1]], undefined]) expect(lus(mauvais)).toBeUndefined();
+  });
+});
+
+describe("l'affiche", () => {
+  it("nomme les seuls Gaulois de la victoire, avec leur part des terres, et porte tout le crédit", async () => {
+    expect(familierDe(FAMILIER)).not.toBeNull();
+    const { fonts, ecrits, textes } = polices();
+    const affiche = await preparer(fonts);
+    expect(await sharp(affiche.fixe).metadata()).toMatchObject({ format: "png", width: AFFICHE.largeur, height: AFFICHE.hauteur });
+    expect(textes()).toEqual(expect.arrayContaining(["Alpha", "35,7 % des terres", "Beta", "10,7 % des terres", "avec Gamma, 1 Gaulois sans nom", "contre [UN]", "+4,90", "12 min", "ville", "silo"]));
+    // L'équipier et l'adversaire tiennent des terres : leur nom ni leur identifiant n'y sont.
+    expect(textes().join(" ")).not.toMatch(/c8|c9|id-/);
+    expect(affiche.mots(6)).toMatch(/en nuances de bleu les terres de l'équipe des Gaulois, dans d'autres couleurs celles des adversaires\. À la fin : Alpha, 35,7 % des terres ; Beta, 10,7 % des terres\.$/);
+    expect(affiche.mots(1)).not.toContain("Beta");
+    // Sans bilans, pas de panneau.
+    expect(textes().join(" ")).not.toContain("30 jours");
+    const credit = textes().join(" ");
+    for (const mention of ["© OpenFront and Contributors, CC BY-SA 4.0", "resources/maps/world", "creativecommons.org/licenses/by-sa/4.0"]) expect(credit).toContain(mention);
+    // Rien ne dépasse des bords.
+    for (const t of ecrits) {
+      const w = FONTS.width(t.text, t.font, t.size);
+      const x = t.anchor === "end" ? t.x - w : t.anchor === "middle" ? t.x - w / 2 : t.x;
+      expect(x, t.text).toBeGreaterThanOrEqual(0);
+      expect(x + w, t.text).toBeLessThanOrEqual(AFFICHE.largeur);
+    }
+  });
+  it("tient avec de longs noms et de grands nombres, chiffres du pied compris", async () => {
+    const { fonts, ecrits } = polices();
+    const etatPlein = { ...etat(), batiments: Array.from({ length: 7_000 }, (_, i) => [i % 7, 20, 20, 1, 1, 0] as [number, number, number, number, number, number]) };
+    const v = { ...VICTOIRE, seconds: 9_000, points: 123.45, gaulois: 38, players: 125, postes: VICTOIRE.postes!.map((p) => ({ ...p, name: "W".repeat(27) })) };
+    await preparerAffiche({ etat: etatPlein, victoire: v, tag: "GAL", siteUrl: "https://les-gaulois.github.io", fonts, root: process.cwd(), gaulois: new Map(), familiers: new Map() });
+    const pied = ecrits.filter((t) => t.y === AFFICHE.hauteur - 112).map((t) => [t.x, t.x + FONTS.width(t.text, t.font, t.size)] as const).sort((a, b) => a[0] - b[0]);
+    pied.forEach(([, fin], i) => i + 1 < pied.length && expect(fin).toBeLessThanOrEqual(pied[i + 1]![0]));
+    expect(pied.at(-1)![1]).toBeLessThanOrEqual(AFFICHE.largeur);
+  });
+  it("montre les points sur 30 jours des membres au pseudo public, du plus grand total au plus petit, à droite de la carte", async () => {
+    const { fonts, ecrits, textes } = polices();
+    const bilans = new Map<string, Bilan30Jours>([
+      ["id-alpha", { victoires: 0, defaites: 2, gagnes: 0, perdus: -0.22, total: -0.22 }],
+      ["id-gamma", { victoires: 14, defaites: 4, gagnes: 24.75, perdus: -0.9, total: 23.85 }],
+    ]);
+    const affiche = await preparer(fonts, VICTOIRE, bilans);
+    expect(textes()).toEqual(expect.arrayContaining(["Leurs points sur 30 jours", "+23,85", "14 V  4 D", "+24,75", "−0,90", "−0,22", "0 V  2 D"]));
+    const total = (t: string) => ecrits.find((e) => e.text === t && e.font === "title")!;
+    expect(total("+23,85").y).toBeLessThan(total("−0,22").y);
+    // Beta est anonyme : nommé sur la carte, sans bilan.
+    expect(ecrits.filter((t) => t.text === "Beta" && t.anchor !== "middle")).toEqual([]);
+    // Les noms posés sur la carte restent à gauche du panneau.
+    for (const e of ecrits.filter((t) => t.anchor === "middle")) expect(e.x + FONTS.width(e.text, e.font, e.size) / 2).toBeLessThanOrEqual(AFFICHE.largeur - 430);
+    expect(affiche.mots(6)).toContain("Alpha, 35,7 % des terres, −0,22 sur 30 jours");
+    expect([pointsSignes(0), pointsSignes(1.5)]).toEqual(["0", "+1,50"]);
+  });
+  it("garde le crédit entier dans la description, même avec de longs noms", () => {
+    const long = Array.from({ length: 6 }, (_, i) => ({ name: `${i}`.repeat(40), id: null }));
+    const mots = (n: number) => `La carte. ${long.slice(0, n).map((p) => `${p.name}, 12,3 % des terres, +123,45 sur 30 jours`).join(" ; ")}`;
+    const alt = descriptionDeLAffiche({ ...VICTOIRE, crew: long }, "GAL", { mots }, true);
+    expect(alt.length).toBeLessThanOrEqual(1024);
+    expect(alt).toMatch(/© OpenFront and Contributors, CC BY-SA 4\.0\.$/);
+    expect(alt).toContain("Image animée");
+  });
+  it("ne dit pas nulle une part minuscule", () => {
+    expect(partDite(0.0001)).toBe("moins de 0,1 % des terres");
+    expect(partDite(0.259)).toBe("25,9 % des terres");
+  });
+});
+
+describe("le GIF de la conquête", () => {
+  it("montre l'affiche, la partie dans l'ordre, puis l'affiche plus longtemps, en boucle", async () => {
+    const { fonts, ecrits } = polices();
+    const affiche = await preparer(fonts);
+    ecrits.length = 0;
+    const { meta, film } = filmBrut();
+    const gif = await affiche.conquete(ouvrirFilmBrut(meta, film, "abc123"), 400);
+    const lu = await sharp(gif, { animated: true }).metadata();
+    expect(lu).toMatchObject({ format: "gif", pages: 5, loop: 0, width: 400 });
+    expect(lu.delay).toEqual([1_500, 130, 130, 130, 5_000]);
+    // Le temps écoulé ne dépasse jamais la durée de la partie.
+    expect(ecrits.map((t) => t.text)).not.toContain("12 min");
+  });
+  it("répartit ses images du début à la fin du film", () => {
+    expect([...imagesMontrees(3)]).toEqual([0, 1, 2]);
+    const longues = [...imagesMontrees(360)];
+    expect(longues).toHaveLength(46);
+    expect([longues[0], longues.at(-1)]).toEqual([0, 359]);
+    expect([...imagesMontrees(1)]).toEqual([0]);
+  });
+  it("étend les territoires sur l'eau du bord, jamais sur la terre libre", () => {
+    const terrain = Uint8Array.from([TERRE, 0, 0, 0, TERRE]);
+    expect([...jusquAuxCotes(Int32Array.from([6, 0, 0, 0, 0]), terrain, 5)]).toEqual([6, 6, 6, 0, 0]);
+  });
+  it("laisse sa place à l'affiche sans film, avec un film abîmé, trop lourd, ou sans temps", async () => {
+    const affiche = await preparer(FONTS);
+    const { meta, film } = filmBrut();
+    const abime = filmBrut((o) => o.push(1));
+    const loin = Date.now() + 60_000;
+    const lignes: string[] = [];
+    const log = (l: string) => lignes.push(l);
+    const bon = () => ouvrirFilmBrut(meta, film, "abc123");
+    expect(await gifOuAffiche(affiche, () => null, "abc123", loin, log)).toEqual({ png: affiche.fixe, gif: false });
+    expect(await gifOuAffiche(affiche, () => ouvrirFilmBrut(abime.meta, abime.film, "abc123"), "abc123", loin, log)).toEqual({ png: affiche.fixe, gif: false });
+    expect(await gifOuAffiche(affiche, () => ouvrirFilmBrut(meta, film, "autre"), "abc123", loin, log)).toEqual({ png: affiche.fixe, gif: false });
+    expect(await gifOuAffiche(affiche, bon, "abc123", 0, log)).toEqual({ png: affiche.fixe, gif: false });
+    expect(await gifOuAffiche({ fixe: affiche.fixe, conquete: async () => Buffer.alloc(MAX_OCTETS_GIF + 1) }, bon, "abc123", loin, log)).toEqual({ png: affiche.fixe, gif: false });
+    await expect(affiche.conquete(bon(), 400, 0)).rejects.toThrow("trop long");
+    expect(lignes).toHaveLength(5);
+    expect(lignes[1]).toContain("octets en trop");
+    expect((await gifOuAffiche(affiche, bon, "abc123", loin, log)).gif).toBe(true);
+  });
+});

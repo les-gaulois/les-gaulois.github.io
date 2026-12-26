@@ -93,7 +93,7 @@ describe("le passage du rejeu", () => {
     expect(lirePassage(JSON.stringify({ format: 1, vues: [] }))).toBeNull();
   });
   it("ne fait un nom de fichier que d'un identifiant de partie sûr", () => {
-    expect(fichiersDeLaPartie("cWUM8LDDxH")).toEqual({ meta: ".cache/cartes-finales/cWUM8LDDxH.json", cases: ".cache/cartes-finales/cWUM8LDDxH.bin.gz" });
+    expect(fichiersDeLaPartie("cWUM8LDDxH")).toEqual({ meta: ".cache/cartes-finales/cWUM8LDDxH.json", cases: ".cache/cartes-finales/cWUM8LDDxH.bin.gz", film: ".cache/cartes-finales/cWUM8LDDxH.film.bin.gz" });
     expect(fichiersDeLaPartie("../passage")).toBeNull();
     expect(fichiersDeLaPartie("")).toBeNull();
   });

@@ -159,8 +159,8 @@ export function sendVictory({ link, victory, renderImage, tag, siteUrl, fetch, l
     label: "Victoires",
     text: victoryPayload(victory, tag, siteUrl, null),
     image: async () => {
-      const { png, alt } = await renderImage(victory);
-      const filename = `victoire-${victory.id.replace(/[^A-Za-z0-9]/g, "")}.png`;
+      const { png, alt, gif } = await renderImage(victory);
+      const filename = `victoire-${victory.id.replace(/[^A-Za-z0-9]/g, "")}.${gif ? "gif" : "png"}`;
       return { payload: victoryPayload(victory, tag, siteUrl, { alt, filename }), png, filename };
     },
     fetch,

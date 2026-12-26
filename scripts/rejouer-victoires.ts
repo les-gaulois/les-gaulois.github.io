@@ -15,6 +15,8 @@
  * le suivant, au plus `WAIT_FINAL_MS` après la fin de la partie. Si ce script s'arrête en route, rien n'attend. Rien n'est
  * écrit dans le dépôt.
  *
+ * Le même rejeu note le film de la partie, pour le GIF de la conquête (`src/lib/victoire-affiche.ts`, 26 décembre 2026).
+ *
  * Le même rejeu note les dons de la partie, d'où vient le score d'utilité envoyé après chaque victoire
  * (`src/lib/victoires-utilite.ts`). Une victoire déjà annoncée dont le score n'est pas encore parti est donc rejouée de
  * nouveau, après les victoires à annoncer (`utilitiesToRetry`).
@@ -23,6 +25,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, wri
 import { join, resolve } from "node:path";
 import { clan } from "../config/clan";
 import { lireEtatFinal, MAX_OCTETS_CASES, MAX_OCTETS_DESCRIPTION } from "../src/lib/carte-finale";
+import { MAX_OCTETS_FILM_BRUT_GZ } from "../src/lib/rejeu/film-brut";
 import { loadSessions, unreadableSessionFiles } from "../src/lib/data";
 import { mapKey } from "../src/lib/map-names";
 import { ApiClient } from "../src/lib/pipeline";
@@ -80,7 +83,7 @@ async function rejouer(partie: string, moteurs: Map<string, Promise<Moteur>>, co
   const t0 = Date.now();
   const limite = Math.min(PAR_PARTIE_MS, Math.max(30_000, BUDGET_MS + 60_000 - (Date.now() - debut)));
   try {
-    await lancerMoteur(moteur.fichier, ficheChemin, carte, join(travail, "sortie"), partie, limite);
+    await lancerMoteur(moteur.fichier, ficheChemin, carte, join(travail, "sortie"), partie, limite, true);
     const metaChemin = join(travail, "sortie", "etat.json");
     const casesChemin = join(travail, "sortie", "etat.bin.gz");
     // Ce que le conteneur laisse vient du code du jeu : de vrais fichiers, à la taille attendue, avant même d'être lus.
@@ -94,6 +97,10 @@ async function rejouer(partie: string, moteurs: Map<string, Promise<Moteur>>, co
     const etat = lireEtatFinal(meta, cases, partie);
     renameSync(metaChemin, sortie.meta);
     renameSync(casesChemin, sortie.cases);
+    // Le film pour le GIF : l'envoi le vérifie avant de s'en servir. Sans lui, la victoire part avec l'affiche fixe.
+    const filmChemin = join(travail, "sortie", "etat.film.bin.gz");
+    const film = lstatSync(filmChemin, { throwIfNoEntry: false });
+    if (film?.isFile() && film.size <= MAX_OCTETS_FILM_BRUT_GZ) renameSync(filmChemin, sortie.film);
     commits.add(commit);
     console.log(`Rejeu : partie ${partie} (${info.config.gameMap}) rejouée en ${Math.round((Date.now() - t0) / 1000)} s, ${etat.empreintes} empreintes du jeu retrouvées.`);
   } catch (e) {

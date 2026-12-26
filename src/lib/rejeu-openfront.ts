@@ -203,14 +203,15 @@ export function noticeDesCartes(commits: readonly string[], date: string): strin
     `au commit de chaque partie : ${commits.length > 0 ? commits.join(", ") : "aucune partie à ce passage"}).`,
     "© OpenFront and Contributors, CC BY-SA 4.0 : https://creativecommons.org/licenses/by-sa/4.0/deed.fr",
     `Modifié le ${date} par le site du clan : terrain à la fin de chaque partie, rejouée par le moteur du jeu, avec le`,
-    "propriétaire et les retombées nucléaires de chaque case. Ces données restent sous la même licence.",
+    "propriétaire et les retombées nucléaires de chaque case ; et, dans les fichiers .film.bin.gz, une grille réduite du même",
+    "terrain, avec les territoires et les constructions du début à la fin de la partie. Ces données restent sous la même licence.",
     "",
   ].join("\n");
 }
 export const NOTICE_DES_CARTES = `${DOSSIER_CARTES}/LISEZ-MOI.txt`;
 
 /** Les fichiers d'une partie dans `DOSSIER_CARTES`. L'identifiant vient de l'API : vérifié avant d'en faire un nom de fichier. */
-export function fichiersDeLaPartie(partie: string): { meta: string; cases: string } | null {
+export function fichiersDeLaPartie(partie: string): { meta: string; cases: string; film: string } | null {
   if (!/^[A-Za-z0-9]{1,32}$/.test(partie)) return null;
-  return { meta: `${DOSSIER_CARTES}/${partie}.json`, cases: `${DOSSIER_CARTES}/${partie}.bin.gz` };
+  return { meta: `${DOSSIER_CARTES}/${partie}.json`, cases: `${DOSSIER_CARTES}/${partie}.bin.gz`, film: `${DOSSIER_CARTES}/${partie}.film.bin.gz` };
 }

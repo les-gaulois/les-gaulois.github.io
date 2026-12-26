@@ -92,8 +92,21 @@ describe("victoryOf", () => {
       rivals: [],
       // Pour la carte de fin : les membres, nommés ou seulement comptés, jamais le porteur du tag hors du clan ; l'équipe gagnante.
       clients: ["c1", "c2", "c3", "c7"],
+      // Pour l'affiche : les seuls membres nommés, et leur territoire. Ni le porteur du tag hors du clan, ni l'autre clan.
+      postes: [
+        { name: "Zoé en jeu", id: "id-zoe", client: "c1" },
+        { name: "alpha", id: "id-alpha", client: "c2" },
+        { name: "Caché", id: null, client: "c3" },
+      ],
       team: "Red",
     });
+  });
+  it("un membre nommé sans identifiant dans la partie n'est pas compté une seconde fois", () => {
+    const brut = rawGame();
+    brut.info.players = brut.info.players.map((p) => (p.clientID === "c2" ? { ...p, clientID: null as unknown as string } : p));
+    const v = victoryOf(session("x", "2026-11-11T17:00:00.000Z"), ApiVictoryGame.parse(brut), MEMBERS, "GAL", CONFIRMED);
+    expect(v.unnamed).toBe(1);
+    expect(v.postes).toContainEqual({ name: "alpha", id: "id-alpha", client: null });
   });
   it("ne nomme jamais un porteur du tag que rien ne donne membre du clan", () => {
     const v = victoryOf(session("x", "2026-11-11T17:00:00.000Z"), GAME, MEMBERS, "GAL");
@@ -690,6 +703,11 @@ describe("le texte de secours", () => {
     expect(url).toBe(`${WEBHOOK}?with_components=true`);
     const sent = JSON.parse((init.body as FormData).get("payload_json") as string);
     expect(sent.attachments[0].filename).toBe("victoire-dVEWLLQHx1.png");
+    // Un GIF le dit par son nom : sans lui, Discord n'animerait pas l'image.
+    await sendVictory({ link: WEBHOOK, victory: VICTORY, renderImage: async () => ({ png: new Uint8Array([1]), gif: true, alt: "Image." }), tag: "GAL", siteUrl: SITE, fetch: post as unknown as typeof fetch, log: () => {} });
+    const anime = post.mock.calls.at(-1)![1].body as FormData;
+    expect((anime.get("files[0]") as File).name).toBe("victoire-dVEWLLQHx1.gif");
+    expect((anime.get("files[0]") as File).type).toBe("image/gif");
     // Le message est l'image seule : aucun texte ne l'accompagne.
     expect(sent).not.toHaveProperty("content");
   });

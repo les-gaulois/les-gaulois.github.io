@@ -31,8 +31,9 @@ jobs:
   # empreintes du jeu. Ce code venu d'ailleurs ne tourne que dans un conteneur Docker sans réseau, sans droits et en lecture
   # seule : il ne peut rien toucher de ce job (ni ses actions, ni son jeton du cache). Le job lui-même n'a aucun secret, seulement
   # le droit de lire le dépôt, ne garde pas le jeton de GitHub après le checkout, et ne partage pas le cache de npm. Il ne transmet que des données (`.cache/cartes-finales/`), que l'envoi
-  # vérifie avant de s'en servir. Voir scripts/rejouer-victoires.ts. Une panne ne retient aucune victoire : elle part avec la
-  # vignette de la carte.
+  # vérifie avant de s'en servir : la carte de fin et ses constructions, les dons, et depuis le 26 décembre 2026 le film de la
+  # partie pour le GIF. Voir scripts/rejouer-victoires.ts. Une panne ne retient aucune victoire : elle part avec la vignette de
+  # la carte.
   rejouer:
     if: github.ref_name == 'main'
     runs-on: ubuntu-latest
@@ -75,7 +76,7 @@ jobs:
         with:
           path: .cache/openfront/moteurs
           key: openfront-moteurs-${{ hashFiles('.cache/openfront/moteurs/*.mjs') }}
-      # Gardées un jour : le dépôt est public, ses artefacts aussi. Elles ne contiennent que des cases de carte, les équipes et
+      # Gardées un jour : le dépôt est public, ses artefacts aussi. Elles ne contiennent que des cases de carte, les constructions, le film, les équipes et
       # les identifiants en partie des joueurs, déjà publics dans la fiche de la partie, et la notice de licence du terrain
       # (LISEZ-MOI.txt : les cartes du jeu, CC BY-SA 4.0).
       - name: Transmettre les cartes de fin

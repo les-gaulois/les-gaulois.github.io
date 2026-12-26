@@ -24,7 +24,7 @@ import { dossierDeCarte } from "../src/lib/rejeu-openfront";
 import { lireFilm } from "../src/lib/rejeu/film";
 import { bilanDeLaPartie } from "../src/lib/rejeu/bilan";
 import { journalDeLaPartie, phrasesDuJeu, pseudoEnPartie, type Phrases } from "../src/lib/rejeu/journal";
-import { filmDeLaPartie, nomsPubliables } from "../src/lib/rejeu/film-brut";
+import { filmDeLaPartie, MAX_OCTETS_FILM_BRUT_GZ, nomsPubliables } from "../src/lib/rejeu/film-brut";
 import { ficheNettoyee } from "../src/lib/rejeu/lecteur-jeu";
 import { DOSSIER_FILMS, INDEX_DES_FILMS, lireIndex, MAX_OCTETS_FILM, MAX_OCTETS_FILM_DECOMPRESSE, nomDeLaFiche, nomDuBilan, nomDuFilm, nomDuJournal, noterEchec, noterFilm, partiesAFilmer, partiesARefilmer, rangerLesFilms, type IndexDesFilms } from "../src/lib/rejeu/films-index";
 import type { StoredSession } from "../src/lib/schemas";
@@ -38,8 +38,6 @@ import { construireMoteur, FicheInattendue, lancerMoteur, lireCarte, lireFiche, 
  */
 const BUDGET_MS = 9 * 60_000;
 const PAR_PARTIE_MS = 4 * 60_000;
-/** Le film brut compressé que le conteneur peut laisser : quelques centaines de kilo-octets pour une partie d'une heure. */
-const MAX_OCTETS_FILM_BRUT_GZ = 32_000_000;
 
 const debut = Date.now();
 const now = new Date();

@@ -18,6 +18,8 @@ import { CLASSE, EcrivainFilm, FORMAT_FILM, grilleDuFilm, imagesDuFilm, NOM_PERM
 
 /** Un film brut décompressé ne dépasse pas ce poids : une partie de plusieurs heures sur la plus grande carte. */
 export const MAX_OCTETS_FILM_BRUT = 64_000_000;
+/** Le film brut compressé que le conteneur peut laisser : quelques centaines de kilo-octets pour une partie d'une heure. */
+export const MAX_OCTETS_FILM_BRUT_GZ = 32_000_000;
 /** Au-delà, une image du film brut est refusée : aucune partie n'a ce nombre d'unités suivies. */
 const UNITES_BRUTES_MAX = 50_000;
 
@@ -134,11 +136,31 @@ export function equipeDesGaulois(joueurs: readonly { client: string | null; equi
   return meilleure;
 }
 
-/**
- * Relit ce que le moteur a laissé pour une partie et en fait le film du site, compressé. Lève une erreur, en mots, si quoi que ce
- * soit ne va pas : rien n'est alors publié pour cette partie.
- */
-export function filmDeLaPartie(metaTexte: string, filmGz: Uint8Array, partie: PartieAFilmer): { octets: Buffer; entete: EnteteFilm } {
+/** Une unité d'une image brute : son type (rang dans `UNITES_DU_FILM`), sa case sur la carte entière, le petit numéro de son propriétaire. */
+export interface UniteBrute {
+  code: number;
+  x: number;
+  y: number;
+  joueur: number;
+  niveau: number;
+  chantier: boolean;
+}
+
+/** Un film brut ouvert et vérifié : sa description, l'octet de terrain de chaque case de sa grille, et ses images une à une. */
+export interface FilmBrutLu {
+  meta: EtatFinalMeta;
+  film: z.infer<typeof FilmBrutMeta>;
+  terrain: Uint8Array;
+  /**
+   * Les images, dans l'ordre, à lire une seule fois. `proprio` : le propriétaire fois deux de chaque case, plus un s'il y a des
+   * retombées ; le même tableau à chaque image, mis à jour. `unites` : celles qui ont changé, par numéro du moteur ; `null` :
+   * partie. Lève une erreur, en mots, à la première donnée inattendue, et à la fin si le film a des octets en trop.
+   */
+  images: () => Generator<{ proprio: Int32Array; unites: { id: number; unite: UniteBrute | null }[] }>;
+}
+
+/** Ouvre ce que le moteur a laissé pour le film d'une partie. Lève une erreur, en mots, si quoi que ce soit ne va pas. */
+export function ouvrirFilmBrut(metaTexte: string, filmGz: Uint8Array, partie: string): FilmBrutLu {
   let brut: unknown;
   try {
     brut = JSON.parse(metaTexte);
@@ -148,14 +170,14 @@ export function filmDeLaPartie(metaTexte: string, filmGz: Uint8Array, partie: Pa
   const lue = EtatFinalMeta.safeParse(brut);
   if (!lue.success) throw new Error(`description au mauvais format (${lue.error.issues[0]?.message ?? "?"})`);
   const meta = lue.data;
-  if (meta.partie !== partie.partie) throw new Error("fichier d'une autre partie");
+  if (meta.partie !== partie) throw new Error("fichier d'une autre partie");
   const filmLu = z.object({ film: FilmBrutMeta }).safeParse(brut);
   if (!filmLu.success) throw new Error("description du film absente ou au mauvais format");
   const film = filmLu.data.film;
   const attendue = grilleDuFilm(meta.largeur, meta.hauteur);
-  const { pas, images } = imagesDuFilm(meta.tours - 1);
+  const attendues = imagesDuFilm(meta.tours - 1);
   if (film.facteur !== attendue.facteur || film.largeur !== attendue.largeur || film.hauteur !== attendue.hauteur) throw new Error("grille du film inattendue");
-  if (film.pas !== pas || film.images !== images) throw new Error("images du film inattendues");
+  if (film.pas !== attendues.pas || film.images !== attendues.images) throw new Error("images du film inattendues");
   if (film.unites.length !== UNITES_DU_FILM.length || film.unites.some((u, i) => u !== UNITES_DU_FILM[i]) || UNITES.length !== UNITES_DU_FILM.length) throw new Error("unités du film inattendues");
 
   let octets: Buffer;
@@ -167,16 +189,83 @@ export function filmDeLaPartie(metaTexte: string, filmGz: Uint8Array, partie: Pa
   const n = film.largeur * film.hauteur;
   if (octets.length < n) throw new Error("film coupé");
   const terrain = new Uint8Array(octets.subarray(0, n));
+  const maxN = meta.joueurs.reduce((m, j) => Math.max(m, j.n), 0);
+  const connus = new Uint8Array(maxN + 1);
+  for (const j of meta.joueurs) connus[j.n] = 1;
+  const largeurCarte = film.largeur * film.facteur;
+  const hauteurCarte = film.hauteur * film.facteur;
 
+  function* images(): ReturnType<FilmBrutLu["images"]> {
+    const proprio = new Int32Array(n);
+    const presentes = new Set<number>();
+    let p = n;
+    const lire = () => {
+      let v = 0;
+      let echelle = 1;
+      for (let k = 0; k < 5; k++) {
+        if (p >= octets.length) throw new Error("film coupé");
+        const o = octets[p++]!;
+        v += (o & 0x7f) * echelle;
+        if (o < 0x80) return v;
+        echelle *= 128;
+      }
+      throw new Error("nombre trop long");
+    };
+    for (let k = 0; k < film.images; k++) {
+      const nombre = lire();
+      if (nombre > n) throw new Error("trop de cases changées");
+      let i = -1;
+      for (let q = 0; q < nombre; q++) {
+        i += lire() + 1;
+        if (i >= n) throw new Error("case hors de la grille");
+        const v = lire();
+        const joueur = Math.floor(v / 2);
+        if (joueur !== 0 && (joueur > maxN || !connus[joueur])) throw new Error("case d'un joueur inconnu");
+        proprio[i] = v;
+      }
+      const unites: { id: number; unite: UniteBrute | null }[] = [];
+      const changees = lire();
+      if (changees > UNITES_BRUTES_MAX) throw new Error("trop d'unités changées");
+      for (let q = 0; q < changees; q++) {
+        const v = lire();
+        const id = Math.floor(v / 2);
+        if (v % 2 === 0) {
+          if (!presentes.delete(id)) throw new Error("unité inconnue retirée");
+          unites.push({ id, unite: null });
+          continue;
+        }
+        const code = lire();
+        const x = lire();
+        const y = lire();
+        const joueur = lire();
+        const niveau = lire();
+        const chantier = lire();
+        if (code >= UNITES.length || x >= meta.largeur || y >= meta.hauteur || x >= largeurCarte || y >= hauteurCarte) throw new Error("unité hors de la carte");
+        if (joueur === 0 || joueur > maxN || !connus[joueur]) throw new Error("unité d'un joueur inconnu");
+        if (niveau < 1 || niveau > 1_000 || chantier > 1) throw new Error("unité au mauvais format");
+        presentes.add(id);
+        unites.push({ id, unite: { code, x, y, joueur, niveau, chantier: chantier === 1 } });
+      }
+      yield { proprio, unites };
+    }
+    if (p !== octets.length) throw new Error("octets en trop à la fin du film");
+  }
+  return { meta, film, terrain, images };
+}
+
+/**
+ * Relit ce que le moteur a laissé pour une partie et en fait le film du site, compressé. Lève une erreur, en mots, si quoi que ce
+ * soit ne va pas : rien n'est alors publié pour cette partie.
+ */
+export function filmDeLaPartie(metaTexte: string, filmGz: Uint8Array, partie: PartieAFilmer): { octets: Buffer; entete: EnteteFilm } {
+  const { meta, film, terrain, images } = ouvrirFilmBrut(metaTexte, filmGz, partie.partie);
   const equipe = equipeDesGaulois(meta.joueurs, partie.clients);
   const couleurs = couleursDesJoueurs(meta.joueurs, partie.clients, equipe);
   const parCouleur = classeDeCouleur();
   // Le camp de chaque joueur, par son petit numéro ; 0 pour personne.
   const maxN = meta.joueurs.reduce((m, j) => Math.max(m, j.n), 0);
   const classes = new Uint8Array(maxN + 1);
-  const connus = new Uint8Array(maxN + 1);
   for (const j of meta.joueurs) {
-    connus[j.n] = 1;
     classes[j.n] = parCouleur.get(couleurs.get(j.n)!) ?? CLASSE.personne;
   }
   // Les noms : un par texte et par camp, dans l'ordre des petits numéros ; le rang du nom de chaque joueur nommé.
@@ -191,80 +280,37 @@ export function filmDeLaPartie(metaTexte: string, filmGz: Uint8Array, partie: Pa
     nomDe[j.n] = rang;
   }
 
-  const proprio = new Int32Array(n);
+  const n = film.largeur * film.hauteur;
   const qui = new Int32Array(n);
   const grille = new Uint8Array(n);
   // Les unités : le numéro du moteur devient un petit numéro du site.
   const numeros = new Map<number, number>();
   let prochain = 0;
-  const largeurCarte = film.largeur * film.facteur;
-  const hauteurCarte = film.hauteur * film.facteur;
   const ecrivain = new EcrivainFilm(film.largeur, film.hauteur);
   const utilisees = new Set<number>();
-  let p = n;
-  const lire = () => {
-    let v = 0;
-    let echelle = 1;
-    for (let k = 0; k < 5; k++) {
-      if (p >= octets.length) throw new Error("film coupé");
-      const o = octets[p++]!;
-      v += (o & 0x7f) * echelle;
-      if (o < 0x80) return v;
-      echelle *= 128;
-    }
-    throw new Error("nombre trop long");
-  };
-  for (let k = 0; k < film.images; k++) {
-    const nombre = lire();
-    if (nombre > n) throw new Error("trop de cases changées");
-    let i = -1;
-    for (let q = 0; q < nombre; q++) {
-      i += lire() + 1;
-      if (i >= n) throw new Error("case hors de la grille");
-      const v = lire();
-      const joueur = Math.floor(v / 2);
-      if (joueur !== 0 && (joueur > maxN || !connus[joueur])) throw new Error("case d'un joueur inconnu");
-      proprio[i] = v;
-    }
+  for (const image of images()) {
     for (let c = 0; c < n; c++) {
-      const v = proprio[c]!;
+      const v = image.proprio[c]!;
       qui[c] = v >> 1;
       const classe = classes[v >> 1]!;
       grille[c] = classe | (v & 1 ? RETOMBEES : 0);
       if (classe !== CLASSE.personne) utilisees.add(classe);
     }
-    const unites: ChangementUnite[] = [];
-    const changees = lire();
-    if (changees > UNITES_BRUTES_MAX) throw new Error("trop d'unités changées");
-    for (let q = 0; q < changees; q++) {
-      const v = lire();
-      const id = Math.floor(v / 2);
-      if (v % 2 === 0) {
-        const numero = numeros.get(id);
-        if (numero === undefined) throw new Error("unité inconnue retirée");
-        numeros.delete(id);
-        unites.push({ id: numero, unite: null });
-        continue;
-      }
-      const code = lire();
-      const x = lire();
-      const y = lire();
-      const joueur = lire();
-      const niveau = lire();
-      const chantier = lire();
-      if (code >= UNITES.length || x >= meta.largeur || y >= meta.hauteur || x >= largeurCarte || y >= hauteurCarte) throw new Error("unité hors de la carte");
-      if (joueur === 0 || joueur > maxN || !connus[joueur]) throw new Error("unité d'un joueur inconnu");
-      if (niveau < 1 || niveau > 1_000 || chantier > 1) throw new Error("unité au mauvais format");
+    const unites: ChangementUnite[] = image.unites.map(({ id, unite }) => {
       let numero = numeros.get(id);
+      if (!unite) {
+        numeros.delete(id);
+        return { id: numero!, unite: null };
+      }
       if (numero === undefined) {
         numero = prochain++;
         numeros.set(id, numero);
       }
-      unites.push({ id: numero, unite: { code, x, y, classe: classes[joueur]!, niveau, chantier: chantier === 1 } });
-    }
+      const { joueur, ...reste } = unite;
+      return { id: numero, unite: { ...reste, classe: classes[joueur]! } };
+    });
     ecrivain.ajouter(grille, noms.length > 0 ? placesDesNoms(qui, film.largeur, film.hauteur, nomDe) : [], unites);
   }
-  if (p !== octets.length) throw new Error("octets en trop à la fin du film");
 
   const entete: EnteteFilm = {
     format: FORMAT_FILM,

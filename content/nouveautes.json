@@ -1,6 +1,13 @@
 [
   {
     "date": "2026-12-26",
+    "kind": "ameliore",
+    "rank": "top",
+    "title": "Chaque victoire rejouée en GIF",
+    "body": "Au salon des victoires, l'image montre la partie du début à la fin, puis chaque Gaulois et son familier sur son territoire, et les points de chacun sur 30 jours."
+  },
+  {
+    "date": "2026-12-26",
     "kind": "nouveau",
     "rank": "top",
     "title": "Acheter au marché depuis Discord",

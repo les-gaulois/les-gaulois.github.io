@@ -166,6 +166,8 @@ export function imagePayload(siteUrl: string, alt: string, filename: string): Re
 /** L'image de la semaine et sa description, pour un lecteur d'écran. */
 export interface RenderedImage {
   png: Uint8Array;
+  /** L'image est un GIF, sous le même nom de champ : le nom du fichier joint le dit à Discord. */
+  gif?: boolean;
   alt: string;
 }
 

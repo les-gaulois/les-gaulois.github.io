@@ -1,0 +1,565 @@
+/**
+ * L'affiche d'une victoire sur Discord, et son GIF (choix du pilote sur maquettes, 26 décembre 2026 : « Oui, mets le GIF »).
+ *
+ * L'affiche : la carte de fin de la partie rejouée, sur toute l'image ; chaque Gaulois du village et son familier debout sur
+ * leur territoire, avec le nom porté dans la partie et la part des terres ; les constructions de l'équipe, chacune son signe ;
+ * les clans en face ; les chiffres de la partie au pied ; à droite, les points de chacun sur 30 jours (`bilan-30-jours.ts`),
+ * comme sur le suivi des défaites (demande du pilote, le même jour). Le GIF : l'affiche d'abord (ce qu'on voit si Discord n'anime pas
+ * l'image), la partie du début à la fin, puis l'affiche plus longtemps.
+ *
+ * Seuls les membres du clan que nomme déjà la victoire (`Victory.postes`) ont leur nom sur la carte : jamais un porteur du tag
+ * hors du clan, ni un adversaire. Les signes des constructions sont dessinés ici, ceux d'OpenFront ne sont pas repris. Le
+ * terrain vient des cartes du jeu (CC BY-SA 4.0) : l'image porte tout le crédit, comme celle d'avant (`victoires-image.ts`),
+ * qui reste le secours. Voir NOTICE.md.
+ */
+import sharp, { type OverlayOptions, type Sharp } from "sharp";
+import { familierAPoser } from "../../supabase/functions/code-discord/familiers/familier.ts";
+import { familierDe } from "../../supabase/functions/code-discord/familiers/index.ts";
+import { octetsDeLaCouleur } from "./banniere-image";
+import { JOURS_DU_BILAN, type Bilan30Jours } from "./bilan-30-jours";
+import { poseSurLaCarte } from "./carte-familier-pose";
+import { COULEUR_GAULOIS, couleursDesJoueurs, mele, type BatimentFinal, type EtatFinal, type Rgb } from "./carte-finale";
+import type { FamiliersParJoueur } from "./familiers-joueurs";
+import { fmtCount, fmtDec1, fmtInt, fmtScore } from "./format";
+import type { GauloisParJoueur } from "./gaulois-joueurs";
+import { BUST_CUT, placeSprite, spritePixels, tenueOf } from "./gaulois-sprite";
+import { fitted, logoLayer, type CardFont, type CardText, type GazetteFonts } from "./gazette-image";
+import { mapLabel } from "./map-names";
+import type { FilmBrutLu } from "./rejeu/film-brut";
+import { formatLabel } from "./results";
+import { shownAddress } from "./salon-discord";
+import { stateresDeVictoire } from "./stateres";
+import { AFFICHE, cadrer, equipeGagnante, nuances, palette, peindre, poserBlocs, territoires, tramer, type Boite, type Vue } from "./victoire-carte";
+import type { Victory } from "./victoires";
+import { countedWords, rivalTag, victoryTitle } from "./victoires-discord";
+import { coinRects, creditAddresses, FINAL_NOTE, STATERES_SUR_LES_VICTOIRES, tileLength, victoryImageAlt, victoryWhen } from "./victoires-image";
+
+const { largeur: W, hauteur: H, haut: HAUT, bas: BAS } = AFFICHE;
+const MARGE = 36;
+const NUIT = "#06102E";
+const BLANC = "#FFFFFF";
+const CLAIR = "#C9D6F5";
+const PALE = "#AFC0E8";
+const BLEU = "#8FB4FF";
+const ROUGE = "#FF8A93";
+/** L'orange d'une perte, déjà celui d'une baisse sur les images du robot. */
+const PERTE = "#FF9A4A";
+/** La largeur du panneau des points, à droite. */
+const PANNEAU = 430;
+/** Au-delà, les lignes seraient trop petites pour se lire. */
+const LIGNES_MAX = 10;
+const LOGO = { x: 32, y: 26, cote: 112 } as const;
+
+const css = (c: Rgb) => `rgb(${c.map(Math.round).join(",")})`;
+const nb = (n: number) => String(Math.round(n * 10) / 10);
+
+/* ---------- Les constructions ---------- */
+
+/** Dans l'ordre de `BATIMENTS` de scripts/rejeu-openfront/entree.ts, et des premières `UNITES_DU_FILM`. */
+const BATIMENTS = [
+  ["ville", "villes"],
+  ["port", "ports"],
+  ["usine", "usines"],
+  ["défense", "défenses"],
+  ["SAM", "SAM"],
+  ["silo", "silos"],
+  ["navire", "navires"],
+] as const;
+/** Dans `UNITES_DU_FILM` : après les constructions et les navires, les transports (7), puis les bombes en vol. */
+const PREMIERE_BOMBE = 8;
+const BOMBE_H = 9;
+/** Un contour par genre, autour de zéro ; la ville est un rond. */
+const CONTOURS: readonly (readonly (readonly [number, number])[] | null)[] = [
+  null,
+  [[0, -1.1], [1.1, 0], [0, 1.1], [-1.1, 0]],
+  [[-0.9, -0.9], [0.9, -0.9], [0.9, 0.9], [-0.9, 0.9]],
+  [[-0.9, -0.9], [0.9, -0.9], [0.9, 0.2], [0, 1.15], [-0.9, 0.2]],
+  [[-0.55, -1], [0.55, -1], [1.1, 0], [0.55, 1], [-0.55, 1], [-1.1, 0]],
+  [[0, -1.1], [1.1, 0.9], [-1.1, 0.9]],
+  [[-1.25, -0.3], [1.25, -0.3], [0.7, 0.6], [-0.7, 0.6]],
+];
+function signe(genre: number, x: number, y: number, r: number, fond: string): string {
+  const trait = `fill="${fond}" stroke="${BLANC}" stroke-width="${nb(r * 0.26)}" stroke-linejoin="round"`;
+  const contour = CONTOURS[genre];
+  return contour ? `<polygon ${trait} points="${contour.map(([a, b]) => `${nb(x + a * r)},${nb(y + b * r)}`).join(" ")}"/>` : `<circle ${trait} cx="${nb(x)}" cy="${nb(y)}" r="${nb(r * 0.92)}"/>`;
+}
+
+/** Combien de constructions finies de chaque genre tient l'équipe. */
+export function compterBatiments(batiments: readonly BatimentFinal[], nous: ReadonlySet<number>): number[] {
+  const comptes = BATIMENTS.map(() => 0);
+  for (const [genre, , , n, , chantier] of batiments) if (nous.has(n) && !chantier) comptes[genre]!++;
+  return comptes;
+}
+
+/* ---------- Les Gaulois ---------- */
+
+/** Deux pixels par case : à trois, ils prenaient « beaucoup de place » (le pilote, 26 décembre 2026). */
+const CASE = 2;
+/** Au-delà, en buste : tous doivent tenir sur la carte. */
+const EN_PIED_MAX = 6;
+const CONTOUR = 3;
+/** La place d'un familier, en pixels : agrandi d'un nombre entier, comme les Gaulois. */
+const FAMILIER = { largeur: 76, hauteur: 88 } as const;
+
+interface Autocollant {
+  png: Buffer;
+  largeur: number;
+  hauteur: number;
+  /** Au-dessus du sol, en pixels : un familier qui vole. */
+  lever: number;
+}
+
+/** Un dessin en cases, bordé de nuit : il se détache de toutes les couleurs de la carte. */
+async function autocollant(points: Uint8Array, largeur: number, hauteur: number, lever = 0): Promise<Autocollant> {
+  const w = largeur + 2 * CONTOUR;
+  const h = hauteur + 2 * CONTOUR;
+  const out = Buffer.alloc(w * h * 4);
+  const nuit = [...octetsDeLaCouleur(NUIT), 255];
+  const plein = (x: number, y: number) => x >= 0 && y >= 0 && x < largeur && y < hauteur && points[(y * largeur + x) * 4 + 3]! > 0;
+  for (let y = 0; y < hauteur; y++) {
+    for (let x = 0; x < largeur; x++) {
+      if (!plein(x, y)) continue;
+      for (let dy = 0; dy <= 2 * CONTOUR; dy++) for (let dx = 0; dx <= 2 * CONTOUR; dx++) out.set(nuit, ((y + dy) * w + x + dx) * 4);
+    }
+  }
+  for (let y = 0; y < hauteur; y++) for (let x = 0; x < largeur; x++) if (plein(x, y)) out.set(points.subarray((y * largeur + x) * 4, (y * largeur + x + 1) * 4), ((y + CONTOUR) * w + x + CONTOUR) * 4);
+  return { png: await sharp(out, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer(), largeur: w, hauteur: h, lever };
+}
+
+async function dessinDuFamilier(id: string): Promise<Autocollant | null> {
+  const familier = familierDe(id);
+  const pose = familier ? familierAPoser(familier) : null;
+  if (!pose) return null;
+  const cote = Math.max(1, Math.min(CASE, Math.floor(Math.min(FAMILIER.largeur / pose.largeur, FAMILIER.hauteur / pose.hauteur))));
+  const [largeur, hauteur] = [pose.largeur * cote, pose.hauteur * cote];
+  const points = new Uint8Array(largeur * hauteur * 4);
+  for (let y = 0; y < hauteur; y++) {
+    for (let x = 0; x < largeur; x++) {
+      const couleur = pose.cases[Math.floor(y / cote) * pose.largeur + Math.floor(x / cote)];
+      if (couleur) points.set([...octetsDeLaCouleur(couleur), 255], (y * largeur + x) * 4);
+    }
+  }
+  const { echelle, lever } = poseSurLaCarte(pose);
+  return autocollant(points, largeur, hauteur, Math.round(Math.min(40, lever * echelle * CASE)));
+}
+
+/** Le Gaulois d'un membre et son familier, prêts à poser. Vide : pas de Gaulois. Un dessin qui échoue est seulement absent. */
+async function personnages(id: string | null, gaulois: GauloisParJoueur, familiers: FamiliersParJoueur, enBuste: boolean): Promise<Autocollant[]> {
+  try {
+    const tenue = tenueOf(gaulois, id);
+    const place = tenue && placeSprite(tenue, { axis: 0, bottom: 0, scale: CASE, ...(enBuste ? { cut: BUST_CUT } : {}) });
+    if (!place || !id) return [];
+    const { data, width, height } = spritePixels(place);
+    const lui = await autocollant(data, width, height);
+    const familier = familiers.get(id);
+    const compagnon = familier ? await dessinDuFamilier(familier).catch(() => null) : null;
+    return compagnon ? [lui, compagnon] : [lui];
+  } catch {
+    return [];
+  }
+}
+
+/* ---------- L'affiche ---------- */
+
+export interface AfficheDeps {
+  etat: EtatFinal;
+  /** La victoire, ses noms déjà réduits à ce que les polices savent dessiner. */
+  victoire: Victory;
+  tag: string;
+  siteUrl: string;
+  fonts: GazetteFonts;
+  root: string;
+  gaulois: GauloisParJoueur;
+  familiers: FamiliersParJoueur;
+  /** Les points sur 30 jours, par identifiant public. Vide : pas de panneau, la carte prend sa place. */
+  bilans?: ReadonlyMap<string, Bilan30Jours>;
+}
+
+export interface Affiche {
+  /** L'affiche fixe, en PNG. */
+  fixe: Buffer;
+  /** Le GIF de la partie, `largeur` pixels de large. Lève une erreur si le film ne se lit pas, ou passé l'heure `jusqua`. */
+  conquete: (film: FilmBrutLu, largeur: number, jusqua?: number) => Promise<Buffer>;
+  /** Ce que l'affiche ajoute à la description de la carte de fin : les parts des terres et les points, pour `n` Gaulois au plus. */
+  mots: (n: number) => string;
+}
+
+/** « 25,9 % des terres » ; une part trop petite pour s'écrire n'est pas dite nulle. */
+export const partDite = (part: number) => (part > 0 && part < 0.0005 ? "moins de 0,1 % des terres" : `${fmtDec1(part * 100)} % des terres`);
+
+const DEGRADE = `<defs><linearGradient id="nuit" x2="0" y2="1"><stop offset="0" stop-color="#0A1230" stop-opacity=".97"/><stop offset=".62" stop-color="#0A1230" stop-opacity=".82"/><stop offset="1" stop-color="#0A1230" stop-opacity="0"/></linearGradient><linearGradient id="panneau"><stop offset="0" stop-color="#0A1230" stop-opacity="0"/><stop offset=".15" stop-color="#0A1230" stop-opacity=".97"/></linearGradient></defs>`;
+
+/** Prépare l'affiche d'une victoire : la carte cadrée, les Gaulois posés, l'image fixe dessinée ; le GIF se fait à la demande. */
+export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, root, gaulois, familiers, bilans }: AfficheDeps): Promise<Affiche> {
+  const camps = couleursDesJoueurs(etat.joueurs, new Set(v.clients ?? []), v.team ?? null);
+  const nous = equipeGagnante(camps);
+  const couleurs = nuances(camps);
+  const encres = palette(couleurs, nous);
+  const lignes = (v.postes ?? [])
+    .flatMap((p) => (p.id && bilans?.has(p.id) ? [{ name: p.name, bilan: bilans.get(p.id)! }] : []))
+    .sort((a, b) => b.bilan.total - a.bilan.total || (a.name < b.name ? -1 : 1));
+  const vue = cadrer(etat, nous, lignes.length > 0 ? W - PANNEAU : W);
+  const enPixels = (x: number, y: number) => [(x + 0.5 - vue.x) / vue.ech, (y + 0.5 - vue.y) / vue.ech] as const;
+
+  const texte = (t: Partial<CardText> & { text: string; x: number; y: number; size: number }) => fonts.paths({ font: "strong", color: BLANC, ...t });
+  const large = (t: string, font: CardFont, size: number) => fonts.width(t, font, size);
+
+  /* Les Gaulois : du plus grand territoire au plus petit. */
+  const numeros = new Map(etat.joueurs.flatMap((j) => (j.client ? [[j.client, j.n] as const] : [])));
+  const postes = (v.postes ?? []).flatMap((p) => (p.client !== null && numeros.has(p.client) ? [{ ...p, client: p.client, n: numeros.get(p.client)! }] : []));
+  const terres = territoires(etat, new Set(postes.map((p) => p.n)), vue);
+  const surLaCarte = postes
+    .flatMap((p) => {
+      const t = terres.get(p.n);
+      return t?.centre ? [{ ...p, part: t.part, centre: t.centre }] : [];
+    })
+    .sort((a, b) => b.part - a.part || a.n - b.n);
+  const aPoser = await Promise.all(
+    surLaCarte.map(async (p) => {
+      const dessins = await personnages(p.id, gaulois, familiers, surLaCarte.length > EN_PIED_MAX);
+      const taille = Math.max(23, Math.min(40, (p.centre.cote / vue.ech) * 0.3));
+      const lignes = [fitted(p.name, "strong", taille, 18, 340, fonts.width), { text: partDite(p.part), size: taille * 0.66 }];
+      const largeurDessins = dessins.reduce((s, d) => s + d.largeur, 0) + Math.max(0, dessins.length - 1) * 2;
+      const hauteurDessins = Math.max(0, ...dessins.map((d) => d.hauteur + d.lever));
+      const [cx, cy] = enPixels(p.centre.x - 0.5, p.centre.y - 0.5);
+      return { ...p, dessins, taille, lignes, largeurDessins, hauteurDessins, cx, cy, w: Math.max(largeurDessins, ...lignes.map((l) => large(l.text, "strong", l.size))) + 10, h: hauteurDessins + taille * 2 + 6 };
+    }),
+  );
+
+  /* La petite carte entière, en haut à droite, quand l'affiche n'en montre qu'une partie. */
+  const mini = vue.entiere || vue.largeur * vue.ech >= etat.largeur * 0.8 ? null : await petiteCarte(etat, vue, encres);
+  const zone: Boite = { x: 12, y: HAUT - 4, w: vue.largeur - 24, h: H - HAUT - BAS - 4 };
+  const boites = poserBlocs(aPoser, zone, mini ? [mini.boite] : []);
+
+  let dessinDesGaulois = "";
+  aPoser.forEach((p, i) => {
+    const b = boites[i]!;
+    const milieu = b.x + b.w / 2;
+    let x = Math.round(milieu - p.largeurDessins / 2);
+    for (const d of p.dessins) {
+      dessinDesGaulois += `<image x="${x}" y="${Math.round(b.y + p.hauteurDessins - d.hauteur - d.lever)}" width="${d.largeur}" height="${d.hauteur}" href="data:image/png;base64,${d.png.toString("base64")}"/>`;
+      x += d.largeur + 2;
+    }
+    let base = b.y + p.hauteurDessins + p.taille * 0.86;
+    for (const l of p.lignes) {
+      const ligne = { text: l.text, x: milieu, y: Math.round(base * 10) / 10, size: l.size, anchor: "middle" as const };
+      const contour = fonts.paths({ font: "strong", color: NUIT, ...ligne }).replaceAll("<path ", '<path vector-effect="non-scaling-stroke" ');
+      dessinDesGaulois += `<g stroke="${NUIT}" stroke-width="${nb(l.size * 0.28)}" stroke-linejoin="round">${contour}</g>${texte(ligne)}`;
+      base += p.taille * 0.9;
+    }
+  });
+
+  /** Les signes des constructions de l'équipe, dans la vue, sauf sous un Gaulois ou la petite carte. */
+  const signes = (batiments: readonly BatimentFinal[], caches: readonly Boite[]) => {
+    let out = "";
+    for (const [genre, x, y, n, niveau] of batiments) {
+      if (!nous.has(n)) continue;
+      const [px, py] = enPixels(x, y);
+      if (px < 0 || py < 0 || px > W || py > H || caches.some((o) => px > o.x - 6 && px < o.x + o.w + 6 && py > o.y - 6 && py < o.y + o.h + 6)) continue;
+      out += signe(genre, px, py, 7 + Math.min(4, 1.35 * Math.log2(niveau)), css(mele(couleurs.get(n)!, [4, 10, 40], 0.45)));
+    }
+    return out;
+  };
+
+  /* L'en-tête, le pied et leurs chiffres. */
+  const comptesFinaux = compterBatiments(etat.batiments ?? [], nous);
+  const decor = habiller({ v, tag, siteUrl, comptesFinaux, lignes, horsCarte: [...(v.postes ?? []).filter((p) => !surLaCarte.some((q) => q.client === p.client)).map((p) => p.name), ...countedWords(v)], texte, fonts });
+
+  const logo = await logoLayer(root, LOGO.cote);
+  const calques: OverlayOptions[] = [...(mini ? [{ input: mini.png, left: mini.boite.x, top: mini.boite.y }] : []), ...(logo ? [{ input: logo, left: LOGO.x, top: LOGO.y }] : [])];
+  const svg = (dedans: string) => ({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${DEGRADE}${dedans}</svg>`) });
+
+  /* L'image fixe : la carte peinte au double, puis réduite. */
+  const fine = tramer(etat, { ...vue, ech: vue.ech / 2 }, W * 2, H * 2);
+  const qui = new Uint16Array(fine.cases.length);
+  const retombees = new Uint8Array(fine.cases.length);
+  fine.cases.forEach((t, p) => {
+    if (t < 0) return;
+    qui[p] = etat.proprio[t]!;
+    retombees[p] = etat.retombees[t]!;
+  });
+  const fond = await sharp(peindre(fine, qui, retombees, encres, 2), { raw: { width: W * 2, height: H * 2, channels: 3 } })
+    .resize(W, H)
+    .png({ compressionLevel: 1 })
+    .toBuffer();
+  const dessus = signes(etat.batiments ?? [], [...boites, ...(mini ? [mini.boite] : [])]);
+  const fixe = await sharp(fond)
+    .composite([svg(dessus + decor(v.seconds, comptesFinaux) + dessinDesGaulois), ...calques])
+    .png()
+    .toBuffer();
+
+  const conquete = async (film: FilmBrutLu, largeur: number, jusqua = Infinity): Promise<Buffer> => {
+    const { film: grille } = film;
+    const trame = tramer(etat, vue, W, H);
+    const cellules = trame.cases.map((t) => (t < 0 ? -1 : Math.floor(Math.floor(t / etat.largeur) / grille.facteur) * grille.largeur + Math.floor((t % etat.largeur) / grille.facteur)));
+    const montrees = imagesMontrees(grille.images);
+    const hauteur = Math.round((largeur * H) / W);
+    // Chaque image est réduite avant d'être réunie aux autres : réduire le film réuni n'en garderait qu'une.
+    const reduire = (image: Sharp) => image.png({ compressionLevel: 1 }).toBuffer().then((b) => sharp(b).resize(largeur, hauteur).png({ compressionLevel: 1 }).toBuffer());
+    const finale = await reduire(sharp(fixe));
+    const images = [finale];
+    const delais = [MS_AFFICHE_AVANT];
+    const unites = new Map<number, BatimentFinal | { bombe: number; x: number; y: number }>();
+    const sous = new Uint16Array(trame.cases.length);
+    const vertes = new Uint8Array(trame.cases.length);
+    let k = 0;
+    // Le film est lu jusqu'au bout, même après la dernière image montrée : ses contrôles vont jusqu'à son dernier octet.
+    for (const { proprio, unites: changees } of film.images()) {
+      for (const { id, unite: u } of changees) {
+        if (u && u.code < BATIMENTS.length) unites.set(id, [u.code, u.x, u.y, u.joueur, u.niveau, u.chantier ? 1 : 0]);
+        else if (u && u.code >= PREMIERE_BOMBE) unites.set(id, { bombe: u.code, x: u.x, y: u.y });
+        else unites.delete(id);
+      }
+      if (montrees.has(k++)) {
+        if (Date.now() > jusqua) throw new Error("trop long à dessiner");
+        const cases = jusquAuxCotes(proprio, film.terrain, grille.largeur);
+        for (let p = 0; p < cellules.length; p++) {
+          const valeur = cellules[p]! < 0 ? 0 : cases[cellules[p]!]!;
+          sous[p] = valeur >> 1;
+          vertes[p] = valeur & 1;
+        }
+        const debout: BatimentFinal[] = [];
+        let bombes = "";
+        for (const u of unites.values()) {
+          if (Array.isArray(u)) debout.push(u);
+          else {
+            const [x, y] = enPixels(u.x, u.y);
+            bombes += `<circle cx="${nb(x)}" cy="${nb(y)}" r="${u.bombe === BOMBE_H ? 13 : 9}" fill="#FF5A1F" stroke="#FFE9A8" stroke-width="4"/>`;
+          }
+        }
+        // Le temps écoulé est arrondi vers le bas : il ne dépasse jamais la durée de la partie.
+        const secondes = Math.min(v.seconds, Math.floor(((k - 1) * grille.pas) / 600) * 60);
+        images.push(
+          await reduire(
+            sharp(peindre(trame, sous, vertes, encres, 2), { raw: { width: W, height: H, channels: 3 } }).composite([
+              svg(signes(debout, mini ? [mini.boite] : []) + bombes + decor(secondes, compterBatiments(debout, nous))),
+              ...calques,
+            ]),
+          ),
+        );
+        delais.push(MS_PAR_IMAGE);
+      }
+    }
+    images.push(finale);
+    delais.push(MS_AFFICHE_APRES);
+    return sharp(images, { join: { animated: true } }).gif({ delay: delais, loop: 0, effort: 6, colours: 160, dither: 0, interFrameMaxError: 5 }).toBuffer();
+  };
+
+  const autres = [
+    ...(etat.joueurs.some((j) => couleurs.has(j.n) && !nous.has(j.n) && j.type !== "BOT") ? ["dans d'autres couleurs celles des adversaires"] : []),
+    ...(etat.joueurs.some((j) => j.type === "BOT") ? ["en gris celles des robots"] : []),
+  ];
+  const debut = ["La carte montre la fin de la partie, rejouée par le moteur du jeu à partir de sa fiche publique : en nuances de bleu les terres de l'équipe des Gaulois", ...autres].join(", ");
+  const parts = surLaCarte
+    .map((p) => {
+      const bilan = p.id ? bilans?.get(p.id) : undefined;
+      return `${p.name}, ${partDite(p.part)}${bilan ? `, ${pointsSignes(bilan.total)} sur ${JOURS_DU_BILAN} jours` : ""}`;
+    });
+  const mots = (n: number) => `${debut}.${n > 0 && parts.length > 0 ? ` À la fin : ${parts.slice(0, n).join(" ; ")}.` : ""}`;
+  return { fixe, conquete, mots };
+}
+
+/* ---------- Le GIF ---------- */
+
+/** Assez large pour lire les noms une fois l'image ouverte ; Discord la montre à 550 pixels. */
+export const LARGEUR_DU_GIF = 1_100;
+/** Discord refuse un fichier joint de plus de 10 Mo : un GIF qui s'en approche laisse sa place à l'affiche. */
+export const MAX_OCTETS_GIF = 8_000_000;
+/** Le temps laissé aux images d'un GIF, avant sa compression. */
+const MS_PAR_GIF = 75_000;
+
+/**
+ * Le GIF, sinon l'affiche fixe : pas de film, film refusé, trop long à dessiner, trop lourd. `finGifs` : l'heure après
+ * laquelle le passage n'en commence plus, pour que toutes ses victoires partent à temps.
+ */
+export async function gifOuAffiche(affiche: Pick<Affiche, "fixe" | "conquete">, lireFilm: () => FilmBrutLu | null, partie: string, finGifs: number, log: (ligne: string) => void = console.log): Promise<{ png: Uint8Array; gif: boolean }> {
+  const debut = Date.now();
+  try {
+    if (debut > finGifs) throw new Error("plus le temps à ce passage");
+    const film = lireFilm();
+    if (!film) throw new Error("pas de film de la partie");
+    const gif = await affiche.conquete(film, LARGEUR_DU_GIF, debut + MS_PAR_GIF);
+    if (gif.length > MAX_OCTETS_GIF) throw new Error(`GIF trop lourd, ${fmtDec1(gif.length / 1e6)} Mo`);
+    log(`Victoires : GIF de la partie ${partie} fait en ${Math.round((Date.now() - debut) / 1000)} s, ${fmtDec1(gif.length / 1e6)} Mo.`);
+    return { png: gif, gif: true };
+  } catch (e) {
+    log(`::warning::Victoires : pas de GIF pour la partie ${partie} (${e instanceof Error ? e.message : String(e)}), l'affiche fixe part à sa place.`);
+    return { png: affiche.fixe, gif: false };
+  }
+}
+
+/** L'affiche d'abord, pour qui ne voit que la première image ; la partie en six secondes ; l'affiche encore, le temps de la lire. */
+const IMAGES_DU_GIF = 46;
+const MS_PAR_IMAGE = 130;
+const MS_AFFICHE_AVANT = 1_500;
+const MS_AFFICHE_APRES = 5_000;
+
+/** Les images du film que le GIF montre : réparties du début à la fin, la dernière comprise. */
+export function imagesMontrees(images: number): Set<number> {
+  const n = Math.min(images, IMAGES_DU_GIF);
+  return new Set(Array.from({ length: n }, (_, i) => (n === 1 ? 0 : Math.round((i * (images - 1)) / (n - 1)))));
+}
+
+/**
+ * Les cases d'eau de la grille réduite prennent le territoire voisin, deux cases loin : la vraie carte, plus fine, décide où
+ * est la côte, et sans cela une bande de terre sans couleur y resterait.
+ */
+export function jusquAuxCotes(proprio: Int32Array, terrain: Uint8Array, largeur: number): Int32Array {
+  let cases = proprio;
+  for (let tour = 0; tour < 2; tour++) {
+    const avant = cases;
+    cases = avant.slice();
+    for (let c = 0; c < cases.length; c++) {
+      if (avant[c] !== 0 || terrain[c]! & 0x80) continue;
+      const x = c % largeur;
+      cases[c] = (x > 0 ? avant[c - 1]! : 0) || (x < largeur - 1 ? avant[c + 1]! : 0) || (avant[c - largeur] ?? 0) || (avant[c + largeur] ?? 0);
+    }
+  }
+  return cases;
+}
+
+/* ---------- La petite carte ---------- */
+
+const MINI = { largeur: 250, hauteur: 160, marge: 28 } as const;
+async function petiteCarte(etat: EtatFinal, vue: Vue, encres: ReturnType<typeof palette>): Promise<{ png: Buffer; boite: Boite }> {
+  const ech = Math.max(etat.largeur / MINI.largeur, etat.hauteur / MINI.hauteur);
+  const w = Math.max(24, Math.round(etat.largeur / ech));
+  const h = Math.max(24, Math.round(etat.hauteur / ech));
+  const trame = tramer(etat, { x: 0, y: 0, ech }, w, h);
+  const qui = Uint16Array.from(trame.cases, (t) => (t < 0 ? 0 : etat.proprio[t]!));
+  const cadre = { x: Math.max(1, vue.x / ech), y: Math.max(1, (vue.y + HAUT * vue.ech) / ech) };
+  const fin = { x: Math.min(w - 1, (vue.x + vue.largeur * vue.ech) / ech), y: Math.min(h - 1, (vue.y + (H - BAS) * vue.ech) / ech) };
+  const png = await sharp(peindre(trame, qui, new Uint8Array(w * h), encres, 0), { raw: { width: w, height: h, channels: 3 } })
+    .composite([{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" fill="none" stroke="${BLEU}" stroke-width="2"/><rect x="${nb(cadre.x)}" y="${nb(cadre.y)}" width="${nb(fin.x - cadre.x)}" height="${nb(fin.y - cadre.y)}" fill="none" stroke="${BLANC}" stroke-width="2.5"/></svg>`) }])
+    .png()
+    .toBuffer();
+  return { png, boite: { x: vue.largeur - w - MINI.marge, y: HAUT + 8, w, h } };
+}
+
+/* ---------- Le panneau des points ---------- */
+
+/** « +12,34 », « −0,22 », « 0 ». */
+export const pointsSignes = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${n === 0 ? "0" : fmtScore(Math.abs(n))}`;
+
+function panneauDesPoints(toutes: Habits["lignes"], texte: Habits["texte"], fonts: GazetteFonts): string {
+  const [gauche, droite] = [W - PANNEAU + 14, W - MARGE];
+  const haut = HAUT + 44;
+  const montrees = toutes.slice(0, LIGNES_MAX);
+  const reste = toutes.length - montrees.length;
+  const pas = Math.min(112, (H - BAS - haut - 30 - (reste > 0 ? 34 : 0)) / montrees.length);
+  const taille = Math.min(34, pas * 0.36);
+  let out = texte({ text: `Leurs points sur ${JOURS_DU_BILAN} jours`, x: gauche, y: haut, size: 25, color: CLAIR });
+  montrees.forEach(({ name, bilan: b }, i) => {
+    const y = haut + 20 + i * pas;
+    const [y1, y2] = [y + pas * 0.44, y + pas * 0.8];
+    const total = pointsSignes(b.total);
+    const place = droite - gauche - fonts.width(total, "title", taille * 1.12) - 16;
+    out += `<rect x="${gauche}" y="${nb(y)}" width="${droite - gauche}" height="1.5" fill="${BLANC}" fill-opacity=".22"/>`;
+    out += texte({ ...fitted(name, "strong", taille, Math.min(18, taille), place, fonts.width), x: gauche, y: y1 }) + texte({ text: total, x: droite, y: y1, size: taille * 1.12, font: "title", anchor: "end", color: b.total < 0 ? PERTE : BLANC });
+    const petit = taille * 0.7;
+    const perdus = pointsSignes(b.perdus);
+    out += texte({ text: `${fmtInt(b.victoires)} V  ${fmtInt(b.defaites)} D`, x: gauche, y: y2, size: petit, color: CLAIR });
+    out += texte({ text: perdus, x: droite, y: y2, size: petit, anchor: "end", color: PERTE }) + texte({ text: pointsSignes(b.gagnes), x: droite - fonts.width(perdus, "strong", petit) - 20, y: y2, size: petit, anchor: "end", color: BLEU });
+  });
+  if (reste > 0) out += texte({ text: `et ${reste} ${reste > 1 ? "autres" : "autre"}`, x: gauche, y: haut + 20 + montrees.length * pas + 28, size: 22, color: CLAIR });
+  return out;
+}
+
+/* ---------- L'en-tête et le pied ---------- */
+
+interface Habits {
+  v: Victory;
+  tag: string;
+  siteUrl: string;
+  comptesFinaux: readonly number[];
+  /** Les lignes du panneau des points, du plus grand total au plus petit. */
+  lignes: readonly { name: string; bilan: Bilan30Jours }[];
+  /** Les Gaulois que la carte ne montre pas (plus de terre, ou hors du cadre), puis ceux qui sont seulement comptés : dans l'en-tête. */
+  horsCarte: readonly string[];
+  texte: (t: Partial<CardText> & { text: string; x: number; y: number; size: number }) => string;
+  fonts: GazetteFonts;
+}
+
+/**
+ * Prépare l'en-tête et le pied, et rend de quoi les écrire à un instant de la partie : le temps écoulé et les constructions de
+ * l'équipe changent, rien ne bouge, chaque chiffre ayant la place de sa valeur finale.
+ */
+function habiller({ v, tag, siteUrl, comptesFinaux, lignes, horsCarte, texte, fonts }: Habits): (secondes: number, comptes: readonly number[]) => string {
+  const large = (t: string, font: CardFont, size: number) => fonts.width(t, font, size);
+  let fixe = lignes.length > 0 ? `<rect x="${W - PANNEAU - 60}" width="${PANNEAU + 60}" height="${H}" fill="url(#panneau)"/>` : "";
+  fixe += `<rect width="${W}" height="${HAUT + 50}" fill="url(#nuit)"/><g transform="translate(0 ${H}) scale(1 -1)"><rect width="${W}" height="${BAS + 70}" fill="url(#nuit)"/></g>`;
+
+  // À droite : le format et l'heure, les clans en face, ceux qui n'ont plus de terre.
+  const droite = [
+    { ...fitted(`${v.format ? `${formatLabel(v.format)} · ` : ""}${victoryWhen(v)}`, "strong", 26, 20, 640, fonts.width), color: CLAIR },
+    ...(v.rivals.length > 0 ? [{ ...fitted(`contre ${v.rivals.map(rivalTag).join(" ")}`, "strong", 26, 18, 640, fonts.width), color: ROUGE }] : []),
+    ...(horsCarte.length > 0 ? [{ ...fitted(`avec ${horsCarte.join(", ")}`, "strong", 24, 18, 640, fonts.width), color: BLEU }] : []),
+  ];
+  droite.forEach((l, i) => (fixe += texte({ ...l, x: W - MARGE, y: 62 + i * 40, anchor: "end" })));
+  const place = W - MARGE - 168 - 30 - Math.max(...droite.map((l) => large(l.text, "strong", l.size)));
+  fixe += texte({ text: victoryTitle(tag).toUpperCase(), x: 168, y: 62, size: 26, font: "monoStrong", color: BLEU, tracking: 0.06 });
+  fixe += texte({ ...fitted(mapLabel(v.map), "title", 72, 34, place, fonts.width), x: 166, y: 134, font: "title" });
+
+  // Le panneau : le total de chacun en grand, dessous ses victoires et ses défaites, puis ce qu'il a gagné et perdu.
+  if (lignes.length > 0) fixe += panneauDesPoints(lignes, texte, fonts);
+
+  // Au pied : les chiffres de la partie à gauche, les constructions à droite, serrés ensemble si la ligne déborde.
+  const stateres = STATERES_SUR_LES_VICTOIRES ? stateresDeVictoire(v.points, v.gaulois) : 0;
+  const chiffres = [
+    { valeur: fmtInt(v.gaulois), nom: `Gaulois sur ${fmtInt(v.players)}`, piece: false, duree: false },
+    ...(v.points === null ? [] : [{ valeur: `+${fmtScore(v.points)}`, nom: v.points < 2 ? "point" : "points", piece: false, duree: false }]),
+    { valeur: tileLength(v.seconds), nom: "de partie", piece: false, duree: true },
+    ...(stateres > 0 ? [{ valeur: fmtInt(stateres), nom: fmtCount(stateres, "statère").replace(/^\S+\s/, ""), piece: true, duree: false }] : []),
+  ];
+  const genres = comptesFinaux.flatMap((n, genre) => (n > 0 ? [{ genre, n, nom: BATIMENTS[genre]![n > 1 ? 1 : 0] }] : []));
+  const mesurer = (s: number) => ({
+    chiffres: chiffres.map((c) => Math.max((c.piece ? 42 : 0) + large(c.valeur, "title", 58 * s), large(c.nom, "strong", 24 * s))),
+    genres: genres.map((g) => Math.max(large(g.nom, "strong", 22 * s), 28 * s + large(fmtInt(g.n), "title", 36 * s))),
+  });
+  const total = (m: ReturnType<typeof mesurer>, s: number) => m.chiffres.reduce((a, b) => a + b + 46 * s, 0) + m.genres.reduce((a, b) => a + b + 28 * s, 0);
+  let s = 1;
+  while (s > 0.5 && total(mesurer(s), s) > W - 2 * MARGE) s -= 0.05;
+  const mesures = mesurer(s);
+  const y = H - 112;
+
+  const ecrits: ((secondes: number, comptes: readonly number[]) => string)[] = [];
+  let x = MARGE;
+  chiffres.forEach((c, i) => {
+    const a = x;
+    if (c.piece) fixe += coinRects(a, y - 38, 16, 2).map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.width}" height="${r.height}" fill="${r.color}"/>`).join("");
+    fixe += texte({ text: c.nom, x: a, y: y + 34, size: 24 * s, color: CLAIR });
+    const valeur = (t: string) => texte({ text: t, x: a + (c.piece ? 42 : 0), y, size: 58 * s, font: "title" });
+    if (c.duree) ecrits.push((secondes) => valeur(tileLength(secondes)));
+    else fixe += valeur(c.valeur);
+    x += mesures.chiffres[i]! + 46 * s;
+  });
+  x = W - MARGE;
+  for (let i = genres.length - 1; i >= 0; i--) {
+    const { genre, nom } = genres[i]!;
+    const a = x - mesures.genres[i]!;
+    fixe += signe(genre, a + 10 * s, y - 13 * s, 10 * s, css(COULEUR_GAULOIS)) + texte({ text: nom, x: a, y: y + 34, size: 22 * s, color: CLAIR });
+    ecrits.push((_, comptes) => texte({ text: fmtInt(comptes[genre] ?? 0), x: a + 28 * s, y, size: 36 * s, font: "title" }));
+    x = a - 28 * s;
+  }
+
+  // Le crédit d'OpenFront, en entier : la mention, la licence, l'adresse de la source et celle de la licence.
+  fixe += texte({ text: shownAddress(siteUrl, "/parties"), x: MARGE, y: H - 40, size: 21, font: "body", color: PALE });
+  fixe += texte({ text: FINAL_NOTE, x: W - MARGE, y: H - 42, size: 18, font: "body", color: PALE, anchor: "end" });
+  fixe += texte({ text: creditAddresses(v.map, (ligne) => large(ligne, "body", 17) <= W - 2 * MARGE), x: W - MARGE, y: H - 16, size: 17, font: "body", color: PALE, anchor: "end" });
+  return (secondes, comptes) => fixe + ecrits.map((e) => e(secondes, comptes)).join("");
+}
+
+/* ---------- La description ---------- */
+
+/**
+ * La description de l'image, dans la limite de Discord : autant de Gaulois détaillés que la place le permet, pour que le crédit
+ * d'OpenFront, à la fin, y soit toujours entier.
+ */
+export function descriptionDeLAffiche(v: Victory, tag: string, affiche: Pick<Affiche, "mots">, gif: boolean): string {
+  let texte = "";
+  for (let n = EN_PIED_MAX; n >= 0; n--) {
+    texte = victoryImageAlt(v, tag, true, undefined, `${gif ? "Image animée : la partie du début à la fin, puis sa carte de fin. " : ""}${affiche.mots(n)}`);
+    if (texte.endsWith("CC BY-SA 4.0.")) break;
+  }
+  return texte;
+}

@@ -167,6 +167,8 @@ export interface Victory {
    * se dessinent en bleu sur la carte de fin. Jamais écrits, ni sur l'image ni ailleurs.
    */
   clients?: string[];
+  /** Ceux que `crew` nomme, avec leur identifiant dans la partie : leur Gaulois et leur nom se posent sur leur territoire. */
+  postes?: (CrewMember & { client: string | null })[];
   /** L'équipe gagnante, celle du clan (`winner` de la partie) ; `null` dans une partie sans équipes. */
   team?: string | null;
 }
@@ -231,6 +233,7 @@ export function victoryOf(session: StoredSession, game: ApiVictoryGame, members:
   const crew: CrewMember[] = [];
   const linked = new Set<string>();
   const clients: string[] = [];
+  const postes: (CrewMember & { client: string | null })[] = [];
   let unnamed = 0;
   let outsiders = 0;
   for (const p of game.info.players) {
@@ -245,8 +248,10 @@ export function victoryOf(session: StoredSession, game: ApiVictoryGame, members:
     const id = p.publicID && pseudo !== undefined && !linked.has(p.publicID) ? p.publicID : null;
     if (id) linked.add(id);
     const name = crewName(p.username) || (pseudo ? crewName(pseudo) : "");
-    if (name) crew.push({ name, id });
-    else unnamed++;
+    if (name) {
+      crew.push({ name, id });
+      postes.push({ name, id, client: p.clientID ?? null });
+    } else unnamed++;
   }
   const winner = game.info.winner;
   return {
@@ -263,6 +268,7 @@ export function victoryOf(session: StoredSession, game: ApiVictoryGame, members:
     outsiders,
     rivals: rivalsOf(session, game, tag, official),
     clients,
+    postes,
     team: winner?.[0] === "team" && typeof winner[1] === "string" && winner[1] ? winner[1] : null,
   };
 }

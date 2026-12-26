@@ -18,6 +18,8 @@
  * qui n'a aucun secret : relue et vérifiée ici comme une donnée venue de l'extérieur. Sans elle, la vignette de la carte. Une
  * victoire que ce rejeu n'a pas vue attend le passage suivant, s'il vient encore dans les 10 minutes après la fin de la partie
  * (waitsForFinalMap). Voir src/lib/carte-finale.ts.
+ * Avec la carte de fin et le film de la partie, l'image est l'affiche de la victoire en GIF (choix du pilote, 26 décembre 2026) ;
+ * sans film, l'affiche fixe ; si l'affiche ne se dessine pas, l'image d'avant. Voir src/lib/victoire-affiche.ts.
  * Une seconde après chaque victoire, le score d'utilité de ses Gaulois, dans le même salon : la même fiche de la partie, et les
  * dons que le même rejeu a notés. Sans rejeu, pas de score. Un score qui n'est pas parti est retenté aux passages suivants.
  * Voir src/lib/victoires-utilite.ts.
@@ -27,10 +29,13 @@ import { dirname } from "node:path";
 import { clan } from "../config/clan";
 import { loadGames, loadLeaderboard, loadMembers, loadMeta, loadSessions, unreadableSessionFiles } from "../src/lib/data";
 import { lireEtatFinal, MAX_OCTETS_CASES, MAX_OCTETS_DESCRIPTION, type EtatFinal } from "../src/lib/carte-finale";
+import { lireBilans30Jours } from "../src/lib/bilan-30-jours";
 import { avecOuSansGaulois, gauloisDuPassage, idsAuPseudoPublic } from "../src/lib/gaulois-envois";
+import { AUCUN_FAMILIER, journalDesFamiliers, lireFamiliersDesJoueurs, type FamiliersParJoueur } from "../src/lib/familiers-joueurs";
 import { isWebhookUrl } from "../src/lib/gazette-discord";
 import { ApiClient } from "../src/lib/pipeline";
 import { FICHIER_PASSAGE, fichiersDeLaPartie, lirePassage } from "../src/lib/rejeu-openfront";
+import { MAX_OCTETS_FILM_BRUT_GZ, ouvrirFilmBrut } from "../src/lib/rejeu/film-brut";
 import { parseNoted } from "../src/lib/salon-discord";
 import { salonLink } from "../src/lib/salon-lien";
 import type { StoredSession } from "../src/lib/schemas";
@@ -42,6 +47,10 @@ import { bilanDeLaVictoire, lignesDUtilite, sendUtility, type LigneDUtilite } fr
 const STATE_FILE = "data/victoires-envoi.json";
 const CACHED_STATE_FILE = ".cache/victoires-envoi.json";
 const RESEND_FILE = "config/victoires-rattrapage.json";
+
+/** Passé ce temps, un passage ne commence plus de GIF : l'étape a 6 minutes pour envoyer toutes ses victoires. */
+const MS_POUR_LES_GIFS = 120_000;
+const finGifs = Date.now() + MS_POUR_LES_GIFS;
 
 const readText = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : null);
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -120,6 +129,30 @@ try {
   const members = loadMembers();
   // Les Gaulois du village : une seule lecture par passage, à la première image, pour tous ceux qu'une pastille peut nommer.
   const gauloisDe = gauloisDuPassage({ tous: () => idsAuPseudoPublic(members) });
+  // Leurs familiers, pour l'affiche : une lecture par passage aussi, qui ne lève jamais.
+  let familiers: Promise<FamiliersParJoueur> | null = null;
+  const familiersDuPassage = () =>
+    (familiers ??= lireFamiliersDesJoueurs(idsAuPseudoPublic(members), process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY).then(
+      (lecture) => {
+        const ligne = journalDesFamiliers(lecture);
+        if (ligne) console.log(ligne);
+        return lecture.familiers;
+      },
+      () => AUCUN_FAMILIER,
+    ));
+  // Les points des Gaulois d'une victoire sur 30 jours. Il y faut les sessions du mois : sans la collecte, pas de bilan.
+  const parPartie = new Map((sessions ?? []).map((s) => [s.gameId, s]));
+  const bilansDe = async (gameId: string, ids: readonly string[]) => {
+    const partie = parPartie.get(gameId);
+    return collected && partie ? lireBilans30Jours(ids, partie, { api, sessions: parPartie, tag: clan.tag, jusqua: Math.min(finGifs, Date.now() + 30_000) }) : undefined;
+  };
+  // Le film laissé par le rejeu, vérifié en le lisant : voir src/lib/rejeu/film-brut.ts.
+  const filmDe = (gameId: string) => {
+    const files = fichiersDeLaPartie(gameId);
+    if (!files || !existsSync(files.meta) || !existsSync(files.film)) return null;
+    if (statSync(files.meta).size > MAX_OCTETS_DESCRIPTION || statSync(files.film).size > MAX_OCTETS_FILM_BRUT_GZ) throw new Error("film trop lourd");
+    return ouvrirFilmBrut(readFileSync(files.meta, "utf8"), readFileSync(files.film), gameId);
+  };
   // La fiche de chaque partie lue à ce passage, telle que l'API la donne : le score d'utilité y lit les stats des joueurs.
   const fiches = new Map<string, unknown>();
   /**
@@ -182,11 +215,19 @@ try {
         renderImage: async (v) => {
           const { fonts, image } = await drawing;
           // Un caractère qu'aucune police ne sait dessiner devient « ? » sur l'image ; sa description garde le nom entier.
-          const drawn = { ...v, crew: v.crew.map((p) => ({ ...p, name: fonts.drawable(p.name, "strong") })), rivals: v.rivals.map((t) => fonts.drawable(t, "strong")) };
+          const drawn = { ...v, crew: v.crew.map((p) => ({ ...p, name: fonts.drawable(p.name, "strong") })), postes: v.postes?.map((p) => ({ ...p, name: fonts.drawable(p.name, "strong") })), rivals: v.rivals.map((t) => fonts.drawable(t, "strong")) };
           // Seuls les membres au pseudo public de la partie ont un identifiant (`victoryOf`) : les autres n'ont jamais de Gaulois.
           const gaulois = await gauloisDe(v.crew.map((p) => p.id));
           const etat = finalMap(v.id);
           if (etat) {
+            try {
+              const { descriptionDeLAffiche, gifOuAffiche, preparerAffiche } = await import("../src/lib/victoire-affiche");
+              const affiche = await preparerAffiche({ etat, victoire: drawn, tag: clan.tag, siteUrl: clan.links.site, fonts, root, gaulois, familiers: await familiersDuPassage(), bilans: await bilansDe(v.id, v.crew.flatMap((p) => (p.id ? [p.id] : []))) });
+              const jointe = await gifOuAffiche(affiche, () => filmDe(v.id), v.id, finGifs);
+              return { ...jointe, alt: descriptionDeLAffiche(v, clan.tag, affiche, jointe.gif) };
+            } catch (e) {
+              console.log(`::warning::Victoires : l'affiche de la partie ${v.id} ne se dessine pas (${e instanceof Error ? e.message : String(e)}), l'image d'avant part à sa place.`);
+            }
             try {
               return await avecOuSansGaulois(gaulois, async (g) => {
                 const card = image.auCadreDeDiscord((width) => image.victoryCard(drawn, clan.tag, clan.links.site, fonts.width, image.finalMapShape(etat), undefined, g, width));

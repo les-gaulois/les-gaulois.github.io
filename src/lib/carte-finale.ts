@@ -53,6 +53,21 @@ export const JoueurFinal = z.object({
 });
 export type JoueurFinal = z.infer<typeof JoueurFinal>;
 
+/**
+ * Une construction, ou un navire de guerre, encore là à la fin (26 décembre 2026) : son genre (rang dans `BATIMENTS` de
+ * scripts/rejeu-openfront/entree.ts : ville, port, usine, poste de défense, SAM, silo, navire), sa case, le petit numéro de
+ * son propriétaire, son niveau, 1 si elle est en construction.
+ */
+export const BatimentFinal = z.tuple([
+  z.number().int().min(0).max(6),
+  z.number().int().min(0).max(MAX_COTE),
+  z.number().int().min(0).max(MAX_COTE),
+  z.number().int().min(0).max(65_535),
+  z.number().int().min(1).max(100_000),
+  z.number().int().min(0).max(1),
+]);
+export type BatimentFinal = z.infer<typeof BatimentFinal>;
+
 export const EtatFinalMeta = z
   .object({
     format: z.literal(FORMAT_CARTE_FINALE),
@@ -66,6 +81,8 @@ export const EtatFinalMeta = z
     /** Les empreintes du jeu retrouvées, toutes, jusqu'au dernier contrôle. */
     empreintes: z.number().int().min(1),
     joueurs: z.array(JoueurFinal).max(5_000),
+    /** Illisibles, ils manquent seulement à l'affiche : ils n'écartent pas la carte de fin. */
+    batiments: z.array(BatimentFinal).max(50_000).optional().catch(undefined),
   })
   .refine((m) => m.largeur * m.hauteur <= MAX_CASES, "carte trop grande")
   .refine((m) => m.tours <= m.toursFiche && m.toursFiche - m.tours <= ECART_FIN_MAX, "fin de partie non contrôlée")

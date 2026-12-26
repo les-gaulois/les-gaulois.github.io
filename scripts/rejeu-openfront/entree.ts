@@ -6,7 +6,8 @@
  *
  *   node moteur.mjs <fiche de la partie.json> <dossier de la carte> <sortie, sans extension> [film]
  *
- * Avec `film` (`scripts/filmer-parties.ts`, demande du pilote du 15 novembre 2026 : revoir les parties déjà jouées), il note
+ * Avec `film` (`scripts/filmer-parties.ts`, demande du pilote du 15 novembre 2026 : revoir les parties déjà jouées ; et depuis
+ * le 26 décembre 2026 `scripts/rejouer-victoires.ts`, pour le GIF de la victoire), il note
  * aussi, toutes les `pas` étapes, qui tient chaque case d'une grille réduite de la carte, et les unités suivies (constructions,
  * navires, bombes : `UNITES_FILMEES`) : `<sortie>.film.bin.gz`, décrit dans `film` de `<sortie>.json` (voir `FilmBrutMeta`,
  * src/lib/rejeu/film-brut.ts). Aucun nom : le site choisit lui-même ceux qu'il publie.
@@ -271,7 +272,18 @@ async function rejouer(fichePath: string, carteDir: string, sortie: string, film
   } catch {
     artillerie = null;
   }
-  const film = filmer ? new Film(partie.game, derniere) : null;
+  // Un film qui ne se fait pas est abandonné, sans coûter la carte de fin ni les faits : `scripts/filmer-parties.ts` voit alors
+  // qu'il manque et note l'échec, `scripts/rejouer-victoires.ts` s'en passe.
+  let film: Film | null = null;
+  const filmerSansRisque = (faire: () => void) => {
+    try {
+      faire();
+    } catch (e) {
+      film = null;
+      console.error(`film abandonné : ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+  if (filmer) filmerSansRisque(() => (film = new Film(partie.game, derniere)));
   for (const tour of turns) {
     if (tour.turnNumber > derniere) break;
     etape = tour.turnNumber;
@@ -279,7 +291,9 @@ async function rejouer(fichePath: string, carteDir: string, sortie: string, film
     partie.addTurn(tour as any);
     if (!partie.executeNextTick()) throw new Raison(`le moteur s'arrête au tour ${tour.turnNumber}`);
     if (ecart) throw new Desaccord(ecart);
-    if (film && (tour.turnNumber % film.pas === 0 || tour.turnNumber === derniere)) film.noter();
+    filmerSansRisque(() => {
+      if (film && (tour.turnNumber % film.pas === 0 || tour.turnNumber === derniere)) film.noter();
+    });
   }
   // Une empreinte notée que le moteur n'a pas calculée est un désaccord aussi.
   if (retrouvees !== notees.size) throw new Desaccord(`${notees.size - retrouvees} empreintes non retrouvées`);
@@ -300,6 +314,20 @@ async function rejouer(fichePath: string, carteDir: string, sortie: string, film
     }
   }
   const joueurs = jeu.allPlayers().map((p) => ({ n: p.smallID(), client: p.clientID() ?? null, equipe: p.team() ?? null, type: String(p.type()) }));
+  // Les constructions et les navires de guerre encore là à la fin, pour l'affiche de la victoire : genre, case, propriétaire,
+  // niveau, 1 si en construction (`BatimentFinal` de src/lib/carte-finale.ts).
+  const BATIMENTS = ["City", "Port", "Factory", "Defense Post", "SAM Launcher", "Missile Silo", "Warship"];
+  let batiments: number[][] | undefined = [];
+  try {
+    for (const u of jeu.units()) {
+      const genre = BATIMENTS.indexOf(String(u.type()));
+      if (genre < 0 || !u.isActive()) continue;
+      batiments.push([genre, jeu.x(u.tile()), jeu.y(u.tile()), u.owner().smallID(), Math.max(1, u.level()), u.isUnderConstruction() ? 1 : 0]);
+    }
+  } catch {
+    // Une version du jeu qui les nomme autrement ne doit pas coûter la carte de fin : l'affiche se passe de ses signes.
+    batiments = undefined;
+  }
   // Chaque fait : l'étape, son code, les petits numéros des joueurs (0 : personne, ou tous), puis son montant ou son texte.
   let faits: (number | string)[][] | undefined;
   if (faitsVus !== null && faitsVus.length <= FAITS_MAX) {
@@ -320,6 +348,10 @@ async function rejouer(fichePath: string, carteDir: string, sortie: string, film
       faits.push(ligne);
     }
   }
+  let filmCompresse: Uint8Array | null = null;
+  filmerSansRisque(() => {
+    if (film) filmCompresse = gzipSync(film.enOctets(), { level: 9 });
+  });
   const descriptionDuFilm = film ? { facteur: film.facteur, largeur: film.largeur, hauteur: film.hauteur, pas: film.pas, images: film.images, unites: UNITES_FILMEES } : undefined;
   // Les derniers tours de la fiche, joués pour le seul compte des bombes : une bombe encore en vol à la dernière empreinte
   // explose souvent dans ces tours, et la fiche la compte arrivée. Sans eux, le compte ne se vérifiait pas (9 victoires sur
@@ -339,9 +371,9 @@ async function rejouer(fichePath: string, carteDir: string, sortie: string, film
   }
   // Les cases ennemies détruites par les bombes de chaque joueur : `[petit numéro, cases]`, seulement si le compte se vérifie.
   const bombardes = artillerie?.resultat(fiche);
-  const meta = { format: 1, partie: fiche.info.gameID, commit: fiche.gitCommit, largeur, hauteur, tours: derniere + 1, toursFiche: turns.length, empreintes: retrouvees, joueurs, film: descriptionDuFilm, faits, bombardes };
+  const meta = { format: 1, partie: fiche.info.gameID, commit: fiche.gitCommit, largeur, hauteur, tours: derniere + 1, toursFiche: turns.length, empreintes: retrouvees, joueurs, film: descriptionDuFilm, faits, batiments, bombardes };
   writeFileSync(`${sortie}.bin.gz`, gzipSync(octets, { level: 9 }));
-  if (film) writeFileSync(`${sortie}.film.bin.gz`, gzipSync(film.enOctets(), { level: 9 }));
+  if (film && filmCompresse) writeFileSync(`${sortie}.film.bin.gz`, filmCompresse);
   writeFileSync(`${sortie}.json`, JSON.stringify(meta));
 }
 
