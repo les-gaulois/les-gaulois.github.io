@@ -5,6 +5,7 @@ import VillageApp from "../components/village/VillageApp";
 import DemoDuJeu from "../components/village/DemoDuJeu";
 import BarreDuJeu from "../components/jeu/BarreDuJeu.astro";
 import PiedDuJeu from "../components/jeu/PiedDuJeu.astro";
+import PlaquesDeNouveautes from "../components/jeu/PlaquesDeNouveautes.astro";
 import sharp from "sharp";
 import { ecrireFrappe, enCapitales } from "../lib/jeu/ecriture";
 import { feuilleDuKit } from "../lib/jeu/kit-css";
@@ -116,4 +117,5 @@ const titreEnPixels = await (async () => {
       )
     }
   </div>
+  <PlaquesDeNouveautes slot="pied-jeu" />
 </Base>

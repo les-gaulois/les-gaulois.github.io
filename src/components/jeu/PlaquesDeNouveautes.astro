@@ -1,0 +1,62 @@
+---
+/**
+ * Les nouveautés du jeu, en petites plaques au coin bas droit de « Mon Gaulois » (26 décembre 2026, maquette validée par le
+ * pilote : « les trois », et « uniquement sur mon gaulois ») : trois au plus, l'une après l'autre, sous un Gaulois au carnyx.
+ * Écrites ici, cachées ; src/scripts/plaques-nouveautes.ts montre celles que ce navigateur n'a pas vues. Elles ne se voient
+ * qu'au hall, « Ma carte » : jamais par-dessus une partie en cours (37-jeu-plaques.css).
+ */
+import { loadNouveautes } from "../../lib/data";
+import { VERSION_DESSIN } from "../../lib/compagnon/version-dessin";
+import type { NomDeGrandeIcone } from "../../lib/jeu/icones";
+import { KIND_LABELS, plaquesDuJeu, typo } from "../../lib/nouveautes";
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const plaques = plaquesDuJeu(loadNouveautes());
+/** L'icône de la partie, celle de sa tuile dans le hall. */
+const ICONES: Readonly<Record<string, NomDeGrandeIcone>> = {
+  duel: "duel-fine",
+  gaulois: "vestiaire-fine",
+  sentier: "sentier-fine",
+  forge: "forge-fine",
+  marche: "marche-fine",
+  pochettes: "pochettes-fine",
+  vitrine: "vitrine",
+  loterie: "loterie-fine",
+  casino: "casino-fine",
+  ensemble: "ensemble",
+  pari: "pari-fine",
+  conseil: "conseil-fine",
+  stateres: "points",
+};
+---
+
+{
+  plaques.length > 0 && (
+    <section class="plaques" aria-label="Nouveautés du jeu" data-plaques data-testid="plaques-nouveautes" hidden>
+      <span class="plaques-heraut" style={`background-image:url("${base}/compagnon/heraut.png?v=${VERSION_DESSIN}")`} aria-hidden="true" />
+      <ul>
+        {plaques.map(({ entree, marque, ancre }) => (
+          <li class="plaque jeu-panneau jeu-n9" data-plaque={marque} data-testid="plaque-nouveaute" hidden>
+            {/* Sans partie à ouvrir, la page Nouveautés, où elle se lit en entier. */}
+            <a href={ancre ? `#${ancre}` : `${base}/nouveautes`}>
+              <i class="jeu-ic" style={`--i:var(--jeu-ic-${(ancre && ICONES[ancre]) || "ma-carte"})`} aria-hidden="true" />
+              <span>
+                <small>{KIND_LABELS[entree.kind]}</small>
+                <b>{typo(entree.title)}</b>
+              </span>
+            </a>
+            <button type="button" aria-label={typo(`Fermer : ${entree.title}`)}>
+              <svg viewBox="0 0 7 7" fill="currentColor" aria-hidden="true">
+                <path d="M0 0h2v1h1v1h1v-1h1v-1h2v1h-1v1h-1v1h-1v1h1v1h1v1h1v1h-2v-1h-1v-1h-1v1h-1v1h-2v-1h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1z" />
+              </svg>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+<script>
+  import "../../scripts/plaques-nouveautes";
+</script>

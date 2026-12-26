@@ -2,6 +2,7 @@ import type { APIRoute, GetStaticPaths } from "astro";
 import sharp from "sharp";
 import { dessinDuCompagnon, rgbaDeLaPlanche, type Planche } from "../../lib/compagnon/dessin";
 import { dessinDeLaPrison } from "../../lib/compagnon/prison";
+import { TENUE_DE_DEPART } from "../../lib/gaulois";
 
 /**
  * Les images du compagnon peintes à la construction du site : les quatre poses du Gaulois de départ (debout, un pied levé,
@@ -11,10 +12,12 @@ import { dessinDeLaPrison } from "../../lib/compagnon/prison";
  * images, gardées par le navigateur. `GauloisCompagnon.astro` les demande avec la version du dessin (`?v=`) : un dessin
  * changé les fait recharger.
  */
-export const getStaticPaths = (() => [{ params: { planche: "depart-gaulois" } }, { params: { planche: "depart-lit" } }, { params: { planche: "prison" } }]) satisfies GetStaticPaths;
+export const getStaticPaths = (() => [{ params: { planche: "depart-gaulois" } }, { params: { planche: "depart-lit" } }, { params: { planche: "prison" } }, { params: { planche: "heraut" } }]) satisfies GetStaticPaths;
 
 function laPlanche(nom: string | undefined): Planche {
   if (nom === "prison") return dessinDeLaPrison();
+  // Le héraut des plaques de nouveautés de « Mon Gaulois » (PlaquesDeNouveautes.astro) : le Gaulois de départ, un carnyx en main.
+  if (nom === "heraut") return dessinDuCompagnon({ ...TENUE_DE_DEPART, arme: "carnyx" }).gaulois;
   const dessin = dessinDuCompagnon(null);
   return nom === "depart-lit" ? dessin.lit : dessin.gaulois;
 }

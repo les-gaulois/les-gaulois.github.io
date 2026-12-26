@@ -75,3 +75,6 @@ le pilote n'aime pas les cartes sombres pour les cosmétiques). « Nouveau » : 
 encore été ouverte sur l'appareil (`src/lib/village/boutique-jeu.ts`). Pièces : `src/components/village/BoutiqueDuJeu.tsx` ;
 feuille : `19-jeu-boutique.css`, tout sous `.boutique-jeu` (les boosters partagent `Boutique.tsx`, le vestiaire les cases).
 
+### Les nouveautés en petites plaques (26 décembre 2026)
+
+Maquette validée par le pilote (« les trois », puis « uniquement sur mon gaulois »). Au coin bas droit du hall, trois plaques du kit au plus, l'une après l'autre, sous un Gaulois au carnyx : les dernières nouveautés à lire de `content/nouveautes.json` dont le lien mène à `/village`. Elles s'effacent dans une partie du jeu, et ne sont sur aucune autre page. Rien à la première visite ; une plaque fermée ou suivie ne revient pas ; sans partie à ouvrir, elle mène à /nouveautes. Rien pour un visiteur ni pendant l'inscription. `PlaquesDeNouveautes.astro`, `src/scripts/plaques-nouveautes.ts`, `37-jeu-plaques.css` ; ce qui est à montrer : `plaquesDuJeu` et `plaqueAMontrer` (`src/lib/nouveautes.ts`).

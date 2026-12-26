@@ -2,7 +2,8 @@
 import { expect, test } from "@playwright/test";
 import { portraitDuGaulois } from "../../src/lib/gaulois-site";
 import { vitrinePublique } from "../../src/lib/village/vitrine-publique";
-import { loadMembers } from "../../src/lib/data";
+import { loadMembers, loadNouveautes } from "../../src/lib/data";
+import { NOUVEAUTES_KEY, plaquesDuJeu } from "../../src/lib/nouveautes";
 
 // « Mon Gaulois » sans serveur (le site publié sans PUBLIC_SUPABASE_URL) : la porte fermée, sans vestiaire ni onglets. Le
 // Gaulois de départ, la connexion et la forge ne paraissent qu'avec le serveur : ils sont essayés à part, contre
@@ -147,4 +148,64 @@ test("/village/monde.json reste publié pour la commande /feu", async ({ request
   expect(Object.keys(etat).sort()).toEqual(["chantier", "feu", "releve"]);
   if (etat["feu"] !== null) expect(etat["feu"]).toEqual(expect.objectContaining({ niveau: expect.any(Number), points: expect.any(Number) }));
   if (etat["releve"] !== null) expect(Number.isNaN(Date.parse(String(etat["releve"])))).toBe(false);
+});
+
+// Les nouveautés du jeu en petites plaques (maquette du 26 décembre 2026) : au hall de « Mon Gaulois », nulle part ailleurs.
+test("les nouveautés du jeu paraissent en plaques au retour d'un joueur, et une plaque fermée ne revient pas", async ({ page }) => {
+  const plaques = plaquesDuJeu(loadNouveautes());
+  expect(plaques.length).toBeGreaterThan(1);
+  const vues = page.getByTestId("plaque-nouveaute").filter({ visible: true });
+  // Le hall ne paraît qu'avec le serveur : son titre est posé à la main, comme VillageApp.tsx l'écrit.
+  const auHall = () => page.evaluate(() => document.querySelector("main")!.insertAdjacentHTML("beforeend", '<h2 id="village-onglet-ma-carte" class="sr-only">Ma carte</h2>'));
+  // Première visite : rien n'est nouveau.
+  await page.goto("/village");
+  await auHall();
+  await expect.poll(() => page.evaluate((cle) => localStorage.getItem(cle), NOUVEAUTES_KEY)).not.toBeNull();
+  await expect(vues).toHaveCount(0);
+  // Au retour, après des mises à jour.
+  await page.evaluate((cle) => localStorage.setItem(cle, "2026-01-01/1"), NOUVEAUTES_KEY);
+  await page.reload();
+  // Hors du hall (visiteur, inscription, chargement), rien.
+  await expect(page.getByTestId("plaques-nouveautes")).not.toHaveAttribute("hidden");
+  await expect(vues).toHaveCount(0);
+  await auHall();
+  await expect(vues).toHaveCount(plaques.length);
+  // En bas de page, la licence d'OpenFront reste lisible, hors des plaques.
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  const mention = await page.locator("[data-compagnon-mention]").boundingBox();
+  const premiere = await vues.first().boundingBox();
+  expect(mention!.x + mention!.width <= premiere!.x || mention!.y + mention!.height <= premiere!.y - 82).toBe(true);
+  for (const [i, p] of plaques.entries()) await expect(vues.nth(i).getByRole("link")).toHaveAttribute("href", p.ancre ? `#${p.ancre}` : "/nouveautes");
+  // Rien ne déborde, et le héraut est dessiné.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  const heraut = await page.locator(".plaques-heraut").evaluate((el) => /url\("(.+)"\)/.exec(getComputedStyle(el).backgroundImage)?.[1] ?? "");
+  expect((await page.request.get(heraut)).ok()).toBe(true);
+  // Dans une partie du jeu (le bouton « Ma carte » est dans la barre), elles s'effacent.
+  await page.evaluate(() => document.getElementById("jeu-vers-hall")?.append(document.createElement("button")));
+  await expect(vues).toHaveCount(0);
+  await page.evaluate(() => document.getElementById("jeu-vers-hall")?.replaceChildren());
+  // Fermée au clavier, elle ne revient pas, et le focus passe à la suivante.
+  await vues.first().getByRole("button").focus();
+  await page.keyboard.press("Enter");
+  await expect(vues).toHaveCount(plaques.length - 1);
+  await expect(vues.first().getByRole("button")).toBeFocused();
+  await page.reload();
+  await auHall();
+  await expect(vues).toHaveCount(plaques.length - 1);
+  // Suivre une plaque la range, elle seule ; Échap range le reste.
+  await vues.first().getByRole("link").click();
+  await page.goto("/village");
+  await auHall();
+  await expect(vues).toHaveCount(plaques.length - 2);
+  if (plaques.length > 2) {
+    await vues.first().getByRole("button").focus();
+    await page.keyboard.press("Escape");
+  }
+  await expect(vues).toHaveCount(0);
+  await page.reload();
+  await auHall();
+  await expect(vues).toHaveCount(0);
+  // Et sur le reste du site, rien.
+  await page.goto("/");
+  await expect(page.getByTestId("plaques-nouveautes")).toHaveCount(0);
 });

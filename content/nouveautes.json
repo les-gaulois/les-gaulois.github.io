@@ -2,6 +2,16 @@
   {
     "date": "2026-12-26",
     "kind": "nouveau",
+    "title": "Les nouveautés arrivent dans le jeu",
+    "body": "Un Gaulois au carnyx annonce les dernières nouveautés du jeu au coin de « Ma carte ». Un clic mène au bon endroit, et une nouveauté fermée ne revient pas.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-12-26",
+    "kind": "nouveau",
     "rank": "top",
     "title": "La saison 2 du pass arrive mardi",
     "body": "Trente nouveaux paliers et, au bout, la Cape de l'aurore, qu'on n'obtient que là. La saison 1 finit lundi soir ; ses boosters gagnés s'ouvrent jusqu'au 4 janvier.",

@@ -1,0 +1,141 @@
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- Les nouveautés du jeu en petites plaques (maquette du 26 décembre 2026) ---------- */
+/* Au coin bas droit de « Mon Gaulois » : trois plaques du kit au plus, sous un Gaulois au carnyx. Balisage :
+   PlaquesDeNouveautes.astro ; comportement : src/scripts/plaques-nouveautes.ts. Sous la barre du jeu (40) et les fenêtres. */
+
+.plaques {
+  display: none;
+  position: fixed;
+  right: calc(1.5rem + env(safe-area-inset-right, 0px));
+  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  z-index: 35;
+  width: min(24.5rem, calc(100vw - 1.25rem));
+  pointer-events: none;
+}
+/* Au hall seulement : son titre est dans la page une fois le Gaulois créé (ni visiteur, ni inscription, ni chargement), et le
+   bouton « Ma carte » de la barre n'est là que dans une autre partie. */
+body:has(#village-onglet-ma-carte):not(:has(#jeu-vers-hall > *)) .plaques:not([hidden]) {
+  display: block;
+}
+/* Tant qu'elles sont là, la ligne du bas (mentions légales, licence d'OpenFront) se lit à côté d'elles, ou au-dessus sur un
+   écran étroit, en fin de défilement. */
+body:has(#village-onglet-ma-carte):not(:has(#jeu-vers-hall > *)):has(.plaques:not([hidden])) .jeu-pied {
+  padding-right: 27.5rem;
+}
+@media (max-width: 1023px) {
+  body:has(#village-onglet-ma-carte):not(:has(#jeu-vers-hall > *)):has(.plaques:not([hidden])) .jeu-pied {
+    padding-right: 1rem;
+    padding-bottom: 32rem;
+  }
+}
+.plaques ul {
+  position: relative;
+  display: grid;
+  gap: 0.5rem;
+}
+.plaque {
+  position: relative;
+  color: var(--ecriture);
+  filter: drop-shadow(0 6px 10px var(--jeu-ombre));
+  pointer-events: auto;
+}
+.plaque[hidden] {
+  display: none;
+}
+.plaque a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  padding-right: 1.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+.plaque small {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.plaque b {
+  display: block;
+  font-family: "GAL Onciale", var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.plaque a:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.plaque button {
+  position: absolute;
+  top: -0.875rem;
+  right: -0.875rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+.plaque button:hover {
+  color: var(--ecriture);
+}
+.plaque svg {
+  width: 14px;
+  height: 14px;
+  shape-rendering: crispEdges;
+}
+.plaque :is(a, button):focus-visible {
+  outline: 2px solid var(--jeu-or-focus);
+  outline-offset: 0;
+}
+/* Le héraut, debout derrière la première plaque : la planche a quatre poses, la dernière les yeux fermés. */
+.plaques-heraut {
+  position: absolute;
+  left: 4px;
+  top: -82px;
+  width: 96px;
+  height: 128px;
+  background-size: 384px 128px;
+  image-rendering: pixelated;
+}
+@media (max-width: 639px) {
+  .plaques {
+    right: 0.625rem;
+    bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+/* Une arrivée douce, l'une après l'autre, puis plus rien que ses paupières. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.fx-off) .plaque {
+    animation: plaque-monte 0.7s calc(var(--rang, 0) * 0.35s) cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  }
+  :root:not(.fx-off) .plaques-heraut {
+    animation:
+      plaque-heraut 0.8s 0.65s cubic-bezier(0.2, 0.9, 0.3, 1.15) both,
+      plaque-paupieres 5.2s 3s step-end infinite;
+  }
+}
+@keyframes plaque-monte {
+  from {
+    opacity: 0;
+    transform: translateY(7.5rem);
+  }
+}
+@keyframes plaque-heraut {
+  from {
+    opacity: 0;
+    transform: translateY(84px);
+  }
+}
+@keyframes plaque-paupieres {
+  97% {
+    background-position: -288px 0;
+  }
+  100% {
+    background-position: 0 0;
+  }
+}

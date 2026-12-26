@@ -112,6 +112,50 @@ export function newsDot(stored: string | null, marker: string | null): { dot: bo
   return { dot: stored !== marker, remember: false };
 }
 
+/* ---------- Les plaques de « Mon Gaulois » (26 décembre 2026) ---------- */
+
+/** Ce navigateur a fermé ces plaques : leurs marques, séparées par une espace. */
+export const PLAQUES_KEY = "gal-nouveautes-jeu";
+export const PLAQUES_MAX = 3;
+/** Le début des adresses du jeu. */
+const JEU = "/village";
+
+export interface PlaqueDeNouveaute {
+  entree: Nouveaute;
+  /** « AAAA-MM-JJ/rang », le rang compté depuis la plus ancienne entrée à lire du jour : il ne bouge pas quand une autre paraît en tête. */
+  marque: string;
+  /** L'ancre de la partie du jeu à ouvrir. `null` : le lien n'en nomme pas, ou nomme le hall, où sont déjà les plaques. */
+  ancre: string | null;
+}
+
+/** Les dernières nouveautés du jeu à lire (lien vers « Mon Gaulois »), dans l'ordre du panneau de l'en-tête. */
+export function plaquesDuJeu(entries: Nouveaute[], count = PLAQUES_MAX): PlaqueDeNouveaute[] {
+  const lues = entries.filter(isHeadline);
+  const rang = new Map<Nouveaute, number>();
+  const parJour = new Map<string, number>();
+  for (const entree of [...lues].reverse()) {
+    const n = (parJour.get(entree.date) ?? 0) + 1;
+    parJour.set(entree.date, n);
+    rang.set(entree, n);
+  }
+  const duJeu = lues.filter((e) => e.link?.href === JEU || e.link?.href.startsWith(`${JEU}#`));
+  return latestNews(duJeu, count).map((entree) => {
+    const ancre = entree.link?.href.split("#")[1];
+    return { entree, marque: `${entree.date}/${rang.get(entree) ?? 0}`, ancre: ancre && ancre !== "ma-carte" ? ancre : null };
+  });
+}
+
+/**
+ * Cette plaque est-elle à montrer ? `vue` : la marque de la dernière mise à jour vue sur le site (`NOUVEAUTES_KEY`), `null` à
+ * la première visite, où rien n'est nouveau. `fermees` : ce que garde `PLAQUES_KEY`.
+ */
+export function plaqueAMontrer(marque: string, vue: string | null, fermees: string | null): boolean {
+  if (vue === null || (fermees ?? "").split(" ").includes(marque)) return false;
+  const [jour = "", rang = "0"] = marque.split("/");
+  const [jourVu = "", rangVu = "0"] = vue.split("/");
+  return jour === jourVu ? Number(rang) > Number(rangVu) : jour > jourVu;
+}
+
 const NBSP = String.fromCharCode(0xa0);
 
 /**

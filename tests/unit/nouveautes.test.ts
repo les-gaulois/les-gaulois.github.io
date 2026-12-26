@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fmtLongDay } from "../../src/lib/format";
-import { headlineCount, KIND_LABELS, latestNews, minorWords, newsDays, newsDot, newsMarker, NOUVEAUTES_FIRST, splitDays, typo } from "../../src/lib/nouveautes";
+import { headlineCount, KIND_LABELS, latestNews, minorWords, newsDays, newsDot, newsMarker, NOUVEAUTES_FIRST, plaqueAMontrer, plaquesDuJeu, splitDays, typo } from "../../src/lib/nouveautes";
 import { NOUVEAUTE_KINDS, Nouveautes, type Nouveaute } from "../../src/lib/schemas";
 
 const entry = (date: string, title: string, over: Partial<Nouveaute> = {}): Nouveaute => ({ date, kind: "nouveau", title, body: "Ce qui change.", ...over });
@@ -21,6 +21,44 @@ describe("newsDays", () => {
   });
   it("sans entrée, ne crée aucun jour", () => {
     expect(newsDays([])).toEqual([]);
+  });
+});
+
+describe("les plaques de « Mon Gaulois »", () => {
+  const vers = (href: string) => ({ link: { href, label: "Voir" } });
+  const entries = [
+    entry("2026-12-26", "marché", vers("/village#marche")),
+    entry("2026-12-26", "retouche", { rank: "minor", ...vers("/village") }),
+    entry("2026-12-26", "site", vers("/utiles")),
+    entry("2026-12-20", "équipe", { rank: "staff", ...vers("/village") }),
+    entry("2026-12-20", "hall", vers("/village")),
+    entry("2026-12-20", "phare", { rank: "top", ...vers("/village#vitrine") }),
+    entry("2026-12-19", "sans lien"),
+    entry("2026-12-18", "vieille", vers("/village#forge")),
+  ];
+  it("ne garde que les nouveautés du jeu à lire, avec leur marque et leur partie", () => {
+    expect(plaquesDuJeu(entries).map((p) => [p.entree.title, p.marque, p.ancre])).toEqual([
+      ["marché", "2026-12-26/2", "marche"],
+      ["phare", "2026-12-20/1", "vitrine"],
+      ["hall", "2026-12-20/2", null],
+    ]);
+  });
+  it("garde la marque d'une entrée quand une autre paraît en tête", () => {
+    const apres = plaquesDuJeu([entry("2026-12-26", "neuve", vers("/village")), ...entries]);
+    expect(apres.find((p) => p.entree.title === "marché")?.marque).toBe("2026-12-26/2");
+    expect(apres[0]?.marque).toBe("2026-12-26/3");
+  });
+  it("s'accorde avec la marque du site : tout vu, plus aucune plaque ; une entrée de plus, elle seule", () => {
+    const vue = newsMarker(entries);
+    expect(plaquesDuJeu(entries).filter((p) => plaqueAMontrer(p.marque, vue, null))).toEqual([]);
+    const apres = plaquesDuJeu([entry("2026-12-26", "neuve", vers("/village")), ...entries]);
+    expect(apres.filter((p) => plaqueAMontrer(p.marque, vue, null)).map((p) => p.entree.title)).toEqual(["neuve"]);
+  });
+  it("ne montre rien à la première visite, ni une plaque fermée", () => {
+    expect(plaqueAMontrer("2026-12-26/2", null, null)).toBe(false);
+    expect(plaqueAMontrer("2026-12-26/2", "2026-12-20/2", "2026-12-20/1 2026-12-26/2")).toBe(false);
+    expect(plaqueAMontrer("2026-12-26/2", "2026-12-20/2", "2026-12-20/1")).toBe(true);
+    expect(plaqueAMontrer("2026-12-26/12", "2026-12-26/9", "")).toBe(true);
   });
 });
 
