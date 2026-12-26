@@ -73,9 +73,12 @@ export const PASS_MS = 5 * 60_000;
  * La victoire attend-elle sa carte de fin au passage suivant ? Seulement si le rejeu de ce passage est allé au bout
  * (`seenByReplay`, `null` sinon), ne l'a pas vue (apparue après sa lecture), et si le passage suivant arrive encore dans les
  * `WAIT_FINAL_MS` après la fin de la partie (`end`) : sinon elle part tout de suite, avec la vignette.
+ * `renvoi` : une victoire à renvoyer attend son rejeu sans cette limite, elle a déjà été annoncée une fois et rien ne presse (le
+ * 26 décembre 2026, un renvoi publié pendant un passage est reparti avec la vignette).
  */
-export function waitsForFinalMap(seenByReplay: ReadonlySet<string> | null, gameId: string, end: number, now: number): boolean {
-  return seenByReplay !== null && !seenByReplay.has(gameId) && now - end + PASS_MS <= WAIT_FINAL_MS;
+export function waitsForFinalMap(seenByReplay: ReadonlySet<string> | null, gameId: string, end: number, now: number, renvoi = false): boolean {
+  if (seenByReplay === null || seenByReplay.has(gameId)) return false;
+  return renvoi || now - end + PASS_MS <= WAIT_FINAL_MS;
 }
 /** Un nom de partie plus long est coupé : le jeu en limite la taille, et un message reste lisible. */
 const NAME_MAX = 40;

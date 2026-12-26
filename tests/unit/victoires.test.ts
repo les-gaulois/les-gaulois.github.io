@@ -605,6 +605,10 @@ describe("victoryPass", () => {
       // Vue par le rejeu : jamais d'attente ; sans liste du rejeu (rejeu en panne ou arrêté en route) : non plus.
       expect(waitsForFinalMap(vues, "vue", fin, fin + min)).toBe(false);
       expect(waitsForFinalMap(null, "autre", fin, fin + min)).toBe(false);
+      // Un renvoi attend son rejeu, même des heures après ; vu, ou sans liste du rejeu, il part.
+      expect(waitsForFinalMap(vues, "autre", fin, fin + 600 * min, true)).toBe(true);
+      expect(waitsForFinalMap(vues, "vue", fin, fin + 600 * min, true)).toBe(false);
+      expect(waitsForFinalMap(null, "autre", fin, fin + 600 * min, true)).toBe(false);
     });
   });
 });

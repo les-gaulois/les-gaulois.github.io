@@ -49,7 +49,7 @@ const CACHED_STATE_FILE = ".cache/victoires-envoi.json";
 const RESEND_FILE = "config/victoires-rattrapage.json";
 
 /** Passé ce temps, un passage ne commence plus de GIF : l'étape a 6 minutes pour envoyer toutes ses victoires. */
-const MS_POUR_LES_GIFS = 120_000;
+const MS_POUR_LES_GIFS = 180_000;
 const finGifs = Date.now() + MS_POUR_LES_GIFS;
 
 const readText = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : null);
@@ -264,7 +264,7 @@ try {
     progress: writeState,
     log: console.log,
     resend,
-    waitFor: (gameId, end) => waitsForFinalMap(seenByReplay, gameId, end, now.getTime()),
+    waitFor: (gameId, end) => waitsForFinalMap(seenByReplay, gameId, end, now.getTime(), resend.has(gameId)),
   });
   if (result.state) writeState(result.state);
   if (result.failed) process.exitCode = 1;
