@@ -12,6 +12,16 @@
   },
   {
     "date": "2026-12-26",
+    "kind": "corrige",
+    "title": "« Vendre un objet » de retour au marché",
+    "body": "Un bouton en haut du marché ouvre ton inventaire : choisis un objet, donne ton prix, il est en vente. Il avait disparu avec la boutique.",
+    "link": {
+      "href": "/village#marche",
+      "label": "Le marché"
+    }
+  },
+  {
+    "date": "2026-12-26",
     "kind": "ameliore",
     "title": "Le marché montre d'abord ce qui est en vente",
     "body": "Le marché s'ouvre sur les seuls objets en vente, avec leur nombre et les rayons qui en ont. Le reste est rangé dans « Pas en vente », pour demander un objet que personne ne vend.",

@@ -38,8 +38,10 @@ import {
   cleDuCosmetique,
   cosmetiqueDuMarche,
   estCosmetique,
+  lireBoutique,
   lireMarche,
   messageDuMarche,
+  type BoutiqueLue,
   type ChoseDuMarche,
   type DoubleLisible,
   type OffreDeCosmetique,
@@ -57,6 +59,7 @@ import { Buste, Nom, tenueDe, useGauloisDuClan } from "../clan/gaulois";
 import { DefileDeCartes, piedDuDefile, type CarteDuDefile } from "../DefileDeCartes";
 import { IconeDeRarete } from "../IconeDeRarete";
 import { CaseObjet, ImageDuCosmetique } from "../MarcheCase";
+import { DialogueVente, type ChoseAVendre } from "../MarcheDialogues";
 import { CourbeDuCours, eclaircir, type ProprietesDeLaCourbe } from "./CourbeDuCours";
 
 /**
@@ -78,6 +81,9 @@ import { CourbeDuCours, eclaircir, type ProprietesDeLaCourbe } from "./CourbeDuC
  * Depuis la migration 20261130000200, les cadres et les effets (les finitions de la carte) y passent aussi, par leurs seuls
  * doubles : deux rayons de plus, « Cadres » et « Effets », qui montrent tout leur catalogue pour qu'on puisse demander ce
  * que personne ne vend encore, et, dans « Mes échanges », les doubles qu'on peut vendre.
+ *
+ * « Vendre un objet » (26 décembre 2026) ouvre son inventaire et demande un prix (`DialogueVente`) : retirée avec la boutique
+ * le 30 novembre 2026, cette fenêtre manquait, et un objet que personne n'avait encore échangé ne pouvait plus se vendre.
  */
 
 /** La couleur d'une rareté sur l'écran marine des courbes : le bord de ses cases (`TONS` des boosters), éclairci. */
@@ -775,6 +781,8 @@ export function LeMarche() {
   const [fiche, setFiche] = useState<FicheDuCours | null>(null);
   const [dit, setDit] = useState<Dit>(null);
   const [occupe, setOccupe] = useState(false);
+  // La fenêtre « Vendre un objet » : l'inventaire relu à son ouverture (`null` : il n'a pas répondu, la fenêtre le dit).
+  const [vente, setVente] = useState<{ boutique: BoutiqueLue | null; probleme: string | null } | null>(null);
   const [offres, setOffres] = useState<(OffreLisible | OffreDeCosmetique)[] | null>(null);
   // Le Gaulois de chaque vendeur, retrouvé dans la vitrine par son nom (lue une fois par page).
   const gaulois = useGauloisDuClan();
@@ -868,6 +876,35 @@ export function LeMarche() {
       ? agir("acheter_offre", { p_id: id }, () => `« ${nom} » est à vous, pour ${stateres(prix)}. ${ouIlAttend(ouvert)}`)
       : agir("servir_demande", { p_id: id }, () => `« ${nom} » est vendu : vous recevez ${stateres(prix)}.`));
   };
+  const motsDeLaVente = (nom: string, prix: number, reponse: unknown): string => {
+    const c = lireCroisement(reponse);
+    return c ? `Un Gaulois le cherchait déjà : « ${nom} » est vendu, vous recevez ${stateres(c.prix)}.` : `« ${nom} » est en vente à ${stateres(prix)}. Il part tout seul dès qu'un Gaulois paie ce prix.`;
+  };
+  const ouvrirLaVente = async () => {
+    setOccupe(true);
+    setDit(null);
+    const boutique = await call<unknown>("get_ma_boutique").then(lireBoutique, () => null);
+    setOccupe(false);
+    setVente({ boutique, probleme: null });
+  };
+  /** Un refus reste dans la fenêtre, le choix gardé ; une vente posée la ferme et montre « Mes échanges », où elle attend. */
+  const mettreEnVente = async (chose: ChoseAVendre, prix: number) => {
+    setOccupe(true);
+    try {
+      const reponse = await call<unknown>("vendre_au_marche", { p_emplacement: chose.emplacement, p_objet: chose.objet, p_prix: prix });
+      setVente(null);
+      setOuvert(null);
+      setVolet("miens");
+      setDit({ texte: motsDeLaVente(chose.nom, prix, reponse), probleme: false });
+      void lireLeCours();
+      void lireVendeurs();
+      await lireMiens();
+    } catch (e) {
+      setVente((v) => v && { ...v, probleme: motsDuRefus(e) });
+    } finally {
+      setOccupe(false);
+    }
+  };
   const proposer = (sens: "demande" | "vente", prix: number) => {
     if (!ouvert) return;
     const { nom, emplacement, objet } = ouvert;
@@ -877,10 +914,7 @@ export function LeMarche() {
           const c = lireCroisement(r);
           return c ? `Un Gaulois le vendait déjà : « ${nom} » est à vous, pour ${stateres(c.prix)}.` : `Demande posée : ${stateres(prix)} mis de côté. « ${nom} » sera à vous dès qu'un Gaulois le vend à ce prix ou moins.`;
         })
-      : agir("vendre_au_marche", args, (r) => {
-          const c = lireCroisement(r);
-          return c ? `Un Gaulois le cherchait déjà : « ${nom} » est vendu, vous recevez ${stateres(c.prix)}.` : `« ${nom} » est en vente à ${stateres(prix)}. Il part tout seul dès qu'un Gaulois paie ce prix.`;
-        }));
+      : agir("vendre_au_marche", args, (r) => motsDeLaVente(nom, prix, r)));
   };
   const retirer = (sorte: "offre" | "demande", o: MonOrdre) => {
     void (sorte === "offre"
@@ -942,6 +976,7 @@ export function LeMarche() {
             />
           ))}
         </nav>
+        <BoutonDuJeu t="Vendre un objet" icone="action-vendre" disabled={occupe || !miens} testid="marche-vendre" onClick={() => void ouvrirLaVente()} />
         {/* Ce que le dernier geste a fait, ou son refus, dans le panneau : jamais posé sur le paysage. */}
         <p class="marche-dit" role="status" data-testid="marche-dit">
           {dit?.probleme && <Etiquette t="Refusé" ton="rouge" dit="Refusé :" />}
@@ -975,6 +1010,9 @@ export function LeMarche() {
             <Px t={miensEnPanne ?? "Lecture de vos échanges"} couleur={miensEnPanne ? "texte" : "doux"} plie classe="marche-vide" />
           </section>
         ))}
+      {vente && miens && (
+        <DialogueVente boutique={vente.boutique} doubles={miens.doubles} offresOuvertes={miens.offres.length} offresMax={MARCHE_OFFRES_MAX} occupe={occupe} probleme={vente.probleme} onVendre={(chose, prix) => void mettreEnVente(chose, prix)} onFermer={() => setVente(null)} />
+      )}
     </div>
   );
 }

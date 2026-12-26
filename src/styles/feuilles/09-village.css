@@ -146,7 +146,7 @@
 /* L'inventaire à vendre : une case par objet ; la choisie a un anneau plein, de la couleur de l'écriture. */
 .marche-choix {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
   gap: 0.75rem;
   max-height: 21rem;
   padding: 0.375rem;
@@ -154,6 +154,8 @@
 }
 .marche-choix-case {
   display: grid;
+  /* La carte prend la largeur de sa case, jamais la sienne (11rem) : sinon elle couvre sa voisine. */
+  grid-template-columns: minmax(0, 1fr);
   border-radius: 0.5rem;
   cursor: pointer;
 }
