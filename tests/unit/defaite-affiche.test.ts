@@ -71,6 +71,23 @@ describe("l'affiche d'une défaite", () => {
     const gif = await sharp(await a.conquete(film(), 300), { animated: true }).metadata();
     expect(gif).toMatchObject({ format: "gif", pages: images + 2 });
   });
+  it("écrit chaque pseudo dès la première image, et le laisse avec sa minute une fois le joueur tombé", { timeout: 60_000 }, async () => {
+    const ecrits: string[] = [];
+    class Temoin extends GazetteFonts {
+      override paths(t: Parameters<GazetteFonts["paths"]>[0]) {
+        ecrits.push(t.text);
+        return super.paths(t);
+      }
+    }
+    const a = await preparerDefaite({ ...commun, fonts: new Temoin(process.cwd()), etat: etat(), ouvrirFilm: film });
+    ecrits.length = 0;
+    await a.conquete(film(), 300);
+    // Deux fois par image : le contour, puis le texte. Le bilan de droite n'est pas redessiné.
+    const fois = (t: string) => ecrits.filter((e) => e === t).length / 2;
+    expect([fois("Alix"), fois("Bran")]).toEqual([images, images]);
+    expect(ecrits.filter((e) => e.startsWith("tombé")).length / 2).toBe(1);
+    expect(fois("25,0 %")).toBe(2 * images - 1);
+  });
   it("se dessine sans carte quand la partie ne s'est pas rejouée", { timeout: 60_000 }, async () => {
     const a = await preparerDefaite({ ...commun, etat: null, ouvrirFilm: () => null });
     expect(a.carte).toBe(false);

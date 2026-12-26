@@ -22,8 +22,8 @@ import { fitted, logoLayer, type CardText, type GazetteFonts } from "./gazette-i
 import { mapLabel } from "./map-names";
 import { MAX_CONTENT } from "./paliers-franchis-discord";
 import { equipeDesGaulois, type FilmBrutLu } from "./rejeu/film-brut";
-import { AFFICHE, cadrer, equipeGagnante, nuances, palette, peindre, poserBlocs, seConquiert, tramer, type Vue } from "./victoire-carte";
-import { animer, BATIMENTS, calqueSvg, compterBatiments, habiller, PANNEAU, PERTE, personnages, pointsSignes, signe, surLaVue, type Affiche, type Autocollant } from "./victoire-affiche";
+import { AFFICHE, cadrer, equipeGagnante, nuances, palette, peindre, poserBlocs, seConquiert, tramer, type Boite, type Vue } from "./victoire-carte";
+import { animer, BATIMENTS, calqueSvg, compterBatiments, habiller, PANNEAU, PERTE, personnages, pointsSignes, signe, suivreLesTerritoires, surLaVue, type Affiche, type Autocollant } from "./victoire-affiche";
 import { countedWords, OPENFRONT_CREDIT, revoirLaPartie } from "./victoires-discord";
 import { FINAL_NOTE, tileLength, victoryWhen } from "./victoires-image";
 
@@ -186,19 +186,23 @@ export async function preparerDefaite({ etat, ouvrirFilm, defaite: d, tag, siteU
       return { ...j, vifs, gris, nomEcrit: nom, largeurDessins, hauteurDessins, cx, cy, w, h: hauteurDessins + taille + petit + 10 };
     }),
   );
-  const boites = poserBlocs(aPoser, { x: 12, y: HAUT - 4, w: W - PANNEAU - 24, h: H - HAUT - BAS - 4 });
+  const zone: Boite = { x: 12, y: HAUT - 4, w: W - PANNEAU - 24, h: H - HAUT - BAS - 4 };
+  const boites = poserBlocs(aPoser, zone);
 
   const cerne = (t: { text: string; x: number; y: number; size: number }, color: string) => {
     const contour = fonts.paths({ font: "strong", color: NUIT, anchor: "middle", ...t }).replaceAll("<path ", '<path vector-effect="non-scaling-stroke" ');
     return `<g stroke="${NUIT}" stroke-width="${Math.round(t.size * 2.8) / 10}" stroke-linejoin="round">${contour}</g>${texte({ ...t, anchor: "middle", color })}`;
   };
-  /** Les Gaulois à une image du film ; `parts` : leurs terres du moment, `null` pour l'affiche. */
-  const debout = (rang: number, parts: ReadonlyMap<number, number> | null) =>
+  /** Un nom et ce qu'on en dit dessous, au milieu de `x` ; en gris, avec sa minute, une fois tombé. */
+  const nomme = (j: (typeof aPoser)[number], x: number, y: number, tombe: boolean, mot: string) =>
+    cerne({ text: j.nomEcrit.text, x, y, size: j.nomEcrit.size }, tombe ? "#C3CBDD" : BLANC) + cerne({ text: mot, x, y: y + petit + 4, size: petit }, tombe ? PERTE : BLANC);
+  /** Les Gaulois debout sur l'affiche, à la fin de la partie. */
+  const debout = () =>
     aPoser
       .map((j, i) => {
         const b = boites[i]!;
         const milieu = b.x + b.w / 2;
-        const tombe = j.tombe !== null && rang > j.tombe;
+        const tombe = j.tombe !== null;
         let x = Math.round(milieu - j.largeurDessins / 2);
         let out = "";
         for (const a of (tombe ? j.gris : j.vifs) as Autocollant[]) {
@@ -206,8 +210,7 @@ export async function preparerDefaite({ etat, ouvrirFilm, defaite: d, tag, siteU
           x += a.largeur + 2;
         }
         const y = b.y + j.hauteurDessins + taille * 0.9;
-        const mot = tombe ? chute(j.tombe!) : parts ? part(parts.get(j.n) ?? 0) : `${part(j.max)} puis ${part(j.fin)}`;
-        return out + cerne({ text: j.nomEcrit.text, x: milieu, y, size: j.nomEcrit.size }, tombe ? "#C3CBDD" : BLANC) + cerne({ text: mot, x: milieu, y: y + petit + 4, size: petit }, tombe ? PERTE : BLANC);
+        return out + nomme(j, milieu, y, tombe, tombe ? chute(j.tombe!) : `${part(j.max)} puis ${part(j.fin)}`);
       })
       .join("");
 
@@ -231,13 +234,20 @@ export async function preparerDefaite({ etat, ouvrirFilm, defaite: d, tag, siteU
   const retombees = Uint8Array.from(fine.cases, (t) => (t < 0 ? 0 : etat.retombees[t]!));
   const fond = await sharp(peindre(fine, qui, retombees, encres, 2), { raw: { width: W * 2, height: H * 2, channels: 3 } }).resize(W, H).png({ compressionLevel: 1 }).toBuffer();
   const fixe = await sharp(fond)
-    .composite([calqueSvg(signes(etat.batiments ?? []) + decor(d.seconds, suivi.auPlusFort) + auPlusFort + debout(images, null)), ...calques])
+    .composite([calqueSvg(signes(etat.batiments ?? []) + decor(d.seconds, suivi.auPlusFort) + auPlusFort + debout()), ...calques])
     .png()
     .toBuffer();
 
   const terres = Math.max(1, film.terrain.reduce((n, octet) => n + (seConquiert(octet) ? 1 : 0), 0));
-  const conquete = (lu: FilmBrutLu, largeurDuGif: number, jusqua?: number) =>
-    animer({
+  const conquete = (lu: FilmBrutLu, largeurDuGif: number, jusqua?: number) => {
+    // Le pseudo de chacun dès qu'il a une terre, comme pour les victoires (demande du pilote, 26 décembre 2026) : il suit son
+    // territoire. Tombé, il reste à sa dernière place, et les autres noms l'évitent.
+    const tailles = new Map(aPoser.map((j) => [j.n, { w: Math.max(fonts.width(j.nomEcrit.text, "strong", j.nomEcrit.size), fonts.width("moins de 0,1 %", "strong", petit), fonts.width(chute(images), "strong", petit)) + 12, h: j.nomEcrit.size * 0.9 + petit + 12 }]));
+    const tombes: Boite[] = [];
+    const places = new Map<number, Boite>();
+    const figes = new Set<number>();
+    const suivre = suivreLesTerritoires(lu, vue, tailles, zone, tombes);
+    return animer({
       film: lu,
       largeur: largeurDuGif,
       jusqua,
@@ -253,9 +263,23 @@ export async function preparerDefaite({ etat, ouvrirFilm, defaite: d, tag, siteU
           const n = proprio[c]! >> 1;
           if (suivi.joueurs.has(n) && seConquiert(film.terrain[c]!)) parts.set(n, (parts.get(n) ?? 0) + 1 / terres);
         }
-        return signes(batiments) + bombes + decor(secondes, compterBatiments(batiments, nous)) + debout(rang, parts);
+        for (const j of aPoser) {
+          if (j.tombe === null || rang <= j.tombe || figes.has(j.n)) continue;
+          figes.add(j.n);
+          const derniere = places.get(j.n);
+          if (derniere) tombes.push(derniere);
+        }
+        for (const n of places.keys()) if (!figes.has(n)) places.delete(n);
+        for (const [n, b] of suivre(figes.size > 0 ? proprio.map((v) => (figes.has(v >> 1) ? 0 : v)) : proprio)) places.set(n, b);
+        const noms = aPoser.map((j) => {
+          const b = places.get(j.n);
+          const tombe = figes.has(j.n);
+          return b ? nomme(j, Math.round(b.x + b.w / 2), Math.round(b.y + j.nomEcrit.size * 0.9), tombe, tombe ? chute(j.tombe!) : part(parts.get(j.n) ?? 0)) : "";
+        });
+        return signes(batiments) + bombes + decor(secondes, compterBatiments(batiments, nous)) + noms.join("");
       },
     });
+  };
   return { fixe, conquete, carte: true };
 }
 
