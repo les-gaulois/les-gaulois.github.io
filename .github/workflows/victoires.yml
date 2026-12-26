@@ -502,3 +502,19 @@ jobs:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+
+  # Les défaites, pour le salon privé de l'équipe gauloise : leur propre workflow (defaites.yml), lancé une fois les victoires
+  # parties, qui ne l'attendent jamais. Job à part, avec le seul droit de lancer une exécution.
+  defaites:
+    needs: envoyer
+    if: ${{ !cancelled() && github.ref_name == 'main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Lancer l'envoi des défaites
+        continue-on-error: true
+        run: gh workflow run defaites.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

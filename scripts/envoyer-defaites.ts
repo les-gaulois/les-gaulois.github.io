@@ -36,7 +36,7 @@ const readText = (path: string) => (existsSync(path) ? readFileSync(path, "utf8"
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const { link, warning } = await salonLink("defaites");
-if (warning) console.log(`Défaites : ${warning}.`);
+if (warning) console.log("Défaites : liens de la Direction illisibles à ce passage.");
 if (!link) {
   console.log("Pas de lien pour le salon des défaites dans la Direction : rien n'est envoyé.");
   process.exit(0);

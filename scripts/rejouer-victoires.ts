@@ -41,6 +41,8 @@ const BUDGET_MS = 7 * 60_000;
 const PAR_PARTIE_MS = 4 * 60_000;
 
 const debut = Date.now();
+const defaites = process.argv.includes("--defaites");
+const SANS_REJEU = defaites ? "La défaite part sans carte." : "La victoire part avec la vignette de la carte.";
 const readText = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : null);
 const aujourdhui = () => new Date().toISOString().slice(0, 10);
 
@@ -53,7 +55,7 @@ async function rejouer(partie: string, moteurs: Map<string, Promise<Moteur>>, co
     fiche = await lireFiche(partie);
   } catch (e) {
     if (e instanceof FicheInattendue) {
-      console.log(`::warning::Rejeu : la fiche de la partie ${partie} ne sert pas (${message(e)}). La victoire part avec la vignette de la carte.`);
+      console.log(`::warning::Rejeu : la fiche de la partie ${partie} ne sert pas (${message(e)}). ${SANS_REJEU}`);
       return true;
     }
     console.log(`Rejeu : la fiche de la partie ${partie} ne se lit pas (${message(e)}). Nouvel essai au prochain passage.`);
@@ -65,7 +67,7 @@ async function rejouer(partie: string, moteurs: Map<string, Promise<Moteur>>, co
     if (!moteurs.has(commit)) moteurs.set(commit, construireMoteur(commit));
     moteur = await moteurs.get(commit)!;
   } catch (e) {
-    console.log(`::warning::Rejeu : le moteur de la version ${commit.slice(0, 8)} du jeu ne se construit pas (${message(e)}). La victoire part avec la vignette de la carte.`);
+    console.log(`::warning::Rejeu : le moteur de la version ${commit.slice(0, 8)} du jeu ne se construit pas (${message(e)}). ${SANS_REJEU}`);
     return true;
   }
   const dossierCarte = (moteur.noms ? dossierDeCarte(moteur.noms, info.config.gameMap) : null) ?? mapKey(info.config.gameMap);
@@ -74,7 +76,7 @@ async function rejouer(partie: string, moteurs: Map<string, Promise<Moteur>>, co
     if (!/^[a-z0-9]{1,60}$/.test(dossierCarte)) throw new Error("nom de carte inattendu");
     carte = await lireCarte(commit, dossierCarte, info.config.gameMapSize);
   } catch (e) {
-    console.log(`::warning::Rejeu : les fichiers de la carte ${info.config.gameMap} ne se lisent pas (${message(e)}). La victoire part avec la vignette.`);
+    console.log(`::warning::Rejeu : les fichiers de la carte ${info.config.gameMap} ne se lisent pas (${message(e)}). ${SANS_REJEU}`);
     return true;
   }
   const travail = resolve(RACINE, "travail", partie);
@@ -111,7 +113,7 @@ async function rejouer(partie: string, moteurs: Map<string, Promise<Moteur>>, co
       console.log(`Rejeu : plus le temps de finir la partie ${partie}, elle sera rejouée au prochain passage.`);
       return false;
     }
-    console.log(`::warning::Rejeu : la partie ${partie} ne se rejoue pas (${message(e)}). La victoire part avec la vignette de la carte.`);
+    console.log(`::warning::Rejeu : la partie ${partie} ne se rejoue pas (${message(e)}). ${SANS_REJEU}`);
   } finally {
     rmSync(travail, { recursive: true, force: true });
   }
@@ -129,7 +131,6 @@ const noterPassage = (fini: boolean) => {
 noterPassage(false);
 
 const demandee = process.argv.indexOf("--partie");
-const defaites = process.argv.includes("--defaites");
 /** Les sessions du passage : la collecte et les dernières heures, lues sur l'API. */
 async function lireSessions(now: Date) {
   let fresh = null;
@@ -167,7 +168,7 @@ let faites = 0;
 for (const partie of parties) {
   if (Date.now() - debut > BUDGET_MS) {
     const reste = parties.length - faites;
-    console.log(`Rejeu : temps écoulé, ${reste > 1 ? `${reste} victoires attendent` : "1 victoire attend"} le passage suivant.`);
+    console.log(`Rejeu : temps écoulé, ${reste > 1 ? `${reste} parties attendent` : "1 partie attend"} le passage suivant.`);
     break;
   }
   if (await rejouer(partie, moteurs, commits)) vues.push(partie);

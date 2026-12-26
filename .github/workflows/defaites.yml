@@ -1,14 +1,10 @@
 name: Défaites sur Discord
 
-# Chaque défaite du clan dans le salon privé de l'équipe gauloise, en GIF (demande du pilote, 26 décembre 2026). Lancé après
-# chaque passage des victoires (victoires.yml, toutes les 5 minutes), et à part : un rejeu de défaite ne retarde jamais une
-# victoire. Rien ne part tant que le salon des défaites n'est pas réglé dans Direction > Discord : ni secret ni salon de repli.
+# Chaque défaite du clan dans le salon privé de l'équipe gauloise, en GIF (demande du pilote, 26 décembre 2026). Lancé par le job
+# « defaites » à la fin de chaque passage des victoires (victoires.yml, toutes les 5 minutes), et à part : un rejeu de défaite ne
+# retarde jamais une victoire. Pas de `workflow_run` : GitHub n'y laisse que lire le cache, où est l'état des envois. Rien ne part tant que le salon des défaites n'est pas réglé dans Direction > Discord : ni secret ni salon de repli.
 # Voir src/lib/defaites.ts.
 on:
-  workflow_run:
-    workflows: ["Victoires et arrivées sur Discord"]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -103,7 +99,7 @@ jobs:
           cache: npm
       - run: npm ci
       # Ce qui est déjà parti, hors de Git : des identifiants de partie et des heures de début, déjà publics. Perdu, les défaites
-      # du moment servent de départ : il peut en manquer, jamais en repartir deux fois. Sans copie lisible, l'étape s'arrête.
+      # du moment servent de départ : il peut en manquer. S'il ne s'enregistre pas, celles de ce passage repartent au suivant.
       - name: Restaurer l'état des envois
         uses: actions/cache/restore@v6
         with:

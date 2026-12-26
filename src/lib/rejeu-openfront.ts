@@ -196,7 +196,7 @@ export function commandeIsolee(chemins: { moteur: string; fiche: string; carte: 
 /** La notice posée avec les cartes de fin dans l'artefact du workflow, public : les cases du terrain viennent des cartes du jeu. */
 export function noticeDesCartes(commits: readonly string[], date: string): string {
   return [
-    "Cartes de fin des victoires du clan [GAL], rejouées par le robot du site https://les-gaulois.github.io/",
+    "Cartes de fin des parties du clan [GAL], rejouées par le robot du site https://les-gaulois.github.io/",
     "",
     "Les fichiers .bin.gz contiennent, pour chaque case de la carte, l'octet de terrain des cartes du jeu OpenFront",
     "(resources/maps/<carte>/map.bin, map4x.bin ou map16x.bin du dépôt https://github.com/openfrontio/OpenFrontIO,",
