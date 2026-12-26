@@ -287,6 +287,12 @@
   justify-content: center;
   gap: calc(4 * var(--jeu-p)) calc(8 * var(--jeu-p));
 }
+/* Le booster entier, une case par pixel : la pastille des chances ne montre que son médaillon. */
+.pj-avant .pj-booster-mini {
+  width: 60px;
+  height: 88px;
+  background-position: 0 0;
+}
 .pj-avant .pj-note {
   margin: 0;
 }
