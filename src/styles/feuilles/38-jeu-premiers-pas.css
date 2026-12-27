@@ -1,7 +1,7 @@
 /* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
 @reference "./01-socle.css";
 /* ---------- Les premiers pas d'un nouveau Gaulois (maquette du 27 décembre 2026) ---------- */
-/* En haut du hall de « Mon Gaulois » : la route courte en cinq étapes. Les dessins et les classes `pj-…` sont ceux du pass
+/* En haut du pass de « Mon Gaulois » : la route courte en cinq étapes. Les dessins et les classes `pj-…` sont ceux du pass
    (20-jeu-pass-forge.css) ; ici, seulement ce qui change. Balisage : components/village/PremiersPas.tsx. */
 
 .pp {

@@ -16,6 +16,7 @@ import { ANCRE_BANNIERES } from "../../lib/village/ecran-bannieres";
 import { ANCRE_FAMILIERS } from "../../lib/village/ecran-familiers";
 import { ANCRE_LOTERIE, joursAvantLeTirage, lirePochettesGagnees, motsAvantLeTirage } from "../../lib/village/loterie";
 import { ANCRE_MODELES } from "../../lib/village/modeles";
+import { boostersAOuvrir } from "../../lib/village/premiers-pas";
 import { ANCRE_SENTIER } from "../../lib/village/sentier";
 import Boutique from "./Boutique";
 import { LeMarche } from "./marche/LeMarche";
@@ -182,8 +183,9 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
     if (surMaCarte) setRetours((n) => n + 1);
   }, [surMaCarte]);
   const carte = useCarteDuJoueur(gauloisCree, retours);
-  // La route d'un nouveau, en haut du hall (27 décembre 2026) : le serveur dit qui la voit.
-  const premiersPas = usePremiersPas(gauloisCree, retours);
+  // La route d'un nouveau, en haut du pass (27 décembre 2026) : le serveur dit qui la voit. Relue en entrant au pass et en le
+  // quittant ; ses boosters prêts comptent sur la tuile du pass, au hall.
+  const premiersPas = usePremiersPas(gauloisCree, surLeSentier);
 
   // « Le duel » : le nouveau duel, « La main de Gaulois », pour qui le serveur l'ouvre (`get_main_gaulois` : le seul pilote
   // tant qu'il est fermé) ; sinon « Coup pour coup », s'il est ouvert. Une adresse `#duel` (ou `#main`) qu'on n'a pas le droit
@@ -318,7 +320,7 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
   // Le Gaulois à créer : le vestiaire seul, sous son titre, qui nomme aussi sa partie (`village-onglet-gaulois`, l'onglet
   // qu'il remplace). Il reste à la même place une fois le Gaulois créé : le hall paraît sans qu'il se relise.
   const aCreer = etape === "gaulois";
-  const attendent = objetsQuiAttendent(sentier);
+  const attendent = objetsQuiAttendent(sentier) + boostersAOuvrir(premiersPas.route);
   // La partie du pass ne paraît qu'une fois le pass lu : tant que le serveur ne l'a pas (migration pas encore collée), le
   // hall n'a pas sa tuile. Une adresse `#sentier` l'ouvre quand même, et dit alors que le pass ne répond pas.
   const sentierVisible = sentier.etat.kind === "pret" || active === ANCRE_SENTIER;
@@ -375,7 +377,6 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
             <h2 id={`${PREFIXE}-onglet-${ANCRE_MA_CARTE}`} class="sr-only">
               Ma carte
             </h2>
-            {surMaCarte && <LesPremiersPas pas={premiersPas} tenue={carte?.tenue ?? null} />}
             {surMaCarte && (
               <MaCarte
                 carte={carte}
@@ -431,7 +432,7 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
               Le pass
             </h2>
             {/* Le pass et la forge sont habillés en écran de jeu (21 novembre 2026) : leurs propres panneaux, sans le cadre des parties d'avant. */}
-            {active === ANCRE_SENTIER && <LeSentier sentier={sentier} />}
+            {active === ANCRE_SENTIER && <LeSentier sentier={sentier} enTete={(tenue) => <LesPremiersPas pas={premiersPas} tenue={tenue} />} />}
           </Partie>
         )}
         {!aCreer && (

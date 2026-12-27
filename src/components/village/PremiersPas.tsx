@@ -26,22 +26,22 @@ const ILLISIBLE = "La réponse du serveur est illisible. Rechargez la page.";
 const messageDuRefus = (code: string): string =>
   code === "palier_pas_atteint" ? "Cette étape n'est pas encore atteinte." : code === "deja_pris" ? "Ce booster est déjà ouvert." : code === "mode_god" ? "Le mode GOD est allumé : ce booster s'ouvre une fois l'essai fini." : messageDuRefusDuSentier(code);
 
-/** La route du nouveau : lue quand `actif`, relue à chaque `retours` au hall. Panne ou serveur d'avant : pas de route. */
-export function usePremiersPas(actif: boolean, retours: number) {
+/** La route du nouveau : lue quand `actif`, relue en entrant au pass et en le quittant. Panne ou serveur d'avant : pas de route. */
+export function usePremiersPas(actif: boolean, surLePass: boolean) {
   const [route, setRoute] = useState<PremiersPas | null>(null);
   const lire = useCallback(async (): Promise<void> => {
     await call<unknown>("get_premiers_pas").then((r) => setRoute(lirePremiersPas(r)), () => undefined);
   }, []);
   useEffect(() => {
-    if (actif && retours > 0) void lire();
-  }, [actif, retours, lire]);
+    if (actif) void lire();
+  }, [actif, surLePass, lire]);
   return { route, setRoute, lire };
 }
 
 type Ouverture = { recu: PalierReponse; carte: CarteDeScene; revele: boolean };
 
 /**
- * « Les premiers pas » (27 décembre 2026) : en haut du hall, la route du pass en cinq étapes, avec le Gaulois du nouveau sur la
+ * « Les premiers pas » (27 décembre 2026) : en haut du pass, sa route en cinq étapes, avec le Gaulois du nouveau sur la
  * sienne. Une étape atteinte s'ouvre par l'animation des boosters, le serveur ayant tiré d'abord. Les dessins sont ceux du pass
  * (`Sentier.tsx`, feuille `20-jeu-pass-forge.css`) ; l'habillage de la route courte, `38-jeu-premiers-pas.css`.
  */
@@ -67,13 +67,14 @@ export default function LesPremiersPas({ pas, tenue }: { pas: ReturnType<typeof 
 
   const place = route ? placeDuNouveau(route) : 0;
   const ici = Math.max(place, 1);
+  const vue = route?.etapes.find((e) => e.atteinte && !e.ouverte)?.etape ?? ici;
   const piste = useRef<HTMLOListElement>(null);
   useEffect(() => {
-    // Sur téléphone, la route défile de côté : elle s'ouvre sur l'étape du membre.
+    // Sur téléphone, la route défile de côté : elle s'ouvre sur le premier booster prêt, sinon sur l'étape du membre.
     const liste = piste.current;
-    const case_ = liste?.children[ici - 1] as HTMLElement | undefined;
+    const case_ = liste?.children[vue - 1] as HTMLElement | undefined;
     if (liste && case_) liste.scrollTo({ left: case_.offsetLeft - (liste.clientWidth - case_.offsetWidth) / 2 });
-  }, [ici, montree]);
+  }, [vue, montree]);
 
   const ouvrir = async (etape: number): Promise<void> => {
     // Dans le clic : sinon certains navigateurs gardent la scène du booster muette.
@@ -99,9 +100,9 @@ export default function LesPremiersPas({ pas, tenue }: { pas: ReturnType<typeof 
 
   /** La fenêtre se ferme : l'étape montre son objet, et la route disparaît si c'était la dernière. */
   const fermer = (): void => {
-    const vue = ouverture;
+    const fermee = ouverture;
     setOuverture(null);
-    if (vue && route) setRoute(apresLEtape(route, vue.recu));
+    if (fermee && route) setRoute(apresLEtape(route, fermee.recu));
   };
 
   const porter = async (ref: RefObjet): Promise<void> => {

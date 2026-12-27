@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import { lireReponseDesAffiches } from "../../src/lib/affiches-discord";
-import { ETAPES, lireEtapeOuverte, lirePremiersPas } from "../../src/lib/village/premiers-pas";
+import { ETAPES, boostersAOuvrir, lireEtapeOuverte, lirePremiersPas } from "../../src/lib/village/premiers-pas";
 import { baseDeTest, commeMembre, discordDe, nouveauMembre } from "./banc-pglite";
 
 let db: PGlite;
@@ -35,14 +35,17 @@ describe("la route d'un nouveau", () => {
     expect(sql).toEqual(ETAPES.map(({ etape, code, rarete }) => ({ etape, code, rarete })));
   });
 
-  it("n'existe qu'une fois le joueur lu dans la liste, et pas pour un ancien", async () => {
+  it("n'existe qu'une fois le joueur lu dans la liste, ancien compris", async () => {
     const neuf = await nouveauMembre(db, { empreinte: h("neuf") });
     const ancien = await nouveauMembre(db, { empreinte: h("ancien") });
     expect(await route(neuf)).toBeNull();
     expect(await noter(null)).toMatchObject({ ok: true, joueurs: 0 });
     expect(await noter([{ hash: h("neuf"), parties: 0, victoires: 0 }, { hash: h("ancien"), parties: 20, victoires: 9 }])).toEqual({ ok: true, joueurs: 2, nouveaux: 1 });
-    expect(await route(ancien)).toBeNull();
-    expect(await ouvrir(ancien, 1)).toMatchObject({ ok: false, error: "palier_pas_atteint" });
+    // Un ancien : ses étapes déjà passées s'ouvrent, sauf « à plusieurs », que le serveur ne lui connaît pas encore.
+    expect((await route(ancien))!.etapes.map((e) => e.atteinte)).toEqual([true, true, false, true, true]);
+    expect(await ouvrir(ancien, 5)).toMatchObject({ ok: true, objet: { rarete: "mystique" } });
+    expect(await ouvrir(ancien, 5)).toMatchObject({ ok: false, error: "deja_pris" });
+    expect(await ouvrir(ancien, 3)).toMatchObject({ ok: false, error: "palier_pas_atteint" });
     expect((await route(neuf))!.etapes.map((e) => e.atteinte)).toEqual([false, false, false, false, false]);
     expect(await ouvrir(neuf, 1)).toMatchObject({ ok: false, error: "palier_pas_atteint" });
     expect(await ouvrir(neuf, 6)).toMatchObject({ ok: false, error: "unknown_palier" });
@@ -53,7 +56,10 @@ describe("la route d'un nouveau", () => {
     await noter([{ hash: h("pas"), parties: 0, victoires: 0 }]);
     await perdre("seul1", ["pas"]);
     expect(await route(u)).toMatchObject({ parties: 1, etapes: [{ atteinte: true }, { atteinte: false }, { atteinte: false }, { atteinte: false }, { atteinte: false }] });
+    expect(boostersAOuvrir(await route(u))).toBe(1);
     const recu = lireEtapeOuverte(await ouvrir(u, 1))!;
+    expect(boostersAOuvrir(await route(u))).toBe(0);
+    expect(boostersAOuvrir(null)).toBe(0);
     expect(recu).toMatchObject({ palier: 1, objet: { rarete: "commun", double: false } });
     expect(await ouvrir(u, 1)).toMatchObject({ ok: false, error: "deja_pris" });
     const objets = (await db.query<{ n: number }>("select sum(quantite)::integer as n from internal.gaulois_inventaire where user_id = $1", [u])).rows[0]!.n;

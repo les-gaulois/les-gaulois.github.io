@@ -1,7 +1,8 @@
 /**
- * « Les premiers pas du Gaulois » (27 décembre 2026, maquette validée par le pilote) : la petite route d'un nouveau, en haut du
- * hall de « Mon Gaulois ». Cinq étapes, un booster chacune, puis elle disparaît. Le serveur décide de tout (migration
- * `20261227000200_premiers_pas.sql`) : qui est nouveau, où il en est, et l'objet tiré. Ici, la lecture et les mots.
+ * « Les premiers pas du Gaulois » (27 décembre 2026, maquette validée par le pilote) : la petite route d'un joueur, en haut du
+ * pass, ouverte à tous le jour même. Cinq étapes, un booster chacune, puis elle disparaît. Le serveur décide de tout (migrations
+ * `20261227000200_premiers_pas.sql` et `20261227000300_premiers_pas_pour_tous.sql`) : où il en est, et l'objet tiré. Ici, la
+ * lecture et les mots.
  */
 import type { RareteDePalier, RefObjet } from "./contrat";
 import { objetPayant } from "./ecran-boutique";
@@ -33,7 +34,7 @@ export interface PremiersPas {
 
 const objet = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 
-/** La route lue ; `null` s'il n'y en a pas, ou si la réponse n'a pas la forme attendue : le hall s'affiche alors comme avant. */
+/** La route lue ; `null` s'il n'y en a pas, ou si la réponse n'a pas la forme attendue : le pass s'affiche alors comme avant. */
 export function lirePremiersPas(reponse: unknown): PremiersPas | null {
   const route = objet(objet(reponse)?.["route"]);
   const parties = route?.["parties"];
@@ -76,3 +77,6 @@ export function seuilDeLEtape(etape: number, parties: number): string {
   const cible = ETAPES.find((e) => e.etape === etape)?.parties ?? null;
   return cible === null ? "À faire" : `${Math.min(parties, cible)} / ${cible}`;
 }
+
+/** Les boosters prêts à ouvrir : ils comptent avec ceux du pass, sur sa tuile du hall. */
+export const boostersAOuvrir = (route: PremiersPas | null): number => route?.etapes.filter((e) => e.atteinte && !e.ouverte).length ?? 0;

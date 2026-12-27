@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ServerError, basePath, call } from "../../lib/compte/api";
 import { Loading, Problem } from "../compte/common";
@@ -506,7 +507,7 @@ type Ouverture = { recu: PalierReponse; carte: CarteDeScene; revele: boolean };
  * se remplit, l'étal du jour. Tout vient du serveur : l'écran ne compte aucun XP. Rien n'est du temps réel : l'heure du
  * dernier relevé des parties est écrite.
  */
-export default function LeSentier({ sentier: s }: { sentier: Sentier }) {
+export default function LeSentier({ sentier: s, enTete }: { sentier: Sentier; enTete?: (tenue: Tenue | null) => ComponentChildren }) {
   const [etal, setEtal] = useState(false);
   const [ouverture, setOuverture] = useState<Ouverture | null>(null);
   const [occupe, setOccupe] = useState(false);
@@ -628,6 +629,9 @@ export default function LeSentier({ sentier: s }: { sentier: Sentier }) {
       <p class="form-success pj-message" role="status" data-testid="sentier-reussite">
         {reussite}
       </p>
+
+      {/* « Les premiers pas » d'un nouveau (27 décembre 2026, le pilote : « je veux qu'il soit dans le pass »). */}
+      {enTete?.(tenue)}
 
       {s.avant && (
         <section class="pj-avant jeu-panneau jeu-n9" aria-label={`Les boosters de la ${s.avant.nom.toLowerCase()}`} data-testid="pass-d-avant">
