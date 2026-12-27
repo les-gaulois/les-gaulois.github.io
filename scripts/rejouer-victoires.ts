@@ -34,7 +34,7 @@ import { ApiClient } from "../src/lib/pipeline";
 import { DOSSIER_CARTES, dossierDeCarte, FicheDePartie, FICHIER_PASSAGE, fichiersDeLaPartie, NOTICE_DES_CARTES, noticeDesCartes, type PassageDuRejeu } from "../src/lib/rejeu-openfront";
 import { parseNoted } from "../src/lib/salon-discord";
 import { mergeStates, parseResend, passSessions, readRecentSessions, utilitiesToRetry, VictoryState, victoriesToAnnounce } from "../src/lib/victoires";
-import { construireMoteur, FicheInattendue, lancerMoteur, lireCarte, lireFiche, message, type Moteur, RACINE, rangerCartes, rangerMoteurs, sleep, TropLong } from "./rejeu-commun";
+import { construireMoteur, FicheInattendue, lancerMoteur, lireCarte, lireFiche, message, type Moteur, passagere, RACINE, rangerCartes, rangerMoteurs, sleep, TropLong } from "./rejeu-commun";
 
 /** Le job a 12 minutes : le rejeu s'arrête de commencer des parties au bout de 7, et une partie n'en prend jamais plus de 4. */
 const BUDGET_MS = 7 * 60_000;
@@ -71,11 +71,19 @@ async function rejouer(partie: string, moteurs: Map<string, Promise<Moteur>>, co
     return true;
   }
   const dossierCarte = (moteur.noms ? dossierDeCarte(moteur.noms, info.config.gameMap) : null) ?? mapKey(info.config.gameMap);
+  if (!/^[a-z0-9]{1,60}$/.test(dossierCarte)) {
+    console.log(`::warning::Rejeu : nom de carte inattendu, ${info.config.gameMap}. ${SANS_REJEU}`);
+    return true;
+  }
   let carte: string;
   try {
-    if (!/^[a-z0-9]{1,60}$/.test(dossierCarte)) throw new Error("nom de carte inattendu");
     carte = await lireCarte(commit, dossierCarte, info.config.gameMapSize);
   } catch (e) {
+    // Une panne qui dure : la partie n'est pas notée vue, elle attend le passage suivant si l'envoi en a encore le temps.
+    if (passagere(e)) {
+      console.log(`::warning::Rejeu : les fichiers de la carte ${info.config.gameMap} ne se lisent pas pour l'instant (${message(e)}). Nouvel essai au prochain passage.`);
+      return false;
+    }
     console.log(`::warning::Rejeu : les fichiers de la carte ${info.config.gameMap} ne se lisent pas (${message(e)}). ${SANS_REJEU}`);
     return true;
   }

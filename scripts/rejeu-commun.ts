@@ -158,6 +158,30 @@ async function lireOctets(url: string, max: number, limiteMs: number): Promise<B
   return octets;
 }
 
+/** Une panne qui peut passer toute seule : le serveur en panne ou débordé, ou une réponse coupée. */
+export const passagere = (e: unknown) => (e instanceof Refus ? e.status === 429 || e.status >= 500 : !(e instanceof TropLourd));
+
+/** Entre deux essais d'un fichier du jeu. Aucun nouvel essai plus de `ESSAIS_MS` après le premier : le rejeu a son propre temps. */
+const PAUSES_MS = [2_000, 6_000, 15_000];
+const ESSAIS_MS = 45_000;
+
+/**
+ * Un fichier du dépôt d'OpenFront, relu tant que la panne peut passer. Le 27 décembre 2026, une seule erreur 503 sur la carte
+ * World a fait partir une victoire sans sa carte de fin.
+ */
+export async function lireFichierDuJeu(url: string, max: number, attendre = sleep): Promise<Buffer> {
+  const debut = Date.now();
+  for (let essai = 0; ; essai++) {
+    try {
+      return await lireOctets(url, max, 60_000);
+    } catch (e) {
+      const pause = PAUSES_MS[essai];
+      if (pause === undefined || !passagere(e) || Date.now() - debut + pause > ESSAIS_MS) throw e;
+      await attendre(pause);
+    }
+  }
+}
+
 /** Une fiche lue mais inutilisable, ou refusée pour de bon : la relire ne changera rien. */
 export class FicheInattendue extends Error {}
 
@@ -197,7 +221,7 @@ export async function lireCarte(commit: string, dossierCarte: string, taille: "N
   for (const nom of fichiersDeCarte(taille)) {
     const chemin = join(dossier, nom);
     if (existsSync(chemin)) continue;
-    const octets = await lireOctets(`${FICHIERS_BRUTS}/${commit}/resources/maps/${dossierCarte}/${nom}`, MAX_OCTETS_CARTE, 60_000);
+    const octets = await lireFichierDuJeu(`${FICHIERS_BRUTS}/${commit}/resources/maps/${dossierCarte}/${nom}`, MAX_OCTETS_CARTE);
     writeFileSync(`${chemin}.partiel`, octets);
     renameSync(`${chemin}.partiel`, chemin);
   }
@@ -210,7 +234,7 @@ export async function lireCarte(commit: string, dossierCarte: string, taille: "N
  * Jamais gardé : relu à chaque passage.
  */
 export async function lireLangueDuJeu(commit: string): Promise<string> {
-  return (await lireOctets(`${FICHIERS_BRUTS}/${commit}/resources/lang/fr.json`, 2_000_000, 60_000)).toString("utf8");
+  return (await lireFichierDuJeu(`${FICHIERS_BRUTS}/${commit}/resources/lang/fr.json`, 2_000_000)).toString("utf8");
 }
 
 /** Les cartes lues pendant le passage : effacées à la fin, elles ne vont pas dans le cache. */
