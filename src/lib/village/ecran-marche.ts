@@ -57,8 +57,8 @@ export function cosmetiqueDuMarche(emplacement: unknown, objet: unknown): Cosmet
 /** La chose du marché que désignent un emplacement et un identifiant : un objet payant, un cadre ou un effet ; sinon `null`. */
 export const choseDuMarche = (emplacement: unknown, objet: unknown): ChoseDuMarche | null => objetDuMarche(emplacement, objet) ?? cosmetiqueDuMarche(emplacement, objet);
 
-/** Un double d'un cadre ou d'un effet de l'appelant, lisible : combien, et le plus haut prix permis (`prixMax`). */
-export type DoubleLisible = CosmetiqueDuMarche & { quantite: number; prixMax: number };
+/** Un double d'un cadre ou d'un effet de l'appelant, lisible : combien, et le prix de référence de sa rareté (`prix_max` du serveur, un repère depuis le 27 décembre 2026). */
+export type DoubleLisible = CosmetiqueDuMarche & { quantite: number; prixReference: number };
 
 /** Les doubles d'une réponse du serveur (`doubles` de `get_marche` ou `get_mes_echanges`) ; un serveur d'avant : aucun. */
 export function lireDoubles(brut: unknown): DoubleLisible[] {
@@ -67,7 +67,7 @@ export function lireDoubles(brut: unknown): DoubleLisible[] {
     if (ligne === null || typeof ligne !== "object") return [];
     const d = ligne as Record<string, unknown>;
     const chose = cosmetiqueDuMarche(d["emplacement"], d["objet"]);
-    return chose && entier(d["nombre"]) && d["nombre"] >= 1 && entier(d["prix_max"]) && d["prix_max"] >= 1 ? [{ ...chose, quantite: d["nombre"], prixMax: d["prix_max"] }] : [];
+    return chose && entier(d["nombre"]) && d["nombre"] >= 1 && entier(d["prix_max"]) && d["prix_max"] >= 1 ? [{ ...chose, quantite: d["nombre"], prixReference: d["prix_max"] }] : [];
   });
 }
 
@@ -267,12 +267,18 @@ export function examinerAchat(
  */
 export const seVend = (objet: Pick<ObjetPossede, "quantite" | "origine">): boolean => !(objet.quantite === 1 && objet.origine === "marche");
 
-/** Le prix tapé par le vendeur : un nombre entier de 1 au prix de la boutique. `null` : pas un prix accepté. */
-export function lirePrix(texte: string, prixBoutique: number): number | null {
+/**
+ * Le plus grand nombre qu'un prix du marché peut porter : la borne des tables du serveur (`internal.marche_prix_max`). Ce n'est
+ * pas un plafond du jeu : depuis le 27 décembre 2026 (demande du pilote), le vendeur et l'acheteur fixent leur prix.
+ */
+export const PRIX_MAX_DU_MARCHE = 1_000_000;
+
+/** Le prix tapé par le vendeur ou l'acheteur : un nombre entier, d'au moins 1 statère. `null` : pas un prix accepté. */
+export function lirePrix(texte: string): number | null {
   const net = texte.trim();
   if (!/^\d{1,7}$/.test(net)) return null;
   const prix = Number(net);
-  return prix >= 1 && prix <= prixBoutique ? prix : null;
+  return prix >= 1 && prix <= PRIX_MAX_DU_MARCHE ? prix : null;
 }
 
 const JOUR = 86_400_000;

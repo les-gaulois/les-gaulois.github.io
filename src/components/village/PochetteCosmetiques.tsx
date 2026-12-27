@@ -91,8 +91,8 @@ export function FicheDesCosmetiques({ genre, mes, solde, onOuvrir }: { genre: Ge
       lignes={RARETES_COSMETIQUES.map((rarete) => ({ kind: "rarete" as const, rarete, chance: pourcent(mes.chances[rarete]) }))}
       regle={
         <p>
-          {genre === "cadre" ? "Un cadre" : genre === "carte" ? "Un effet" : "Une bannière"} déjà à vous peut ressortir : ce double se vend au marché, de {stateres(mes.valeurs.commun)} à {stateres(mes.valeurs.legendaire)} au plus selon
-          sa rareté.{genre === "banniere" ? " Les trésors restent au booster des trésors, jamais au marché." : ""}
+          {genre === "cadre" ? "Un cadre" : genre === "carte" ? "Un effet" : "Une bannière"} déjà à vous peut ressortir : ce double se vend au marché, au prix que vous
+          voulez.{genre === "banniere" ? " Les trésors restent au booster des trésors, jamais au marché." : ""}
         </p>
       }
     />
@@ -138,7 +138,7 @@ function CarteDeLaChose({ recu, tenue, fond, lib }: { recu: OuvertureCosmetique;
 /**
  * Ouvrir un booster des cadres ou des effets : la fenêtre dit le prix et ce qu'il restera, demande au serveur, puis le joueur
  * ouvre le paquet et retourne la carte de ce que le serveur a tiré. Dessous : la bourse, puis « Sur ma carte » pour un
- * nouveau cadre ou effet, ou pour un double, son prix le plus haut au marché et le bouton qui l'y mène. Si le serveur refuse,
+ * nouveau cadre ou effet, ou pour un double, son prix de référence au marché et le bouton qui l'y mène. Si le serveur refuse,
  * il ne reste que les mots du refus et « Fermer ».
  */
 export function DialogueCosmetique({
@@ -209,7 +209,7 @@ export function DialogueCosmetique({
           {recu.double ? (
             <div class="choix-du-double bst-double" data-testid={`booster-${genre}-double`}>
               <p class="bst-mot">
-                Vous l'aviez déjà. Ce double se vend au marché, jusqu'à {stateres(valeurs[recu.rarete])}, le prix d'aujourd'hui.
+                Vous l'aviez déjà. Ce double se vend au marché, au prix que vous voulez (référence : {stateres(valeurs[recu.rarete])}).
                 {recu.doubles > 1 ? ` Vous en avez ${recu.doubles} en double.` : ""}
               </p>
               {onVendre && (

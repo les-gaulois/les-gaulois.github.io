@@ -95,7 +95,7 @@ export interface BoutiqueTournante {
 }
 
 /**
- * Une demande d'achat : un membre cherche un objet, à un prix entier de 1 statère au prix de la boutique ; ses statères sont
+ * Une demande d'achat : un membre cherche un objet, à un prix entier qu'il fixe, sans plafond ; ses statères sont
  * mis de côté jusqu'au service, au retrait ou à la fin. `acheteur` : le nom du compte au QG, comme le vendeur d'une offre.
  */
 export interface DemandeDuMarche extends RefDuMarche {
@@ -129,7 +129,7 @@ export interface RefDuMarche {
   objet: string;
 }
 
-/** Un double d'un cadre ou d'un effet de l'appelant, qui peut partir au marché, et son plafond (`prix_max`). */
+/** Un double d'un cadre ou d'un effet de l'appelant, qui peut partir au marché, et le prix de référence de sa rareté (`prix_max`). */
 export interface DoubleDuMarche {
   emplacement: GenreDuMarche;
   objet: string;

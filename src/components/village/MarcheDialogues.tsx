@@ -6,7 +6,7 @@ import { objetsADemander } from "../../lib/village/boutique-jeu";
 import { motsDeLaClasse, regleDeLaRevente, type MaRevente, type ObjetRevendable } from "../../lib/village/revente";
 import { stateres } from "../../lib/village/ecran-boutique";
 import { MARCHE_DUREE_JOURS } from "../../lib/village/contrat";
-import { MESSAGES_DU_MARCHE, examinerAchat, lirePrix, raisonDeLOffre, seVend, type BoutiqueLue, type DemandeLisible, type DoubleLisible, type ObjetDuMarche, type OffreLisible, type PossedeLisible } from "../../lib/village/ecran-marche";
+import { MESSAGES_DU_MARCHE, PRIX_MAX_DU_MARCHE, examinerAchat, lirePrix, raisonDeLOffre, seVend, type BoutiqueLue, type DemandeLisible, type DoubleLisible, type ObjetDuMarche, type OffreLisible, type PossedeLisible } from "../../lib/village/ecran-marche";
 import type { RefDuMarche, RefObjet } from "../../lib/village/contrat";
 import { Problem } from "../compte/common";
 import { CaseObjet, Prix } from "./MarcheCase";
@@ -131,12 +131,12 @@ export function DialogueAchat({
 /** Ce qui se met en vente : un objet de l'inventaire, ou un double d'un cadre ou d'un effet (29 novembre 2026). */
 export type ChoseAVendre = PossedeLisible | DoubleLisible;
 
-/** Le plus haut prix d'une chose à vendre : le prix de l'objet à la boutique, ou celui du rayon du cadre ou de l'effet, que le serveur a dit. */
-const plafondDe = (chose: ChoseAVendre, boutique: BoutiqueLue | null): number => ("prixMax" in chose ? chose.prixMax : (boutique?.prix[chose.rarete] ?? 0));
+/** Le prix de référence d'une chose à vendre, celui de sa rareté : un repère et un prix de départ, pas un plafond (27 décembre 2026). */
+const referenceDe = (chose: ChoseAVendre, boutique: BoutiqueLue | null): number => ("prixReference" in chose ? chose.prixReference : (boutique?.prix[chose.rarete] ?? 0));
 
 /**
- * Vendre : choisir un objet de son inventaire ou un double d'un cadre ou d'un effet, puis fixer un prix, de 1 statère au prix
- * de la boutique (de son rayon, pour un cadre ou un effet). La règle des offres (combien, combien de temps) est dite ici,
+ * Vendre : choisir un objet de son inventaire ou un double d'un cadre ou d'un effet, puis fixer son prix, sans
+ * plafond. La règle des offres (combien, combien de temps) est dite ici,
  * une fois. `doubles` : ses doubles de cadres et d'effets (`get_marche`) ; seul un double part, jamais le premier
  * exemplaire, celui de la collection.
  */
@@ -165,14 +165,14 @@ export function DialogueVente({
   const meme = (a: RefDuMarche, b: RefDuMarche) => a.emplacement === b.emplacement && a.objet === b.objet;
   const choixDeDepart: ChoseAVendre | null = initial && boutique ? (boutique.inventaire.find((o) => meme(o, initial) && seVend(o)) ?? doubles.find((d) => meme(d, initial)) ?? null) : null;
   const [choix, setChoix] = useState<ChoseAVendre | null>(choixDeDepart);
-  const [texte, setTexte] = useState(choixDeDepart ? String(plafondDe(choixDeDepart, boutique)) : "");
+  const [texte, setTexte] = useState(choixDeDepart ? String(referenceDe(choixDeDepart, boutique)) : "");
   const [prixRefuse, setPrixRefuse] = useState(false);
   const champ = useRef<HTMLInputElement>(null);
-  const plafond = choix ? plafondDe(choix, boutique) : 0;
+  const reference = choix ? referenceDe(choix, boutique) : 0;
 
   const choisir = (objet: ChoseAVendre) => {
     setChoix(objet);
-    setTexte(String(plafondDe(objet, boutique) || ""));
+    setTexte(String(referenceDe(objet, boutique) || ""));
     setPrixRefuse(false);
   };
   // Le champ du prix paraît sous les objets : il prend le focus, pour un prix à taper tout de suite.
@@ -207,7 +207,7 @@ export function DialogueVente({
           onSubmit={(e) => {
             e.preventDefault();
             if (!choix) return;
-            const prix = lirePrix(texte, plafond);
+            const prix = lirePrix(texte);
             setPrixRefuse(prix === null);
             if (prix !== null) onVendre(choix, prix);
           }}
@@ -243,7 +243,7 @@ export function DialogueVente({
                 type="number"
                 inputMode="numeric"
                 min={1}
-                max={plafond}
+                max={PRIX_MAX_DU_MARCHE}
                 step={1}
                 required
                 aria-describedby="marche-prix-aide"
@@ -256,7 +256,7 @@ export function DialogueVente({
                 data-testid="marche-prix"
               />
               <p id="marche-prix-aide" class="info-discrete mt-1">
-                De 1 à {fmtInt(plafond)}, son plafond.
+                Prix de référence : {fmtInt(reference)}. Vous fixez le vôtre.
               </p>
             </div>
           )}
@@ -347,13 +347,13 @@ export function DialogueRevente({ revente, occupe, probleme, initial = null, onR
 }
 
 /**
- * Demander un objet au marché (19 novembre 2026) : un prix, de 1 statère au prix de la boutique, et les statères mis de côté
+ * Demander un objet au marché (19 novembre 2026) : un prix, sans plafond, et les statères mis de côté
  * tout de suite. Ils reviennent si la demande est retirée, si elle finit sans vendeur, ou si l'objet arrive par un autre
  * chemin. Le serveur revérifie tout (`poser_demande`).
  */
 export function DialogueDemande({
   objet,
-  plafond,
+  reference,
   solde,
   offre,
   demandesOuvertes,
@@ -364,7 +364,7 @@ export function DialogueDemande({
   onFermer,
 }: {
   objet: ObjetDuMarche;
-  plafond: number;
+  reference: number;
   solde: number;
   /** L'offre la moins chère d'un autre membre pour cet objet, s'il y en a une : on peut l'acheter tout de suite. */
   offre: OffreLisible | null;
@@ -375,13 +375,13 @@ export function DialogueDemande({
   onDemander: (prix: number) => void;
   onFermer: () => void;
 }) {
-  const [texte, setTexte] = useState(String(plafond));
+  const [texte, setTexte] = useState(String(reference));
   const [prixRefuse, setPrixRefuse] = useState(false);
   const champ = useRef<HTMLInputElement>(null);
   useEffect(() => {
     champ.current?.focus();
   }, []);
-  const prix = lirePrix(texte, plafond);
+  const prix = lirePrix(texte);
   const plein = demandesOuvertes >= demandesMax;
   const manque = prix !== null && prix > solde ? prix - solde : 0;
   return (
@@ -433,7 +433,7 @@ export function DialogueDemande({
               type="number"
               inputMode="numeric"
               min={1}
-              max={plafond}
+              max={PRIX_MAX_DU_MARCHE}
               step={1}
               required
               aria-describedby="demande-prix-aide"
@@ -446,7 +446,7 @@ export function DialogueDemande({
               data-testid="demande-prix"
             />
             <p id="demande-prix-aide" class="info-discrete mt-1">
-              De 1 à {fmtInt(plafond)}, son plafond.
+              Prix de référence : {fmtInt(reference)}. Vous fixez le vôtre.
             </p>
           </div>
           {prixRefuse && (

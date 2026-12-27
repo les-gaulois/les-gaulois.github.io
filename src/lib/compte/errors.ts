@@ -175,7 +175,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   pas_possede: "Cet objet n'est plus dans votre inventaire.",
   objet_porte: "Votre Gaulois porte cet objet : enlevez-le d'abord, dans « Mon Gaulois ».",
   achete_au_marche: "Un objet acheté au marché ne se remet pas en vente.",
-  prix_invalide: "Ce prix n'est pas accepté : un nombre entier, de 1 statère à son plafond.",
+  prix_invalide: "Ce prix n'est pas accepté : un nombre entier, de 1 à 1 000 000 de statères.",
   trop_d_offres: "Vous avez déjà toutes vos offres ouvertes : retirez-en une d'abord.",
   offre_fermee: "Cette offre n'est plus ouverte : elle est vendue, retirée ou finie.",
   offre_a_soi: "C'est votre offre : elle se retire, elle ne s'achète pas.",

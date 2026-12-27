@@ -2,6 +2,17 @@
   {
     "date": "2026-12-27",
     "kind": "ameliore",
+    "rank": "top",
+    "title": "Le marché sans plafond de prix",
+    "body": "Vendeurs et acheteurs fixent leur prix : une offre ou une demande peut dépasser le prix de la rareté, qui reste affiché comme repère.",
+    "link": {
+      "href": "/village#marche",
+      "label": "Le marché"
+    }
+  },
+  {
+    "date": "2026-12-27",
+    "kind": "ameliore",
     "title": "Vos nouveaux objets en cartes sur Discord",
     "body": "Au salon des achats, chaque objet reçu arrive sur sa carte du jeu, devant un fond à la couleur de sa rareté : rouge pour un mystique, or pour un légendaire.",
     "link": {

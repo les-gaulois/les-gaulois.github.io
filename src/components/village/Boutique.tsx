@@ -1101,7 +1101,7 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
       {fenetre?.kind === "demande" && marcheLu && pourLeMarche && (
         <DialogueDemande
           objet={fenetre.objet}
-          plafond={pourLeMarche.prix[fenetre.objet.rarete]}
+          reference={pourLeMarche.prix[fenetre.objet.rarete]}
           solde={soldeConnu ?? marcheLu.solde}
           offre={offres.filter((o) => !o.a_moi && o.emplacement === fenetre.objet.emplacement && o.objet === fenetre.objet.objet).sort((a, b) => a.prix - b.prix)[0] ?? null}
           demandesOuvertes={mesDemandesAMoi.length}

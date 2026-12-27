@@ -133,9 +133,9 @@ export function titreDuMarche(image: ImageDuMarche, nom: string): string {
   return n >= 2 ? `${nom} cherche ${objets(n)} au marché` : `${nom} cherche un objet au marché`;
 }
 
-/** Le plafond de l'objet au marché (le prix de sa rareté, celui de l'ancienne boutique, retirée le 30 novembre 2026). */
-export function plafondEnMots(a: Pick<AnnonceDuMarche, "prixBoutique" | "enRayon">): string {
-  return a.prixBoutique === null ? "au plus son plafond" : `plafond ${enStateres(a.prixBoutique)}`;
+/** Le prix de référence de l'objet, celui de sa rareté : un repère, plus un plafond depuis le 27 décembre 2026. */
+export function referenceEnMots(a: Pick<AnnonceDuMarche, "prixBoutique" | "enRayon">): string {
+  return a.prixBoutique === null ? "prix de référence pas connu" : `référence ${enStateres(a.prixBoutique)}`;
 }
 
 /**
@@ -150,11 +150,11 @@ export function moinsCher(a: Pick<AnnonceDuMarche, "sorte" | "prix" | "prixBouti
 
 /**
  * Une ligne par objet : « Casque d'or (tête, rareté légendaire) : 1 800 statères, 28 % moins cher que le prix de référence de
- * 2 500 statères » pour une offre, « … : cherché au marché, plafond 2 500 statères » pour une demande, sans son prix.
+ * 2 500 statères » pour une offre, « … : cherché au marché, référence 2 500 statères » pour une demande, sans son prix.
  */
 export function ligneEnMots(a: AnnonceDuMarche): string {
   const objet = `${a.nomObjet} (${placeDe(a.emplacement)}, rareté ${RARETE_ACCORDEE[a.rarete]})`;
-  if (a.sorte === "demande") return `${objet} : cherché au marché, ${plafondEnMots(a)}`;
+  if (a.sorte === "demande") return `${objet} : cherché au marché, ${referenceEnMots(a)}`;
   const moins = moinsCher(a);
   return `${objet} : ${enStateres(a.prix)}${moins === null || a.prixBoutique === null ? "" : `, ${moins} % moins cher que le prix de référence de ${enStateres(a.prixBoutique)}`}`;
 }

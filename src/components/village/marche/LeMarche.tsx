@@ -46,6 +46,7 @@ import {
   type DoubleLisible,
   type OffreDeCosmetique,
   type OffreLisible,
+  PRIX_MAX_DU_MARCHE,
 } from "../../../lib/village/ecran-marche";
 import { cleDeLObjet } from "../../../lib/village/fonds-objets";
 import type { PointDuTrait } from "../../../lib/village/trace-lisse";
@@ -69,8 +70,8 @@ import { CourbeDuCours, eclaircir, type ProprietesDeLaCourbe } from "./CourbeDuC
  * les prix (par rareté, et les ventes par jour), mes échanges (privés). Aucune heure de vente : le jour seulement. Le serveur
  * décide de tout (`get_cours_du_marche`, `get_cours_d_un_objet`, `get_mes_echanges`, `get_marche`, `acheter_offre`,
  * `servir_demande`, `demander_au_marche`, `vendre_au_marche`, `retirer_offre`, `retirer_demande`) ; l'écran lit et propose.
- * Depuis le 30 novembre 2026, la boutique retirée, « le prix de la boutique » (`prix_boutique` du serveur) s'appelle « plafond »
- * à l'écran : le prix de référence de la rareté, le plus haut permis au marché.
+ * Depuis le 30 novembre 2026, la boutique retirée, « le prix de la boutique » (`prix_boutique` du serveur) n'est plus que le
+ * prix de référence de la rareté ; depuis le 27 décembre 2026, un repère (« Référence »), pas un plafond : chacun fixe son prix.
  *
  * Le même soir, à la demande du pilote : les cartes défilent comme le reste du jeu (`DefileDeCartes.tsx`), un bandeau
  * au-dessus de chacune montre le Gaulois et le nom du vendeur de l'offre la moins chère, son prix, ses jours, les autres
@@ -228,17 +229,17 @@ function Planche({ courbe, mots, jours, gouttiere = 0 }: { courbe: ProprietesDeL
   );
 }
 
-/** Le haut de l'échelle d'une courbe : le prix de la boutique que le serveur a dit ; à défaut, ses prix la bornent. */
-const prixMaxDe = (cours: Lisible): number => cours.prixBoutique ?? Math.max(1, ...cours.ventes.map((v) => v.prix), cours.meilleureOffre ?? 0, cours.meilleureDemande ?? 0);
+/** Un prix de départ quand le serveur n'a pas dit celui de référence : le plus haut de ce que l'objet montre. */
+const prixMaxDe = (cours: Lisible): number => Math.max(1, ...cours.ventes.map((v) => v.prix), cours.meilleureOffre ?? 0, cours.meilleureDemande ?? 0);
 
-/** Sous une carte : le prix qu'elle montre, en part du prix de la boutique ; rien quand l'un des deux manque. */
+/** Sous une carte : le prix qu'elle montre, en part du prix de référence ; rien quand l'un des deux manque. */
 function PartDuPrix({ prix, prixBoutique }: { prix: number | null; prixBoutique: number | null }) {
   const part = partDuPrixBoutique(prix, prixBoutique);
   if (part === null) return null;
   return (
     <span class="marche-carte-part">
-      <Px t={`${part} %`} relief="ombre" dit={`${part} % du plafond`} />
-      <Px t="du plafond" couleur="doux" taille="petite" plie muet classe="marche-carte-part-mots" />
+      <Px t={`${part} %`} relief="ombre" dit={`${part} % du prix de référence`} />
+      <Px t="de la référence" couleur="doux" taille="petite" plie muet classe="marche-carte-part-mots" />
     </span>
   );
 }
@@ -449,11 +450,11 @@ function Geste({ titre, prix, nombre, vendeur = null, children }: { titre: strin
   );
 }
 
-/** Le prix qu'on propose : un champ de 1 au prix de la boutique, et ce qui se passe s'il croise un ordre déjà là. */
-function SaisieDuPrix({ sens, nom, plafond, depart, occupe, onValider, onAnnuler }: { sens: "demande" | "vente"; nom: string; plafond: number; depart: number; occupe: boolean; onValider: (prix: number) => void; onAnnuler: () => void }) {
+/** Le prix qu'on propose : un champ, sans plafond depuis le 27 décembre 2026, et ce qui se passe s'il croise un ordre déjà là. */
+function SaisieDuPrix({ sens, nom, depart, occupe, onValider, onAnnuler }: { sens: "demande" | "vente"; nom: string; depart: number; occupe: boolean; onValider: (prix: number) => void; onAnnuler: () => void }) {
   const [texte, setTexte] = useState(String(depart));
   const prix = Number(texte);
-  const valide = Number.isInteger(prix) && prix >= 1 && prix <= plafond;
+  const valide = Number.isInteger(prix) && prix >= 1 && prix <= PRIX_MAX_DU_MARCHE;
   return (
     <form
       class="marche-saisie"
@@ -463,11 +464,11 @@ function SaisieDuPrix({ sens, nom, plafond, depart, occupe, onValider, onAnnuler
       }}
     >
       <label for="marche-prix-propose" class="marche-saisie-titre">
-        <Px t={sens === "demande" ? "Je l'achète jusqu'à" : "Je le vends à partir de"} dit={`${sens === "demande" ? "Prix que vous payez au plus" : "Prix que vous voulez au moins"} pour « ${nom} », de 1 à ${plafond} statères`} />
+        <Px t={sens === "demande" ? "Je l'achète jusqu'à" : "Je le vends à partir de"} dit={`${sens === "demande" ? "Prix que vous payez au plus" : "Prix que vous voulez au moins"} pour « ${nom} », en statères`} />
       </label>
-      <input id="marche-prix-propose" class="marche-saisie-champ" type="number" inputMode="numeric" min={1} max={plafond} step={1} value={texte} onInput={(e) => setTexte(e.currentTarget.value)} required />
+      <input id="marche-prix-propose" class="marche-saisie-champ" type="number" inputMode="numeric" min={1} max={PRIX_MAX_DU_MARCHE} step={1} value={texte} onInput={(e) => setTexte(e.currentTarget.value)} required />
       <Px t={sens === "demande" ? "Pris tout seul dès qu'un Gaulois le vend à ce prix ou moins. Vos statères sont mis de côté." : "Vendu tout seul dès qu'un Gaulois paie ce prix ou plus."} couleur="doux" plie />
-      {!valide && <Px t={`De 1 à ${fmtInt(plafond)}, le plafond`} couleur="or" plie />}
+      {!valide && <Px t={prix > PRIX_MAX_DU_MARCHE ? `Au plus ${fmtInt(PRIX_MAX_DU_MARCHE)}` : "Un nombre entier, au moins 1"} couleur="or" plie />}
       <div class="marche-geste-boutons">
         <button type="submit" class="jeu-btn jeu-n9" disabled={occupe || !valide}>
           <Px t="Valider" couleur="encre" muet />
@@ -506,7 +507,7 @@ function FicheDeLObjet({
   const H = 52;
   const [confirme, setConfirme] = useState<"achat" | "vente" | null>(null);
   const [saisie, setSaisie] = useState<"demande" | "vente" | null>(null);
-  // Le prix de la boutique, le plus haut permis : celui que le serveur a dit. Sans lui (un cadre ou un effet que personne
+  // Le prix de référence de la rareté, un repère : celui que le serveur a dit. Sans lui (un cadre ou un effet que personne
   // n'échange encore, avant sa fiche), il ne s'écrit pas et ne se trace pas : la courbe prend seulement son échelle des ventes.
   const prixConnu = fiche?.prixBoutique ?? cours.prixBoutique;
   const prixBoutique = prixConnu ?? prixMaxDe(cours);
@@ -515,18 +516,19 @@ function FicheDeLObjet({
     setConfirme(null);
     setSaisie(null);
   }, [fiche]);
-  const max = Math.round(prixBoutique * 1.18);
+  // Une vente peut passer la référence : l'échelle monte jusqu'à elle.
+  const max = Math.round(Math.max(prixBoutique, ...cours.ventes.map((v) => v.prix)) * 1.18);
   const neon = couleurDe(cours.rarete);
   const dessin = useMemo(() => {
-    const plafond = hauteurDuPrix(prixBoutique, max, H);
+    const reference = hauteurDuPrix(prixBoutique, max, H);
     const pieces: PointDuTrait[] = cours.ventes.map((v) => [placeDuJour(v.jour, depuis, a, L), hauteurDuPrix(v.prix, max, H)]);
     const jours = pointsDuCours(cours.ventes, depuis, a, L, H, max);
     // Plus de bandes « En rayon » depuis que la boutique est retirée (30 novembre 2026) : la courbe n'a que ses ventes.
-    return { plafond, bandes: [], pieces, jours, derniere: jours[jours.length - 1] ?? null };
+    return { reference, bandes: [], pieces, jours, derniere: jours[jours.length - 1] ?? null };
   }, [cours, depuis, a, max, prixBoutique]);
   const dernier = cours.ventes[cours.ventes.length - 1] ?? null;
   const mots: MotDePlanche[] = [
-    ...(prixConnu !== null ? [{ x: 3, y: dessin.plafond - 4, aGauche: true, contenu: <span class="ec-mot ec-mot-boutique">Plafond {fmtInt(prixConnu)}</span> }] : []),
+    ...(prixConnu !== null ? [{ x: 3, y: dessin.reference - 4, aGauche: true, contenu: <span class="ec-mot ec-mot-boutique">Référence {fmtInt(prixConnu)}</span> }] : []),
   ];
   const offre = fiche?.offre ?? null;
   // Le vendeur de l'offre que « Acheter » prend : celui que le serveur dit pour ce numéro-là.
@@ -539,7 +541,8 @@ function FicheDeLObjet({
   const leVotre = cosmetique ? "un double" : "le vôtre";
   const nombreOffres = fiche ? fiche.carnet.offres.reduce((s, l) => s + l.nombre, 0) : cours.offres;
   const nombreDemandes = fiche ? fiche.carnet.demandes.reduce((s, l) => s + l.nombre, 0) : cours.demandes;
-  const depart = saisie === "demande" ? (offre?.prix ?? dernier?.prix ?? prixBoutique) : (demande?.prix ?? dernier?.prix ?? prixBoutique);
+  // Une demande part au plus du prix de référence : « Valider » ne doit pas acheter d'office une offre très chère.
+  const depart = saisie === "demande" ? Math.min(offre?.prix ?? dernier?.prix ?? prixBoutique, prixBoutique) : (demande?.prix ?? dernier?.prix ?? prixBoutique);
   return (
     <section class="marche-fiche jeu-panneau jeu-n9" aria-labelledby="marche-fiche-titre" data-testid="marche-fiche">
       <div class="marche-fiche-tete">
@@ -560,7 +563,7 @@ function FicheDeLObjet({
             hauteur: H,
             titre: cours.ventes.length > 0 ? `Prix de « ${cours.nom} » depuis ${jourEnMots(depuis, a)} : ${cours.ventes.map((v) => `${fmtInt(v.prix)} ${jourEnMots(v.jour, a)}`).join(", ")}.` : `« ${cours.nom} » ne s'est pas encore vendu au marché.`,
             bandes: dessin.bandes,
-            lignes: prixConnu !== null ? [{ rangee: dessin.plafond, couleur: PAL.O, pointille: true }] : [],
+            lignes: prixConnu !== null ? [{ rangee: dessin.reference, couleur: PAL.O, pointille: true }] : [],
             traits: [{ points: dessin.jours.map((p) => [p.x, p.y] as const), couleur: neon, epais: true, aire: true, jusqua: placeDuJour(a, depuis, a, L) }],
             pieces: dessin.pieces,
             grandePiece: dessin.derniere ? [dessin.derniere.x, dessin.derniere.y] : null,
@@ -574,7 +577,7 @@ function FicheDeLObjet({
         />
       </div>
       {saisie ? (
-        <SaisieDuPrix sens={saisie} nom={cours.nom} plafond={prixBoutique} depart={Math.min(depart, prixBoutique)} occupe={occupe} onAnnuler={() => setSaisie(null)} onValider={(prix) => onProposer(saisie, prix)} />
+        <SaisieDuPrix sens={saisie} nom={cours.nom} depart={depart} occupe={occupe} onAnnuler={() => setSaisie(null)} onValider={(prix) => onProposer(saisie, prix)} />
       ) : (
         <div class="marche-gestes">
           <Geste titre="Acheter" prix={offre?.prix ?? null} vendeur={vendeurDeLOffre} nombre={nombreOffres > 1 ? `${nombreOffres} en vente` : nombreOffres === 1 ? "1 en vente" : "Personne ne le vend"}>
@@ -617,7 +620,7 @@ function FicheDeLObjet({
   );
 }
 
-/** Le volet « Les prix » : ce qu'on paie par rareté, en part du prix de la boutique, puis les ventes par jour. */
+/** Le volet « Les prix » : ce qu'on paie par rareté, en part du prix de référence, puis les ventes par jour. */
 function LesPrix({ cours }: { cours: CoursDuMarche }) {
   const a = cours.aujourdhui;
   const L = 64;
@@ -631,11 +634,13 @@ function LesPrix({ cours }: { cours: CoursDuMarche }) {
   return (
     <>
       <section class="marche-parts jeu-panneau jeu-n9" aria-labelledby="marche-raretes-titre">
-        <SousTitre t="Ce qu'on paie, en part du plafond" id="marche-raretes-titre" icone="action-marche" />
+        <SousTitre t="Ce qu'on paie, face au prix de référence" id="marche-raretes-titre" icone="action-marche" />
         <ul class="marche-parts-liste">
           {cours.parRarete.map((r) => {
             const jours = r.jours.filter((j) => j.part !== null && j.jour >= cours.depuis);
-            const points: PointDuTrait[] = jours.map((j) => [placeDuJour(j.jour, cours.depuis, a, L, 4), hauteurDuPrix(j.part!, 112, H, 4)]);
+            // Au moins un peu plus de 100 %, et plus haut quand on a payé plus que la référence.
+            const echelle = Math.max(100, ...jours.map((j) => j.part!)) * 1.12;
+            const points: PointDuTrait[] = jours.map((j) => [placeDuJour(j.jour, cours.depuis, a, L, 4), hauteurDuPrix(j.part!, echelle, H, 4)]);
             return (
               <li key={r.rarete} class="marche-rarete" data-rarete={r.rarete}>
                 <span class="marche-rarete-tete">
@@ -643,7 +648,7 @@ function LesPrix({ cours }: { cours: CoursDuMarche }) {
                   <Px t={RARETES[r.rarete].nom} couleur={r.rarete} />
                 </span>
                 <span class="marche-rarete-chiffre">
-                  <Px t={r.part7 !== null ? `${r.part7} %` : "Pas de vente"} relief={r.part7 !== null ? "ombre" : "plat"} couleur={r.part7 !== null ? "texte" : "doux"} classe={r.part7 !== null ? "marche-rarete-part" : ""} dit={r.part7 !== null ? `${r.part7} % du prix de la boutique cette semaine` : "Pas de vente cette semaine"} />
+                  <Px t={r.part7 !== null ? `${r.part7} %` : "Pas de vente"} relief={r.part7 !== null ? "ombre" : "plat"} couleur={r.part7 !== null ? "texte" : "doux"} classe={r.part7 !== null ? "marche-rarete-part" : ""} dit={r.part7 !== null ? `${r.part7} % du prix de référence cette semaine` : "Pas de vente cette semaine"} />
                   <Tendance avant={r.partAvant} apres={r.part7} points />
                 </span>
                 <CourbeDuCours
@@ -651,7 +656,7 @@ function LesPrix({ cours }: { cours: CoursDuMarche }) {
                   hauteur={H}
                   titre=""
                   grille={3}
-                  lignes={[{ rangee: hauteurDuPrix(100, 112, H, 4), couleur: PAL.O, pointille: true }]}
+                  lignes={[{ rangee: hauteurDuPrix(100, echelle, H, 4), couleur: PAL.O, pointille: true }]}
                   traits={points.length > 0 ? [{ points, couleur: couleurDe(r.rarete), aire: true, jusqua: placeDuJour(a, cours.depuis, a, L, 4) }] : []}
                   grandePiece={points[points.length - 1] ?? null}
                   viseur={jours.map((j, i) => ({ x: points[i]![0], y: points[i]![1], mots: `${jourEnMots(j.jour, a)} : ${j.part} %` }))}
@@ -717,7 +722,7 @@ function Miens({ miens, aujourdhui, occupe, onRetirer, onVendre }: { miens: MesE
                 <span class="marche-case">
                   <CaseObjet objet={d} mention={motDesDoubles(d.quantite)} />
                 </span>
-                <Px t={`Jusqu'à ${fmtInt(d.prixMax)}`} couleur="doux" dit={`Jusqu'à ${stateres(d.prixMax)}, le prix de son rayon`} />
+                <Px t={`Référence ${fmtInt(d.prixReference)}`} couleur="doux" dit={`Prix de référence : ${stateres(d.prixReference)}`} />
                 <BoutonDuJeu t="Vendre" icone="action-vendre" disabled={occupe} dit={`Vendre un double de « ${d.nom} »`} onClick={() => onVendre(d)} />
               </li>
             ))}
@@ -1002,7 +1007,7 @@ export function LeMarche() {
               setVolet("objets");
               // Le prix d'aujourd'hui du double, que le serveur a dit avec lui : la fiche l'écrit avant d'avoir lu son cours.
               const lisible = lisibleDe(cours, { emplacement: d.emplacement, objet: d.objet, nom: d.nom, rarete: d.rarete });
-              ouvrir({ ...lisible, prixBoutique: lisible.prixBoutique ?? d.prixMax });
+              ouvrir({ ...lisible, prixBoutique: lisible.prixBoutique ?? d.prixReference });
             }}
           />
         ) : (

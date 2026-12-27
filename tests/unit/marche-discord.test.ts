@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { drawnWidth, GazetteFonts, type CardText } from "../../src/lib/gazette-image";
 import {
   annonceDuMarcheEnMots,
-  plafondEnMots,
+  referenceEnMots,
   cleDAnnonce,
   IMAGES_PAR_PASSAGE,
   imagesDuMarche,
@@ -22,7 +22,7 @@ import {
   type LectureDuMarche,
   type MarcheSendState,
 } from "../../src/lib/marche-discord";
-import { accrocheDuMarche, ECRITURE_DU_MARCHE, ETIQUETTE, FONDS_DU_MARCHE, plafondEnCourt, marcheCard, marcheImageAlt, periodeDuMarche, renderMarcheCard } from "../../src/lib/marche-image";
+import { accrocheDuMarche, ECRITURE_DU_MARCHE, ETIQUETTE, FONDS_DU_MARCHE, referenceEnCourt, marcheCard, marcheImageAlt, periodeDuMarche, renderMarcheCard } from "../../src/lib/marche-image";
 import { COULEURS_RARETE } from "../../src/lib/achats-image";
 import { EMPLACEMENTS_OBJETS, OBJETS, RARETES_DES_OBJETS } from "../../src/lib/gaulois";
 
@@ -115,18 +115,18 @@ describe("la lecture des offres et demandes", () => {
 });
 
 describe("les mots de l'annonce", () => {
-  it("dit l'objet, le prix et le plafond, en mots", () => {
+  it("dit l'objet, le prix et le prix de référence, en mots", () => {
     const image: ImageDuMarche = { sorte: "offre", nom: "Brennos", discord: "brennos", annonces: [annonce("offre", 1)] };
     expect(titreDuMarche(image, "@brennos")).toBe("@brennos vend au marché");
     expect(titreDuMarche({ ...image, sorte: "demande", annonces: [annonce("demande", 1), annonce("demande", 2)] }, "X")).toBe("X cherche 2 objets au marché");
     expect(plain(ligneEnMots(annonce("offre", 1)))).toBe("Casque du chevalier d'or (tête, rareté légendaire) : 1 800 statères, 28 % moins cher que le prix de référence de 2 500 statères");
     expect(plain(ligneEnMots(annonce("offre", 1, { prix: 2500 })))).toBe("Casque du chevalier d'or (tête, rareté légendaire) : 2 500 statères");
-    expect(plain(ligneEnMots(annonce("demande", 1, { enRayon: false })))).toBe("Casque du chevalier d'or (tête, rareté légendaire) : cherché au marché, plafond 2 500 statères");
+    expect(plain(ligneEnMots(annonce("demande", 1, { enRayon: false })))).toBe("Casque du chevalier d'or (tête, rareté légendaire) : cherché au marché, référence 2 500 statères");
     // Le prix d'une demande ne part pas sur Discord : il dirait un minimum du solde de son auteur.
     const demande: ImageDuMarche = { sorte: "demande", nom: "Brennos", discord: null, annonces: [annonce("demande", 2, { prix: 1234 })] };
     expect(plain(annonceDuMarcheEnMots(demande).join(" "))).not.toContain("1 234");
     expect(plain(JSON.stringify(marchePayload(demande, SITE, null)))).not.toContain("1 234");
-    expect(plafondEnMots({ prixBoutique: null, enRayon: true })).toBe("au plus son plafond");
+    expect(referenceEnMots({ prixBoutique: null, enRayon: true })).toBe("prix de référence pas connu");
     const mots = annonceDuMarcheEnMots(image).join(" ");
     expect(mots).toContain("@brennos vend au marché.");
     expect(mots).not.toMatch(/[=÷>]/);
@@ -293,7 +293,7 @@ describe("l'image d'une annonce du marché", () => {
   it("n'écrit jamais le prix d'une demande", () => {
     const { card } = cards[1]!;
     expect(card.texts.some((t) => plain(t.text).includes("1 800"))).toBe(false);
-    // Le plafond, lui, se dit : le prix de référence de la rareté, le même pour tous.
+    // Le prix de référence, lui, se dit : celui de la rareté, le même pour tous.
     expect(card.texts.some((t) => plain(t.text).includes("2 500"))).toBe(true);
   });
 
@@ -305,9 +305,9 @@ describe("l'image d'une annonce du marché", () => {
     }
   });
 
-  it("dit le plafond en court, l'accroche et la période", () => {
-    expect(plain(plafondEnCourt({ prixBoutique: 2500, enRayon: true }))).toBe("Plafond : 2 500");
-    expect(plain(plafondEnCourt({ prixBoutique: 2500, enRayon: false }))).toBe("Plafond : 2 500");
+  it("dit la référence en court, l'accroche et la période", () => {
+    expect(plain(referenceEnCourt({ prixBoutique: 2500, enRayon: true }))).toBe("Référence : 2 500");
+    expect(plain(referenceEnCourt({ prixBoutique: 2500, enRayon: false }))).toBe("Référence : 2 500");
     expect(accrocheDuMarche(cas[2]![1])).toBe("Vend 4 objets au marché");
     expect(periodeDuMarche([{ le: "2026-11-19T20:20:00.000Z" }])).toBe("Le 19 novembre 2026 à 21 h 20");
     expect(marcheImageAlt(cas[0]![1])).toContain("vend au marché");

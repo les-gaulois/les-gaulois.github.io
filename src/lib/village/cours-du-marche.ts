@@ -3,7 +3,7 @@
  * marché » lit du serveur (`get_cours_du_marche`, `get_cours_d_un_objet`, `get_mes_echanges`, migration
  * 20261129008000_marche_cours_et_ordres_croises) et ses mots. Le serveur relit les ventes des 30 derniers jours dans les
  * tables du marché, sans aucun nom de membre et au jour près, jamais à l'heure ; ici, seulement la lecture, les tendances en
- * mots et la place des points des courbes, lisses depuis le soir du 29 novembre 2026 (`CourbeDuCours.tsx`). Le cours ne change aucun prix du jeu : la boutique, la revente et les plafonds
+ * mots et la place des points des courbes, lisses depuis le soir du 29 novembre 2026 (`CourbeDuCours.tsx`). Le cours ne change aucun prix du jeu : la boutique, la revente et les prix de référence
  * restent ceux de `contrat.ts`. Depuis la migration 20261130000200, les cadres et les effets y passent aussi, par leurs
  * doubles (`choseDuMarche`, `lireDoubles`).
  */
@@ -19,7 +19,7 @@ export interface VenteDuCours {
 
 /** Le cours d'un objet échangé ou en vente : ses ventes, ses médianes sur deux semaines, le meilleur de son carnet. */
 export interface CoursDUnObjet extends RefDuMarche {
-  /** Son prix à la boutique, le plus haut permis au marché ; `null` : le serveur ne l'a pas dit. */
+  /** Son prix de référence, celui de sa rareté : un repère, pas un plafond ; `null` : le serveur ne l'a pas dit. */
   prixBoutique: number | null;
   /** Ventes des 30 derniers jours, au jour, de la plus ancienne à la plus récente. */
   ventes: VenteDuCours[];

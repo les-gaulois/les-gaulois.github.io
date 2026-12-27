@@ -9,6 +9,8 @@ describe("le cours du marché, en mots", () => {
     expect(partDuPrixBoutique(1, 3)).toBe(33);
     expect(partDuPrixBoutique(2, 3)).toBe(66);
     expect(partDuPrixBoutique(199, 200)).toBe(99);
+    // Plus de plafond : un prix peut passer la référence.
+    expect(partDuPrixBoutique(500, 200)).toBe(250);
     expect(partDuPrixBoutique(0, 200)).toBe(0);
     expect(partDuPrixBoutique(-5, 200)).toBeNull();
     expect(partDuPrixBoutique(null, 200)).toBeNull();
@@ -150,7 +152,7 @@ describe("la lecture des réponses du serveur", () => {
     })!;
     expect(miens.offres).toEqual([expect.objectContaining({ nom: "Corde", prix: 180 })]);
     expect(miens.historique).toEqual([expect.objectContaining({ nom: "Arc-en-ciel", sens: "achat" })]);
-    expect(miens.doubles).toEqual([expect.objectContaining({ objet: "corde", quantite: 1, prixMax: 200 })]);
+    expect(miens.doubles).toEqual([expect.objectContaining({ objet: "corde", quantite: 1, prixReference: 200 })]);
     // Un serveur d'avant : aucun double.
     expect(lireMesEchanges({ ok: true, solde: 0, mis_de_cote: 0 })!.doubles).toEqual([]);
   });

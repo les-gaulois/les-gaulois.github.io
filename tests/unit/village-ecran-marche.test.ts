@@ -111,8 +111,8 @@ describe("les cadres et les effets au marché (29 novembre 2026)", () => {
       null,
     ]);
     expect(lus).toEqual([
-      { emplacement: "cadre", objet: "corde", nom: "Corde", rarete: "commun", quantite: 2, prixMax: 200 },
-      { emplacement: "carte", objet: "arc-en-ciel", nom: "Arc-en-ciel", rarete: "commun", quantite: 1, prixMax: 200 },
+      { emplacement: "cadre", objet: "corde", nom: "Corde", rarete: "commun", quantite: 2, prixReference: 200 },
+      { emplacement: "carte", objet: "arc-en-ciel", nom: "Arc-en-ciel", rarete: "commun", quantite: 1, prixReference: 200 },
     ]);
     expect(lireDoubles(undefined)).toEqual([]);
   });
@@ -131,7 +131,7 @@ describe("les cadres et les effets au marché (29 novembre 2026)", () => {
     ]);
     // L'offre 2 (une hache) et l'offre 9 (un cadre) sont à soi ; l'offre 11, d'un cadre inconnu, ne compte pas.
     expect(marche.mesOffresOuvertes).toBe(2);
-    expect(marche.doubles).toEqual([expect.objectContaining({ objet: "corde", quantite: 1, prixMax: 200 })]);
+    expect(marche.doubles).toEqual([expect.objectContaining({ objet: "corde", quantite: 1, prixReference: 200 })]);
     // Un serveur d'avant : aucun double.
     expect(lireMarche(MARCHE)!.doubles).toEqual([]);
     expect(lireMarche(MARCHE)!.mesOffresOuvertes).toBe(1);
@@ -175,16 +175,17 @@ describe("les offres à l'écran", () => {
     expect(examinerAchat(offres[2]!, 300, [], [{ emplacement: "arme", objet: "hache" }]).refus).toBeNull();
   });
 
-  it("n'accepte qu'un prix entier, de 1 statère au prix de la boutique", () => {
-    expect(lirePrix("1", 250)).toBe(1);
-    expect(lirePrix(" 250 ", 250)).toBe(250);
-    expect(lirePrix("251", 250)).toBeNull();
-    expect(lirePrix("0", 250)).toBeNull();
-    expect(lirePrix("-5", 250)).toBeNull();
-    expect(lirePrix("12,5", 250)).toBeNull();
-    expect(lirePrix("12.5", 250)).toBeNull();
-    expect(lirePrix("1e2", 250)).toBeNull();
-    expect(lirePrix("", 250)).toBeNull();
+  it("n'accepte qu'un prix entier d'au moins 1 statère, sans plafond de rareté", () => {
+    expect(lirePrix("1")).toBe(1);
+    expect(lirePrix(" 250000 ")).toBe(250_000);
+    expect(lirePrix("1000000")).toBe(1_000_000);
+    expect(lirePrix("1000001")).toBeNull();
+    expect(lirePrix("0")).toBeNull();
+    expect(lirePrix("-5")).toBeNull();
+    expect(lirePrix("12,5")).toBeNull();
+    expect(lirePrix("12.5")).toBeNull();
+    expect(lirePrix("1e2")).toBeNull();
+    expect(lirePrix("")).toBeNull();
   });
 
   it("ne laisse pas remettre en vente le seul exemplaire d'un objet acheté au marché", () => {

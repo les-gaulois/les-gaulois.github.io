@@ -80,14 +80,14 @@ describe("le booster des bannières de la boutique", () => {
     }
   });
 
-  it("vend un double au marché, au plus au prix d'une bannière de sa rareté, et refuse les trésors", { timeout: LONG }, async () => {
+  it("vend un double au marché, plus cher que le prix de sa rareté s'il veut, et refuse les trésors", { timeout: LONG }, async () => {
     const [vendeur, acheteur] = [await nouveauMembre(base), await nouveauMembre(base)];
     const b = (await base.query<{ b: string }>("select banniere as b from internal.bannieres where not pochette and rarete = 'commun' order by banniere limit 1")).rows[0]!.b;
     await base.query("select internal.cosmetique_donner($1, 'banniere', $2) from generate_series(1, 2)", [vendeur, b]);
-    expect((await appeler(vendeur, "vendre_au_marche", ["banniere", b, 201])).error).toBe("prix_invalide");
-    expect((await appeler(vendeur, "vendre_au_marche", ["banniere", b, 150])).ok).toBe(true);
+    expect((await appeler(vendeur, "vendre_au_marche", ["banniere", b, 1_000_001])).error).toBe("prix_invalide");
+    expect((await appeler(vendeur, "vendre_au_marche", ["banniere", b, 350])).ok).toBe(true);
     await donner(acheteur, 500);
-    const achat = await appeler(acheteur, "demander_au_marche", ["banniere", b, 200]);
+    const achat = await appeler(acheteur, "demander_au_marche", ["banniere", b, 400]);
     expect(achat.ok, JSON.stringify(achat)).toBe(true);
     const possede = (await base.query<{ p: boolean }>("select internal.cosmetique_possede($1, 'banniere', $2) as p", [acheteur, b])).rows[0]!.p;
     expect(possede).toBe(true);

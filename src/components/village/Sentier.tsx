@@ -343,10 +343,10 @@ function Etal({ sentier, onAcheter }: { sentier: MonSentier; onAcheter: () => vo
         </div>
         <div class="pj-etal-prix">
           <PrixDuJeu valeur={etal.prix} classe="pj-prix" />
-          {/* Le plafond du marché, le prix de référence de la rareté : la remise se compte sur lui. */}
+          {/* Le prix de référence de la rareté : la remise se compte sur lui. */}
           <span class="pj-ancien-prix">
-            Plafond <span class="tnum">{etal.prix_boutique}</span>
-            <span class="sr-only"> statères au marché</span>
+            Référence <span class="tnum">{etal.prix_boutique}</span>
+            <span class="sr-only"> statères</span>
           </span>
           {raison ? (
             <p class="pj-raison" data-testid="sentier-etal-raison">

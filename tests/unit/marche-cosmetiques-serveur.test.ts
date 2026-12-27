@@ -1,7 +1,7 @@
 /**
  * Le marché des cadres et des effets (migration 20261130000200, 29 novembre 2026), sur le banc PGlite de toutes les
  * migrations du dépôt : seuls les doubles se vendent, une offre retirée ou finie rend le double, un membre n'achète ni ne
- * demande ce qui est dans sa collection, le plafond est le prix du rayon, et un objet de la garde-robe se vend comme avant.
+ * demande ce qui est dans sa collection, le prix de référence est celui du rayon (un plafond jusqu'au 27 décembre 2026), et un objet de la garde-robe se vend comme avant.
  * Les réponses passent aussi par les lecteurs de l'écran (`lireMarche`, `lireCoursDuMarche`, `lireFicheDuCours`,
  * `lireMesEchanges`). Rien ne part vers le vrai projet.
  */
@@ -18,12 +18,12 @@ type Reponse = Record<string, unknown> & { ok: boolean; error?: string };
 type Chose = { emplacement: string; objet: string };
 
 let db: PGlite;
-/** Deux cadres et deux effets communs, et leur plafond, le prix d'une bannière commune. */
+/** Deux cadres et deux effets communs, et leur prix de référence, celui d'une bannière commune. */
 let cadre: Chose;
 let autreCadre: Chose;
 let effet: Chose;
 let autreEffet: Chose;
-let plafond: number;
+let reference: number;
 
 const appeler = (uid: string, fn: string, args: unknown[] = []) => commeMembre<Reponse>(db, uid, `select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(", ")}) as r`, args);
 const donner = (uid: string, n: number) => db.query("insert into internal.stateres_mouvements (user_id, nature, montant, ref) values ($1, 'don', $2, 'essai')", [uid, n]);
@@ -64,11 +64,11 @@ describe("le marché des cadres et des effets, au serveur", () => {
     const effets = (await db.query<{ objet: string }>("select finition as objet from internal.cartes where rarete = 'commun' order by finition limit 2")).rows;
     [cadre, autreCadre] = cadres.map((c): Chose => ({ emplacement: "cadre", objet: c.objet })) as [Chose, Chose];
     [effet, autreEffet] = effets.map((c): Chose => ({ emplacement: "carte", objet: c.objet })) as [Chose, Chose];
-    plafond = (await db.query<{ p: number }>("select internal.banniere_prix('commun') as p")).rows[0]!.p;
+    reference = (await db.query<{ p: number }>("select internal.banniere_prix('commun') as p")).rows[0]!.p;
   }, LONG);
 
-  it("le plafond d'un cadre ou d'un effet est le prix d'une bannière de sa rareté", { timeout: LONG }, async () => {
-    expect(plafond).toBe(200);
+  it("le prix de référence d'un cadre ou d'un effet est le prix d'une bannière de sa rareté", { timeout: LONG }, async () => {
+    expect(reference).toBe(200);
     const lus = (await db.query<{ e: string; p: number | null }>("select emplacement as e, internal.marche_plafond(emplacement, objet) as p from (values ($1, $2), ($3, $4), ('cadre', 'inconnu')) v (emplacement, objet)", [cadre!.emplacement, cadre!.objet, effet!.emplacement, effet!.objet])).rows;
     expect(lus.map((l) => l.p)).toEqual([200, 200, null]);
     const legendaire = (await db.query<{ p: number }>("select internal.marche_plafond('cadre', (select cadre from internal.cadres where rarete = 'legendaire' limit 1)) as p")).rows[0]!.p;
@@ -84,20 +84,21 @@ describe("le marché des cadres et des effets, au serveur", () => {
     expect(await possede(a, cadre!)).toBe(true);
     await recevoir(a, cadre!, 2);
     expect(await doubles(a, cadre!)).toBe(2);
-    // Au-dessus du plafond, ou pas un entier : prix_invalide, rien ne part.
-    expect((await vendre(a, cadre!, plafond + 1)).error).toBe("prix_invalide");
+    // Au-dessus du plus grand nombre permis, ou pas un entier : prix_invalide, rien ne part.
+    expect((await vendre(a, cadre!, 1_000_001)).error).toBe("prix_invalide");
     expect((await vendre(a, cadre!, 10.5)).error).toBe("prix_invalide");
     expect(await doubles(a, cadre!)).toBe(2);
-    const r = await vendre(a, cadre!, plafond);
+    // Plus de plafond : dix fois le prix de référence passe.
+    const r = await vendre(a, cadre!, reference * 10);
     expect(r.ok, JSON.stringify(r)).toBe(true);
     expect(await doubles(a, cadre!)).toBe(1);
     expect(await possede(a, cadre!)).toBe(true);
     // La boutique ne montre que les offres d'objets ; l'offre du cadre compte dans la limite des offres, et le double qui
-    // reste se dit avec son plafond.
+    // reste se dit avec son prix de référence.
     const marche = lireMarche(r);
     expect(marche?.offres).toEqual([]);
     expect(marche?.mesOffresOuvertes).toBe(1);
-    expect(marche?.doubles).toEqual([expect.objectContaining({ emplacement: "cadre", objet: cadre!.objet, quantite: 1, prixMax: plafond })]);
+    expect(marche?.doubles).toEqual([expect.objectContaining({ emplacement: "cadre", objet: cadre!.objet, quantite: 1, prixReference: reference })]);
   });
 
   it("refuse une vente en mode GOD et rend le double", { timeout: LONG }, async () => {
@@ -146,9 +147,9 @@ describe("le marché des cadres et des effets, au serveur", () => {
     expect((await appeler(c, "poser_demande", [effet!.emplacement, effet!.objet, 80])).error).toBe("deja_possede");
     expect((await appeler(c, "demander_au_marche", [effet!.emplacement, effet!.objet, 80])).error).toBe("deja_possede");
     expect(await solde(c)).toBe(1000);
-    // Une chose hors du catalogue ne se demande pas ; au-dessus du plafond non plus.
+    // Une chose hors du catalogue ne se demande pas ; au-dessus du plus grand nombre permis non plus.
     expect((await appeler(c, "poser_demande", ["carte", "inconnue", 10])).error).toBe("unknown_objet");
-    expect((await appeler(c, "poser_demande", [autreEffet!.emplacement, autreEffet!.objet, plafond + 1])).error).toBe("prix_invalide");
+    expect((await appeler(c, "poser_demande", [autreEffet!.emplacement, autreEffet!.objet, 1_000_001])).error).toBe("prix_invalide");
   });
 
   it("pose une demande, puis un membre la sert avec un double", { timeout: LONG }, async () => {
@@ -199,7 +200,7 @@ describe("le marché des cadres et des effets, au serveur", () => {
     expect(await doubles(vendeur, c)).toBe(0);
   });
 
-  it("une offre retirée, finie ou au-dessus d'un prix baissé rend le double à son vendeur", { timeout: LONG }, async () => {
+  it("une offre retirée ou finie rend le double à son vendeur, une baisse du prix de référence ne ferme rien", { timeout: LONG }, async () => {
     const a = await nouveauMembre(db);
     const c: Chose = { emplacement: "carte", objet: (await db.query<{ c: string }>("select finition as c from internal.cartes where rarete = 'epique' order by finition limit 1")).rows[0]!.c };
     await recevoir(a, c, 2);
@@ -215,13 +216,13 @@ describe("le marché des cadres et des effets, au serveur", () => {
     expect(lu.ok).toBe(true);
     expect(await doubles(a, c)).toBe(1);
     expect((await db.query<{ e: string }>("select etat as e from internal.marche_offres where vendeur_id = $1", [a])).rows.map((r) => r.e)).toEqual(["expiree"]);
-    // Au-dessus d'un prix baissé : fermée, le double revient.
+    // Au-dessus d'un prix de référence baissé : elle reste ouverte (plus de plafond depuis le 27 décembre 2026).
     expect((await vendre(a, c, 1000)).ok).toBe(true);
     await db.query("update internal.village_prix set prix = 400 where rarete = 'epique'");
     try {
-      expect((await db.query<{ n: number }>("select internal.marche_fermer_au_dessus_des_prix() as n")).rows[0]!.n).toBeGreaterThanOrEqual(1);
-      expect(await doubles(a, c)).toBe(1);
-      expect(await offreDe(a, c)).toBeNull();
+      expect((await db.query<{ n: number }>("select internal.marche_fermer_au_dessus_des_prix() as n")).rows[0]!.n).toBe(0);
+      expect(await doubles(a, c)).toBe(0);
+      expect(await offreDe(a, c)).not.toBeNull();
     } finally {
       await db.query("update internal.village_prix set prix = 500 where rarete = 'epique'");
     }
@@ -277,7 +278,7 @@ describe("le marché des cadres et des effets, au serveur", () => {
     const miens = lireMesEchanges(await appeler(a, "get_mes_echanges"));
     expect(miens?.offres).toEqual([expect.objectContaining({ emplacement: "cadre", objet: c.objet, prix: 1800 })]);
     expect(miens?.historique).toEqual([expect.objectContaining({ emplacement: "cadre", objet: c.objet, prix: 1500, sens: "vente" })]);
-    expect(miens?.doubles).toEqual([expect.objectContaining({ emplacement: "cadre", objet: c.objet, quantite: 1, prixMax: 2000 })]);
+    expect(miens?.doubles).toEqual([expect.objectContaining({ emplacement: "cadre", objet: c.objet, quantite: 1, prixReference: 2000 })]);
     // Les doubles d'un membre ne se lisent jamais chez un autre.
     expect(lireMesEchanges(await appeler(b, "get_mes_echanges"))?.doubles).toEqual([]);
   });
@@ -305,7 +306,7 @@ describe("le marché des cadres et des effets, au serveur", () => {
     const prix = (await db.query<{ p: number }>("select prix as p from internal.village_prix where rarete = 'commun'")).rows[0]!.p;
     await db.query("insert into internal.gaulois_inventaire (user_id, emplacement, objet, quantite, origine, du_marche) values ($1, $2, $3, 1, 'achat', 0)", [a, objet[0]!.emplacement, objet[0]!.objet]);
     await donner(b, 1000);
-    expect((await vendre(a, objet[0]!, prix + 1)).error).toBe("prix_invalide");
+    expect((await vendre(a, objet[0]!, 1_000_001)).error).toBe("prix_invalide");
     expect((await vendre(a, objet[0]!, prix)).ok).toBe(true);
     const r = await appeler(b, "acheter_offre", [await offreDe(a, objet[0]!)]);
     expect(r.ok, JSON.stringify(r)).toBe(true);

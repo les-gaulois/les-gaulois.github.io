@@ -13,7 +13,7 @@ type Reponse = Record<string, unknown> & { ok: boolean; error?: string };
 
 let db: PGlite;
 let objets: { emplacement: string; objet: string }[];
-let plafond: number;
+let reference: number;
 
 const appeler = (uid: string, fn: string, args: unknown[] = []) =>
   commeMembre<Reponse>(db, uid, `select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(", ")}) as r`, args);
@@ -61,7 +61,7 @@ describe("le marché à part, au serveur", () => {
   beforeAll(async () => {
     db = await baseDeTest();
     objets = (await db.query<{ emplacement: string; objet: string }>("select o.emplacement, o.objet from internal.gaulois_objets o where not o.gratuit and o.rarete = 'commun' order by o.emplacement, o.objet limit 4")).rows;
-    plafond = (await db.query<{ prix: number }>("select prix from internal.village_prix where rarete = 'commun'")).rows[0]!.prix;
+    reference = (await db.query<{ prix: number }>("select prix from internal.village_prix where rarete = 'commun'")).rows[0]!.prix;
     a = await nouveauMembre(db);
     b = await nouveauMembre(db);
     c = await nouveauMembre(db);
@@ -126,20 +126,20 @@ describe("le marché à part, au serveur", () => {
     // Ses propres ordres ne se proposent pas à soi-même.
     expect((await appeler(a, "get_cours_d_un_objet", [o.emplacement, o.objet]))["offre"]).toBeNull();
     expect((await appeler(c, "get_cours_d_un_objet", [o.emplacement, o.objet]))["demande"]).toBeNull();
-    expect(fiche["prix_boutique"]).toBe(plafond);
+    expect(fiche["prix_boutique"]).toBe(reference);
     expect((fiche["jours_en_rayon"] as string[]).length).toBeGreaterThan(0);
   });
 
-  it("garde ses refus : un prix au-dessus de la boutique ne croise rien et se refuse", async () => {
+  it("garde ses refus : un prix au-dessus du plus grand nombre permis ne croise rien et se refuse", async () => {
     const o = objets[3]!;
-    const r = await appeler(a, "vendre_au_marche", [o.emplacement, o.objet, plafond + 1]);
+    const r = await appeler(a, "vendre_au_marche", [o.emplacement, o.objet, 1_000_001]);
     expect(r.error).toBe("prix_invalide");
     expect(await possede(a, o)).toBe(true);
   });
 
-  it("une demande au-dessus du prix de la boutique ne croise rien et se refuse", async () => {
+  it("une demande au-dessus du plus grand nombre permis ne croise rien et se refuse", async () => {
     const o = objets[2]!;
-    const r = await appeler(b, "demander_au_marche", [o.emplacement, o.objet, plafond + 1]);
+    const r = await appeler(b, "demander_au_marche", [o.emplacement, o.objet, 1_000_001]);
     expect(r.error).toBe("prix_invalide");
     expect(await possede(b, o)).toBe(false);
   });
@@ -185,7 +185,7 @@ describe("le marché à part, au serveur", () => {
     expect(ligne(objets[0]!).exemplaires).toBe(1);
     expect(lignes.find((l) => l.objet === objets[3]!.objet && l.emplacement === objets[3]!.emplacement)).toBeUndefined();
     const commun = (cours["par_rarete"] as { rarete: string; part_7: number | null }[]).find((r) => r.rarete === "commun")!;
-    expect(commun.part_7).toBe(Math.round(((80 / plafond) * 100 + (90 / plafond) * 100) / 2));
+    expect(commun.part_7).toBe(Math.round(((80 / reference) * 100 + (90 / reference) * 100) / 2));
     const jours = cours["par_jour"] as { jour: string; ventes: number; stateres: number }[];
     expect(jours.at(-1)).toMatchObject({ ventes: 2, stateres: 170 });
     expect(cours["depuis"]).toBe(cours["aujourdhui"]);
@@ -193,14 +193,14 @@ describe("le marché à part, au serveur", () => {
     const lu = lireCoursDuMarche(cours)!;
     expect(lu).not.toBeNull();
     expect(lu.semaine).toEqual({ ventes: 2, stateres: 170, ventesAvant: 0, stateresAvant: 0 });
-    expect(lu.objets.find((o) => o.objet === objets[0]!.objet && o.emplacement === objets[0]!.emplacement)).toMatchObject({ prixBoutique: plafond, prix7: 80, enRayon: expect.any(Boolean) });
+    expect(lu.objets.find((o) => o.objet === objets[0]!.objet && o.emplacement === objets[0]!.emplacement)).toMatchObject({ prixBoutique: reference, prix7: 80, enRayon: expect.any(Boolean) });
     expect(lu.parRarete.map((r) => r.rarete)).toContain("commun");
   });
 
   it("la fiche et le croisement se lisent aussi à l'écran", async () => {
     const o = objets[2]!;
     const fiche = lireFicheDuCours(await appeler(b, "get_cours_d_un_objet", [o.emplacement, o.objet]))!;
-    expect(fiche).toMatchObject({ prixBoutique: plafond, carnet: { offres: [{ prix: 70, nombre: 1 }], demandes: [{ prix: 60, nombre: 1 }] }, possede: 0, vendables: 0 });
+    expect(fiche).toMatchObject({ prixBoutique: reference, carnet: { offres: [{ prix: 70, nombre: 1 }], demandes: [{ prix: 60, nombre: 1 }] }, possede: 0, vendables: 0 });
     expect(fiche.offre?.prix).toBe(70);
     expect(fiche.joursEnRayon.length).toBeGreaterThan(0);
     // Le vendeur a un autre exemplaire d'un objet : il peut le vendre.
