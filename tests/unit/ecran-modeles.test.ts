@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CHANCES_POCHETTE_MODELES, REMBOURSEMENT_POCHETTE_MODELES, type MesModeles } from "../../src/lib/village/contrat";
 import { actionDeLEssai, albumDesModeles, essaiDuModeleValide, lignesDesChances, modelesDeLaPochette, modelesPossedes, rendusDeLaPochette, resteADecouvrir, surCombien } from "../../src/lib/village/ecran-modeles";
-import { MODELES, chancesPourMoi } from "../../src/lib/village/modeles";
+import { MODELES, MODELES_DU_BOOSTER, chancesPourMoi } from "../../src/lib/village/modeles";
 
 const CHANCES = { commun: 45, "peu-commun": 28, epique: 15, mystique: 8, legendaire: 4 } as const;
 /** Une pochette d'essai : 85 pochettes sur 100 rendent 20 à 60 % du prix ; et la même sans remboursement, comme avant. */
@@ -74,8 +74,10 @@ describe("les chances de la pochette des Gaulois uniques, ligne par ligne", () =
 
 describe("ce qu'un compte a et ce qu'il lui reste", () => {
   it("compte les modèles à découvrir", () => {
-    expect(resteADecouvrir(ids())).toBe(MODELES.length);
-    expect(resteADecouvrir(ids("lezard", "dragon", "inconnu"))).toBe(MODELES.length - 2);
+    expect(resteADecouvrir(ids())).toBe(MODELES_DU_BOOSTER.length);
+    expect(resteADecouvrir(ids("lezard", "dragon", "inconnu"))).toBe(MODELES_DU_BOOSTER.length - 2);
+    // Le renard ne sort que de la semaine du guerrier : l'avoir n'enlève rien à ce que le booster peut donner.
+    expect(resteADecouvrir(ids("renard"))).toBe(MODELES_DU_BOOSTER.length);
     expect(surCombien(3, 11)).toBe("3 sur 11");
   });
 
@@ -117,10 +119,10 @@ describe("l'album de la pochette des Gaulois uniques", () => {
 
   it("montre les modèles famille par famille, en couleur, avec la chance du tirage : 100 en tout", () => {
     const album = albumDesModeles({ ...mes([]), pochette });
-    expect(album.elements.map((e) => e.id)).toEqual(MODELES.map((m) => m.id));
+    expect(album.elements.map((e) => e.id)).toEqual(MODELES_DU_BOOSTER.map((m) => m.id));
     expect(album.elements.every((e) => !e.silhouette && e.dessin !== null)).toBe(true);
     expect(album.elements.reduce((n, e) => n + e.chance, 0)).toBeCloseTo(100, 8);
-    expect(album.sous).toBe(`0 sur ${MODELES.length} à vous`);
+    expect(album.sous).toBe(`0 sur ${MODELES_DU_BOOSTER.length} à vous`);
     expect(album.libelleDesGroupes).toBe("Montrer une famille");
   });
 
@@ -128,7 +130,7 @@ describe("l'album de la pochette des Gaulois uniques", () => {
     const premier = MODELES[0]!;
     const album = albumDesModeles({ ...mes([premier.id]), pochette });
     const pourMoi = chancesPourMoi(CHANCES, ids(premier.id))!;
-    const memes = MODELES.filter((m) => m.rarete === premier.rarete && m.id !== premier.id);
+    const memes = MODELES_DU_BOOSTER.filter((m) => m.rarete === premier.rarete && m.id !== premier.id);
     expect(album.elements.find((e) => e.id === premier.id)).toMatchObject({ possede: true, chance: 0 });
     for (const m of memes) expect(album.elements.find((e) => e.id === m.id)!.chance).toBeCloseTo(pourMoi[premier.rarete] / memes.length, 10);
     expect(album.elements.reduce((n, e) => n + e.chance, 0)).toBeCloseTo(100, 8);

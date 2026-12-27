@@ -1,0 +1,18 @@
+<!-- Partie de docs/DIRECTION.md : « Le village des Gaulois » › « Les paliers de victoires et leur booster » › « La semaine du guerrier ». Sommaire et ordre des parties : docs/DIRECTION.md. -->
+
+#### La semaine du guerrier
+
+Le pilote, 27 décembre 2026 : « pourquoi pratiquement personne a de nouveau perso ? », puis « on peu mettre en place un streak genre gagner tout les jours pendant 7 jours d'affilé dans le pass », la maquette, deux nouveaux corps (« 2 nouveau personnages stylé mais qu'il reste commun »), et « Oui, construis-la ». Mesure du jour : 5 membres sur 63 avaient un Gaulois unique, 47 n'avaient jamais ouvert ce booster. Depuis le 1er novembre, 16 avaient déjà gagné sept jours d'affilée, 25 avec deux jours manqués au plus.
+
+- **Où** : tout en haut du pass (`SemaineDuGuerrier.tsx`, feuille `39-jeu-semaine.css`, dessins du pass). La tuile du pass, au hall, compte ses gains à prendre ; sinon elle rappelle « Jour 4 sur 7 » tant que le jour n'est pas gagné.
+- **Un jour gagnant** : un jour (Paris) avec au moins une victoire sous le tag. Sept font la série. Un jour sans partie use un des deux jokers ; le troisième la fait repartir à zéro. Jouer sans gagner n'avance pas et ne coûte rien : le pilote ne voulait pas punir qui vient jouer.
+- **Les gains** : un booster surprise aux jours 3 et 5 ; au septième, une créature commune au choix (renard, requin, loup-garou, lézard, sanglier), une par saison du pass. Dix jours gagnants dans la saison la donnent aussi, série ou pas. Aux séries suivantes de la saison, le septième jour donne un booster ; de même à qui a déjà les cinq. Un gain ne se perd pas : il attend même si la série repart ou si la saison finit.
+- **Le renard et le requin ne sortent que d'ici** : `internal.modeles.en_booster` à faux, `HORS_DU_BOOSTER` côté site. Le booster des Gaulois uniques garde ses onze corps et ses chances.
+- **Une créature par joueur OpenFront** : `internal.semaine_creatures` garde l'empreinte et la saison même si le compte est effacé puis refait. Les jours d'avant la création du compte ne comptent pas.
+- **Départ le 29 décembre 2026**, premier jour de la saison 2 (`internal.semaine_depart()`) : aucun jour d'avant ne compte, tout le monde part de zéro.
+- **La série n'est jamais enregistrée** : elle se recalcule des jours notés (`internal.semaine_jours`, `internal.semaine_suivre`), donc une partie lue en retard la répare. Un jour n'est « manqué » que trois heures après minuit ; d'ici là, sans joker, une victoire d'après minuit attend de savoir si elle prolonge la série. Un booster ouvert ne se redonne pas quand le début de la série avance (`serie` et `jour` de `internal.semaine_boosters`). Une tâche note les jours de tous chaque heure (`gal-semaine`) : les parties sans point s'effacent après 8 jours.
+- **Le booster** est un bon de booster surprise, ouvert aussitôt par `ouvrir_pochette` : même tirage, mêmes chances, aucun statère créé, rien à revendre. Rien ne s'ouvre pendant le mode GOD.
+- **Annoncée sur Discord** : la créature part au salon des achats, avec son joueur mentionné (nature `semaine` de `achats_du_village`), comme le booster des premiers pas ; les boosters, comme les autres boosters surprise.
+- **Hors de la sauvegarde** hebdomadaire, comme les premiers pas : la créature elle-même y est (`gaulois_modeles`), les jours et la date du choix non.
+- **Mise en ligne** : `npx tsx scripts/a-coller-semaine.ts` écrit `.cache/a-coller-semaine.sql`, à coller avant le site. Dernière ligne : « semaine du guerrier : installée ». Puis la fonction `code-discord`, qui dessine le renard et le requin dans `/gaulois`.
+- **Essayé** sur PGlite (`tests/unit/semaine-serveur.test.ts`).

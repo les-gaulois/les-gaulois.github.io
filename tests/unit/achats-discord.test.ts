@@ -13,6 +13,8 @@ import {
   mergeAchatsStates,
   NATURES,
   OFFERT_AUX_PREMIERS_PAS,
+  OFFERT_PAR_LA_SEMAINE,
+  TOUT_OFFERT,
   PAYE_EN_STATERES,
   PAYE_OU_OFFERT,
   reserveDe,
@@ -412,6 +414,9 @@ describe("la réserve de l'annonce", () => {
     expect(reserveDe([{ nature: "achat" }, { nature: "pochette" }])).toBe(PAYE_EN_STATERES);
     expect(reserveDe([{ nature: "premiers_pas" }])).toBe(OFFERT_AUX_PREMIERS_PAS);
     expect(reserveDe([{ nature: "marche_achat" }, { nature: "premiers_pas" }])).toBe(PAYE_OU_OFFERT);
+    expect(reserveDe([{ nature: "semaine" }])).toBe(OFFERT_PAR_LA_SEMAINE);
+    expect(reserveDe([{ nature: "semaine" }, { nature: "premiers_pas" }])).toBe(TOUT_OFFERT);
+    expect(reserveDe([{ nature: "semaine" }, { nature: "achat" }])).toBe(PAYE_OU_OFFERT);
   });
 });
 

@@ -371,6 +371,18 @@ export async function runPreflight({ url, publishableKey, secretKey, fetcher = f
   const premierPasAnswer = premierPas.ok ? ((await premierPas.json().catch(() => null)) as { ok?: boolean } | null) : null;
   if (isClosed(premierPas.status) || premierPas.status === 404 || (premierPas.ok && premierPasAnswer?.ok === false)) add("Un visiteur n'ouvre pas de booster des premiers pas", "ok");
   else add("Un visiteur n'ouvre pas de booster des premiers pas", "fail", `Réponse ${premierPas.status}. Ne mettez pas en ligne : seul un compte validé avec son Gaulois ouvre ce booster.`);
+  // La semaine du guerrier (migration 20261227000800).
+  const semaine = await rpc("get_semaine");
+  const semaineAnswer = semaine.ok ? ((await semaine.json().catch(() => null)) as { ok?: boolean } | null) : null;
+  if (semaine.status === 404) add("La semaine du guerrier est installée", "warn", "get_semaine est absente : collez le fichier .cache/a-coller-semaine.sql (sa dernière ligne dit « semaine du guerrier : installée »).");
+  else if (isClosed(semaine.status) || (semaine.ok && semaineAnswer?.ok === false)) add("Un visiteur ne lit pas la semaine du guerrier", "ok");
+  else add("Un visiteur ne lit pas la semaine du guerrier", "fail", `Réponse ${semaine.status}. Ne mettez pas en ligne : seul un compte connecté lit sa série.`);
+  for (const [fn, args, quoi] of [["ouvrir_semaine", { p_serie: "2026-12-29", p_cas: 3 }, "n'ouvre pas de booster de la semaine"], ["choisir_creature", { p_modele: "renard" }, "ne choisit pas de créature"]] as const) {
+    const gain = await rpc(fn, args);
+    const gainAnswer = gain.ok ? ((await gain.json().catch(() => null)) as { ok?: boolean } | null) : null;
+    if (isClosed(gain.status) || gain.status === 404 || (gain.ok && gainAnswer?.ok === false)) add(`Un visiteur ${quoi}`, "ok");
+    else add(`Un visiteur ${quoi}`, "fail", `Réponse ${gain.status}. Ne mettez pas en ligne : seul un compte validé avec son Gaulois prend ce gain.`);
+  }
   const mentions = await rpc("mentions_discord", { p_sorte: "joueurs", p_cles: [] });
   if (isClosed(mentions.status) || mentions.status === 404) add("Un visiteur ne lit pas les comptes Discord à mentionner", "ok");
   else add("Un visiteur ne lit pas les comptes Discord à mentionner", "fail", `Réponse ${mentions.status}. Ne mettez pas en ligne : seul le robot lit ces numéros.`);

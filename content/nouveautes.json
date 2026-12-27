@@ -3,6 +3,17 @@
     "date": "2026-12-27",
     "kind": "nouveau",
     "rank": "top",
+    "title": "La semaine du guerrier",
+    "body": "Dès le 29 décembre, en haut du pass : gagnez une partie par jour, sept jours, avec deux jokers. Deux boosters en route, une créature au bout. Le renard et le requin ne s'obtiennent que là.",
+    "link": {
+      "href": "/village#sentier",
+      "label": "Le pass"
+    }
+  },
+  {
+    "date": "2026-12-27",
+    "kind": "nouveau",
+    "rank": "top",
     "title": "Mettez votre objet à la une du marché",
     "body": "Sur Discord, « Mettre en avant » sous votre vente : pour 100 statères, l'annonce repart en bas du salon 24 heures sous un bandeau, et l'objet passe en tête du marché sur le site.",
     "link": {

@@ -6,7 +6,7 @@ import { reveillerLeSon } from "../../lib/jeu/sons-des-boosters";
 import type { AchatModeleReponse, MesModeles, PochetteModelesReponse } from "../../lib/village/contrat";
 import { nombre, pourcent, stateres } from "../../lib/village/ecran-boutique";
 import { albumDesModeles, lignesDesChances, rendusDeLaPochette, resteADecouvrir, surCombien, type ActionDeLEssai, type Rendu } from "../../lib/village/ecran-modeles";
-import { MODELES, apercuDuModele, decrireLeModele, etatDuModele, idsDesModeles, modeleNu, modeleParId, modelesParFamille, raisonPochetteFermee, type DessinDuModele, type EtatDuModele, type ModeleRange } from "../../lib/village/modeles";
+import { MODELES, MODELES_DU_BOOSTER, apercuDuModele, decrireLeModele, etatDuModele, idsDesModeles, modeleNu, modeleParId, modelesParFamille, raisonPochetteFermee, type DessinDuModele, type EtatDuModele, type ModeleRange } from "../../lib/village/modeles";
 import { Problem } from "../compte/common";
 import { Px } from "../jeu/Pixels";
 import { BoutonDuJeu, PrixDuJeu } from "./BoutiqueDuJeu";
@@ -172,8 +172,8 @@ export function SectionDesModeles({ partie = "modeles", etat, solde, pochetteGag
       sorte="modeles"
       nom="Booster des Gaulois uniques"
       testid="uniques-pochette"
-      album={{ lireAlbum, nombre: MODELES.length, nom: "Voir ce que ce booster peut donner", entete: lignes && rendus ? <RendusDeLAlbum chance={rendus.chance} paliers={rendus.paliers} /> : undefined }}
-      contenu={`${MODELES.length} Gaulois`}
+      album={{ lireAlbum, nombre: MODELES_DU_BOOSTER.length, nom: "Voir ce que ce booster peut donner", entete: lignes && rendus ? <RendusDeLAlbum chance={rendus.chance} paliers={rendus.paliers} /> : undefined }}
+      contenu={`${MODELES_DU_BOOSTER.length} Gaulois`}
       prix={mes.pochette.prix}
       compte={reste > 0 ? `${reste} à découvrir` : null}
       gagnees={boostersGagnes}

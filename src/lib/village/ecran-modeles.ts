@@ -8,7 +8,7 @@ import { RARETES } from "../gaulois";
 import { rognerLeDessin, type Album, type ElementDeLAlbum } from "./album-pochette";
 import type { MesModeles } from "./contrat";
 import type { DessinEnCases } from "./ecran-familiers";
-import { MODELES, RARETES_DES_GAULOIS_UNIQUES, chancesDeLaPochetteDesModeles, type RareteDUnique, etatDuModele, modeleNu, modelesParRarete, restantsParRarete, type EtatDuModele, type ModeleRange, type PochetteDesModeles } from "./modeles";
+import { MODELES, MODELES_DU_BOOSTER, RARETES_DES_GAULOIS_UNIQUES, chancesDeLaPochetteDesModeles, type RareteDUnique, etatDuModele, modeleNu, modelesParRarete, restantsParRarete, type EtatDuModele, type ModeleRange, type PochetteDesModeles } from "./modeles";
 
 /** Un remboursement de la pochette : la part du prix rendue, en pour cent, et les statères rendus. */
 export interface Rendu {
@@ -22,7 +22,7 @@ export interface Rendu {
  * La part est celle de ce compte : celle du serveur, plus les chances des raretés où il a déjà tous les modèles
  * (`chancesDeLaPochetteDesModeles`). `null` pour une pochette qui ne rend rien.
  */
-export function rendusDeLaPochette(pochette: Pick<PochetteDesModeles, "prix" | "chances" | "remboursement" | "paliers">, possedes: ReadonlySet<string> = new Set(), liste: readonly ModeleRange[] = MODELES): { chance: number; paliers: Rendu[] } | null {
+export function rendusDeLaPochette(pochette: Pick<PochetteDesModeles, "prix" | "chances" | "remboursement" | "paliers">, possedes: ReadonlySet<string> = new Set(), liste: readonly ModeleRange[] = MODELES_DU_BOOSTER): { chance: number; paliers: Rendu[] } | null {
   const chance = chancesDeLaPochetteDesModeles(pochette, possedes, liste)?.remboursement ?? pochette.remboursement;
   if (!(chance > 0) || pochette.paliers.length === 0) return null;
   const paliers = [...pochette.paliers].sort((a, b) => a - b).map((pourcent) => ({ pourcent, rendu: Math.round((pochette.prix * pourcent) / 100) }));
@@ -47,7 +47,7 @@ export interface LigneDeChance {
  * (`chancesDeLaPochetteDesModeles`). Avec la part des remboursements (`rendusDeLaPochette`), elles font cent. `null` quand il n'a
  * plus rien à recevoir.
  */
-export function lignesDesChances(pochette: Pick<PochetteDesModeles, "chances" | "remboursement">, possedes: ReadonlySet<string>, liste: readonly ModeleRange[] = MODELES): LigneDeChance[] | null {
+export function lignesDesChances(pochette: Pick<PochetteDesModeles, "chances" | "remboursement">, possedes: ReadonlySet<string>, liste: readonly ModeleRange[] = MODELES_DU_BOOSTER): LigneDeChance[] | null {
   const chances = chancesDeLaPochetteDesModeles(pochette, possedes, liste);
   if (!chances) return null;
   const restants = restantsParRarete(possedes, liste);
@@ -56,7 +56,7 @@ export function lignesDesChances(pochette: Pick<PochetteDesModeles, "chances" | 
 }
 
 /** Combien de Gaulois uniques ce compte n'a pas encore. */
-export const resteADecouvrir = (possedes: ReadonlySet<string>, liste: readonly ModeleRange[] = MODELES): number => liste.filter((modele) => !possedes.has(modele.id)).length;
+export const resteADecouvrir = (possedes: ReadonlySet<string>, liste: readonly ModeleRange[] = MODELES_DU_BOOSTER): number => liste.filter((modele) => !possedes.has(modele.id)).length;
 
 /** « 3 sur 11 ». */
 export const surCombien = (nombre: number, total: number): string => `${nombre} sur ${total}`;
@@ -69,7 +69,7 @@ export function modelesPossedes(mes: Pick<MesModeles, "modeles"> | null, liste: 
 
 
 /** Les silhouettes de la pochette : jusqu'à trois modèles que le compte n'a pas, ou les trois premiers s'il les a tous. */
-export function modelesDeLaPochette(possedes: ReadonlySet<string>, liste: readonly ModeleRange[] = MODELES): ModeleRange[] {
+export function modelesDeLaPochette(possedes: ReadonlySet<string>, liste: readonly ModeleRange[] = MODELES_DU_BOOSTER): ModeleRange[] {
   const restants = liste.filter((modele) => !possedes.has(modele.id));
   return (restants.length > 0 ? restants : liste).slice(0, 3);
 }
@@ -87,10 +87,10 @@ export const essaiDuModeleValide = (id: string | null, mes: Pick<MesModeles, "mo
 const NUS_ROGNES = new Map<string, DessinEnCases | null>();
 /** Le modèle seul, rogné à son dessin : calculé une fois par modèle de la vraie liste. */
 function nuRogne(modele: ModeleRange, liste: readonly ModeleRange[]): DessinEnCases | null {
-  if (liste === MODELES && NUS_ROGNES.has(modele.id)) return NUS_ROGNES.get(modele.id) ?? null;
+  if (liste === MODELES_DU_BOOSTER && NUS_ROGNES.has(modele.id)) return NUS_ROGNES.get(modele.id) ?? null;
   const nu = modeleNu(modele.id);
   const dessin = nu && rognerLeDessin(nu);
-  if (liste === MODELES) NUS_ROGNES.set(modele.id, dessin);
+  if (liste === MODELES_DU_BOOSTER) NUS_ROGNES.set(modele.id, dessin);
   return dessin;
 }
 
@@ -101,7 +101,7 @@ function nuRogne(modele: ModeleRange, liste: readonly ModeleRange[]): DessinEnCa
  * chances égales ; 0 pour un modèle déjà reçu, la pochette ne le redonne jamais. Avec la part des remboursements, que
  * l'écran montre au-dessus des cases (`rendusDeLaPochette`), les chances font cent.
  */
-export function albumDesModeles(mes: Pick<MesModeles, "modeles" | "pochette">, liste: readonly ModeleRange[] = MODELES): Album {
+export function albumDesModeles(mes: Pick<MesModeles, "modeles" | "pochette">, liste: readonly ModeleRange[] = MODELES_DU_BOOSTER): Album {
   const possedes = new Set(mes.modeles.map((ligne) => ligne.modele));
   const pourMoi = chancesDeLaPochetteDesModeles(mes.pochette, possedes, liste)?.parRarete;
   const restants = restantsParRarete(possedes, liste);

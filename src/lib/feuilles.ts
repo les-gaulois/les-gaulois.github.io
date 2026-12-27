@@ -116,6 +116,8 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   { fichier: "37-jeu-plaques.css", pages: ["/village", "/direction"] },
   // « Les premiers pas » d'un nouveau, en haut du pass (maquette du 27 décembre 2026). Classes `pp-…`, sur la route du pass.
   { fichier: "38-jeu-premiers-pas.css", pages: ["/village", "/direction"] },
+  // « La semaine du guerrier », en haut du pass (maquette validée le 27 décembre 2026). Classes `sg-…`, sur la route du pass.
+  { fichier: "39-jeu-semaine.css", pages: ["/village", "/direction"] },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */

@@ -6,7 +6,7 @@
  */
 import { BANNIERES } from "../../supabase/functions/code-discord/bannieres/index";
 import { FAMILIERS } from "../../supabase/functions/code-discord/familiers/index";
-import { MODELES } from "../../supabase/functions/code-discord/modeles/index";
+import { MODELES_DU_BOOSTER } from "../../supabase/functions/code-discord/modeles/index";
 import { BANNIERE, CARTE, FAMILIER, MODELE, vignetteDeLAchat } from "./achats-discord";
 import { placerDansLaBoite } from "./duels-image";
 import { INSTANT_DU_CADRE_FIGE, peindreLeCadre } from "./fx/cadres-carte";
@@ -31,7 +31,7 @@ export function objetsDesBoosters(): ObjetDeBooster[] {
     ...EMPLACEMENTS_OBJETS.flatMap((genre) => Object.entries(OBJETS[genre]).flatMap(([id, o]): ObjetDeBooster[] => (o.gratuit || !o.rarete ? [] : [{ genre, id, nom: o.nom, rarete: o.rarete }]))),
     ...FAMILIERS.map((f) => ({ genre: FAMILIER, id: f.id, nom: f.nom, rarete: f.rarete })),
     ...BANNIERES.map((b) => ({ genre: BANNIERE, id: b.id, nom: b.nom, rarete: b.rarete })),
-    ...MODELES.map((m) => ({ genre: MODELE, id: m.id, nom: m.nom, rarete: m.rarete })),
+    ...MODELES_DU_BOOSTER.map((m) => ({ genre: MODELE, id: m.id, nom: m.nom, rarete: m.rarete })),
     ...CARTES.map((c) => ({ genre: CARTE, id: c.id, nom: c.nom, rarete: c.rarete })),
     ...CADRES.map((c) => ({ genre: CADRE, id: c.id, nom: c.nom, rarete: c.rarete })),
   ];

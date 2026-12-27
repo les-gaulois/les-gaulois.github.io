@@ -13,7 +13,8 @@ import {
   modeleDuGaulois,
   type Tenue,
 } from "../../supabase/functions/code-discord/gaulois";
-import { FAMILLES_DES_MODELES, LOTS_DE_MODELES, MODELES, RARETES_DES_MODELES, modeleParId } from "../../supabase/functions/code-discord/modeles/index";
+import { texteDeMigration } from "./banc-pglite";
+import { FAMILLES_DES_MODELES, HORS_DU_BOOSTER, LOTS_DE_MODELES, MODELES, MODELES_DU_BOOSTER, RARETES_DES_MODELES, modeleParId } from "../../supabase/functions/code-discord/modeles/index";
 import { LETTRES_PARTAGEES, MODELE_COULEURS_MAX } from "../../supabase/functions/code-discord/modeles/modele";
 import { choseDe, lireReponseDesAchats, nouveautes, objetEnMots, origineDe, titreEnMots, vignetteDeLAchat } from "../../src/lib/achats-discord";
 import {
@@ -60,9 +61,12 @@ const HEX = /^#[0-9a-f]{6}$/;
 const COMMUNES = couleursDeBase(TENUE_DE_DEPART);
 
 describe("les Gaulois uniques dessinés", () => {
-  it("sont 11, en quatre familles, trois communs, trois peu communs, deux épiques, deux mystiques et un légendaire", () => {
-    expect(MODELES).toHaveLength(11);
-    expect(new Set(MODELES.map((m) => m.id)).size).toBe(11);
+  it("sont 13, en cinq familles, dont 11 au booster : trois communs, trois peu communs, deux épiques, deux mystiques et un légendaire", () => {
+    expect(MODELES).toHaveLength(13);
+    expect(new Set(MODELES.map((m) => m.id)).size).toBe(13);
+    expect(MODELES_DU_BOOSTER).toHaveLength(11);
+    // Le renard et le requin, communs, ne sortent que de la semaine du guerrier.
+    expect(MODELES.filter((m) => !MODELES_DU_BOOSTER.includes(m)).map((m) => [m.id, m.rarete])).toEqual([["renard", "commun"], ["requin", "commun"]]);
     expect(Object.keys(LOTS_DE_MODELES)).toEqual(Object.keys(FAMILLES_DES_MODELES));
     expect(modelesParRarete()).toEqual({ commun: 3, "peu-commun": 3, epique: 2, mystique: 2, legendaire: 1 });
     // Chaque modèle a sa rareté écrite, et aucune rareté n'est écrite pour un modèle qui n'existe pas (les quatre écartés).
@@ -184,7 +188,12 @@ describe("le serveur des Gaulois uniques", () => {
   it("garde la même liste et les mêmes raretés que les dessins", () => {
     const bloc = MIGRATION.slice(MIGRATION.indexOf("-- <modeles>"), MIGRATION.indexOf("-- </modeles>"));
     const lignes = [...bloc.matchAll(/\('([a-z-]+)', '([a-z-]+)'\)/g)].map(([, id, rarete]) => [id, rarete]);
-    expect(lignes).toEqual(Object.entries(RARETES_DES_MODELES));
+    // Les deux de la semaine du guerrier, ajoutés par sa migration, hors du booster.
+    const ajout = /insert into internal\.modeles \(modele, rarete, en_booster\) values (.+)\n/.exec(texteDeMigration("20261227000800_semaine_du_guerrier.sql"))![1]!;
+    const horsDuBooster = [...ajout.matchAll(/\('([a-z-]+)', '([a-z-]+)', false\)/g)].map(([, id, rarete]) => [id, rarete]);
+    expect(horsDuBooster.map(([id]) => id)).toEqual(HORS_DU_BOOSTER);
+    expect(Object.fromEntries([...lignes, ...horsDuBooster])).toEqual(RARETES_DES_MODELES);
+    expect(lignes).toHaveLength(MODELES_DU_BOOSTER.length);
   });
 
   it("débite la boutique et la pochette au prix du serveur, la pochette de départ venant de la première migration", () => {
@@ -233,7 +242,7 @@ describe("les prix et les chances des Gaulois uniques (16 novembre 2026)", () =>
     const attendues = { lezard: 3.8, axolotl: 5.11, givre: 6.66, magma: 8.3, dragon: 9.32 };
     for (const [id, m] of Object.entries(attendues)) expect(moyennes[id], id).toBeCloseTo(m, 2);
     // Onze pochettes donnent forcément les onze : aucune moyenne ne dépasse 11, et elles montent avec la rareté.
-    for (const m of MODELES) expect(moyennes[m.id], m.id).toBeLessThanOrEqual(11);
+    for (const m of MODELES_DU_BOOSTER) expect(moyennes[m.id], m.id).toBeLessThanOrEqual(11);
   });
 
   it("donne à chaque modèle moins de chances qu'à un modèle d'une rareté plus courante", () => {
@@ -465,7 +474,7 @@ describe("ce que l'écran déduit", () => {
   });
 
   it("range, chiffre et dessine les modèles", () => {
-    expect(modelesParFamille().map((f) => f.modeles.length)).toEqual([3, 2, 3, 3]);
+    expect(modelesParFamille().map((f) => f.modeles.length)).toEqual([3, 2, 3, 3, 2]);
     expect(apercuDuModele(TENUE_DE_DEPART, "loup").cases).toEqual(casesDuGaulois({ ...TENUE_DE_DEPART, [CLE_MODELE]: "loup" }));
     expect(apercuDuModele(TENUE_DE_DEPART, null).cases).toEqual(casesDuGaulois(TENUE_DE_DEPART));
     const nu = modeleNu("ovni")!;

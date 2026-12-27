@@ -166,7 +166,7 @@ export const vitrine = (boite: Boite, rarete: Rarete): CardRect => ({ ...boite, 
 const rareteEtPlace = (chose: ChoseRecue) => `${RARETES[chose.rarete].nom}, ${chose.place}`;
 
 /** Ce que dit l'origine, sous le chiffre clé d'un objet seul. */
-const DETAIL_ORIGINE = { achat: "au prix de sa rareté", pochette: "un objet tiré au sort", marche_achat: "auprès d'un autre Gaulois", premiers_pas: "un booster offert" } as const;
+const DETAIL_ORIGINE = { achat: "au prix de sa rareté", pochette: "un objet tiré au sort", marche_achat: "auprès d'un autre Gaulois", premiers_pas: "un booster offert", semaine: "une créature choisie" } as const;
 function detailDeLOrigine(achat: AchatDuVillage): string {
   if (achat.emplacement === FAMILIER) return "un familier tiré au sort";
   if (achat.emplacement === BANNIERE) return "le fond de son image /gaulois";

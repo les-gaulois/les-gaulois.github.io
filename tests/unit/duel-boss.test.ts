@@ -9,7 +9,7 @@ import { CATALOGUE_DU_DUEL } from "../../supabase/functions/code-discord/duel/ca
 import { CLES_DES_ATOUTS, EMPLACEMENTS_DU_DUEL } from "../../supabase/functions/code-discord/duel/effets";
 import { P, camp, carte, prixDeLaMain } from "../../supabase/functions/code-discord/duel/regles";
 import { BANNIERES } from "../../supabase/functions/code-discord/bannieres/index";
-import { MODELES, RARETES_DES_MODELES } from "../../supabase/functions/code-discord/modeles/index";
+import { MODELES, MODELES_DU_BOOSTER, RARETES_DES_MODELES } from "../../supabase/functions/code-discord/modeles/index";
 import { bonSensContreLeBoss } from "../../src/lib/village/essai-duel-contenu";
 
 const SIGNES_INTERDITS = /[÷×>=<+]/;
@@ -17,9 +17,9 @@ const motsDe = (texte: string): number => texte.trim().split(/\s+/).length;
 const COULEUR = /^#[0-9a-f]{6}$/i;
 
 describe("les boss du jour", () => {
-  it("sont les 11 Gaulois uniques, chacun une fois", () => {
-    expect(BOSS.map((b) => b.id).sort()).toEqual(MODELES.map((m) => m.id).sort());
-    expect([...ORDRE_DES_BOSS].sort()).toEqual(MODELES.map((m) => m.id).sort());
+  it("sont les 11 Gaulois uniques du booster, chacun une fois", () => {
+    expect(BOSS.map((b) => b.id).sort()).toEqual(MODELES_DU_BOOSTER.map((m) => m.id).sort());
+    expect([...ORDRE_DES_BOSS].sort()).toEqual(MODELES_DU_BOOSTER.map((m) => m.id).sort());
   });
 
   it("ont une main de cinq objets, un par emplacement, dans la bourse de tout le monde", () => {

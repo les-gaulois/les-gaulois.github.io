@@ -101,9 +101,9 @@ export function mergeAchatsStates(...states: readonly (AchatsSendState | null)[]
 export const NATURES = ["achat", "pochette", "marche_achat"] as const;
 /**
  * Celles qu'une annonce connaît : un booster des « premiers pas » est offert, sans ligne au journal. Le serveur le lit à part et
- * lui donne un numéro de la même suite (migration `20261227000600_premiers_pas_sur_discord`).
+ * lui donne un numéro de la même suite (migration `20261227000600_premiers_pas_sur_discord`), comme la créature de la semaine du guerrier (`20261227000800_semaine_du_guerrier`).
  */
-export const NATURES_ANNONCEES = [...NATURES, "premiers_pas"] as const;
+export const NATURES_ANNONCEES = [...NATURES, "premiers_pas", "semaine"] as const;
 export type NatureDAchat = (typeof NATURES_ANNONCEES)[number];
 export type EmplacementDObjet = (typeof EMPLACEMENTS_OBJETS)[number];
 /** Ce que le journal peut donner : un objet, à l'un de ses cinq emplacements, un familier, une bannière, un Gaulois unique ou une finition de carte. */
@@ -237,6 +237,7 @@ export const ORIGINES: Readonly<Record<NatureDAchat, { phrase: string; court: st
   pochette: { phrase: "dans une pochette surprise", court: "Pochette surprise" },
   marche_achat: { phrase: "au marché", court: "Marché" },
   premiers_pas: { phrase: "dans un booster des premiers pas", court: "Premiers pas" },
+  semaine: { phrase: "au bout de la semaine du guerrier", court: "Semaine du guerrier" },
 };
 
 /**
@@ -270,11 +271,16 @@ export function banniereBienVenue(nature: string, id: string): boolean {
 /** La réserve de chaque annonce : ce qui a payé ces objets. */
 export const PAYE_EN_STATERES = "Payé en statères, qui viennent des points rapportés au clan.";
 export const OFFERT_AUX_PREMIERS_PAS = "Offert par les premiers pas du Gaulois, sans dépenser de statères.";
-export const PAYE_OU_OFFERT = "Payé en statères, sauf les boosters des premiers pas, offerts.";
+export const OFFERT_PAR_LA_SEMAINE = "Offert par la semaine du guerrier, sans dépenser de statères.";
+export const PAYE_OU_OFFERT = "Payé en statères, sauf ce que le pass offre.";
+export const TOUT_OFFERT = "Offert par le pass, sans dépenser de statères.";
 /** La réserve de cette annonce : un booster offert n'a rien coûté. */
 export function reserveDe(achats: readonly Pick<AchatDuVillage, "nature">[]): string {
-  const offerts = achats.filter((a) => a.nature === "premiers_pas").length;
-  return offerts === 0 ? PAYE_EN_STATERES : offerts === achats.length ? OFFERT_AUX_PREMIERS_PAS : PAYE_OU_OFFERT;
+  const pas = achats.filter((a) => a.nature === "premiers_pas").length;
+  const semaine = achats.filter((a) => a.nature === "semaine").length;
+  if (pas + semaine === 0) return PAYE_EN_STATERES;
+  if (pas + semaine < achats.length) return PAYE_OU_OFFERT;
+  return semaine === 0 ? OFFERT_AUX_PREMIERS_PAS : pas === 0 ? OFFERT_PAR_LA_SEMAINE : TOUT_OFFERT;
 }
 
 /** « Baguette (arme, rareté commune) », « Phénix (familier, rareté légendaire) ». */

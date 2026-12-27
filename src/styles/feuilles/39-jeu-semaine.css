@@ -1,0 +1,170 @@
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- La semaine du guerrier (maquette validée le 27 décembre 2026) ---------- */
+/* En haut du pass de « Mon Gaulois » : sept jours gagnants, puis les cinq créatures. Les dessins et les classes `pj-…` sont ceux
+   du pass (20-jeu-pass-forge.css) ; ici, seulement ce qui change. Balisage : components/village/SemaineDuGuerrier.tsx. */
+
+.sg {
+  margin-bottom: 24px;
+}
+.sg-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.sg .pj-scene-dedans {
+  row-gap: 24px;
+}
+.sg .pj-piste {
+  --colonnes: 7;
+  margin-top: 0 !important;
+}
+.sg .pj-pas:nth-child(n)::before {
+  left: 0;
+  width: 100%;
+}
+.sg .pj-pas:nth-child(n)::after {
+  left: 0;
+  width: round(down,var(--fait,0%),2px);
+}
+.sg .pj-pas:first-child::before {
+  left: -600px;
+  width: calc(100% + 600px);
+}
+.sg .pj-pas:last-child::before {
+  width: calc(100% + 600px);
+}
+.pass-jeu.sg .pj-case {
+  max-width: 8rem;
+  justify-items: center;
+}
+.sg .case-image {
+  display: grid;
+  place-items: center;
+}
+.sg-mot {
+  display: flex;
+  justify-content: center;
+  min-height: 22px;
+  line-height: 0;
+}
+.sg-victoire {
+  scale: 1.5;
+}
+.sg .pj-pas[data-etat="a-venir"] .sg-victoire {
+  filter: grayscale(1);
+  opacity: .55;
+}
+.sg-coche {
+  margin-inline: auto;
+}
+.sg-jour {
+  margin: 0;
+  padding: 6px 12px;
+  line-height: 0;
+  max-width: 100%;
+}
+.sg-avant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 12px;
+  line-height: 0;
+}
+.sg-creatures {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  width: 100%;
+}
+.sg-sous-titre {
+  margin: 0;
+  line-height: 0;
+}
+.sg-creatures ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sg-creature {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 12px;
+  min-width: 148px;
+  padding: 12px;
+  line-height: 0;
+}
+.sg-creature[data-prete] {
+  outline: 3px solid #ffc61a;
+  outline-offset: 3px;
+}
+.sg-lent {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(100%,28rem);
+  padding: 12px;
+  line-height: 0;
+}
+.sg-lent .pj-tube {
+  width: 100%;
+}
+.sg-choix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: center;
+  gap: 24px;
+  margin-block: 12px;
+}
+@media (max-width: 759px) {
+  .sg .pj-piste {
+    position: relative;
+    grid-template-columns: repeat(7,120px);
+    justify-content: start;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-bottom: 12px;
+  }
+  .sg .pj-pas {
+    scroll-snap-align: center;
+  }
+  .sg .pj-pas:nth-child(n)::before {
+    left: 0;
+    width: 100%;
+  }
+  .sg .pj-scene-dedans {
+    --ciel: 100% !important;
+  }
+  .sg .pj-pas[data-avec-moi] {
+    --decalage: 166px;
+  }
+  .sg-creatures ul {
+    gap: 8px;
+  }
+  .sg-creature {
+    min-width: 0;
+    padding: 8px 4px;
+  }
+  .sg-choix .sg-dessin {
+    display: none;
+  }
+}
+.sg .pj-piste:focus-visible {
+  outline: 3px solid #f2c24b;
+}
+[data-testid="semaine-choix"] .bst-mot {
+  text-align: center;
+}
+[data-testid="semaine-choix"] .bst-actions {
+  justify-content: center;
+}

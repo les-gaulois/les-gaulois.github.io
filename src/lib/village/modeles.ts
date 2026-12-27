@@ -8,14 +8,14 @@
  * Le modèle porté est la clé `modele` de la tenue : pour le porter, l'écran enregistre la tenue (`enregistrer_mon_gaulois`,
  * avec `tenueAvecModele`), comme pour un objet ; le serveur vérifie que le compte le possède.
  */
-import { FAMILLES_DES_MODELES, MODELES, RARETES_DES_MODELES, modeleParId, type ModeleRange } from "../../../supabase/functions/code-discord/modeles/index";
+import { FAMILLES_DES_MODELES, MODELES, MODELES_DU_BOOSTER, RARETES_DES_MODELES, modeleParId, type ModeleRange } from "../../../supabase/functions/code-discord/modeles/index";
 import { errorMessage } from "../compte/errors";
 import { RARETES_DES_GAULOIS_UNIQUES, type RareteDUnique } from "../../../supabase/functions/code-discord/modeles/modele";
 import { GAULOIS_HAUTEUR, GAULOIS_LARGEUR, RARETES, TENUE_NUE, casesDuGaulois, changerModele, modeleDuGaulois, type Tenue } from "../gaulois";
 import type { AchatModeleReponse, MesModeles, ModelePossede, PochetteModelesReponse } from "./contrat";
 import { manque, messageDuRefus, stateres } from "./ecran-boutique";
 
-export { FAMILLES_DES_MODELES, MODELES, RARETES_DES_GAULOIS_UNIQUES, RARETES_DES_MODELES, modeleParId, type ModeleRange, type RareteDUnique };
+export { FAMILLES_DES_MODELES, MODELES, MODELES_DU_BOOSTER, RARETES_DES_GAULOIS_UNIQUES, RARETES_DES_MODELES, modeleParId, type ModeleRange, type RareteDUnique };
 
 type Valeurs = Readonly<Record<RareteDUnique, number>>;
 
@@ -121,14 +121,14 @@ function lireRecu(recu: unknown, liste: readonly ModeleRange[]): { modele: strin
 }
 
 /** La réponse de `acheter_modele`, vérifiée ; sinon `null`. */
-export function lireAchatModele(reponse: unknown, liste: readonly ModeleRange[] = MODELES): AchatModeleReponse | null {
+export function lireAchatModele(reponse: unknown, liste: readonly ModeleRange[] = MODELES_DU_BOOSTER): AchatModeleReponse | null {
   if (!estObjetJson(reponse) || reponse["ok"] !== true || !entier(reponse["solde"], 0)) return null;
   const modele = lireRecu(reponse["modele"], liste);
   return modele ? { ok: true, solde: reponse["solde"], modele } : null;
 }
 
 /** La réponse de `ouvrir_pochette_modeles`, vérifiée ; sinon `null`. */
-export function lirePochetteModeles(reponse: unknown, liste: readonly ModeleRange[] = MODELES): PochetteModelesReponse | null {
+export function lirePochetteModeles(reponse: unknown, liste: readonly ModeleRange[] = MODELES_DU_BOOSTER): PochetteModelesReponse | null {
   if (!estObjetJson(reponse) || reponse["ok"] !== true || !entier(reponse["solde"], 0) || !entier(reponse["reste"], 0)) return null;
   const base = { ok: true as const, solde: reponse["solde"], reste: reponse["reste"] };
   const rendu = reponse["remboursement"];
@@ -164,14 +164,14 @@ export function modelesParFamille(liste: readonly ModeleRange[] = MODELES): { fa
 }
 
 /** Le nombre de modèles de chaque rareté dans la liste. */
-export function modelesParRarete(liste: readonly ModeleRange[] = MODELES): Record<RareteDUnique, number> {
+export function modelesParRarete(liste: readonly ModeleRange[] = MODELES_DU_BOOSTER): Record<RareteDUnique, number> {
   const compte = Object.fromEntries(RARETES_DES_GAULOIS_UNIQUES.map((rarete) => [rarete, 0])) as Record<RareteDUnique, number>;
   for (const modele of liste) compte[modele.rarete]++;
   return compte;
 }
 
 /** Les modèles qu'un compte n'a pas encore, par rareté : ceux que la pochette peut encore lui donner. */
-export function restantsParRarete(possedes: ReadonlySet<string>, liste: readonly ModeleRange[] = MODELES): Record<RareteDUnique, number> {
+export function restantsParRarete(possedes: ReadonlySet<string>, liste: readonly ModeleRange[] = MODELES_DU_BOOSTER): Record<RareteDUnique, number> {
   return modelesParRarete(liste.filter((modele) => !possedes.has(modele.id)));
 }
 
@@ -182,7 +182,7 @@ export function restantsParRarete(possedes: ReadonlySet<string>, liste: readonly
  * jamais aux autres raretés. Leur somme fait donc moins de 100 dès qu'une rareté est terminée. `null` s'il n'y a plus
  * rien à recevoir (ou plus aucune chance).
  */
-export function chancesPourMoi(chances: Valeurs, possedes: ReadonlySet<string>, liste: readonly ModeleRange[] = MODELES): Record<RareteDUnique, number> | null {
+export function chancesPourMoi(chances: Valeurs, possedes: ReadonlySet<string>, liste: readonly ModeleRange[] = MODELES_DU_BOOSTER): Record<RareteDUnique, number> | null {
   const restants = restantsParRarete(possedes, liste);
   const effectives = Object.fromEntries(RARETES_DES_GAULOIS_UNIQUES.map((rarete) => [rarete, restants[rarete] > 0 ? chances[rarete] : 0])) as Record<RareteDUnique, number>;
   return RARETES_DES_GAULOIS_UNIQUES.some((rarete) => effectives[rarete] > 0) ? effectives : null;
@@ -211,7 +211,7 @@ function chancesPartagees(chances: Valeurs, possedes: ReadonlySet<string>, liste
  * pas l'avoir après n pochettes : au-delà, il est forcément sorti, tant que chaque rareté a des chances (une rareté à 0 % ne
  * sort jamais, et sa moyenne s'arrête au nombre de modèles). Au plus 30 modèles : un bit chacun.
  */
-export function pochettesEnMoyenne(chances: Valeurs, liste: readonly ModeleRange[] = MODELES): Record<string, number> {
+export function pochettesEnMoyenne(chances: Valeurs, liste: readonly ModeleRange[] = MODELES_DU_BOOSTER): Record<string, number> {
   const n = liste.length;
   if (n > 30) throw new Error("pochettesEnMoyenne : 30 modèles au plus");
   const moyenne = new Array<number>(n).fill(0);
@@ -253,7 +253,7 @@ export function remboursementMoyen(pochette: Pick<PochetteDesModeles, "prix" | "
  * plus les chances des raretés où il a déjà tout. `null` s'il n'y a plus rien à recevoir : le serveur refuse alors
  * d'ouvrir la pochette, remboursement compris.
  */
-export function chancesDeLaPochetteDesModeles(pochette: Pick<PochetteDesModeles, "chances" | "remboursement">, possedes: ReadonlySet<string>, liste: readonly ModeleRange[] = MODELES): { remboursement: number; parRarete: Record<RareteDUnique, number> } | null {
+export function chancesDeLaPochetteDesModeles(pochette: Pick<PochetteDesModeles, "chances" | "remboursement">, possedes: ReadonlySet<string>, liste: readonly ModeleRange[] = MODELES_DU_BOOSTER): { remboursement: number; parRarete: Record<RareteDUnique, number> } | null {
   const parRarete = chancesPourMoi(pochette.chances, possedes, liste);
   if (!parRarete) return null;
   const part = (100 - pochette.remboursement) / 100;
@@ -267,7 +267,7 @@ export function chancesDeLaPochetteDesModeles(pochette: Pick<PochetteDesModeles,
  * 1 692 statères pour une pochette à 1 600 aux prix du 21 novembre 2026 (3 249 pour 3 000 avant) ; sans remboursement,
  * 7 650.
  */
-export function valeurMoyenneDeLaPochette(pochette: PochetteDesModeles, prix: Readonly<Record<RareteDUnique, number>>, possedes: ReadonlySet<string>, liste: readonly ModeleRange[] = MODELES): number | null {
+export function valeurMoyenneDeLaPochette(pochette: PochetteDesModeles, prix: Readonly<Record<RareteDUnique, number>>, possedes: ReadonlySet<string>, liste: readonly ModeleRange[] = MODELES_DU_BOOSTER): number | null {
   const chances = chancesDeLaPochetteDesModeles(pochette, possedes, liste);
   if (!chances) return null;
   const modeles = RARETES_DES_GAULOIS_UNIQUES.reduce((s, r) => s + (chances.parRarete[r] / 100) * prix[r], 0);
@@ -283,7 +283,7 @@ export function valeurMoyenneDeLaPochette(pochette: PochetteDesModeles, prix: Re
  * autant, en moyenne, que le hasard, sans les autres modèles qu'il donne en
  * chemin. Les modèles d'une même rareté ont la même moyenne : le premier de la liste la donne.
  */
-export function prixCalculesDeLaBoutique(prixPochette: number, chances: Valeurs, liste: readonly ModeleRange[] = MODELES): Record<RareteDUnique, number> {
+export function prixCalculesDeLaBoutique(prixPochette: number, chances: Valeurs, liste: readonly ModeleRange[] = MODELES_DU_BOOSTER): Record<RareteDUnique, number> {
   const moyennes = pochettesEnMoyenne(chances, liste);
   const prix = {} as Record<RareteDUnique, number>;
   for (const rarete of RARETES_DES_GAULOIS_UNIQUES) {
@@ -305,7 +305,7 @@ export function raisonDeLAchat(mes: Pick<MesModeles, "peut_acheter" | "modeles">
 }
 
 /** Pourquoi ce compte ne peut pas ouvrir la pochette, dans l'ordre où le serveur refuserait ; `null` s'il le peut. */
-export function raisonPochetteFermee(mes: Pick<MesModeles, "peut_acheter" | "pochette" | "modeles">, solde: number, liste: readonly ModeleRange[] = MODELES): string | null {
+export function raisonPochetteFermee(mes: Pick<MesModeles, "peut_acheter" | "pochette" | "modeles">, solde: number, liste: readonly ModeleRange[] = MODELES_DU_BOOSTER): string | null {
   if (!mes.peut_acheter) return messageDuRefus("not_validated");
   if (!chancesPourMoi(mes.pochette.chances, idsDesModeles(mes), liste)) return messageDesModeles("tout_possede");
   const reste = manque(solde, mes.pochette.prix);

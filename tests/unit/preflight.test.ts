@@ -44,6 +44,9 @@ const HEALTHY: Record<string, Route> = {
   "/rest/v1/rpc/prendre_palier": { status: 401, body: {} },
   "/rest/v1/rpc/get_premiers_pas": { status: 401, body: {} },
   "/rest/v1/rpc/ouvrir_premier_pas": { status: 401, body: {} },
+  "/rest/v1/rpc/get_semaine": { status: 401, body: {} },
+  "/rest/v1/rpc/ouvrir_semaine": { status: 401, body: {} },
+  "/rest/v1/rpc/choisir_creature": { status: 401, body: {} },
   "/rest/v1/rpc/mentions_discord": { status: 401, body: {} },
   "/rest/v1/rpc/noter_parties_sentier": { status: 401, body: {} },
   "/rest/v1/rpc/get_loterie": { status: 401, body: {} },
@@ -656,6 +659,16 @@ describe("le contrôle de la mise en ligne, le sentier des Gaulois", () => {
     }
     const absent = (await run({ ...HEALTHY, "/rest/v1/rpc/get_premiers_pas": { status: 404, body: {} } })).find((c) => c.label.includes("premiers pas du Gaulois sont installés"));
     expect(absent).toMatchObject({ status: "warn", detail: expect.stringContaining(".cache/a-coller-premiers-pas.sql") });
+  });
+
+  it("la semaine du guerrier : fermée à un visiteur, signalée si elle n'est pas collée", async () => {
+    for (const [fn, label] of [["get_semaine", "ne lit pas la semaine"], ["ouvrir_semaine", "n'ouvre pas de booster de la semaine"], ["choisir_creature", "ne choisit pas de créature"]] as const) {
+      expect(await statusOf(HEALTHY, label)).toBe("ok");
+      expect(await statusOf({ ...HEALTHY, [`/rest/v1/rpc/${fn}`]: { status: 200, body: { ok: false, error: "not_signed_in" } } }, label)).toBe("ok");
+      expect(await statusOf({ ...HEALTHY, [`/rest/v1/rpc/${fn}`]: { status: 200, body: { ok: true } } }, label)).toBe("fail");
+    }
+    const absente = (await run({ ...HEALTHY, "/rest/v1/rpc/get_semaine": { status: 404, body: {} } })).find((c) => c.label.includes("semaine du guerrier est installée"));
+    expect(absente).toMatchObject({ status: "warn", detail: expect.stringContaining(".cache/a-coller-semaine.sql") });
   });
 
   it("bloque si un visiteur lit le sentier, prend un palier ou note des parties, et signale qu'il n'est pas encore installé", async () => {

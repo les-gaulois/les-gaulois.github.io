@@ -45,6 +45,7 @@ Ce document est découpé en parties depuis le 26 novembre 2026, pour qu'une ses
     - [Les boosters de départ](direction/28-1-les-boosters-de-depart.md)
     - [Les boosters sur Discord](direction/28-2-les-boosters-sur-discord.md)
     - [Les premiers pas du Gaulois](direction/28-3-les-premiers-pas-du-gaulois.md)
+    - [La semaine du guerrier](direction/28-4-la-semaine-du-guerrier.md)
   - [« Mon Gaulois » en plus jeu](direction/29-mon-gaulois-en-plus-jeu.md)
   - [Le rayon Cartes](direction/30-le-rayon-cartes.md)
   - [La commande /macarte](direction/31-la-commande-macarte.md)

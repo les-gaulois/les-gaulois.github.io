@@ -17,6 +17,7 @@ import { ANCRE_FAMILIERS } from "../../lib/village/ecran-familiers";
 import { ANCRE_LOTERIE, joursAvantLeTirage, lirePochettesGagnees, motsAvantLeTirage } from "../../lib/village/loterie";
 import { ANCRE_MODELES } from "../../lib/village/modeles";
 import { boostersAOuvrir } from "../../lib/village/premiers-pas";
+import { gainsDeLaSemaine, rappelDeLaSemaine } from "../../lib/village/semaine";
 import { ANCRE_SENTIER } from "../../lib/village/sentier";
 import Boutique from "./Boutique";
 import { LeMarche } from "./marche/LeMarche";
@@ -25,6 +26,7 @@ import AtelierDeLaForge from "./Forge";
 import PointsDoubles from "./PointsDoubles";
 import VestiaireDuJeu from "./VestiaireDuJeu";
 import LesPremiersPas, { usePremiersPas } from "./PremiersPas";
+import LaSemaineDuGuerrier, { useSemaine } from "./SemaineDuGuerrier";
 import LeSentier, { objetsQuiAttendent, useSentier } from "./Sentier";
 import VitrineDuJeu from "./VitrineDuJeu";
 import MesStateres from "./MesStateres";
@@ -186,6 +188,7 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
   // La route d'un nouveau, en haut du pass (27 décembre 2026) : le serveur dit qui la voit. Relue en entrant au pass et en le
   // quittant ; ses boosters prêts comptent sur la tuile du pass, au hall.
   const premiersPas = usePremiersPas(gauloisCree, surLeSentier);
+  const semaine = useSemaine(gauloisCree, surLeSentier);
 
   // « Le duel » : le nouveau duel, « La main de Gaulois », pour qui le serveur l'ouvre (`get_main_gaulois` : le seul pilote
   // tant qu'il est fermé) ; sinon « Coup pour coup », s'il est ouvert. Une adresse `#duel` (ou `#main`) qu'on n'a pas le droit
@@ -320,7 +323,8 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
   // Le Gaulois à créer : le vestiaire seul, sous son titre, qui nomme aussi sa partie (`village-onglet-gaulois`, l'onglet
   // qu'il remplace). Il reste à la même place une fois le Gaulois créé : le hall paraît sans qu'il se relise.
   const aCreer = etape === "gaulois";
-  const attendent = objetsQuiAttendent(sentier) + boostersAOuvrir(premiersPas.route);
+  const rappel = rappelDeLaSemaine(semaine.semaine);
+  const attendent = objetsQuiAttendent(sentier) + boostersAOuvrir(premiersPas.route) + gainsDeLaSemaine(semaine.semaine);
   // La partie du pass ne paraît qu'une fois le pass lu : tant que le serveur ne l'a pas (migration pas encore collée), le
   // hall n'a pas sa tuile. Une adresse `#sentier` l'ouvre quand même, et dit alors que le pass ne répond pas.
   const sentierVisible = sentier.etat.kind === "pret" || active === ANCRE_SENTIER;
@@ -345,6 +349,8 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
     if (onglet.id === ANCRE_CONSEIL && aVoter > 0) return { ...onglet, count: { value: aVoter, words: `${aVoter} ${aVoter > 1 ? "votes" : "vote"} sans votre voix`, tone: "vif" } };
     if (onglet.id === ANCRE_CASINO && casinoNouveau) return { ...onglet, count: { value: 1, text: "Nouveau", words: "nouveau", tone: "vif" } };
     if (onglet.id === ANCRE_SENTIER && attendent > 0) return { ...onglet, count: { value: attendent, words: `${attendent} ${attendent > 1 ? "objets" : "objet"} à prendre`, tone: "vif" } };
+    // Rien à prendre : la tuile du pass rappelle le jour de la semaine du guerrier, tant qu'il n'est pas gagné.
+    if (onglet.id === ANCRE_SENTIER && rappel) return { ...onglet, count: { value: 1, text: rappel.court, words: rappel.mots } };
     if (onglet.id === RAYON_POCHETTES && aOuvrir > 0 && !surLesPochettes) return { ...onglet, count: { value: aOuvrir, words: `${aOuvrir} ${aOuvrir > 1 ? "boosters offerts" : "booster offert"} à ouvrir`, tone: "vif" } };
     if (onglet.id === "vitrine" && vignetteDeLaVitrine) return { ...onglet, vignette: vignetteDeLaVitrine, ...(podium ? { count: { value: 1, text: "Top 3", words: `les trois premiers : ${podium.join(", ")}` } } : {}) };
     if (onglet.id === ANCRE_LOTERIE) return { ...onglet, count: { value: 1, text: avantLeTirage, words: `tirage ${avantLeTirage === "ce soir" || avantLeTirage === "demain" ? avantLeTirage : `dans ${avantLeTirage}`}` } };
@@ -432,7 +438,7 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
               Le pass
             </h2>
             {/* Le pass et la forge sont habillés en écran de jeu (21 novembre 2026) : leurs propres panneaux, sans le cadre des parties d'avant. */}
-            {active === ANCRE_SENTIER && <LeSentier sentier={sentier} enTete={(tenue) => <LesPremiersPas pas={premiersPas} tenue={tenue} />} />}
+            {active === ANCRE_SENTIER && <LeSentier sentier={sentier} enTete={(tenue) => (<><LaSemaineDuGuerrier semaine={semaine} tenue={tenue} /><LesPremiersPas pas={premiersPas} tenue={tenue} /></>)} />}
           </Partie>
         )}
         {!aCreer && (

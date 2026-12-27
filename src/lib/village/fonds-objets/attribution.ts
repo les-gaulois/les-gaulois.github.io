@@ -434,6 +434,8 @@ export const ATTRIBUTION: Readonly<Record<string, IdDeScene>> = {
   "modele/givre": "lac-gele",
   "modele/sanglier": "foret-de-chenes",
   "modele/loup": "montagne-enneigee",
+  "modele/renard": "foret-enchantee",
+  "modele/requin": "bord-de-mer",
   "modele/corbeau": "ciel-d-orage",
   "modele/ovni": "espace",
   "modele/automate": "salle-de-controle",
