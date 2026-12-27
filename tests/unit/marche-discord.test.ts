@@ -22,8 +22,8 @@ import {
   type LectureDuMarche,
   type MarcheSendState,
 } from "../../src/lib/marche-discord";
-import { accrocheDuMarche, ECRITURE_DU_MARCHE, ETIQUETTE, FONDS_DU_MARCHE, referenceEnCourt, marcheCard, marcheImageAlt, periodeDuMarche, renderMarcheCard, type MarcheCard } from "../../src/lib/marche-image";
-import { peindreLaCarte, tailleDeLaCarte } from "../../src/lib/carte-image";
+import { accrocheDuMarche, ETIQUETTE, referenceEnCourt, marcheCard, marcheImageAlt, periodeDuMarche, renderMarcheCard, type MarcheCard } from "../../src/lib/marche-image";
+import { ECRITURE_DU_MARCHE, FONDS_DU_MARCHE, peindreLaCarte, tailleDeLaCarte, type ObjetEnCarte } from "../../src/lib/carte-image";
 import { COULEURS_RARETE } from "../../src/lib/achats-image";
 import { EMPLACEMENTS_OBJETS, OBJETS, RARETES_DES_OBJETS } from "../../src/lib/gaulois";
 
@@ -306,7 +306,7 @@ describe("l'image d'une annonce du marché", () => {
       const seul = image.annonces.length === 1;
       expect(card.dessins, id).toHaveLength(seul ? (image.sorte === "offre" ? 1 : 0) : image.annonces.length);
       expect(card.rects.filter((r) => r.cut === 18), id).toHaveLength(seul ? 0 : image.annonces.length);
-      expect(card.carte?.objet.objet, id).toBe(seul ? image.annonces[0]!.objet : undefined);
+      expect((card.carte?.objet as ObjetEnCarte | undefined)?.objet, id).toBe(seul ? image.annonces[0]!.objet : undefined);
       if (card.carte) expect(boiteDe(card), id).toMatchObject({ y: 36, width: 420, height: 588 });
     }
   });

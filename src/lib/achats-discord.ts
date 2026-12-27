@@ -32,7 +32,7 @@
  */
 import { z } from "zod";
 import { looksLikeLink, MAX_NAME, tidyName } from "./arrivees";
-import { imageMessage, postWithImage, textMessage } from "./discord-post";
+import { imageEnGrand, postWithImage, textMessage } from "./discord-post";
 import type { Mentions } from "./mentions-discord";
 import { familierAPoser } from "../../supabase/functions/code-discord/familiers/familier";
 import { familierDe } from "../../supabase/functions/code-discord/familiers/index";
@@ -346,7 +346,7 @@ export function annonceEnMots(annonce: AnnonceDesAchats): string[] {
 /** Le message. `image` : le fichier joint et sa description, avec le bouton, sans texte. Sans elle, le secours en texte. */
 export function achatsPayload(annonce: AnnonceDesAchats, siteUrl: string, image: { alt: string; filename: string } | null): Record<string, unknown> {
   const site = siteUrl.replace(/\/$/, "");
-  if (image) return imageMessage(site, image, [gauloisButton(site)]);
+  if (image) return imageEnGrand(site, image, [gauloisButton(site)]);
   const lignes = annonce.achats.map((a) => `- ${escapeDiscord(objetEnMots(a))} : ${origineDe(a).phrase}, le ${dateLongue(a.le)} à ${heureEnMots(a.le)}`);
   return textMessage(site, [titreEnMots(annonce, `**${escapeDiscord(nomAffiche(annonce))}**`), ...lignes, `[Habiller son Gaulois sur le site](<${siteLink(site, "/village")}>)`, `-# ${reserveDe(annonce.achats)}`].join("\n"));
 }

@@ -43,6 +43,15 @@ export function imageMessage(siteUrl: string, image: { alt: string; filename: st
   };
 }
 
+/** Le format de Discord fait de morceaux : l'image y est une galerie, montrée plus grande qu'un fichier joint. */
+export const COMPONENTS_V2 = 1 << 15;
+
+/** Le même message, son image en galerie : la taille des images du marché, postées par « Le Gaulois » (`code-discord/marche.ts`). */
+export function imageEnGrand(siteUrl: string, image: { alt: string; filename: string }, buttons: readonly LinkButton[]): Record<string, unknown> {
+  const base = imageMessage(siteUrl, image, buttons);
+  return { ...base, flags: COMPONENTS_V2, components: [{ type: 12, items: [{ media: { url: `attachment://${image.filename}` }, description: image.alt }] }, ...(base["components"] as unknown[])] };
+}
+
 /** Le message de secours, en texte seul et sans bouton. Seules les mentions de `postWithImage` peuvent prévenir quelqu'un. */
 export const textMessage = (siteUrl: string, content: string): Record<string, unknown> => ({ content, avatar_url: avatar(siteUrl), allowed_mentions: { parse: [] } });
 

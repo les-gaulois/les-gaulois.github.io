@@ -32,8 +32,10 @@ import {
   type EmplacementDObjet,
   type LectureDesAchats,
 } from "../../src/lib/achats-discord";
-import { achatsCard, achatsImageAlt, COULEURS_RARETE, nomSurLImage, fondDeRarete, fondVif, periodeDesAchats, placeDansLaVitrine, renderAchatsCard, type AchatsCard } from "../../src/lib/achats-image";
+import { achatsCard, achatsImageAlt, COULEURS_RARETE, nomSurLImage, fondVif, periodeDesAchats, placeDansLaVitrine, renderAchatsCard, type AchatsCard } from "../../src/lib/achats-image";
 import { EMPLACEMENTS_OBJETS, OBJETS, ORDRE_RARETES, vignetteDeLObjet, type Rarete } from "../../src/lib/gaulois";
+import { FONDS_DU_MARCHE, tailleDeLaCarte } from "../../src/lib/carte-image";
+import { placerLaChose } from "../../src/lib/jeu/carte-du-cosmetique";
 import { CARTE_ROBOT, casesDeLaCarte, type CarteDuRobot } from "../../src/lib/cartes-robot";
 import { REBORDS } from "../../src/lib/jeu/carte-du-cosmetique";
 import { CARTES } from "../../src/lib/village/cartes";
@@ -347,12 +349,13 @@ describe("le message", () => {
     expect(plain(String(achatsPayload(avecDiscord, SITE, null)["content"])).split("\n")[0]).toBe("**\\@Sanglier Rieur** habille son Gaulois : 2 nouveaux objets");
   });
 
-  it("avec l'image : l'image et un bouton vers « Mon Gaulois », sans texte", () => {
+  it("avec l'image : l'image en galerie, montrée en grand, et un bouton vers « Mon Gaulois », sans texte", () => {
     expect(achatsPayload(ANNONCE, SITE, { alt: "Description.", filename: "achats-201.png" })).toEqual({
       avatar_url: "https://x.test/generated/icon-192.png",
       allowed_mentions: { parse: [] },
       attachments: [{ id: 0, filename: "achats-201.png", description: "Description." }],
-      components: [{ type: 1, components: [{ type: 2, style: 5, label: "Habiller mon Gaulois", url: "https://x.test/village" }] }],
+      flags: 32768,
+      components: [{ type: 12, items: [{ media: { url: "attachment://achats-201.png" }, description: "Description." }] }, { type: 1, components: [{ type: 2, style: 5, label: "Habiller mon Gaulois", url: "https://x.test/village" }] }],
     });
   });
 
@@ -378,6 +381,15 @@ describe("le message", () => {
     const sent = JSON.parse(String((init.body as FormData).get("payload_json")));
     expect(sent).toMatchObject({ attachments: [{ filename: "achats-201.png" }] });
     expect(sent).not.toHaveProperty("content");
+
+    // Le joueur est mentionné au-dessus de l'image : ce format refuse « content ».
+    const mentionne = vi.fn(async () => new Response(null, { status: 204 }));
+    expect(await sendAchats({ ...deps, mentions: async () => ["123456789012345678"], fetch: mentionne as unknown as typeof fetch })).toBe(true);
+    const avecMention = JSON.parse(String(((mentionne.mock.calls[0] as unknown as [string, RequestInit])[1].body as FormData).get("payload_json")));
+    expect(avecMention).not.toHaveProperty("content");
+    expect(avecMention.components.map((c: { type: number }) => c.type)).toEqual([10, 12, 1]);
+    expect(avecMention.components[0].content).toBe("<@123456789012345678>");
+    expect(avecMention.allowed_mentions).toEqual({ parse: [], users: ["123456789012345678"] });
 
     const text = vi.fn(async () => new Response(null, { status: 204 }));
     expect(await sendAchats({ ...deps, fetch: text as unknown as typeof fetch, renderImage: async () => Promise.reject(new Error("dessin impossible")) })).toBe(true);
@@ -433,8 +445,9 @@ describe("l'image des achats", () => {
     ["quatre sortes", annonceDe([{ emplacement: "banniere", objet: BANNIERES[3]!.id }, { emplacement: "modele", objet: MODELES[4]!.id }, { emplacement: "carte", objet: CARTES[5]!.id }, { emplacement: "familier", objet: FAMILIERS[6]!.id }])],
   ];
   /** Le cadre d'une carte sur l'image, en pixels. */
-  const cadre = (c: CarteDuRobot) => ({ x: c.x, y: c.y, width: c.largeur * CARTE_ROBOT.echelle, height: CARTE_ROBOT.hauteur * CARTE_ROBOT.echelle });
-  const cartesDe = (card: AchatsCard) => card.cartes!.map(cadre);
+  const cadre = (c: CarteDuRobot) => ({ x: c.x, y: c.y, width: c.largeur * c.echelle, height: CARTE_ROBOT.hauteur * c.echelle });
+  /** Les cartes d'une image, celle du jeu d'un objet seul comprise (elle porte ses propres écritures). */
+  const cartesDe = (card: AchatsCard) => [...(card.carte ? [{ x: card.carte.x, y: card.carte.y, ...tailleDeLaCarte(card.carte.case) }] : []), ...card.cartes!.map(cadre)];
   const tout = (card: AchatsCard) => [...card.texts, ...card.ecrits!];
   const draws = (char: string) => fonts.draws(char, "strong");
   const cards = cas.map(([id, annonce]) => ({ id, annonce, card: achatsCard(annonce, annonce.achats.map((a) => vignetteDeLAchat(a)), SITE, fonts.width, draws) }));
@@ -476,7 +489,7 @@ describe("l'image des achats", () => {
           expect(t.text.endsWith("…"), `${id} : ${t.text}`).toBe(false);
           expect(p.left >= v.x + 8 && p.right <= v.x + v.width - 8, `${id} : ${t.text}`).toBe(true);
           // Dans le bandeau du haut ou celui du bas, jamais sur le dessin.
-          expect(p.top >= v.y + 8 && p.bottom <= v.y + CARTE_ROBOT.haut * 4 ? "haut" : p.top >= v.y + v.height - CARTE_ROBOT.bas * 4 && p.bottom <= v.y + v.height - 8 ? "bas" : "dehors", `${id} : ${t.text}`).not.toBe("dehors");
+          expect(p.top >= v.y + 8 && p.bottom <= v.y + CARTE_ROBOT.haut * c.echelle ? "haut" : p.top >= v.y + v.height - CARTE_ROBOT.bas * c.echelle && p.bottom <= v.y + v.height - 8 ? "bas" : "dehors", `${id} : ${t.text}`).not.toBe("dehors");
           for (const u of dessus.slice(k + 1)) {
             const q = encre(u);
             expect(p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom, `${id} : ${t.text} / ${u.text}`).toBe(false);
@@ -495,11 +508,12 @@ describe("l'image des achats", () => {
       expect(card.dessins, id).toHaveLength(poses.length);
       card.dessins.forEach((d, i) => {
         const v = cadre(poses[i]!);
+        const u = poses[i]!.echelle;
         expect(Number.isInteger(d.echelle) && d.echelle >= 3 && Number.isInteger(d.x) && Number.isInteger(d.y), `${id} : ${d.echelle}`).toBe(true);
         expect(d.x, id).toBeGreaterThanOrEqual(v.x + 8);
         expect(d.x + d.decor.largeur * d.echelle, id).toBeLessThanOrEqual(v.x + v.width - 8);
-        expect(d.y, id).toBeGreaterThanOrEqual(v.y + CARTE_ROBOT.haut * 4);
-        expect(d.y + d.decor.hauteur * d.echelle, id).toBeLessThanOrEqual(v.y + v.height - CARTE_ROBOT.bas * 4);
+        expect(d.y, id).toBeGreaterThanOrEqual(v.y + CARTE_ROBOT.haut * u);
+        expect(d.y + d.decor.hauteur * d.echelle, id).toBeLessThanOrEqual(v.y + v.height - CARTE_ROBOT.bas * u);
       });
       cartes.forEach((v, i) => {
         expect(v.x, id).toBeGreaterThanOrEqual(8);
@@ -517,7 +531,13 @@ describe("l'image des achats", () => {
     const tous = [...PAYANTS, ...FAMILIERS.map((f) => ({ emplacement: "familier" as const, objet: f.id })), ...MODELES.map((m) => ({ emplacement: "modele" as const, objet: m.id })), ...CARTES.map((c) => ({ emplacement: "carte" as const, objet: c.id }))];
     for (const p of tous) {
       const a = annonceDe([p]);
-      expect(achatsCard(a, [vignetteDeLAchat(a.achats[0]!)], SITE, fonts.width).dessins, `${p.emplacement}/${p.objet}`).toHaveLength(1);
+      const card = achatsCard(a, [vignetteDeLAchat(a.achats[0]!)], SITE, fonts.width);
+      // Une finition garde la carte du robot ; tout le reste a la carte du jeu.
+      expect(p.emplacement === "carte" ? card.dessins.length : card.carte ? 1 : 0, `${p.emplacement}/${p.objet}`).toBe(1);
+      if (!card.carte || !("pose" in card.carte.objet)) continue;
+      const { dessin, pose } = card.carte.objet;
+      const { x, y, l, h } = placerLaChose(dessin.largeur, dessin.hauteur, pose);
+      expect(x >= 3 && x + l <= 67 && y >= 12 && y + h <= 87, `${p.emplacement}/${p.objet} : ${x}, ${y}, ${l} × ${h}`).toBe(true);
     }
   });
 
@@ -526,22 +546,37 @@ describe("l'image des achats", () => {
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
     };
-    for (const p of PAR_RARETE) expect(1.05 / (clarte(fondDeRarete(p.rarete)) + 0.05), p.rarete).toBeGreaterThanOrEqual(4.5);
+    // Un objet seul : la table du marché, à la couleur de sa rareté.
+    for (const p of PAR_RARETE) {
+      const card = achatsCard(annonceDe([p]), [null], SITE, fonts.width);
+      expect(card.fond, p.rarete).toEqual(FONDS_DU_MARCHE[p.rarete]);
+      expect(1.05 / (clarte(card.fond!.haut) + 0.05), p.rarete).toBeGreaterThanOrEqual(4.5);
+    }
     expect(new Set(PAR_RARETE.map((p) => fondVif(p.rarete))).size).toBe(PAR_RARETE.length);
     const quatre = cards.find((c) => c.id === "quatre, nom très long")!.card;
     expect(quatre.couleurs!.map((c) => c.couleur)).toEqual(PAR_RARETE.slice(0, 4).map((p) => fondVif(p.rarete)));
-    // À côté d'une carte, là où l'on écrit, la couleur est la plus foncée.
-    expect(cards.find((c) => c.id === "deux")!.card.couleurs!.map((c) => c.couleur)).toEqual([PLUS_HAUT, PLUS_LARGE].map((p) => fondDeRarete(p.rarete)));
     for (const { id, card } of cards) {
-      const x = card.couleurs!.map((c) => c.x);
+      if (!card.couleurs) continue;
+      const x = card.couleurs.map((c) => c.x);
       expect(x.every((v, i) => v >= 0 && v <= 1 && (i === 0 || v > x[i - 1]!)), id).toBe(true);
     }
+  });
+
+  it("la carte est la plus grande que l'image peut porter : six pixels par case seule, cinq à deux ou trois, quatre à quatre", () => {
+    const cases = (id: string) => {
+      const { card } = cards.find((c) => c.id === id)!;
+      return [...(card.carte ? [card.carte.case] : []), ...card.cartes!.map((c) => c.echelle)];
+    };
+    expect(cases(cas[0]![0])).toEqual([6]);
+    expect(cases("une bannière")).toEqual([5]);
+    expect(cases("deux")).toEqual([5, 5]);
+    expect(cases("quatre")).toEqual([4, 4, 4, 4]);
   });
 
   it("la carte peinte a le bord et le rebord de sa rareté, et le même dessin à chaque fois", () => {
     for (const p of PAR_RARETE) {
       const a = annonceDe([p]);
-      const [carte] = achatsCard(a, [vignetteDeLAchat(a.achats[0]!)], SITE, fonts.width).cartes!;
+      const [carte] = achatsCard({ ...a, achats: [a.achats[0]!, a.achats[0]!] }, [vignetteDeLAchat(a.achats[0]!), null], SITE, fonts.width).cartes!;
       const { largeur, hauteur, data } = casesDeLaCarte(carte!);
       expect([largeur, hauteur]).toEqual([CARTE_ROBOT.largeur, CARTE_ROBOT.hauteur]);
       const en = (x: number, y: number) => `#${[...data.subarray((y * largeur + x) * 3, (y * largeur + x) * 3 + 3)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;

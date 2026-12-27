@@ -11,13 +11,11 @@
  *
  * 1 200 × 660 : 1,82 fois plus large que haut, au-dessus des 1,55 qu'il faut pour que Discord la montre en grand.
  */
-import sharp from "sharp";
-import { peindreLaCarte, tailleDeLaCarte, type ObjetEnCarte } from "./carte-image";
+import { ECRITURE_DU_MARCHE, FONDS_DU_MARCHE, tailleDeLaCarte, type CartePosee } from "./carte-image";
 import { NOMS_EMPLACEMENTS, RARETES_DES_OBJETS as RARETES, vignetteDeLObjet } from "./gaulois";
 import { COULEURS_RARETE, INTERLIGNE_DU_NOM, NOM_SUR_DEUX_LIGNES, RANGEE, SEULE, carresDuRang, lignesDuNom, nomSurLImage, ombreDuDessin, placeDansLaVitrine, renderAchatsCard, vitrine, type AchatsCard, type Boite, type DessinPose } from "./achats-image";
 import { dateLongue, heureEnMots } from "./achats-discord";
 import { casesDuStatere } from "../../supabase/functions/code-discord/statere";
-import { FONDS_DES_RARETES } from "./boosters-objets";
 import { annonceDuMarcheEnMots, moinsCher, STATERES_DU_CLAN, type AnnonceDuMarche, type ImageDuMarche } from "./marche-discord";
 import { fmtInt } from "./format";
 import { CARD_COLORS as C, fitted, kpiParts, LOGO, MARGIN, pageFoot, pageHead, type CardRect, type CardText, type FondDeTable, type GazetteFonts, type Measure } from "./gazette-image";
@@ -28,24 +26,11 @@ const HEIGHT = 660;
 const TOP = 240;
 const BOTTOM = HEIGHT - 70;
 
-/** Le fond de chaque rareté : celui des boosters, sauf le commun, en ardoise, que son bleu confondait avec le peu commun. */
-export const FONDS_DU_MARCHE: Readonly<Record<AnnonceDuMarche["rarete"], FondDeTable>> = { ...FONDS_DES_RARETES, commun: { haut: "#4F5B70", bas: "#222A38", halo: "#8291AB" } };
-/** L'écriture sur ces fonds : lisible sur le plus clair d'entre eux. */
-export const ECRITURE_DU_MARCHE = "#F4F1FF";
 /** La carte du jeu à droite d'un objet seul : six pixels par case, sur toute la hauteur. */
 const CASE = 6;
 const PLACE_DE_LA_CARTE = { x: WIDTH - MARGIN - tailleDeLaCarte(CASE).width, y: (HEIGHT - tailleDeLaCarte(CASE).height) / 2, case: CASE } as const;
-export interface CartePosee {
-  objet: ObjetEnCarte;
-  x: number;
-  y: number;
-  /** Les pixels d'une case. */
-  case: number;
-}
-export interface MarcheCard extends AchatsCard {
-  /** La carte de l'objet, telle que « Mon Gaulois » la montre (`carte-image.ts`) ; une image de plusieurs objets n'en a pas. */
-  carte?: CartePosee;
-}
+/** Un objet seul a sa carte du jeu (`carte`, peinte par `renderAchatsCard`) ; une image de plusieurs objets n'en a pas. */
+export type MarcheCard = AchatsCard;
 /** L'étiquette de la bonne affaire. */
 export const ETIQUETTE = { fond: "#FFC61A", texte: "#1B1300", hauteur: 44 } as const;
 /** Le statère à côté du prix, en cases de trois pixels. */
@@ -175,14 +160,4 @@ export function marcheCard(image: ImageDuMarche, siteUrl: string, measure: Measu
 export const marcheImageAlt = (image: ImageDuMarche): string => annonceDuMarcheEnMots(image).join(" ").slice(0, 1024);
 
 /** Dessine l'image en PNG : la carte du jeu et son ombre, ou chaque objet dans sa vitrine. */
-export async function renderMarcheCard(card: MarcheCard, fonts: GazetteFonts, root: string): Promise<Buffer> {
-  const { carte } = card;
-  if (!carte) return renderAchatsCard(card, fonts, root);
-  const { width, height } = tailleDeLaCarte(carte.case);
-  const ombre = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${card.width}" height="${card.height}"><defs><filter id="ombre" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="12"/></filter></defs>` +
-      `<rect x="${carte.x}" y="${carte.y + 14}" width="${width}" height="${height}" rx="21" fill="#000" opacity="0.5" filter="url(#ombre)"/></svg>`,
-  );
-  const [table, objet] = await Promise.all([renderAchatsCard(card, fonts, root), peindreLaCarte(carte.objet, carte.case, fonts)]);
-  return sharp(table).composite([{ input: ombre }, { input: objet, left: carte.x, top: carte.y }]).png({ compressionLevel: 9 }).toBuffer();
-}
+export const renderMarcheCard = (card: MarcheCard, fonts: GazetteFonts, root: string): Promise<Buffer> => renderAchatsCard(card, fonts, root);

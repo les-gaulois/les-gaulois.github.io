@@ -297,7 +297,7 @@ describe("un familier annoncé sur Discord, comme les autres achats", () => {
     expect(titreEnMots(mixte, "Brennos")).toBe("Brennos habille son Gaulois : 1 nouvel objet et 1 nouveau familier");
   });
 
-  it("se dessine dans sa vitrine, du plus petit au plus grand, avec « Familier » et son origine", () => {
+  it("se dessine sur sa carte, du plus petit au plus grand, avec « Familier » et son origine", () => {
     const fonts = new GazetteFonts(process.cwd());
     for (const id of ["souris-des-greniers", "canard-dore-couronne", "paon-blanc-en-roue"]) {
       const achat = { ...lireReponseDesAchats({ ok: true, jusqu_a: 41, achats: [ligne({ objet: id })] })!.achats[0]! };
@@ -311,10 +311,10 @@ describe("un familier annoncé sur Discord, comme les autres achats", () => {
       expect(textes, id).toContain("Nouveau familier pour son Gaulois");
       expect(textes, id).toContain("Pochette des familiers");
       expect(textes, id).toContain(familierDe(id)!.nom);
-      expect(card.dessins, id).toHaveLength(1);
-      const d = card.dessins[0]!;
-      expect(d.x + d.decor.largeur * d.echelle, id).toBeLessThanOrEqual(card.width);
-      expect(d.y + d.decor.hauteur * d.echelle, id).toBeLessThanOrEqual(card.height);
+      // Sa carte du jeu, en grand, entière dans l'image.
+      expect(card.carte!.objet, id).toMatchObject({ dessin: vignette, pose: "sol" });
+      expect(card.carte!.x + 70 * card.carte!.case, id).toBeLessThanOrEqual(card.width);
+      expect(card.carte!.y + 98 * card.carte!.case, id).toBeLessThanOrEqual(card.height);
     }
   });
 });

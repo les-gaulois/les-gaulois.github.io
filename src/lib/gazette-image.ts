@@ -709,22 +709,29 @@ export function logoLayer(root: string, size: number): Promise<Buffer | null> {
 
 const num = (value: number): string => String(Math.round(value * 100) / 100);
 
+/** Le quadrillage de la table : une trame fine, une croix plus marquée à chaque croisement, et le masque qui les efface vers le bas. `clair` : en blanc, sur une couleur. */
+function grilleDeLaTable(width: number, height: number, clair: boolean): string {
+  const cell = 112;
+  const arm = 9;
+  return (
+    `<pattern id="table-grille" width="${cell}" height="${cell}" patternUnits="userSpaceOnUse" x="${num((width / 2) % cell)}" y="0">` +
+    `<path d="M0 1H${cell}M1 0V${cell}" fill="none" ${clair ? `stroke="#fff" stroke-opacity="0.09"` : `stroke="#5B8CFF" stroke-opacity="0.08"`} stroke-width="2"/>` +
+    `<path d="M0 1h${arm}M${cell - arm} 1h${arm}M1 0v${arm}M1 ${cell - arm}v${arm}" fill="none" ${clair ? `stroke="#fff" stroke-opacity="0.5"` : `stroke="#C6D6FF" stroke-opacity="0.34"`} stroke-width="2"/>` +
+    `</pattern>` +
+    `<radialGradient id="table-haut" cx="0.5" cy="0" r="1" gradientTransform="translate(0.5 0) scale(1.2 0.9) translate(-0.5 0)">` +
+    `<stop offset="0.3" stop-color="#fff"/><stop offset="0.92" stop-color="#000"/></radialGradient>` +
+    `<mask id="table-masque"><rect width="${width}" height="${height}" fill="url(#table-haut)"/></mask>`
+  );
+}
+
 /**
  * La table des cartes, comme le fond du site : l'encre, une lueur bleue en haut à droite et un reflet rouge à gauche, une
  * croix toutes les quatre cases de conquête sur une trame à peine visible, plus marquée en haut, puis des coins assombris.
  * Purement décorative : aucune donnée n'y est dessinée. `fond` : la même table, d'une autre couleur.
  */
 export function tableSvg(width: number, height: number, fond?: FondDeTable): { defs: string; body: string } {
-  const cell = 112;
-  const arm = 9;
   const defs =
-    `<pattern id="table-grille" width="${cell}" height="${cell}" patternUnits="userSpaceOnUse" x="${num((width / 2) % cell)}" y="0">` +
-    `<path d="M0 1H${cell}M1 0V${cell}" fill="none" ${fond ? `stroke="#fff" stroke-opacity="0.09"` : `stroke="#5B8CFF" stroke-opacity="0.08"`} stroke-width="2"/>` +
-    `<path d="M0 1h${arm}M${cell - arm} 1h${arm}M1 0v${arm}M1 ${cell - arm}v${arm}" fill="none" ${fond ? `stroke="#fff" stroke-opacity="0.5"` : `stroke="#C6D6FF" stroke-opacity="0.34"`} stroke-width="2"/>` +
-    `</pattern>` +
-    `<radialGradient id="table-haut" cx="0.5" cy="0" r="1" gradientTransform="translate(0.5 0) scale(1.2 0.9) translate(-0.5 0)">` +
-    `<stop offset="0.3" stop-color="#fff"/><stop offset="0.92" stop-color="#000"/></radialGradient>` +
-    `<mask id="table-masque"><rect width="${width}" height="${height}" fill="url(#table-haut)"/></mask>` +
+    grilleDeLaTable(width, height, fond !== undefined) +
     `<radialGradient id="table-lueur" gradientUnits="userSpaceOnUse" cx="${num(width * 0.88)}" cy="-128" r="1120" gradientTransform="translate(${num(width * 0.88)} -128) scale(1 0.6) translate(${num(-width * 0.88)} 128)">` +
     `<stop offset="0" stop-color="${fond?.halo ?? "#0B5FFF"}" stop-opacity="0.3"/><stop offset="0.7" stop-color="${fond?.halo ?? "#0B5FFF"}" stop-opacity="0"/></radialGradient>` +
     `<radialGradient id="table-reflet" gradientUnits="userSpaceOnUse" cx="${num(-width * 0.08)}" cy="384" r="768" gradientTransform="translate(${num(-width * 0.08)} 384) scale(1 0.625) translate(${num(width * 0.08)} -384)">` +
@@ -749,8 +756,8 @@ export function tableEnCouleurs(width: number, height: number, couleurs: readonl
   return {
     defs:
       `<linearGradient id="table-couleurs">${arrets}</linearGradient><linearGradient id="table-voile" x1="0" y1="0" x2="0" y2="1">${voile}</linearGradient>` +
-      `<pattern id="table-grille" width="112" height="112" patternUnits="userSpaceOnUse" x="${num((width / 2) % 112)}" y="0"><path d="M0 1H112M1 0V112" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="2"/></pattern>`,
-    body: `<rect ${plein} fill="url(#table-couleurs)"/><rect ${plein} fill="url(#table-voile)"/><rect ${plein} fill="url(#table-grille)"/>`,
+      grilleDeLaTable(width, height, true),
+    body: `<rect ${plein} fill="url(#table-couleurs)"/><rect ${plein} fill="url(#table-voile)"/><rect ${plein} fill="url(#table-grille)" mask="url(#table-masque)"/>`,
   };
 }
 

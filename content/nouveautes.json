@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-27",
+    "kind": "ameliore",
+    "rank": "minor",
+    "title": "Les nouveaux objets en plus grand sur Discord",
+    "body": "Au salon des achats, les images reprennent la taille, le quadrillage et la grande carte détaillée de celles du marché.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-12-27",
     "kind": "corrige",
     "rank": "minor",
     "title": "Les boosters des premiers pas arrivent sur Discord",

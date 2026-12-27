@@ -5,11 +5,12 @@
  * en haut à droite. Les petites cartes des images d'achats, sans écritures, ont leur propre peintre (`cartes-robot.ts`). Une case vaut `u` pixels, un nombre entier : le dessin reste net.
  */
 import sharp from "sharp";
-import { CARTE, CONTOURS, RAYON_DE_LA_ROUELLE, REBORDS, contourDe, devant, estLisse, finitionDe, flottantDe, graineDe, hachures, motDeLaChose, placerLaChose, plancheDe, rareteDeLaCarte, rouelle, sceneDeLaCarte, spirales, tonsDe } from "./jeu/carte-du-cosmetique";
+import { CARTE, CONTOURS, etoilesDuDivin, RAYON_DE_LA_ROUELLE, REBORDS, contourDe, devant, estLisse, finitionDe, flottantDe, graineDe, hachures, motDeLaChose, placerLaChose, plancheDe, rareteDeLaCarte, rouelle, sceneDeLaCarte, spirales, tonsDe, type ImageEnCases, type Pose } from "./jeu/carte-du-cosmetique";
 import { iconeDeRarete } from "./jeu/icones-de-rarete";
 import type { Planche } from "./jeu/planche";
-import { NOMS_EMPLACEMENTS, RARETES_DES_OBJETS, vignetteDeLObjet, type Emplacement, type RareteDObjet } from "./gaulois";
-import type { CardFont, GazetteFonts } from "./gazette-image";
+import { FONDS_DES_RARETES } from "./boosters-objets";
+import { RARETES_DES_OBJETS, vignetteDeLObjet, type Emplacement, type RareteDObjet } from "./gaulois";
+import type { CardFont, FondDeTable, GazetteFonts } from "./gazette-image";
 import { accentDeLaChose, cleDeLObjet } from "./village/fonds-objets";
 import { mentionDInspiration } from "./village/inspirations";
 
@@ -17,7 +18,27 @@ export interface ObjetEnCarte {
   emplacement: Emplacement;
   objet: string;
   nom: string;
-  rarete: Exclude<RareteDObjet, "divin">;
+  rarete: RareteDObjet;
+}
+/** Une chose qui n'est pas de la garde-robe (un familier, un Gaulois unique) : la clé de son fond, son dessin et sa pose. */
+export interface ChoseEnCarte {
+  cle: string;
+  dessin: ImageEnCases;
+  nom: string;
+  rarete: RareteDObjet;
+  pose: Pose;
+}
+
+/** Le fond de chaque rareté : celui des boosters, sauf le commun, en ardoise, que son bleu confondait avec le peu commun. */
+export const FONDS_DU_MARCHE: Readonly<Record<RareteDObjet, FondDeTable>> = { ...FONDS_DES_RARETES, commun: { haut: "#4F5B70", bas: "#222A38", halo: "#8291AB" } };
+/** L'écriture sur ces fonds : lisible sur le plus clair d'entre eux. */
+export const ECRITURE_DU_MARCHE = "#F4F1FF";
+/** Une carte posée sur une image : sa chose, son coin en pixels, les pixels d'une case. */
+export interface CartePosee {
+  objet: ObjetEnCarte | ChoseEnCarte;
+  x: number;
+  y: number;
+  case: number;
 }
 
 /** La lumière arrêtée : sa place sur la carte, de 0 à 1, et sa force. */
@@ -44,13 +65,13 @@ async function adresse(p: Planche, largeur: number, hauteur: number, blanc = fal
 }
 
 /** La carte, en PNG de 70 sur 98 cases de `u` pixels. */
-export async function peindreLaCarte(o: ObjetEnCarte, u: number, fonts: Pick<GazetteFonts, "paths" | "width">): Promise<Buffer> {
-  const dessin = vignetteDeLObjet(o.emplacement, o.objet);
+export async function peindreLaCarte(o: ObjetEnCarte | ChoseEnCarte, u: number, fonts: Pick<GazetteFonts, "paths" | "width">): Promise<Buffer> {
+  const dessin = "dessin" in o ? o.dessin : vignetteDeLObjet(o.emplacement, o.objet);
   if (!dessin) throw new Error("objet sans dessin");
   const { width, height } = tailleDeLaCarte(u);
   const rarete = rareteDeLaCarte(o.rarete);
-  const cle = cleDeLObjet(o.emplacement, o.objet);
-  const place = placerLaChose(dessin.largeur, dessin.hauteur);
+  const cle = "cle" in o ? o.cle : cleDeLObjet(o.emplacement, o.objet);
+  const place = placerLaChose(dessin.largeur, dessin.hauteur, "pose" in o ? o.pose : "centre");
   const tons = tonsDe(rarete);
   const { finition, devant: sorte } = finitionDe(rarete);
   const graine = graineDe(cle);
@@ -99,6 +120,10 @@ export async function peindreLaCarte(o: ObjetEnCarte, u: number, fonts: Pick<Gaz
     rond("gravure-m", stop(0.12, voile("#fff", 1)) + stop(0.42, voile("#fff", 0)));
     corps.push(`<g ${melange("overlay", 0.3 + LUMIERE.o * 0.7)}><rect ${plein} fill="url(#gravure)" mask="url(#gravure-m)"/></g>`);
   }
+  if (finition === "prisme") {
+    degrade("prisme", 135, tout, ["#ff8a8f", "#ffd84a", "#c4f9cb", "#9cc2ff", "#d8c9ff", "#ff8a8f"].map((c, i) => stop(i / 5, voile(c, 1))).join(""));
+    corps.push(`<rect ${plein} fill="url(#prisme)" ${melange("multiply", 0.18 + LUMIERE.o * 0.32)}/>`);
+  }
   if (!estLisse(rarete)) {
     defs.push(`<radialGradient id="lueur" gradientUnits="userSpaceOnUse" cx="${n(lx)}" cy="${n(ly)}" r="${n(rayon)}">${stop(0, voile("#fff", 1))}${stop(0.48, voile("#fff", 0))}</radialGradient>`);
     corps.push(`<rect ${plein} fill="url(#lueur)" ${melange("soft-light", 0.35 + LUMIERE.o * 0.5)}/>`);
@@ -106,7 +131,7 @@ export async function peindreLaCarte(o: ObjetEnCarte, u: number, fonts: Pick<Gaz
 
   // La chose, son reflet, son contour d'une case.
   corps.push(await image(plancheDe(dessin), place.x, place.y, place.l, place.h));
-  const reflets: Partial<Record<typeof rarete, [string, string, string]>> = { epique: ["#c9b8ff", "#ffffff", "#9fe7ff"], mystique: ["#ff8a8f", "#ffe3c2", "#ffc61a"], legendaire: ["#ffd84a", "#fffbe6", "#f2b632"], saison: ["#ffd84a", "#fffbe6", "#f2b632"] };
+  const reflets: Partial<Record<typeof rarete, [string, string, string]>> = { epique: ["#c9b8ff", "#ffffff", "#9fe7ff"], mystique: ["#ff8a8f", "#ffe3c2", "#ffc61a"], legendaire: ["#ffd84a", "#fffbe6", "#f2b632"], saison: ["#ffd84a", "#fffbe6", "#f2b632"], divin: ["#ff8a8f", "#c4f9cb", "#9cc2ff"] };
   const reflet = reflets[rarete];
   if (reflet) {
     const b = { x: place.x * u, y: place.y * u, w: place.l * u, h: place.h * u };
@@ -118,6 +143,11 @@ export async function peindreLaCarte(o: ObjetEnCarte, u: number, fonts: Pick<Gaz
   corps.push(await image(contourDe(dessin, CONTOURS[rarete]), place.x - place.k, place.y - place.k, place.l + 2 * place.k, place.h + 2 * place.k));
 
   // Le devant semé.
+  if (sorte === "etoiles") {
+    defs.push(`<pattern id="etoiles" patternUnits="userSpaceOnUse" width="${24 * u}" height="${24 * u}"><image width="${24 * u}" height="${24 * u}" href="${await adresse(etoilesDuDivin(), 24 * u, 24 * u)}"/></pattern>`);
+    rond("etoiles-m", stop(0.22, voile("#fff", 1)) + stop(0.62, voile("#fff", 0)));
+    corps.push(`<rect ${plein} fill="url(#etoiles)" mask="url(#etoiles-m)" opacity="${n(0.3 + LUMIERE.o * 0.7)}"/>`);
+  }
   if (sorte === "eclats" || sorte === "feuilles" || sorte === "email") {
     const seme = await image(devant(sorte, graine), -4, -4, W + 8, H + 8);
     if (sorte === "eclats") {
@@ -163,7 +193,7 @@ export async function peindreLaCarte(o: ObjetEnCarte, u: number, fonts: Pick<Gaz
   const icone = iconeDeRarete(o.rarete);
   corps.push(await image(icone, 4, H - 5.5 - 1.8, (3.6 * icone.width) / icone.height, 3.6));
   corps.push(cerne(RARETES_DES_OBJETS[o.rarete].nom.toLocaleUpperCase("fr"), 2.1, "strong", 4 + 3.6 + 0.8, base, undefined, 0.06));
-  corps.push(cerne(NOMS_EMPLACEMENTS[o.emplacement].toLocaleUpperCase("fr"), 2.1, "strong", W - 4, base, "end", 0.06));
+  corps.push(cerne(motDeLaChose(cle).toLocaleUpperCase("fr"), 2.1, "strong", W - 4, base, "end", 0.06));
 
   // Le rebord : deux cases claires, un fil plus soutenu à l'intérieur.
   const r = 3.5 * u;

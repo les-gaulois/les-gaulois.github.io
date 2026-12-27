@@ -73,5 +73,8 @@ export function avecMentions(payload: Record<string, unknown>, ids: readonly str
     content = suite;
     gardes.push(id);
   }
-  return gardes.length === 0 ? payload : { ...payload, content, allowed_mentions: { parse: [], users: gardes } };
+  if (gardes.length === 0) return payload;
+  // Un message en morceaux (`imageEnGrand`) n'accepte pas de « content » : les mentions y sont un morceau de texte, au-dessus de l'image.
+  if (Number(payload["flags"] ?? 0) & (1 << 15)) return { ...payload, components: [{ type: 10, content }, ...(payload["components"] as unknown[])], allowed_mentions: { parse: [], users: gardes } };
+  return { ...payload, content, allowed_mentions: { parse: [], users: gardes } };
 }

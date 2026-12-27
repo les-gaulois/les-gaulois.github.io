@@ -5,15 +5,15 @@
  * finition de sa rareté (dorure, rouelle, gravure, prisme), le contour de la chose, le rebord. La chose elle-même se pose
  * par-dessus, avec les écritures (`achats-image.ts`).
  *
- * Une case vaut quatre pixels. Une bannière a une carte plus large, de la même hauteur, pour se voir presque en entier.
+ * Une case vaut quatre, cinq ou six pixels (`echelle`) : la plus grande carte que l'image peut porter. Une bannière a une carte plus large, de la même hauteur, pour se voir presque en entier.
  */
 import sharp from "sharp";
 import { contourDe, devant, etoilesDuDivin, finitionDe, graineDe, hachures, prolongerLaScene, rareteDeLaCarte, REBORDS, CONTOURS, rouelle, RAYON_DE_LA_ROUELLE, sceneQuiCouvre, spirales, tonsDe, type ImageEnCases, type Pose } from "./jeu/carte-du-cosmetique";
 import type { RareteDObjet } from "./gaulois";
 import { accentDeLaChose, fondSeul } from "./village/fonds-objets";
 
-/** La carte en cases : sa largeur debout ou pour une bannière, sa hauteur, ses bandeaux, et les pixels d'une case. */
-export const CARTE_ROBOT = { largeur: 70, large: 124, hauteur: 98, haut: 17, bas: 13, echelle: 4 } as const;
+/** La carte en cases : sa largeur debout ou pour une bannière, sa hauteur, ses bandeaux. */
+export const CARTE_ROBOT = { largeur: 70, large: 124, hauteur: 98, haut: 17, bas: 13 } as const;
 /** Les rangées de l'image, entre les deux bandeaux et leurs filets. */
 const ZONE = [CARTE_ROBOT.haut + 1, CARTE_ROBOT.hauteur - CARTE_ROBOT.bas - 2] as const;
 /** Une scène ne se peint pas plus haute (`TAILLE_MAX` des fonds d'objets) : le reste se prolonge. */
@@ -24,6 +24,8 @@ export interface CarteDuRobot {
   x: number;
   y: number;
   largeur: number;
+  /** Les pixels d'une case. */
+  echelle: number;
   rarete: RareteDObjet;
   /** La clé du fond de la chose (`cleDeLObjet`, `cleDuFamilier`, `cleDuModele`). */
   cle: string;
@@ -43,14 +45,15 @@ export interface PlaceSurLaCarte {
 
 /**
  * Où poser la chose : au milieu, ou contre le bas de l'image (un familier au sol, un Gaulois unique), agrandie de 1 à 3 fois.
- * `null` : elle ne tient pas. Une finition de carte (48 × 80) se pose à trois quarts de case, soit trois pixels.
+ * `null` : elle ne tient pas. Une finition de carte (48 × 80), trop haute, garde un nombre entier
+ * de pixels par case : trois sur une carte de quatre pixels par case, quatre au-delà.
  */
-export function placerSurLaCarte(dessin: ImageEnCases, largeur: number, pose: Pose): PlaceSurLaCarte | null {
+export function placerSurLaCarte(dessin: ImageEnCases, largeur: number, pose: Pose, echelle: number): PlaceSurLaCarte | null {
   const [z0, z1] = ZONE;
   const haut = z1 - z0 + 1;
   // Une case de jour tout autour, pour le contour ; un peu plus dès que la chose peut être agrandie.
   const entier = Math.min(3, Math.floor((largeur - 12) / dessin.largeur), Math.floor((haut - 8) / dessin.hauteur));
-  const k = entier >= 1 ? entier : dessin.largeur <= largeur - 6 && dessin.hauteur <= haut - 2 ? 1 : dessin.largeur * 0.75 <= largeur - 6 && dessin.hauteur * 0.75 <= haut - 2 ? 0.75 : 0;
+  const k = entier >= 1 ? entier : dessin.largeur <= largeur - 6 && dessin.hauteur <= haut - 2 ? 1 : Math.floor(Math.min((largeur - 6) / dessin.largeur, (haut - 2) / dessin.hauteur) * echelle) / echelle;
   if (!k) return null;
   const l = dessin.largeur * k;
   const h = dessin.hauteur * k;
@@ -190,13 +193,13 @@ export function casesDeLaCarte(carte: CarteDuRobot): { largeur: number; hauteur:
 /** La carte en image, ses coins arrondis, chaque case un carré plein. */
 export async function peindreLaCarte(carte: CarteDuRobot): Promise<Buffer> {
   const { largeur, hauteur, data } = casesDeLaCarte(carte);
-  const width = largeur * CARTE_ROBOT.echelle;
-  const height = hauteur * CARTE_ROBOT.echelle;
+  const width = largeur * carte.echelle;
+  const height = hauteur * carte.echelle;
   const grande = await sharp(Buffer.from(data), { raw: { width: largeur, height: hauteur, channels: 3 } })
     .resize(width, height, { kernel: "nearest" })
     .png()
     .toBuffer();
-  const coins = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" rx="14"/></svg>`);
+  const coins = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" rx="${3.5 * carte.echelle}"/></svg>`);
   return sharp(grande)
     .composite([{ input: coins, blend: "dest-in" }])
     .png()
