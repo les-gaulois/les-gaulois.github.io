@@ -13,6 +13,7 @@ import {
   marchePass,
   marchePayload,
   mergeMarcheStates,
+  moinsCher,
   parseMarcheState,
   rattraperLeMarche,
   titreDuMarche,
@@ -21,7 +22,7 @@ import {
   type LectureDuMarche,
   type MarcheSendState,
 } from "../../src/lib/marche-discord";
-import { accrocheDuMarche, plafondEnCourt, marcheCard, marcheImageAlt, periodeDuMarche, renderMarcheCard } from "../../src/lib/marche-image";
+import { accrocheDuMarche, ECRITURE_DU_MARCHE, ETIQUETTE, FONDS_DU_MARCHE, plafondEnCourt, marcheCard, marcheImageAlt, periodeDuMarche, renderMarcheCard } from "../../src/lib/marche-image";
 import { EMPLACEMENTS_OBJETS, OBJETS } from "../../src/lib/gaulois";
 
 const SITE = "https://x.test/";
@@ -117,7 +118,8 @@ describe("les mots de l'annonce", () => {
     const image: ImageDuMarche = { sorte: "offre", nom: "Brennos", discord: "brennos", annonces: [annonce("offre", 1)] };
     expect(titreDuMarche(image, "@brennos")).toBe("@brennos vend au marché");
     expect(titreDuMarche({ ...image, sorte: "demande", annonces: [annonce("demande", 1), annonce("demande", 2)] }, "X")).toBe("X cherche 2 objets au marché");
-    expect(plain(ligneEnMots(annonce("offre", 1)))).toBe("Casque du chevalier d'or (tête, rareté légendaire) : 1 800 statères, plafond 2 500 statères");
+    expect(plain(ligneEnMots(annonce("offre", 1)))).toBe("Casque du chevalier d'or (tête, rareté légendaire) : 1 800 statères, 28 % moins cher que le prix de référence de 2 500 statères");
+    expect(plain(ligneEnMots(annonce("offre", 1, { prix: 2500 })))).toBe("Casque du chevalier d'or (tête, rareté légendaire) : 2 500 statères");
     expect(plain(ligneEnMots(annonce("demande", 1, { enRayon: false })))).toBe("Casque du chevalier d'or (tête, rareté légendaire) : cherché au marché, plafond 2 500 statères");
     // Le prix d'une demande ne part pas sur Discord : il dirait un minimum du solde de son auteur.
     const demande: ImageDuMarche = { sorte: "demande", nom: "Brennos", discord: null, annonces: [annonce("demande", 2, { prix: 1234 })] };
@@ -193,6 +195,8 @@ describe("le passage du robot", () => {
     expect(await rattraperLeMarche({ lire, poster: async () => (++n === 2 ? "panne" : "poste"), log: () => {} })).toBe(false);
     expect(n).toBe(2);
     expect(await rattraperLeMarche({ lire: async () => ({ etat: "panne", warning: "x" }), poster: async () => "poste", log: () => {} })).toBe(false);
+    // Le dessin refait, le plus récent gagne.
+    expect(mergeMarcheStates({ ...STORED, dessin: 2 }, STORED)?.dessin).toBe(2);
     // Fait une fois, noté : les deux copies de l'état et les passages suivants le gardent.
     expect(mergeMarcheStates({ ...STORED, rattrape: true }, STORED)?.rattrape).toBe(true);
     const suite = await marchePass({ stored: { ...STORED, rattrape: true }, lire: lu([]), now: NOW, send: async () => true, log: () => {} });
@@ -294,7 +298,8 @@ describe("l'image d'une annonce du marché", () => {
 
   it("pose chaque objet dans sa vitrine", () => {
     for (const { id, card, image } of cards) {
-      expect(card.dessins, id).toHaveLength(image.annonces.length);
+      // Une offre seule porte aussi le statère, à côté de son prix.
+      expect(card.dessins, id).toHaveLength(image.annonces.length + (image.annonces.length === 1 && image.sorte === "offre" ? 1 : 0));
       expect(card.rects.filter((r) => r.cut === 18), id).toHaveLength(image.annonces.length);
     }
   });
@@ -305,6 +310,38 @@ describe("l'image d'une annonce du marché", () => {
     expect(accrocheDuMarche(cas[2]![1])).toBe("Vend 4 objets au marché");
     expect(periodeDuMarche([{ le: "2026-11-19T20:20:00.000Z" }])).toBe("Le 19 novembre 2026 à 21 h 20");
     expect(marcheImageAlt(cas[0]![1])).toContain("vend au marché");
+  });
+
+  it("dit de combien une offre est moins chère, sans jamais gonfler, et rien au prix de référence", () => {
+    const de = (prix: number, prixBoutique: number | null = 250, sorte: "offre" | "demande" = "offre") => moinsCher({ sorte, prix, prixBoutique });
+    expect([de(220), de(125), de(1), de(249), de(248), de(250), de(300), de(100, null), de(100, 250, "demande")]).toEqual([12, 50, 99, null, null, null, null, null, null]);
+    expect(de(167)).toBe(33);
+    const textes = (prix: number, prixBoutique: number | null = 2500) => marcheCard({ sorte: "offre", nom: "B", discord: null, annonces: [annonce("offre", 1, { prix, prixBoutique })] }, SITE, fonts.width, draws).texts.map((t) => plain(t.text));
+    expect(textes(1800)).toEqual(expect.arrayContaining(["28 % moins cher", "que le prix de référence, 2 500"]));
+    for (const t of [textes(2500), textes(1800, null), textes(1800)]) expect(t.join(" ")).not.toMatch(/plafond/i);
+    for (const t of [textes(2500), textes(1800, null)]) expect(t.join(" ")).not.toContain("moins cher");
+  });
+
+  it("prend le fond de la rareté, chaque texte lisible dessus, l'étiquette et la pièce hors du pied et de la vitrine", () => {
+    const lum = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+    const contraste = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    for (const fond of Object.values(FONDS_DU_MARCHE)) expect(contraste(ECRITURE_DU_MARCHE, fond.haut)).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(ETIQUETTE.texte, ETIQUETTE.fond)).toBeGreaterThanOrEqual(4.5);
+    for (const { id, card, image } of cards) {
+      expect(card.fond, id).toEqual(image.annonces.length === 1 ? FONDS_DU_MARCHE[image.annonces[0]!.rarete] : undefined);
+      if (!card.fond) continue;
+      for (const t of card.texts) expect(["#FFFFFF", ECRITURE_DU_MARCHE, ETIQUETTE.texte], `${id} : ${t.text}`).toContain(t.color);
+      const boite = card.rects.find((r) => r.cut === 18)!;
+      const pied = card.height - 24 - 24;
+      for (const r of card.rects.filter((x) => x.color === ETIQUETTE.fond)) expect(r.y + r.height, id).toBeLessThanOrEqual(pied);
+      if (image.sorte !== "offre") continue;
+      const piece = card.dessins[1]!;
+      const cote = piece.decor.largeur * piece.echelle;
+      expect(piece.x + cote, id).toBeLessThanOrEqual(boite.x);
+      expect(piece.y + cote, id).toBeLessThanOrEqual(pied);
+      const etiquette = card.rects.find((r) => r.color === ETIQUETTE.fond);
+      if (etiquette && piece.x < etiquette.x + etiquette.width) expect(piece.y + cote, id).toBeLessThanOrEqual(etiquette.y);
+    }
   });
 
   it("se dessine en PNG de 1 200 sur 660", async () => {

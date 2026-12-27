@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { clan } from "../config/clan";
 import { isWebhookUrl } from "../src/lib/gazette-discord";
-import { lireLeMarche, marchePass, mergeMarcheStates, parseMarcheState, rattraperLeMarche, sendMarche, type ImageDuMarche, type MarcheSendState } from "../src/lib/marche-discord";
+import { DESSIN_DU_MARCHE, lireLeMarche, marchePass, mergeMarcheStates, parseMarcheState, rattraperLeMarche, sendMarche, type ImageDuMarche, type MarcheSendState } from "../src/lib/marche-discord";
 import { robotDuMarche, salonDuLien } from "../src/lib/marche-robot";
 import { mentionsDuPassage } from "../src/lib/mentions-discord";
 import { salonLink } from "../src/lib/salon-lien";
@@ -87,7 +87,7 @@ try {
   });
   const state = result.state ?? (stored && JSON.stringify(stored) !== JSON.stringify(noted.state) ? stored : null);
   if (state) ecrire(state);
-  const etat = state ?? stored;
+  let etat = state ?? stored;
   if (etat && !etat.rattrape && !result.failed && url && key) {
     const fini = await rattraperLeMarche({
       lire: lireLeMarche,
@@ -99,7 +99,24 @@ try {
       },
       log: console.log,
     });
-    if (fini) ecrire({ ...etat, rattrape: true });
+    if (fini) ecrire((etat = { ...etat, rattrape: true }));
+  }
+  // Le dessin a changé : les images des objets encore au marché sont refaites sur place, une fois.
+  if (etat && (etat.dessin ?? 1) < DESSIN_DU_MARCHE && !result.failed && url && key) {
+    const fini = await rattraperLeMarche({
+      lire: lireLeMarche,
+      poster: async (image) => {
+        const dessin = await renderImage(image).catch(() => null);
+        const mentions = await mentionsDe(image.sorte === "offre" ? "offres" : "demandes", image.annonces.map((a) => a.id))();
+        const envoi = dessin ? await (await leRobot())!.refaire(image.annonces[0]!, dessin.png, dessin.alt, mentions) : ({ etat: "refuse", raison: "image impossible à dessiner" } as const);
+        if (envoi.etat !== "poste") console.log(`::warning::Marché des Gaulois : image pas encore refaite, ${envoi.raison}.`);
+        else if (envoi.introuvable) console.log(`::notice::Marché des Gaulois : une image à refaire n'est plus dans le salon.`);
+        return envoi.etat;
+      },
+      log: console.log,
+      fait: "au nouveau dessin",
+    });
+    if (fini) ecrire({ ...etat, dessin: DESSIN_DU_MARCHE });
   }
   if (url && key && !(await robotDuMarche({ url, key, salon: null, fetch }).ranger())) console.log("::notice::Marché des Gaulois : le robot n'a pas pu ranger les objets vendus, il réessaiera au prochain passage.");
   if (result.failed) process.exitCode = 1;

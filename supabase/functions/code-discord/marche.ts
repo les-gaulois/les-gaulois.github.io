@@ -4,7 +4,7 @@
  *
  * - `POST …/code-discord/marche/annonce` : le robot de la GitHub Action (`src/lib/marche-robot.ts`) y envoie l'image qu'il a
  *   dessinée, avec la clé de service. « Le Gaulois » la poste, car le lien d'un salon (webhook) ne peut pas porter de bouton
- *   d'achat, puis le serveur garde le numéro du message.
+ *   d'achat, puis le serveur garde le numéro du message. Avec `refaire`, l'image d'un message déjà posté est remplacée sur place.
  * - Les boutons, signés par Discord : « Acheter » demande une confirmation que seul l'acheteur voit (`discord_offre`), et
  *   « Payer » achète (`discord_acheter_offre`), avec toutes les règles du marché, vérifiées en SQL.
  * - `POST …/code-discord/marche/tic` : la base l'appelle dès qu'une offre se ferme, et la GitHub Action à chaque passage. Sans
@@ -72,6 +72,8 @@ export interface AnnonceRecue {
   alt: string;
   /** Le membre qui vend ou qui cherche, mentionné au-dessus de l'image ; `null` s'il n'a pas de compte Discord connu. */
   mention: string | null;
+  /** Remplacer l'image déjà postée, au lieu d'en poster une. */
+  refaire: boolean;
 }
 
 export function lireAnnonce(value: unknown): AnnonceRecue | null {
@@ -79,7 +81,7 @@ export function lireAnnonce(value: unknown): AnnonceRecue | null {
   if (!a || (a["sorte"] !== "offre" && a["sorte"] !== "demande") || !numero(a["id"])) return null;
   if (typeof a["salon"] !== "string" || !SNOWFLAKE.test(a["salon"]) || typeof a["alt"] !== "string") return null;
   if (a["sorte"] === "offre" ? !numero(a["prix"]) : a["prix"] !== null) return null;
-  return { sorte: a["sorte"], id: a["id"], salon: a["salon"], prix: a["prix"] as number | null, alt: a["alt"].slice(0, 1024), mention: typeof a["mention"] === "string" && SNOWFLAKE.test(a["mention"]) ? a["mention"] : null };
+  return { sorte: a["sorte"], id: a["id"], salon: a["salon"], prix: a["prix"] as number | null, alt: a["alt"].slice(0, 1024), mention: typeof a["mention"] === "string" && SNOWFLAKE.test(a["mention"]) ? a["mention"] : null, refaire: a["refaire"] === true };
 }
 
 /** Le message : l'image en grand, « Acheter pour … » sous une offre, et le marché. */
@@ -96,8 +98,7 @@ export function annonceMessage(a: AnnonceRecue): Record<string, unknown> {
     attachments: [{ id: 0, filename: fichier, description: a.alt }],
     allowed_mentions: { parse: [], ...(a.mention ? { users: [a.mention] } : {}) },
     // Deux envois rapprochés de la même annonce ne font qu'un message.
-    nonce: `marche-${a.sorte === "offre" ? "o" : "d"}${a.id}`,
-    enforce_nonce: true,
+    ...(a.refaire ? {} : { nonce: `marche-${a.sorte === "offre" ? "o" : "d"}${a.id}`, enforce_nonce: true }),
   };
 }
 
@@ -123,10 +124,12 @@ export async function marcheAnnonce(req: Request, deps: Deps): Promise<Response>
   // D'abord : une annonce déjà postée ne repart par aucun chemin, même si le robot ne répond plus.
   const vu = await deps.rpc("marche_message_voir", { p_sorte: annonce.sorte, p_id: annonce.id });
   if (vu?.["ok"] !== true) return json({ ok: false, error: "serveur" }, 503);
-  if (vu["poste"] === true || vu["ouverte"] !== true) return json({ ok: true });
+  if (annonce.refaire ? vu["poste"] !== true || vu["ouverte"] !== true : vu["poste"] === true || vu["ouverte"] !== true) return json({ ok: true, ...(annonce.refaire ? { refait: true } : {}) });
   if (deps.botId === "") return json({ ok: false, error: "pas_de_robot" });
   // Discord lent ou jeton refusé, on ne sait pas : l'annonce attend plutôt que de partir sans bouton et sans s'effacer.
   if (!(await deps.botAccepted())) return json({ ok: false, error: "robot_muet" }, 503);
+
+  if (annonce.refaire) return refaireLImage(annonce, image, deps);
 
   const message = annonceMessage(annonce);
   const poste = await deps.discord("POST", `/channels/${annonce.salon}/messages`, { body: message, files: [{ name: `marche-${annonce.sorte}-${annonce.id}.png`, type: "image/png", bytes: image }] });
@@ -146,6 +149,37 @@ export async function marcheAnnonce(req: Request, deps: Deps): Promise<Response>
   }
   if (note["ouverte"] !== true) deps.background(effacerLesFinis(deps));
   return json({ ok: true });
+}
+
+/** Les pages de cent messages relues, au plus, pour retrouver une annonce dans son salon. */
+const PAGES_RELUES = 3;
+
+/**
+ * Remplace l'image et les boutons d'une annonce déjà postée. Son message se retrouve dans le salon : posté par le robot, avec le
+ * nom de fichier de l'annonce ou son bouton. Introuvable dans un salon lisible, il a été retiré à la main : rien à refaire.
+ */
+async function refaireLImage(annonce: AnnonceRecue, image: Uint8Array<ArrayBuffer>, deps: Deps): Promise<Response> {
+  const fichier = `marche-${annonce.sorte}-${annonce.id}.png`;
+  let avant = "";
+  for (let page = 0; page < PAGES_RELUES; page++) {
+    const lu = await deps.discord("GET", `/channels/${annonce.salon}/messages?limit=100${avant}`);
+    if (!reussi(lu) || !Array.isArray(lu?.body)) return json({ ok: false, error: "discord", statut: lu?.status ?? null });
+    // Sans le droit de lire l'historique, Discord rend une liste vide : ce n'est pas « retiré à la main ».
+    if (page === 0 && lu.body.length === 0) return json({ ok: false, error: "historique" });
+    for (const brut of lu.body) {
+      const m = record(brut);
+      if (!m || record(m["author"])?.["id"] !== deps.botId || typeof m["id"] !== "string" || !SNOWFLAKE.test(m["id"])) continue;
+      const contenu = JSON.stringify([m["components"], m["attachments"]]);
+      if (!contenu.includes(`/${fichier}`) && !contenu.includes(`"${fichier}"`) && !(annonce.sorte === "offre" && contenu.includes(`"${MARCHE_PREFIX}acheter:${annonce.id}"`))) continue;
+      const refait = await deps.discord("PATCH", `/channels/${annonce.salon}/messages/${m["id"]}`, { body: annonceMessage(annonce), files: [{ name: fichier, type: "image/png", bytes: image }] });
+      return reussi(refait) || refait?.status === 404 ? json({ ok: true, refait: true }) : json({ ok: false, error: "discord", statut: refait?.status ?? null });
+    }
+    const dernier = record(lu.body.at(-1))?.["id"];
+    if (lu.body.length < 100 || typeof dernier !== "string" || !SNOWFLAKE.test(dernier)) break;
+    avant = `&before=${dernier}`;
+  }
+  deps.log(`Marché : le message de ${fichier} n'est plus dans le salon.`);
+  return json({ ok: true, refait: true, introuvable: true });
 }
 
 /* ---------- L'effacement ---------- */

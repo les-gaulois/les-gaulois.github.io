@@ -100,6 +100,13 @@ export interface CardRect {
   stroke?: string;
 }
 
+/** Une table repeinte : ses deux couleurs, du coin haut gauche au coin bas droit, et celle de ses lueurs. */
+export interface FondDeTable {
+  haut: string;
+  bas: string;
+  halo: string;
+}
+
 export interface GazetteCard {
   width: number;
   height: number;
@@ -115,6 +122,8 @@ export interface GazetteCard {
   emblemes?: CardEmbleme[];
   /** Des dessins en cases (la flamme de série, `flamme-serie.ts`), chaque case un carré de `echelle` pixels, sans lissage. */
   dessins?: CardDessin[];
+  /** La table repeinte d'une autre couleur, son quadrillage en clair. Absent : l'encre du site. */
+  fond?: FondDeTable;
 }
 
 export interface CardEmbleme {
@@ -693,27 +702,28 @@ const num = (value: number): string => String(Math.round(value * 100) / 100);
 /**
  * La table des cartes, comme le fond du site : l'encre, une lueur bleue en haut à droite et un reflet rouge à gauche, une
  * croix toutes les quatre cases de conquête sur une trame à peine visible, plus marquée en haut, puis des coins assombris.
- * Purement décorative : aucune donnée n'y est dessinée.
+ * Purement décorative : aucune donnée n'y est dessinée. `fond` : la même table, d'une autre couleur.
  */
-export function tableSvg(width: number, height: number): { defs: string; body: string } {
+export function tableSvg(width: number, height: number, fond?: FondDeTable): { defs: string; body: string } {
   const cell = 112;
   const arm = 9;
   const defs =
     `<pattern id="table-grille" width="${cell}" height="${cell}" patternUnits="userSpaceOnUse" x="${num((width / 2) % cell)}" y="0">` +
-    `<path d="M0 1H${cell}M1 0V${cell}" fill="none" stroke="#5B8CFF" stroke-opacity="0.08" stroke-width="2"/>` +
-    `<path d="M0 1h${arm}M${cell - arm} 1h${arm}M1 0v${arm}M1 ${cell - arm}v${arm}" fill="none" stroke="#C6D6FF" stroke-opacity="0.34" stroke-width="2"/>` +
+    `<path d="M0 1H${cell}M1 0V${cell}" fill="none" ${fond ? `stroke="#fff" stroke-opacity="0.09"` : `stroke="#5B8CFF" stroke-opacity="0.08"`} stroke-width="2"/>` +
+    `<path d="M0 1h${arm}M${cell - arm} 1h${arm}M1 0v${arm}M1 ${cell - arm}v${arm}" fill="none" ${fond ? `stroke="#fff" stroke-opacity="0.5"` : `stroke="#C6D6FF" stroke-opacity="0.34"`} stroke-width="2"/>` +
     `</pattern>` +
     `<radialGradient id="table-haut" cx="0.5" cy="0" r="1" gradientTransform="translate(0.5 0) scale(1.2 0.9) translate(-0.5 0)">` +
     `<stop offset="0.3" stop-color="#fff"/><stop offset="0.92" stop-color="#000"/></radialGradient>` +
     `<mask id="table-masque"><rect width="${width}" height="${height}" fill="url(#table-haut)"/></mask>` +
     `<radialGradient id="table-lueur" gradientUnits="userSpaceOnUse" cx="${num(width * 0.88)}" cy="-128" r="1120" gradientTransform="translate(${num(width * 0.88)} -128) scale(1 0.6) translate(${num(-width * 0.88)} 128)">` +
-    `<stop offset="0" stop-color="#0B5FFF" stop-opacity="0.3"/><stop offset="0.7" stop-color="#0B5FFF" stop-opacity="0"/></radialGradient>` +
+    `<stop offset="0" stop-color="${fond?.halo ?? "#0B5FFF"}" stop-opacity="0.3"/><stop offset="0.7" stop-color="${fond?.halo ?? "#0B5FFF"}" stop-opacity="0"/></radialGradient>` +
     `<radialGradient id="table-reflet" gradientUnits="userSpaceOnUse" cx="${num(-width * 0.08)}" cy="384" r="768" gradientTransform="translate(${num(-width * 0.08)} 384) scale(1 0.625) translate(${num(width * 0.08)} -384)">` +
-    `<stop offset="0" stop-color="#FF1A2E" stop-opacity="0.09"/><stop offset="0.7" stop-color="#FF1A2E" stop-opacity="0"/></radialGradient>` +
+    `<stop offset="0" stop-color="${fond?.halo ?? "#FF1A2E"}" stop-opacity="0.09"/><stop offset="0.7" stop-color="${fond?.halo ?? "#FF1A2E"}" stop-opacity="0"/></radialGradient>` +
     `<radialGradient id="table-coins" cx="0.5" cy="0.3" r="1" gradientTransform="translate(0.5 0.3) scale(1.25 0.95) translate(-0.5 -0.3)">` +
-    `<stop offset="0.58" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.4"/></radialGradient>`;
+    `<stop offset="0.58" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.4"/></radialGradient>` +
+    (fond ? `<linearGradient id="table-fond" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${fond.haut}"/><stop offset="0.8" stop-color="${fond.bas}"/></linearGradient>` : "");
   const body =
-    `<rect width="${width}" height="${height}" fill="${NAVY}"/>` +
+    `<rect width="${width}" height="${height}" fill="${fond ? "url(#table-fond)" : NAVY}"/>` +
     `<rect width="${width}" height="${height}" fill="url(#table-lueur)"/>` +
     `<rect width="${width}" height="${height}" fill="url(#table-reflet)"/>` +
     `<rect width="${width}" height="${height}" fill="url(#table-grille)" mask="url(#table-masque)"/>` +
@@ -798,7 +808,7 @@ function dessinSvg(d: CardDessin): string {
  * textes. `table: false` : sans la table, sur un fond transparent, pour la poser sur la table déjà dessinée (`renderGazetteCard`).
  */
 export function cardSvg(card: GazetteCard, fonts: Pick<GazetteFonts, "paths">, { table = true }: { table?: boolean } = {}): string {
-  const decor = table ? tableSvg(card.width, card.height) : { defs: "", body: "" };
+  const decor = table ? tableSvg(card.width, card.height, card.fond) : { defs: "", body: "" };
   const shapes = card.rects.map((r, i) => rectSvg(r, i));
   const glows = card.texts
     .filter((t) => t.glow)
@@ -820,11 +830,11 @@ export function cardSvg(card: GazetteCard, fonts: Pick<GazetteFonts, "paths">, {
 
 /** La table des cartes, dessinée une fois par taille d'image : la construction du site dessine une image par fiche de membre. */
 const tables = new Map<string, Promise<Buffer>>();
-function tableLayer(width: number, height: number): Promise<Buffer> {
-  const key = `${width}×${height}`;
+function tableLayer(width: number, height: number, fond?: FondDeTable): Promise<Buffer> {
+  const key = `${width}×${height}${fond ? `/${fond.haut}/${fond.bas}/${fond.halo}` : ""}`;
   let layer = tables.get(key);
   if (!layer) {
-    const { defs, body } = tableSvg(width, height);
+    const { defs, body } = tableSvg(width, height, fond);
     layer = sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs>${defs}</defs>${body}</svg>`))
       .png()
       .toBuffer();
@@ -845,7 +855,7 @@ export async function renderGazetteCard(card: GazetteCard, fonts: GazetteFonts, 
   const logo = card.logo.size > 0 ? await logoLayer(root, card.logo.size) : null;
   // Les Gaulois du village, case par case et sans lissage, juste au-dessus du dessin.
   const overlays: OverlayOptions[] = [{ input: svg, left: 0, top: 0 }, ...spriteLayers(card.gaulois, card.width, card.height), ...layers, ...(logo ? [{ input: logo, left: card.logo.x, top: card.logo.y }] : [])];
-  return sharp(await tableLayer(card.width, card.height))
+  return sharp(await tableLayer(card.width, card.height, card.fond))
     .composite(overlays)
     .png({ compressionLevel: 9 })
     .toBuffer();

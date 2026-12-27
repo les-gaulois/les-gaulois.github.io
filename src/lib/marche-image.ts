@@ -5,20 +5,37 @@
  * boutique. Même dessin que l'image des
  * achats (`achats-image.ts`), dont elle reprend la vitrine, les carrés du rang et l'ombre.
  *
+ * Un objet seul (27 décembre 2026, demande du pilote, aperçu validé) : la table prend la couleur de sa rareté, celle des boosters
+ * (`boosters-objets.ts`), quadrillage gardé ; le statère du jeu à côté du prix, et dessous, si c'est vrai, de combien il est
+ * moins cher que le prix de référence de sa rareté (`moinsCher`).
+ *
  * 1 200 × 660 : 1,82 fois plus large que haut, au-dessus des 1,55 qu'il faut pour que Discord la montre en grand.
  */
 import { NOMS_EMPLACEMENTS, RARETES_DES_OBJETS as RARETES, vignetteDeLObjet } from "./gaulois";
 import { COULEURS_RARETE, INTERLIGNE_DU_NOM, NOM_SUR_DEUX_LIGNES, RANGEE, SEULE, carresDuRang, lignesDuNom, nomSurLImage, ombreDuDessin, placeDansLaVitrine, renderAchatsCard, vitrine, type AchatsCard, type Boite, type DessinPose } from "./achats-image";
 import { dateLongue, heureEnMots } from "./achats-discord";
-import { annonceDuMarcheEnMots, STATERES_DU_CLAN, type AnnonceDuMarche, type ImageDuMarche } from "./marche-discord";
+import { casesDuStatere } from "../../supabase/functions/code-discord/statere";
+import { FONDS_DES_RARETES } from "./boosters-objets";
+import { annonceDuMarcheEnMots, moinsCher, STATERES_DU_CLAN, type AnnonceDuMarche, type ImageDuMarche } from "./marche-discord";
 import { fmtInt } from "./format";
-import { CARD_COLORS as C, fitted, kpiParts, LOGO, MARGIN, pageFoot, pageHead, type CardRect, type CardText, type GazetteFonts, type Measure } from "./gazette-image";
+import { CARD_COLORS as C, fitted, kpiParts, LOGO, MARGIN, pageFoot, pageHead, type CardRect, type CardText, type FondDeTable, type GazetteFonts, type Measure } from "./gazette-image";
 import { shownAddress } from "./salon-discord";
 
 const WIDTH = 1200;
 const HEIGHT = 660;
 const TOP = 240;
 const BOTTOM = HEIGHT - 70;
+
+/** Le fond de chaque rareté : celui des boosters, sauf le commun, en ardoise, que son bleu confondait avec le peu commun. */
+export const FONDS_DU_MARCHE: Readonly<Record<AnnonceDuMarche["rarete"], FondDeTable>> = { ...FONDS_DES_RARETES, commun: { haut: "#4F5B70", bas: "#222A38", halo: "#8291AB" } };
+/** L'écriture sur ces fonds : lisible sur le plus clair d'entre eux. */
+export const ECRITURE_DU_MARCHE = "#F4F1FF";
+/** Le bord de la vitrine d'un objet commun, sur l'ardoise. */
+const BORD_COMMUN = "#C9D3E6";
+/** L'étiquette de la bonne affaire. */
+export const ETIQUETTE = { fond: "#FFC61A", texte: "#1B1300", hauteur: 44 } as const;
+/** Le statère à côté du prix, en cases de trois pixels. */
+const PIECE = { cases: 24, echelle: 3, ecart: 20 } as const;
 
 /** « Légendaire, tête ». */
 const rareteEtPlace = (a: AnnonceDuMarche) => `${RARETES[a.rarete].nom}, ${NOMS_EMPLACEMENTS[a.emplacement].toLocaleLowerCase("fr")}`;
@@ -48,6 +65,35 @@ export function accrocheDuMarche(image: ImageDuMarche): string {
   return n >= 2 ? `${verbe} ${n} objets au marché` : `${verbe} au marché`;
 }
 
+/** Le prix d'une offre : le chiffre, le statère à côté, et dessous l'étiquette de la bonne affaire, quand c'en est une. */
+function prixEnStateres(a: AnnonceDuMarche, { x, y, width }: { x: number; y: number; width: number }, measure: Measure) {
+  const cote = PIECE.cases * PIECE.echelle;
+  const { rects, texts, bottom } = kpiParts([{ label: "Prix", value: enStateres(a.prix) }], { x, y, width: width - cote - PIECE.ecart, valueSize: 56, minValueSize: 30 }, measure);
+  const prix = texts.at(-1)!;
+  const piece: DessinPose = {
+    decor: { largeur: PIECE.cases, hauteur: PIECE.cases, cases: casesDuStatere(PIECE.cases) },
+    x: Math.round(prix.x + measure(prix.text, prix.font, prix.size) + PIECE.ecart),
+    y: Math.round(prix.y - prix.size * 0.36 - cote / 2),
+    echelle: PIECE.echelle,
+  };
+  const moins = moinsCher(a);
+  if (moins === null || a.prixBoutique === null) return { rects, texts, piece, bottom: Math.max(bottom, piece.y + cote) };
+  const haut = prix.y + 28;
+  const mot = `${moins} % moins cher`;
+  const large = Math.ceil(measure(mot, "strong", 28)) + 32;
+  const suite = prix.x + large + 16;
+  return {
+    rects: [...rects, { x: prix.x, y: haut, width: large, height: ETIQUETTE.hauteur, radius: 6, color: ETIQUETTE.fond }],
+    texts: [
+      ...texts,
+      { text: mot, x: prix.x + 16, y: haut + 32, size: 28, font: "strong" as const, color: ETIQUETTE.texte },
+      { ...fitted(`que le prix de référence, ${fmtInt(a.prixBoutique)}`, "body", 24, 15, x + width - suite, measure), x: suite, y: haut + 31, font: "body" as const, color: C.MUTED },
+    ],
+    piece,
+    bottom: haut + ETIQUETTE.hauteur,
+  };
+}
+
 /** Quoi écrire et où : se teste sans police. `draws` : la police sait-elle dessiner ce caractère ? */
 export function marcheCard(image: ImageDuMarche, siteUrl: string, measure: Measure, draws?: (char: string) => boolean): AchatsCard {
   const { annonces } = image;
@@ -57,11 +103,13 @@ export function marcheCard(image: ImageDuMarche, siteUrl: string, measure: Measu
   const texts: CardText[] = [...head.texts];
   const dessins: DessinPose[] = [];
   const top = Math.max(TOP, head.bottom + 8);
+  let fond: FondDeTable | undefined;
 
   if (n === 1) {
     const a = annonces[0]!;
     const boite: Boite = { x: WIDTH - MARGIN - SEULE.width, y: top, width: SEULE.width, height: BOTTOM - top };
-    rects.push(vitrine(boite, a.rarete));
+    fond = FONDS_DU_MARCHE[a.rarete];
+    rects.push({ ...vitrine(boite, a.rarete), color: fond.bas, to: "#060A1C", stroke: a.rarete === "commun" ? BORD_COMMUN : COULEURS_RARETE[a.rarete].texte });
     rects.push(...carresDuRang(boite, a.rarete, 14));
     const dessin = placeDansLaVitrine(vignetteDeLObjet(a.emplacement, a.objet), boite, SEULE.maxScale);
     if (dessin) {
@@ -71,10 +119,10 @@ export function marcheCard(image: ImageDuMarche, siteUrl: string, measure: Measu
     const width = boite.x - SEULE.gap - MARGIN;
     const blocs = (y: number, ecart: number) => {
       const nom = kpiParts([{ label: "Objet", value: a.nomObjet, hint: { text: rareteEtPlace(a), color: COULEURS_RARETE[a.rarete].texte, strong: true } }], { x: MARGIN, y, width, valueSize: 64, minValueSize: 32, wrapSize: NOM_SUR_DEUX_LIGNES }, measure);
-      // Une offre : son prix, et la boutique dessous. Une demande : la boutique seule, son prix se lit au marché.
+      // Une offre : son prix, et la bonne affaire dessous. Une demande : le plafond seul, son prix se lit au marché.
       const prix =
         image.sorte === "offre"
-          ? kpiParts([{ label: "Prix", value: enStateres(a.prix), hint: { text: plafondEnCourt(a) } }], { x: MARGIN, y: nom.bottom + ecart, width, valueSize: 56, minValueSize: 30 }, measure)
+          ? prixEnStateres(a, { x: MARGIN, y: nom.bottom + ecart, width }, measure)
           : kpiParts([{ label: "Plafond", value: a.prixBoutique === null ? "Pas connu" : enStateres(a.prixBoutique), hint: { text: "Le prix proposé se lit au marché" } }], { x: MARGIN, y: nom.bottom + ecart, width, valueSize: 56, minValueSize: 30 }, measure);
       return { nom, prix };
     };
@@ -82,6 +130,7 @@ export function marcheCard(image: ImageDuMarche, siteUrl: string, measure: Measu
     const { nom, prix } = blocs(top + Math.round(reste / 4), 26 + Math.round(reste / 2));
     rects.push(...nom.rects, ...prix.rects);
     texts.push(...nom.texts, ...prix.texts);
+    if ("piece" in prix) dessins.push(prix.piece);
   } else {
     const width = (WIDTH - 2 * MARGIN - (n - 1) * RANGEE.gap) / n;
     // Un nom trop long passe sur deux lignes, et descend le prix et la boutique de toute la rangée, alignés (`achats-image.ts`).
@@ -106,7 +155,9 @@ export function marcheCard(image: ImageDuMarche, siteUrl: string, measure: Measu
   }
 
   texts.push(...pageFoot(shownAddress(siteUrl, "/village"), STATERES_DU_CLAN, HEIGHT - 24, measure).texts);
-  return { width: WIDTH, height: HEIGHT, rects, texts, logo: LOGO, dessins };
+  // Sur une couleur, tout s'écrit en clair, sans la lueur bleue ; l'étiquette garde son encre, le pavé de l'invite son rouge.
+  const ecrits = fond ? texts.map((t): CardText => ({ ...t, glow: false, color: t.color === C.WHITE || t.color === ETIQUETTE.texte ? t.color : ECRITURE_DU_MARCHE })) : texts;
+  return { width: WIDTH, height: HEIGHT, rects, texts: ecrits, logo: LOGO, dessins, ...(fond ? { fond } : {}) };
 }
 
 /** Ce que l'image dit, pour un lecteur d'écran : Discord le lit comme description du fichier. */

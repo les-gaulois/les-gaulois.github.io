@@ -120,6 +120,41 @@ describe("l'annonce postée par le robot", () => {
   });
 });
 
+describe("l'image refaite sur place", () => {
+  const REFAIRE = { ...OFFRE, refaire: true };
+  const POSTEE = { ok: true, ouverte: true, poste: true };
+  const mien = (id: string, fichier: string) => ({ id, author: { id: APP }, components: [{ type: 12, items: [{ media: { url: `https://cdn.discordapp.com/attachments/1/2/${fichier}?ex=1` } }] }], attachments: [] });
+  const salon = (messages: unknown, patch = 200) => monde({ marche_message_voir: POSTEE }, (m) => (m === "GET" ? { status: 200, body: messages } : { status: patch, body: null }));
+
+  it("retrouve le message du robot et remplace l'image, sans rien poster", async () => {
+    const m = salon([{ ...mien("666677778888999901", "marche-offre-54.png"), author: { id: JOUEUR } }, mien("666677778888999902", "marche-offre-540.png"), mien(MESSAGE, "marche-offre-54.png")]);
+    expect(await (await marcheAnnonce(annonceReq(REFAIRE), m.deps)).json()).toEqual({ ok: true, refait: true });
+    expect(m.appels.map((a) => a.method)).toEqual(["GET", "PATCH"]);
+    expect(m.appels[1]!.path).toBe(`/channels/${SALON}/messages/${MESSAGE}`);
+    expect(m.appels[1]!.call!.body).not.toHaveProperty("nonce");
+    expect([...m.appels[1]!.call!.files![0]!.bytes]).toEqual([...PNG]);
+  });
+
+  it("ne touche à rien si l'objet n'est plus en vente ou si le message a été retiré ; un salon illisible n'est pas « retiré »", async () => {
+    const fermee = monde({ marche_message_voir: { ok: true, ouverte: false, poste: true } });
+    expect(await (await marcheAnnonce(annonceReq(REFAIRE), fermee.deps)).json()).toEqual({ ok: true, refait: true });
+    expect(fermee.appels).toEqual([]);
+    const retire = salon([mien("666677778888999902", "marche-offre-55.png")]);
+    expect(await (await marcheAnnonce(annonceReq(REFAIRE), retire.deps)).json()).toEqual({ ok: true, refait: true, introuvable: true });
+    expect(retire.appels.map((a) => a.method)).toEqual(["GET"]);
+    expect(await (await marcheAnnonce(annonceReq(REFAIRE), salon([]).deps)).json()).toEqual({ ok: false, error: "historique" });
+    expect(await (await marcheAnnonce(annonceReq(REFAIRE), salon([mien(MESSAGE, "marche-offre-54.png")], 403).deps)).json()).toEqual({ ok: false, error: "discord", statut: 403 });
+  });
+
+  it("une fonction d'avant, qui répond « ok » sans refaire, ne passe pas pour faite", async () => {
+    const robot = (corps: unknown) => robotDuMarche({ url: "https://p.supabase.co", key: "k", salon: SALON, fetch: (async () => new Response(JSON.stringify(corps))) as unknown as typeof fetch });
+    const a = { sorte: "offre", id: 54, prix: 1800 } as AnnonceDuMarche;
+    expect((await robot({ ok: true }).refaire(a, PNG, "x")).etat).toBe("refuse");
+    expect((await robot({ ok: true, refait: true }).refaire(a, PNG, "x")).etat).toBe("poste");
+    expect((await robot({ ok: false, error: "historique" }).refaire(a, PNG, "x")).etat).toBe("refuse");
+  });
+});
+
 describe("l'effacement", () => {
   const messages = [54, 55, 56].map((id) => ({ sorte: "offre", id, salon: SALON, message: `66667777888899990${id}` }));
   it("note les messages effacés, même à la main, et garde pour plus tard ceux que Discord n'a pas effacés", async () => {
@@ -197,7 +232,7 @@ describe("l'envoi par la GitHub Action", () => {
   const envoyer = async (envoi: EnvoiDuRobot) => {
     const lien = vi.fn(async () => new Response(null, { status: 204 }));
     const dessins = vi.fn(async () => ({ png: PNG as unknown as Buffer, alt: "x" }));
-    const r = await sendMarche({ link: "https://discord.com/api/webhooks/1/x", image, renderImage: dessins, siteUrl: "https://x.test", robot: { poster: async () => envoi, ranger: async () => true }, fetch: lien as unknown as typeof fetch, log: () => undefined });
+    const r = await sendMarche({ link: "https://discord.com/api/webhooks/1/x", image, renderImage: dessins, siteUrl: "https://x.test", robot: { poster: async () => envoi, refaire: async () => ({ etat: "poste" as const }), ranger: async () => true }, fetch: lien as unknown as typeof fetch, log: () => undefined });
     return [r, lien.mock.calls.length, dessins.mock.calls.length];
   };
 

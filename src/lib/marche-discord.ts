@@ -47,6 +47,9 @@ export const CHEMIN_DU_MARCHE = "/village#marche";
 
 export type SorteDAnnonce = "offre" | "demande";
 
+/** Le dessin des images. Un numéro de plus : le robot refait sur place, une fois, celles des objets encore au marché. 2 : le fond de la rareté. */
+export const DESSIN_DU_MARCHE = 2;
+
 export const MarcheSendState = z.object({
   /** Le premier passage : ce qui était au marché avant n'a pas été annoncé. */
   depuis: isoDate,
@@ -59,6 +62,8 @@ export const MarcheSendState = z.object({
   dernier_envoi: isoDate.nullable(),
   /** Les offres et demandes annoncées avant le bouton « Acheter » ont été repostées par le robot (`rattraperLeMarche`). */
   rattrape: z.literal(true).optional(),
+  /** Le dernier dessin (`DESSIN_DU_MARCHE`) dont les images déjà postées ont été refaites. */
+  dessin: z.number().int().positive().optional(),
 });
 export type MarcheSendState = z.infer<typeof MarcheSendState>;
 
@@ -76,8 +81,9 @@ export function mergeMarcheStates(...states: readonly (MarcheSendState | null)[]
   const offres = Math.max(...present.map((s) => s.offres_jusqu_a));
   const demandes = Math.max(...present.map((s) => s.demandes_jusqu_a));
   const envoyees = [...new Set(present.flatMap((s) => s.envoyees))].filter((c) => numeroDeCle(c) > (c.startsWith("o") ? offres : demandes)).sort();
+  const dessin = Math.max(...present.map((s) => s.dessin ?? 0));
   const envois = present.map((s) => s.dernier_envoi).filter((d): d is string => d !== null).sort();
-  return { depuis: present.map((s) => s.depuis).sort()[0]!, offres_jusqu_a: offres, demandes_jusqu_a: demandes, envoyees, dernier_envoi: envois.at(-1) ?? null, ...(present.some((s) => s.rattrape) ? { rattrape: true as const } : {}) };
+  return { depuis: present.map((s) => s.depuis).sort()[0]!, offres_jusqu_a: offres, demandes_jusqu_a: demandes, envoyees, dernier_envoi: envois.at(-1) ?? null, ...(present.some((s) => s.rattrape) ? { rattrape: true as const } : {}), ...(dessin > 0 ? { dessin } : {}) };
 }
 
 /** Une offre ou une demande, telle que le robot l'annonce. */
@@ -133,12 +139,24 @@ export function plafondEnMots(a: Pick<AnnonceDuMarche, "prixBoutique" | "enRayon
 }
 
 /**
- * Une ligne par objet : « Casque d'or (tête, rareté légendaire) : 1 800 statères, 2 500 statères à la boutique » pour une
- * offre, « … : cherché au marché, 2 500 statères à la boutique » pour une demande, sans son prix.
+ * De combien une offre est moins chère que le prix de référence de sa rareté, en pour cent, arrondi vers le bas : jamais plus
+ * que la vraie économie. `null` : au prix de référence, à moins d'un pour cent près, ou prix de référence pas connu.
+ */
+export function moinsCher(a: Pick<AnnonceDuMarche, "sorte" | "prix" | "prixBoutique">): number | null {
+  if (a.sorte !== "offre" || a.prixBoutique === null) return null;
+  const pour = Math.floor(((a.prixBoutique - a.prix) * 100) / a.prixBoutique);
+  return pour >= 1 ? pour : null;
+}
+
+/**
+ * Une ligne par objet : « Casque d'or (tête, rareté légendaire) : 1 800 statères, 28 % moins cher que le prix de référence de
+ * 2 500 statères » pour une offre, « … : cherché au marché, plafond 2 500 statères » pour une demande, sans son prix.
  */
 export function ligneEnMots(a: AnnonceDuMarche): string {
-  const prix = a.sorte === "offre" ? enStateres(a.prix) : "cherché au marché";
-  return `${a.nomObjet} (${placeDe(a.emplacement)}, rareté ${RARETE_ACCORDEE[a.rarete]}) : ${prix}, ${plafondEnMots(a)}`;
+  const objet = `${a.nomObjet} (${placeDe(a.emplacement)}, rareté ${RARETE_ACCORDEE[a.rarete]})`;
+  if (a.sorte === "demande") return `${objet} : cherché au marché, ${plafondEnMots(a)}`;
+  const moins = moinsCher(a);
+  return `${objet} : ${enStateres(a.prix)}${moins === null || a.prixBoutique === null ? "" : `, ${moins} % moins cher que le prix de référence de ${enStateres(a.prixBoutique)}`}`;
 }
 
 /** La réserve de chaque annonce : d'où viennent les statères. */
@@ -350,9 +368,9 @@ export function imagesDuMarche(annonces: readonly AnnonceDuMarche[]): ImageDuMar
  * Une seule fois (26 décembre 2026, demande du pilote) : ce qui était déjà au marché avant le bouton « Acheter », quel que soit
  * son âge, est reposté par le robot, une image par objet. Le serveur ne laisse pas poster deux fois la même annonce : un
  * rattrapage coupé reprend sans doublon. Jamais par le lien du salon. Une annonce refusée n'arrête pas les suivantes, une panne
- * si. `true` : tout est posté ; sinon, la suite au passage suivant.
+ * si. `true` : tout est posté ; sinon, la suite au passage suivant. Sert aussi à refaire les images quand leur dessin change.
  */
-export async function rattraperLeMarche({ lire, poster, log }: { lire: (offresApres: number, demandesApres: number) => Promise<LectureDuMarche>; poster: (image: ImageDuMarche) => Promise<"poste" | "refuse" | "panne">; log: (line: string) => void }): Promise<boolean> {
+export async function rattraperLeMarche({ lire, poster, log, fait = "au nouveau format" }: { fait?: string; lire: (offresApres: number, demandesApres: number) => Promise<LectureDuMarche>; poster: (image: ImageDuMarche) => Promise<"poste" | "refuse" | "panne">; log: (line: string) => void }): Promise<boolean> {
   const lecture = await lire(0, 0);
   if (lecture.etat !== "lu") return false;
   const images = imagesDuMarche(lecture.annonces);
@@ -363,7 +381,7 @@ export async function rattraperLeMarche({ lire, poster, log }: { lire: (offresAp
     if (envoi === "refuse") refus++;
   }
   if (refus > 0) return false;
-  log(`::notice::Marché des Gaulois : rattrapage fini, ${images.length} annonce${images.length > 1 ? "s" : ""} au nouveau format.`);
+  log(`::notice::Marché des Gaulois : rattrapage fini, ${images.length} annonce${images.length > 1 ? "s" : ""} ${fait}.`);
   return true;
 }
 
