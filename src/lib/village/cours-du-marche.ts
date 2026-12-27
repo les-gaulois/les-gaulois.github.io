@@ -133,6 +133,21 @@ function lireOrdreAPrendre(v: unknown): OrdreAPrendre | null {
   return id !== null && prix !== null && prix > 0 ? { id, prix } : null;
 }
 
+/** Ce qui est à la une, relu de `get_marche_a_la_une` : « emplacement/objet », le dernier mis en avant d'abord. Vide si la réponse est illisible. */
+export function lireALaUne(reponse: unknown): string[] {
+  if (!estObjet(reponse) || reponse["ok"] !== true) return [];
+  return liste(reponse["objets"]).flatMap((x) => (estObjet(x) && choseDuMarche(x["emplacement"], x["objet"]) ? [`${String(x["emplacement"])}/${String(x["objet"])}`] : []));
+}
+
+/** Les objets à la une passent devant, dans leur ordre ; les autres gardent le leur. */
+export function uneDAbord<T extends { emplacement: string; objet: string }>(objets: readonly T[], une: readonly string[]): T[] {
+  const rang = (o: T) => {
+    const i = une.indexOf(`${o.emplacement}/${o.objet}`);
+    return i < 0 ? une.length : i;
+  };
+  return [...objets].sort((p, q) => rang(p) - rang(q));
+}
+
 /** La réponse de `get_cours_du_marche`, relue. `null` : illisible. Une chose hors du catalogue du marché (objet, cadre, effet) est sautée. */
 export function lireCoursDuMarche(reponse: unknown): CoursDuMarche | null {
   if (!estObjet(reponse) || reponse["ok"] !== true) return null;

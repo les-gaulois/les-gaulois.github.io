@@ -201,6 +201,8 @@ export interface Deps {
   commandes(): Promise<CommandIndex | null>;
   /** Une image PNG du site, par son chemin : ses octets, ou `null` si le site ne la donne pas. */
   siteImage(path: string): Promise<Uint8Array<ArrayBuffer> | null>;
+  /** Un PNG joint à un message, lu sur les serveurs de fichiers de Discord et eux seuls. Absent des tests qui n'en parlent pas. */
+  fichierDiscord?(url: string): Promise<Uint8Array<ArrayBuffer> | null>;
   /**
    * L'état du monde du village que publie le site (`MONDE_URL`), pour /feu, aux mêmes conditions que les fiches. Absent des
    * tests qui n'en parlent pas : /feu dit alors que le site ne répond pas, et `/etat` dit `"feu":false`.
@@ -1602,7 +1604,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const feu = deps.monde ? (await deps.monde()) !== null : false;
     // L'achat au marché : sa migration est installée.
     const marche = deps.serviceReady ? (await deps.rpc("discord_offre", { p_discord_id: "etat", p_id: 0 }))?.["error"] === "sans_compte" : false;
-    return json({ ok: true, discord, service, signature: await signatureWorks(), fiches, commandes, moi, gaulois, robot, concours, boosters, inscription, feu, marche }, 200, CORS);
+    // « Mettre en avant » : sa migration est installée.
+    const une = deps.serviceReady ? (await deps.rpc("discord_une", { p_discord_id: "etat", p_id: 0 }))?.["error"] === "sans_compte" : false;
+    return json({ ok: true, discord, service, signature: await signatureWorks(), fiches, commandes, moi, gaulois, robot, concours, boosters, inscription, feu, marche, une }, 200, CORS);
   }
   if (req.method === "GET" || req.method === "HEAD") {
     const billet = await concoursImage(path, req.method === "HEAD", deps);
@@ -1714,6 +1718,22 @@ async function readSiteImage(fetcher: typeof fetch, path: string, log: (message:
     return bytes;
   } catch (e) {
     log(`image ${path} injoignable : ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
+}
+
+/** Un PNG joint à un message du robot, ou `null`. L'adresse porte une signature : elle ne va pas au journal. */
+async function readDiscordFile(fetcher: typeof fetch, adresse: string, log: (message: string) => void): Promise<Uint8Array<ArrayBuffer> | null> {
+  try {
+    const url = new URL(adresse);
+    if (url.protocol !== "https:" || !["cdn.discordapp.com", "media.discordapp.net"].includes(url.host)) return null;
+    const res = await fetcher(url.href, { redirect: "error", signal: AbortSignal.timeout(SITE_IMAGE_TIMEOUT_MS) });
+    const bytes = res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
+    const png = bytes !== null && bytes.length <= MAX_PANEL_BYTES && [0x89, 0x50, 0x4e, 0x47].every((o, i) => bytes[i] === o);
+    if (!png) log(`image jointe à un message : illisible (${res.status})`);
+    return png ? bytes : null;
+  } catch (e) {
+    log(`image jointe à un message injoignable : ${e instanceof Error ? e.name : "erreur"}`);
     return null;
   }
 }
@@ -1898,6 +1918,7 @@ export function liveDeps(env: Env, fetcher: typeof fetch = fetch): Deps {
     },
     sleep: wait,
     siteImage: siteImageDe(fetcher, log),
+    fichierDiscord: (url) => readDiscordFile(fetcher, url, log),
     projectUrl: url === "" ? undefined : url,
   };
 }

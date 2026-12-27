@@ -1138,11 +1138,12 @@ describe("le code tapé sur le site", () => {
         concours_liste: () => ({ ok: false, error: "invalid_request" }),
         discord_mes_boosters: () => ({ ok: false, error: "invalid_request" }),
         discord_offre: () => ({ ok: false, error: "sans_compte" }),
+        discord_une: () => ({ ok: false, error: "sans_compte" }),
       },
       // Un délai qui ne finit jamais : la comparaison des commandes répond la première, quel que soit son nombre d'étapes.
       { botAccepted: async () => true, commandSync: async () => true, sleep: () => new Promise<void>(() => undefined), monde: async () => ({ releve: "2026-11-14T12:53:28.840Z", feu: null }) },
     );
-    expect(await reply(await handle(fromSite(null, "GET", "/etat"), ready.deps))).toEqual({ ok: true, discord: true, service: true, signature: true, fiches: true, commandes: true, moi: true, gaulois: true, robot: true, concours: true, boosters: true, inscription: true, feu: true, marche: true });
+    expect(await reply(await handle(fromSite(null, "GET", "/etat"), ready.deps))).toEqual({ ok: true, discord: true, service: true, signature: true, fiches: true, commandes: true, moi: true, gaulois: true, robot: true, concours: true, boosters: true, inscription: true, feu: true, marche: true, une: true });
     // Une empreinte et des identifiants mal formés : les fonctions SQL les refusent sans rien lire ni écrire.
     expect(ready.calls.rpc).toEqual([
       { name: "discord_code_redeem", args: { p_code_hash: "etat" } },
@@ -1151,11 +1152,12 @@ describe("le code tapé sur le site", () => {
       { name: "concours_liste", args: { p_guild: "etat", p_filtre: null } },
       { name: "discord_mes_boosters", args: { p_discord_id: "etat" } },
       { name: "discord_offre", args: { p_discord_id: "etat", p_id: 0 } },
+      { name: "discord_une", args: { p_discord_id: "etat", p_id: 0 } },
     ]);
     const noBase = world();
     expect(await reply(await handle(fromSite(null, "GET", "/etat"), noBase.deps))).toMatchObject({ service: false, moi: false });
     const unset = world({ discord_code_redeem: () => ({ ok: false, error: "invalid_request" }) });
-    expect(await reply(await handle(fromSite(null, "GET", "/etat"), { ...unset.deps, guildId: "", serviceReady: false }))).toEqual({ ok: true, discord: false, service: false, signature: true, fiches: true, commandes: true, moi: false, gaulois: false, robot: false, concours: false, boosters: false, inscription: false, feu: false, marche: false });
+    expect(await reply(await handle(fromSite(null, "GET", "/etat"), { ...unset.deps, guildId: "", serviceReady: false }))).toEqual({ ok: true, discord: false, service: false, signature: true, fiches: true, commandes: true, moi: false, gaulois: false, robot: false, concours: false, boosters: false, inscription: false, feu: false, marche: false, une: false });
     expect(unset.calls.rpc).toEqual([]);
     const noSite = world({}, { fiches: async () => null, commandes: async () => null, monde: async () => null });
     expect(await reply(await handle(fromSite(null, "GET", "/etat"), noSite.deps))).toMatchObject({ fiches: false, commandes: false, feu: false });

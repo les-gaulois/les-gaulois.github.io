@@ -18,9 +18,11 @@ import {
   lireFicheDuCours,
   lireMesEchanges,
   partDuPrixBoutique,
+  lireALaUne,
   placeDuJour,
   pointsDuCours,
   rangee,
+  uneDAbord,
   variation,
   variationEnPoints,
   vendeurDeLObjet,
@@ -331,7 +333,7 @@ function SousLaCarte({ cours, vendeurs, onOuvrir }: { cours: Lisible; vendeurs: 
  * demander ou servir une demande : ce que le marché a échangé ou cherche et, aux rayons Cadres, Effets et Bannières, tout
  * leur catalogue, ceux dont l'appelant a des doubles (`doubles`, les siens) avant les autres.
  */
-function LesObjets({ cours, vendeurs, doubles, montre, onMontrer, onOuvrir }: { cours: CoursDuMarche; vendeurs: readonly Vendeur[] | null; doubles: readonly DoubleLisible[]; montre: VueDuMarche; onMontrer: (v: VueDuMarche) => void; onOuvrir: (o: Lisible) => void }) {
+function LesObjets({ cours, une, vendeurs, doubles, montre, onMontrer, onOuvrir }: { cours: CoursDuMarche; une: readonly string[]; vendeurs: readonly Vendeur[] | null; doubles: readonly DoubleLisible[]; montre: VueDuMarche; onMontrer: (v: VueDuMarche) => void; onOuvrir: (o: Lisible) => void }) {
   const { enVente, rayon } = montre;
   const [vue, setVue] = useState<string | null>(null);
   const maintenant = Date.now();
@@ -347,7 +349,10 @@ function LesObjets({ cours, vendeurs, doubles, montre, onMontrer, onOuvrir }: { 
   );
   const doublesDe = (o: ChoseDuMarche): number => (estCosmetique(o) ? (doubles.find((d) => d.emplacement === o.emplacement && d.objet === o.objet)?.quantite ?? 0) : 0);
   const montres = useMemo(() => {
-    if (enVente || !rayon || !estCosmetique({ emplacement: rayon })) return lisibles.filter((o) => o.offres > 0 === enVente && (!rayon || o.emplacement === rayon));
+    if (enVente || !rayon || !estCosmetique({ emplacement: rayon })) {
+      const choisis = lisibles.filter((o) => o.offres > 0 === enVente && (!rayon || o.emplacement === rayon));
+      return enVente ? uneDAbord(choisis, une) : choisis;
+    }
     const genre = rayon as GenreDuMarche;
     const combien = (id: string) => doubles.find((d) => d.emplacement === genre && d.objet === id)?.quantite ?? 0;
     return CATALOGUE[genre]
@@ -357,7 +362,7 @@ function LesObjets({ cours, vendeurs, doubles, montre, onMontrer, onOuvrir }: { 
       })
       .filter((o) => o.offres === 0)
       .sort((p, q) => activite(q) - activite(p) || combien(q.objet) - combien(p.objet));
-  }, [enVente, rayon, lisibles, cours, doubles]);
+  }, [enVente, rayon, lisibles, cours, doubles, une]);
   const nombreEnVente = lisibles.filter((o) => o.offres > 0).length;
   // « En vente » ne montre que les rayons qui ont une offre ; celui qu'on regarde reste, même vidé par un achat.
   const rayons = [...EMPLACEMENTS_OBJETS, ...GENRES_DU_MARCHE].filter((e) => !enVente || e === rayon || lisibles.some((o) => o.offres > 0 && o.emplacement === e));
@@ -371,10 +376,11 @@ function LesObjets({ cours, vendeurs, doubles, montre, onMontrer, onOuvrir }: { 
       rarete: o.rarete,
       prix: dernier?.prix ?? (vendeurs === null ? o.meilleureOffre : null),
       mot: dernier ? null : o.offres > 0 ? "En vente" : o.demandes > 0 || o.connu ? "Cherché" : "Pas de vente",
-      // Un cadre ou un effet n'est jamais hors du rayon : la marque dit ses doubles.
-      marque: n > 1 ? `${fmtInt(n)} doubles` : n === 1 ? "1 double" : null,
+      // À la une d'abord. Un cadre ou un effet n'est jamais hors du rayon : la marque dit ses doubles.
+      marque: enVente && une.includes(`${o.emplacement}/${o.objet}`) ? "À la une" : n > 1 ? `${fmtInt(n)} doubles` : n === 1 ? "1 double" : null,
     };
-    return { ...carte, dit: motsDeLaCarte(o, carte, vendeurs, maintenant, cours.aujourdhui, n) };
+    const alaUne = carte.marque === "À la une" ? "À la une, " : "";
+    return { ...carte, dit: alaUne + motsDeLaCarte(o, carte, vendeurs, maintenant, cours.aujourdhui, n) };
   });
   const milieu = (vue !== null ? parId.get(vue) : undefined) ?? montres[0];
   const carte = (c: CarteDuDefile) => {
@@ -788,6 +794,8 @@ export function LeMarche() {
   const [occupe, setOccupe] = useState(false);
   // La fenêtre « Vendre un objet » : l'inventaire relu à son ouverture (`null` : il n'a pas répondu, la fenêtre le dit).
   const [vente, setVente] = useState<{ boutique: BoutiqueLue | null; probleme: string | null } | null>(null);
+  // Ce que les vendeurs ont mis en avant depuis Discord : en tête de « En vente ».
+  const [une, setUne] = useState<readonly string[]>([]);
   const [offres, setOffres] = useState<(OffreLisible | OffreDeCosmetique)[] | null>(null);
   // Le Gaulois de chaque vendeur, retrouvé dans la vitrine par son nom (lue une fois par page).
   const gaulois = useGauloisDuClan();
@@ -823,6 +831,14 @@ export function LeMarche() {
       // Le bandeau attend la prochaine lecture ; les dernières offres lues restent.
     }
   }, []);
+  // Sans réponse, l'ordre habituel reste.
+  const lireLaUne = useCallback(async () => {
+    try {
+      setUne(lireALaUne(await call<unknown>("get_marche_a_la_une")));
+    } catch {
+      // La prochaine lecture le dira.
+    }
+  }, []);
   // Une fiche qui ne répond pas le dit : ses boutons restent gris, et la raison s'écrit en haut.
   const lireLaFiche = useCallback(async (o: Lisible) => {
     try {
@@ -838,7 +854,8 @@ export function LeMarche() {
     void lireLeCours();
     void lireMiens();
     void lireVendeurs();
-  }, [lireLeCours, lireMiens, lireVendeurs]);
+    void lireLaUne();
+  }, [lireLeCours, lireMiens, lireVendeurs, lireLaUne]);
   useEffect(() => {
     setFiche(null);
     if (ouvert) void lireLaFiche(ouvert);
@@ -993,7 +1010,7 @@ export function LeMarche() {
         (ouvert ? (
           <FicheDeLObjet key={`${ouvert.emplacement}/${ouvert.objet}`} cours={ouvert} fiche={fiche} vendeurs={vendeurs} depuis={cours.depuis} aujourdhui={cours.aujourdhui} occupe={occupe} onFermer={() => setOuvert(null)} onPrendre={prendre} onProposer={proposer} />
         ) : (
-          <LesObjets cours={cours} vendeurs={vendeurs} doubles={miens?.doubles ?? []} montre={montre} onMontrer={setMontre} onOuvrir={ouvrir} />
+          <LesObjets cours={cours} une={une} vendeurs={vendeurs} doubles={miens?.doubles ?? []} montre={montre} onMontrer={setMontre} onOuvrir={ouvrir} />
         ))}
       {volet === "prix" && <LesPrix cours={cours} />}
       {volet === "miens" &&

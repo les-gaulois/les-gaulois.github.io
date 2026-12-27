@@ -10,12 +10,19 @@
  * - `POST …/code-discord/marche/tic` : la base l'appelle dès qu'une offre se ferme, et la GitHub Action à chaque passage. Sans
  *   secret : elle n'efface que les messages que le serveur dit finis.
  *
- * Migration `20261226000300_marche_achat_sur_discord.sql`. N'importe d'`index.ts` que des types.
+ * « Mettre en avant » (27 décembre 2026, maquette validée) : le vendeur seul paie, l'annonce repart en bas du salon sous un bandeau
+ * à la couleur de sa rareté (`bandeaux-une.ts`), et redevient normale au bout de 24 heures, au passage de `marche/tic`.
+ *
+ * Migrations `20261226000300_marche_achat_sur_discord.sql` et `20261227000700_marche_a_la_une.sql`. N'importe d'`index.ts` que des types.
  */
 import type { Deps, DiscordReply } from "./index.ts";
+import { BANDEAUX_UNE } from "./bandeaux-une.ts";
 import { OBJETS } from "./gaulois.ts";
 
-/** Le début du numéro de chaque bouton : « marche:acheter:54 », « marche:payer:54 », « marche:annuler:54 ». */
+/**
+ * Le début du numéro de chaque bouton : « marche:acheter:54 », « marche:payer:54 », « marche:annuler:54 » ; à la une :
+ * « marche:une:54 », « marche:une-payer:54:100 » (le prix montré), « marche:une-annuler:54 ».
+ */
 export const MARCHE_PREFIX = "marche:";
 export const MARCHE_URL = "https://les-gaulois.github.io/village#marche";
 const COMPTE_URL = "https://les-gaulois.github.io/compte";
@@ -41,6 +48,11 @@ export const MARCHE_MESSAGES = {
   down: "Le site ne répond pas pour l'instant : rien n'a été acheté. Réessayez dans un moment.",
   doute: "Le site n'a pas répondu à temps. Cliquez de nouveau sur « Payer » : un objet déjà payé ne se paie pas deux fois.",
   annule: "Achat annulé.",
+  uneLate: "Discord a mis trop de temps : rien n'a été payé. Cliquez de nouveau.",
+  uneDown: "Le site ne répond pas pour l'instant : rien n'a été payé. Réessayez dans un moment.",
+  uneDoute: "Le site n'a pas répondu à temps. Cliquez de nouveau sur « Payer » : une mise en avant déjà payée ne se paie pas deux fois.",
+  uneAnnule: "Annulé : rien n'a été payé.",
+  uneEnCours: "Discord n'a pas pris l'annonce. Vos statères vous reviennent dans quelques minutes.",
 } as const;
 
 /** Les refus du serveur, en mots. */
@@ -57,6 +69,24 @@ const REFUS: Readonly<Record<string, string>> = {
 export function refusEnMots(r: Record<string, unknown>): string {
   if (r["error"] === "solde_insuffisant" && numero(r["manque"])) return `Il vous manque ${stateres(r["manque"])}.`;
   return REFUS[String(r["error"])] ?? "L'achat n'a pas pu se faire. Essayez sur le site.";
+}
+
+/** Les refus d'une mise à la une, quand leurs mots changent de ceux d'un achat. */
+const REFUS_UNE: Readonly<Record<string, string>> = {
+  offre_fermee: "Cet objet n'est plus en vente.",
+  pas_le_vendeur: "Seul le vendeur peut mettre cet objet en avant.",
+  mode_god: "Pas de mise en avant en mode GOD.",
+  deja_a_la_une: "Cet objet est déjà à la une.",
+  une_par_membre: "Vous avez déjà un objet à la une : un seul à la fois.",
+  offre_bientot_finie: "Cette offre se termine dans moins de 24 heures : remettez l'objet en vente, puis en avant.",
+  sans_annonce: "L'annonce de cet objet n'est plus au salon.",
+  prix_change: "Le prix vient de changer : rien n'a été payé. Cliquez de nouveau sur « Mettre en avant ».",
+};
+export function refusDeLaUne(r: Record<string, unknown>): string {
+  if (r["error"] === "complet") return `Toutes les places à la une sont prises.${numero(r["libre_le"]) ? ` La prochaine se libère <t:${r["libre_le"]}:R>.` : ""}`;
+  const mot = REFUS_UNE[String(r["error"])];
+  if (mot) return mot;
+  return r["error"] === "solde_insuffisant" || REFUS[String(r["error"])] ? refusEnMots(r) : "La mise en avant n'a pas pu se faire.";
 }
 
 const nomDe = (r: Record<string, unknown>): string => (OBJETS as Readonly<Record<string, Readonly<Record<string, { nom: string }>>>>)[String(r["emplacement"])]?.[String(r["objet"])]?.nom ?? "cet objet";
@@ -84,23 +114,56 @@ export function lireAnnonce(value: unknown): AnnonceRecue | null {
   return { sorte: a["sorte"], id: a["id"], salon: a["salon"], prix: a["prix"] as number | null, alt: a["alt"].slice(0, 1024), mention: typeof a["mention"] === "string" && SNOWFLAKE.test(a["mention"]) ? a["mention"] : null, refaire: a["refaire"] === true };
 }
 
-/** Le message : l'image en grand, « Acheter pour … » sous une offre, et le marché. */
-export function annonceMessage(a: AnnonceRecue): Record<string, unknown> {
-  const fichier = `marche-${a.sorte}-${a.id}.png`;
-  const voir = { type: 2, style: 5, label: "Voir le marché", url: MARCHE_URL };
+/** Une annonce à la une : sa rareté, pour le bandeau, et sa fin, en secondes. */
+export interface ALaUne {
+  rarete: string;
+  fin: number;
+}
+export function lireALaUne(value: unknown): ALaUne | null {
+  const u = record(value);
+  return u && typeof u["rarete"] === "string" && u["rarete"] in BANDEAUX_UNE && numero(u["fin"]) ? { rarete: u["rarete"], fin: u["fin"] } : null;
+}
+
+const imageDe = (a: Pick<AnnonceRecue, "sorte" | "id">): string => `marche-${a.sorte}-${a.id}.png`;
+const BANDEAU = "a-la-une.png";
+
+/** Le message : l'image en grand, « Acheter pour … » et « Mettre en avant » sous une offre, et le marché. À la une : le bandeau en tête, la fin en petit. */
+export function annonceMessage(a: AnnonceRecue, une: ALaUne | null = null): Record<string, unknown> {
+  const fichier = imageDe(a);
+  const boutons = [
+    ...(a.prix === null ? [] : [{ type: 2, style: 3, label: `Acheter pour ${stateres(a.prix)}`, custom_id: `${MARCHE_PREFIX}acheter:${a.id}` }]),
+    ...(a.prix === null || une ? [] : [{ type: 2, style: 2, label: "Mettre en avant", custom_id: `${MARCHE_PREFIX}une:${a.id}` }]),
+    { type: 2, style: 5, label: "Voir le marché", url: MARCHE_URL },
+  ];
+  const image = { type: 12, items: [{ media: { url: `attachment://${fichier}` }, description: a.alt }] };
   return {
     flags: COMPONENTS_V2,
-    components: [
-      ...(a.mention ? [{ type: 10, content: `<@${a.mention}>` }] : []),
-      { type: 12, items: [{ media: { url: `attachment://${fichier}` }, description: a.alt }] },
-      { type: 1, components: a.prix === null ? [voir] : [{ type: 2, style: 3, label: `Acheter pour ${stateres(a.prix)}`, custom_id: `${MARCHE_PREFIX}acheter:${a.id}` }, voir] },
-    ],
-    attachments: [{ id: 0, filename: fichier, description: a.alt }],
+    components: une
+      ? [
+          {
+            type: 17,
+            accent_color: BANDEAUX_UNE[une.rarete]!.couleur,
+            components: [
+              { type: 12, items: [{ media: { url: `attachment://${BANDEAU}` }, description: "À la une" }] },
+              image,
+              { type: 10, content: `-# ${a.mention ? `<@${a.mention}> à la une` : "À la une"}, fin <t:${une.fin}:R>` },
+              { type: 1, components: boutons },
+            ],
+          },
+        ]
+      : [...(a.mention ? [{ type: 10, content: `<@${a.mention}>` }] : []), image, { type: 1, components: boutons }],
+    attachments: [{ id: 0, filename: fichier, description: a.alt }, ...(une ? [{ id: 1, filename: BANDEAU, description: "À la une" }] : [])],
     allowed_mentions: { parse: [], ...(a.mention ? { users: [a.mention] } : {}) },
     // Deux envois rapprochés de la même annonce ne font qu'un message.
     ...(a.refaire ? {} : { nonce: `marche-${a.sorte === "offre" ? "o" : "d"}${a.id}`, enforce_nonce: true }),
   };
 }
+
+/** Les fichiers du message : l'image de l'annonce, puis le bandeau. */
+const fichiersDe = (a: AnnonceRecue, image: Uint8Array<ArrayBuffer>, une: ALaUne | null) => [
+  { name: imageDe(a), type: "image/png", bytes: image },
+  ...(une ? [{ name: BANDEAU, type: "image/png", bytes: Uint8Array.from(atob(BANDEAUX_UNE[une.rarete]!.png), (c) => c.charCodeAt(0)) }] : []),
+];
 
 /** `{ ok: true }` : l'annonce a son message, ou n'est plus à annoncer. Sinon `error`, et `statut` quand Discord a refusé. */
 export async function marcheAnnonce(req: Request, deps: Deps): Promise<Response> {
@@ -129,10 +192,10 @@ export async function marcheAnnonce(req: Request, deps: Deps): Promise<Response>
   // Discord lent ou jeton refusé, on ne sait pas : l'annonce attend plutôt que de partir sans bouton et sans s'effacer.
   if (!(await deps.botAccepted())) return json({ ok: false, error: "robot_muet" }, 503);
 
-  if (annonce.refaire) return refaireLImage(annonce, image, deps);
+  if (annonce.refaire) return refaireLImage(annonce, image, lireALaUne(vu["une"]), deps);
 
   const message = annonceMessage(annonce);
-  const poste = await deps.discord("POST", `/channels/${annonce.salon}/messages`, { body: message, files: [{ name: `marche-${annonce.sorte}-${annonce.id}.png`, type: "image/png", bytes: image }] });
+  const poste = await deps.discord("POST", `/channels/${annonce.salon}/messages`, { body: message, files: fichiersDe(annonce, image, null) });
   const id = record(poste?.body)?.["id"];
   if (!reussi(poste) || typeof id !== "string" || !SNOWFLAKE.test(id)) return json({ ok: false, error: "discord", statut: poste?.status ?? null });
 
@@ -158,8 +221,8 @@ const PAGES_RELUES = 3;
  * Remplace l'image et les boutons d'une annonce déjà postée. Son message se retrouve dans le salon : posté par le robot, avec le
  * nom de fichier de l'annonce ou son bouton. Introuvable dans un salon lisible, il a été retiré à la main : rien à refaire.
  */
-async function refaireLImage(annonce: AnnonceRecue, image: Uint8Array<ArrayBuffer>, deps: Deps): Promise<Response> {
-  const fichier = `marche-${annonce.sorte}-${annonce.id}.png`;
+async function refaireLImage(annonce: AnnonceRecue, image: Uint8Array<ArrayBuffer>, une: ALaUne | null, deps: Deps): Promise<Response> {
+  const fichier = imageDe(annonce);
   let avant = "";
   for (let page = 0; page < PAGES_RELUES; page++) {
     const lu = await deps.discord("GET", `/channels/${annonce.salon}/messages?limit=100${avant}`);
@@ -171,7 +234,10 @@ async function refaireLImage(annonce: AnnonceRecue, image: Uint8Array<ArrayBuffe
       if (!m || record(m["author"])?.["id"] !== deps.botId || typeof m["id"] !== "string" || !SNOWFLAKE.test(m["id"])) continue;
       const contenu = JSON.stringify([m["components"], m["attachments"]]);
       if (!contenu.includes(`/${fichier}`) && !contenu.includes(`"${fichier}"`) && !(annonce.sorte === "offre" && contenu.includes(`"${MARCHE_PREFIX}acheter:${annonce.id}"`))) continue;
-      const refait = await deps.discord("PATCH", `/channels/${annonce.salon}/messages/${m["id"]}`, { body: annonceMessage(annonce), files: [{ name: fichier, type: "image/png", bytes: image }] });
+      // Relu au dernier moment : mise à la une pendant la recherche, l'annonce garde son bandeau.
+      const frais = annonce.sorte === "offre" ? await deps.rpc("marche_message_voir", { p_sorte: "offre", p_id: annonce.id }) : null;
+      if (frais?.["ok"] === true) une = lireALaUne(frais["une"]);
+      const refait = await deps.discord("PATCH", `/channels/${annonce.salon}/messages/${m["id"]}`, { body: annonceMessage(annonce, une), files: fichiersDe(annonce, image, une) });
       return reussi(refait) || refait?.status === 404 ? json({ ok: true, refait: true }) : json({ ok: false, error: "discord", statut: refait?.status ?? null });
     }
     const dernier = record(lu.body.at(-1))?.["id"];
@@ -194,7 +260,7 @@ export async function effacerLesFinis(deps: Deps): Promise<number> {
     if (!m || typeof m["salon"] !== "string" || !SNOWFLAKE.test(m["salon"]) || typeof m["message"] !== "string" || !SNOWFLAKE.test(m["message"])) continue;
     const r = await deps.discord("DELETE", `/channels/${m["salon"]}/messages/${m["message"]}`);
     if (!reussi(r) && r?.status !== 404) continue;
-    await deps.rpc("marche_message_efface", { p_sorte: m["sorte"], p_id: m["id"] });
+    await deps.rpc("marche_message_efface", { p_sorte: m["sorte"], p_id: m["id"], p_message: m["message"] });
     n++;
   }
   return n;
@@ -202,19 +268,146 @@ export async function effacerLesFinis(deps: Deps): Promise<number> {
 
 export async function marcheTic(deps: Deps): Promise<Response> {
   if (deps.botId === "" || !(await deps.botAccepted())) return json({ ok: false, error: "pas_de_robot" });
-  deps.background(effacerLesFinis(deps));
+  deps.background(rangerLesUnes(deps).then(() => effacerLesFinis(deps)));
   return json({ ok: true });
+}
+
+/* ---------- À la une ---------- */
+
+/** L'image d'une annonce déjà postée et ses mots, relus dans son message. `null` : Discord ne les donne pas ; « parti » : le message n'est plus là. */
+async function relireLAnnonce(salon: string, message: string, id: number, deps: Deps): Promise<{ image: Uint8Array<ArrayBuffer>; alt: string } | "parti" | null> {
+  const lu = await deps.discord("GET", `/channels/${salon}/messages/${message}`);
+  if (lu?.status === 404) return "parti";
+  if (!reussi(lu)) return null;
+  const fichier = imageDe({ sorte: "offre", id });
+  const chercher = (blocs: unknown): { url: string; alt: string } | null => {
+    for (const brut of Array.isArray(blocs) ? blocs : []) {
+      const bloc = record(brut);
+      for (const item of Array.isArray(bloc?.["items"]) ? bloc["items"] : []) {
+        const url = record(record(item)?.["media"])?.["url"];
+        const alt = record(item)?.["description"];
+        if (typeof url === "string" && url.split("?")[0]!.endsWith(`/${fichier}`)) return { url, alt: typeof alt === "string" ? alt : "" };
+      }
+      const dedans = chercher(bloc?.["components"]);
+      if (dedans) return dedans;
+    }
+    return null;
+  };
+  const trouve = chercher(record(lu?.body)?.["components"]);
+  const image = trouve ? ((await deps.fichierDiscord?.(trouve.url)) ?? null) : null;
+  return trouve && image ? { image, alt: trouve.alt } : null;
+}
+
+const estNumero = (v: unknown): v is string => typeof v === "string" && SNOWFLAKE.test(v);
+
+/** Efface l'annonce d'avant, puis le note. Sans réponse de Discord, le prochain passage réessaie. */
+async function effacerLAncien(une: number, salon: string, message: string, deps: Deps): Promise<void> {
+  const r = await deps.discord("DELETE", `/channels/${salon}/messages/${message}`);
+  if (reussi(r) || r?.status === 404) await deps.rpc("marche_une_rangee", { p_une: une, p_quoi: "ancien" });
+}
+
+/** Les messages du robot pour cette offre, dans les cent derniers du salon, sauf celui que le serveur garde. `null` : salon illisible. */
+async function autresMessagesDe(offre: number, salon: string, garde: string, deps: Deps): Promise<string[] | null> {
+  const lu = await deps.discord("GET", `/channels/${salon}/messages?limit=100`);
+  if (!reussi(lu) || !Array.isArray(lu?.body)) return null;
+  return lu.body.flatMap((brut) => {
+    const m = record(brut);
+    if (!m || record(m["author"])?.["id"] !== deps.botId || !estNumero(m["id"]) || m["id"] === garde) return [];
+    return JSON.stringify(m["components"] ?? null).includes(`/${imageDe({ sorte: "offre", id: offre })}`) ? [m["id"]] : [];
+  });
+}
+
+/** Les annonces dont les 24 heures sont passées redeviennent normales, sur place ; les annonces d'avant qui restent s'effacent. */
+export async function rangerLesUnes(deps: Deps): Promise<void> {
+  const lu = await deps.rpc("marche_unes_a_ranger", {});
+  for (const brut of Array.isArray(lu?.["anciens"]) ? lu["anciens"] : []) {
+    const m = record(brut);
+    if (m && numero(m["une"]) && estNumero(m["salon"]) && estNumero(m["message"])) await effacerLAncien(m["une"], m["salon"], m["message"], deps);
+  }
+  // Remboursées faute de réponse : si un message était parti malgré tout, il s'efface.
+  for (const brut of Array.isArray(lu?.["rendues"]) ? lu["rendues"] : []) {
+    const m = record(brut);
+    if (!m || !numero(m["offre"]) || !estNumero(m["salon"]) || !estNumero(m["message"])) continue;
+    for (const id of (await autresMessagesDe(m["offre"], m["salon"], m["message"], deps)) ?? []) await deps.discord("DELETE", `/channels/${m["salon"]}/messages/${id}`);
+  }
+  for (const brut of Array.isArray(lu?.["finies"]) ? lu["finies"] : []) {
+    const f = record(brut);
+    if (!f || !numero(f["une"]) || !numero(f["offre"]) || !numero(f["prix"]) || !estNumero(f["salon"]) || !estNumero(f["message"])) continue;
+    const vue = await relireLAnnonce(f["salon"], f["message"], f["offre"], deps);
+    if (!vue) continue;
+    if (vue !== "parti") {
+      const annonce: AnnonceRecue = { sorte: "offre", id: f["offre"], salon: f["salon"], prix: f["prix"], alt: vue.alt, mention: estNumero(f["mention"]) ? f["mention"] : null, refaire: true };
+      const r = await deps.discord("PATCH", `/channels/${f["salon"]}/messages/${f["message"]}`, { body: annonceMessage(annonce), files: fichiersDe(annonce, vue.image, null) });
+      if (!reussi(r) && r?.status !== 404) continue;
+    }
+    await deps.rpc("marche_une_rangee", { p_une: f["une"], p_quoi: "finie" });
+  }
+}
+
+/** La confirmation de la mise à la une, ou le refus. Rien n'est payé. */
+async function confirmerLaUne(discordId: string, id: string, deps: Deps): Promise<Record<string, unknown>> {
+  const r = await deps.rpc("discord_une", { p_discord_id: discordId, p_id: Number(id) });
+  if (!r) return texte(MARCHE_MESSAGES.uneDown);
+  if (r["ok"] !== true || !numero(r["prix"])) return texte(refusDeLaUne(r));
+  return texte(`Mettre **${nomDe(r)}** à la une pendant 24 heures pour **${stateres(r["prix"])}** ?`, boutonsPayer(id, r["prix"], `une-payer:${id}:${r["prix"]}`, "une-annuler"));
+}
+
+/** Paie, reposte l'annonce en bas du salon sous son bandeau, puis efface celle d'avant. Rien n'a pu partir : les statères sont rendus. */
+async function payerLaUne(discordId: string, id: string, prix: number, deps: Deps): Promise<Record<string, unknown> | null> {
+  // Avant de payer : sans robot, rien ne partirait.
+  if (deps.botId === "" || !(await deps.botAccepted())) return texte(MARCHE_MESSAGES.uneDown);
+  const r = await deps.rpc("discord_payer_une", { p_discord_id: discordId, p_id: Number(id), p_prix: prix });
+  if (!r) return null;
+  if (r["ok"] !== true) return texte(refusDeLaUne(r));
+  const reussite = texte(`**${nomDe(r)}** est à la une pendant 24 heures.`);
+  // Déjà payée : posée, c'est fait ; sinon la réponse s'est perdue, et l'envoi reprend.
+  if (r["etat"] === "posee") return reussite;
+  const une = r["une"];
+  if (!numero(une)) return texte(MARCHE_MESSAGES.uneEnCours);
+  /** Rend les statères, et retire le message de trop s'il y en a un. Sans réponse du serveur, le passage du robot s'en charge cinq minutes après. */
+  const rendre = async (salonDuTrop = "", trop: string | null = null) => {
+    const etat = (await deps.rpc("discord_une_rendre", { p_une: une }))?.["etat"];
+    if (etat === "posee") return reussite;
+    if (etat === "rendue" && trop) await deps.discord("DELETE", `/channels/${salonDuTrop}/messages/${trop}`);
+    return texte(etat === "rendue" ? `Discord n'a pas pris l'annonce : vos ${stateres(prix)} vous sont rendus.` : MARCHE_MESSAGES.uneEnCours);
+  };
+  const [salon, message, alaUne] = [r["salon"], r["message"], lireALaUne(r)];
+  if (!alaUne || !estNumero(salon) || !estNumero(message) || !numero(r["prix"])) return rendre();
+  const vue = await relireLAnnonce(salon, message, Number(id), deps);
+  if (!vue || vue === "parti") return rendre();
+  const annonce: AnnonceRecue = { sorte: "offre", id: Number(id), salon, prix: r["prix"], alt: vue.alt, mention: discordId, refaire: false };
+  const envoi = { body: { ...annonceMessage(annonce, alaUne), nonce: `marche-u${une}`, enforce_nonce: true }, files: fichiersDe(annonce, vue.image, alaUne) };
+  let poste = await deps.discord("POST", `/channels/${salon}/messages`, envoi);
+  // Sans réponse, le message est peut-être parti : le même envoi, au même numéro, ne le poste pas deux fois.
+  if (!poste) poste = await deps.discord("POST", `/channels/${salon}/messages`, envoi);
+  let nouveau = reussi(poste) ? record(poste?.body)?.["id"] : null;
+  // Toujours sans réponse : le message est peut-être au salon, sous un numéro que le robot n'a pas reçu.
+  if (!poste) nouveau = (await autresMessagesDe(Number(id), salon, message, deps))?.[0];
+  if (!estNumero(nouveau)) return rendre();
+  const noter = () => deps.rpc("discord_une_posee", { p_une: une, p_salon: salon, p_message: nouveau });
+  let note = await noter();
+  if (!note) {
+    await deps.sleep(RETRY_MS);
+    note = await noter();
+  }
+  // Pas notée, ou réponse perdue : le remboursement dit ce qu'il en est, et le message ne se retire que si les statères sont rendus.
+  if (note?.["ok"] !== true) return rendre(salon, nouveau);
+  // Deux envois croisés : seul celui que le serveur garde reste.
+  if (estNumero(note["message"]) && note["message"] !== nouveau) await deps.discord("DELETE", `/channels/${salon}/messages/${nouveau}`);
+  await effacerLAncien(une, salon, message, deps);
+  if (note["ouverte"] !== true) await effacerLesFinis(deps);
+  return reussite;
 }
 
 /* ---------- Les boutons ---------- */
 
 const texte = (content: string, components: unknown[] = []): Record<string, unknown> => ({ content, components, allowed_mentions: { parse: [] } });
-const boutonsPayer = (id: string, prix: number) => [
+const boutonsPayer = (id: string, prix: number, payer = `payer:${id}`, annuler = "annuler") => [
   {
     type: 1,
     components: [
-      { type: 2, style: 3, label: `Payer ${prix.toLocaleString("fr-FR")}`, custom_id: `${MARCHE_PREFIX}payer:${id}` },
-      { type: 2, style: 2, label: "Annuler", custom_id: `${MARCHE_PREFIX}annuler:${id}` },
+      { type: 2, style: 3, label: `Payer ${prix.toLocaleString("fr-FR")}`, custom_id: `${MARCHE_PREFIX}${payer}` },
+      { type: 2, style: 2, label: "Annuler", custom_id: `${MARCHE_PREFIX}${annuler}:${id}` },
     ],
   },
 ];
@@ -239,11 +432,12 @@ export async function marcheInteraction(interaction: Record<string, unknown>, cu
   const discordId = user?.["id"];
   const app = interaction["application_id"];
   const token = interaction["token"];
-  const [, geste, id] = /^marche:(acheter|payer|annuler):([1-9][0-9]{0,14})$/.exec(customId) ?? [];
+  const [, geste, id, montre] = /^marche:(acheter|payer|annuler|une|une-annuler|une-payer(?=:[0-9]+:)):([1-9][0-9]{0,14})(?::([1-9][0-9]{0,8}))?$/.exec(customId) ?? [];
   if (deps.guildId === "" || interaction["guild_id"] !== deps.guildId || user?.["bot"] === true || typeof discordId !== "string" || !SNOWFLAKE.test(discordId)) return prive(MARCHE_MESSAGES.wrongPlace);
   if (!geste || !id || typeof app !== "string" || !SNOWFLAKE.test(app) || typeof token !== "string" || token === "") return prive(MARCHE_MESSAGES.wrongPlace);
   if (geste === "annuler") return json({ type: 7, data: texte(MARCHE_MESSAGES.annule) });
-  if (deps.nowSeconds() - sentAt >= LATE_SECONDS) return prive(MARCHE_MESSAGES.late);
+  if (geste === "une-annuler") return json({ type: 7, data: texte(MARCHE_MESSAGES.uneAnnule) });
+  if (deps.nowSeconds() - sentAt >= LATE_SECONDS) return prive(geste.startsWith("une") ? MARCHE_MESSAGES.uneLate : MARCHE_MESSAGES.late);
 
   const remplacer = async (corps: Record<string, unknown>) => {
     const chemin = `/webhooks/${app}/${encodeURIComponent(token)}/messages/@original`;
@@ -258,6 +452,14 @@ export async function marcheInteraction(interaction: Record<string, unknown>, cu
   if (geste === "acheter") {
     deps.background(confirmer(discordId, id, deps).then(remplacer));
     return json({ type: 5, data: { flags: EPHEMERAL } });
+  }
+  if (geste === "une") {
+    deps.background(confirmerLaUne(discordId, id, deps).then(remplacer));
+    return json({ type: 5, data: { flags: EPHEMERAL } });
+  }
+  if (geste === "une-payer") {
+    deps.background(payerLaUne(discordId, id, Number(montre), deps).then((corps) => remplacer(corps ?? { content: MARCHE_MESSAGES.uneDoute, allowed_mentions: { parse: [] } })));
+    return json({ type: 6 });
   }
   deps.background(
     (async () => {

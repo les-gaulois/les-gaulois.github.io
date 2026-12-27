@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-27",
+    "kind": "nouveau",
+    "rank": "top",
+    "title": "Mettez votre objet à la une du marché",
+    "body": "Sur Discord, « Mettre en avant » sous votre vente : pour 100 statères, l'annonce repart en bas du salon 24 heures sous un bandeau, et l'objet passe en tête du marché sur le site.",
+    "link": {
+      "href": "/village#marche",
+      "label": "Le marché"
+    }
+  },
+  {
+    "date": "2026-12-27",
     "kind": "ameliore",
     "rank": "minor",
     "title": "Les nouveaux objets en plus grand sur Discord",

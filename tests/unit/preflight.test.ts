@@ -27,6 +27,7 @@ const HEALTHY: Record<string, Route> = {
   "/rest/v1/rpc/get_cours_du_marche": { status: 401, body: {} },
   "/rest/v1/rpc/get_cours_d_un_objet": { status: 401, body: {} },
   "/rest/v1/rpc/get_mes_echanges": { status: 401, body: {} },
+  "/rest/v1/rpc/get_marche_a_la_une": { status: 401, body: {} },
   "/rest/v1/rpc/demander_au_marche": { status: 401, body: {} },
   "/rest/v1/rpc/vendre_au_marche": { status: 401, body: {} },
   "/rest/v1/rpc/get_village_economie": { status: 401, body: {} },

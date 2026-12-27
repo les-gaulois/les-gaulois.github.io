@@ -62,7 +62,7 @@ describe("l'annonce postée par le robot", () => {
     expect(m.appels.map((a) => `${a.method} ${a.path}`)).toEqual([`POST /channels/${SALON}/messages`]);
     expect([...m.appels[0]!.call!.files![0]!.bytes]).toEqual([...PNG]);
     const boutons = (annonceMessage(lireAnnonce(OFFRE)!)["components"] as { components: { label: string; custom_id?: string; url?: string }[] }[])[1]!.components;
-    expect(boutons.map((b) => plain(b.label))).toEqual(["Acheter pour 1 800 statères", "Voir le marché"]);
+    expect(boutons.map((b) => plain(b.label))).toEqual(["Acheter pour 1 800 statères", "Mettre en avant", "Voir le marché"]);
     expect(boutons[0]!.custom_id).toBe("marche:acheter:54");
     expect(m.rpc.at(-1)).toEqual({ name: "marche_message_noter", args: { p_sorte: "offre", p_id: 54, p_salon: SALON, p_message: MESSAGE, p_reveil: "https://abcdefghijklmnopqrst.supabase.co/functions/v1/code-discord/marche/tic" } });
   });

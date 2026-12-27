@@ -208,6 +208,7 @@ export async function runPreflight({ url, publishableKey, secretKey, fetcher = f
     ["get_cours_du_marche", {}, "Un visiteur ne lit pas le cours du marché"],
     ["get_cours_d_un_objet", { p_emplacement: "tete", p_objet: "verification" }, "Un visiteur ne lit pas la fiche d'un objet du marché"],
     ["get_mes_echanges", {}, "Un visiteur n'a pas d'échanges au marché"],
+    ["get_marche_a_la_une", {}, "Un visiteur ne lit pas ce qui est à la une du marché"],
     ["demander_au_marche", { p_emplacement: "tete", p_objet: "verification", p_prix: 1 }, "Un visiteur ne demande rien au marché"],
     ["vendre_au_marche", { p_emplacement: "tete", p_objet: "verification", p_prix: 1 }, "Un visiteur ne vend rien au marché"],
   ] as const;

@@ -44,6 +44,8 @@ export const NATURES: Readonly<Record<string, readonly [Famille, string]>> = {
   marche_vente: ["marche", "Ventes au marché"],
   marche_demande: ["marche", "Demandes d'achat posées"],
   marche_demande_rendue: ["marche", "Demandes rendues"],
+  marche_une: ["marche", "Mises à la une"],
+  marche_une_rendue: ["marche", "Mises à la une rendues"],
   achat: ["boosters", "Achats à la boutique"],
   revente: ["forge", "Reventes au jeu"],
   gravure: ["forge", "Gravures à la forge"],
