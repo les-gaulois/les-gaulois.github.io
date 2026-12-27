@@ -1,6 +1,6 @@
 /**
  * Le message d'une victoire, dans le salon des victoires : comme les autres messages du robot, l'image et des boutons, sans
- * texte, ou le texte seul si l'image ne se dessine pas. Le message ne mentionne que les joueurs dont il parle, et un nom ne peut ni
+ * texte, ou le texte seul si l'image ne se dessine pas. Il ne mentionne personne (choix du pilote, 27 décembre 2026), et un nom ne peut ni
  * le mettre en forme ni y glisser un lien. Ce qui part, et quand : `victoires.ts`.
  *
  * Le nom français de la carte et sa vignette viennent d'OpenFront, sous licence CC BY-SA 4.0 : l'image les crédite elle-même,
@@ -8,7 +8,6 @@
  * texte de secours aussi (voir NOTICE.md).
  */
 import { imageMessage, postWithImage, textMessage } from "./discord-post";
-import type { Mentions } from "./mentions-discord";
 import { fmtCount, fmtInt, fmtScore } from "./format";
 import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import { mapKey, mapLabel } from "./map-names";
@@ -149,13 +148,12 @@ export interface VictorySendDeps {
   renderImage: (victory: Victory) => Promise<RenderedImage>;
   tag: string;
   siteUrl: string;
-  mentions?: Mentions;
   fetch: typeof fetch;
   log: (line: string) => void;
 }
 
 /** Envoie le message en image, ou en texte si elle ne se dessine pas : voir `postWithImage`. Un échec se retente au passage suivant. */
-export function sendVictory({ link, victory, renderImage, tag, siteUrl, mentions, fetch, log }: VictorySendDeps): Promise<boolean> {
+export function sendVictory({ link, victory, renderImage, tag, siteUrl, fetch, log }: VictorySendDeps): Promise<boolean> {
   return postWithImage({
     link,
     label: "Victoires",
@@ -165,7 +163,6 @@ export function sendVictory({ link, victory, renderImage, tag, siteUrl, mentions
       const filename = `victoire-${victory.id.replace(/[^A-Za-z0-9]/g, "")}.${gif ? "gif" : "png"}`;
       return { payload: victoryPayload(victory, tag, siteUrl, { alt, filename }), png, filename };
     },
-    mentions,
     fetch,
     log,
   });

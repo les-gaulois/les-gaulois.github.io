@@ -37,7 +37,6 @@ import { ApiClient } from "../src/lib/pipeline";
 import { FICHIER_PASSAGE, fichiersDeLaPartie, lirePassage } from "../src/lib/rejeu-openfront";
 import { MAX_OCTETS_FILM_BRUT_GZ, ouvrirFilmBrut } from "../src/lib/rejeu/film-brut";
 import { parseNoted } from "../src/lib/salon-discord";
-import { mentionsDuPassage } from "../src/lib/mentions-discord";
 import { salonLink } from "../src/lib/salon-lien";
 import type { StoredSession } from "../src/lib/schemas";
 import { garderSessionsDuPassage, SESSIONS_DU_PASSAGE } from "../src/lib/sessions-du-passage";
@@ -77,7 +76,6 @@ if (!isWebhookUrl(link)) {
 // Les sessions lues sur l'API à ce passage, gardées pour l'étape des statères une fois l'envoi fini.
 let lues: { sessions: StoredSession[]; lecture: Date } | null = null;
 try {
-  const mentionsDe = mentionsDuPassage();
   // Les deux copies réunies : une victoire notée dans l'une ne repart pas, même si l'enregistrement sur main a échoué. Une copie
   // illisible est ignorée ; sans aucune, les victoires du moment servent de départ.
   const cached = parseNoted(VictoryState, readText(CACHED_STATE_FILE), "elle est ignorée");
@@ -190,7 +188,6 @@ try {
       }
       const partie = { id: session.gameId, start: session.gameStart, map: game.info.config.gameMap };
       const accepted = await sendUtility({
-        mentions: mentionsDe("joueurs", lignes.map((l) => l.id)),
         link,
         partie,
         lignes,
@@ -213,7 +210,6 @@ try {
     isMember: (publicID) => isClanMember(api, publicID, clan.tag),
     send: (victory) =>
       sendVictory({
-        mentions: mentionsDe("joueurs", victory.crew.map((p) => p.id)),
         link,
         victory,
         renderImage: async (v) => {

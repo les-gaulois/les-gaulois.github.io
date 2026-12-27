@@ -17,7 +17,6 @@
  */
 import { z } from "zod";
 import { imageMessage, postWithImage, textMessage } from "./discord-post";
-import type { Mentions } from "./mentions-discord";
 import { fmtInt } from "./format";
 import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import { mapLabel } from "./map-names";
@@ -200,13 +199,12 @@ export interface UtilitySendDeps {
   renderImage: () => Promise<RenderedImage>;
   tag: string;
   siteUrl: string;
-  mentions?: Mentions;
   fetch: typeof fetch;
   log: (line: string) => void;
 }
 
 /** Envoie le score en image, ou en texte si elle ne se dessine pas. `false` : Discord ne l'a pas accepté. */
-export function sendUtility({ link, partie, lignes, renderImage, tag, siteUrl, mentions, fetch, log }: UtilitySendDeps): Promise<boolean> {
+export function sendUtility({ link, partie, lignes, renderImage, tag, siteUrl, fetch, log }: UtilitySendDeps): Promise<boolean> {
   return postWithImage({
     link,
     label: "Utilité",
@@ -216,7 +214,6 @@ export function sendUtility({ link, partie, lignes, renderImage, tag, siteUrl, m
       const filename = `utilite-${partie.id.replace(/[^A-Za-z0-9]/g, "")}.png`;
       return { payload: utilityPayload(partie, lignes, tag, siteUrl, { alt, filename }), png, filename };
     },
-    mentions,
     fetch,
     log,
   });

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { imageMessage, postWithImage, textMessage } from "../../src/lib/discord-post";
 import { avecMentions, mentionsDuPassage } from "../../src/lib/mentions-discord";
@@ -67,5 +68,9 @@ describe("les mentions sur Discord", () => {
     const base = { sorte: "offre", id: 4, salon: B, prix: 100, alt: "x" };
     expect(annonceMessage(lireAnnonce({ ...base, mention: A })!)).toMatchObject({ allowed_mentions: { parse: [], users: [A] }, components: [{ type: 10, content: `<@${A}>` }, { type: 12 }, { type: 1 }] });
     for (const mention of [undefined, null, "@everyone"]) expect(annonceMessage(lireAnnonce({ ...base, mention })!)).toMatchObject({ allowed_mentions: { parse: [] }, components: [{ type: 12 }, { type: 1 }] });
+  });
+
+  it("jamais sur une victoire ni sur un score d'utilité : choix du pilote, 27 décembre 2026", () => {
+    for (const f of ["scripts/envoyer-victoires.ts", "src/lib/victoires-discord.ts", "src/lib/victoires-utilite.ts"]) expect(readFileSync(f, "utf8"), f).not.toMatch(/mentions-discord|mentionsDe/);
   });
 });
