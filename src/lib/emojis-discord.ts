@@ -89,9 +89,21 @@ export function vignetteSvg(icone: IconePartieNom): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${VIGNETTE_SIZE}" height="${VIGNETTE_SIZE}" viewBox="0 0 ${VIGNETTE_SIZE} ${VIGNETTE_SIZE}" shape-rendering="crispEdges">${tile}${rects}</svg>`;
 }
 
+/**
+ * Le blason bleu blanc rouge du bouton « REJOINDRE LE CLAN », sous l'image de bienvenue (27 décembre 2026) : Discord ne donne
+ * qu'une couleur à un bouton, les trois sont dans son émoji. Onze cases, cernées de marine pour se lire sur le bouton bleu.
+ */
+export const EMOJI_DU_BLASON = "gal_blason";
+export const blasonSvg = (): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${EMOJI_SIZE}" height="${EMOJI_SIZE}" viewBox="0 0 11 11" shape-rendering="crispEdges">` +
+  `<path d="M1 0h9v7h-1v2h-2v2h-3v-2h-2v-2h-1z" fill="#0a1230"/><path d="M2 1h2v7h-1v-2h-1z" fill="#0b5fff"/><path d="M4 1h3v9h-3z" fill="#f6f8ff"/><path d="M7 1h2v5h-1v2h-1z" fill="#ff1a2e"/></svg>`;
+
+/** Tous les émojis que le site publie, avec leur dessin. */
+export const tousLesEmojis = (): { name: string; svg: string }[] => [...DISCORD_EMOJIS.map((e) => ({ name: e.name, svg: emojiSvg(e.icone) })), ...EMOJIS_DES_BOOSTERS.map((e) => ({ name: e.name, svg: boosterSvg(e.sorte) })), { name: EMOJI_DU_BLASON, svg: blasonSvg() }];
+
 /** L'adresse d'une image d'icône sur le site, avec la version de son dessin : Discord ne garde pas l'ancienne. */
 const versioned = (path: string, svg: string): string => `${path}?v=${createHash("sha256").update(svg).digest("hex").slice(0, 12)}`;
 
 /** Ce que l'index des commandes (`/commandes.json`) donne à la fonction : où lire chaque émoji et chaque vignette. */
-export const emojiEntries = (): { name: string; image: string }[] => [...DISCORD_EMOJIS.map((e) => ({ name: e.name, svg: emojiSvg(e.icone) })), ...EMOJIS_DES_BOOSTERS.map((e) => ({ name: e.name, svg: boosterSvg(e.sorte) }))].map(({ name, svg }) => ({ name, image: versioned(`/commandes/emojis/${name}.png`, svg) }));
+export const emojiEntries = (): { name: string; image: string }[] => tousLesEmojis().map(({ name, svg }) => ({ name, image: versioned(`/commandes/emojis/${name}.png`, svg) }));
 export const vignetteEntries = (): { name: string; image: string }[] => VIGNETTE_ICONES.map((icone) => ({ name: icone, image: versioned(`/commandes/vignettes/${icone}.png`, vignetteSvg(icone)) }));

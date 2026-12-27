@@ -97,8 +97,8 @@ jobs:
     runs-on: ubuntu-latest
     # La somme des délais des étapes, achats du village compris (15 novembre 2026), puis le marché (19 novembre 2026), puis
     # les messages du trop-payé rendu et les victoires en duel (22 novembre 2026), puis le GIF de la main de Gaulois
-    # (30 novembre 2026).
-    timeout-minutes: 32
+    # (30 novembre 2026), puis le GIF de bienvenue (27 décembre 2026).
+    timeout-minutes: 37
     permissions:
       contents: write
     steps:
@@ -114,11 +114,12 @@ jobs:
       # serveur Discord, poste une image de bienvenue pour chaque arrivée de moins de deux heures, puis retire le message de
       # Discord. Avec le jeton du robot (secret DISCORD_BOT_TOKEN) ; sans lui, l'étape ne fait rien. Rien n'est noté dans le
       # dépôt : le salon dit lui-même ce qui reste à faire. Une panne de Discord ne bloque rien : le passage suivant réessaie.
-      # Juste après chaque image, il salue aussi le nouveau venu dans le salon général, avec quelques Gaulois du village : leurs
-      # tenues se lisent au serveur du site (SUPABASE_URL, SUPABASE_SECRET_KEY) ; sans eux, l'image part sans Gaulois.
+      # Juste après chaque image, il salue aussi le nouveau venu dans le salon général, avec un GIF où cinq Gaulois du village le
+      # saluent : leurs tenues se lisent au serveur du site (SUPABASE_URL, SUPABASE_SECRET_KEY) ; sans eux, l'image part sans
+      # Gaulois. La fonction code-discord le poste, pour que son bouton ouvre le formulaire du ticket.
       - name: Accueillir les arrivées sur Discord
         continue-on-error: true
-        timeout-minutes: 2
+        timeout-minutes: 4
         run: npm run arrivees:accueillir
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}

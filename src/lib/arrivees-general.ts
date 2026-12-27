@@ -1,6 +1,6 @@
 /**
  * Le salut du salon général : quand le robot des arrivées accueille un nouveau venu dans « nouveaux », il le salue aussi dans
- * le salon général du serveur Discord du clan, en le mentionnant, avec une image et quatre conseils pour commencer. Demandé
+ * le salon général du serveur Discord du clan, en le mentionnant, avec une image et deux conseils pour commencer. Demandé
  * par le pilote le 14 novembre 2026, sur le modèle du message d'un autre robot (« Ho ! Un nouveau membre ! », les tickets
  * pour rejoindre le clan, le vocal, le Staff et les membres certifiés, « ramener d'autres compagnons »).
  *
@@ -12,6 +12,7 @@
  */
 import type { IconePartieNom } from "./icones-parties";
 import { stableHash, type Phrase } from "./arrivees";
+import { PAYSAGES, type Paysage } from "./paysage-cases";
 
 /** L'espace insécable devant « : », « ? » et « ! » : la phrase ne se coupe jamais là. */
 const NBSP = String.fromCharCode(0xa0);
@@ -116,25 +117,22 @@ export interface GeneralTip {
 }
 
 /**
- * Les quatre conseils, repris du message que le pilote a montré le 14 novembre 2026, en plus court. Ils ne promettent rien de
- * plus que lui : le ticket pour rejoindre le clan (le formulaire « Rejoindre le clan » du guichet demande le pseudo OpenFront),
- * le vocal, le Staff et les membres certifiés pour les questions. Le salon du tutoriel des rangs, que ce message citait, n'existe
- * plus pour Discord (« #inconnu ») : il n'est pas repris.
+ * Les deux conseils. Ils étaient quatre, repris du message que le pilote a montré le 14 novembre 2026 ; le 27 décembre 2026,
+ * il a retiré « Une question ? » et « Amuse-toi bien », et mis sous l'image un bouton qui ouvre le formulaire du ticket.
  */
 export const GENERAL_TIPS: readonly GeneralTip[] = [
-  { icone: "porte", titre: "Rejoindre le clan", texte: "Ouvre un ticket avec ton pseudo OpenFront" },
-  { icone: "feu", titre: "Viens en vocal", texte: "Pour jouer avec les autres joueurs du clan" },
-  { icone: "corbeau", titre: `Une question${NBSP}?`, texte: "Demande au Staff ou à un membre certifié" },
-  { icone: "cor", titre: "Amuse-toi bien", texte: `Et ramène d'autres compagnons${NBSP}!` },
+  { icone: "porte", titre: "Rejoindre le clan", texte: "Clique sur le bouton juste sous l'image" },
+  { icone: "feu", titre: "Viens en vocal", texte: "Pour jouer avec les autres Gaulois" },
 ];
 
 /**
  * Ce que l'image dit, pour un lecteur d'écran. `fullName` : le nom entier du joueur. `gaulois` : combien de Gaulois du village
  * ont été proposés au dessin ; sans eux, la bande du village n'a ni Gaulois ni bulle, et la description n'en parle pas.
  */
-export function generalAlt(fullName: string, tag: string, gaulois = 0): string {
+export function generalAlt(fullName: string, tag: string, gaulois = 0, anime = false): string {
   const lower = (text: string) => text.charAt(0).toLocaleLowerCase("fr") + text.slice(1);
   const tips = GENERAL_TIPS.map((tip) => `${tip.titre.replace(/[\s?!]+$/u, "")} : ${lower(tip.texte.replace(/[\s!]+$/u, ""))}.`).join(" ");
+  if (anime) return `Image animée de bienvenue du clan [${tag}]. Ho ! Un nouveau membre : ${fullName}. ${tips}${gaulois > 0 ? " En bas, des Gaulois du clan lèvent les bras chacun leur tour et lui souhaitent la bienvenue." : ""}`.slice(0, 1024);
   const village = gaulois > 0 ? " En bas, devant la palissade du village, des Gaulois du clan lui disent coucou." : " En bas, la palissade du village.";
   return `Image de bienvenue du clan [${tag}]. Ho ! Un nouveau membre : ${fullName}. ${tips}${village}`.slice(0, 1024);
 }
@@ -156,28 +154,87 @@ export interface VillageMember {
  * mêmes pour une arrivée, d'autres pour la suivante, et chacun a sa chance. Un pseudo en double ne paraît qu'une fois. Ce
  * n'est pas du temps réel : personne n'est dit « en ligne ».
  */
-export function greeters<T>(members: readonly VillageMember[], tenues: ReadonlyMap<string, T>, seed: string, max: number): { nom: string; tenue: T }[] {
+export function greeters<T>(members: readonly VillageMember[], tenues: ReadonlyMap<string, T>, seed: string, max: number): { id: string; nom: string; tenue: T }[] {
   const seenIds = new Set<string>();
   const seenNames = new Set<string>();
-  const candidates: { nom: string; tenue: T; rang: number }[] = [];
+  const candidates: { id: string; nom: string; tenue: T; rang: number }[] = [];
   for (const member of members) {
     const tenue = tenues.get(member.id);
     const nom = member.nom.trim();
     if (tenue === undefined || nom === "" || seenIds.has(member.id) || seenNames.has(nom.toLocaleLowerCase("fr"))) continue;
     seenIds.add(member.id);
     seenNames.add(nom.toLocaleLowerCase("fr"));
-    candidates.push({ nom, tenue, rang: stableHash(`salut:${seed}:${member.id}`) });
+    candidates.push({ id: member.id, nom, tenue, rang: stableHash(`salut:${seed}:${member.id}`) });
   }
   return candidates
     .sort((a, b) => a.rang - b.rang)
     .slice(0, Math.max(0, max))
-    .map(({ nom, tenue }) => ({ nom, tenue }));
+    .map(({ id, nom, tenue }) => ({ id, nom, tenue }));
 }
+
+/* ---------- L'ambiance et les mots d'accueil du GIF ---------- */
+
+/** Un paysage du jeu, de jour ou de nuit : seize ambiances. */
+export interface Ambiance {
+  lieu: Paysage;
+  nuit: boolean;
+}
+export const AMBIANCES: readonly Ambiance[] = PAYSAGES.flatMap((lieu) => [
+  { lieu, nuit: true },
+  { lieu, nuit: false },
+]);
+
+/**
+ * L'ambiance d'une arrivée, tirée du numéro de son message, et jamais au même lieu que l'arrivée d'avant. `avant` : les numéros des
+ * arrivées déjà accueillies, relus sur les images du salon « nouveaux », dans n'importe quel ordre. Le robot ne garde rien : il
+ * refait le tirage de chacune, de la plus ancienne à la plus récente. Seul le lieu change quand il se répète : le tirage d'une
+ * arrivée ne dépend presque jamais de celles d'avant, et reste le même quand les plus vieilles images quittent la lecture.
+ */
+export function ambianceDe(messageId: string, avant: readonly string[] = []): Ambiance {
+  const ids = [...new Set(avant)].filter((id) => /^[0-9]{1,20}$/.test(id) && BigInt(id) < BigInt(messageId)).sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
+  let lieu = -1;
+  for (const id of [...ids, messageId]) {
+    const tire = stableHash(`lieu:${id}`) % PAYSAGES.length;
+    lieu = tire === lieu ? (tire + 3) % PAYSAGES.length : tire;
+  }
+  return { lieu: PAYSAGES[lieu]!, nuit: stableHash(`nuit:${messageId}`) % 2 === 0 };
+}
+
+/** Ce que disent les Gaulois, chacun un mot différent (demande du pilote, 27 décembre 2026 : « au lieu d'être toujours coucou »). */
+export const MOTS_D_ACCUEIL: readonly string[] = [
+  "Coucou !",
+  "Salut !",
+  "Bienvenue !",
+  "Te voilà !",
+  "Entre donc !",
+  "Ho, du renfort !",
+  "Enfin toi !",
+  "Installe-toi !",
+  "Ravi de te voir !",
+  "Un de plus !",
+  "Viens par ici !",
+  "On t'attendait !",
+  "Belle arrivée !",
+  "Fais comme chez toi !",
+].map((mot) => mot.replace(" !", `${NBSP}!`));
+
+/** `combien` mots différents, toujours les mêmes pour une arrivée. */
+export const motsDAccueil = (seed: string, combien: number): string[] =>
+  MOTS_D_ACCUEIL.map((mot) => ({ mot, rang: stableHash(`mot:${seed}:${mot}`) }))
+    .sort((a, b) => a.rang - b.rang)
+    .slice(0, combien)
+    .map(({ mot }) => mot);
 
 /* ---------- Le message ---------- */
 
 /** Le nom du fichier de l'image du salon général. Rien ne le relit : le salut ne part qu'une fois, juste après l'image de « nouveaux ». */
 export const GENERAL_FILENAME = "bienvenue-gaulois.png";
+export const GENERAL_GIF_FILENAME = "bienvenue-gaulois.gif";
+/** Le bon nom pour ces octets : un GIF commence toujours par « GIF8 ». */
+export const generalFilename = (image: Uint8Array): string => (String.fromCharCode(...image.subarray(0, 4)) === "GIF8" ? GENERAL_GIF_FILENAME : GENERAL_FILENAME);
+
+/** Le bouton, écrit comme le pilote l'a demandé. */
+export const JOIN_LABEL = "REJOINDRE LE CLAN";
 
 export interface LinkButton {
   label: string;
@@ -188,12 +245,14 @@ export interface LinkButton {
 export const channelUrl = (guildId: string, channelId: string): string => `https://discord.com/channels/${guildId}/${channelId}`;
 
 /**
- * Les boutons sous l'image : le salon des tickets, s'il a été trouvé, et le site du clan. Des liens seulement : un clic ne fait
- * rien d'autre qu'ouvrir.
+ * Les boutons de secours, quand « Le Gaulois » n'a pas pu poster l'image avec son bouton à formulaire (`arrivees-robot.ts`).
+ * Des liens seulement : « REJOINDRE LE CLAN » mène au salon des tickets s'il a été trouvé, sinon à la page Rejoindre du site,
+ * car l'image parle toujours de ce bouton.
  */
 export function generalButtons(guildId: string, ticketChannelId: string | null, siteUrl: string): LinkButton[] {
   const buttons: LinkButton[] = [];
-  if (ticketChannelId) buttons.push({ label: "Salon des tickets", url: channelUrl(guildId, ticketChannelId) });
+  if (ticketChannelId) buttons.push({ label: JOIN_LABEL, url: channelUrl(guildId, ticketChannelId) });
+  else if (siteUrl) buttons.push({ label: JOIN_LABEL, url: `${siteUrl.replace(/\/$/, "")}/rejoindre` });
   if (siteUrl) buttons.push({ label: "Le site du clan", url: siteUrl });
   return buttons;
 }
@@ -203,12 +262,12 @@ export function generalButtons(guildId: string, ticketChannelId: string | null, 
  * modèle du pilote ; puis l'image et ses boutons. Personne d'autre ne peut être mentionné, même si un nom ressemblait à
  * « @everyone ». Pas de message discret : le salut doit se voir.
  */
-export function generalPayload(userId: string, alt: string, buttons: readonly LinkButton[]): Record<string, unknown> {
+export function generalPayload(userId: string, alt: string, buttons: readonly LinkButton[], filename = GENERAL_FILENAME): Record<string, unknown> {
   if (!/^[0-9]{17,20}$/.test(userId)) throw new Error("numéro de joueur inattendu");
   return {
     content: `<@${userId}>`,
     allowed_mentions: { parse: [], users: [userId] },
-    attachments: [{ id: 0, filename: GENERAL_FILENAME, description: alt }],
+    attachments: [{ id: 0, filename, description: alt }],
     ...(buttons.length > 0 ? { components: [{ type: 1, components: buttons.map(({ label, url }) => ({ type: 2, style: 5, label, url })) }] } : {}),
   };
 }

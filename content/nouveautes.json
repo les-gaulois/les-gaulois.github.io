@@ -2,6 +2,12 @@
   {
     "date": "2026-12-27",
     "kind": "ameliore",
+    "title": "Une bienvenue animée sur Discord",
+    "body": "Au salon général, chaque nouveau venu a son GIF : cinq Gaulois du clan dans leur tenue du moment, un décor qui change, et un bouton qui ouvre la demande pour rejoindre le clan."
+  },
+  {
+    "date": "2026-12-27",
+    "kind": "ameliore",
     "title": "Les ventes du marché en couleur sur Discord",
     "body": "Chaque image prend la couleur de la rareté de l'objet, et dit, quand c'est le cas, de combien il est moins cher que son prix de référence.",
     "link": {

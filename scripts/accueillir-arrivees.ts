@@ -33,8 +33,11 @@ try {
   // Chargés seulement ici : sans jeton, le passage ne lit ni police ni logo.
   const { GazetteFonts } = await import("../src/lib/gazette-image");
   const { arrivalAlt, renderArrival, WarriorAssets } = await import("../src/lib/arrivees-image");
-  const { GENERAL_TIPS, generalAlt, greeters } = await import("../src/lib/arrivees-general");
+  const { ambianceDe, GENERAL_TIPS, generalAlt, greeters, motsDAccueil } = await import("../src/lib/arrivees-general");
   const { GENERAL_GAULOIS_MAX, renderGeneral } = await import("../src/lib/arrivees-general-image");
+  const { renderSalutGif } = await import("../src/lib/arrivees-general-gif");
+  const { posterLeSalut } = await import("../src/lib/arrivees-robot");
+  const { lireFamiliersDesJoueurs } = await import("../src/lib/familiers-joueurs");
   const { avecOuSansGaulois, gauloisDuPassage } = await import("../src/lib/gaulois-envois");
   const { loadMembers } = await import("../src/lib/data");
   const root = process.cwd();
@@ -45,6 +48,7 @@ try {
   // lecture par passage, au premier salut ; un passage sans arrivée ne lit rien.
   const villageois = (loadMembers()?.members ?? []).flatMap((m) => (m.username && m.publicId ? [{ id: m.publicId, nom: m.username }] : []));
   const gauloisDe = gauloisDuPassage();
+  const serveur = { url: (process.env["SUPABASE_URL"] ?? "").trim(), key: (process.env["SUPABASE_SECRET_KEY"] ?? "").trim() };
   const result = await arrivalsPass({
     token,
     guildId,
@@ -60,17 +64,29 @@ try {
     secretUrl: `${clan.links.source}/settings/secrets/actions/DISCORD_BOT_TOKEN`,
     // Le salut du salon général : une autre image que celle de « nouveaux », avec le même nom et la même photo, et les conseils.
     general: {
-      render: async (drawing, avatar, seed) => {
-        // Le dessin refait sans Gaulois, s'il échoue avec eux, n'en propose plus aucun : la description suit.
+      render: async (drawing, avatar, seed, avant) => {
+        // Le GIF, puis, s'il ne se dessine pas, l'image fixe. Le dessin refait sans Gaulois, s'il échoue avec eux, n'en propose plus aucun : la description suit.
         let gaulois = 0;
-        const png = await avecOuSansGaulois(await gauloisDe(villageois.map((v) => v.id)), (tenues) => {
+        const tenuesDuVillage = await gauloisDe(villageois.map((v) => v.id));
+        const image = await avecOuSansGaulois(tenuesDuVillage, async (tenues) => {
           const choisis = greeters(villageois, tenues, seed, GENERAL_GAULOIS_MAX);
           gaulois = choisis.length;
+          try {
+            const { familiers, warning } = await lireFamiliersDesJoueurs(choisis.map((c) => c.id), serveur.url, serveur.key);
+            if (warning) console.log(`Salon général : ${warning}.`);
+            const debout = choisis.map((c) => ({ nom: c.nom, tenue: c.tenue, familier: familiers.get(c.id) ?? null }));
+            return await renderSalutGif({ name: drawing.name, tips: GENERAL_TIPS, ambiance: ambianceDe(seed, avant), gaulois: debout, mots: motsDAccueil(seed, debout.length) }, fonts, warrior, avatar, root);
+          } catch (e) {
+            // Le type de l'erreur seulement : le journal est public.
+            console.log(`::warning::Salon général : le GIF ne s'est pas dessiné (${e instanceof Error ? e.name : "erreur inconnue"}), l'image fixe le remplace.`);
+          }
           return renderGeneral({ name: drawing.name, decor: drawing.decor, tips: GENERAL_TIPS, siteUrl: clan.links.site, gaulois: choisis }, fonts, warrior, avatar);
         });
-        return { png, gaulois };
+        return { image, gaulois };
       },
-      alt: (fullName, gaulois) => generalAlt(fullName, clan.tag, gaulois),
+      alt: (fullName, gaulois, anime) => generalAlt(fullName, clan.tag, gaulois, anime),
+      // « Le Gaulois » poste le salut : son bouton ouvre le formulaire du ticket.
+      ...(serveur.url && serveur.key ? { poster: (salut) => posterLeSalut({ ...serveur, fetch }, salut) } : {}),
       siteUrl: clan.links.site,
     },
   });

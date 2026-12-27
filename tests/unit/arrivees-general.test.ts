@@ -80,7 +80,7 @@ describe("le message du salon général", () => {
         {
           type: 1,
           components: [
-            { type: 2, style: 5, label: "Salon des tickets", url: `https://discord.com/channels/${GUILD}/100000000000000009` },
+            { type: 2, style: 5, label: "REJOINDRE LE CLAN", url: `https://discord.com/channels/${GUILD}/100000000000000009` },
             { type: 2, style: 5, label: "Le site du clan", url: "https://les-gaulois.github.io" },
           ],
         },
@@ -90,8 +90,11 @@ describe("le message du salon général", () => {
     expect(payload["flags"]).toBeUndefined();
   });
 
-  it("sans salon des tickets, garde seulement le bouton du site", () => {
-    expect(generalButtons(GUILD, null, "https://les-gaulois.github.io")).toEqual([{ label: "Le site du clan", url: "https://les-gaulois.github.io" }]);
+  it("sans salon des tickets, « REJOINDRE LE CLAN » mène à la page du site", () => {
+    expect(generalButtons(GUILD, null, "https://les-gaulois.github.io")).toEqual([
+      { label: "REJOINDRE LE CLAN", url: "https://les-gaulois.github.io/rejoindre" },
+      { label: "Le site du clan", url: "https://les-gaulois.github.io" },
+    ]);
     expect(generalPayload(USER, "ALT", [])["components"]).toBeUndefined();
     expect(channelUrl(GUILD, "100000000000000009")).toBe(`https://discord.com/channels/${GUILD}/100000000000000009`);
   });
@@ -101,16 +104,18 @@ describe("le message du salon général", () => {
     expect(() => generalPayload(`${USER}> @everyone <@${USER}`, "ALT", [])).toThrow();
   });
 
-  it("décrit l'image entière pour les lecteurs d'écran : le titre, le nom entier et les quatre conseils", () => {
+  it("décrit l'image entière pour les lecteurs d'écran : le titre, le nom entier et les deux conseils", () => {
     const alt = generalAlt("Brennos 🐉", "GAL");
     expect(alt).toBe(
-      "Image de bienvenue du clan [GAL]. Ho ! Un nouveau membre : Brennos 🐉. Rejoindre le clan : ouvre un ticket avec ton pseudo OpenFront. Viens en vocal : pour jouer avec les autres joueurs du clan. Une question : demande au Staff ou à un membre certifié. Amuse-toi bien : et ramène d'autres compagnons. En bas, la palissade du village.",
+      "Image de bienvenue du clan [GAL]. Ho ! Un nouveau membre : Brennos 🐉. Rejoindre le clan : clique sur le bouton juste sous l'image. Viens en vocal : pour jouer avec les autres Gaulois. En bas, la palissade du village.",
     );
+    expect(generalAlt("Brennos", "GAL", 5, true)).toMatch(/^Image animée de bienvenue.*Brennos.*juste sous l'image.*lèvent les bras chacun leur tour/);
+    expect(generalAlt("Brennos", "GAL", 0, true)).not.toContain("Gaulois du clan");
     expect(alt.length).toBeLessThanOrEqual(1024);
   });
 
-  it("reprend les conseils du modèle du pilote, sans le salon du tutoriel que Discord ne connaît plus", () => {
-    expect(GENERAL_TIPS.map((tip) => tip.titre.replace(/\s/g, " "))).toEqual(["Rejoindre le clan", "Viens en vocal", "Une question ?", "Amuse-toi bien"]);
+  it("garde les deux conseils que le pilote a gardés", () => {
+    expect(GENERAL_TIPS.map((tip) => tip.titre.replace(/\s/g, " "))).toEqual(["Rejoindre le clan", "Viens en vocal"]);
     for (const tip of GENERAL_TIPS) expect(ICONES_PARTIES[tip.icone]).toBeDefined();
     expect(GENERAL_TIPS.map((tip) => tip.texte).join(" ")).not.toMatch(/tuto|inconnu|rang|plutonium/i);
   });

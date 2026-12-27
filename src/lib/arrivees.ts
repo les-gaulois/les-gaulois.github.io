@@ -210,6 +210,8 @@ export interface ArrivalPlan {
   tasks: ArrivalTask[];
   /** Les styles des dernières images du robot, de la plus récente à la plus ancienne. */
   recent: PastStyle[];
+  /** Les numéros des arrivées dont l'image est dans le salon. */
+  accueillies: string[];
   /** Les messages d'arrivée laissés tels quels, et pourquoi. Aucun nom n'y est écrit. */
   left: { id: string; reason: string }[];
   /** Les arrivées remises au passage suivant : plus de cinq images d'un coup. */
@@ -267,7 +269,7 @@ export function arrivalPlan(messages: readonly ChannelMessage[], botId: string, 
     welcomed.add(message.author.id);
     tasks.push({ message, posted: false });
   }
-  return { tasks, recent, left, later };
+  return { tasks, recent, accueillies: [...replaced], left, later };
 }
 
 /* ---------- Le nom à écrire ---------- */

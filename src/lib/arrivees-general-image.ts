@@ -1,6 +1,7 @@
 /**
- * L'image du salut du salon général (`arrivees-general.ts`) : « Ho ! Un nouveau membre : », le nom du nouveau venu, quatre
- * conseils pour commencer, puis le village qui salue.
+ * L'image fixe du salut du salon général (`arrivees-general.ts`) : « Ho ! Un nouveau membre : », le nom du nouveau venu, les
+ * conseils pour commencer, puis le village qui salue. Depuis le 27 décembre 2026, elle n'est plus que le secours du GIF
+ * (`arrivees-general-gif.ts`), et n'a plus que deux conseils sur quatre.
  *
  * Elle part en même temps que l'étendard du salon « nouveaux » (`arrivees-image.ts`), pour la même personne : le pilote a
  * refusé qu'elle lui ressemble (« ça doit être différent, sinon ça fait doublon », 14 novembre 2026). Tout y est donc
@@ -514,6 +515,8 @@ export type GeneralFonts = Pick<GazetteFonts, "paths" | "width"> & Partial<Pick<
 
 const layoutOf = (image: GeneralImage, fonts: GeneralFonts, seal: boolean): GeneralLayout => generalLayout(image, fonts.width, seal, fonts.draws ? (char) => fonts.draws?.(char, "body") ?? true : undefined);
 
+const marksSvg = (marks: GeneralLayout["marks"]): string => marks.map((mark) => `<rect x="${n(mark.x)}" y="${n(mark.y)}" width="${n(mark.width)}" height="${n(mark.height)}" fill="${mark.color}"/>`).join("");
+
 function svgOf(image: GeneralImage, layout: GeneralLayout, fonts: GeneralFonts, assets: GeneralAssets): string {
   const text = (item: CardText) => fonts.paths(item);
   const table = tableSvg(GENERAL_WIDTH, GENERAL_HEIGHT);
@@ -529,7 +532,7 @@ function svgOf(image: GeneralImage, layout: GeneralLayout, fonts: GeneralFonts, 
     table.body +
     layout.decor.body +
     layout.tiles.map((tile) => iconSvg(tile.icon)).join("") +
-    layout.marks.map((mark) => `<rect x="${n(mark.x)}" y="${n(mark.y)}" width="${n(mark.width)}" height="${n(mark.height)}" fill="${mark.color}"/>`).join("") +
+    marksSvg(layout.marks) +
     face.body +
     seal.body +
     [...layout.texts, ...layout.extras, ...layout.pseudos, ...layout.name].map(text).join("") +
@@ -549,22 +552,43 @@ export function generalSvg(image: GeneralImage, fonts: GeneralFonts, assets: Gen
 
 /** Dessine l'image en PNG. `avatar` : la photo de profil telle que Discord la donne, ou `null` pour l'initiale du nom. */
 export async function renderGeneral(image: GeneralImage, fonts: GazetteFonts, warrior: WarriorAssets, avatar: Buffer | null): Promise<Buffer> {
-  let face: string | null = null;
-  if (avatar) {
-    try {
-      face = await avatarDataUri(avatar, PLAQUE);
-    } catch {
-      // Une photo illisible ne retient pas l'image : l'initiale la remplace.
-      face = null;
-    }
-  }
-  const assets = { ...(await warrior.load()), avatar: face };
+  const assets = { ...(await warrior.load()), avatar: await photoDuNouveau(avatar) };
   const layout = layoutOf(image, fonts, assets.warriorMask !== null);
   // Les Gaulois, case par case et sans lissage, par-dessus le dessin.
   return sharp(Buffer.from(svgOf(image, layout, fonts, assets)))
     .composite(spriteLayers(layout.gaulois, GENERAL_WIDTH, GENERAL_HEIGHT))
     .png({ compressionLevel: 9 })
     .toBuffer();
+}
+
+/**
+ * L'en-tête seul (la photo, l'invite, le titre, le nom et le sceau), sur un fond transparent : le GIF (`arrivees-general-gif.ts`)
+ * le pose sur son paysage.
+ */
+export function enTeteSvg(name: string, fonts: GeneralFonts, assets: GeneralAssets): string {
+  const image: GeneralImage = { name, decor: "etendard", tips: [], siteUrl: "" };
+  const layout = layoutOf(image, fonts, assets.warriorMask !== null);
+  const text = (item: CardText) => fonts.paths(item);
+  const face = avatarSvg(assets.avatar, initialOf(name), text);
+  const seal = sealSvg(assets.warriorMask);
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${GENERAL_WIDTH}" height="${GENERAL_HEIGHT}" viewBox="0 0 ${GENERAL_WIDTH} ${GENERAL_HEIGHT}"><defs>${face.defs}${seal.defs}</defs>` +
+    marksSvg(layout.marks) +
+    face.body +
+    seal.body +
+    [...layout.texts, ...layout.name].map(text).join("") +
+    `</svg>`
+  );
+}
+
+/** La photo de profil prête à dessiner, ou `null` : une photo illisible laisse la place à l'initiale. */
+export async function photoDuNouveau(avatar: Buffer | null): Promise<string | null> {
+  if (!avatar) return null;
+  try {
+    return await avatarDataUri(avatar, PLAQUE);
+  } catch {
+    return null;
+  }
 }
 
 /** La place d'un Gaulois posé, en pixels : pour les tests. */

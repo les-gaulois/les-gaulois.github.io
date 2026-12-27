@@ -143,9 +143,9 @@ describe("l'en-tête et le pied", () => {
 });
 
 describe("les conseils, sur le chemin de terre", () => {
-  it("écrit tous les mots des quatre conseils, chacun à sa place, sans en couper un", () => {
+  it("écrit tous les mots des conseils, chacun à sa place, sans en couper un", () => {
     const layout = generalLayout(image("Brennos"), measure);
-    expect(layout.tiles).toHaveLength(4);
+    expect(layout.tiles).toHaveLength(2);
     GENERAL_TIPS.forEach((tip, i) => {
       const tile = layout.tiles[i]!;
       const inside = layout.texts.filter((t) => tileOf(layout, t) === tile);
@@ -156,7 +156,7 @@ describe("les conseils, sur le chemin de terre", () => {
     });
     expect(layout.texts.map((t) => t.text).join(" ")).not.toContain("…");
   });
-  it("donne la même taille aux quatre titres, et la même aux quatre phrases", () => {
+  it("donne la même taille aux titres, et la même aux phrases", () => {
     const layout = generalLayout(image("Brennos"), measure);
     const inTiles = layout.texts.filter((t) => tileOf(layout, t));
     expect(new Set(inTiles.filter((t) => t.font === "strong").map((t) => t.size)).size).toBe(1);
@@ -171,11 +171,11 @@ describe("les conseils, sur le chemin de terre", () => {
       expect(a.y + a.height).toBeLessThanOrEqual(GENERAL_ZONE.y + GENERAL_ZONE.height + 0.5);
       for (const b of tiles.slice(i + 1)) expect(a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5 || a.y + a.height <= b.y + 0.5 || b.y + b.height <= a.y + 0.5).toBe(true);
     }
-    // Quatre colonnes de même largeur, de gauche à droite dans l'ordre des conseils, sur toute la zone.
-    expect(tiles.map((tile) => tile.y)).toEqual([GENERAL_ZONE.y, GENERAL_ZONE.y, GENERAL_ZONE.y, GENERAL_ZONE.y]);
+    // Des colonnes de même largeur, de gauche à droite dans l'ordre des conseils, sur toute la zone.
+    expect(tiles.map((tile) => tile.y)).toEqual(GENERAL_TIPS.map(() => GENERAL_ZONE.y));
     tiles.forEach((tile, i) => {
-      expect(tile.width).toBeCloseTo(GENERAL_ZONE.width / 4, 5);
-      expect(tile.x).toBeCloseTo(GENERAL_ZONE.x + (i * GENERAL_ZONE.width) / 4, 5);
+      expect(tile.width).toBeCloseTo(GENERAL_ZONE.width / GENERAL_TIPS.length, 5);
+      expect(tile.x).toBeCloseTo(GENERAL_ZONE.x + (i * GENERAL_ZONE.width) / GENERAL_TIPS.length, 5);
       expect(tile.height).toBe(GENERAL_ZONE.height);
     });
   });
@@ -212,11 +212,11 @@ describe("les conseils, sur le chemin de terre", () => {
       // Les couleurs du bouclier sont dans le dessin.
       expect(layout.decor.defs).toContain(GENERAL_SCENES[i]!.color);
     });
-    // Les quatre titres sur la même ligne.
+    // Les titres sur la même ligne.
     expect(new Set(layout.texts.filter((t) => tileOf(layout, t) && t.font === "strong").map((t) => t.y)).size).toBe(1);
-    // Le chemin : un seul tracé, d'un bord de la zone à l'autre, sous les quatre boucliers.
+    // Le chemin : un seul tracé, d'un bord de la zone à l'autre, sous les boucliers.
     expect(layout.decor.body).toContain(`<path d="M${GENERAL_ZONE.x} `);
-    expect(layout.decor.body.match(/<circle /g)).toHaveLength(4 * 3);
+    expect(layout.decor.body.match(/<circle /g)).toHaveLength(GENERAL_TIPS.length * 3);
     expect(layout.extras).toEqual([]);
   });
 });
@@ -371,8 +371,8 @@ describe("generalSvg", () => {
   });
   it("dessine les icônes en pixels nets, et aucun texte en police du système", () => {
     const svg = generalSvg(image("Brennos"), fakeFonts, fakeAssets);
-    // Les quatre conseils, puis les quatre huttes et le feu du village.
-    expect(svg.match(/scale\(\d+\)" shape-rendering="crispEdges"/g)).toHaveLength(4 + 5);
+    // Les conseils, puis les quatre huttes et le feu du village.
+    expect(svg.match(/scale\(\d+\)" shape-rendering="crispEdges"/g)).toHaveLength(GENERAL_TIPS.length + 5);
     expect(svg).not.toContain("<text");
     expect(svg).not.toContain("font-family");
   });
@@ -414,7 +414,7 @@ describe("le rendu, avec les vraies polices", () => {
       }
     }
   });
-  it("écrit tous les mots des quatre conseils, en trois lignes au plus par phrase, sans qu'un texte en touche un autre ni son icône", () => {
+  it("écrit tous les mots des conseils, en trois lignes au plus par phrase, sans qu'un texte en touche un autre ni son icône", () => {
     const layout = generalLayout(image("Brennos"), width, true);
     GENERAL_TIPS.forEach((tip, i) => {
       const tile = layout.tiles[i]!;

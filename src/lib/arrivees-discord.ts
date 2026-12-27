@@ -10,7 +10,8 @@
  * d'aucun joueur.
  *
  * Juste après l'image, il salue aussi le nouveau venu dans le salon général du serveur, en le mentionnant, avec une seconde
- * image et quatre conseils (`arrivees-general.ts`, demandé par le pilote le 14 novembre 2026). Il trouve ce salon à son nom ;
+ * image, un GIF, et deux conseils (`arrivees-general.ts`, demandé par le pilote le 14 novembre 2026). « Le Gaulois » le poste,
+ * pour son bouton (`arrivees-robot.ts`) ; ce robot-ci ne le fait lui-même qu'en secours. Il trouve ce salon à son nom ;
  * il n'y lit rien et n'y retire rien.
  *
  * L'ordre protège le salon : l'image d'abord, puis le retrait du message de Discord. Si le retrait échoue, le passage suivant
@@ -33,8 +34,10 @@ import {
   type Decor,
   type Phrase,
 } from "./arrivees";
-import { findChannel, GENERAL_FILENAME, GENERAL_KEYS, generalButtons, generalPayload, missingGeneralPermissions, openToEveryone, readChannels, TICKET_KEYS } from "./arrivees-general";
+import { findChannel, generalFilename, GENERAL_KEYS, generalButtons, generalPayload, missingGeneralPermissions, openToEveryone, readChannels, TICKET_KEYS } from "./arrivees-general";
+import type { SalutAPoster } from "./arrivees-robot";
 import { APPLICATION_ID as GAL_APPLICATION_ID } from "./discord-commande";
+import type { EnvoiDuRobot } from "./marche-robot";
 
 export const DISCORD_API = "https://discord.com/api/v10";
 /**
@@ -238,12 +241,18 @@ export interface ArrivalsDeps {
 
 export interface GeneralDeps {
   /**
-   * Dessine l'image du salon général en PNG, avec le même nom et la même photo que l'image de « nouveaux ». `seed` : le numéro
-   * du message d'arrivée, qui tire les Gaulois du village qui saluent. `gaulois` : combien ont été proposés au dessin.
+   * Dessine l'image du salon général, un GIF ou à défaut un PNG, avec le même nom et la même photo que l'image de « nouveaux ».
+   * `seed` : le numéro du message d'arrivée, qui tire les Gaulois, leurs mots et l'ambiance ; `avant` : ceux des arrivées déjà
+   * accueillies, pour ne pas reprendre le lieu de la précédente. `gaulois` : combien ont été proposés au dessin.
    */
-  render: (drawing: ArrivalDrawing, avatar: Buffer | null, seed: string) => Promise<{ png: Uint8Array; gaulois: number }>;
+  render: (drawing: ArrivalDrawing, avatar: Buffer | null, seed: string, avant: readonly string[]) => Promise<{ image: Uint8Array; gaulois: number }>;
+  /**
+   * Fait poster le salut par « Le Gaulois », avec le bouton qui ouvre le formulaire du ticket (`arrivees-robot.ts`). Absent, ou
+   * refusé avant l'envoi : le robot des arrivées poste lui-même, avec un lien vers les tickets.
+   */
+  poster?: (salut: SalutAPoster) => Promise<EnvoiDuRobot>;
   /** La description de l'image, pour les lecteurs d'écran. `fullName` : le nom entier du joueur ; `gaulois` : voir `render`. */
-  alt: (fullName: string, gaulois: number) => string;
+  alt: (fullName: string, gaulois: number, anime: boolean) => string;
   /** L'adresse du site, pour le bouton sous l'image. */
   siteUrl: string;
 }
@@ -299,10 +308,10 @@ function client({ token, fetch: send, wait = (ms) => new Promise((resolve) => se
   return {
     get: (path: string) => call("GET", path),
     remove: (path: string, reason: string) => call("DELETE", path, { headers: { "x-audit-log-reason": encodeURIComponent(reason) } }),
-    postImage(path: string, payload: Record<string, unknown>, png: Uint8Array, filename: string) {
+    postImage(path: string, payload: Record<string, unknown>, image: Uint8Array, filename: string) {
       const form = new FormData();
       form.append("payload_json", JSON.stringify(payload));
-      form.append("files[0]", new Blob([Buffer.from(png)], { type: "image/png" }), filename);
+      form.append("files[0]", new Blob([Buffer.from(image)], { type: filename.endsWith(".gif") ? "image/gif" : "image/png" }), filename);
       return call("POST", path, { body: form });
     },
   };
@@ -484,8 +493,8 @@ export async function arrivalsPass(deps: ArrivalsDeps): Promise<ArrivalsResult> 
     if (!tickets.found) {
       log(
         tickets.count === 0
-          ? "Salon général : aucun salon ouvert à tous ne s'appelle « ticket » ou « tickets », le salut part sans le bouton « Salon des tickets »."
-          : `Salon général : ${tickets.count} salons ouverts à tous s'appellent « ticket », le salut part sans le bouton « Salon des tickets ». Un seul doit porter ce nom.`,
+          ? "Salon général : aucun salon ouvert à tous ne s'appelle « ticket » ou « tickets », le bouton « REJOINDRE LE CLAN » mène à la page Rejoindre du site."
+          : `Salon général : ${tickets.count} salons ouverts à tous s'appellent « ticket », le bouton « REJOINDRE LE CLAN » mène à la page Rejoindre du site. Un seul doit porter ce nom.`,
       );
     }
     general = { channelId: search.found.id, ticketId: tickets.found?.id ?? null };
@@ -496,15 +505,29 @@ export async function arrivalsPass(deps: ArrivalsDeps): Promise<ArrivalsResult> 
     if (!deps.general) return;
     const target = await generalTarget();
     if (!target) return;
-    let drawn: { png: Uint8Array; gaulois: number };
+    let drawn: { image: Uint8Array; gaulois: number };
     try {
-      drawn = await deps.general.render(drawing, avatar, messageId);
+      drawn = await deps.general.render(drawing, avatar, messageId, accueillies);
     } catch (e) {
       log(`::warning::Salon général : image impossible à dessiner (${e instanceof Error ? e.message : "erreur inconnue"}), pas de salut pour cette arrivée.`);
       return;
     }
-    const payload = generalPayload(userId, deps.general.alt(fullName, drawn.gaulois), generalButtons(guildId, target.ticketId, deps.general.siteUrl));
-    const posted = await api.postImage(`/channels/${target.channelId}/messages`, payload, drawn.png, GENERAL_FILENAME);
+    const filename = generalFilename(drawn.image);
+    const alt = deps.general.alt(fullName, drawn.gaulois, filename.endsWith(".gif"));
+    if (deps.general.poster && target.ticketId) {
+      const envoi = await deps.general.poster({ salon: target.channelId, joueur: userId, arrivee: messageId, guichet: target.ticketId, alt, image: drawn.image });
+      if (envoi.etat === "poste") {
+        greeted++;
+        return;
+      }
+      if (envoi.etat === "panne") {
+        log(`::warning::Salon général : « Le Gaulois » n'a pas dit si le salut est parti (${envoi.raison}), il ne sera pas renvoyé.`);
+        return;
+      }
+      log(`::warning::Salon général : le bouton « REJOINDRE LE CLAN » mène au salon des tickets sans ouvrir le formulaire : ${envoi.raison}.`);
+    }
+    const payload = generalPayload(userId, alt, generalButtons(guildId, target.ticketId, deps.general.siteUrl), filename);
+    const posted = await api.postImage(`/channels/${target.channelId}/messages`, payload, drawn.image, filename);
     if (posted && posted.status >= 200 && posted.status < 300) {
       greeted++;
       return;
@@ -515,6 +538,7 @@ export async function arrivalsPass(deps: ArrivalsDeps): Promise<ArrivalsResult> 
   };
 
   const recent: PastStyle[] = [...plan.recent];
+  const accueillies = [...plan.accueillies];
   for (const task of plan.tasks) {
     const { message } = task;
 
@@ -575,6 +599,7 @@ export async function arrivalsPass(deps: ArrivalsDeps): Promise<ArrivalsResult> 
       // L'image est dans « nouveaux » : le salut du salon général part maintenant, une seule fois. Au passage suivant, l'image
       // déjà là dit que tout est fait pour ce joueur.
       await greet({ decor: style.decor, phrase, name: drawnAs }, avatar, fullName, message.author.id, message.id);
+      accueillies.push(message.id);
     }
 
     const removed = await api.remove(`/channels/${channelId}/messages/${message.id}`, REMOVAL_REASON);
