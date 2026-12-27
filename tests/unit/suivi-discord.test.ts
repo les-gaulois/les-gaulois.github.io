@@ -11,18 +11,19 @@ const BASE = { ok: true, id: 12, joueur: "AbCd1234", nom: "Brennos", sorte: "ora
 const dossier = (o: Record<string, unknown> = {}): DossierSuivi => lireDossier({ ...BASE, ...o })!;
 const labels = (d: DossierSuivi, p: Presence) => boutonsDuDossier(d, p).map((b) => b["label"]);
 
-function monde(sql: Record<string, Rep | ((a: Record<string, unknown>) => Rep)>, o: { membre?: number; prive?: number; poste?: number; roles?: string } = {}) {
+function monde(sql: Record<string, Rep | ((a: Record<string, unknown>) => Rep)>, o: { membre?: number; prive?: number; poste?: number; roles?: string; dessin?: number; lu?: number } = {}) {
   const rpc: { name: string; args: Record<string, unknown> }[] = [];
   const appels: { method: string; path: string; body: Record<string, unknown>; files: number }[] = [];
   const dits: string[] = [];
+  let change: Rep = null;
   const taches: Promise<unknown>[] = [];
   const discord = (method: string, path: string): DiscordReply => {
     if (path.endsWith("/roles")) return { status: 200, body: [{ id: ROLE, name: o.roles ?? "🛡️ Staff" }, { id: GUILD, name: "@everyone" }] };
     if (path.includes("/members/")) return { status: o.membre ?? 200, body: {} };
     if (path === "/users/@me/channels") return { status: 200, body: { id: PRIVE } };
     if (path === `/channels/${PRIVE}/messages`) return { status: o.prive ?? 200, body: { id: MESSAGE } };
-    if (method === "GET") return { status: 200, body: { components: [{ type: 12, items: [{ media: { url: "https://cdn.discordapp.com/a/dossier.png?ex=1" } }] }] } };
-    return { status: method === "POST" ? (o.poste ?? 200) : 200, body: { id: MESSAGE } };
+    if (method === "GET") return { status: o.lu ?? 200, body: { components: [{ type: 12, items: [{ media: { url: "https://cdn.discordapp.com/a/dossier.png?ex=1" } }] }] } };
+    return { status: method === "POST" ? (o.poste ?? 200) : (o.dessin ?? 200), body: { id: MESSAGE } };
   };
   const deps = {
     guildId: GUILD,
@@ -35,8 +36,12 @@ function monde(sql: Record<string, Rep | ((a: Record<string, unknown>) => Rep)>,
     fichierDiscord: async () => PNG,
     rpc: async (name: string, args: Record<string, unknown>) => {
       rpc.push({ name, args });
+      // Comme la base : une fois un geste accepté, « suivi_voir » rend le dossier changé.
+      if (name === "suivi_voir" && change) return change;
       const r = sql[name];
-      return typeof r === "function" ? r(args) : (r ?? null);
+      const rendu = typeof r === "function" ? r(args) : (r ?? null);
+      if (rendu?.["ok"] === true && (name === "suivi_mp" || name === "suivi_relier" || (name === "suivi_agir" && args["p_action"] !== "voir"))) change = rendu;
+      return rendu;
     },
     discord: async (method: string, path: string, call?: DiscordCall) => {
       appels.push({ method, path, body: (call?.body ?? {}) as Record<string, unknown>, files: call?.files?.length ?? 0 });
@@ -75,8 +80,9 @@ describe("ce que montre un dossier", () => {
   });
   it("donne les boutons de la maquette", () => {
     expect(labels(dossier(), "inconnu")).toEqual(["Relier son Discord", "Avertir", "Exclure", "Rien à faire", "Ses parties"]);
-    expect(labels(dossier(), "present")).toEqual(["Avertir", "Exclure", "Rien à faire", "Ses parties"]);
-    expect(labels(dossier({ sorte: "vert" }), "present")).toEqual(["Inviter à jouer", "Rien à faire", "Ses parties"]);
+    expect(labels(dossier(), "present")).toEqual(["Relier son Discord", "Avertir", "Exclure", "Rien à faire", "Ses parties"]);
+    expect(labels(dossier({ discord: JOUEUR }), "present")).toEqual(["Changer son Discord", "Avertir", "Exclure", "Rien à faire", "Ses parties"]);
+    expect(labels(dossier({ sorte: "vert", discord: JOUEUR }), "present")).toEqual(["Inviter à jouer", "Changer son Discord", "Rien à faire", "Ses parties"]);
     expect(labels(dossier({ sorte: "vert" }), "absent")).toEqual(["Relier son Discord", "Rien à faire", "Ses parties"]);
     expect(labels(dossier({ etat: "exclure" }), "inconnu")).toEqual(["C'est fait sur OpenFront", "Annuler l'exclusion", "Ses parties"]);
     for (const etat of ["exclu", "averti", "invite", "rien", "remplace"]) expect(labels(dossier({ etat }), "present")).toEqual(["Ses parties"]);
@@ -121,11 +127,17 @@ describe("l'envoi d'un dossier", () => {
     const ferme = monde({ suivi_ouvrir: { ...BASE, etat: "attente", message: null } }, { poste: 403 });
     expect(await (await suiviDossier(envoi(RECU), ferme.deps)).json()).toEqual({ ok: false, error: "discord", statut: 403 });
   });
-  it("ajoute le bilan au message", async () => {
-    const m = monde({ suivi_bilan: { ...BASE, etat: "averti", par: STAFF, le: "2026-11-24T13:36:00Z", bilan: { parties: 1, points: 50 } } });
-    const req = new Request("https://p.supabase.co/x/suivi/bilan", { method: "POST", headers: { authorization: "Bearer la-bonne-cle" }, body: JSON.stringify({ id: 12, parties: 1, points: 50 }) });
-    expect(await (await suiviBilan(req, m.deps)).json()).toEqual({ ok: true, redessine: true });
+  it("ajoute le bilan au message, et ne le note qu'une fois écrit", async () => {
+    const sql = { suivi_voir: { ...BASE, etat: "averti", par: STAFF, le: "2026-11-24T13:36:00Z" }, suivi_bilan: { ok: true } };
+    const demander = async (m: ReturnType<typeof monde>) => (await suiviBilan(new Request("https://p.supabase.co/x/suivi/bilan", { method: "POST", headers: { authorization: "Bearer la-bonne-cle" }, body: JSON.stringify({ id: 12, parties: 1, points: 50 }) }), m.deps)).json();
+    const m = monde(sql);
+    expect(await demander(m)).toEqual({ ok: true });
     expect(m.refait()).toContain("Depuis : 1 partie en team, +0,50 point");
+    const panne = monde(sql, { dessin: 500 });
+    expect(await demander(panne)).toEqual({ ok: false, error: "discord" });
+    expect(panne.rpc.map((r) => r.name)).toEqual(["suivi_voir"]);
+    // Effacé à la main : il n'y a plus rien à écrire, il ne se redemande pas sans fin.
+    expect(await demander(monde(sql, { lu: 404 }))).toEqual({ ok: true });
   });
 });
 
@@ -156,6 +168,12 @@ describe("les boutons", () => {
     expect(m.dits).toEqual([SUIVI_MESSAGES.deja_fait]);
     expect(m.refait()).toContain(`Rien à faire** par <@${APP}>`);
   });
+  it("« Avertir » sur un message périmé le remet aussi à jour", async () => {
+    const m = monde({ suivi_agir: { ok: false, error: "deja_fait" }, suivi_voir: { ...BASE, etat: "rien", par: APP, le: "2026-11-24T13:36:00Z" } });
+    expect((await clic(m, "avertir")).data["content"]).toBe(SUIVI_MESSAGES.deja_fait);
+    await m.finir();
+    expect(m.refait()).toContain("Rien à faire**");
+  });
   it("avertir ouvre une petite fenêtre, puis écrit au joueur et le note", async () => {
     const averti = { ...BASE, etat: "averti", discord: JOUEUR, par: STAFF, le: "2026-11-24T13:36:00Z", raison: "Trop peu" };
     const m = monde({ suivi_agir: (a) => (a["p_action"] === "voir" ? { ...BASE, discord: JOUEUR } : averti), suivi_voir: { ...BASE, discord: JOUEUR }, suivi_mp: { ...averti, mp: "envoye" } });
@@ -178,14 +196,14 @@ describe("les boutons", () => {
     const ferme = monde({ suivi_agir: { ...averti, discord: JOUEUR }, suivi_voir: { ...BASE, discord: JOUEUR }, suivi_mp: { ...averti, discord: JOUEUR, mp: "refuse" } }, { prive: 403 });
     await clic(ferme, "averti");
     await ferme.finir();
-    expect(ferme.rpc.at(-1)).toEqual({ name: "suivi_mp", args: { p_id: 12, p_envoye: false } });
+    expect(ferme.rpc).toContainEqual({ name: "suivi_mp", args: { p_id: 12, p_envoye: false } });
     expect(ferme.dits[0]).toContain("refuse les messages privés");
   });
   it("n'invite pas, et ne note rien, si le joueur a quitté le serveur", async () => {
     const m = monde({ suivi_voir: { ...BASE, sorte: "vert", discord: JOUEUR } }, { membre: 404 });
     await clic(m, "inviter");
     await m.finir();
-    expect(m.rpc.map((r) => r.name)).toEqual(["suivi_voir"]);
+    expect(new Set(m.rpc.map((r) => r.name))).toEqual(new Set(["suivi_voir"]));
     expect(m.dits).toEqual([SUIVI_MESSAGES.absent]);
   });
   it("relie un membre choisi, jamais un robot", async () => {

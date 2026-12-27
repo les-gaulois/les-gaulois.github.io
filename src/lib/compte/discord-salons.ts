@@ -117,7 +117,7 @@ export const ROBOT_SALON_TEXTS: readonly RobotSalonText[] = [
     // Le lien ne sert qu'à connaître le salon : « Le Gaulois » y poste lui-même, à cause des boutons.
     id: "suivi",
     title: "Le salon du suivi des joueurs",
-    intro: "Le dossier d'un joueur qui ne rapporte presque rien au clan, ou à inviter en team, avec ses boutons. Choisissez un salon privé de l'équipe gauloise, où le robot « Le Gaulois » peut voir le salon, écrire, joindre des fichiers et voir les anciens messages.",
+    intro: "Le dossier d'un joueur qui ne rapporte presque rien au clan, ou à inviter en team, avec ses boutons. Choisissez un salon privé de l'équipe gauloise, où le robot « Le Gaulois » peut voir le salon, écrire, joindre des fichiers, voir les anciens messages et mentionner tous les rôles.",
     secret: null,
     optional: true,
   },

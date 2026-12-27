@@ -174,8 +174,9 @@ export function boutonsDuDossier(d: DossierSuivi, presence: Presence): Json[] {
   const parties = { type: 2, style: 5, label: "Ses parties", url: `https://openfront.io/player/${d.joueur}` };
   if (d.etat === "exclure") return [bouton(d, "confirmer", "C'est fait sur OpenFront", 4), bouton(d, "annuler", "Annuler l'exclusion"), parties];
   if (d.etat !== "ouvert") return [parties];
-  const relier = presence === "present" ? [] : [bouton(d, "relier", "Relier son Discord")];
-  if (d.sorte === "vert") return [...(presence === "present" ? [bouton(d, "inviter", "Inviter à jouer", 3)] : relier), bouton(d, "rien", "Rien à faire"), parties];
+  // Toujours là : un mauvais choix doit pouvoir se corriger avant que l'avertissement ne parte à quelqu'un d'autre.
+  const relier = [bouton(d, "relier", d.discord ? "Changer son Discord" : "Relier son Discord")];
+  if (d.sorte === "vert") return [...(presence === "present" ? [bouton(d, "inviter", "Inviter à jouer", 3)] : []), ...relier, bouton(d, "rien", "Rien à faire"), parties];
   return [...relier, bouton(d, "avertir", "Avertir"), bouton(d, "exclure", "Exclure", 4), bouton(d, "rien", "Rien à faire"), parties];
 }
 
@@ -207,15 +208,21 @@ function adresseDeLImage(message: unknown): string | null {
   return null;
 }
 
-/** Réécrit le message du dossier dans son état du moment, avec la même image. */
-async function redessiner(d: DossierSuivi, deps: Deps): Promise<boolean> {
-  if (!d.salon || !d.message) return false;
+/** Réécrit le message du dossier, avec la même image. « parti » : il a été effacé à la main. */
+async function ecrireLeMessage(d: DossierSuivi, deps: Deps): Promise<"fait" | "parti" | "rate"> {
+  if (!d.salon || !d.message) return "rate";
   const chemin = `/channels/${d.salon}/messages/${d.message}`;
   const [presence, lu] = await Promise.all([d.etat === "ouvert" ? presenceDe(d.discord, deps) : Promise.resolve<Presence>("inconnu"), deps.discord("GET", chemin)]);
+  if (lu?.status === 404) return "parti";
   const url = adresseDeLImage(lu?.body);
   const image = url ? ((await deps.fichierDiscord?.(url)) ?? null) : null;
-  if (!image) return false;
-  return reussi(await deps.discord("PATCH", chemin, { body: dossierMessage(d, presence), files: fichier(image) }));
+  if (!image) return "rate";
+  return reussi(await deps.discord("PATCH", chemin, { body: dossierMessage(d, presence), files: fichier(image) })) ? "fait" : "rate";
+}
+
+/** Le message suit la base, relue au dernier moment : un autre geste a pu passer entre-temps. */
+async function redessiner(d: DossierSuivi, deps: Deps): Promise<boolean> {
+  return (await ecrireLeMessage(lireDossier(await deps.rpc("suivi_voir", { p_id: d.id })) ?? d, deps)) === "fait";
 }
 
 /* ---------- L'équipe gauloise ---------- */
@@ -306,9 +313,12 @@ export async function suiviBilan(req: Request, deps: Deps): Promise<Response> {
   if (refus) return refus;
   const recu = record(await req.json().catch(() => null));
   if (!recu || !entier(recu["id"]) || !entier(recu["parties"]) || !entier(recu["points"])) return json({ ok: false, error: "bilan_illisible" }, 400);
-  const d = lireDossier(await deps.rpc("suivi_bilan", { p_id: recu["id"], p_parties: recu["parties"], p_points: recu["points"] }));
+  const d = lireDossier(await deps.rpc("suivi_voir", { p_id: recu["id"] }));
   if (!d) return json({ ok: false, error: "serveur" }, 503);
-  return json({ ok: true, redessine: await redessiner(d, deps) });
+  // Écrit d'abord, noté ensuite : une panne de Discord ne fait pas perdre le bilan, le passage suivant recommence.
+  if ((await ecrireLeMessage({ ...d, bilan: { parties: recu["parties"], points: recu["points"] } }, deps)) === "rate") return json({ ok: false, error: "discord" });
+  const note = await deps.rpc("suivi_bilan", { p_id: d.id, p_parties: recu["parties"], p_points: recu["points"] });
+  return note?.["ok"] === true ? json({ ok: true }) : json({ ok: false, error: "serveur" }, 503);
 }
 
 /* ---------- Les messages privés ---------- */
@@ -365,9 +375,16 @@ export async function suiviInteraction(interaction: Json, customId: string, sent
   const data = record(interaction["data"]);
   const agir = async (action: string, plus: Json = {}) => deps.rpc("suivi_agir", { p_id: id, p_action: action, p_par: qui, p_role: await porteLeRole(interaction, deps), ...plus });
 
+  /** Une décision déjà prise par un autre : le message la montre. */
+  const rattraper = async () => {
+    const actuel = lireDossier(await deps.rpc("suivi_voir", { p_id: id }));
+    if (actuel) await ecrireLeMessage(actuel, deps);
+  };
+
   // Une fenêtre ou une liste s'ouvre tout de suite, ou jamais : seuls les droits se vérifient avant.
   if (geste === "avertir" || geste === "relier") {
     const vu = await agir("voir");
+    if (vu?.["error"] === "deja_fait") deps.background(rattraper());
     if (vu?.["ok"] !== true) return prive(vu ? refusEnMots(vu) : SUIVI_MESSAGES.down);
     if (geste === "avertir") return fenetreAvertir(id);
     return prive("Qui est ce joueur sur le serveur ?", [{ type: 1, components: [{ type: 5, custom_id: `${SUIVI_PREFIX}relie:${id}`, placeholder: "Choisir un membre", min_values: 1, max_values: 1 }] }]);
@@ -386,10 +403,7 @@ export async function suiviInteraction(interaction: Json, customId: string, sent
       return d;
     }
     await dire(r ? refusEnMots(r) : SUIVI_MESSAGES.down);
-    if (r?.["error"] === "deja_fait") {
-      const actuel = lireDossier(await deps.rpc("suivi_voir", { p_id: id }));
-      if (actuel) await redessiner(actuel, deps);
-    }
+    if (r?.["error"] === "deja_fait") await rattraper();
     return null;
   };
 
@@ -401,7 +415,7 @@ export async function suiviInteraction(interaction: Json, customId: string, sent
     const r = await deps.rpc("suivi_relier", { p_id: id, p_discord: choisi ?? null, p_par: qui, p_role: await porteLeRole(interaction, deps) });
     const d = lireDossier(r);
     if (!d) return clore(r ? refusEnMots(r) : SUIVI_MESSAGES.down);
-    deps.background(redessiner(d, deps));
+    deps.background(redessiner(d, deps).then((fait) => (fait ? undefined : dire(SUIVI_MESSAGES.image))));
     return clore(SUIVI_MESSAGES.relie);
   }
 
