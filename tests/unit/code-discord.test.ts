@@ -37,6 +37,7 @@ import {
   MESSAGES,
   PANEL_EMOJIS,
   PANEL_FILE,
+  PANEL_GIF,
   PANEL_RIGHTS,
   PANEL_ROLES,
   ROLE_AUDIT_REASON,
@@ -129,12 +130,12 @@ const COMMANDES: CommandIndex = {
     { tag: "LUX", rank: 3, ...entry("/commandes/rival-LUX.png?v=222222222222", "/rivaux") },
     { tag: "ULT", rank: 9, ...entry("/commandes/rival-ULT.png?v=333333333333", "/rivaux") },
   ],
-  roles: { image: "/commandes/roles.png?v=444444444444", alt: "Choisissez vos rôles, sur le serveur Discord du clan." },
+  roles: { image: "/commandes/roles.png?v=444444444444", alt: "Choisis tes rôles, sur le serveur Discord du clan.", gif: null, altGif: null },
   boosters: { image: "/commandes/boosters.png?v=777777777777", alt: "Un booster de loterie.", gif: "/commandes/boosters.gif?v=777777777777" },
   objets: { "tete/bob": { nom: "Bob", image: "/commandes/objet-tete-bob.png?v=999999999999" } },
   rappels: [{ nombre: 3, image: "/commandes/rappel-3.png?v=888888888888", alt: "3 boosters t'attendent." }],
   // Les émojis du robot et les vignettes, comme le site les publie (`src/lib/emojis-discord.ts`).
-  emojis: ["gal_cor", "gal_cadeau", "gal_epees", "gal_bouclier", "gal_casque", "gal_porte", "gal_corbeau", "gal_poignard", "gal_tour", "gal_cle"].map((name) => ({ name, image: `/commandes/emojis/${name}.png?v=555555555555` })),
+  emojis: ["gal_role_cor", "gal_role_cadeau", "gal_role_epees", "gal_role_bouclier", "gal_porte", "gal_corbeau", "gal_poignard", "gal_tour", "gal_cle"].map((name) => ({ name, image: `/commandes/emojis/${name}.png?v=555555555555` })),
   vignettes: ["cor", "cadeau", "epees", "bouclier", "porte", "corbeau", "poignard"].map((name) => ({ name, image: `/commandes/vignettes/${name}.png?v=666666666666` })),
 };
 /** Le numéro de l'application et de son robot dans les tests, que la fonction lit dans le jeton. */
@@ -1387,7 +1388,7 @@ describe("les rôles du panneau", () => {
     expect(SITE_PANEL_ROLES.map((role) => [role.key, role.label])).toEqual(PANEL_ROLES.map((role) => [role.key, role.label]));
   });
 
-  it("partent en image jointe, un bouton par rôle et « Mes rôles », sans mention possible", () => {
+  it("partent en image jointe, un bouton par rôle à la couleur de son étendard, sans mention possible", () => {
     const message = panelMessage("La description");
     expect(message["flags"]).toBe(32768);
     expect(message["allowed_mentions"]).toEqual({ parse: [] });
@@ -1396,16 +1397,22 @@ describe("les rôles du panneau", () => {
     expect(gallery).toEqual({ type: 12, items: [{ media: { url: `attachment://${PANEL_FILE}` }, description: "La description" }] });
     expect(row.type).toBe(1);
     // Cinq boutons au plus dans une rangée, des numéros de 100 signes au plus, des noms de 80.
-    expect(row.components).toHaveLength(5);
-    expect(row.components.map((b) => b["custom_id"])).toEqual(["roles:rassemblement", "roles:giveaway", "roles:tournois", "roles:membre", "roles:voir"]);
-    expect(row.components.map((b) => b["label"])).toEqual(["Rassemblement", "Giveaway", "Tournois", "Membre GAL", "Mes rôles"]);
+    expect(row.components).toHaveLength(4);
+    expect(row.components.map((b) => b["custom_id"])).toEqual(["roles:rassemblement", "roles:giveaway", "roles:tournois", "roles:membre"]);
+    // Le nom, élargi des deux côtés d'espaces invisibles pour l'aligner sur son étendard. Aux deux bouts, un signe que
+    // Discord ne retire pas (le braille vide) : une espace y serait coupée, et le nom ne serait plus au milieu.
+    const labels = row.components.map((b) => String(b["label"]));
+    expect(labels.map((l) => l.replace(/[\u2800\s]+/gu, " ").trim())).toEqual(["Rassemblement", "Giveaway", "Tournois", "Membre GAL"]);
+    for (const label of labels.slice(1)) expect([label.codePointAt(0), label.codePointAt(label.length - 1)]).toEqual([0x2800, 0x2800]);
+    expect(labels[0]).toBe("Rassemblement");
     for (const button of row.components) {
       expect(button["type"]).toBe(2);
       expect(String(button["custom_id"]).length).toBeLessThanOrEqual(100);
       expect(String(button["label"]).length).toBeLessThanOrEqual(80);
     }
-    expect(row.components.slice(0, 4).every((b) => b["style"] === 1 && typeof (b["emoji"] as { name?: unknown }).name === "string")).toBe(true);
-    expect(row.components[4]).toMatchObject({ style: 2 });
+    // Rouge, vert, gris, bleu.
+    expect(row.components.map((b) => b["style"])).toEqual([4, 3, 2, 1]);
+    expect(row.components.every((b) => typeof (b["emoji"] as { name?: unknown }).name === "string")).toBe(true);
   });
 
   it("accordent leurs phrases au nombre de droits ou de rôles qui manquent", () => {
@@ -1665,12 +1672,12 @@ describe("la commande /roles", () => {
   });
 
   it("dépose les émojis du robot qui manquent, puis les pose sur les boutons du panneau", async () => {
-    // Discord connaît déjà le cor ; les quatre autres émojis du panneau sont déposés, d'après leur PNG du site.
+    // Discord connaît déjà le cor ; les trois autres émojis du panneau sont déposés, d'après leur PNG du site.
     let next = 700000000000000001n;
     const uploaded: string[] = [];
     const base = panelDiscord();
     const { over, sent } = fakeDiscord((method, path, call) => {
-      if (path === `/applications/${APP}/emojis` && method === "GET") return { status: 200, body: { items: [{ id: "700000000000000000", name: "gal_cor" }] } };
+      if (path === `/applications/${APP}/emojis` && method === "GET") return { status: 200, body: { items: [{ id: "700000000000000000", name: "gal_role_cor" }] } };
       if (path === `/applications/${APP}/emojis` && method === "POST") {
         const name = String((call?.body as { name: string }).name);
         uploaded.push(name);
@@ -1679,16 +1686,15 @@ describe("la commande /roles", () => {
       return base.over.discord(method, path, call) as unknown as DiscordReply | null;
     });
     const { calls } = await answered(rolesCommand(), over);
-    expect(uploaded).toEqual(["gal_cadeau", "gal_epees", "gal_bouclier", "gal_casque"]);
+    expect(uploaded).toEqual(["gal_role_cadeau", "gal_role_epees", "gal_role_bouclier"]);
     expect(calls.images).toEqual([COMMANDES.roles!.image, ...uploaded.map((name) => `/commandes/emojis/${name}.png?v=555555555555`)]);
     const post = sent.find((s) => s.method === "POST" && s.path === `/channels/${CHANNEL}/messages`);
     const row = (post?.call?.body as { components: { components?: { emoji?: unknown; label?: unknown }[] }[] }).components[1]!.components!;
     expect(row.map((b) => b.emoji)).toEqual([
-      { id: "700000000000000000", name: "gal_cor" },
-      { id: "700000000000000001", name: "gal_cadeau" },
-      { id: "700000000000000002", name: "gal_epees" },
-      { id: "700000000000000003", name: "gal_bouclier" },
-      { id: "700000000000000004", name: "gal_casque" },
+      { id: "700000000000000000", name: "gal_role_cor" },
+      { id: "700000000000000001", name: "gal_role_cadeau" },
+      { id: "700000000000000002", name: "gal_role_epees" },
+      { id: "700000000000000003", name: "gal_role_bouclier" },
     ]);
   });
 
@@ -1712,6 +1718,34 @@ describe("la commande /roles", () => {
     const plain = panelDiscord({ status: 400, body: { code: 50035 } });
     expect((await answered(rolesCommand(), plain.over)).text).toBe(ROLE_MESSAGES.postRefused(400));
     expect(plain.sent.filter((s) => s.method === "POST")).toHaveLength(1);
+  });
+
+  it("poste le GIF du site quand il y en a un, décrit avec les membres qu'on y voit", async () => {
+    const roles = { ...COMMANDES.roles!, gif: "/commandes/roles.gif?v=121212121212", altGif: "Le GIF, avec Alix." };
+    const { over, sent } = panelDiscord();
+    const { calls } = await answered(rolesCommand(), { ...over, commandes: async () => ({ ...COMMANDES, roles }) });
+    expect(calls.images).toEqual([roles.gif]);
+    const post = sent.find((s) => s.method === "POST" && s.path === `/channels/${CHANNEL}/messages`);
+    expect(post?.call?.body).toEqual(panelMessage("Le GIF, avec Alix.", new Map(), PANEL_GIF));
+    expect(post?.call?.files).toEqual([{ name: PANEL_GIF, type: "image/gif", bytes: PNG }]);
+  });
+
+  it("si Discord refuse le GIF, ou qu'il ne se lit pas, l'image fixe le remplace, avec sa propre description", async () => {
+    const roles = { ...COMMANDES.roles!, gif: "/commandes/roles.gif?v=121212121212", altGif: "Le GIF, avec Alix." };
+    const commandes = async () => ({ ...COMMANDES, roles });
+    for (const status of [400, 413]) {
+      const base = panelDiscord();
+      const { over, sent } = fakeDiscord((method, path, call) =>
+        path === `/channels/${CHANNEL}/messages` && call?.files?.[0]?.name === PANEL_GIF ? { status, body: {} } : (base.over.discord(method, path, call) as unknown as DiscordReply | null),
+      );
+      const { text, calls } = await answered(rolesCommand(), { ...over, commandes });
+      expect(sent.filter((s) => s.path === `/channels/${CHANNEL}/messages`).map((s) => s.call?.body)).toEqual([panelMessage("Le GIF, avec Alix.", new Map(), PANEL_GIF), panelMessage(roles.alt)]);
+      expect(calls.logs).toEqual([`panneau des rôles : GIF refusé (${status}), image fixe à la place`]);
+      expect(text).toBe(`${ROLE_MESSAGES.posted}\n${ROLE_MESSAGES.ready}`);
+    }
+    const { over, sent } = panelDiscord();
+    await answered(rolesCommand(), { ...over, commandes, siteImage: async (path: string) => (path === roles.gif ? null : PNG) });
+    expect(sent.find((s) => s.method === "POST")?.call?.body).toEqual(panelMessage(roles.alt));
   });
 
   it("note au journal une réponse d'attente que Discord n'a pas laissé remplacer", async () => {

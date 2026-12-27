@@ -476,6 +476,13 @@ export async function runPreflight({ url, publishableKey, secretKey, fetcher = f
   else if (isClosed(familiersDesCartes.status) || (familiersDesCartes.ok && familiersDesCartesAnswer?.ok === false)) add("Un visiteur ne lit pas les familiers des joueurs", "ok");
   else add("Un visiteur ne lit pas les familiers des joueurs", "fail", `Réponse ${familiersDesCartes.status}. Ne mettez pas en ligne : seule la clé de service lit le familier que montre un membre.`);
 
+  // Les premiers de la vitrine (migration 20261227000500, collée par .cache/a-coller-premiers-vitrine.sql) : la clé de
+  // service seulement. Absente : 404, le panneau des rôles montre des Gaulois sans nom, rien n'est cassé.
+  const premiers = await rpc("premiers_de_la_vitrine", {});
+  if (premiers.status === 404) add("Les premiers de la vitrine sont installés", "warn", "premiers_de_la_vitrine est absente : collez le fichier .cache/a-coller-premiers-vitrine.sql (sa dernière ligne dit « premiers de la vitrine : installé »).");
+  else if (isClosed(premiers.status)) add("Un visiteur ne lit pas les premiers de la vitrine", "ok");
+  else add("Un visiteur ne lit pas les premiers de la vitrine", "fail", `Réponse ${premiers.status}. Ne mettez pas en ligne : seule la clé de service lit ces Gaulois.`);
+
   // Les Gaulois uniques (migration 20261115001000, collée par le fichier .cache/a-coller-modeles.sql) : seul un compte
   // connecté lit ses modèles ; seul un compte validé avec son Gaulois en achète ou ouvre leur pochette. Absente : 404, le
   // fichier n'est pas collé.

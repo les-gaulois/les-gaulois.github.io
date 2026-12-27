@@ -1,6 +1,6 @@
 /**
  * Les émojis du robot « Le Gaulois » sur Discord : les icônes en pixels du site (`icones-parties.ts`), posées sur les boutons
- * du panneau des rôles et des tickets. Ainsi la rangée de boutons répète l'image qui est au-dessus, avec les mêmes dessins
+ * des tickets et, en couleurs, sur ceux du panneau des rôles. Ainsi la rangée de boutons répète l'image qui est au-dessus, avec les mêmes dessins
  * dans le même ordre, et ne ressemble à aucun autre robot. Ce sont des émojis de l'application, pas du serveur : la fonction
  * `code-discord` les dépose elle-même chez Discord la première fois qu'elle en a besoin, puis s'en sert par leur numéro.
  * Le site les dessine à chaque construction, en PNG de 128 pixels de côté.
@@ -11,6 +11,7 @@ import { CARD_COLORS as C } from "./gazette-image";
 import { paquetDuBooster, type SorteDeBooster } from "./jeu/boosters-dessins";
 import { iconRects } from "./lignes-icones-image";
 import { ICONES_PARTIES, type IconePartieNom } from "./icones-parties";
+import { COTE_DE_L_ICONE, ICONES_DES_ROLES, traceDeLIcone, type IconeDeRole } from "./icones-roles";
 
 /** Le côté d'un émoji : Discord demande 128 pixels au plus. */
 export const EMOJI_SIZE = 128;
@@ -26,11 +27,6 @@ export interface DiscordEmoji {
 }
 
 export const DISCORD_EMOJIS: readonly DiscordEmoji[] = [
-  { name: "gal_cor", icone: "cor", button: "Rassemblement" },
-  { name: "gal_cadeau", icone: "cadeau", button: "Giveaway" },
-  { name: "gal_epees", icone: "epees", button: "Tournois" },
-  { name: "gal_bouclier", icone: "bouclier", button: "Membre GAL" },
-  { name: "gal_casque", icone: "casque", button: "Mes rôles" },
   { name: "gal_porte", icone: "porte", button: "Rejoindre le clan" },
   { name: "gal_corbeau", icone: "corbeau", button: "Poser une question" },
   { name: "gal_poignard", icone: "poignard", button: "Signaler un tricheur" },
@@ -50,6 +46,16 @@ export function emojiSvg(icone: IconePartieNom): string {
     .join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${EMOJI_SIZE}" height="${EMOJI_SIZE}" viewBox="0 0 ${EMOJI_SIZE} ${EMOJI_SIZE}" shape-rendering="crispEdges">${rects}</svg>`;
 }
+
+/**
+ * Les émojis du panneau des rôles, en couleurs (demande du pilote, 27 décembre 2026 ; `icones-roles.ts`). Des noms neufs : la
+ * fonction ne redépose jamais un nom que Discord connaît déjà, et garderait les anciens dessins blancs.
+ */
+export const EMOJIS_DES_ROLES: readonly { name: string; icone: IconeDeRole }[] = ICONES_DES_ROLES.map((icone) => ({ name: `gal_role_${icone}`, icone }));
+
+/** Les quinze cases de l'icône, huit pixels chacune, au milieu de l'émoji. */
+export const roleSvg = (icone: IconeDeRole): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${EMOJI_SIZE}" height="${EMOJI_SIZE}" viewBox="0 0 ${EMOJI_SIZE} ${EMOJI_SIZE}" shape-rendering="crispEdges"><g transform="translate(${(EMOJI_SIZE - COTE_DE_L_ICONE * 8) / 2} ${(EMOJI_SIZE - COTE_DE_L_ICONE * 8) / 2}) scale(8)">${traceDeLIcone(icone)}</g></svg>`;
 
 /** Les boosters en petit, sur les boutons des boosters (`boosters.ts`, `emojiDuBooster` : un test compare les noms). */
 export const EMOJIS_DES_BOOSTERS: readonly { name: string; sorte: SorteDeBooster }[] = (["surprise", "stateres", "fanions", "cadres", "effets", "familiers", "bannieres", "modeles", "loterie"] as const).map((sorte) => ({ name: `gal_booster_${sorte}`, sorte }));
@@ -99,7 +105,12 @@ export const blasonSvg = (): string =>
   `<path d="M1 0h9v7h-1v2h-2v2h-3v-2h-2v-2h-1z" fill="#0a1230"/><path d="M2 1h2v7h-1v-2h-1z" fill="#0b5fff"/><path d="M4 1h3v9h-3z" fill="#f6f8ff"/><path d="M7 1h2v5h-1v2h-1z" fill="#ff1a2e"/></svg>`;
 
 /** Tous les émojis que le site publie, avec leur dessin. */
-export const tousLesEmojis = (): { name: string; svg: string }[] => [...DISCORD_EMOJIS.map((e) => ({ name: e.name, svg: emojiSvg(e.icone) })), ...EMOJIS_DES_BOOSTERS.map((e) => ({ name: e.name, svg: boosterSvg(e.sorte) })), { name: EMOJI_DU_BLASON, svg: blasonSvg() }];
+export const tousLesEmojis = (): { name: string; svg: string }[] => [
+  ...DISCORD_EMOJIS.map((e) => ({ name: e.name, svg: emojiSvg(e.icone) })),
+  ...EMOJIS_DES_BOOSTERS.map((e) => ({ name: e.name, svg: boosterSvg(e.sorte) })),
+  ...EMOJIS_DES_ROLES.map((e) => ({ name: e.name, svg: roleSvg(e.icone) })),
+  { name: EMOJI_DU_BLASON, svg: blasonSvg() },
+];
 
 /** L'adresse d'une image d'icône sur le site, avec la version de son dessin : Discord ne garde pas l'ancienne. */
 const versioned = (path: string, svg: string): string => `${path}?v=${createHash("sha256").update(svg).digest("hex").slice(0, 12)}`;

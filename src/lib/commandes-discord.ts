@@ -59,7 +59,8 @@ export interface CommandIndex {
   guichet: CommandEntry | null;
   guide: (CommandEntry & { id: string; court: string })[];
   rivaux: (CommandEntry & { tag: string; rank: number })[];
-  roles: PanelEntry | null;
+  /** L'image du panneau des rôles, que pose /roles (`gif` : la même, animée, `roles-gif.ts`). */
+  roles: (PanelEntry & { gif?: string; altGif?: string }) | null;
   /** L'image du panneau des boosters, que pose /boosters (`gif` : la même, animée, `boosters-gif.ts`), et les fonds du message privé du lundi (`boosters-discord.ts`). */
   boosters: (PanelEntry & { gif?: string }) | null;
   rappels: (PanelEntry & { nombre: number })[];

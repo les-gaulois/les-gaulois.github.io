@@ -23,6 +23,7 @@ import { BANNIERES_MEMBRES_FILE, cacheDesBannieres, journalDesBannieres, lireBan
 import { cacheDesFamiliers, FAMILIERS_MEMBRES_FILE, journalDesFamiliers, lireFamiliersDesJoueurs } from "../src/lib/familiers-joueurs";
 import { cacheDesCadres, CADRES_MEMBRES_FILE, journalDesCadres, lireCadresDesJoueurs } from "../src/lib/cadres-joueurs";
 import { cacheDesFinitions, FINITIONS_MEMBRES_FILE, journalDesFinitions, lireFinitionsDesJoueurs } from "../src/lib/finitions-joueurs";
+import { journalDesPremiers, lirePremiersDeLaVitrine, PREMIERS_VITRINE_FILE } from "../src/lib/premiers-vitrine";
 import { cacheDesGaulois, GAULOIS_FICHES_FILE, journalDesGaulois, lireGauloisDesJoueurs } from "../src/lib/gaulois-joueurs";
 
 // Jamais un ancien fichier : un membre suspendu depuis garderait son Gaulois sur sa fiche.
@@ -30,6 +31,7 @@ rmSync(GAULOIS_FICHES_FILE, { force: true });
 rmSync(BANNIERES_MEMBRES_FILE, { force: true });
 rmSync(FINITIONS_MEMBRES_FILE, { force: true });
 rmSync(FAMILIERS_MEMBRES_FILE, { force: true });
+rmSync(PREMIERS_VITRINE_FILE, { force: true });
 
 const list = loadMembers();
 if (!list) {
@@ -100,5 +102,15 @@ if (cadres.etat === "lu") {
   writeFileSync(CADRES_MEMBRES_FILE, `${JSON.stringify(cacheDesCadres(cadres.cadres, new Date()))}\n`);
   console.log(`Cadres des cartes : ${cadres.cadres.size} cadre${cadres.cadres.size > 1 ? "s" : ""} pour ${ids.length} membres au pseudo public.`);
 } else if (cadres.etat === "panne") {
+  process.exitCode = 1;
+}
+
+// Les quatre premiers de la vitrine, pour le panneau des rôles sur Discord : une lecture à part, elle aussi.
+const premiers = await lirePremiersDeLaVitrine(process.env["SUPABASE_URL"], process.env["SUPABASE_SECRET_KEY"]);
+console.log(journalDesPremiers(premiers));
+if (premiers.etat === "lu") {
+  mkdirSync(dirname(PREMIERS_VITRINE_FILE), { recursive: true });
+  writeFileSync(PREMIERS_VITRINE_FILE, `${JSON.stringify({ premiers: premiers.premiers })}\n`);
+} else if (premiers.etat === "panne") {
   process.exitCode = 1;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CARD_COLORS, type GazetteCard, type Measure } from "../../src/lib/gazette-image";
 import { ICONES_PARTIES, ICONE_DEMI, ICONE_PLEIN } from "../../src/lib/icones-parties";
 import { ICON_TILE, ICON_TILE_NARROW, iconRects, iconTileParts, tileLook, wrapWords } from "../../src/lib/lignes-icones-image";
-import { PANEL_ROLES, rolesCard, rolesImageAlt, ROLES_COLUMNS, ROLES_HOW, ROLES_KICKER, ROLES_NOTE, ROLES_TITLE } from "../../src/lib/roles-discord";
+import { PANEL_ROLES, rolesCard, rolesImageAlt, ROLES_COLUMNS, ROLES_HOW, ROLES_KICKER, ROLES_TITLE } from "../../src/lib/roles-discord";
 import { BODY_TOP, CARD_MARGIN, CARD_WIDTH, FOOTER_HEIGHT } from "../../src/lib/salon-image";
 
 // Une police à chasse fixe imaginaire : chaque signe vaut un peu plus d'une demi-taille.
@@ -17,7 +17,7 @@ describe("l'image du panneau des rôles", () => {
 
   it("écrit chaque rôle, ce qu'il fait, et comment s'en servir, avec l'invite de /roles", () => {
     const texts = textsOf(card);
-    for (const text of [ROLES_KICKER, ROLES_HOW, ROLES_NOTE, "les-gaulois.github.io", ROLES_TITLE]) expect(texts, text).toContain(text);
+    for (const text of [ROLES_KICKER, ROLES_HOW, "les-gaulois.github.io", ROLES_TITLE]) expect(texts, text).toContain(text);
     expect(texts.join(" ")).toContain("./roles");
     const all = texts.join(" ");
     for (const role of PANEL_ROLES) {
@@ -89,7 +89,7 @@ describe("l'image du panneau des rôles", () => {
     expect(alt.length).toBeLessThanOrEqual(1024);
     expect(alt).toContain(`${ROLES_TITLE}, sur le serveur Discord du clan.`);
     expect(alt).toContain("Tournois : être prévenu quand un tournoi s'annonce.");
-    expect(alt).toContain("« Mes rôles »");
+    expect(alt).not.toContain("Mes rôles");
     expect(alt).toContain("Le site du clan : les-gaulois.github.io.");
     for (const role of PANEL_ROLES) expect(alt).toContain(`${role.label} : `);
   });

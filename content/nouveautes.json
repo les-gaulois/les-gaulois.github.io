@@ -27,6 +27,13 @@
   },
   {
     "date": "2026-12-27",
+    "kind": "ameliore",
+    "rank": "staff",
+    "title": "Le panneau des rôles en GIF",
+    "body": "La commande /roles pose un GIF : un étendard de couleur par rôle, et dessous les quatre premiers de la vitrine, avec leur tenue et leur familier."
+  },
+  {
+    "date": "2026-12-27",
     "kind": "nouveau",
     "rank": "top",
     "title": "Cinq boosters pour vos premiers pas",

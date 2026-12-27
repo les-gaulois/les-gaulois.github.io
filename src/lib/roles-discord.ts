@@ -7,6 +7,7 @@
  * Ici, seulement ce que l'image écrit : le nom de chaque rôle, celui de son bouton, et ce qu'il fait, repris du panneau
  * d'avant. Les numéros des rôles ne sont que dans la fonction, côté serveur : c'est elle qui décide quel rôle se donne. Un
  * test vérifie que les deux listes ont les mêmes rôles, dans le même ordre.
+ * Depuis le 27 décembre 2026, le panneau est un GIF (`roles-gif.ts`) : cette image fixe n'est plus que son secours.
  * Ce fichier dit quoi écrire et où ; il se teste sans police.
  */
 import { pageHead, type GazetteCard, type Measure } from "./gazette-image";
@@ -34,9 +35,8 @@ export const PANEL_ROLES: readonly PanelRole[] = [
 ];
 
 export const ROLES_KICKER = "Serveur Discord du clan";
-export const ROLES_TITLE = "Choisissez vos rôles";
-export const ROLES_HOW = "Un clic sur un bouton donne le rôle, un second clic le retire";
-export const ROLES_NOTE = "« Mes rôles » : ceux que vous avez";
+export const ROLES_TITLE = "Choisis tes rôles";
+export const ROLES_HOW = "Un clic pour être prévenu, un second pour arrêter";
 /** L'invite de l'en-tête, `gal@clan:~$ ./roles` : la commande qui pose le panneau. Il ne mène à aucune page. */
 const PROMPT_PATH = "/roles";
 /**
@@ -47,15 +47,14 @@ export const ROLES_COLUMNS = 4;
 
 /**
  * L'image du panneau, au style des autres images du robot (`salon-image.ts`) : l'en-tête, une grande case par rôle, les
- * quatre sur une rangée (sa grande icône, son nom, ce qu'il fait ; `lignes-icones-image.ts`), puis l'adresse du site et ce
- * que montre « Mes rôles ».
+ * quatre sur une rangée (sa grande icône, son nom, ce qu'il fait ; `lignes-icones-image.ts`), puis l'adresse du site.
  */
 export function rolesCard(siteUrl: string, measure: Measure): GazetteCard {
   const address = shownAddress(siteUrl, "");
   const head = pageHead({ path: PROMPT_PATH, title: ROLES_TITLE, kicker: ROLES_KICKER, period: ROLES_HOW }, measure);
   const rows = iconTileParts(PANEL_ROLES, head.bottom, ROLES_COLUMNS, measure);
   const height = rows.bottom + FOOTER_HEIGHT;
-  return assembleCard(height, [head, rows, footParts(address, ROLES_NOTE, height, measure)]);
+  return assembleCard(height, [head, rows, footParts(address, "", height, measure)]);
 }
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
@@ -66,7 +65,6 @@ export function rolesImageAlt(siteUrl: string): string {
     `${ROLES_TITLE}, sur le serveur Discord du clan.`,
     `${ROLES_HOW}.`,
     ...PANEL_ROLES.map((role) => `${role.label} : ${lowerFirst(role.description)}.`),
-    "Le bouton « Mes rôles » montre ceux que vous avez.",
     `Le site du clan : ${shownAddress(siteUrl, "")}.`,
   ].join(" ");
 }

@@ -623,8 +623,8 @@ export interface CommandIndex {
   guichet: CommandEntry | null;
   guide: (CommandEntry & { id: string; court: string })[];
   rivaux: (CommandEntry & { tag: string; rank: number })[];
-  /** L'image du panneau des rôles (/roles), sans page : ses boutons donnent les rôles. */
-  roles: PanelEntry | null;
+  /** L'image du panneau des rôles (/roles) et sa version animée (`gif`, décrite par `altGif`), sans page : ses boutons donnent les rôles. */
+  roles: (PanelEntry & { gif?: string | null; altGif?: string | null }) | null;
   /** L'image du panneau des boosters (/boosters), sa version animée (`gif`), et les fonds du message privé du lundi, un par nombre de boosters (`boosters.ts`). */
   boosters?: (PanelEntry & { gif?: string | null }) | null;
   rappels?: (PanelEntry & { nombre: number })[];
@@ -641,7 +641,7 @@ export interface PanelEntry {
   alt: string;
 }
 
-/** Une image d'icône du site, par son nom : un émoji (« gal_cor ») ou une vignette (« epees »). */
+/** Une image d'icône du site, par son nom : un émoji (« gal_role_cor ») ou une vignette (« epees »). */
 export interface IconImage {
   name: string;
   image: string;
@@ -708,8 +708,8 @@ export function parseCommandes(value: unknown): CommandIndex | null {
     guichet: parseEntry(body["guichet"]),
     guide,
     rivaux,
-    roles: parsePanel(body["roles"]),
-    boosters: parseBoosters(body["boosters"]),
+    roles: parseRoles(body["roles"]),
+    boosters: parseAnimated(body["boosters"]),
     objets: parseObjets(body["objets"]),
     rappels: (Array.isArray(body["rappels"]) ? body["rappels"] : []).flatMap((item) => {
       const panel = parsePanel(item);
@@ -729,10 +729,17 @@ function parsePanel(value: unknown): PanelEntry | null {
   return { image, alt: alt.slice(0, 1024) };
 }
 
-/** Le panneau des boosters : son image fixe, et l'adresse de son GIF s'il y en a un. */
-function parseBoosters(value: unknown): CommandIndex["boosters"] {
+/** Un panneau animé (les rôles, les boosters) : son image fixe, et l'adresse de son GIF s'il y en a un. */
+function parseAnimated(value: unknown): (PanelEntry & { gif: string | null }) | null {
   const panel = parsePanel(value);
   return panel && { ...panel, gif: sitePath(record(value)?.["gif"]) };
+}
+
+/** Celui des rôles : la description de son GIF nomme aussi les membres qu'on y voit. */
+function parseRoles(value: unknown): CommandIndex["roles"] {
+  const panel = parseAnimated(value);
+  const altGif = record(value)?.["altGif"];
+  return panel && { ...panel, altGif: typeof altGif === "string" && altGif.trim() !== "" ? altGif.slice(0, 1024) : null };
 }
 
 /** Ce que voit tout le salon : l'image du site en grand et un bouton vers sa page. */
@@ -1035,10 +1042,14 @@ async function robotRoute(name: string, interaction: Record<string, unknown>, da
 export const ROLES_COMMAND = "roles";
 /** Le début du numéro de chaque bouton du panneau, suivi du rôle (« roles:tournois ») ou de `ROLE_SHOW`. */
 export const ROLE_BUTTON = "roles:";
-/** Le bouton « Mes rôles » : il montre ses rôles du panneau au seul membre qui clique. */
+/** « Mes rôles », bouton des panneaux postés avant le 27 décembre 2026 : il montre encore ses rôles au membre qui clique. */
 export const ROLE_SHOW = "voir";
 /** L'image du panneau, jointe au message : Discord la garde, et le panneau ne dépend plus du site. */
 export const PANEL_FILE = "roles.png";
+/** La même, animée (`src/lib/roles-gif.ts`) : c'est elle qui part, l'image fixe en secours. */
+export const PANEL_GIF = "roles.gif";
+/** Le GIF pèse près d'un mégaoctet : Discord a plus de temps pour le recevoir. */
+const PANEL_TIMEOUT_MS = 25_000;
 /** Ce que le journal des actions du serveur écrit à côté de chaque rôle donné ou retiré. */
 export const ROLE_AUDIT_REASON = "Panneau des rôles : clic du membre";
 
@@ -1046,19 +1057,25 @@ export const ROLE_AUDIT_REASON = "Panneau des rôles : clic du membre";
  * Les rôles que donnent et retirent les boutons du panneau, et eux seuls : leur numéro est écrit ici, côté serveur, jamais lu
  * dans le bouton ni dans un fichier du site. Numéros donnés par le pilote le 12 novembre 2026. Le nom est celui du bouton ;
  * `pixel`, l'émoji du robot sur ce bouton (`emojis.ts`), et `icone`, sa vignette ; `emoji`, l'émoji ordinaire qui le
- * remplace tant que celui du robot n'est pas déposé. L'image du panneau (`src/lib/roles-discord.ts`) écrit les mêmes noms
+ * remplace tant que celui du robot n'est pas déposé ; `style`, la couleur du bouton chez Discord (1 bleu, 2 gris, 3 vert,
+ * 4 rouge), celle de son étendard sur le GIF ; `marge`, voir `buttonLabel`. L'image du panneau (`src/lib/roles-discord.ts`) écrit les mêmes noms
  * dans le même ordre, avec les mêmes icônes : un test le vérifie.
  */
-export const PANEL_ROLES: readonly { key: string; id: string; label: string; emoji: string; pixel: string; icone: string }[] = [
-  { key: "rassemblement", id: "1353811132766224414", label: "Rassemblement", emoji: String.fromCodePoint(0x1f4ef), pixel: "gal_cor", icone: "cor" },
-  { key: "giveaway", id: "1358882521986629793", label: "Giveaway", emoji: String.fromCodePoint(0x1f381), pixel: "gal_cadeau", icone: "cadeau" },
-  { key: "tournois", id: "1516822966845968507", label: "Tournois", emoji: String.fromCodePoint(0x2694, 0xfe0f), pixel: "gal_epees", icone: "epees" },
-  { key: "membre", id: "1350921119871402166", label: "Membre GAL", emoji: String.fromCodePoint(0x1f6e1, 0xfe0f), pixel: "gal_bouclier", icone: "bouclier" },
+export const PANEL_ROLES: readonly { key: string; id: string; label: string; emoji: string; pixel: string; icone: string; style: 1 | 2 | 3 | 4; marge: string }[] = [
+  { key: "rassemblement", id: "1353811132766224414", label: "Rassemblement", emoji: String.fromCodePoint(0x1f4ef), pixel: "gal_role_cor", icone: "cor", style: 4, marge: "" },
+  { key: "giveaway", id: "1358882521986629793", label: "Giveaway", emoji: String.fromCodePoint(0x1f381), pixel: "gal_role_cadeau", icone: "cadeau", style: 3, marge: String.fromCodePoint(0x2800, 0x2002, 0x2004) },
+  { key: "tournois", id: "1516822966845968507", label: "Tournois", emoji: String.fromCodePoint(0x2694, 0xfe0f), pixel: "gal_role_epees", icone: "epees", style: 2, marge: String.fromCodePoint(0x2800, 0x2003) },
+  { key: "membre", id: "1350921119871402166", label: "Membre GAL", emoji: String.fromCodePoint(0x1f6e1, 0xfe0f), pixel: "gal_role_bouclier", icone: "bouclier", style: 1, marge: String.fromCodePoint(0x2800) },
 ];
-/** L'émoji du robot sur « Mes rôles » : le casque du guerrier, comme « Moi » dans le QG du site. */
-export const ROLE_SHOW_PIXEL = "gal_casque";
+/**
+ * Le nom d'un bouton, élargi des deux côtés d'espaces invisibles pour que les quatre boutons aient à peu près la largeur de
+ * « Rassemblement », chacun sous son étendard (demande du pilote, 27 décembre 2026). Discord retire les espaces ordinaires
+ * aux bouts d'un nom : le premier et le dernier signe sont donc le braille vide, que Discord garde. À l'œil, à quelques
+ * pixels près : Discord seul décide de la largeur d'un bouton.
+ */
+export const buttonLabel = ({ label, marge }: { label: string; marge: string }): string => `${marge}${label}${[...marge].reverse().join("")}`;
 /** Tous les émojis du panneau, déposés avant qu'il parte. */
-export const PANEL_EMOJIS: readonly string[] = [...PANEL_ROLES.map((role) => role.pixel), ROLE_SHOW_PIXEL];
+export const PANEL_EMOJIS: readonly string[] = PANEL_ROLES.map((role) => role.pixel);
 /** Le bord des cartes que voit le membre qui clique : le bleu du site, comme les tickets. */
 const CARD_ACCENT = 0x0b5fff;
 
@@ -1109,7 +1126,7 @@ export const ROLE_MESSAGES = {
   busy: "Discord demande d'attendre un peu : réessayez dans quelques secondes.",
   down: "Discord ne répond pas pour l'instant : réessayez dans un moment.",
   /** Discord n'a pas répondu à temps : le rôle a pu changer quand même. Recliquer tout de suite pourrait le défaire. */
-  unsure: "Discord n'a pas répondu à temps : le rôle a peut-être changé. Vérifiez avec « Mes rôles » avant de recliquer.",
+  unsure: "Discord n'a pas répondu à temps : le rôle a peut-être changé. Vérifiez vos rôles sur votre profil avant de recliquer.",
   /** Le clic est arrivé après les trois secondes de Discord, qui a déjà affiché un échec : rien n'est changé. */
   late: "Le clic est arrivé trop tard : rien n'a changé. Recliquez.",
   wrongBot: "Les boutons des rôles sont mal branchés : prévenez l'encadrement.",
@@ -1158,7 +1175,7 @@ export function roleCard(title: string, detail: string, held: ReadonlySet<string
   };
 }
 
-/** La carte de « Mes rôles », que seul le membre voit : ses rôles du panneau, ou aucun. */
+/** La carte de « Mes rôles », sur un ancien panneau, que seul le membre voit : ses rôles du panneau, ou aucun. */
 export function heldCard(held: ReadonlySet<string>): Record<string, unknown> {
   const ids = heldIds(held);
   const content = ids.length === 0 ? ROLE_MESSAGES.held(ids) : `**Vos rôles du panneau**\n${ids.map(mention).join(" ")}`;
@@ -1166,23 +1183,21 @@ export function heldCard(held: ReadonlySet<string>): Record<string, unknown> {
 }
 
 /**
- * Le message du panneau : l'image en grand, jointe, puis un bouton par rôle et « Mes rôles », chacun avec l'émoji du robot
- * s'il est déposé (`emojis`), sinon un émoji ordinaire. `alt` : la description de l'image.
+ * Le message du panneau : l'image en grand, jointe, puis un bouton par rôle, tous sur une ligne, chacun avec l'émoji du robot
+ * s'il est déposé (`emojis`), sinon un émoji ordinaire. Pas de « Mes rôles » : la réponse à chaque clic liste déjà les rôles
+ * du membre. `alt` : la description de l'image ; `file` : le nom du fichier joint, le GIF ou l'image fixe.
  */
-export function panelMessage(alt: string, emojis: EmojiIds = new Map()): Record<string, unknown> {
+export function panelMessage(alt: string, emojis: EmojiIds = new Map(), file: string = PANEL_FILE): Record<string, unknown> {
   return {
     flags: COMPONENTS_V2,
     components: [
-      { type: 12, items: [{ media: { url: `attachment://${PANEL_FILE}` }, description: alt }] },
+      { type: 12, items: [{ media: { url: `attachment://${file}` }, description: alt }] },
       {
         type: 1,
-        components: [
-          ...PANEL_ROLES.map((role) => ({ type: 2, style: 1, label: role.label, ...buttonEmoji(role.pixel, emojis, role.emoji), custom_id: `${ROLE_BUTTON}${role.key}` })),
-          { type: 2, style: 2, label: "Mes rôles", ...buttonEmoji(ROLE_SHOW_PIXEL, emojis), custom_id: `${ROLE_BUTTON}${ROLE_SHOW}` },
-        ],
+        components: PANEL_ROLES.map((role) => ({ type: 2, style: role.style, label: buttonLabel(role), ...buttonEmoji(role.pixel, emojis, role.emoji), custom_id: `${ROLE_BUTTON}${role.key}` })),
       },
     ],
-    attachments: [{ id: 0, filename: PANEL_FILE, description: alt }],
+    attachments: [{ id: 0, filename: file, description: alt }],
     allowed_mentions: { parse: [] },
   };
 }
@@ -1361,17 +1376,31 @@ async function postPanel(guildId: string, channelId: string, rightsShown: boolea
   try {
     const index = await deps.commandes();
     const panel = index?.roles ?? null;
-    const image = panel ? await deps.siteImage(panel.image) : null;
-    if (!panel || !image) return ROLE_MESSAGES.noImage;
+    // Le GIF d'abord ; l'image fixe s'il ne se lit pas, ou si Discord le refuse.
+    const gif = panel?.gif ? await deps.siteImage(panel.gif) : null;
+    const image = panel && !gif ? await deps.siteImage(panel.image) : null;
+    const animated = gif ? { name: PANEL_GIF, type: "image/gif", bytes: gif } : null;
+    const still = image ? { name: PANEL_FILE, type: "image/png", bytes: image } : null;
+    const file = animated ?? still;
+    if (!panel || !file) return ROLE_MESSAGES.noImage;
     // Les émojis du robot, déposés chez Discord la première fois : sans eux, les boutons gardent leurs émojis ordinaires.
     const emojis = await ensureEmojis(PANEL_EMOJIS, index, deps);
-    const postPanelWith = (ids: EmojiIds) => deps.discord("POST", `/channels/${channelId}/messages`, { body: panelMessage(panel.alt, ids), files: [{ name: PANEL_FILE, type: "image/png", bytes: image }] });
+    const describe = (name: string): string => (name === PANEL_GIF ? (panel.altGif ?? panel.alt) : panel.alt);
+    let used = emojis;
+    const postPanelWith = (ids: EmojiIds, joined = file) => deps.discord("POST", `/channels/${channelId}/messages`, { body: panelMessage(describe(joined.name), ids, joined.name), files: [joined], timeoutMs: PANEL_TIMEOUT_MS });
     const [roles, me, first] = await Promise.all([deps.discord("GET", `/guilds/${guildId}/roles`), deps.discord("GET", `/guilds/${guildId}/members/${deps.botId}`), postPanelWith(emojis)]);
     let posted = first;
     // Refusé avec les émojis du robot (400) : le panneau repart avec les émojis ordinaires.
     if (posted?.status === 400 && PANEL_EMOJIS.some((name) => emojis.has(name))) {
       deps.log("panneau des rôles : refusé avec les émojis du robot (400), reposté sans");
-      posted = await postPanelWith(new Map());
+      used = new Map();
+      posted = await postPanelWith(used);
+    }
+    // Le GIF refusé, ou trop lourd pour ce serveur : l'image fixe le remplace.
+    if (animated && (posted?.status === 400 || posted?.status === 413)) {
+      deps.log(`panneau des rôles : GIF refusé (${posted.status}), image fixe à la place`);
+      const bytes = await deps.siteImage(panel.image);
+      if (bytes) posted = await postPanelWith(used, { name: PANEL_FILE, type: "image/png", bytes });
     }
     if (!posted || posted.status < 200 || posted.status >= 300) {
       const code = posted ? discordCode(posted) : null;
