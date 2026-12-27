@@ -22,7 +22,8 @@ import {
   type LectureDuMarche,
   type MarcheSendState,
 } from "../../src/lib/marche-discord";
-import { accrocheDuMarche, ECRITURE_DU_MARCHE, ETIQUETTE, FONDS_DU_MARCHE, referenceEnCourt, marcheCard, marcheImageAlt, periodeDuMarche, renderMarcheCard } from "../../src/lib/marche-image";
+import { accrocheDuMarche, ECRITURE_DU_MARCHE, ETIQUETTE, FONDS_DU_MARCHE, referenceEnCourt, marcheCard, marcheImageAlt, periodeDuMarche, renderMarcheCard, type MarcheCard } from "../../src/lib/marche-image";
+import { peindreLaCarte, tailleDeLaCarte } from "../../src/lib/carte-image";
 import { COULEURS_RARETE } from "../../src/lib/achats-image";
 import { EMPLACEMENTS_OBJETS, OBJETS, RARETES_DES_OBJETS } from "../../src/lib/gaulois";
 
@@ -227,6 +228,7 @@ describe("l'image d'une annonce du marché", () => {
   const cas: [string, ImageDuMarche][] = [
     ["une offre", { sorte: "offre", nom: "Brennos", discord: "brennos", annonces: [annonce("offre", 1)] }],
     ["une demande hors du rayon", { sorte: "demande", nom: "Brennos", discord: null, annonces: [annonce("demande", 1, { enRayon: false })] }],
+    ["une offre, nom Discord le plus large", { sorte: "offre", nom: "Brennos", discord: "W".repeat(32), annonces: [annonce("offre", 1)] }],
     [
       "quatre offres, nom Discord large",
       { sorte: "offre", nom: "Brennos", discord: "W".repeat(32), annonces: [annonce("offre", 1), annonce("offre", 2, { emplacement: "arme", objet: "hache", nomObjet: "Hache de l'hôtel Overlook", rarete: "commun", prix: 90, prixBoutique: 100 }), annonce("offre", 3), annonce("offre", 4, { enRayon: false })] },
@@ -236,6 +238,7 @@ describe("l'image d'une annonce du marché", () => {
     ["quatre offres, noms d'objets les plus larges", { sorte: "offre", nom: "Brennos", discord: "W".repeat(32), annonces: plusLarges("strong").map((p, i) => annonce("offre", i + 1, { ...p, prix: 99_999, enRayon: i !== 3 })) }],
     ["quatre demandes, noms d'objets les plus larges", { sorte: "demande", nom: "Brennos", discord: null, annonces: plusLarges("strong").map((p, i) => annonce("demande", i + 1, p)) }],
   ];
+  const boiteDe = (card: MarcheCard) => ({ x: card.carte!.x, y: card.carte!.y, ...tailleDeLaCarte(card.carte!.case) });
   const cards = cas.map(([id, image]) => ({ id, image, card: marcheCard(image, SITE, fonts.width, draws) }));
 
   it("est assez large pour Discord, et aucun texte ne sort de l'image ni n'est coupé", () => {
@@ -263,7 +266,7 @@ describe("l'image d'une annonce du marché", () => {
     const larges = cards.filter((c) => /nom d'objet|noms d'objets/.test(c.id));
     expect(larges).toHaveLength(7);
     for (const { id, card, image } of larges) {
-      const vitrines = card.rects.filter((r) => r.cut === 18);
+      const vitrines = card.carte ? [boiteDe(card)] : card.rects.filter((r) => r.cut === 18);
       for (const a of image.annonces) {
         const i = card.texts.findIndex((t, k) => `${t.text} ${card.texts[k + 1]?.text}` === a.nomObjet);
         expect(i, `${id} : ${a.nomObjet}`).toBeGreaterThanOrEqual(0);
@@ -278,7 +281,7 @@ describe("l'image d'une annonce du marché", () => {
         const dessous = card.texts.filter((t) => t.y > vitrines[0]!.y + vitrines[0]!.height && t.y < card.height - 40 && !image.annonces.some((a) => a.nomObjet.startsWith(t.text) || a.nomObjet.endsWith(t.text)));
         expect(new Set(dessous.map((t) => t.y)).size, id).toBe(2);
       }
-      const contenu = card.texts.filter((t) => t.y > vitrines[0]!.y);
+      const contenu = card.texts.filter((t) => t.y > (card.carte ? 240 : vitrines[0]!.y));
       for (const [k, a] of contenu.entries()) {
         for (const b of contenu.slice(k + 1)) {
           const [p, q] = [encre(a), encre(b)];
@@ -299,16 +302,19 @@ describe("l'image d'une annonce du marché", () => {
 
   it("pose chaque objet dans sa vitrine", () => {
     for (const { id, card, image } of cards) {
-      // Une offre seule porte aussi le statère, à côté de son prix.
-      expect(card.dessins, id).toHaveLength(image.annonces.length + (image.annonces.length === 1 && image.sorte === "offre" ? 1 : 0));
-      expect(card.rects.filter((r) => r.cut === 18), id).toHaveLength(image.annonces.length);
+      // Un objet seul : sa carte du jeu, entière dans l'image, et le statère à côté du prix d'une offre ; pas de vitrine.
+      const seul = image.annonces.length === 1;
+      expect(card.dessins, id).toHaveLength(seul ? (image.sorte === "offre" ? 1 : 0) : image.annonces.length);
+      expect(card.rects.filter((r) => r.cut === 18), id).toHaveLength(seul ? 0 : image.annonces.length);
+      expect(card.carte?.objet.objet, id).toBe(seul ? image.annonces[0]!.objet : undefined);
+      if (card.carte) expect(boiteDe(card), id).toMatchObject({ y: 36, width: 420, height: 588 });
     }
   });
 
   it("dit la référence en court, l'accroche et la période", () => {
     expect(plain(referenceEnCourt({ prixBoutique: 2500, enRayon: true }))).toBe("Référence : 2 500");
     expect(plain(referenceEnCourt({ prixBoutique: 2500, enRayon: false }))).toBe("Référence : 2 500");
-    expect(accrocheDuMarche(cas[2]![1])).toBe("Vend 4 objets au marché");
+    expect(accrocheDuMarche(cas[3]![1])).toBe("Vend 4 objets au marché");
     expect(periodeDuMarche([{ le: "2026-11-19T20:20:00.000Z" }])).toBe("Le 19 novembre 2026 à 21 h 20");
     expect(marcheImageAlt(cas[0]![1])).toContain("vend au marché");
   });
@@ -332,11 +338,13 @@ describe("l'image d'une annonce du marché", () => {
       expect(card.fond, id).toEqual(image.annonces.length === 1 ? FONDS_DU_MARCHE[image.annonces[0]!.rarete] : undefined);
       if (!card.fond) continue;
       for (const t of card.texts) expect(["#FFFFFF", ECRITURE_DU_MARCHE, ETIQUETTE.texte], `${id} : ${t.text}`).toContain(t.color);
-      const boite = card.rects.find((r) => r.cut === 18)!;
+      const boite = boiteDe(card);
+      // Aucun texte, même de l'en-tête, ne passe sous la carte.
+      for (const t of card.texts) expect(t.x + (t.anchor === "end" ? 0 : drawnWidth(t, fonts.width)), `${id} : ${t.text}`).toBeLessThanOrEqual(boite.x);
       const pied = card.height - 24 - 24;
       for (const r of card.rects.filter((x) => x.color === ETIQUETTE.fond)) expect(r.y + r.height, id).toBeLessThanOrEqual(pied);
       if (image.sorte !== "offre") continue;
-      const piece = card.dessins[1]!;
+      const piece = card.dessins[0]!;
       const cote = piece.decor.largeur * piece.echelle;
       expect(piece.x + cote, id).toBeLessThanOrEqual(boite.x);
       expect(piece.y + cote, id).toBeLessThanOrEqual(pied);
@@ -348,7 +356,8 @@ describe("l'image d'une annonce du marché", () => {
   it("la rareté se lit aussi à la forme : autant de carrés pleins que son rang, sur cinq (six pour le divin), dans le coin de chaque vitrine", () => {
     for (const { id, card, image } of cards) {
       const vitrines = card.rects.filter((r) => r.cut === 18);
-      expect(vitrines, id).toHaveLength(image.annonces.length);
+      // Un objet seul a sa carte du jeu, avec l'icône de sa rareté, au lieu d'une vitrine.
+      expect(vitrines, id).toHaveLength(image.annonces.length === 1 ? 0 : image.annonces.length);
       vitrines.forEach((v, i) => {
         const { rarete } = image.annonces[i]!;
         const coin = card.rects.filter((r) => r !== v && r.x >= v.x && r.x + r.width <= v.x + v.width / 2 && r.y >= v.y && r.y + r.height <= v.y + 24 && r.width === r.height);
@@ -359,8 +368,25 @@ describe("l'image d'une annonce du marché", () => {
   });
 
   it("se dessine en PNG de 1 200 sur 660", async () => {
-    const png = await renderMarcheCard(cards[2]!.card, fonts, root);
-    const meta = await sharp(png).metadata();
-    expect([meta.width, meta.height]).toEqual([1200, 660]);
+    for (const i of [0, 1, 3]) {
+      const meta = await sharp(await renderMarcheCard(cards[i]!.card, fonts, root)).metadata();
+      expect([meta.width, meta.height]).toEqual([1200, 660]);
+    }
+  });
+
+  it("peint la carte de chaque rareté, pleine jusqu'aux bords, l'objet dessus, et le plus long nom du catalogue", async () => {
+    const tous = EMPLACEMENTS_OBJETS.flatMap((emplacement) => Object.entries(OBJETS[emplacement] as Record<string, { nom: string; rarete?: string; gratuit?: boolean }>).map(([objet, o]) => ({ emplacement, objet, nom: o.nom, rarete: o.rarete, gratuit: o.gratuit })));
+    const vendables = tous.filter((o) => !o.gratuit && o.rarete && o.rarete !== "divin" && o.rarete !== "saison");
+    const parRarete = ["commun", "peu-commun", "epique", "mystique", "legendaire"].map((r) => vendables.find((o) => o.rarete === r)!);
+    const long = [...vendables].sort((a, b) => fonts.width(b.nom, "carte", 10) - fonts.width(a.nom, "carte", 10))[0]!;
+    for (const o of [...parRarete, long]) {
+      const { data, info } = await sharp(await peindreLaCarte(o as Parameters<typeof peindreLaCarte>[0], 2, fonts)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      expect([info.width, info.height], o.nom).toEqual([140, 196]);
+      const alpha = (x: number, y: number) => data[(y * info.width + x) * 4 + 3];
+      expect([alpha(0, 0), alpha(70, 1), alpha(70, 98), alpha(70, 194)], o.nom).toEqual([0, 255, 255, 255]);
+      const couleurs = new Set<number>();
+      for (let i = 0; i < data.length; i += 4) couleurs.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!);
+      expect(couleurs.size, o.nom).toBeGreaterThan(30);
+    }
   });
 });

@@ -6,11 +6,13 @@
  * achats (`achats-image.ts`), dont elle reprend la vitrine, les carrés du rang et l'ombre.
  *
  * Un objet seul (27 décembre 2026, demande du pilote, aperçu validé) : la table prend la couleur de sa rareté, celle des boosters
- * (`boosters-objets.ts`), quadrillage gardé ; le statère du jeu à côté du prix, et dessous, si c'est vrai, de combien il est
- * moins cher que le prix de référence de sa rareté (`moinsCher`).
+ * (`boosters-objets.ts`), quadrillage gardé ; à droite, sa carte du jeu (`carte-image.ts`), au lieu du petit dessin dans sa vitrine ; le statère à
+ * côté du prix, et dessous, si c'est vrai, de combien il est moins cher que le prix de référence de sa rareté (`moinsCher`).
  *
  * 1 200 × 660 : 1,82 fois plus large que haut, au-dessus des 1,55 qu'il faut pour que Discord la montre en grand.
  */
+import sharp from "sharp";
+import { peindreLaCarte, tailleDeLaCarte, type ObjetEnCarte } from "./carte-image";
 import { NOMS_EMPLACEMENTS, RARETES_DES_OBJETS as RARETES, vignetteDeLObjet } from "./gaulois";
 import { COULEURS_RARETE, INTERLIGNE_DU_NOM, NOM_SUR_DEUX_LIGNES, RANGEE, SEULE, carresDuRang, lignesDuNom, nomSurLImage, ombreDuDessin, placeDansLaVitrine, renderAchatsCard, vitrine, type AchatsCard, type Boite, type DessinPose } from "./achats-image";
 import { dateLongue, heureEnMots } from "./achats-discord";
@@ -30,8 +32,20 @@ const BOTTOM = HEIGHT - 70;
 export const FONDS_DU_MARCHE: Readonly<Record<AnnonceDuMarche["rarete"], FondDeTable>> = { ...FONDS_DES_RARETES, commun: { haut: "#4F5B70", bas: "#222A38", halo: "#8291AB" } };
 /** L'écriture sur ces fonds : lisible sur le plus clair d'entre eux. */
 export const ECRITURE_DU_MARCHE = "#F4F1FF";
-/** Le bord de la vitrine d'un objet commun, sur l'ardoise. */
-const BORD_COMMUN = "#C9D3E6";
+/** La carte du jeu à droite d'un objet seul : six pixels par case, sur toute la hauteur. */
+const CASE = 6;
+const PLACE_DE_LA_CARTE = { x: WIDTH - MARGIN - tailleDeLaCarte(CASE).width, y: (HEIGHT - tailleDeLaCarte(CASE).height) / 2, case: CASE } as const;
+export interface CartePosee {
+  objet: ObjetEnCarte;
+  x: number;
+  y: number;
+  /** Les pixels d'une case. */
+  case: number;
+}
+export interface MarcheCard extends AchatsCard {
+  /** La carte de l'objet, telle que « Mon Gaulois » la montre (`carte-image.ts`) ; une image de plusieurs objets n'en a pas. */
+  carte?: CartePosee;
+}
 /** L'étiquette de la bonne affaire. */
 export const ETIQUETTE = { fond: "#FFC61A", texte: "#1B1300", hauteur: 44 } as const;
 /** Le statère à côté du prix, en cases de trois pixels. */
@@ -95,28 +109,24 @@ function prixEnStateres(a: AnnonceDuMarche, { x, y, width }: { x: number; y: num
 }
 
 /** Quoi écrire et où : se teste sans police. `draws` : la police sait-elle dessiner ce caractère ? */
-export function marcheCard(image: ImageDuMarche, siteUrl: string, measure: Measure, draws?: (char: string) => boolean): AchatsCard {
+export function marcheCard(image: ImageDuMarche, siteUrl: string, measure: Measure, draws?: (char: string) => boolean): MarcheCard {
   const { annonces } = image;
   const n = annonces.length;
-  const head = pageHead({ path: "/village", title: nomSurLImage(image, draws), name: true, titleMin: 22, kicker: accrocheDuMarche(image), period: periodeDuMarche(annonces) }, measure);
+  // Un objet seul : le nom du membre s'arrête avant la carte, plus petit s'il est long, jamais dessous.
+  const pris = n === 1 ? WIDTH - MARGIN - PLACE_DE_LA_CARTE.x + SEULE.gap : 0;
+  const head = pageHead({ path: "/village", title: nomSurLImage(image, draws), name: true, titleMin: n === 1 ? 14 : 22, kicker: accrocheDuMarche(image), period: periodeDuMarche(annonces) }, measure, pris);
   const rects: CardRect[] = [...head.rects];
   const texts: CardText[] = [...head.texts];
   const dessins: DessinPose[] = [];
   const top = Math.max(TOP, head.bottom + 8);
   let fond: FondDeTable | undefined;
 
+  let carte: CartePosee | undefined;
   if (n === 1) {
     const a = annonces[0]!;
-    const boite: Boite = { x: WIDTH - MARGIN - SEULE.width, y: top, width: SEULE.width, height: BOTTOM - top };
     fond = FONDS_DU_MARCHE[a.rarete];
-    rects.push({ ...vitrine(boite, a.rarete), color: fond.bas, to: "#060A1C", stroke: a.rarete === "commun" ? BORD_COMMUN : COULEURS_RARETE[a.rarete].texte });
-    rects.push(...carresDuRang(boite, a.rarete, 14));
-    const dessin = placeDansLaVitrine(vignetteDeLObjet(a.emplacement, a.objet), boite, SEULE.maxScale);
-    if (dessin) {
-      rects.push(ombreDuDessin(dessin, boite));
-      dessins.push(dessin);
-    }
-    const width = boite.x - SEULE.gap - MARGIN;
+    carte = { objet: { emplacement: a.emplacement, objet: a.objet, nom: a.nomObjet, rarete: a.rarete }, ...PLACE_DE_LA_CARTE };
+    const width = carte.x - SEULE.gap - MARGIN;
     const blocs = (y: number, ecart: number) => {
       const nom = kpiParts([{ label: "Objet", value: a.nomObjet, hint: { text: rareteEtPlace(a), color: COULEURS_RARETE[a.rarete].texte, strong: true } }], { x: MARGIN, y, width, valueSize: 64, minValueSize: 32, wrapSize: NOM_SUR_DEUX_LIGNES }, measure);
       // Une offre : son prix, et la bonne affaire dessous. Une demande : le prix de référence seul, son prix se lit au marché.
@@ -154,14 +164,25 @@ export function marcheCard(image: ImageDuMarche, siteUrl: string, measure: Measu
     });
   }
 
-  texts.push(...pageFoot(shownAddress(siteUrl, "/village"), STATERES_DU_CLAN, HEIGHT - 24, measure).texts);
+  // La carte d'un objet seul prend toute la hauteur : l'origine des statères, à droite du pied, reste dans la description.
+  texts.push(...pageFoot(shownAddress(siteUrl, "/village"), STATERES_DU_CLAN, HEIGHT - 24, measure).texts.filter((t) => !carte || t.anchor !== "end"));
   // Sur une couleur, tout s'écrit en clair, sans la lueur bleue ; l'étiquette garde son encre, le pavé de l'invite son rouge.
   const ecrits = fond ? texts.map((t): CardText => ({ ...t, glow: false, color: t.color === C.WHITE || t.color === ETIQUETTE.texte ? t.color : ECRITURE_DU_MARCHE })) : texts;
-  return { width: WIDTH, height: HEIGHT, rects, texts: ecrits, logo: LOGO, dessins, ...(fond ? { fond } : {}) };
+  return { width: WIDTH, height: HEIGHT, rects, texts: ecrits, logo: LOGO, dessins, ...(fond ? { fond } : {}), ...(carte ? { carte } : {}) };
 }
 
 /** Ce que l'image dit, pour un lecteur d'écran : Discord le lit comme description du fichier. */
 export const marcheImageAlt = (image: ImageDuMarche): string => annonceDuMarcheEnMots(image).join(" ").slice(0, 1024);
 
-/** Dessine l'image en PNG, chaque objet posé dans sa vitrine. */
-export const renderMarcheCard = (card: AchatsCard, fonts: GazetteFonts, root: string): Promise<Buffer> => renderAchatsCard(card, fonts, root);
+/** Dessine l'image en PNG : la carte du jeu et son ombre, ou chaque objet dans sa vitrine. */
+export async function renderMarcheCard(card: MarcheCard, fonts: GazetteFonts, root: string): Promise<Buffer> {
+  const { carte } = card;
+  if (!carte) return renderAchatsCard(card, fonts, root);
+  const { width, height } = tailleDeLaCarte(carte.case);
+  const ombre = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${card.width}" height="${card.height}"><defs><filter id="ombre" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="12"/></filter></defs>` +
+      `<rect x="${carte.x}" y="${carte.y + 14}" width="${width}" height="${height}" rx="21" fill="#000" opacity="0.5" filter="url(#ombre)"/></svg>`,
+  );
+  const [table, objet] = await Promise.all([renderAchatsCard(card, fonts, root), peindreLaCarte(carte.objet, carte.case, fonts)]);
+  return sharp(table).composite([{ input: ombre }, { input: objet, left: carte.x, top: carte.y }]).png({ compressionLevel: 9 }).toBuffer();
+}

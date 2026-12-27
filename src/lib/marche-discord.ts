@@ -47,8 +47,8 @@ export const CHEMIN_DU_MARCHE = "/village#marche";
 
 export type SorteDAnnonce = "offre" | "demande";
 
-/** Le dessin des images. Un numéro de plus : le robot refait sur place, une fois, celles des objets encore au marché. 2 : le fond de la rareté. */
-export const DESSIN_DU_MARCHE = 2;
+/** Le dessin des images. Un numéro de plus : le robot refait sur place, une fois, celles des objets encore au marché. 2 : le fond de la rareté ; 3 : la carte du jeu. */
+export const DESSIN_DU_MARCHE = 3;
 
 export const MarcheSendState = z.object({
   /** Le premier passage : ce qui était au marché avant n'a pas été annoncé. */

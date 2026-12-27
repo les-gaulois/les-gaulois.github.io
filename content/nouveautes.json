@@ -30,7 +30,7 @@
     "date": "2026-12-27",
     "kind": "ameliore",
     "title": "Les ventes du marché en couleur sur Discord",
-    "body": "Chaque image prend la couleur de la rareté de l'objet, et dit, quand c'est le cas, de combien il est moins cher que son prix de référence.",
+    "body": "Chaque image montre la carte de l'objet, sur la couleur de sa rareté, et dit s'il est moins cher que son prix de référence.",
     "link": {
       "href": "/village#marche",
       "label": "Le marché"
