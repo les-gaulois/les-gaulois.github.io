@@ -104,6 +104,14 @@ function polices() {
 const FAMILIER = "grand-duc";
 const preparer = (fonts: GazetteFonts, v = VICTOIRE, bilans?: ReadonlyMap<string, Bilan30Jours>) =>
   preparerAffiche({ etat: etat(), victoire: v, tag: "GAL", siteUrl: "https://les-gaulois.github.io", fonts, root: process.cwd(), gaulois: new Map([["id-alpha", TENUE_DE_DEPART]]), familiers: new Map([["id-alpha", FAMILIER]]), bilans });
+/** L'affiche de la même victoire, dessinée une seule fois pour tout le fichier : un dessin en pleine taille est ce qui coûte ici. */
+let dessinee: Promise<{ affiche: Awaited<ReturnType<typeof preparer>>; ecrits: CardText[]; alAffiche: readonly CardText[] }> | undefined;
+const afficheCommune = () =>
+  (dessinee ??= (async () => {
+    const { fonts, ecrits } = polices();
+    const affiche = await preparer(fonts);
+    return { affiche, ecrits, alAffiche: [...ecrits] };
+  })());
 
 describe("la carte de l'affiche", () => {
   const couleurs = new Map<number, Rgb>([[1, COULEUR_GAULOIS], [2, COULEUR_GAULOIS], [3, COULEUR_EQUIPE], [4, [200, 60, 40]]]);
@@ -184,8 +192,8 @@ describe("les constructions venues du rejeu", () => {
 describe("l'affiche", () => {
   it("nomme les seuls Gaulois de la victoire, avec leur part des terres, et porte tout le crédit", async () => {
     expect(familierDe(FAMILIER)).not.toBeNull();
-    const { fonts, ecrits, textes } = polices();
-    const affiche = await preparer(fonts);
+    const { affiche, alAffiche: ecrits } = await afficheCommune();
+    const textes = () => ecrits.map((t) => t.text);
     expect(await sharp(affiche.fixe).metadata()).toMatchObject({ format: "png", width: AFFICHE.largeur, height: AFFICHE.hauteur });
     expect(textes()).toEqual(expect.arrayContaining(["Alpha", "35,7 % des terres", "Beta", "10,7 % des terres", "avec Gamma, 1 Gaulois sans nom", "contre [UN]", "+4,90", "12 min", "ville", "silo"]));
     // L'équipier et l'adversaire tiennent des terres : leur nom ni leur identifiant n'y sont.
@@ -234,24 +242,30 @@ describe("l'affiche", () => {
     expect(affiche.mots(6)).toContain("Alpha, 35,7 % des terres, −0,22 sur 30 jours");
     expect([pointsSignes(0), pointsSignes(1.5)]).toEqual(["0", "+1,50"]);
   });
+  // Un dessin par test : trois à la suite dépassaient le délai sur la machine de GitHub (27 décembre 2026).
+  const sansPseudo = { ...VICTOIRE, postes: VICTOIRE.postes!.map((p) => (p.id ? p : { ...p, sansPseudo: true as const })) };
+  const dansLePanneau = (ecrits: readonly CardText[], t: string) => ecrits.find((e) => e.text === t && e.anchor !== "middle" && e.x > AFFICHE.largeur - 430)!;
   it("dit en rouge vif, sous les autres, pourquoi un membre sans pseudo public n'a pas de points", async () => {
     const { fonts, ecrits } = polices();
-    const v = { ...VICTOIRE, postes: VICTOIRE.postes!.map((p) => (p.id ? p : { ...p, sansPseudo: true as const })) };
     const alpha = new Map<string, Bilan30Jours>([["id-alpha", { victoires: 0, defaites: 2, gagnes: 0, perdus: -0.22, total: -0.22 }]]);
-    const affiche = await preparer(fonts, v, alpha);
-    const auPanneau = (t: string) => ecrits.find((e) => e.text === t && e.anchor !== "middle" && e.x > AFFICHE.largeur - 430)!;
+    const affiche = await preparer(fonts, sansPseudo, alpha);
+    const auPanneau = (t: string) => dansLePanneau(ecrits, t);
     const raison = auPanneau(SANS_PSEUDO);
     expect(raison.color).toBe(ALERTE);
     expect(raison.x + FONTS.width(raison.text, raison.font, raison.size)).toBeLessThanOrEqual(AFFICHE.largeur - 36);
     expect(auPanneau("Beta").y).toBeGreaterThan(auPanneau("Alpha").y);
     expect(raison.y).toBeGreaterThan(auPanneau("Beta").y);
     expect(affiche.mots(6)).toMatch(/Beta, [\d,]+ % des terres, pas de pseudo public sur OpenFront/);
-    // Personne au pseudo public : la raison s'affiche quand même. Points non lus à ce passage : pas de panneau du tout.
-    ecrits.length = 0;
-    await preparer(fonts, v, new Map());
-    expect(auPanneau(SANS_PSEUDO)).toBeDefined();
-    ecrits.length = 0;
-    await preparer(fonts, v);
+  });
+  it("dit cette raison même quand personne n'a de pseudo public", async () => {
+    const { fonts, ecrits } = polices();
+    await preparer(fonts, sansPseudo, new Map());
+    expect(dansLePanneau(ecrits, SANS_PSEUDO)).toBeDefined();
+  });
+  it("ne montre pas de panneau, donc pas cette raison, quand les points n'ont pas été lus à ce passage", async () => {
+    const { fonts, ecrits } = polices();
+    await preparer(fonts, sansPseudo);
+    expect(ecrits.length).toBeGreaterThan(0);
     expect(ecrits.some((e) => e.text === SANS_PSEUDO)).toBe(false);
   });
   it("garde le crédit entier dans la description, même avec de longs noms", () => {
@@ -270,8 +284,7 @@ describe("l'affiche", () => {
 
 describe("le GIF de la conquête", () => {
   it("montre l'affiche, la partie dans l'ordre, puis l'affiche plus longtemps, en boucle", async () => {
-    const { fonts, ecrits } = polices();
-    const affiche = await preparer(fonts);
+    const { affiche, ecrits } = await afficheCommune();
     ecrits.length = 0;
     const { meta, film } = filmBrut();
     const gif = await affiche.conquete(ouvrirFilmBrut(meta, film, "abc123"), 400);
@@ -323,7 +336,7 @@ describe("le GIF de la conquête", () => {
     expect([...jusquAuxCotes(Int32Array.from([6, 0, 0, 0, 0]), terrain, 5)]).toEqual([6, 6, 6, 0, 0]);
   });
   it("laisse sa place à l'affiche sans film, avec un film abîmé, trop lourd, ou sans temps", async () => {
-    const affiche = await preparer(FONTS);
+    const { affiche } = await afficheCommune();
     const { meta, film } = filmBrut();
     const abime = filmBrut((o) => o.push(1));
     const loin = Date.now() + 60_000;
@@ -338,6 +351,10 @@ describe("le GIF de la conquête", () => {
     await expect(affiche.conquete(bon(), 400, 0)).rejects.toThrow("trop long");
     expect(lignes).toHaveLength(5);
     expect(lignes[1]).toContain("octets en trop");
-    expect((await gifOuAffiche(affiche, bon, "abc123", loin, log)).gif).toBe(true);
+  });
+  it("prend la place de l'affiche quand le film est bon", async () => {
+    const { affiche } = await afficheCommune();
+    const { meta, film } = filmBrut();
+    expect((await gifOuAffiche(affiche, () => ouvrirFilmBrut(meta, film, "abc123"), "abc123", Date.now() + 60_000, () => {})).gif).toBe(true);
   });
 });
