@@ -1,0 +1,31 @@
+name: Annonce de la boîte à idées
+
+# Une seule annonce dans le salon général, validée par le pilote le 27 décembre 2026. Ne part que d'un push sur cette branche,
+# jamais de main, et jamais d'une exécution relancée. Voir scripts/envoyer-propositions.ts.
+on:
+  push:
+    branches: [annonce/boite-a-idees]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: annonce-idees
+  cancel-in-progress: false
+
+jobs:
+  annoncer:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsx scripts/dessiner-propositions.ts
+      - run: npx tsx scripts/envoyer-propositions.ts
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
