@@ -41,8 +41,11 @@ import { newsCard } from "../src/lib/nouveautes-image";
 import { milestoneCard } from "../src/lib/paliers-franchis-image";
 import { recordCard } from "../src/lib/records-image";
 import { readThumbnail, renderVictoryCard, victoryCard, type Thumbnail } from "../src/lib/victoires-image";
-import { NATURES, vignetteDeLAchat, type AnnonceDesAchats, type EmplacementDObjet } from "../src/lib/achats-discord";
+import { NATURES, vignetteDeLAchat, type AnnonceDesAchats, type EmplacementDAchat, type EmplacementDObjet } from "../src/lib/achats-discord";
 import { achatsCard, renderAchatsCard } from "../src/lib/achats-image";
+import { CARTES } from "../src/lib/village/cartes";
+import { BANNIERES } from "../supabase/functions/code-discord/bannieres/index";
+import { MODELES } from "../supabase/functions/code-discord/modeles/index";
 import { EMPLACEMENTS_OBJETS, OBJETS, ORDRE_RARETES, vignetteDeLObjet } from "../src/lib/gaulois";
 
 const OUT = process.argv[2] ?? join("test-results", "images-discord");
@@ -336,7 +339,7 @@ const plusLong = payants.reduce((a, b) => (b.nom.length > a.nom.length ? b : a))
 const parRarete = ORDRE_RARETES.map((r) => payants.find((p) => p.rarete === r)!);
 // Les noms Discord d'exemple sont inventés, au format d'un nom d'utilisateur (minuscules, « _ », « . ») ; le premier porte en
 // plus un émoji, que l'image retire, pour essayer ce cas.
-const exempleAchats = (nom: string, objets: readonly { emplacement: EmplacementDObjet; objet: string }[], discord: string | null = null): AnnonceDesAchats => ({
+const exempleAchats = (nom: string, objets: readonly { emplacement: EmplacementDAchat; objet: string }[], discord: string | null = null): AnnonceDesAchats => ({
   nom,
   discord,
   achats: objets.map((p, i) => ({ id: 1 + i, nature: NATURES[i % NATURES.length]!, emplacement: p.emplacement, objet: p.objet, compte: 1, nom, discord, le: new Date(Date.parse("2026-11-14T20:05:00.000Z") + i * 720_000).toISOString() })),
@@ -348,6 +351,12 @@ const achatsExemples: [string, AnnonceDesAchats][] = [
   ["18-achats-2.png", exempleAchats("Gaulois n° 31", [parRarete[3]!, parRarete[1]!], "druide.des.bois")],
   ["18-achats-3.png", exempleAchats("Gaulois n° 31", [plusLong, parRarete[2]!, plusHaut], "le_grand_chef_barbu_des_marais")],
   ["18-achats-4.png", exempleAchats("Gaulois n° 7", [parRarete[0]!, parRarete[2]!, parRarete[4]!, plusLarge], "sanglier_rieur")],
+  ["18-achats-1-familier.png", exempleAchats("Gaulois n° 7", [{ emplacement: "familier", objet: "paon-blanc-en-roue" }], "sanglier_rieur")],
+  ["18-achats-1-banniere.png", exempleAchats("Gaulois n° 7", [{ emplacement: "banniere", objet: BANNIERES[0]!.id }], "sanglier_rieur")],
+  ["18-achats-1-gaulois-unique.png", exempleAchats("Gaulois n° 7", [{ emplacement: "modele", objet: MODELES[0]!.id }], "sanglier_rieur")],
+  ["18-achats-1-finition.png", exempleAchats("Gaulois n° 7", [{ emplacement: "carte", objet: CARTES[0]!.id }], "sanglier_rieur")],
+  ["18-achats-2-bannieres.png", exempleAchats("Gaulois n° 7", [{ emplacement: "banniere", objet: BANNIERES[12]!.id }, { emplacement: "banniere", objet: BANNIERES[25]!.id }], "sanglier_rieur")],
+  ["18-achats-4-sortes.png", exempleAchats("Gaulois n° 7", [{ emplacement: "banniere", objet: BANNIERES[3]!.id }, { emplacement: "modele", objet: MODELES[4]!.id }, { emplacement: "carte", objet: CARTES[20]!.id }, { emplacement: "familier", objet: "souris-des-greniers" }], "sanglier_rieur")],
 ];
 for (const [file, annonce] of achatsExemples) {
   try {

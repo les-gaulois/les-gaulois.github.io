@@ -23,7 +23,8 @@ import {
   type MarcheSendState,
 } from "../../src/lib/marche-discord";
 import { accrocheDuMarche, ECRITURE_DU_MARCHE, ETIQUETTE, FONDS_DU_MARCHE, plafondEnCourt, marcheCard, marcheImageAlt, periodeDuMarche, renderMarcheCard } from "../../src/lib/marche-image";
-import { EMPLACEMENTS_OBJETS, OBJETS } from "../../src/lib/gaulois";
+import { COULEURS_RARETE } from "../../src/lib/achats-image";
+import { EMPLACEMENTS_OBJETS, OBJETS, RARETES_DES_OBJETS } from "../../src/lib/gaulois";
 
 const SITE = "https://x.test/";
 const NOW = new Date("2026-11-19T20:30:00.000Z");
@@ -341,6 +342,19 @@ describe("l'image d'une annonce du marché", () => {
       expect(piece.y + cote, id).toBeLessThanOrEqual(pied);
       const etiquette = card.rects.find((r) => r.color === ETIQUETTE.fond);
       if (etiquette && piece.x < etiquette.x + etiquette.width) expect(piece.y + cote, id).toBeLessThanOrEqual(etiquette.y);
+    }
+  });
+
+  it("la rareté se lit aussi à la forme : autant de carrés pleins que son rang, sur cinq (six pour le divin), dans le coin de chaque vitrine", () => {
+    for (const { id, card, image } of cards) {
+      const vitrines = card.rects.filter((r) => r.cut === 18);
+      expect(vitrines, id).toHaveLength(image.annonces.length);
+      vitrines.forEach((v, i) => {
+        const { rarete } = image.annonces[i]!;
+        const coin = card.rects.filter((r) => r !== v && r.x >= v.x && r.x + r.width <= v.x + v.width / 2 && r.y >= v.y && r.y + r.height <= v.y + 24 && r.width === r.height);
+        expect(coin, id).toHaveLength(Math.max(5, RARETES_DES_OBJETS[rarete].rang));
+        expect(coin.filter((r) => !r.stroke && r.color === COULEURS_RARETE[rarete].bord), id).toHaveLength(RARETES_DES_OBJETS[rarete].rang);
+      });
     }
   });
 

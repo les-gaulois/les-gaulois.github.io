@@ -2,6 +2,16 @@
   {
     "date": "2026-12-27",
     "kind": "ameliore",
+    "title": "Vos nouveaux objets en cartes sur Discord",
+    "body": "Au salon des achats, chaque objet reçu arrive sur sa carte du jeu, devant un fond à la couleur de sa rareté : rouge pour un mystique, or pour un légendaire.",
+    "link": {
+      "href": "/village",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-12-27",
+    "kind": "ameliore",
     "title": "Une bienvenue animée sur Discord",
     "body": "Au salon général, chaque nouveau venu a son GIF : cinq Gaulois du clan dans leur tenue du moment, un décor qui change, et un bouton qui ouvre la demande pour rejoindre le clan."
   },

@@ -65,8 +65,9 @@ export const STAGES = {
  * les rangs, les badges et les chiffres moyens. `mono` et `monoStrong` : la chasse fixe de la machine (invite, libellés,
  * adresse). `title` et `name` : les capitales d'Outfit, celles des images de bienvenue (`arrivees-image.ts`) ; `name` est
  * relayée par Inter pour le cyrillique et le grec. Le texte courant et les pseudos restent en Inter (`body`, `strong`).
+ * `carte` : l'écriture en pixels des cartes des cosmétiques (Jersey 10, `24-cartes.css`).
  */
-export type CardFont = "title" | "strong" | "body" | "mono" | "monoStrong" | "name" | "cases" | "onciale";
+export type CardFont = "title" | "strong" | "body" | "mono" | "monoStrong" | "name" | "cases" | "onciale" | "carte";
 
 export interface CardText {
   text: string;
@@ -107,6 +108,12 @@ export interface FondDeTable {
   halo: string;
 }
 
+/** Une couleur du fond et la place, de 0 à 1 sur la largeur, où elle est pleine. */
+export interface ArretDeCouleur {
+  x: number;
+  couleur: string;
+}
+
 export interface GazetteCard {
   width: number;
   height: number;
@@ -124,6 +131,8 @@ export interface GazetteCard {
   dessins?: CardDessin[];
   /** La table repeinte d'une autre couleur, son quadrillage en clair. Absent : l'encre du site. */
   fond?: FondDeTable;
+  /** La table en couleurs qui se fondent de gauche à droite (les raretés des achats), à la place de l'encre ou de `fond`. */
+  couleurs?: readonly ArretDeCouleur[];
 }
 
 export interface CardEmbleme {
@@ -569,6 +578,7 @@ const FONT_FILES: Record<CardFont, FontSource[]> = {
   // Ce que l'onciale n'a pas s'écrit en Outfit, comme sur le site.
   cases: [{ onciale: "cases" }, ...OUTFIT],
   onciale: [{ onciale: "taillee" }, ...OUTFIT],
+  carte: [...["latin", "latin-ext"].map((subset) => `@fontsource/jersey-10/files/jersey-10-${subset}-400-normal.woff`), ...SUBSETS.text.map((subset) => `@fontsource/inter/files/inter-${subset}-700-normal.woff`)],
 };
 
 /** Les deux onciales, fabriquées une fois par passage du robot. */
@@ -731,6 +741,19 @@ export function tableSvg(width: number, height: number, fond?: FondDeTable): { d
   return { defs, body };
 }
 
+/** La table aux couleurs qui se fondent de gauche à droite, assombrie en haut et en bas, son quadrillage en clair. */
+export function tableEnCouleurs(width: number, height: number, couleurs: readonly ArretDeCouleur[]): { defs: string; body: string } {
+  const arrets = couleurs.map((c) => `<stop offset="${num(c.x)}" stop-color="${c.couleur}"/>`).join("");
+  const voile = [[0, 0.72], [0.3, 0.55], [0.52, 0.06], [0.84, 0.2], [0.93, 0.68], [1, 0.76]].map(([y, part]) => `<stop offset="${y}" stop-color="${NAVY}" stop-opacity="${part}"/>`).join("");
+  const plein = `width="${width}" height="${height}"`;
+  return {
+    defs:
+      `<linearGradient id="table-couleurs">${arrets}</linearGradient><linearGradient id="table-voile" x1="0" y1="0" x2="0" y2="1">${voile}</linearGradient>` +
+      `<pattern id="table-grille" width="112" height="112" patternUnits="userSpaceOnUse" x="${num((width / 2) % 112)}" y="0"><path d="M0 1H112M1 0V112" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="2"/></pattern>`,
+    body: `<rect ${plein} fill="url(#table-couleurs)"/><rect ${plein} fill="url(#table-voile)"/><rect ${plein} fill="url(#table-grille)"/>`,
+  };
+}
+
 /** Le contour d'un rectangle : coins arrondis de `radius`, et le coin haut droit coupé de `cut`. */
 function shapePath({ x, y, width: w, height: h, radius, cut = 0 }: CardRect): string {
   const r = Math.min(radius, w / 2, h / 2);
@@ -830,11 +853,11 @@ export function cardSvg(card: GazetteCard, fonts: Pick<GazetteFonts, "paths">, {
 
 /** La table des cartes, dessinée une fois par taille d'image : la construction du site dessine une image par fiche de membre. */
 const tables = new Map<string, Promise<Buffer>>();
-function tableLayer(width: number, height: number, fond?: FondDeTable): Promise<Buffer> {
-  const key = `${width}×${height}${fond ? `/${fond.haut}/${fond.bas}/${fond.halo}` : ""}`;
+function tableLayer(width: number, height: number, fond?: FondDeTable, couleurs?: readonly ArretDeCouleur[]): Promise<Buffer> {
+  const key = `${width}×${height}${couleurs ? `/${couleurs.map((c) => `${c.x}${c.couleur}`).join("/")}` : fond ? `/${fond.haut}/${fond.bas}/${fond.halo}` : ""}`;
   let layer = tables.get(key);
   if (!layer) {
-    const { defs, body } = tableSvg(width, height, fond);
+    const { defs, body } = couleurs ? tableEnCouleurs(width, height, couleurs) : tableSvg(width, height, fond);
     layer = sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs>${defs}</defs>${body}</svg>`))
       .png()
       .toBuffer();
@@ -855,7 +878,7 @@ export async function renderGazetteCard(card: GazetteCard, fonts: GazetteFonts, 
   const logo = card.logo.size > 0 ? await logoLayer(root, card.logo.size) : null;
   // Les Gaulois du village, case par case et sans lissage, juste au-dessus du dessin.
   const overlays: OverlayOptions[] = [{ input: svg, left: 0, top: 0 }, ...spriteLayers(card.gaulois, card.width, card.height), ...layers, ...(logo ? [{ input: logo, left: card.logo.x, top: card.logo.y }] : [])];
-  return sharp(await tableLayer(card.width, card.height, card.fond))
+  return sharp(await tableLayer(card.width, card.height, card.fond, card.couleurs))
     .composite(overlays)
     .png({ compressionLevel: 9 })
     .toBuffer();

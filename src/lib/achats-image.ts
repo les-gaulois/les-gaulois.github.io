@@ -1,23 +1,26 @@
 /**
- * L'image des achats d'un Gaulois au village, pour le salon des nouvelles (`achats-discord.ts`) : son nom en titre, puis
- * chaque objet reçu dessiné en pixels dans sa vitrine, bordée de la couleur de sa rareté, avec son nom, sa rareté en toutes
- * lettres (la couleur ne la dit pas seule), d'où il vient et son heure. Dans le coin de la vitrine, cinq carrés, pleins jusqu'au
- * rang de la rareté, comme au vestiaire : un repère de forme. Sous l'objet, son ombre, en cases : il est posé, pas collé.
- * Même dessin que les autres images du robot (`gazette-image.ts`, « Les images du robot » de docs/DESIGN.md), et même allure
- * que celle d'un bâtiment fini du village, retirée le 15 novembre 2026. Mise en page de Claude Fable 5.2, à la demande du pilote.
+ * L'image des achats d'un Gaulois au village, pour le salon des achats (`achats-discord.ts`) : son nom en titre, puis chaque
+ * objet reçu sur sa carte du site, debout (`cartes-robot.ts`), avec son nom, sa rareté en toutes lettres et son icône (la
+ * couleur ne la dit pas seule), d'où il vient et son heure. Derrière chaque carte, le fond prend la couleur de sa rareté
+ * (27 décembre 2026, demande du pilote, maquette B choisie, sans rayons) ; avant, des vitrines sur le fond marine.
  *
- * Un seul objet : sa vitrine à droite, son nom, sa rareté et son origine à gauche, en chiffres clés. De deux à quatre : une
- * vitrine chacun, côte à côte. Depuis le 15 novembre 2026, un familier sorti de la pochette des familiers s'y annonce de même
- * (« Familier » au lieu d'« Objet »). L'objet vient de `vignetteDeLAchat` (le dessin du vestiaire, ou le familier, rogné à son contour) : chaque case
- * devient un carré d'un nombre entier de pixels, le plus grand qui tienne dans sa vitrine, sans lissage.
+ * Un objet seul : sa carte à droite, son nom, sa rareté et son origine à gauche, en chiffres clés. Deux : leurs mots à côté
+ * de chaque carte. Trois ou quatre : les cartes côte à côte, tout est écrit dessus. Une bannière a une carte plus large, tant
+ * que la rangée le permet. L'objet vient de `vignetteDeLAchat`, chaque case un carré d'un nombre entier de pixels, sans lissage.
  *
- * 1 200 × 660 : 1,82 fois plus large que haut, au-dessus des 1,55 qu'il faut pour que Discord la montre en grand.
+ * 1 200 × 700 : 1,71 fois plus large que haut, au-dessus des 1,55 qu'il faut pour que Discord la montre en grand.
+ * Les vitrines, le rang en carrés et l'ombre (`vitrine`, `carresDuRang`, `ombreDuDessin`) servent encore aux images du marché,
+ * du duel et du casino.
  */
 import sharp, { type OverlayOptions } from "sharp";
 import type { Decor } from "./village/decor";
 import { annonceEnMots, BANNIERE, CARTE, choseDe, dateLongue, FAMILIER, heureEnMots, MODELE, nouveautes, origineDe, PAYE_EN_STATERES, type AchatDuVillage, type AnnonceDesAchats, type ChoseRecue } from "./achats-discord";
 import { RARETES_DES_OBJETS as RARETES, type RareteDObjet as Rarete, type Vignette } from "./gaulois";
-import { CARD_COLORS as C, fitted, fittedLines, kpiParts, LOGO, MARGIN, pageFoot, pageHead, renderGazetteCard, type CardRect, type CardText, type GazetteCard, type GazetteFonts, type Measure } from "./gazette-image";
+import { CARTE_ROBOT, peindreLaCarte, placerSurLaCarte, type CarteDuRobot } from "./cartes-robot";
+import { iconeDeRarete } from "./jeu/icones-de-rarete";
+import { rareteDeLaCarte, tonsDe } from "./jeu/carte-du-cosmetique";
+import { cleDeLObjet, cleDuFamilier, cleDuModele } from "./village/fonds-objets";
+import { CARD_COLORS as C, cardSvg, fitted, fittedLines, kpiParts, LOGO, MARGIN, pageFoot, pageHead, renderGazetteCard, type ArretDeCouleur, type CardRect, type CardText, type GazetteCard, type GazetteFonts, type Measure } from "./gazette-image";
 import { shownAddress } from "./salon-discord";
 
 /** Un dessin posé sur l'image : ses cases, le coin haut gauche en pixels, le côté d'une case. */
@@ -55,10 +58,9 @@ export function pixelsDuDessin({ decor, echelle }: DessinPose): { data: Buffer; 
 }
 
 const WIDTH = 1200;
-const HEIGHT = 660;
-/** Le haut des vitrines, sous l'en-tête, et le bas de la vitrine d'un objet seul. */
-const TOP = 240;
-const BOTTOM = HEIGHT - 70;
+const HEIGHT = 700;
+/** Le haut des cartes, sous l'en-tête. */
+const TOP = 236;
 /** La vitrine d'un objet seul, à droite. */
 export const SEULE = { width: 420, gap: 32, maxScale: 10 } as const;
 /** Les vitrines côte à côte : l'écart, leur hauteur, la plus grande case. */
@@ -84,6 +86,10 @@ export const COULEURS_RARETE: Readonly<Record<Rarete, { bord: string; texte: str
 export interface AchatsCard extends GazetteCard {
   /** Les objets posés sur l'image, dans l'ordre des achats. */
   dessins: DessinPose[];
+  /** Les cartes des cosmétiques, sous leurs objets, dans le même ordre. */
+  cartes?: CarteDuRobot[];
+  /** Ce qui est écrit sur les cartes, par-dessus tout. */
+  ecrits?: CardText[];
 }
 
 /** Une vitrine : son rectangle, en pixels. */
@@ -181,6 +187,73 @@ export function nomSurLImage(annonce: Pick<AnnonceDesAchats, "nom" | "discord">,
   return /[\p{L}\p{N}]/u.test(garde) ? `@${garde}` : annonce.nom;
 }
 
+/** Le texte écrit sur les fonds de couleur. */
+const ECRITURE = "#FFFFFF";
+/** Le contraste à garder entre ce texte et le fond : celui d'un petit texte (WCAG AA), avec une marge pour le quadrillage. */
+const CONTRASTE = 5.2;
+const luminance = (hex: string): number => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** Une couleur, foncée : `part` de 0 (noir) à 1 (elle-même). */
+const foncer = (hex: string, part: number): string => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * part).toString(16).padStart(2, "0")).join("")}`;
+/** La couleur du fond derrière une carte, là où rien n'est écrit : celle de sa rareté, à peine foncée. */
+export const fondVif = (rarete: Rarete): string => foncer(COULEURS_RARETE[rarete].bord, 0.88);
+/** La même, foncée juste assez pour qu'un texte blanc s'y lise : à côté des cartes. */
+export function fondDeRarete(rarete: Rarete): string {
+  for (let part = 0.88; part > 0; part -= 0.02) {
+    const c = foncer(COULEURS_RARETE[rarete].bord, part);
+    if (1.05 / (luminance(c) + 0.05) >= CONTRASTE) return c;
+  }
+  return C.NAVY;
+}
+
+/** La clé du fond d'un achat, celle de sa carte sur le site. */
+const cleDeLAchat = ({ emplacement, objet }: AchatDuVillage): string =>
+  emplacement === FAMILIER ? cleDuFamilier(objet) : emplacement === MODELE ? cleDuModele(objet) : emplacement === BANNIERE ? `banniere/${objet}` : emplacement === CARTE ? `finition/${objet}` : cleDeLObjet(emplacement, objet);
+
+/** La marge d'un texte dans sa carte, l'écart le plus petit entre deux cartes, et entre une carte et ses mots. */
+const DANS_LA_CARTE = 16;
+const ECART = 13;
+const A_COTE = 24;
+
+/** La largeur de chaque carte, en cases : une bannière prend la sienne tant que la rangée tient dans l'image. */
+function largeursDesCartes(achats: readonly AchatDuVillage[]): number[] {
+  const { largeur, large, echelle } = CARTE_ROBOT;
+  const voulues = achats.map((a) => (a.emplacement === BANNIERE ? large : largeur));
+  const total = voulues.reduce((somme, l) => somme + l * echelle, 0) + (achats.length + 1) * ECART;
+  return total <= WIDTH ? voulues : achats.map(() => largeur);
+}
+
+const enCapitale = (mot: string) => mot.charAt(0).toLocaleUpperCase("fr") + mot.slice(1);
+/** L'heure d'un achat sur sa carte ; avec son jour si l'image en couvre plusieurs : « 14/11, 22 h 05 ». */
+const quandEnCourt = (le: string, unJour: boolean): string => (unJour ? heureEnMots(le) : `${new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" }).format(new Date(le))}, ${heureEnMots(le)}`);
+
+/** Ce qui est écrit sur une carte : le nom et son emplacement en tête, la rareté et l'heure en pied. */
+function ecritsDeLaCarte(achat: AchatDuVillage, chose: ChoseRecue, boite: Boite, { quand, origine }: { quand: string | null; origine: boolean }, measure: Measure): CardText[] {
+  const encre = tonsDe(rareteDeLaCarte(chose.rarete)).encre;
+  const x = boite.x + DANS_LA_CARTE;
+  const width = boite.width - 2 * DANS_LA_CARTE;
+  // Un nom trop long pour une ligne lisible passe sur deux, assez petites pour tenir dans le bandeau.
+  const lignes = fittedLines(chose.nom, "carte", 36, 24, width, measure, 24);
+  const texts: CardText[] = lignes.map((l, i) => ({ ...l, x, y: boite.y + (lignes.length > 1 ? 26 + i * 20 : 35), font: "carte", color: encre }));
+  const place = enCapitale(chose.place);
+  const court = origineDe(achat).court;
+  const complet = `${place}, ${court.charAt(0).toLocaleLowerCase("fr")}${court.slice(1)}`;
+  // « Gaulois unique, pochette des Gaulois uniques » ne tient pas : la pochette dit déjà ce que c'est.
+  const sous = !origine ? place : measure(complet, "strong", 12) <= width ? complet : court;
+  texts.push({ ...fitted(sous, "strong", lignes.length > 1 ? 15 : 18, 12, width, measure), x, y: boite.y + (lignes.length > 1 ? 62 : 57), font: "strong", color: encre });
+  const pied = boite.y + boite.height - 17;
+  // « Légendaire de saison » ne laisse pas de place à l'heure : « Saison », comme sur les cartes du site.
+  const nom = quand && chose.rarete === "saison" ? "Saison" : RARETES[chose.rarete].nom;
+  const apresLIcone = x + 30;
+  const large = measure(nom, "strong", 20);
+  texts.push({ text: nom, x: apresLIcone, y: pied, size: 20, font: "strong", color: encre });
+  if (quand) texts.push({ ...fitted(quand, "strong", 18, 12, boite.x + boite.width - DANS_LA_CARTE - apresLIcone - large - 10, measure), x: boite.x + boite.width - DANS_LA_CARTE, y: pied, font: "strong", color: encre, anchor: "end" });
+  return texts;
+}
+
 /**
  * Quoi écrire et où, à partir de l'annonce et du dessin de chaque objet (`vignettes`, dans l'ordre des achats) : se teste
  * sans police. Un objet que ce code ne connaît pas n'arrive jamais ici (`lireReponseDesAchats` l'écarte). `draws` : voir
@@ -191,66 +264,73 @@ export function achatsCard(annonce: AnnonceDesAchats, vignettes: readonly (Vigne
   const n = achats.length;
   const seul = achats[0]?.emplacement;
   const UN_SEUL: Readonly<Record<string, string>> = { [FAMILIER]: "Nouveau familier pour son Gaulois", [BANNIERE]: "Nouvelle bannière pour son Gaulois", [MODELE]: "Nouveau Gaulois unique", [CARTE]: "Nouvelle finition pour sa carte" };
-  // Plusieurs finitions de carte seules : « 2 nouvelles finitions de carte », sans « pour son Gaulois ».
-  const kicker = n === 1 ? (UN_SEUL[seul ?? ""] ?? "Nouvel objet pour son Gaulois") : achats.every((a) => a.emplacement === CARTE) ? nouveautes(achats) : `${nouveautes(achats)} pour son Gaulois`;
+  // Plusieurs finitions de carte seules, ou une liste trop longue : « 2 nouvelles finitions de carte », sans « pour son Gaulois ».
+  const kicker = n === 1 ? (UN_SEUL[seul ?? ""] ?? "Nouvel objet pour son Gaulois") : achats.every((a) => a.emplacement === CARTE) || measure(`${nouveautes(achats)} pour son Gaulois`, "strong", 19) > WIDTH - 2 * MARGIN - LOGO.size - 40 ? nouveautes(achats) : `${nouveautes(achats)} pour son Gaulois`;
   // Un nom Discord peut compter 32 lettres larges : le titre descend jusqu'à 22 pixels plutôt que d'être coupé.
   const head = pageHead({ path: "/village", title: nomSurLImage(annonce, draws), name: true, titleMin: 22, kicker, period: periodeDesAchats(achats) }, measure);
   const rects: CardRect[] = [...head.rects];
   const texts: CardText[] = [...head.texts];
+  const ecrits: CardText[] = [];
   const dessins: DessinPose[] = [];
-  const top = Math.max(TOP, head.bottom + 8);
+  const cartes: CarteDuRobot[] = [];
+  const { echelle } = CARTE_ROBOT;
+  const height = CARTE_ROBOT.hauteur * echelle;
+  const largeurs = largeursDesCartes(achats);
+  const total = largeurs.reduce((somme, l) => somme + l * echelle, 0);
+  // Deux cartes debout ont leurs mots à côté d'elles ; sinon tout est écrit sur les cartes.
+  const aCote = n === 2 && largeurs.every((l) => l === CARTE_ROBOT.largeur);
+  const unJour = memeJour(achats);
+  const jour = (WIDTH - total) / (n + 1);
+  let x = jour;
+  achats.forEach((achat, i) => {
+    const objet = choseDe(achat)!;
+    const largeur = largeurs[i]!;
+    const width = largeur * echelle;
+    const gauche = n === 1 ? WIDTH - MARGIN - width : aCote ? MARGIN + i * (WIDTH / 2 - MARGIN / 2) : Math.round(x);
+    x += width + jour;
+    const boite: Boite = { x: gauche, y: TOP, width, height };
+    const vignette = vignettes[i] ?? null;
+    const scene = achat.emplacement === BANNIERE;
+    const place = vignette && !scene ? placerSurLaCarte(vignette, largeur, achat.emplacement === FAMILIER || achat.emplacement === MODELE ? "sol" : "centre") : null;
+    cartes.push({ x: boite.x, y: boite.y, largeur, rarete: objet.rarete, cle: cleDeLAchat(achat), dessin: vignette, scene, place });
+    if (vignette && place) dessins.push({ decor: vignette, x: boite.x + place.x * echelle, y: boite.y + place.y * echelle, echelle: place.k * echelle });
+    ecrits.push(...ecritsDeLaCarte(achat, objet, boite, { quand: n === 1 || aCote ? null : quandEnCourt(achat.le, unJour), origine: n > 1 && !aCote }, measure));
+    if (aCote) {
+      const mots = boite.x + width + A_COTE;
+      const place = (i === 0 ? MARGIN + WIDTH / 2 - MARGIN / 2 : WIDTH) - A_COTE - mots;
+      const lignes: [string, CardText["font"], number][] = [
+        [rareteEtPlace(objet), "strong", 24],
+        [origineDe(achat).court, "body", 22],
+        [unJour ? heureEnMots(achat.le) : `${dateLongue(achat.le).replace(/ \d{4}$/, "")} à ${heureEnMots(achat.le)}`, "body", 22],
+      ];
+      lignes.forEach(([text, font, size], j) => texts.push({ ...fitted(text, font, size, 15, place, measure), x: mots, y: TOP + height / 2 - 24 + j * 36, font, color: ECRITURE }));
+    }
+  });
 
   if (n === 1) {
     const achat = achats[0]!;
     const objet = choseDe(achat)!;
-    const boite: Boite = { x: WIDTH - MARGIN - SEULE.width, y: top, width: SEULE.width, height: BOTTOM - top };
-    rects.push(vitrine(boite, objet.rarete));
-    rects.push(...carresDuRang(boite, objet.rarete, 14));
-    const dessin = placeDansLaVitrine(vignettes[0] ?? null, boite, SEULE.maxScale);
-    if (dessin) {
-      rects.push(ombreDuDessin(dessin, boite));
-      dessins.push(dessin);
-    }
-    const width = boite.x - SEULE.gap - MARGIN;
-    // Les deux chiffres clés occupent la hauteur de la vitrine : ce qui reste sous eux passe entre les deux, et au-dessus.
+    const width = cartes[0]!.x - SEULE.gap - MARGIN;
+    // Les deux chiffres clés occupent la hauteur de la carte : ce qui reste sous eux passe entre les deux, et au-dessus.
     const blocs = (y: number, ecart: number) => {
-      const nom = kpiParts([{ label: sorteDeLAchat(achat), value: objet.nom, hint: { text: rareteEtPlace(objet), color: COULEURS_RARETE[objet.rarete].texte, strong: true } }], { x: MARGIN, y, width, valueSize: 64, minValueSize: 26, wrapSize: NOM_SUR_DEUX_LIGNES }, measure);
-      const origine = kpiParts([{ label: "Origine", value: origineDe(achat).court, hint: { text: detailDeLOrigine(achat) } }], { x: MARGIN, y: nom.bottom + ecart, width, valueSize: 56, minValueSize: 30 }, measure);
+      const nom = kpiParts([{ label: sorteDeLAchat(achat), value: objet.nom, hint: { text: rareteEtPlace(objet), strong: true } }], { x: MARGIN, y, width, valueSize: 64, minValueSize: 26, wrapSize: NOM_SUR_DEUX_LIGNES }, measure);
+      const origine = kpiParts([{ label: "Origine", value: origineDe(achat).court, hint: { text: detailDeLOrigine(achat) } }], { x: MARGIN, y: nom.bottom + ecart, width, valueSize: 56, minValueSize: 26 }, measure);
       return { nom, origine };
     };
-    const reste = Math.max(0, BOTTOM - blocs(top, 26).origine.bottom);
-    const { nom, origine } = blocs(top + Math.round(reste / 4), 26 + Math.round(reste / 2));
+    const reste = Math.max(0, TOP + height - blocs(TOP, 26).origine.bottom);
+    const { nom, origine } = blocs(TOP + Math.round(reste / 4), 26 + Math.round(reste / 2));
     rects.push(...nom.rects, ...origine.rects);
     texts.push(...nom.texts, ...origine.texts);
-  } else {
-    const width = (WIDTH - 2 * MARGIN - (n - 1) * RANGEE.gap) / n;
-    const unJour = memeJour(achats);
-    const noms = achats.map((achat) => lignesDuNom(choseDe(achat)!.nom, Math.floor(width), measure));
-    // Un nom sur deux lignes descend la rareté et l'origine de toute la rangée, pour qu'elles restent alignées.
-    const decalage = noms.some((l) => l.length > 1) ? INTERLIGNE_DU_NOM : 0;
-    achats.forEach((achat, i) => {
-      const objet = choseDe(achat)!;
-      const boite: Boite = { x: Math.round(MARGIN + i * (width + RANGEE.gap)), y: top, width: Math.floor(width), height: RANGEE.height };
-      rects.push(vitrine(boite, objet.rarete));
-      rects.push(...carresDuRang(boite, objet.rarete, 12));
-      const dessin = placeDansLaVitrine(vignettes[i] ?? null, boite, RANGEE.maxScale);
-      if (dessin) {
-        rects.push(ombreDuDessin(dessin, boite));
-        dessins.push(dessin);
-      }
-      const quand = unJour ? heureEnMots(achat.le) : `${dateLongue(achat.le).replace(/ \d{4}$/, "")} à ${heureEnMots(achat.le)}`;
-      const nom = noms[i]!;
-      for (const [j, l] of nom.entries()) texts.push({ ...l, x: boite.x, y: boite.y + boite.height + 40 + j * INTERLIGNE_DU_NOM, font: "strong", color: C.WHITE });
-      const lignes: { text: string; font: CardText["font"]; size: number; min: number; color: string; y: number }[] = [
-        { text: rareteEtPlace(objet), font: "strong", size: 22, min: 15, color: COULEURS_RARETE[objet.rarete].texte, y: boite.y + boite.height + 72 + decalage },
-        { text: `${origineDe(achat).court}, ${quand}`, font: "body", size: 21, min: 15, color: C.MUTED, y: boite.y + boite.height + 102 + decalage },
-      ];
-      for (const l of lignes) texts.push({ ...fitted(l.text, l.font, l.size, l.min, boite.width, measure), x: boite.x, y: l.y, font: l.font, color: l.color });
-    });
   }
 
   texts.push(...pageFoot(shownAddress(siteUrl, "/village"), PAYE_EN_STATERES, HEIGHT - 24, measure).texts);
-  return { width: WIDTH, height: HEIGHT, rects, texts, logo: LOGO, dessins };
+  // Vive derrière les cartes, plus foncée là où l'on écrit : à gauche d'un objet seul, à côté de deux cartes.
+  const couleurs: ArretDeCouleur[] =
+    n === 1
+      ? [{ x: cartes[0]!.x / WIDTH, couleur: fondDeRarete(cartes[0]!.rarete) }, { x: (cartes[0]!.x + (cartes[0]!.largeur * echelle) / 2) / WIDTH, couleur: fondVif(cartes[0]!.rarete) }]
+      : cartes.map((c) => ({ x: (c.x + (c.largeur * echelle) / 2 + (aCote ? 120 : 0)) / WIDTH, couleur: aCote ? fondDeRarete(c.rarete) : fondVif(c.rarete) }));
+  // Sur une couleur, tout s'écrit en blanc, sans la lueur bleue.
+  return { width: WIDTH, height: HEIGHT, rects, texts: texts.map((t) => ({ ...t, glow: false, color: ECRITURE })), logo: LOGO, dessins, cartes, ecrits, couleurs };
 }
 
 /**
@@ -267,13 +347,30 @@ export const INTERLIGNE_DU_NOM = 28;
 /** Ce que l'image dit, pour un lecteur d'écran : Discord le lit comme description du fichier. */
 export const achatsImageAlt = (annonce: AnnonceDesAchats): string => annonceEnMots(annonce).join(" ").slice(0, 1024);
 
-/** Dessine l'image en PNG, chaque objet posé dans sa vitrine. */
+/** Les lueurs des cartes, chacune de la couleur de sa rareté, sous elles toutes. */
+const lueurs = (cartes: readonly CarteDuRobot[], width: number, height: number): Buffer =>
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs><filter id="lueur" filterUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}"><feGaussianBlur stdDeviation="14"/></filter></defs><g filter="url(#lueur)" opacity="0.7">` +
+      cartes.map((c) => `<rect x="${c.x}" y="${c.y}" width="${c.largeur * CARTE_ROBOT.echelle}" height="${CARTE_ROBOT.hauteur * CARTE_ROBOT.echelle}" rx="14" fill="${COULEURS_RARETE[c.rarete].texte}"/>`).join("") +
+      `</g></svg>`,
+  );
+
+/** Dessine l'image en PNG : les cartes s'il y en a, chaque objet à sa place, puis ce qui est écrit sur les cartes. */
 export async function renderAchatsCard(card: AchatsCard, fonts: GazetteFonts, root: string): Promise<Buffer> {
   const layers: OverlayOptions[] = [];
+  const { cartes = [], ecrits = [], width, height } = card;
+  if (cartes.length > 0) layers.push({ input: lueurs(cartes, width, height), left: 0, top: 0 });
+  for (const c of cartes) {
+    layers.push({ input: await peindreLaCarte(c), left: c.x, top: c.y });
+    const icone = iconeDeRarete(c.rarete);
+    const png = await sharp(Buffer.from(icone.data), { raw: { width: icone.width, height: icone.height, channels: 4 } }).resize(icone.width * 2, icone.height * 2, { kernel: "nearest" }).png().toBuffer();
+    layers.push({ input: png, left: c.x + DANS_LA_CARTE, top: c.y + CARTE_ROBOT.hauteur * CARTE_ROBOT.echelle - 35 });
+  }
   for (const dessin of card.dessins) {
     const { data, width, height } = pixelsDuDessin(dessin);
     const png = await sharp(data, { raw: { width, height, channels: 4 } }).png().toBuffer();
     layers.push({ input: png, left: dessin.x, top: dessin.y });
   }
+  if (ecrits.length > 0) layers.push({ input: Buffer.from(cardSvg({ width, height, rects: [], texts: ecrits, logo: card.logo }, fonts, { table: false })), left: 0, top: 0 });
   return renderGazetteCard(card, fonts, root, layers);
 }

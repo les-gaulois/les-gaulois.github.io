@@ -617,7 +617,7 @@ describe("une bannière annoncée sur Discord, comme les autres achats", () => {
     expect(nouveautes([lu.achats[0]!, lu.achats[0]!])).toBe("2 nouvelles bannières");
   });
 
-  it("se dessine dans sa vitrine, avec « Bannière » et son origine", () => {
+  it("se dessine sur sa carte, avec « Bannière » et son origine", () => {
     const fonts = new GazetteFonts(process.cwd());
     const achat = lireReponseDesAchats({ ok: true, jusqu_a: 61, achats: [ligne()] })!.achats[0]!;
     const vignette = vignetteDeLAchat(achat);
@@ -628,9 +628,8 @@ describe("une bannière annoncée sur Discord, comme les autres achats", () => {
     expect(textes).toContain("BANNIÈRE");
     expect(textes).toContain("Nouvelle bannière pour son Gaulois");
     expect(textes).toContain(b.nom);
-    expect(card.dessins).toHaveLength(1);
-    const d = card.dessins[0]!;
-    expect(d.x + d.decor.largeur * d.echelle).toBeLessThanOrEqual(card.width);
-    expect(d.y + d.decor.hauteur * d.echelle).toBeLessThanOrEqual(card.height);
+    // Elle est la scène même de sa carte, assez large pour la montrer en entier.
+    expect(card.dessins).toHaveLength(0);
+    expect(card.cartes).toMatchObject([{ scene: true, largeur: 124, dessin: vignette }]);
   });
 });
