@@ -1,5 +1,5 @@
 /**
- * Annonce les objets reçus au village des Gaulois (boutique, pochette surprise, marché) sur Discord, en image, toutes les 5
+ * Annonce les objets reçus au village des Gaulois (étal, pochettes, marché, premiers pas) sur Discord, en image, toutes les 5
  * minutes, avec les victoires (workflow victoires.yml, lancé par la tâche « Victoires GAL » de cron-job.org).
  *   npm run achats:envoyer
  * Le salon des achats, réglé dans Direction > Discord ; sans lui, le salon des nouvelles (lien de la Direction, sinon le

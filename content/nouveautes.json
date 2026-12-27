@@ -1,6 +1,13 @@
 [
   {
     "date": "2026-12-27",
+    "kind": "corrige",
+    "rank": "minor",
+    "title": "Les boosters des premiers pas arrivent sur Discord",
+    "body": "L'objet d'un booster des premiers pas s'affiche au salon des achats, comme celui d'un booster surprise."
+  },
+  {
+    "date": "2026-12-27",
     "kind": "ameliore",
     "rank": "top",
     "title": "Le marché sans plafond de prix",

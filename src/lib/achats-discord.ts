@@ -13,6 +13,7 @@
  *   `20261116000100_pochette_des_bannieres`), puis un Gaulois unique acheté à la boutique ou sorti de sa pochette
  *   (« modele/<identifiant> », migration `20261115001000_gaulois_uniques`), par un compte encore validé. C'est le serveur qui le lit, au journal des statères (migration `20261114001700_village_achats_sur_discord`,
  *   `achats_du_village`, réservée à la clé de service). La forge grave une plaque, elle ne donne pas d'objet : rien à annoncer.
+ *   Depuis le 27 décembre 2026, aussi l'objet d'un booster des « premiers pas », offert, que le serveur lit hors du journal.
  * - **Ce qui ne l'est jamais** : un montant, un prix payé, un solde, un vendeur.
  * - **Le nom** : le nom d'utilisateur Discord de l'acheteur, précédé de « @ » (demande du pilote, 15 novembre 2026), tel que
  *   le serveur l'a relu chez Discord à sa dernière vraie connexion, qui peut dater (migration
@@ -98,7 +99,12 @@ export function mergeAchatsStates(...states: readonly (AchatsSendState | null)[]
 
 /** D'où vient l'objet : les natures du journal des statères. */
 export const NATURES = ["achat", "pochette", "marche_achat"] as const;
-export type NatureDAchat = (typeof NATURES)[number];
+/**
+ * Celles qu'une annonce connaît : un booster des « premiers pas » est offert, sans ligne au journal. Le serveur le lit à part et
+ * lui donne un numéro de la même suite (migration `20261227000600_premiers_pas_sur_discord`).
+ */
+export const NATURES_ANNONCEES = [...NATURES, "premiers_pas"] as const;
+export type NatureDAchat = (typeof NATURES_ANNONCEES)[number];
 export type EmplacementDObjet = (typeof EMPLACEMENTS_OBJETS)[number];
 /** Ce que le journal peut donner : un objet, à l'un de ses cinq emplacements, un familier, une bannière, un Gaulois unique ou une finition de carte. */
 export const FAMILIER = "familier";
@@ -114,7 +120,7 @@ export type EmplacementDAchat = EmplacementDObjet | typeof FAMILIER | typeof BAN
 
 /** Un objet reçu par un Gaulois, tel que le robot l'annonce. */
 export interface AchatDuVillage {
-  /** Le numéro de la ligne du journal des statères. */
+  /** Le numéro de la ligne du journal des statères, ou celui de l'ouverture d'un booster des premiers pas, pris dans la même suite. */
   id: number;
   nature: NatureDAchat;
   emplacement: EmplacementDAchat;
@@ -230,6 +236,7 @@ export const ORIGINES: Readonly<Record<NatureDAchat, { phrase: string; court: st
   achat: { phrase: "à la boutique", court: "Boutique" },
   pochette: { phrase: "dans une pochette surprise", court: "Pochette surprise" },
   marche_achat: { phrase: "au marché", court: "Marché" },
+  premiers_pas: { phrase: "dans un booster des premiers pas", court: "Premiers pas" },
 };
 
 /**
@@ -262,6 +269,13 @@ export function banniereBienVenue(nature: string, id: string): boolean {
 
 /** La réserve de chaque annonce : ce qui a payé ces objets. */
 export const PAYE_EN_STATERES = "Payé en statères, qui viennent des points rapportés au clan.";
+export const OFFERT_AUX_PREMIERS_PAS = "Offert par les premiers pas du Gaulois, sans dépenser de statères.";
+export const PAYE_OU_OFFERT = "Payé en statères, sauf les boosters des premiers pas, offerts.";
+/** La réserve de cette annonce : un booster offert n'a rien coûté. */
+export function reserveDe(achats: readonly Pick<AchatDuVillage, "nature">[]): string {
+  const offerts = achats.filter((a) => a.nature === "premiers_pas").length;
+  return offerts === 0 ? PAYE_EN_STATERES : offerts === achats.length ? OFFERT_AUX_PREMIERS_PAS : PAYE_OU_OFFERT;
+}
 
 /** « Baguette (arme, rareté commune) », « Phénix (familier, rareté légendaire) ». */
 export function objetEnMots(achat: AchatDuVillage): string {
@@ -325,7 +339,7 @@ export function annonceEnMots(annonce: AnnonceDesAchats): string[] {
   return [
     `${titreEnMots(annonce, nomAffiche(annonce))}.`,
     ...annonce.achats.map((a) => `${objetEnMots(a)} : ${origineDe(a).phrase}, le ${dateLongue(a.le)} à ${heureEnMots(a.le)}.`),
-    PAYE_EN_STATERES,
+    reserveDe(annonce.achats),
   ];
 }
 
@@ -334,7 +348,7 @@ export function achatsPayload(annonce: AnnonceDesAchats, siteUrl: string, image:
   const site = siteUrl.replace(/\/$/, "");
   if (image) return imageMessage(site, image, [gauloisButton(site)]);
   const lignes = annonce.achats.map((a) => `- ${escapeDiscord(objetEnMots(a))} : ${origineDe(a).phrase}, le ${dateLongue(a.le)} à ${heureEnMots(a.le)}`);
-  return textMessage(site, [titreEnMots(annonce, `**${escapeDiscord(nomAffiche(annonce))}**`), ...lignes, `[Habiller son Gaulois sur le site](<${siteLink(site, "/village")}>)`, `-# ${PAYE_EN_STATERES}`].join("\n"));
+  return textMessage(site, [titreEnMots(annonce, `**${escapeDiscord(nomAffiche(annonce))}**`), ...lignes, `[Habiller son Gaulois sur le site](<${siteLink(site, "/village")}>)`, `-# ${reserveDe(annonce.achats)}`].join("\n"));
 }
 
 export interface AchatsSendDeps {
@@ -382,7 +396,7 @@ export type LectureDesAchats =
 
 const LigneDuServeur = z.object({
   id: z.number().int().positive(),
-  nature: z.enum(NATURES),
+  nature: z.enum(NATURES_ANNONCEES),
   emplacement: z.string(),
   objet: z.string(),
   compte: z.number().int(),

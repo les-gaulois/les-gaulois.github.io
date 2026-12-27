@@ -12,6 +12,10 @@ import {
   lireReponseDesAchats,
   mergeAchatsStates,
   NATURES,
+  OFFERT_AUX_PREMIERS_PAS,
+  PAYE_EN_STATERES,
+  PAYE_OU_OFFERT,
+  reserveDe,
   nomAffiche,
   OBJETS_PAR_IMAGE,
   objetDe,
@@ -391,6 +395,14 @@ function OBJETS_LABEL(emplacement: EmplacementDObjet): string {
   return ({ tete: "tête", haut: "haut", bas: "bas", pieds: "pieds", arme: "arme" } as const)[emplacement];
 }
 
+describe("la réserve de l'annonce", () => {
+  it("ne dit « payé » que de ce qui l'a été", () => {
+    expect(reserveDe([{ nature: "achat" }, { nature: "pochette" }])).toBe(PAYE_EN_STATERES);
+    expect(reserveDe([{ nature: "premiers_pas" }])).toBe(OFFERT_AUX_PREMIERS_PAS);
+    expect(reserveDe([{ nature: "marche_achat" }, { nature: "premiers_pas" }])).toBe(PAYE_OU_OFFERT);
+  });
+});
+
 describe("l'image des achats", () => {
   const root = process.cwd();
   const fonts = new GazetteFonts(root);
@@ -413,6 +425,8 @@ describe("l'image des achats", () => {
     // Les noms les plus larges du catalogue, mesurés avec la vraie police : l'onciale de cases d'un objet seul, l'Inter des vitrines côte à côte.
     ...plusLarges("cases").map((p): [string, AnnonceDesAchats] => [`seul, nom d'objet le plus large : ${p.objet}`, annonceDe([p])]),
     ["quatre noms d'objets les plus larges", annonceDe(plusLarges("strong"))],
+    ["un booster des premiers pas, objet le plus large", { ...annonceDe([PLUS_LARGE]), achats: annonceDe([PLUS_LARGE]).achats.map((a) => ({ ...a, nature: "premiers_pas" as const })) }],
+    ["un achat et un booster offert", { ...annonceDe([PLUS_HAUT, PLUS_LARGE]), achats: annonceDe([PLUS_HAUT, PLUS_LARGE]).achats.map((a, i) => (i === 0 ? a : { ...a, nature: "premiers_pas" as const })) }],
     ["quatre sur quatre jours", annonceDe(PAR_RARETE.slice(0, 4), "Brennos", true)],
     ["une bannière", annonceDe([{ emplacement: "banniere", objet: BANNIERES[0]!.id }])],
     ["deux bannières", annonceDe(BANNIERES.slice(1, 3).map((b) => ({ emplacement: "banniere", objet: b.id })))],

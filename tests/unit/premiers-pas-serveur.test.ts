@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
+import { achatsPass, annonceEnMots, annoncesDesAchats, lireReponseDesAchats, OFFERT_AUX_PREMIERS_PAS, type AnnonceDesAchats } from "../../src/lib/achats-discord";
 import { lireReponseDesAffiches } from "../../src/lib/affiches-discord";
 import { ETAPES, boostersAOuvrir, lireEtapeOuverte, lirePremiersPas } from "../../src/lib/village/premiers-pas";
 import { baseDeTest, commeMembre, discordDe, nouveauMembre } from "./banc-pglite";
@@ -75,6 +76,29 @@ describe("la route d'un nouveau", () => {
     expect(await route(u)).toBeNull();
     // Aucun statère créé.
     expect((await db.query("select 1 from internal.stateres_mouvements where user_id = $1 and montant > 0 and nature <> 'victoire'", [u])).rows).toEqual([]);
+  });
+
+  it("annonce l'objet reçu sur Discord, une fois, au même fil de numéros que les achats, et mentionne son joueur", async () => {
+    const lire = async (apres: number | null) => lireReponseDesAchats((await db.query<{ r: unknown }>("select public.achats_du_village($1) as r", [apres])).rows[0]!.r)!;
+    const depart = (await lire(null)).jusqu_a;
+    const u = await nouveauMembre(db, { empreinte: h("annonce") });
+    await noter([{ hash: h("annonce"), parties: 6, victoires: 2 }]);
+    const recu = lireEtapeOuverte(await ouvrir(u, 1))!;
+    // Trop récent : le robot attend deux minutes, et n'avance pas au-delà.
+    expect((await lire(depart)).achats.filter((a) => a.nature === "premiers_pas" && a.objet === recu.objet.objet)).toEqual([]);
+    await db.query("update internal.premiers_pas_pris set pris_le = now() - interval '5 minutes'");
+    // Une pochette payée ensuite : les deux se lisent dans l'ordre, sans numéro commun.
+    await db.query("insert into internal.stateres_mouvements (user_id, nature, montant, ref, cree_le) values ($1, 'pochette', 500, 'arme/baguette', now() - interval '4 minutes')", [u]);
+    const id = (await db.query<{ n: string }>("select annonce as n from internal.premiers_pas_pris where user_id = $1", [u])).rows[0]!.n;
+    const stored = { depuis: new Date().toISOString(), jusqu_a: Number(id) - 1, envoyes: [], dernier_envoi: null };
+    const lu = await lire(stored.jusqu_a);
+    expect(lu.achats.map((a) => [a.nature, a.objet])).toEqual([["premiers_pas", recu.objet.objet], ["pochette", "baguette"]]);
+    expect(annonceEnMots(annoncesDesAchats(lu.achats.slice(0, 1))[0]!).at(-1)).toBe(OFFERT_AUX_PREMIERS_PAS);
+    const parties: AnnonceDesAchats[] = [];
+    const passage = await achatsPass({ stored, lire: async () => lu, now: new Date(), send: async (a) => parties.push(a) > 0, log: () => undefined });
+    expect(parties).toHaveLength(1);
+    expect((await lire(passage.state!.jusqu_a)).achats).toEqual([]);
+    expect((await mentions("achats", [id])).mentions).toEqual({ [id]: [await discordDe(db, u)] });
   });
 
   it("ne redonne rien au même joueur sous un autre compte", async () => {

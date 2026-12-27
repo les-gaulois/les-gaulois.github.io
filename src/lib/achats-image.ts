@@ -14,7 +14,7 @@
  */
 import sharp, { type OverlayOptions } from "sharp";
 import type { Decor } from "./village/decor";
-import { annonceEnMots, BANNIERE, CARTE, choseDe, dateLongue, FAMILIER, heureEnMots, MODELE, nouveautes, origineDe, PAYE_EN_STATERES, type AchatDuVillage, type AnnonceDesAchats, type ChoseRecue } from "./achats-discord";
+import { annonceEnMots, BANNIERE, CARTE, choseDe, dateLongue, FAMILIER, heureEnMots, MODELE, nouveautes, origineDe, reserveDe, type AchatDuVillage, type AnnonceDesAchats, type ChoseRecue } from "./achats-discord";
 import { RARETES_DES_OBJETS as RARETES, type RareteDObjet as Rarete, type Vignette } from "./gaulois";
 import { CARTE_ROBOT, peindreLaCarte, placerSurLaCarte, type CarteDuRobot } from "./cartes-robot";
 import { iconeDeRarete } from "./jeu/icones-de-rarete";
@@ -159,7 +159,7 @@ export const vitrine = (boite: Boite, rarete: Rarete): CardRect => ({ ...boite, 
 const rareteEtPlace = (chose: ChoseRecue) => `${RARETES[chose.rarete].nom}, ${chose.place}`;
 
 /** Ce que dit l'origine, sous le chiffre clé d'un objet seul. */
-const DETAIL_ORIGINE = { achat: "au prix de sa rareté", pochette: "un objet tiré au sort", marche_achat: "auprès d'un autre Gaulois" } as const;
+const DETAIL_ORIGINE = { achat: "au prix de sa rareté", pochette: "un objet tiré au sort", marche_achat: "auprès d'un autre Gaulois", premiers_pas: "un booster offert" } as const;
 function detailDeLOrigine(achat: AchatDuVillage): string {
   if (achat.emplacement === FAMILIER) return "un familier tiré au sort";
   if (achat.emplacement === BANNIERE) return "le fond de son image /gaulois";
@@ -323,7 +323,7 @@ export function achatsCard(annonce: AnnonceDesAchats, vignettes: readonly (Vigne
     texts.push(...nom.texts, ...origine.texts);
   }
 
-  texts.push(...pageFoot(shownAddress(siteUrl, "/village"), PAYE_EN_STATERES, HEIGHT - 24, measure).texts);
+  texts.push(...pageFoot(shownAddress(siteUrl, "/village"), reserveDe(achats), HEIGHT - 24, measure).texts);
   // Vive derrière les cartes, plus foncée là où l'on écrit : à gauche d'un objet seul, à côté de deux cartes.
   const couleurs: ArretDeCouleur[] =
     n === 1
