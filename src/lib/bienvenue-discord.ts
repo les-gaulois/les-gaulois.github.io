@@ -12,6 +12,7 @@
 import { z } from "zod";
 import { alertsStarted, MAP_SITE_DELAY_MS } from "./alerts";
 import { imageMessage, postWithImage, textMessage } from "./discord-post";
+import type { Mentions } from "./mentions-discord";
 import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import { periodWords } from "./paliers-franchis";
 import { MAX_CONTENT, MAX_NAMES, profileUrl } from "./paliers-franchis-discord";
@@ -117,12 +118,13 @@ export interface WelcomeSendDeps {
   renderImage: (arrivals: Arrivals) => Promise<RenderedImage>;
   tag: string;
   siteUrl: string;
+  mentions?: Mentions;
   fetch: typeof fetch;
   log: (line: string) => void;
 }
 
 /** Envoie le message en image, ou en texte si elle ne se dessine pas : voir `postWithImage`. Un échec se retente au passage suivant. */
-export function sendWelcome({ link, arrivals, renderImage, tag, siteUrl, fetch, log }: WelcomeSendDeps): Promise<boolean> {
+export function sendWelcome({ link, arrivals, renderImage, tag, siteUrl, mentions, fetch, log }: WelcomeSendDeps): Promise<boolean> {
   return postWithImage({
     link,
     label: "Bienvenue",
@@ -132,6 +134,7 @@ export function sendWelcome({ link, arrivals, renderImage, tag, siteUrl, fetch, 
       const filename = "bienvenue.png";
       return { payload: welcomePayload(arrivals, tag, siteUrl, { alt, filename }), png, filename };
     },
+    mentions,
     fetch,
     log,
   });

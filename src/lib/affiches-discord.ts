@@ -11,11 +11,12 @@
  *    au serveur avec la clé de service (`affiches_a_envoyer`), qui ne donne que les 48 dernières heures et ce qui n'est pas
  *    encore noté (`noter_affiches`). Le nom public du membre, sa tenue et sa bannière montrées ; jamais un solde.
  *
- * Aucun statère n'est créé ni pris, et rien n'est mentionné (`allowed_mentions` vide).
+ * Aucun statère n'est créé ni pris. Le membre est mentionné (`mentions-discord.ts`).
  */
 import { z } from "zod";
 import { dateLongue, heureEnMots } from "./achats-discord";
 import { imageMessage, postWithImage, textMessage, type LinkButton } from "./discord-post";
+import type { Mentions } from "./mentions-discord";
 import { DUELS_TIMEOUT_MS, messageSur } from "./duels-discord";
 import { fmtInt } from "./format";
 import { OBJETS, RARETES_DES_OBJETS, changerObjet, lireTenue, type Tenue } from "./gaulois";
@@ -37,13 +38,14 @@ export interface ImageDAffiche {
 
 interface Envoi {
   link: string;
+  mentions?: Mentions;
   siteUrl: string;
   fetch: typeof fetch;
   log: (line: string) => void;
 }
 
 /** Le message : l'image et son bouton, ou, si le dessin échoue, les mêmes mots en texte. */
-function envoyer({ link, siteUrl, fetch, log }: Envoi, o: { label: string; fichier: string; mots: readonly string[]; bouton: LinkButton; image: () => Promise<ImageDAffiche> }): Promise<boolean> {
+function envoyer({ link, mentions, siteUrl, fetch, log }: Envoi, o: { label: string; fichier: string; mots: readonly string[]; bouton: LinkButton; image: () => Promise<ImageDAffiche> }): Promise<boolean> {
   const site = siteUrl.replace(/\/$/, "");
   const [titre, ...reste] = o.mots;
   return postWithImage({
@@ -55,6 +57,7 @@ function envoyer({ link, siteUrl, fetch, log }: Envoi, o: { label: string; fichi
       const filename = `${o.fichier}.${format}`;
       return { payload: imageMessage(site, { alt, filename }, [o.bouton]), png, filename };
     },
+    mentions,
     fetch,
     log,
   });
@@ -245,13 +248,21 @@ export interface PassAAnnoncer {
   tenue: Tenue | null;
   banniere: string | null;
 }
-export type LectureDesAffiches = { etat: "lu"; loteries: LoterieAAnnoncer[]; pass: PassAAnnoncer[] } | { etat: "sans-reglage" | "fonction-absente" | "panne"; warning: string };
+/** La première victoire d'un nouveau avec le clan (27 décembre 2026), au pseudo public. Sans compte sur le site : ni tenue ni bannière. */
+export interface PremiereVictoire {
+  ref: string;
+  le: string;
+  nom: string;
+  tenue: Tenue | null;
+  banniere: string | null;
+}
+export type LectureDesAffiches = { etat: "lu"; loteries: LoterieAAnnoncer[]; pass: PassAAnnoncer[]; premieres: PremiereVictoire[] } | { etat: "sans-reglage" | "fonction-absente" | "panne"; warning: string };
 
 const texte = (x: unknown): string | null => (typeof x === "string" && x.trim() !== "" ? x.trim() : null);
 const entier = (x: unknown): number | null => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? x : null);
 const estObjet = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const instant = (x: unknown): string | null => (typeof x === "string" && !Number.isNaN(Date.parse(x)) ? new Date(x).toISOString() : null);
-const REF = /^(loterie|pass)\/[a-z0-9/-]{1,60}$/;
+const REF = /^(loterie|pass|victoire)\/[a-z0-9/-]{1,60}$/;
 /** Le nom sur Discord s'il y en a un, précédé de « @ », sinon le nom public. */
 const nomDe = (x: Record<string, unknown>): string => {
   const discord = texte(x["discord"]);
@@ -289,7 +300,17 @@ export function lireReponseDesAffiches(data: unknown): Extract<LectureDesAffiche
     if (!ref || !REF.test(ref) || !le || !saison || !paliers || !emplacement || !objet || !objetDuPass({ emplacement, objet })) continue;
     pass.push({ ref, le, saison, paliers, emplacement, objet, nom: nomDe(p), tenue: lireTenue(p["tenue"]), banniere: texte(p["banniere"]) });
   }
-  return { etat: "lu", loteries, pass };
+  // Absente d'un serveur d'avant la migration 20261227000200.
+  const premieres: PremiereVictoire[] = [];
+  for (const v of Array.isArray(data["premieres"]) ? data["premieres"] : []) {
+    if (!estObjet(v)) continue;
+    const ref = texte(v["ref"]);
+    const le = instant(v["le"]);
+    const nom = texte(v["nom"]);
+    if (!ref || !REF.test(ref) || !le || !nom) continue;
+    premieres.push({ ref, le, nom: nom.slice(0, 80), tenue: lireTenue(v["tenue"]), banniere: texte(v["banniere"]) });
+  }
+  return { etat: "lu", loteries, pass, premieres };
 }
 
 /** L'objet du dernier palier dans le catalogue : son nom et sa rareté en mots ; `null` si ce code ne le connaît pas. */
@@ -329,6 +350,25 @@ export function afficheDuPass(p: PassAAnnoncer, titre: string = p.nom): Affiche 
     teinte: "#F2C24B",
     tenue: p.tenue ? changerObjet(p.tenue, p.emplacement as Parameters<typeof changerObjet>[1], p.objet) : null,
     banniere: p.banniere,
+    path: CHEMIN_DES_AFFICHES,
+  };
+}
+
+/** Sans Gaulois sur le site, le booster ne s'ouvre pas encore : l'affiche le dit. */
+const boosterDuNouveau = (v: PremiereVictoire): string => (v.tenue ? "Un booster l'attend dans Mon Gaulois" : "Un booster à ouvrir en créant son Gaulois");
+export const premiereEnMots = (v: PremiereVictoire): string[] => [`Première victoire de ${v.nom} avec le clan. GG !`, `${boosterDuNouveau(v)}.`];
+export function afficheDeLaPremiere(v: PremiereVictoire, titre: string = v.nom): Affiche {
+  return {
+    titre,
+    kicker: "Première victoire avec le clan",
+    period: quand(v.le),
+    libelle: "Victoire",
+    chiffre: "1re",
+    suite: "Bienvenue parmi les Gaulois",
+    detail: boosterDuNouveau(v),
+    teinte: "#F2C24B",
+    tenue: v.tenue,
+    banniere: v.banniere,
     path: CHEMIN_DES_AFFICHES,
   };
 }
@@ -402,13 +442,14 @@ export interface AffichesPassDeps {
   now: Date;
   sendLoterie: (l: LoterieAAnnoncer) => Promise<boolean>;
   sendPass: (p: PassAAnnoncer) => Promise<boolean>;
+  sendPremiere: (v: PremiereVictoire) => Promise<boolean>;
   /** Écrit l'état après chaque envoi accepté. */
   note: (state: AffichesSendState) => void;
   log: (line: string) => void;
 }
 
 /** Un passage : lit, envoie quatre affiches au plus, note chaque envoi au serveur et dans le cache. */
-export async function affichesPass({ serveur, stored, now, sendLoterie, sendPass, note, log }: AffichesPassDeps): Promise<{ failed: boolean; envoyees: number }> {
+export async function affichesPass({ serveur, stored, now, sendLoterie, sendPass, sendPremiere, note, log }: AffichesPassDeps): Promise<{ failed: boolean; envoyees: number }> {
   const lecture = await serveur.lire();
   if (lecture.etat !== "lu") {
     log(`${lecture.etat === "panne" ? "::warning::" : ""}Affiches : ${lecture.warning}.`);
@@ -416,7 +457,7 @@ export async function affichesPass({ serveur, stored, now, sendLoterie, sendPass
   }
   const envoyees = (stored?.envoyees ?? []).filter((e) => now.getTime() - Date.parse(e.le) < GARDE_MS);
   const deja = new Set(envoyees.map((e) => e.ref));
-  const file: { ref: string; send: () => Promise<boolean> }[] = [...lecture.loteries.map((l) => ({ ref: l.ref, send: () => sendLoterie(l) })), ...lecture.pass.map((p) => ({ ref: p.ref, send: () => sendPass(p) }))];
+  const file: { ref: string; send: () => Promise<boolean> }[] = [...lecture.loteries.map((l) => ({ ref: l.ref, send: () => sendLoterie(l) })), ...lecture.pass.map((p) => ({ ref: p.ref, send: () => sendPass(p) })), ...lecture.premieres.map((v) => ({ ref: v.ref, send: () => sendPremiere(v) }))];
   // Ce que le cache dit envoyé mais que le serveur redonne : seulement à noter de nouveau.
   const aNoter = file.filter((a) => deja.has(a.ref)).map((a) => a.ref);
   let failed = false;
@@ -451,6 +492,10 @@ export const sendLoterie = (envoi: Envoi, l: LoterieAAnnoncer, renderImage: (l: 
 export const sendPass = (envoi: Envoi, p: PassAAnnoncer, renderImage: (p: PassAAnnoncer) => Promise<ImageDAffiche>): Promise<boolean> =>
   envoyer(envoi, { label: "Pass", fichier: "pass", mots: passEnMots(p), bouton: bouton(envoi.siteUrl.replace(/\/$/, ""), "Mon Gaulois", CHEMIN_DES_AFFICHES), image: () => renderImage(p) });
 
+export const sendPremiere = (envoi: Envoi, v: PremiereVictoire, renderImage: (v: PremiereVictoire) => Promise<ImageDAffiche>): Promise<boolean> =>
+  envoyer(envoi, { label: "Première victoire", fichier: "premiere-victoire", mots: premiereEnMots(v), bouton: bouton(envoi.siteUrl.replace(/\/$/, ""), "Mon Gaulois", CHEMIN_DES_AFFICHES), image: () => renderImage(v) });
+
+export const premiereImageAlt = (v: PremiereVictoire): string => premiereEnMots(v).join(" ").slice(0, 1024);
 export const loterieImageAlt = (l: LoterieAAnnoncer): string => loterieEnMots(l).join(" ").slice(0, 1024);
 export const passImageAlt = (p: PassAAnnoncer): string => passEnMots(p).join(" ").slice(0, 1024);
 export const flammeImageAlt = (f: FlammeAAnnoncer, tag: string): string => flammeEnMots(f, tag).join(" ").slice(0, 1024);

@@ -28,6 +28,7 @@ import { z } from "zod";
 import { dateLongue, heureEnMots, nomAffiche, nomDiscord } from "./achats-discord";
 import { messageSur } from "./duels-discord";
 import { imageMessage, postWithImage, textMessage, type LinkButton } from "./discord-post";
+import type { Mentions } from "./mentions-discord";
 import { fmtInt } from "./format";
 import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import { parseNoted, siteLink } from "./salon-discord";
@@ -282,12 +283,13 @@ export interface CasinoSendDeps {
   /** Dessine l'image. Si elle échoue, le message part en texte. */
   renderImage: (gain: GrosGain) => Promise<RenderedImage>;
   siteUrl: string;
+  mentions?: Mentions;
   fetch: typeof fetch;
   log: (line: string) => void;
 }
 
 /** Envoie l'annonce en image, ou en texte si elle ne se dessine pas : voir `postWithImage`. */
-export function sendCasino({ link, gain, renderImage, siteUrl, fetch, log }: CasinoSendDeps): Promise<boolean> {
+export function sendCasino({ link, gain, renderImage, siteUrl, mentions, fetch, log }: CasinoSendDeps): Promise<boolean> {
   return postWithImage({
     link,
     label: "Casino",
@@ -297,6 +299,7 @@ export function sendCasino({ link, gain, renderImage, siteUrl, fetch, log }: Cas
       const filename = `casino-${gain.id}.png`;
       return { payload: casinoPayload(gain, siteUrl, { alt, filename }), png, filename };
     },
+    mentions,
     fetch,
     log,
   });

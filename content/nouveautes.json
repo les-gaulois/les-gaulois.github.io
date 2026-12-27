@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-12-27",
+    "kind": "nouveau",
+    "rank": "top",
+    "title": "Les premiers pas d'un nouveau Gaulois",
+    "body": "Moins de 20 parties avec le clan ? Cinq boosters à ouvrir, de la première partie à la vingtième, en haut de Mon Gaulois. Et au pass, une mission qui compte double : gagner avec un nouveau.",
+    "link": {
+      "href": "/village#ma-carte",
+      "label": "Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-12-27",
+    "kind": "ameliore",
+    "rank": "top",
+    "title": "Le robot vous prévient sur Discord",
+    "body": "Quand un message du robot parle de vous (victoire, record de série, achat, vente, duel, loterie), il vous mentionne. Il faut un compte validé sur le site."
+  },
+  {
     "date": "2026-12-26",
     "kind": "nouveau",
     "rank": "staff",

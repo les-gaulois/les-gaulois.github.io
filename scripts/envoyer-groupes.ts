@@ -16,6 +16,7 @@ import { avecOuSansGaulois, gauloisDuPassage } from "../src/lib/gaulois-envois";
 import { isWebhookUrl, lastSentAnyFormat } from "../src/lib/gazette-discord";
 import { GroupsState, groupsPass, sendGroups, weekGroups, weekReady } from "../src/lib/groupes-discord";
 import { parseNoted } from "../src/lib/salon-discord";
+import { mentionsDuPassage } from "../src/lib/mentions-discord";
 import { salonLink } from "../src/lib/salon-lien";
 
 const STATE_FILE = "data/groupes-envoi.json";
@@ -36,6 +37,7 @@ if (!isWebhookUrl(link)) {
 }
 
 try {
+  const mentionsDe = mentionsDuPassage();
   const { state: stored, warning } = parseNoted(GroupsState, readText(STATE_FILE), "la semaine passée est reprise");
   if (warning) console.log(`::warning::Jouer ensemble : ${warning}.`);
   const sessions = loadSessions();
@@ -65,6 +67,7 @@ try {
           const png = await avecOuSansGaulois(gaulois, (g) => renderGazetteCard(groupsCard(drawn, clan.tag, clan.links.site, fonts.width, g), fonts, root));
           return { png, alt: groupsImageAlt(w, clan.tag) };
         },
+        mentions: mentionsDe("joueurs", week.duos.flatMap((d) => [d.a.id, d.b.id])),
         siteUrl: clan.links.site,
         fetch,
         log: console.log,

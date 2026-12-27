@@ -16,7 +16,7 @@ beforeAll(async () => {
 
 describe("affiches_a_envoyer et noter_affiches", () => {
   it("ne donne rien sans tirage ni bout de pass", async () => {
-    expect(await lire()).toEqual({ ok: true, loteries: [], pass: [] });
+    expect(await lire()).toEqual({ ok: true, loteries: [], pass: [], premieres: [] });
   });
 
   it("donne le podium d'un tirage récent, puis plus rien une fois noté", async () => {

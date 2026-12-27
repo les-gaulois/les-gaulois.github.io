@@ -14,6 +14,7 @@ import { dirname } from "node:path";
 import { clan } from "../config/clan";
 import { achatsPass, lireAchats, mergeAchatsStates, parseAchatsState, sendAchats, type AchatsSendState } from "../src/lib/achats-discord";
 import { isWebhookUrl } from "../src/lib/gazette-discord";
+import { mentionsDuPassage } from "../src/lib/mentions-discord";
 import { salonLink } from "../src/lib/salon-lien";
 
 const STATE_FILE = "data/achats-envoi.json";
@@ -40,6 +41,7 @@ if (!isWebhookUrl(link)) {
 }
 
 try {
+  const mentionsDe = mentionsDuPassage();
   const cached = parseAchatsState(readText(CACHED_STATE_FILE), "elle est ignorée");
   if (cached.warning) console.log("Achats du village : copie en cache de l'état illisible, elle est ignorée.");
   const noted = parseAchatsState(readText(STATE_FILE), cached.state ? "sa copie gardée en cache sert" : undefined);
@@ -72,6 +74,7 @@ try {
           const card = achatsCard(a, a.achats.map((achat) => vignetteDeLAchat(achat)), clan.links.site, fonts.width, (char) => fonts.draws(char, "strong"));
           return { png: await renderAchatsCard(card, fonts, root), alt: achatsImageAlt(a) };
         },
+        mentions: mentionsDe("achats", annonce.achats.map((a) => a.id)),
         siteUrl: clan.links.site,
         fetch,
         log: console.log,

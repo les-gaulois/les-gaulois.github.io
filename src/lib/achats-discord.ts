@@ -32,6 +32,7 @@
 import { z } from "zod";
 import { looksLikeLink, MAX_NAME, tidyName } from "./arrivees";
 import { imageMessage, postWithImage, textMessage } from "./discord-post";
+import type { Mentions } from "./mentions-discord";
 import { familierAPoser } from "../../supabase/functions/code-discord/familiers/familier";
 import { familierDe } from "../../supabase/functions/code-discord/familiers/index";
 import { banniereParId, dessinDeLaBanniere, estDeLaPochette } from "../../supabase/functions/code-discord/bannieres/index";
@@ -343,12 +344,13 @@ export interface AchatsSendDeps {
   /** Dessine l'image. Si elle échoue, le message part en texte. */
   renderImage: (annonce: AnnonceDesAchats) => Promise<RenderedImage>;
   siteUrl: string;
+  mentions?: Mentions;
   fetch: typeof fetch;
   log: (line: string) => void;
 }
 
 /** Envoie l'annonce en image, ou en texte si elle ne se dessine pas : voir `postWithImage`. Un échec se retente au passage suivant. */
-export function sendAchats({ link, annonce, renderImage, siteUrl, fetch, log }: AchatsSendDeps): Promise<boolean> {
+export function sendAchats({ link, annonce, renderImage, siteUrl, mentions, fetch, log }: AchatsSendDeps): Promise<boolean> {
   return postWithImage({
     link,
     label: "Achats du village",
@@ -358,6 +360,7 @@ export function sendAchats({ link, annonce, renderImage, siteUrl, fetch, log }: 
       const filename = `achats-${annonce.achats[0]?.id ?? 0}.png`;
       return { payload: achatsPayload(annonce, siteUrl, { alt, filename }), png, filename };
     },
+    mentions,
     fetch,
     log,
   });

@@ -16,6 +16,7 @@ import { loadMembers } from "../src/lib/data";
 import { avecOuSansGaulois, gauloisDuPassage } from "../src/lib/gaulois-envois";
 import { isWebhookUrl, lastSentAnyFormat } from "../src/lib/gazette-discord";
 import { parseNoted } from "../src/lib/salon-discord";
+import { mentionsDuPassage } from "../src/lib/mentions-discord";
 import { salonLink } from "../src/lib/salon-lien";
 
 const STATE_FILE = "data/actifs-envoi.json";
@@ -36,6 +37,7 @@ if (!isWebhookUrl(link)) {
 }
 
 try {
+  const mentionsDe = mentionsDuPassage();
   const { state: stored, warning } = parseNoted(ActiveState, readText(STATE_FILE), "la liste du moment sert de nouveau départ");
   if (warning) console.log(`::warning::Plus actifs : ${warning}.`);
   const gauloisDe = gauloisDuPassage();
@@ -62,6 +64,7 @@ try {
           return { png, alt: activeImageAlt(p, range, clan.tag) };
         },
         tag: clan.tag,
+        mentions: mentionsDe("joueurs", players.map((p) => p.id)),
         siteUrl: clan.links.site,
         fetch,
         log: console.log,

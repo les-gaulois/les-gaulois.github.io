@@ -13,6 +13,7 @@ import { dirname } from "node:path";
 import { clan } from "../config/clan";
 import { isWebhookUrl } from "../src/lib/gazette-discord";
 import { duelImageAlt, duelsPass, parseDuelsState, sendDuel, serveurDesDuels, type DuelsSendState } from "../src/lib/duels-discord";
+import { mentionsDuPassage } from "../src/lib/mentions-discord";
 import { salonLink } from "../src/lib/salon-lien";
 
 const STATE_FILE = ".cache/duels-envoi.json";
@@ -33,6 +34,7 @@ if (!isWebhookUrl(link)) {
 }
 
 try {
+  const mentionsDe = mentionsDuPassage();
   const gardee = parseDuelsState(existsSync(STATE_FILE) ? readFileSync(STATE_FILE, "utf8") : null);
   if (gardee.warning) console.log(`::warning::Duels : ${gardee.warning}.`);
   const result = await duelsPass({
@@ -56,6 +58,7 @@ try {
           const card = duelCard(v, fonts.width, (char) => fonts.draws(char, "strong"));
           return { png: await renderDuelCard(card, fonts, root), alt: duelImageAlt(v) };
         },
+        mentions: mentionsDe(victoire.salle === null ? "duels" : "salles", [victoire.id]),
         siteUrl: clan.links.site,
         fetch,
         log: console.log,

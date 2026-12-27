@@ -70,6 +70,8 @@ export interface AnnonceRecue {
   /** Le prix d'une offre ; `null` pour une demande, dont le prix ne se dit pas sur Discord. */
   prix: number | null;
   alt: string;
+  /** Le membre qui vend ou qui cherche, mentionné au-dessus de l'image ; `null` s'il n'a pas de compte Discord connu. */
+  mention: string | null;
 }
 
 export function lireAnnonce(value: unknown): AnnonceRecue | null {
@@ -77,7 +79,7 @@ export function lireAnnonce(value: unknown): AnnonceRecue | null {
   if (!a || (a["sorte"] !== "offre" && a["sorte"] !== "demande") || !numero(a["id"])) return null;
   if (typeof a["salon"] !== "string" || !SNOWFLAKE.test(a["salon"]) || typeof a["alt"] !== "string") return null;
   if (a["sorte"] === "offre" ? !numero(a["prix"]) : a["prix"] !== null) return null;
-  return { sorte: a["sorte"], id: a["id"], salon: a["salon"], prix: a["prix"] as number | null, alt: a["alt"].slice(0, 1024) };
+  return { sorte: a["sorte"], id: a["id"], salon: a["salon"], prix: a["prix"] as number | null, alt: a["alt"].slice(0, 1024), mention: typeof a["mention"] === "string" && SNOWFLAKE.test(a["mention"]) ? a["mention"] : null };
 }
 
 /** Le message : l'image en grand, « Acheter pour … » sous une offre, et le marché. */
@@ -87,11 +89,12 @@ export function annonceMessage(a: AnnonceRecue): Record<string, unknown> {
   return {
     flags: COMPONENTS_V2,
     components: [
+      ...(a.mention ? [{ type: 10, content: `<@${a.mention}>` }] : []),
       { type: 12, items: [{ media: { url: `attachment://${fichier}` }, description: a.alt }] },
       { type: 1, components: a.prix === null ? [voir] : [{ type: 2, style: 3, label: `Acheter pour ${stateres(a.prix)}`, custom_id: `${MARCHE_PREFIX}acheter:${a.id}` }, voir] },
     ],
     attachments: [{ id: 0, filename: fichier, description: a.alt }],
-    allowed_mentions: { parse: [] },
+    allowed_mentions: { parse: [], ...(a.mention ? { users: [a.mention] } : {}) },
     // Deux envois rapprochés de la même annonce ne font qu'un message.
     nonce: `marche-${a.sorte === "offre" ? "o" : "d"}${a.id}`,
     enforce_nonce: true,

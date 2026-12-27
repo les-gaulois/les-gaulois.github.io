@@ -1,6 +1,6 @@
 /**
  * Le message des plus actifs, sur le salon de la gazette : l'image, qui écrit chaque pseudo, et un bouton, sans texte.
- * Le message de secours, en texte, relie chaque pseudo à sa fiche : il ne peut mentionner personne, et un pseudo ne peut ni le
+ * Le message de secours, en texte, relie chaque pseudo à sa fiche : il ne mentionne que les joueurs dont il parle, et un pseudo ne peut ni le
  * mettre en forme ni y glisser un lien. Règles : `actifs.ts`.
  */
 import {
@@ -18,6 +18,7 @@ import {
 } from "./actifs";
 import { alertsStarted } from "./alerts";
 import { imageMessage, postWithImage, textMessage } from "./discord-post";
+import type { Mentions } from "./mentions-discord";
 import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import { periodWords } from "./paliers-franchis";
 import { profileUrl } from "./paliers-franchis-discord";
@@ -60,12 +61,13 @@ export interface ActiveSendDeps {
   renderImage: (players: readonly ActivePlayer[], period: ActivePeriod) => Promise<RenderedImage>;
   tag: string;
   siteUrl: string;
+  mentions?: Mentions;
   fetch: typeof fetch;
   log: (line: string) => void;
 }
 
 /** Envoie le message en image, ou en texte si elle ne se dessine pas : voir `postWithImage`. Un échec se retente au passage suivant. */
-export function sendActive({ link, players, period, renderImage, tag, siteUrl, fetch, log }: ActiveSendDeps): Promise<boolean> {
+export function sendActive({ link, players, period, renderImage, tag, siteUrl, mentions, fetch, log }: ActiveSendDeps): Promise<boolean> {
   return postWithImage({
     link,
     label: "Plus actifs",
@@ -75,6 +77,7 @@ export function sendActive({ link, players, period, renderImage, tag, siteUrl, f
       const filename = "plus-actifs.png";
       return { payload: activePayload(players, period, tag, siteUrl, { alt, filename }), png, filename };
     },
+    mentions,
     fetch,
     log,
   });

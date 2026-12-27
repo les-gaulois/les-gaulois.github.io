@@ -111,6 +111,28 @@ describe("la liste des membres", () => {
     expect(logs.some((line) => line.startsWith("::warning::Paliers de victoires"))).toBe(true);
   });
 
+  it("donne les parties de chacun pour les premiers pas ; un refus ne retient rien", async () => {
+    const membres = pages([member("PUB-1", "Astra", "member", 0), member("PUB-3", "SansStats")]);
+    const { deps, calls } = makeDeps({ fetch: membres });
+    await refreshRoster(deps);
+    expect(calls.find((c) => c.fn === "noter_premiers_pas")!.args).toEqual({ p_entries: [{ hash: hashPublicId("PUB-1"), parties: 3, victoires: 0 }] });
+    const logs: string[] = [];
+    await expect(refreshRoster(makeDeps({ fetch: membres, rpc: async (fn) => (fn === "noter_premiers_pas" ? { ok: false, error: "absente" } : { ok: true }), log: (l) => logs.push(l) }).deps)).resolves.toBeUndefined();
+    expect(logs.some((l) => l.startsWith("::warning::Premiers pas"))).toBe(true);
+  });
+
+  it("juste après l'installation, relit la liste une fois sans attendre le lendemain, sans refaire le reste", async () => {
+    const recent = { roster_read_at: new Date(NOW.getTime() - 3_600_000).toISOString() };
+    const passage = async (joueurs: number, fetchFn = pages([member("PUB-1", "Astra", "member", 2)])) => {
+      const appels: [string, unknown][] = [];
+      await refreshRoster(makeDeps({ fetch: fetchFn, rpc: async (fn, args) => (appels.push([fn, args?.["p_entries"]]), fn === "get_job_marks" ? { ok: true, ...recent } : { ok: true, joueurs }) }).deps);
+      return appels;
+    };
+    expect(await passage(0)).toEqual([["get_job_marks", undefined], ["noter_premiers_pas", null], ["noter_premiers_pas", [{ hash: hashPublicId("PUB-1"), parties: 5, victoires: 2 }]]]);
+    expect(await passage(862)).toHaveLength(2);
+    expect(await passage(0, (async () => new Response("non", { status: 503 })) as typeof fetch)).toHaveLength(2);
+  });
+
   it("signale un refus du serveur", async () => {
     const { deps } = makeDeps({
       rpc: async (fn) => (fn === "sync_clan_roster" ? { ok: false, error: "roster_incomplete" } : { ok: true }),

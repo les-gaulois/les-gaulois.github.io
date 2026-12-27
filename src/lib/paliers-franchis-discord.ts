@@ -1,10 +1,11 @@
 /**
  * Le message des paliers franchis, sur le salon de la gazette : l'image, qui écrit chaque pseudo et son palier, et un bouton.
- * Le message de secours, en texte, relie chaque pseudo à sa fiche : il ne peut mentionner personne, et un pseudo ne peut ni le
+ * Le message de secours, en texte, relie chaque pseudo à sa fiche : il ne mentionne que les joueurs dont il parle, et un pseudo ne peut ni le
  * mettre en forme ni y glisser un lien.
  */
 import { alertsStarted } from "./alerts";
 import { imageMessage, postWithImage, textMessage } from "./discord-post";
+import type { Mentions } from "./mentions-discord";
 import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import {
   crossingWords,
@@ -70,12 +71,13 @@ export interface MilestoneSendDeps {
   renderImage: (players: readonly MilestonePlayer[], pending: PendingMilestones) => Promise<RenderedImage>;
   tag: string;
   siteUrl: string;
+  mentions?: Mentions;
   fetch: typeof fetch;
   log: (line: string) => void;
 }
 
 /** Envoie le message en image, ou en texte si elle ne se dessine pas : voir `postWithImage`. Un échec se retente au passage suivant. */
-export function sendMilestones({ link, players, pending, renderImage, tag, siteUrl, fetch, log }: MilestoneSendDeps): Promise<boolean> {
+export function sendMilestones({ link, players, pending, renderImage, tag, siteUrl, mentions, fetch, log }: MilestoneSendDeps): Promise<boolean> {
   return postWithImage({
     link,
     label: "Paliers",
@@ -85,6 +87,7 @@ export function sendMilestones({ link, players, pending, renderImage, tag, siteU
       const filename = "paliers-franchis.png";
       return { payload: milestonePayload(players, pending, tag, siteUrl, { alt, filename }), png, filename };
     },
+    mentions,
     fetch,
     log,
   });

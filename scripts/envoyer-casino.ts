@@ -13,6 +13,7 @@ import { dirname } from "node:path";
 import { clan } from "../config/clan";
 import { isWebhookUrl } from "../src/lib/gazette-discord";
 import { casinoImageAlt, casinoPass, parseCasinoState, sendCasino, serveurDuCasino, type CasinoSendState } from "../src/lib/casino-discord";
+import { mentionsDuPassage } from "../src/lib/mentions-discord";
 import { salonLink } from "../src/lib/salon-lien";
 
 const STATE_FILE = ".cache/casino-envoi.json";
@@ -33,6 +34,7 @@ if (!isWebhookUrl(link)) {
 }
 
 try {
+  const mentionsDe = mentionsDuPassage();
   const gardee = parseCasinoState(existsSync(STATE_FILE) ? readFileSync(STATE_FILE, "utf8") : null);
   if (gardee.warning) console.log(`::warning::Casino : ${gardee.warning}.`);
   const result = await casinoPass({
@@ -56,6 +58,7 @@ try {
           const card = casinoCard(g, clan.links.site, fonts.width, (char) => fonts.draws(char, "strong"));
           return { png: await renderCasinoCard(card, fonts, root), alt: casinoImageAlt(g) };
         },
+        mentions: mentionsDe("casino", [gain.id]),
         siteUrl: clan.links.site,
         fetch,
         log: console.log,

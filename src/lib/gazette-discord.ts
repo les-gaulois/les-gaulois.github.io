@@ -1,10 +1,11 @@
 /**
  * L'envoi de la gazette sur un salon Discord, par un lien d'envoi automatique (webhook) que le clan crée lui-même.
- * Sans ce lien, rien ne part. Le message est une image et un bouton, sans texte, ou des blocs de texte si elle échoue. Il reprend les chiffres de la page et ne peut mentionner personne.
+ * Sans ce lien, rien ne part. Le message est une image et un bouton, sans texte, ou des blocs de texte si elle échoue. Il reprend les chiffres de la page et ne mentionne que les joueurs dont il parle (mentions-discord.ts).
  */
 import { z } from "zod";
 import { fmtCount, fmtDay, fmtInt, fmtPct, fmtRank } from "./format";
 import { comparisonSentence, DATA_SOURCE, endingOn, type GazetteEdition, playersPeriod, PODIUM_METHOD, rankWords, weekLabel } from "./gazette";
+import { avecMentions, type Mentions } from "./mentions-discord";
 import { addDays, parisParts } from "./time";
 import type { WeekPlayer } from "./week-players";
 
@@ -182,6 +183,8 @@ export interface SendDeps {
   tag: string;
   siteUrl: string;
   now: Date;
+  /** Les joueurs du podium de l'édition. */
+  mentions?: (edition: GazetteEdition) => Mentions;
   fetch: typeof fetch;
   log: (line: string) => void;
 }
@@ -192,7 +195,7 @@ export type SendResult = { status: "off" | "invalid" | "nothing" | "failed" } | 
  * Envoie la dernière édition si elle ne l'a pas encore été. Un échec se retente au passage suivant.
  * Le lien vaut un mot de passe pour ce salon : il n'est écrit dans aucun message, même d'erreur.
  */
-export async function sendLatestGazette({ webhook, editions, unreadable, renderImage, lastSent, tag, siteUrl, now, fetch: post, log }: SendDeps): Promise<SendResult> {
+export async function sendLatestGazette({ webhook, editions, unreadable, renderImage, lastSent, tag, siteUrl, now, mentions, fetch: post, log }: SendDeps): Promise<SendResult> {
   // Un copier-coller peut laisser une espace ou un retour à la ligne autour du lien.
   const link = webhook?.trim();
   if (!link) {
@@ -212,13 +215,14 @@ export async function sendLatestGazette({ webhook, editions, unreadable, renderI
     log(`Gazette : rien à envoyer (${decision.reason}).`);
     return { status: "nothing" };
   }
-  const textRequest = { url: link, init: { headers: { "Content-Type": "application/json" }, body: JSON.stringify(gazettePayload(decision.edition, tag, siteUrl)) } };
+  const joueurs = (await mentions?.(decision.edition)()) ?? [];
+  const textRequest = { url: link, init: { headers: { "Content-Type": "application/json" }, body: JSON.stringify(avecMentions({ ...gazettePayload(decision.edition, tag, siteUrl) }, joueurs)) } };
   const requests: { url: string; init: RequestInit }[] = [textRequest];
   try {
     const { png, alt } = await renderImage(decision.edition);
     const filename = `gazette-${decision.edition.from}.png`;
     const form = new FormData();
-    form.append("payload_json", JSON.stringify(imagePayload(siteUrl, alt, filename)));
+    form.append("payload_json", JSON.stringify(avecMentions(imagePayload(siteUrl, alt, filename), joueurs)));
     form.append("files[0]", new Blob([Buffer.from(png)], { type: "image/png" }), filename);
     // Sans ce réglage, Discord ignore le bouton.
     requests.unshift({ url: `${link}?with_components=true`, init: { body: form } });

@@ -20,6 +20,7 @@
 import { z } from "zod";
 import { alertsStarted } from "./alerts";
 import { imageMessage, postWithImage, textMessage } from "./discord-post";
+import type { Mentions } from "./mentions-discord";
 import { fmtDec1, fmtDay, fmtInt, fmtScore } from "./format";
 import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import { ParisDay, sendWindow, siteLink } from "./salon-discord";
@@ -259,12 +260,13 @@ export interface GroupsSendDeps {
   /** Dessine l'image. Si elle échoue, le message part en texte. */
   renderImage: (week: WeekGroups) => Promise<RenderedImage>;
   siteUrl: string;
+  mentions?: Mentions;
   fetch: typeof fetch;
   log: (line: string) => void;
 }
 
 /** Envoie le message en image, ou en texte si elle ne se dessine pas : voir `postWithImage`. Un échec se retente au passage suivant. */
-export function sendGroups({ link, week, renderImage, siteUrl, fetch, log }: GroupsSendDeps): Promise<boolean> {
+export function sendGroups({ link, week, renderImage, siteUrl, mentions, fetch, log }: GroupsSendDeps): Promise<boolean> {
   return postWithImage({
     link,
     label: "Jouer ensemble",
@@ -274,6 +276,7 @@ export function sendGroups({ link, week, renderImage, siteUrl, fetch, log }: Gro
       const filename = "jouer-ensemble.png";
       return { payload: groupsPayload(week, siteUrl, { alt, filename }), png, filename };
     },
+    mentions,
     fetch,
     log,
   });

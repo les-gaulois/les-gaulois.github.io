@@ -1,6 +1,6 @@
 /**
  * Annonce sur Discord le podium de la loterie du mardi (en GIF : les gagnants arrivent un par un) et chaque membre arrivé au
- * bout du pass (en image), toutes les 5 minutes, avec les victoires (workflow victoires.yml).
+ * bout du pass (en image), et la première victoire d'un nouveau avec le clan (en image, 27 décembre 2026), toutes les 5 minutes, avec les victoires (workflow victoires.yml).
  *   npm run affiches:envoyer
  * Le salon des achats du village, réglé dans Direction > Discord ; sans lui, celui des nouvelles. Tout se lit au serveur avec
  * SUPABASE_URL et SUPABASE_SECRET_KEY (affiches_a_envoyer), qui note chaque envoi (noter_affiches). Le robot garde aussi
@@ -10,8 +10,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { clan } from "../config/clan";
-import { afficheDuPass, affichesPass, loterieDeLImage, loterieImageAlt, parseAffichesState, passImageAlt, sendLoterie, sendPass, serveurDesAffiches, type AffichesSendState } from "../src/lib/affiches-discord";
+import { afficheDeLaPremiere, afficheDuPass, affichesPass, loterieDeLImage, loterieImageAlt, parseAffichesState, passImageAlt, premiereImageAlt, sendLoterie, sendPass, sendPremiere, serveurDesAffiches, type AffichesSendState } from "../src/lib/affiches-discord";
 import { isWebhookUrl } from "../src/lib/gazette-discord";
+import { mentionsDuPassage } from "../src/lib/mentions-discord";
 import { salonLink } from "../src/lib/salon-lien";
 
 const CACHED_STATE_FILE = ".cache/affiches-envoi.json";
@@ -32,6 +33,7 @@ if (!isWebhookUrl(link)) {
 }
 
 try {
+  const mentionsDe = mentionsDuPassage();
   const { state: stored, warning } = parseAffichesState(readText(CACHED_STATE_FILE));
   if (warning) console.log(`::warning::Affiches : ${warning}.`);
   const envoi = { link, siteUrl: clan.links.site, fetch, log: console.log };
@@ -50,7 +52,7 @@ try {
     stored,
     now: new Date(),
     sendLoterie: (loterie) =>
-      sendLoterie(envoi, loterie, async (l) => {
+      sendLoterie({ ...envoi, mentions: mentionsDe("affiches", [loterie.ref]) }, loterie, async (l) => {
         const { image, fonts, nom } = await outils();
         const dessin = loterieDeLImage(l);
         const aDessiner = { ...dessin, gagnants: dessin.gagnants.map((g) => ({ ...g, nom: nom(g.nom) })) };
@@ -63,9 +65,14 @@ try {
         }
       }),
     sendPass: (pass) =>
-      sendPass(envoi, pass, async (p) => {
+      sendPass({ ...envoi, mentions: mentionsDe("affiches", [pass.ref]) }, pass, async (p) => {
         const { image, fonts, nom } = await outils();
         return { png: await image.renderAffiche(afficheDuPass(p, nom(p.nom)), site, fonts, root), alt: passImageAlt(p), format: "png" as const };
+      }),
+    sendPremiere: (premiere) =>
+      sendPremiere({ ...envoi, mentions: mentionsDe("affiches", [premiere.ref]) }, premiere, async (v) => {
+        const { image, fonts, nom } = await outils();
+        return { png: await image.renderAffiche(afficheDeLaPremiere(v, nom(v.nom)), site, fonts, root), alt: premiereImageAlt(v), format: "png" as const };
       }),
     note: (state: AffichesSendState) => {
       mkdirSync(dirname(CACHED_STATE_FILE), { recursive: true });

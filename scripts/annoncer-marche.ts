@@ -16,6 +16,7 @@ import { clan } from "../config/clan";
 import { isWebhookUrl } from "../src/lib/gazette-discord";
 import { lireLeMarche, marchePass, mergeMarcheStates, parseMarcheState, rattraperLeMarche, sendMarche, type ImageDuMarche, type MarcheSendState } from "../src/lib/marche-discord";
 import { robotDuMarche, salonDuLien } from "../src/lib/marche-robot";
+import { mentionsDuPassage } from "../src/lib/mentions-discord";
 import { salonLink } from "../src/lib/salon-lien";
 
 const STATE_FILE = "data/marche-envoi.json";
@@ -39,6 +40,7 @@ if (!isWebhookUrl(link)) {
 }
 
 try {
+  const mentionsDe = mentionsDuPassage();
   const cached = parseMarcheState(readText(CACHED_STATE_FILE), "elle est ignorée");
   if (cached.warning) console.log("Marché des Gaulois : copie en cache de l'état illisible, elle est ignorée.");
   const noted = parseMarcheState(readText(STATE_FILE), cached.state ? "sa copie gardée en cache sert" : undefined);
@@ -75,6 +77,7 @@ try {
         link,
         image,
         robot: await leRobot(),
+        mentions: mentionsDe(image.sorte === "offre" ? "offres" : "demandes", image.annonces.map((a) => a.id)),
         renderImage,
         siteUrl: clan.links.site,
         fetch,

@@ -31,6 +31,7 @@ import {
   palierAtteint,
   paliersAPrendre,
   partDuDefi,
+  pasDeLaMission,
   raisonEtalFerme,
   rangeeMontree,
   remplissageDuRail,
@@ -144,12 +145,12 @@ function Dessin({ dessin, echelle, class: classe = "" }: { dessin: DessinDuSenti
 
 /** Le booster d'un palier, en image (dessin de Claude Fable 5.2) : gardé une fois par rareté. */
 const planchesDesBoosters = new Map<RareteDuPass, ReturnType<typeof boosterDuPass>>();
-function planche(rarete: RareteDuPass): ReturnType<typeof boosterDuPass> {
+export function planche(rarete: RareteDuPass): ReturnType<typeof boosterDuPass> {
   let p = planchesDesBoosters.get(rarete);
   if (!p) planchesDesBoosters.set(rarete, (p = boosterDuPass(rarete)));
   return p;
 }
-function BoosterDuPalier({ rarete, classe = "" }: { rarete: RareteDuPass; classe?: string }) {
+export function BoosterDuPalier({ rarete, classe = "" }: { rarete: RareteDuPass; classe?: string }) {
   return <ImageEnCases cle={`pass-booster|${rarete}`} dessin={() => planche(rarete)} classe={`pj-booster ${classe}`} />;
 }
 
@@ -169,7 +170,7 @@ function useColonnes(): number {
  * Le décor de la piste : la bannière que le membre montre sur /gaulois, sans son cadre, étirée derrière la route. Décorative :
  * son nom est écrit dans la bulle. Le voile qui porte la route prend la teinte sombre de la bannière.
  */
-function Decor({ decor }: { decor: DessinDuSentier }) {
+export function Decor({ decor }: { decor: DessinDuSentier }) {
   const toile = useRef<HTMLCanvasElement>(null);
   useEffect(() => peindre(toile.current, decor.largeur, decor.hauteur, decor.cases), [decor]);
   return (
@@ -181,7 +182,7 @@ function Decor({ decor }: { decor: DessinDuSentier }) {
 }
 
 /** La teinte du voile : la couleur moyenne de la bannière, très assombrie, en « r, g, b ». */
-function teinteDuVoile(cases: readonly (string | null)[]): string {
+export function teinteDuVoile(cases: readonly (string | null)[]): string {
   let r = 0;
   let g = 0;
   let b = 0;
@@ -200,17 +201,17 @@ function teinteDuVoile(cases: readonly (string | null)[]): string {
 /** Les missions du jour : une carte par mission, son image en pixels, ses mots, où elle en est, ses XP et sa coche. */
 function Missions({ sentier }: { sentier: MonSentier }) {
   const faites = sentier.missions.filter((m) => m.gagnee).length;
-  const gain = motPas(sentier.regles.mission);
   return (
     <section class="pj-bloc pj-missions jeu-panneau jeu-n9" aria-labelledby="sentier-missions-titre" data-testid="sentier-missions">
       <Ruban t="Missions du jour" bleu id="sentier-missions-titre" />
       <p class="pj-bloc-tete">
         <Px t={`${faites} ${faites > 1 ? "faites" : "faite"} sur ${sentier.missions.length}`} couleur="doux" />
-        <Etiquette t={`${gain} chacune`} ton="bleu" dit={`${gain} chacune`} />
+        {!sentier.missions.some((m) => m.code === "nouveau") && <Etiquette t={`${motPas(sentier.regles.mission)} chacune`} ton="bleu" dit={`${motPas(sentier.regles.mission)} chacune`} />}
       </p>
       <ul class="pj-missions-liste">
         {sentier.missions.map((mission) => {
           const ou = avancee(mission);
+          const gain = motPas(pasDeLaMission(mission.code, sentier.regles.mission));
           const image = DESSINS_DES_MISSIONS[mission.code];
           return (
             <li key={mission.code} class="pj-mission jeu-bulle jeu-n9" data-faite={mission.gagnee ? "" : undefined} data-testid={`mission-${mission.code}`}>
@@ -360,7 +361,7 @@ function Etal({ sentier, onAcheter }: { sentier: MonSentier; onAcheter: () => vo
 }
 
 /** Le Gaulois du membre, debout sur la route à son palier. Décoratif : le palier atteint est écrit dans la saison. */
-function Moi({ gaulois }: { gaulois: DessinDuSentier | null }) {
+export function Moi({ gaulois }: { gaulois: DessinDuSentier | null }) {
   // Il saute de joie quand un palier vient d'être pris (la fenêtre du booster se ferme).
   const moi = useRef<HTMLSpanElement>(null);
   useJoie(moi, moi);
@@ -376,7 +377,7 @@ function Moi({ gaulois }: { gaulois: DessinDuSentier | null }) {
  * Une vignette d'objet, à un nombre entier de pixels par case pour tenir dans `place` pixels. `surSonFond` : posée sur son
  * fond d'objet, qui remplit la place de l'image de la case.
  */
-function Vignette({ refObjet, place, surSonFond = false }: { refObjet: RefObjet; place: number; surSonFond?: boolean }) {
+export function Vignette({ refObjet, place, surSonFond = false }: { refObjet: RefObjet; place: number; surSonFond?: boolean }) {
   const vignette = vignetteDeLObjet(refObjet.emplacement, refObjet.objet);
   if (!vignette) return null;
   const fond = surSonFond ? fondDeLObjet(refObjet.emplacement, refObjet.objet) : null;

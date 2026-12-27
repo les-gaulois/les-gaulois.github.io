@@ -245,7 +245,12 @@ export const NOMS_DES_MISSIONS: Readonly<Record<MissionDuSentier, string>> = {
   equipe: "Rapporter des points au clan à trois Gaulois ou plus",
   vocal: "Passer dans un salon vocal du Discord du clan",
   pochette: "Ouvrir un booster",
+  // Les mots de la maquette validée par le pilote le 27 décembre 2026 : ici, il s'agit bien d'une partie gagnée ensemble.
+  nouveau: "Gagner avec un nouveau Gaulois (moins de 20 parties)",
 };
+
+/** Les XP d'une mission : `mission` pour toutes, le double pour « nouveau » (`internal.sentier_regler_jour`, migration 20261227000200). */
+export const pasDeLaMission = (code: MissionDuSentier, mission: number): number => (code === "nouveau" ? 2 * mission : mission);
 
 /** Où en est une mission, en mots : « 1 sur 3 », « 1,78 sur 3 ». Rien pour une mission d'un seul coup. */
 export function avancee(mission: Pick<MissionDuJour, "fait" | "cible">): string | null {

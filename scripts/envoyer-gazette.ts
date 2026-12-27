@@ -13,6 +13,7 @@ import { loadHistory, loadMembers, loadMemberWeeks, loadMeta, loadSessions, load
 import { avecOuSansGaulois, gauloisDuPassage } from "../src/lib/gaulois-envois";
 import { gazetteEditions } from "../src/lib/gazette";
 import { GazetteSendState, lastSentEdition, sendLatestGazette } from "../src/lib/gazette-discord";
+import { mentionsDuPassage } from "../src/lib/mentions-discord";
 import { salonLink } from "../src/lib/salon-lien";
 
 const STATE_FILE = "data/gazette-envoi.json";
@@ -34,6 +35,7 @@ if (!webhook) {
 }
 
 try {
+  const mentionsDe = mentionsDuPassage();
   const members = loadMembers();
   const editions = gazetteEditions({
     sessions: loadSessions(),
@@ -60,6 +62,7 @@ try {
       const png = await avecOuSansGaulois(gaulois, (g) => renderGazetteCard(gazetteCard(drawn, clan.tag, clan.links.site, fonts.width, g), fonts, root));
       return { png, alt: gazetteImageAlt(edition, clan.tag) };
     },
+    mentions: (edition) => mentionsDe("joueurs", (edition.players ?? []).map((p) => p.id)),
     lastSent: lastSentEdition(readState()),
     tag: clan.tag,
     siteUrl: clan.links.site,

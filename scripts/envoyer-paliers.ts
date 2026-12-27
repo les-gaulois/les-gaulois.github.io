@@ -15,6 +15,7 @@ import { avecOuSansGaulois, gauloisDuPassage } from "../src/lib/gaulois-envois";
 import { isWebhookUrl, lastSentAnyFormat } from "../src/lib/gazette-discord";
 import { parseMilestoneState } from "../src/lib/paliers-franchis";
 import { milestonePass, sendMilestones } from "../src/lib/paliers-franchis-discord";
+import { mentionsDuPassage } from "../src/lib/mentions-discord";
 import { salonLink } from "../src/lib/salon-lien";
 
 const STATE_FILE = "data/paliers-envoi.json";
@@ -35,6 +36,7 @@ if (!isWebhookUrl(link)) {
 }
 
 try {
+  const mentionsDe = mentionsDuPassage();
   const { state: stored, warning } = parseMilestoneState(readText(STATE_FILE));
   if (warning) console.log(`::warning::Paliers : ${warning}.`);
   const gauloisDe = gauloisDuPassage();
@@ -61,6 +63,7 @@ try {
           return { png, alt: milestoneImageAlt(p, period, clan.tag) };
         },
         tag: clan.tag,
+        mentions: mentionsDe("joueurs", players.map((p) => p.id)),
         siteUrl: clan.links.site,
         fetch,
         log: console.log,

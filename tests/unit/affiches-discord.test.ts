@@ -179,7 +179,7 @@ describe("la loterie et le pass lus au serveur", () => {
     const etats: unknown[] = [];
     const envois: string[] = [];
     const now = new Date("2026-12-22T20:35:00.000Z");
-    const deps = { now, sendLoterie: async (l: { ref: string }) => (envois.push(l.ref), true), sendPass: async (p: { ref: string }) => (envois.push(p.ref), true), note: (s: unknown) => etats.push(JSON.parse(JSON.stringify(s))), log: () => {} };
+    const deps = { now, sendLoterie: async (l: { ref: string }) => (envois.push(l.ref), true), sendPass: async (p: { ref: string }) => (envois.push(p.ref), true), sendPremiere: async (v: { ref: string }) => (envois.push(v.ref), true), note: (s: unknown) => etats.push(JSON.parse(JSON.stringify(s))), log: () => {} };
     const r = await affichesPass({ ...deps, serveur: serveur(lu, notes), stored: null });
     expect(r).toEqual({ failed: false, envoyees: 2 });
     expect(envois).toEqual(["loterie/2026-12-22", "pass/saison-1/7"]);
@@ -195,13 +195,13 @@ describe("la loterie et le pass lus au serveur", () => {
 
   it("un refus de Discord ne note pas cette affiche et ne retient pas les suivantes", async () => {
     const notes: string[][] = [];
-    const r = await affichesPass({ serveur: serveur(lireReponseDesAffiches(REPONSE)!, notes), stored: null, now: new Date(T1), sendLoterie: async () => false, sendPass: async () => true, note: () => {}, log: () => {} });
+    const r = await affichesPass({ serveur: serveur(lireReponseDesAffiches(REPONSE)!, notes), stored: null, now: new Date(T1), sendLoterie: async () => false, sendPass: async () => true, sendPremiere: async () => true, note: () => {}, log: () => {} });
     expect(r).toEqual({ failed: true, envoyees: 1 });
     expect(notes).toEqual([["pass/saison-1/7"]]);
   });
 
   it("sans la migration, ne fait rien et n'échoue pas", async () => {
-    const r = await affichesPass({ serveur: serveur({ etat: "fonction-absente", warning: "pas collée" }, []), stored: null, now: new Date(T1), sendLoterie: async () => true, sendPass: async () => true, note: () => {}, log: () => {} });
+    const r = await affichesPass({ serveur: serveur({ etat: "fonction-absente", warning: "pas collée" }, []), stored: null, now: new Date(T1), sendLoterie: async () => true, sendPass: async () => true, sendPremiere: async () => true, note: () => {}, log: () => {} });
     expect(r).toEqual({ failed: false, envoyees: 0 });
   });
 });

@@ -6,6 +6,7 @@ import { MAX_PARTIES, fenetreDuSentier, partiesARelire, releveDuSentier, type Pa
 import { MISSIONS_DU_SENTIER, PALIERS_DE_LA_SAISON_1, PAS_DU_SENTIER, PRIX_PAR_RARETE, REMISE_DE_L_ETAL, SAISON_1, type MonSentier } from "../../src/lib/village/contrat";
 import {
   NOMS_DES_MISSIONS,
+  pasDeLaMission,
   apresLEtal,
   apresLePalier,
   avancee,
@@ -74,19 +75,30 @@ describe("les règles du sentier, les mêmes que le serveur", () => {
     expect(MIGRATION).toContain(`v_visites % ${PAS_DU_SENTIER.tous_les} = 0`);
   });
 
+  // La huitième, « nouveau » (27 décembre 2026), vient de la migration 20261227000200 : son calcul est essayé sur le banc
+  // (premiers-pas-serveur.test.ts).
+  const PREMIERS_PAS = readFileSync("supabase/migrations/20261227000200_premiers_pas.sql", "utf8");
+  const DU_DEBUT = MISSIONS_DU_SENTIER.filter((c) => c !== "nouveau");
+
   it("les sept missions, dont trois faciles, chacune avec ses mots", () => {
     const codes = [...MIGRATION.matchAll(/^\s+\('([a-z_0-9]+)', (true|false)\),?$/gm)].map((m) => ({ code: m[1], facile: m[2] === "true" }));
-    expect(codes.map((c) => c.code)).toEqual([...MISSIONS_DU_SENTIER]);
+    expect(codes.map((c) => c.code)).toEqual(DU_DEBUT);
     expect(codes.filter((c) => c.facile).map((c) => c.code)).toEqual(["partie", "vocal", "pochette"]);
     for (const code of MISSIONS_DU_SENTIER) {
       expect(NOMS_DES_MISSIONS[code].length).toBeGreaterThan(10);
       // Chaque mission a son calcul au serveur.
-      expect(MIGRATION).toContain(`when '${code}' then`);
+      expect(PREMIERS_PAS).toContain(`when '${code}' then`);
+      if (code !== "nouveau") expect(MIGRATION).toContain(`when '${code}' then`);
     }
+    // La migration qui ajoute la huitième garde les sept autres telles quelles.
+    for (const { code, facile } of codes) expect(PREMIERS_PAS).toContain(`('${code}', ${facile})`);
+    expect(DU_DEBUT.map((c) => pasDeLaMission(c, 10))).toEqual(DU_DEBUT.map(() => 10));
+    expect(pasDeLaMission("nouveau", 10)).toBe(20);
   });
 
   it("jamais « victoire » dans les mots d'une mission : des points rapportés au clan", () => {
-    for (const nom of Object.values(NOMS_DES_MISSIONS)) expect(nom.toLowerCase()).not.toMatch(/victoire|gagn/);
+    // Sauf « nouveau » : une partie gagnée ensemble, dans les mots de la maquette validée par le pilote.
+    for (const code of DU_DEBUT) expect(NOMS_DES_MISSIONS[code].toLowerCase()).not.toMatch(/victoire|gagn/);
   });
 
   it("la première saison et la rareté de chacun de ses trente paliers", () => {

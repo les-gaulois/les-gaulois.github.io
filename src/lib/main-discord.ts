@@ -18,6 +18,7 @@
  */
 import { z } from "zod";
 import { imageMessage, postWithImage, textMessage, type LinkButton } from "./discord-post";
+import type { Mentions } from "./mentions-discord";
 import { EMPLACEMENTS_OBJETS, NOMS_EMPLACEMENTS, OBJETS, RARETES_DES_OBJETS, lireTenue } from "./gaulois";
 import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import { parseNoted, siteLink } from "./salon-discord";
@@ -102,10 +103,11 @@ export interface MainSendDeps {
   victoire: VictoireSurLeBoss;
   renderImage: (victoire: VictoireSurLeBoss) => Promise<ImageDeLaVictoire>;
   siteUrl: string;
+  mentions?: Mentions;
   fetch: typeof fetch;
   log: (line: string) => void;
 }
-export function sendMain({ link, victoire, renderImage, siteUrl, fetch, log }: MainSendDeps): Promise<boolean> {
+export function sendMain({ link, victoire, renderImage, siteUrl, mentions, fetch, log }: MainSendDeps): Promise<boolean> {
   return postWithImage({
     link,
     label: "Main de Gaulois",
@@ -115,6 +117,7 @@ export function sendMain({ link, victoire, renderImage, siteUrl, fetch, log }: M
       const filename = `main-${victoire.id}.${format ?? "png"}`;
       return { payload: mainPayload(victoire, siteUrl, { alt, filename }), png, filename };
     },
+    mentions,
     fetch,
     log,
   });

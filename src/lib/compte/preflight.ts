@@ -360,6 +360,19 @@ export async function runPreflight({ url, publishableKey, secretKey, fetcher = f
   const palierDAvantAnswer = palierDAvant.ok ? ((await palierDAvant.json().catch(() => null)) as { ok?: boolean } | null) : null;
   if (isClosed(palierDAvant.status) || palierDAvant.status === 404 || (palierDAvant.ok && palierDAvantAnswer?.ok === false)) add("Un visiteur ne prend pas de palier de la saison d'avant", "ok");
   else add("Un visiteur ne prend pas de palier de la saison d'avant", "fail", `Réponse ${palierDAvant.status}. Ne mettez pas en ligne : seul un compte validé avec son Gaulois prend l'objet d'un palier.`);
+  // Les premiers pas d'un nouveau et les mentions Discord (migrations 20261227000100 et 20261227000200, un seul fichier).
+  const premiersPas = await rpc("get_premiers_pas");
+  const premiersPasAnswer = premiersPas.ok ? ((await premiersPas.json().catch(() => null)) as { ok?: boolean } | null) : null;
+  if (premiersPas.status === 404) add("Les premiers pas du Gaulois sont installés", "warn", "get_premiers_pas est absente : collez le fichier .cache/a-coller-premiers-pas.sql (sa dernière ligne dit « premiers pas et mentions : installés »).");
+  else if (isClosed(premiersPas.status) || (premiersPas.ok && premiersPasAnswer?.ok === false)) add("Un visiteur ne lit pas les premiers pas", "ok");
+  else add("Un visiteur ne lit pas les premiers pas", "fail", `Réponse ${premiersPas.status}. Ne mettez pas en ligne : seul un compte connecté lit sa route.`);
+  const premierPas = await rpc("ouvrir_premier_pas", { p_etape: 1 });
+  const premierPasAnswer = premierPas.ok ? ((await premierPas.json().catch(() => null)) as { ok?: boolean } | null) : null;
+  if (isClosed(premierPas.status) || premierPas.status === 404 || (premierPas.ok && premierPasAnswer?.ok === false)) add("Un visiteur n'ouvre pas de booster des premiers pas", "ok");
+  else add("Un visiteur n'ouvre pas de booster des premiers pas", "fail", `Réponse ${premierPas.status}. Ne mettez pas en ligne : seul un compte validé avec son Gaulois ouvre ce booster.`);
+  const mentions = await rpc("mentions_discord", { p_sorte: "joueurs", p_cles: [] });
+  if (isClosed(mentions.status) || mentions.status === 404) add("Un visiteur ne lit pas les comptes Discord à mentionner", "ok");
+  else add("Un visiteur ne lit pas les comptes Discord à mentionner", "fail", `Réponse ${mentions.status}. Ne mettez pas en ligne : seul le robot lit ces numéros.`);
   const partiesDuSentier = await rpc("noter_parties_sentier", { p_parties: [] });
   if (isClosed(partiesDuSentier.status) || partiesDuSentier.status === 404) add("Un visiteur ne note pas de parties pour le sentier", "ok");
   else add("Un visiteur ne note pas de parties pour le sentier", "fail", `Réponse ${partiesDuSentier.status}. Ne mettez pas en ligne : seule la clé de service note les parties du sentier.`);

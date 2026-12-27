@@ -17,7 +17,7 @@ const DELAI_MS = 30_000;
 export type EnvoiDuRobot = { etat: "poste" } | { etat: "refuse" | "panne"; raison: string };
 
 export interface RobotDuMarche {
-  poster: (annonce: AnnonceDuMarche, png: Uint8Array, alt: string) => Promise<EnvoiDuRobot>;
+  poster: (annonce: AnnonceDuMarche, png: Uint8Array, alt: string, mentions?: readonly string[]) => Promise<EnvoiDuRobot>;
   /** Efface les messages dont l'objet n'est plus en vente. `false` : la fonction n'a pas répondu. */
   ranger: () => Promise<boolean>;
 }
@@ -36,11 +36,11 @@ export async function salonDuLien(link: string, get: typeof fetch): Promise<stri
 export function robotDuMarche(o: { url: string; key: string; salon: string | null; fetch: typeof fetch }): RobotDuMarche {
   const base = `${o.url.replace(/\/$/, "")}/functions/v1/code-discord/marche`;
   return {
-    async poster(a, png, alt) {
+    async poster(a, png, alt, mentions = []) {
       if (!o.salon) return { etat: "refuse", raison: "Discord ne dit pas quel est le salon" };
       const form = new FormData();
       // Le prix d'une demande ne part pas : il dirait un minimum du solde de son auteur.
-      form.append("annonce", JSON.stringify({ sorte: a.sorte, id: a.id, salon: o.salon, prix: a.sorte === "offre" ? a.prix : null, alt }));
+      form.append("annonce", JSON.stringify({ sorte: a.sorte, id: a.id, salon: o.salon, prix: a.sorte === "offre" ? a.prix : null, alt, mention: mentions[0] ?? null }));
       form.append("image", new Blob([Buffer.from(png)], { type: "image/png" }), "annonce.png");
       try {
         const r = await o.fetch(`${base}/annonce`, { method: "POST", redirect: "error", headers: { authorization: `Bearer ${o.key}` }, body: form, signal: AbortSignal.timeout(DELAI_MS) });

@@ -15,6 +15,7 @@ import { lireBannieresDesJoueurs } from "../src/lib/bannieres-joueurs";
 import { loadMembers, loadSeriesEnCours } from "../src/lib/data";
 import { gauloisDuPassage } from "../src/lib/gaulois-envois";
 import { isWebhookUrl } from "../src/lib/gazette-discord";
+import { mentionsDuPassage } from "../src/lib/mentions-discord";
 import { salonLink } from "../src/lib/salon-lien";
 
 const STATE_FILE = "data/flammes-envoi.json";
@@ -32,6 +33,7 @@ if (!isWebhookUrl(link)) {
 }
 
 try {
+  const mentionsDe = mentionsDuPassage();
   const { state: stored, warning } = parseFlammesState(readText(STATE_FILE));
   if (warning) console.log(`::warning::Flammes : ${warning}.`);
   const noms = new Map((loadMembers()?.members ?? []).flatMap((m) => (m.username && m.publicId ? [[m.publicId, m.username] as const] : [])));
@@ -41,7 +43,7 @@ try {
     series: loadSeriesEnCours(),
     noms,
     send: (flamme) =>
-      sendFlamme({ link, siteUrl: clan.links.site, fetch, log: console.log }, flamme, clan.tag, async (f) => {
+      sendFlamme({ link, mentions: mentionsDe("joueurs", [flamme.id]), siteUrl: clan.links.site, fetch, log: console.log }, flamme, clan.tag, async (f) => {
         // Chargé seulement au moment d'envoyer : si le dessin ne marche pas, le message part quand même, en texte.
         const { GazetteFonts } = await import("../src/lib/gazette-image");
         const { renderAffiche, renderAfficheGif } = await import("../src/lib/affiches-image");

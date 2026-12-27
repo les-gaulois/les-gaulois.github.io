@@ -28,6 +28,7 @@
  */
 import { z } from "zod";
 import { imageMessage, postWithImage, textMessage, type LinkButton } from "./discord-post";
+import type { Mentions } from "./mentions-discord";
 import { EMPLACEMENTS_OBJETS, NOMS_EMPLACEMENTS, OBJETS, RARETES_DES_OBJETS, lireTenue, type Tenue } from "./gaulois";
 import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import { parseNoted, siteLink } from "./salon-discord";
@@ -167,12 +168,13 @@ export interface DuelSendDeps {
   /** Dessine l'image. Si elle échoue, le message part en texte. */
   renderImage: (victoire: VictoireEnDuel) => Promise<RenderedImage>;
   siteUrl: string;
+  mentions?: Mentions;
   fetch: typeof fetch;
   log: (line: string) => void;
 }
 
 /** Envoie l'annonce en image, ou en texte si elle ne se dessine pas : voir `postWithImage`. */
-export function sendDuel({ link, victoire, renderImage, siteUrl, fetch, log }: DuelSendDeps): Promise<boolean> {
+export function sendDuel({ link, victoire, renderImage, siteUrl, mentions, fetch, log }: DuelSendDeps): Promise<boolean> {
   return postWithImage({
     link,
     label: "Duels",
@@ -182,6 +184,7 @@ export function sendDuel({ link, victoire, renderImage, siteUrl, fetch, log }: D
       const filename = `duel-${victoire.id}.png`;
       return { payload: duelPayload(victoire, siteUrl, { alt, filename }), png, filename };
     },
+    mentions,
     fetch,
     log,
   });

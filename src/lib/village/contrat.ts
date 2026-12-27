@@ -854,7 +854,7 @@ export const PAS_DU_SENTIER = { mission: 10, visite: 5, semaine: 30, tous_les: 7
 export const REMISE_DE_L_ETAL = 30;
 
 /** Les sept missions du jour. Les mêmes codes que le serveur (`internal.sentier_missions`). */
-export const MISSIONS_DU_SENTIER = ["partie", "vocal", "pochette", "parties_3", "victoire", "points_3", "equipe"] as const;
+export const MISSIONS_DU_SENTIER = ["partie", "vocal", "pochette", "parties_3", "victoire", "points_3", "equipe", "nouveau"] as const;
 export type MissionDuSentier = (typeof MISSIONS_DU_SENTIER)[number];
 
 /**

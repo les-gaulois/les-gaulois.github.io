@@ -23,6 +23,7 @@ import LoterieDuMardi from "./Loterie";
 import AtelierDeLaForge from "./Forge";
 import PointsDoubles from "./PointsDoubles";
 import VestiaireDuJeu from "./VestiaireDuJeu";
+import LesPremiersPas, { usePremiersPas } from "./PremiersPas";
 import LeSentier, { objetsQuiAttendent, useSentier } from "./Sentier";
 import VitrineDuJeu from "./VitrineDuJeu";
 import MesStateres from "./MesStateres";
@@ -181,6 +182,8 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
     if (surMaCarte) setRetours((n) => n + 1);
   }, [surMaCarte]);
   const carte = useCarteDuJoueur(gauloisCree, retours);
+  // La route d'un nouveau, en haut du hall (27 décembre 2026) : le serveur dit qui la voit.
+  const premiersPas = usePremiersPas(gauloisCree, retours);
 
   // « Le duel » : le nouveau duel, « La main de Gaulois », pour qui le serveur l'ouvre (`get_main_gaulois` : le seul pilote
   // tant qu'il est fermé) ; sinon « Coup pour coup », s'il est ouvert. Une adresse `#duel` (ou `#main`) qu'on n'a pas le droit
@@ -372,6 +375,7 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
             <h2 id={`${PREFIXE}-onglet-${ANCRE_MA_CARTE}`} class="sr-only">
               Ma carte
             </h2>
+            {surMaCarte && <LesPremiersPas pas={premiersPas} tenue={carte?.tenue ?? null} />}
             {surMaCarte && (
               <MaCarte
                 carte={carte}

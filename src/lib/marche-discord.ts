@@ -24,6 +24,7 @@
  */
 import { z } from "zod";
 import { imageMessage, postWithImage, textMessage } from "./discord-post";
+import type { Mentions } from "./mentions-discord";
 import { EMPLACEMENTS_OBJETS, NOMS_EMPLACEMENTS, OBJETS, aUnPrix, type Emplacement, type RareteDObjet } from "./gaulois";
 import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import { parseNoted, siteLink } from "./salon-discord";
@@ -167,6 +168,7 @@ export interface MarcheSendDeps {
   siteUrl: string;
   /** Le robot « Le Gaulois » : absent, l'image part par le lien du salon, sans bouton d'achat. */
   robot?: RobotDuMarche;
+  mentions?: Mentions;
   fetch: typeof fetch;
   log: (line: string) => void;
 }
@@ -175,14 +177,14 @@ export interface MarcheSendDeps {
  * Envoie l'annonce en image, par le robot, sinon par le lien du salon, ou en texte si elle ne se dessine pas. Un échec se
  * retente au passage suivant.
  */
-export async function sendMarche({ link, image, renderImage: dessiner, siteUrl, robot, fetch, log }: MarcheSendDeps): Promise<boolean> {
+export async function sendMarche({ link, image, renderImage: dessiner, siteUrl, robot, mentions, fetch, log }: MarcheSendDeps): Promise<boolean> {
   let dessinee: Promise<RenderedImage> | null = null;
   const renderImage = (i: ImageDuMarche) => (dessinee ??= dessiner(i));
   const [seule] = image.annonces;
   if (robot && seule && image.annonces.length === 1) {
     // Une image qui ne se dessine pas : l'envoi par le lien, plus bas, le dit et part en texte.
     const prete = await renderImage(image).catch(() => null);
-    const envoi = prete ? await robot.poster(seule, prete.png, prete.alt) : null;
+    const envoi = prete ? await robot.poster(seule, prete.png, prete.alt, (await mentions?.()) ?? []) : null;
     if (envoi?.etat === "poste") return true;
     if (envoi?.etat === "panne") {
       log(`::warning::Marché des Gaulois : le robot n'a pas confirmé l'envoi (${envoi.raison}). Nouvel essai au prochain passage.`);
@@ -199,6 +201,7 @@ export async function sendMarche({ link, image, renderImage: dessiner, siteUrl, 
       const filename = `marche-${cleDAnnonce(image.annonces[0] ?? { sorte: image.sorte, id: 0 })}.png`;
       return { payload: marchePayload(image, siteUrl, { alt, filename }), png, filename };
     },
+    mentions,
     fetch,
     log,
   });

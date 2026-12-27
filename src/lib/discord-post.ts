@@ -7,9 +7,12 @@
  * précisions que l'image n'a pas la place d'écrire. Un message posté ne se corrige pas : rien de cela ne doit se perdre.
  * Le texte ne sert plus que de secours, si l'image ne se dessine pas ou si Discord refuse ce format. La gazette garde son
  * propre envoi.
+ * Seule exception au « sans texte », demandée par le pilote le 27 décembre 2026 : les joueurs dont le message parle sont mentionnés
+ * au-dessus de l'image, pour qu'ils ne passent pas à côté (`mentions-discord.ts`).
  * Le lien vaut un mot de passe pour ce salon : il n'est écrit dans aucun message, même d'erreur.
  */
 import { REFUSED_FORMAT } from "./gazette-discord";
+import { avecMentions, type Mentions } from "./mentions-discord";
 import { siteLink } from "./salon-discord";
 
 export interface ImageMessage {
@@ -40,7 +43,7 @@ export function imageMessage(siteUrl: string, image: { alt: string; filename: st
   };
 }
 
-/** Le message de secours, en texte seul et sans bouton. Il ne peut mentionner personne. */
+/** Le message de secours, en texte seul et sans bouton. Seules les mentions de `postWithImage` peuvent prévenir quelqu'un. */
 export const textMessage = (siteUrl: string, content: string): Record<string, unknown> => ({ content, avatar_url: avatar(siteUrl), allowed_mentions: { parse: [] } });
 
 export interface PostDeps {
@@ -50,6 +53,8 @@ export interface PostDeps {
   text: Record<string, unknown>;
   /** Prépare le message avec l'image et ses boutons. S'il échoue, le texte part seul. */
   image: () => Promise<ImageMessage>;
+  /** Les joueurs dont parle le message. Sans elles, il ne mentionne personne. */
+  mentions?: Mentions;
   /** Le début des lignes du journal de l'Action, comme « Alertes ». */
   label: string;
   fetch: typeof fetch;
@@ -57,12 +62,13 @@ export interface PostDeps {
 }
 
 /** `true` : Discord a accepté le message. Un échec se retente au passage suivant. */
-export async function postWithImage({ link, text, image, label, fetch: post, log }: PostDeps): Promise<boolean> {
-  const requests: { url: string; init: RequestInit }[] = [{ url: link, init: { headers: { "Content-Type": "application/json" }, body: JSON.stringify(text) } }];
+export async function postWithImage({ link, text, image, mentions, label, fetch: post, log }: PostDeps): Promise<boolean> {
+  const joueurs = (await mentions?.()) ?? [];
+  const requests: { url: string; init: RequestInit }[] = [{ url: link, init: { headers: { "Content-Type": "application/json" }, body: JSON.stringify(avecMentions(text, joueurs)) } }];
   try {
     const { payload, png, filename } = await image();
     const form = new FormData();
-    form.append("payload_json", JSON.stringify(payload));
+    form.append("payload_json", JSON.stringify(avecMentions(payload, joueurs)));
     form.append("files[0]", new Blob([Buffer.from(png)], { type: filename.toLowerCase().endsWith(".gif") ? "image/gif" : "image/png" }), filename);
     // Sans ce réglage, Discord ignore les boutons.
     requests.unshift({ url: `${link}?with_components=true`, init: { body: form } });

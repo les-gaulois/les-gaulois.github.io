@@ -41,6 +41,9 @@ const HEALTHY: Record<string, Route> = {
   "/rest/v1/rpc/get_pass_d_avant": { status: 401, body: {} },
   "/rest/v1/rpc/prendre_palier_d_avant": { status: 401, body: {} },
   "/rest/v1/rpc/prendre_palier": { status: 401, body: {} },
+  "/rest/v1/rpc/get_premiers_pas": { status: 401, body: {} },
+  "/rest/v1/rpc/ouvrir_premier_pas": { status: 401, body: {} },
+  "/rest/v1/rpc/mentions_discord": { status: 401, body: {} },
   "/rest/v1/rpc/noter_parties_sentier": { status: 401, body: {} },
   "/rest/v1/rpc/get_loterie": { status: 401, body: {} },
   "/rest/v1/rpc/acheter_billets_loterie": { status: 401, body: {} },
@@ -644,6 +647,15 @@ describe("le contrôle de la mise en ligne, la pochette de statères", () => {
 });
 
 describe("le contrôle de la mise en ligne, le sentier des Gaulois", () => {
+  it("les premiers pas et les mentions : fermés à un visiteur, signalés s'ils ne sont pas collés", async () => {
+    for (const [fn, label] of [["get_premiers_pas", "ne lit pas les premiers pas"], ["ouvrir_premier_pas", "n'ouvre pas de booster des premiers pas"], ["mentions_discord", "ne lit pas les comptes Discord"]] as const) {
+      expect(await statusOf(HEALTHY, label)).toBe("ok");
+      expect(await statusOf({ ...HEALTHY, [`/rest/v1/rpc/${fn}`]: { status: 200, body: { ok: true } } }, label)).toBe("fail");
+    }
+    const absent = (await run({ ...HEALTHY, "/rest/v1/rpc/get_premiers_pas": { status: 404, body: {} } })).find((c) => c.label.includes("premiers pas du Gaulois sont installés"));
+    expect(absent).toMatchObject({ status: "warn", detail: expect.stringContaining(".cache/a-coller-premiers-pas.sql") });
+  });
+
   it("bloque si un visiteur lit le sentier, prend un palier ou note des parties, et signale qu'il n'est pas encore installé", async () => {
     expect(await statusOf(HEALTHY, "ne lit pas le sentier")).toBe("ok");
     expect(await statusOf({ ...HEALTHY, "/rest/v1/rpc/get_mon_sentier": { status: 200, body: { ok: false, error: "not_signed_in" } } }, "ne lit pas le sentier")).toBe("ok");

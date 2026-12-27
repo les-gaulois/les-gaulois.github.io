@@ -17,6 +17,7 @@ import { clan } from "../config/clan";
 import { isWebhookUrl } from "../src/lib/gazette-discord";
 import { mainsPass, parseMainsState, sendMain, serveurDesMains, victoireImageAlt, type ImageDeLaVictoire, type MainsSendState, type VictoireSurLeBoss } from "../src/lib/main-discord";
 import type { FilmDeLaMain } from "./film-de-la-main";
+import { mentionsDuPassage } from "../src/lib/mentions-discord";
 import { salonLink } from "../src/lib/salon-lien";
 
 const STATE_FILE = ".cache/main-envoi.json";
@@ -65,6 +66,7 @@ if (!isWebhookUrl(link)) {
 }
 
 try {
+  const mentionsDe = mentionsDuPassage();
   const gardee = parseMainsState(existsSync(STATE_FILE) ? readFileSync(STATE_FILE, "utf8") : null);
   if (gardee.warning) console.log(`::warning::Main de Gaulois : ${gardee.warning}.`);
   const result = await mainsPass({
@@ -80,6 +82,7 @@ try {
         link,
         victoire,
         renderImage: imageDeLaVictoire,
+        mentions: mentionsDe("mains", [victoire.id]),
         siteUrl: clan.links.site,
         fetch,
         log: console.log,

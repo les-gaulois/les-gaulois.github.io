@@ -30,10 +30,11 @@ export interface RosterDeps {
 
 export const hashPublicId = (id: string): string => createHash("sha256").update(id, "utf8").digest("hex");
 
-/** Les victoires sous le tag d'un membre qui a des stats, sous l'empreinte de son identifiant public. */
+/** Les victoires et les parties sous le tag d'un membre qui a des stats, sous l'empreinte de son identifiant public. */
 export interface VictoiresDuMembre {
   hash: string;
   victoires: number;
+  parties: number;
 }
 
 /**
@@ -44,7 +45,7 @@ export async function fetchRoster(
   deps: Pick<RosterDeps, "fetch" | "sleep" | "tag" | "delayMs">,
 ): Promise<{ entries: { hash: string; username: string | null; role: string }[]; total: number; victoires: VictoiresDuMembre[] }> {
   const byHash = new Map<string, { hash: string; username: string | null; role: string }>();
-  const victoires = new Map<string, number>();
+  const victoires = new Map<string, { victoires: number; parties: number }>();
   let total = 0;
   for (let page = 1; ; page++) {
     await deps.sleep(deps.delayMs);
@@ -55,13 +56,24 @@ export async function fetchRoster(
     for (const m of data.results) {
       const hash = hashPublicId(m.publicId);
       byHash.set(hash, { hash, username: m.username ?? null, role: m.role });
-      if (m.stats) victoires.set(hash, m.stats.team.wins);
+      if (m.stats) victoires.set(hash, { victoires: m.stats.team.wins, parties: m.stats.team.wins + m.stats.team.losses });
     }
     if (data.results.length === 0 || byHash.size >= total) break;
   }
   // Une liste incomplète ne remplace jamais la dernière liste valide.
   if (total === 0 || byHash.size < total) throw new Error(`liste incomplète : ${byHash.size} reçus pour ${total} annoncés`);
-  return { entries: [...byHash.values()], total, victoires: [...victoires].map(([hash, wins]) => ({ hash, victoires: wins })) };
+  return { entries: [...byHash.values()], total, victoires: [...victoires].map(([hash, v]) => ({ hash, ...v })) };
+}
+
+/** Donne au serveur les parties et les victoires de chacun, pour « Les premiers pas du Gaulois ». Une panne ne retient jamais le reste. */
+async function donnerLesPremiersPas(deps: Pick<RosterDeps, "rpc" | "log">, membres: readonly VictoiresDuMembre[]): Promise<void> {
+  try {
+    const r = await deps.rpc("noter_premiers_pas", { p_entries: membres.map(({ hash, parties, victoires }) => ({ hash, parties, victoires })) });
+    if (r.ok !== true) throw new Error(String(r.error));
+    deps.log(`Premiers pas : ${String(r["nouveaux"] ?? 0)} nouveaux Gaulois suivis.`);
+  } catch (e) {
+    deps.log(`::warning::Premiers pas : ${e instanceof Error ? e.message : String(e)}`);
+  }
 }
 
 /** Relit la liste si la dernière lecture a plus de 20 heures. Lève une erreur si le serveur ou l'API refuse. */
@@ -74,6 +86,13 @@ export async function refreshRoster(deps: RosterDeps): Promise<void> {
   const marks = await call("get_job_marks");
   const readAt = marks["roster_read_at"];
   if (typeof readAt === "string" && deps.now().getTime() - Date.parse(readAt) <= DAILY_MS) {
+    // « Les premiers pas du Gaulois » (27 décembre 2026) : tant que le serveur n'a jamais reçu les parties de chacun, elles lui sont
+    // données sans attendre le lendemain. Un serveur sans la migration ne change rien.
+    const premiers = await deps.rpc("noter_premiers_pas", { p_entries: null }).catch(() => null);
+    if (premiers?.ok === true && premiers["joueurs"] === 0) {
+      const lue = await fetchRoster(deps).catch((e: unknown) => (deps.log(`::warning::Premiers pas : ${e instanceof Error ? e.message : String(e)}`), null));
+      if (lue) await donnerLesPremiersPas(deps, lue.victoires);
+    }
     deps.log("Liste des membres déjà relue aujourd'hui.");
     return;
   }
@@ -83,9 +102,10 @@ export async function refreshRoster(deps: RosterDeps): Promise<void> {
   // Les paliers de victoires des comptes, à part : un serveur sans la migration du 21 novembre 2026, ou une panne, ne
   // retient pas la liste, déjà relue. La lecture suivante, le lendemain, recommence.
   try {
-    const paliers = await call("noter_paliers_victoires", { p_entries: victoires });
+    const paliers = await call("noter_paliers_victoires", { p_entries: victoires.map(({ hash, victoires: v }) => ({ hash, victoires: v })) });
     deps.log(`Paliers de victoires : ${String(paliers["comptes"] ?? 0)} comptes relus, ${String(paliers["boosters"] ?? 0)} boosters offerts.`);
   } catch (e) {
     deps.log(`::warning::Paliers de victoires : ${e instanceof Error ? e.message : String(e)}`);
   }
+  await donnerLesPremiersPas(deps, victoires);
 }

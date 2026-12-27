@@ -47,6 +47,7 @@ export const DESSINS_DES_MISSIONS: Readonly<Record<MissionDuSentier, DessinDuSen
   victoire: dessin(ETOILE, OR_ET_RUBANS),
   points_3: dessin(MEDAILLE, OR_ET_RUBANS),
   equipe: dessin(TROIS, { h: "#d99a1c", s: "#f2c9a0", r: "#ff4a5f", b: "#4aa3ff", y: "#f2b632", k: "#c3cee8" }),
+  nouveau: dessin(TROIS, { h: "#f2b632", s: "#f2c9a0", r: "#4aa3ff", b: "#ff4a5f", y: "#4aa3ff", k: "#c3cee8" }),
   vocal: dessin(VOIX, { w: "#ffffff", b: "#0b5fff" }),
   pochette: { largeur: POCHETTE_COTE, hauteur: POCHETTE_COTE, cases: casesDeLaPochette() },
 };
