@@ -43,6 +43,7 @@
  *
  * Et au marché des Gaulois (`marche.ts`) : `POST …/code-discord/marche/annonce`, avec la clé de service, poste une image par
  * objet en vente ; son bouton « Acheter » l'achète ; `POST …/code-discord/marche/tic` efface ce qui n'est plus en vente.
+ * Et au suivi des joueurs, réservé à l'équipe gauloise (`suivi.ts`) : `POST …/code-discord/suivi/dossier` et `suivi/bilan`.
  *
  * Et aux commandes elles-mêmes (`inscription.ts`) : la fonction met à jour sur le serveur du clan celles que décrit
  * `definitions.ts`, au premier appel de chaque instance (une neuve après chaque mise en ligne), avec le jeton du robot. Une
@@ -72,6 +73,7 @@ import { TICKET_PREFIX, TICKETS_COMMAND_NAME, ticketInteraction, ticketsCommand 
 import { CONCOURS_COMMAND_NAME, CONCOURS_PREFIX, concoursCommand, concoursImage, concoursInteraction, concoursTic } from "./concours.ts";
 import { bienvenueAnnonce } from "./bienvenue.ts";
 import { MARCHE_PREFIX, marcheAnnonce, marcheInteraction, marcheTic } from "./marche.ts";
+import { SUIVI_PREFIX, suiviBilan, suiviDossier, suiviInteraction } from "./suivi.ts";
 import { buttonEmoji, ensureEmojis, vignetteUrl, type EmojiIds } from "./emojis.ts";
 import { decrireGaulois, decrireLaScene, lireTenue, pngDuGaulois, type Tenue } from "./gaulois.ts";
 import { insignesDeLaScene } from "./insignes.ts";
@@ -1479,6 +1481,7 @@ async function discordRoute(req: Request, deps: Deps): Promise<Response> {
     if (typeof customId === "string" && customId.startsWith(TICKET_PREFIX)) return ticketInteraction(interaction, deps);
     if (typeof customId === "string" && customId.startsWith(CONCOURS_PREFIX)) return concoursInteraction(interaction, deps);
     if (interaction["type"] === 3 && typeof customId === "string" && customId.startsWith(MARCHE_PREFIX)) return marcheInteraction(interaction, customId, sentAt, deps);
+    if (typeof customId === "string" && customId.startsWith(SUIVI_PREFIX)) return suiviInteraction(interaction, customId, sentAt, deps);
     return ephemeral(MESSAGES.unknown);
   }
   if (interaction["type"] === 2 && name === ROLES_COMMAND) return rolesCommand(interaction, sentAt, deps);
@@ -1606,7 +1609,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const marche = deps.serviceReady ? (await deps.rpc("discord_offre", { p_discord_id: "etat", p_id: 0 }))?.["error"] === "sans_compte" : false;
     // « Mettre en avant » : sa migration est installée.
     const une = deps.serviceReady ? (await deps.rpc("discord_une", { p_discord_id: "etat", p_id: 0 }))?.["error"] === "sans_compte" : false;
-    return json({ ok: true, discord, service, signature: await signatureWorks(), fiches, commandes, moi, gaulois, robot, concours, boosters, inscription, feu, marche, une }, 200, CORS);
+    // Le suivi des joueurs : sa migration est installée.
+    const suivi = deps.serviceReady ? (await deps.rpc("suivi_voir", { p_id: 0 }))?.["error"] === "inconnu" : false;
+    return json({ ok: true, discord, service, signature: await signatureWorks(), fiches, commandes, moi, gaulois, robot, concours, boosters, inscription, feu, marche, une, suivi }, 200, CORS);
   }
   if (req.method === "GET" || req.method === "HEAD") {
     const billet = await concoursImage(path, req.method === "HEAD", deps);
@@ -1618,6 +1623,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (path.endsWith("/marche/annonce")) return marcheAnnonce(req, deps);
   if (path.endsWith("/bienvenue/annonce")) return bienvenueAnnonce(req, deps);
   if (path.endsWith("/marche/tic")) return marcheTic(deps);
+  if (path.endsWith("/suivi/dossier")) return suiviDossier(req, deps);
+  if (path.endsWith("/suivi/bilan")) return suiviBilan(req, deps);
   if (path.endsWith("/discord")) return discordRoute(req, deps);
   if (path.endsWith("/session")) return sessionRoute(req, deps);
   return new Response("Adresse inconnue.", { status: 404 });

@@ -2,6 +2,13 @@
   {
     "date": "2026-12-27",
     "kind": "nouveau",
+    "rank": "staff",
+    "title": "Le suivi des joueurs",
+    "body": "Dans un salon privé de l'équipe gauloise : les points d'un joueur partie par partie, ses avertissements passés, et des boutons pour l'inviter, l'avertir ou noter une exclusion. Il s'ouvre une fois le salon choisi dans la Direction."
+  },
+  {
+    "date": "2026-12-27",
+    "kind": "nouveau",
     "rank": "top",
     "title": "La semaine du guerrier",
     "body": "Dès le 29 décembre, en haut du pass : gagnez une partie par jour, sept jours, avec deux jokers. Deux boosters en route, une créature au bout. Le renard et le requin ne s'obtiennent que là.",

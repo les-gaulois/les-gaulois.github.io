@@ -23,13 +23,14 @@
  */
 import { isWebhookUrl } from "./gazette-discord";
 
-export type RobotSalon = "nouvelles" | "encadrement" | "victoires" | "achats" | "duels" | "casino" | "marche" | "defaites";
-export const ROBOT_SALONS: readonly RobotSalon[] = ["nouvelles", "encadrement", "victoires", "achats", "duels", "casino", "marche", "defaites"];
+export type RobotSalon = "nouvelles" | "encadrement" | "victoires" | "achats" | "duels" | "casino" | "marche" | "defaites" | "suivi";
+export const ROBOT_SALONS: readonly RobotSalon[] = ["nouvelles", "encadrement", "victoires", "achats", "duels", "casino", "marche", "defaites", "suivi"];
 
 /**
  * Le secret GitHub de chaque salon, qui sert quand rien n'est réglé dans la Direction. Les achats, les duels et le casino
- * n'ont pas le leur : celui des nouvelles, au bout de leurs salons de repli. Les défaites sont réservées à l'équipe gauloise :
- * un secret à elles, qui n'est posé nulle part, et aucun repli. Sans lien réglé, elles ne partent dans aucun autre salon.
+ * n'ont pas le leur : celui des nouvelles, au bout de leurs salons de repli. Les défaites et le suivi des
+ * joueurs sont réservés à l'équipe gauloise : un secret à eux, qui n'est posé nulle part, et aucun repli. Sans lien réglé, ils ne
+ * partent dans aucun autre salon.
  */
 export const SALON_SECRETS: Record<RobotSalon, string> = {
   nouvelles: "DISCORD_WEBHOOK_GAZETTE",
@@ -40,6 +41,7 @@ export const SALON_SECRETS: Record<RobotSalon, string> = {
   casino: "DISCORD_WEBHOOK_GAZETTE",
   marche: "DISCORD_WEBHOOK_GAZETTE",
   defaites: "DISCORD_WEBHOOK_DEFAITES",
+  suivi: "DISCORD_WEBHOOK_SUIVI",
 };
 
 /**
@@ -58,6 +60,7 @@ export const SALON_LABELS: Record<RobotSalon, string> = {
   casino: "Salon du casino",
   marche: "Salon du marché",
   defaites: "Salon des défaites",
+  suivi: "Salon du suivi des joueurs",
 };
 
 /** D'où vient le lien : réglé dans la Direction, secret GitHub, ou aucun. */

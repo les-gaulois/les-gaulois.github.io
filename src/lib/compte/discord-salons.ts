@@ -7,7 +7,7 @@
  */
 import { lastSendSentence, outcomeSentence, type LastSend, type SendOutcome } from "./discord-appels";
 
-export type RobotSalonId = "nouvelles" | "encadrement" | "victoires" | "alliance" | "achats" | "duels" | "casino" | "marche" | "defaites";
+export type RobotSalonId = "nouvelles" | "encadrement" | "victoires" | "alliance" | "achats" | "duels" | "casino" | "marche" | "defaites" | "suivi";
 
 export interface RobotSalonText {
   id: RobotSalonId;
@@ -109,6 +109,15 @@ export const ROBOT_SALON_TEXTS: readonly RobotSalonText[] = [
     id: "defaites",
     title: "Le salon des défaites",
     intro: "Chaque défaite du clan, en image animée : la partie rejouée, et les points gagnés et perdus de chaque Gaulois sur 30 jours. Choisissez un salon privé de l'équipe gauloise.",
+    secret: null,
+    optional: true,
+  },
+  {
+    // Migration 20261227000900 (demande du pilote, 27 décembre 2026) : réservé à l'équipe gauloise. Ni secret ni salon de repli.
+    // Le lien ne sert qu'à connaître le salon : « Le Gaulois » y poste lui-même, à cause des boutons.
+    id: "suivi",
+    title: "Le salon du suivi des joueurs",
+    intro: "Le dossier d'un joueur qui ne rapporte presque rien au clan, ou à inviter en team, avec ses boutons. Choisissez un salon privé de l'équipe gauloise, où le robot « Le Gaulois » peut voir le salon, écrire, joindre des fichiers et voir les anciens messages.",
     secret: null,
     optional: true,
   },

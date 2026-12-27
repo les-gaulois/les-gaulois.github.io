@@ -346,3 +346,13 @@ describe("le salon des défaites", () => {
     expect((await salonLink("defaites", ENV, answering({ ...tout, defaites: STAFF }))).link).toBe(STAFF);
   });
 });
+
+describe("le salon du suivi des joueurs", () => {
+  it("ne prend jamais le lien ni le secret d'un autre salon", async () => {
+    const tout = { nouvelles: NEWS, encadrement: STAFF, victoires: NEWS, achats: NEWS, defaites: STAFF };
+    expect((await salonLink("suivi", ENV, answering({ ...tout, suivi: null }))).link).toBeNull();
+    expect((await salonLink("suivi", ENV, answering(tout))).link).toBeNull();
+    expect((await salonLink("suivi", ENV, failing("panne"))).link).toBeNull();
+    expect((await salonLink("suivi", ENV, answering({ ...tout, suivi: STAFF }))).link).toBe(STAFF);
+  });
+});

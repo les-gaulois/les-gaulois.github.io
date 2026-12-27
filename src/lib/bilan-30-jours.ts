@@ -52,6 +52,23 @@ export function bilan30Jours(liste: readonly ApiPlayerSession[], sessions: Reado
   return { ...b, gagnes: b.gagnes / 100, perdus: b.perdus / 100, total: (b.gagnes + b.perdus) / 100 };
 }
 
+/** La liste officielle des parties d'un joueur jusqu'à `depuis`, ou `null` si elle ne se lit pas jusque-là avant `jusqua`. Ne lève jamais. */
+export async function lireListeOfficielle(api: Pick<ApiClient, "get">, id: string, depuis: string, jusqua: number): Promise<ApiPlayerSession[] | null> {
+  const liste: ApiPlayerSession[] = [];
+  let curseur: string | null = null;
+  try {
+    for (let page = 0; page < PAGES_MAX && Date.now() < jusqua; page++) {
+      const lue: { results: ApiPlayerSession[]; nextCursor?: string | null } = await api.get(`/player/${encodeURIComponent(id)}/sessions${curseur ? `?cursor=${encodeURIComponent(curseur)}` : ""}`, ApiPlayerSessions);
+      liste.push(...lue.results);
+      curseur = lue.nextCursor ?? null;
+      if (curseur === null || (lue.results.at(-1)?.gameStart ?? "") < depuis) return liste;
+    }
+  } catch {
+    // Le message de l'erreur porte l'identifiant du joueur : il n'est pas repris.
+  }
+  return null;
+}
+
 export interface LectureDesBilans {
   api: Pick<ApiClient, "get">;
   sessions: ReadonlyMap<string, Session>;
@@ -68,19 +85,8 @@ export interface LectureDesBilans {
 export async function lireBilans30Jours(ids: readonly string[], partie: Session, { api, sessions, tag, jusqua, log = console.log }: LectureDesBilans): Promise<Map<string, Bilan30Jours>> {
   const depuis = new Date(Date.parse(partie.gameStart) - PERIODE_MS).toISOString();
   const lire = async (id: string): Promise<[string, Bilan30Jours] | null> => {
-    const liste: ApiPlayerSession[] = [];
-    let curseur: string | null = null;
-    try {
-      for (let page = 0; page < PAGES_MAX && Date.now() < jusqua; page++) {
-        const lue: { results: ApiPlayerSession[]; nextCursor?: string | null } = await api.get(`/player/${encodeURIComponent(id)}/sessions${curseur ? `?cursor=${encodeURIComponent(curseur)}` : ""}`, ApiPlayerSessions);
-        liste.push(...lue.results);
-        curseur = lue.nextCursor ?? null;
-        if (curseur === null || (lue.results.at(-1)?.gameStart ?? "") < depuis) return [id, bilan30Jours(liste, sessions, partie, tag)];
-      }
-    } catch {
-      // Le message de l'erreur porte l'identifiant du joueur : il n'est pas repris.
-    }
-    return null;
+    const liste = await lireListeOfficielle(api, id, depuis, jusqua);
+    return liste && [id, bilan30Jours(liste, sessions, partie, tag)];
   };
   // Un joueur à la fois ne laisserait pas le temps aux grandes équipes ; trois restent loin de la limite de l'API.
   const file = [...new Set(ids)];

@@ -399,6 +399,7 @@ Depuis le 26 décembre 2026, à la demande du pilote : chaque défaite du clan p
 - **Quoi** (`src/lib/defaites.ts`, `scripts/envoyer-defaites.ts`, dessin `src/lib/defaite-affiche.ts`) : la partie rejouée, chaque membre du clan qui y jouait, sous son nom dans la partie, et ses points gagnés, perdus et au total sur 30 jours (`bilan-30-jours.ts`, le même calcul que l'affiche des victoires). « Tombé » veut dire moins de 0,1 % des terres jusqu'à la fin : battu ou parti, le site ne le sait pas.
 - **Quand** : le workflow `.github/workflows/defaites.yml` est lancé à la fin de chaque passage des victoires, à part, pour ne jamais les retarder. Cinq défaites au plus par passage. Une défaite attend son rejeu une demi-heure au plus après la fin de la partie, puis part sans carte.
 - **État** : dans le cache du workflow seulement (`.cache/defaites-envoi.json`). Au premier passage, les défaites du moment sont notées sans être envoyées. Le journal, public, n'écrit ni nom ni identifiant de joueur.
+- **Le suivi des joueurs** (`npm run suivi:envoyer`, 27 décembre 2026) part du même workflow, après les défaites, dans son propre salon privé : `docs/direction/44-3-le-suivi-des-joueurs.md`.
 
 ## Les films des parties
 

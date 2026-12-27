@@ -85,7 +85,7 @@ jobs:
     needs: rejouer
     if: ${{ !cancelled() && github.ref_name == 'main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 19
     permissions:
       contents: read
     steps:
@@ -126,3 +126,27 @@ jobs:
         with:
           path: .cache/defaites-envoi.json
           key: defaites-envoi-${{ hashFiles('.cache/defaites-envoi.json') }}
+      # Le suivi des joueurs (27 décembre 2026) : après les défaites, et même si elles ont échoué. Le journal est public : ni nom ni
+      # identifiant. Rien n'est regardé tant que son salon n'est pas réglé dans Direction > Discord. Voir src/lib/suivi-passage.ts.
+      - name: Restaurer l'état du suivi des joueurs
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache/suivi-envoi.json
+          key: suivi-envoi-${{ github.run_id }}
+          restore-keys: suivi-envoi-
+      - name: Envoyer les dossiers du suivi
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: npm run suivi:envoyer
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      - name: Conserver l'état du suivi des joueurs
+        if: ${{ !cancelled() && hashFiles('.cache/suivi-envoi.json') != '' }}
+        uses: actions/cache/save@v6
+        with:
+          path: .cache/suivi-envoi.json
+          key: suivi-envoi-${{ hashFiles('.cache/suivi-envoi.json') }}
