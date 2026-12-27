@@ -570,6 +570,9 @@ describe("l'image des achats", () => {
     expect(cases(cas[0]![0])).toEqual([6]);
     expect(cases("une bannière")).toEqual([5]);
     expect(cases("deux")).toEqual([5, 5]);
+    const trois = (objets: { emplacement: string; objet: string }[]) => { const a = annonceDe(objets as Parameters<typeof annonceDe>[0]); return achatsCard(a, a.achats.map((x) => vignetteDeLAchat(x)), SITE, fonts.width).cartes!.map((c) => c.echelle); };
+    expect(trois(PAR_RARETE.slice(0, 3))).toEqual([5, 5, 5]);
+    expect(trois([...BANNIERES.slice(1, 3).map((b) => ({ emplacement: "banniere", objet: b.id })), PAR_RARETE[0]!])).toEqual([5, 5, 5]);
     expect(cases("quatre")).toEqual([4, 4, 4, 4]);
   });
 

@@ -8,7 +8,7 @@
  * (`carte-image.ts`) sur toute la hauteur, à droite, sur la table du marché ; son nom, sa rareté et son origine à gauche. Une
  * finition ou une bannière, que ce peintre ne connaît pas, garde la carte de `cartes-robot.ts`, agrandie. Plusieurs : les
  * cartes côte à côte, tout est écrit dessus, à la plus grande case qui tienne (cinq pixels pour deux ou trois, quatre pour
- * quatre). Une bannière a une carte plus large, tant que la rangée le permet. L'objet vient de `vignetteDeLAchat`, chaque
+ * quatre, ou pour garder à une bannière sa largeur). Une bannière a une carte plus large, tant que la rangée le permet. L'objet vient de `vignetteDeLAchat`, chaque
  * case un carré d'un nombre entier de pixels, sans lissage.
  *
  * 1 200 de large, 660 à 770 de haut : au moins 1,55 fois plus large que haut, ce qu'il faut pour que Discord la montre en grand.
@@ -214,9 +214,10 @@ const agrandi = (echelle: number): number => echelle / 4;
 function rangeeDesCartes(achats: readonly AchatDuVillage[]): { largeurs: number[]; echelle: number } {
   const { largeur, large } = CARTE_ROBOT;
   const voulues = achats.map((a) => (a.emplacement === BANNIERE ? large : largeur));
-  const cases = voulues.reduce((somme, l) => somme + l, 0);
-  const echelle = [5, 4].find((e) => cases * e + (achats.length + 1) * ECART <= WIDTH);
-  return echelle ? { largeurs: voulues, echelle } : { largeurs: achats.map(() => largeur), echelle: 4 };
+  const debout = achats.map(() => largeur);
+  const plusGrande = (largeurs: number[]) => [5, 4].find((e) => largeurs.reduce((somme, l) => somme + l * e, (achats.length + 1) * ECART) <= WIDTH);
+  const echelle = plusGrande(voulues);
+  return echelle ? { largeurs: voulues, echelle } : { largeurs: debout, echelle: plusGrande(debout) ?? 4 };
 }
 
 const enCapitale = (mot: string) => mot.charAt(0).toLocaleUpperCase("fr") + mot.slice(1);

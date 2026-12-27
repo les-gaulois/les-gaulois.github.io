@@ -138,7 +138,8 @@ export async function peindreLaCarte(o: ObjetEnCarte | ChoseEnCarte, u: number, 
     const grand = { x: b.x - 1.6 * b.w * LUMIERE.x, y: b.y - 1.6 * b.h * LUMIERE.y, w: 2.6 * b.w, h: 2.6 * b.h };
     degrade("reflet", 100 + (LUMIERE.x - 0.5) * 70, grand, stop(0.28, voile(reflet[0], 0)) + stop(0.4, voile(reflet[0], 1)) + stop(0.5, voile(reflet[1], 1)) + stop(0.58, voile(reflet[2], 1)) + stop(0.72, voile(reflet[2], 0)));
     defs.push(`<mask id="forme"><image x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" href="${await adresse(plancheDe(dessin), b.w, b.h, true)}"/></mask>`);
-    corps.push(`<g ${melange("hard-light", 0.2 + LUMIERE.o * 0.7)}><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="url(#reflet)" mask="url(#forme)"/></g>`);
+    // Un familier ou un Gaulois unique garde ses couleurs : arrêté, le plein reflet les teindrait.
+    corps.push(`<g ${melange("hard-light", "pose" in o && o.pose === "sol" ? 0.16 : 0.2 + LUMIERE.o * 0.7)}><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="url(#reflet)" mask="url(#forme)"/></g>`);
   }
   corps.push(await image(contourDe(dessin, CONTOURS[rarete]), place.x - place.k, place.y - place.k, place.l + 2 * place.k, place.h + 2 * place.k));
 
