@@ -1063,15 +1063,16 @@ export const ROLE_AUDIT_REASON = "Panneau des rôles : clic du membre";
  */
 export const PANEL_ROLES: readonly { key: string; id: string; label: string; emoji: string; pixel: string; icone: string; style: 1 | 2 | 3 | 4; marge: string }[] = [
   { key: "rassemblement", id: "1353811132766224414", label: "Rassemblement", emoji: String.fromCodePoint(0x1f4ef), pixel: "gal_role_cor", icone: "cor", style: 4, marge: "" },
-  { key: "giveaway", id: "1358882521986629793", label: "Giveaway", emoji: String.fromCodePoint(0x1f381), pixel: "gal_role_cadeau", icone: "cadeau", style: 3, marge: String.fromCodePoint(0x2800, 0x2002, 0x2004) },
-  { key: "tournois", id: "1516822966845968507", label: "Tournois", emoji: String.fromCodePoint(0x2694, 0xfe0f), pixel: "gal_role_epees", icone: "epees", style: 2, marge: String.fromCodePoint(0x2800, 0x2003) },
+  { key: "giveaway", id: "1358882521986629793", label: "Giveaway", emoji: String.fromCodePoint(0x1f381), pixel: "gal_role_cadeau", icone: "cadeau", style: 3, marge: String.fromCodePoint(0x2800, 0x2002, 0x2006) },
+  { key: "tournois", id: "1516822966845968507", label: "Tournois", emoji: String.fromCodePoint(0x2694, 0xfe0f), pixel: "gal_role_epees", icone: "epees", style: 2, marge: String.fromCodePoint(0x2800, 0x2002, 0x2004) },
   { key: "membre", id: "1350921119871402166", label: "Membre GAL", emoji: String.fromCodePoint(0x1f6e1, 0xfe0f), pixel: "gal_role_bouclier", icone: "bouclier", style: 1, marge: String.fromCodePoint(0x2800) },
 ];
 /**
  * Le nom d'un bouton, élargi des deux côtés d'espaces invisibles pour que les quatre boutons aient à peu près la largeur de
  * « Rassemblement », chacun sous son étendard (demande du pilote, 27 décembre 2026). Discord retire les espaces ordinaires
- * aux bouts d'un nom : le premier et le dernier signe sont donc le braille vide, que Discord garde. À l'œil, à quelques
- * pixels près : Discord seul décide de la largeur d'un bouton.
+ * aux bouts d'un nom : le premier et le dernier signe sont donc le braille vide, que Discord garde. Réglé sur une
+ * capture du pilote : la ligne a 600 pixels, écarts de 8 compris, et un pixel de trop envoie le dernier bouton dessous.
+ * D'où des noms un peu plus étroits que « Rassemblement » (144), pour un total d'environ 595.
  */
 export const buttonLabel = ({ label, marge }: { label: string; marge: string }): string => `${marge}${label}${[...marge].reverse().join("")}`;
 /** Tous les émojis du panneau, déposés avant qu'il parte. */

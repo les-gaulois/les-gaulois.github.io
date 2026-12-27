@@ -1410,6 +1410,14 @@ describe("les rôles du panneau", () => {
       expect(String(button["custom_id"]).length).toBeLessThanOrEqual(100);
       expect(String(button["label"]).length).toBeLessThanOrEqual(80);
     }
+    // La ligne de Discord : 600 pixels, 8 entre deux boutons, 47 de bords et d'émoji par bouton. Largeurs des noms et du braille
+    // vide mesurées sur la capture du 27 décembre 2026, où 604 pixels envoyaient « Membre GAL » dessous
+    // (ce calcul en donnait 607 : il compte 3 pixels de trop, du bon côté).
+    const NOMS: Record<string, number> = { Rassemblement: 97, Giveaway: 58, Tournois: 52, "Membre GAL": 80 };
+    const BLANCS: Record<string, number> = { "\u2800": 9.5, "\u2002": 7, "\u2003": 14, "\u2004": 14 / 3, "\u2006": 14 / 6 };
+    const largeurs = PANEL_ROLES.map((r) => 47 + NOMS[r.label]! + 2 * [...r.marge].reduce((s, c) => s + BLANCS[c]!, 0));
+    expect(largeurs.reduce((a, b) => a + b, 3 * 8)).toBeLessThan(599);
+    for (const l of largeurs) expect(Math.abs(l - 144)).toBeLessThanOrEqual(6);
     // Rouge, vert, gris, bleu.
     expect(row.components.map((b) => b["style"])).toEqual([4, 3, 2, 1]);
     expect(row.components.every((b) => typeof (b["emoji"] as { name?: unknown }).name === "string")).toBe(true);
