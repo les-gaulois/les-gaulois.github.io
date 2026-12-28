@@ -1,19 +1,20 @@
 import { useEffect, useState } from "preact/hooks";
 import { call } from "../../../lib/compte/api";
-import { counted } from "../../../lib/compte/qg";
-import { planBand, planSpoken } from "../../../lib/compte/qg-ce-soir";
 import { agendaWhen } from "../../../lib/compte/qg-evenements";
 import { endingSoon, pingNotice, remainingLabel, remainingMinutes, saveCallArgs, savedNotice, sortCalls, waitingLabel } from "../../../lib/compte/qg-salons";
 import { PING_RULE, callKey, joinUrl, pingRefusal, type LobbyCall } from "../../../lib/compte/salons";
 import type { Tenue } from "../../../lib/gaulois";
 import { fmtDayAndTime } from "../../../lib/format";
-import { basculerMaVenue, deplacerMonHeure, monVisage, nomsEnPhrase } from "../../../lib/village/clan";
+import { basculerMaVenue, monVisage, nomsEnPhrase } from "../../../lib/village/clan";
 import { messageOf } from "../../compte/common";
 import { refreshAfterWrite, setSound, start, subscribe, unlockAudio, type AppelsState } from "../../compte/appels";
-import { Etiquette, Icone, Px } from "../../jeu/Pixels";
+import { Px } from "../../jeu/Pixels";
 import type { LeClan } from "./donnees";
+import { SalonsDuServeur, useVocaux } from "./SalonsDuServeur";
+import { SceneDeLAppel } from "./ScenesDuClan";
+import type { Vocaux } from "../../../lib/vocaux";
 import { Buste, Foule, Nom, tenueDe, type GauloisDuClan } from "./gaulois";
-import { Barre, Bouton, Panneau, Retour, SansDonnees } from "./kit";
+import { Barre, Bouton, Panneau, Retour } from "./kit";
 
 /** La durée d'un appel au serveur (`save_lobby_call`) : 15 minutes. La barre d'un appel se vide en 15 minutes. */
 const DUREE_D_UN_APPEL = 15;
@@ -43,19 +44,28 @@ export default function JouerEnsemble({ clan, gaulois, maTenue }: { clan: LeClan
   const liste = sortCalls(appels?.data?.calls ?? []);
   const autres = liste.filter((a) => !a.mine);
   const mien = liste.find((a) => a.mine) ?? null;
+  const vocaux = useVocaux();
+  const enVocal = (vocaux?.salons ?? []).filter((v) => !v.afk).flatMap((v) => v.membres);
+  const salonsMontres = new Set([...(vocaux?.salons ?? []), ...(vocaux ? [] : (appels?.data?.vocaux ?? []))].map((v) => v.id));
+  const horsSalon = autres.filter((a) => !a.vocal || !salonsMontres.has(a.vocal.id));
   return (
     <div class="clan-jeu" data-testid="clan-ensemble">
-      {autres.length > 0 && (
-        <Panneau id="clan-attendent" titre={autres.length > 1 ? "Ils t'attendent" : "Un Gaulois t'attend"} classe="clan-large" testid="clan-appels">
-          <ul class="clan-cartes-appel" data-testid="clan-appels-liste">
-            {autres.map((a) => (
+      <SceneDeLAppel
+        gaulois={gaulois}
+        moi={maTenue}
+        sonne={mien !== null}
+        enVocal={enVocal}
+        panneau={<Appeler appels={appels} mien={mien} maintenant={maintenant} vocaux={vocaux} autres={autres} />}
+      />
+      {horsSalon.length > 0 && (
+        <Panneau id="clan-attendent" titre="Ils t'attendent" classe="clan-large" testid="clan-appels">
+          <ul class="clan-cartes-appel">
+            {horsSalon.map((a) => (
               <CarteDAppel key={callKey(a)} appel={a} tenue={tenueDe(gaulois, a.name)} maintenant={maintenant} />
             ))}
           </ul>
         </Panneau>
       )}
-      <Appeler appels={appels} mien={mien} maTenue={maTenue} maintenant={maintenant} voix={clan.outils?.voice ?? null} />
-      <CeSoir clan={clan} gaulois={gaulois} />
       <Evenement clan={clan} gaulois={gaulois} />
     </div>
   );
@@ -89,7 +99,7 @@ function CarteDAppel({ appel, tenue, maintenant }: { appel: LobbyCall; tenue: Te
 }
 
 /** L'appel du membre : son Gaulois et le cor ; le choix de son vocal et « Appeler le clan », ou son appel en cours. */
-function Appeler({ appels, mien, maTenue, maintenant, voix }: { appels: AppelsState | null; mien: LobbyCall | null; maTenue: Tenue | null; maintenant: number; voix: string | null }) {
+function Appeler({ appels, mien, maintenant, vocaux: releve, autres }: { appels: AppelsState | null; mien: LobbyCall | null; maintenant: number; vocaux: Vocaux | null; autres: readonly LobbyCall[] }) {
   const [vocal, setVocal] = useState<string | null>(null);
   const [ping, setPing] = useState(false);
   const [occupe, setOccupe] = useState(false);
@@ -114,7 +124,7 @@ function Appeler({ appels, mien, maTenue, maintenant, voix }: { appels: AppelsSt
   };
   const appeler = (): void => {
     if (vocalChoisi === null) {
-      setDit({ texte: "Choisis d'abord ton vocal.", probleme: true });
+      setDit({ texte: "Touche d'abord ton vocal dans la liste.", probleme: true });
       return;
     }
     void faire(async () => {
@@ -131,13 +141,10 @@ function Appeler({ appels, mien, maTenue, maintenant, voix }: { appels: AppelsSt
   const resteEcrit = mien ? remainingLabel(mien.expiresAt, maintenant) : null;
 
   return (
-    <Panneau id="clan-appel" titre={mien ? "Ton appel est lancé" : "Appeler le clan"} classe="clan-large clan-heros" testid="clan-appel-heros">
+    <section class="dsc-cadre" aria-label={mien ? "Ton appel est lancé" : "Appeler le clan"} data-testid="clan-appel-heros">
+      <SalonsDuServeur vocaux={releve} liste={vocaux} choisi={mien?.vocal?.id ?? vocal} choisir={mien ? null : setVocal} appels={autres} />
       {appels?.problem && <p class="clan-retour clan-retour-probleme">{appels.problem}</p>}
       <div class="clan-heros-corps">
-        <div class={`clan-heros-gaulois ${mien ? "clan-sonne" : ""}`}>
-          <Buste tenue={maTenue} echelle={4} entier />
-          <Icone nom="cor" classe="clan-heros-cor" />
-        </div>
         {mien ? (
           <div class="clan-heros-action" data-testid="clan-appel-moi">
             <p class="clan-titre-texte">Les Gaulois sont prévenus.</p>
@@ -166,23 +173,6 @@ function Appeler({ appels, mien, maTenue, maintenant, voix }: { appels: AppelsSt
             }}
             data-testid="clan-appel-form"
           >
-            {vocaux.length > 0 ? (
-              <fieldset class="clan-vocaux" data-testid="clan-appel-vocaux">
-                <legend class="clan-titre-texte">Tu es en vocal ? Choisis lequel</legend>
-                <div class="clan-vocaux-liste">
-                  {vocaux.map((v) => {
-                    const choisi = v.id === vocal;
-                    return (
-                      <button key={v.id} type="button" class={`jeu-btn ${choisi ? "" : "jeu-btn-clair"} jeu-n9 clan-btn clan-vocal`} aria-pressed={choisi} onClick={() => setVocal(choisi ? null : v.id)} data-testid="clan-appel-vocal">
-                        <Nom nom={v.nom} couleur={choisi ? "encre" : "gris"} auPlus={90} />
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            ) : (
-              donnees && <p class="clan-phrase">La liste des vocaux ne se lit pas : rechargez la page.</p>
-            )}
             <button type="submit" class={`jeu-btn jeu-n9 clan-btn clan-btn-grand ${pret ? "clan-pret" : ""}`} disabled={attend || vocaux.length === 0} data-testid="clan-appel-envoyer">
               <Px t={occupe ? "Appel…" : "Appeler le clan"} couleur="encre" dit="Prévenir les Gaulois" />
             </button>
@@ -207,13 +197,6 @@ function Appeler({ appels, mien, maTenue, maintenant, voix }: { appels: AppelsSt
         {dit?.texte ?? ""}
       </p>
       <div class="clan-outils clan-heros-pied">
-        {/* Texte seul, sans logo ni couleur de Discord (CLAUDE.md, Licences). */}
-        {voix && (
-          <a class="jeu-btn jeu-btn-clair jeu-n9 clan-btn" href={voix} target="_blank" rel="noopener" data-testid="clan-vocal">
-            <Px t="Le vocal du clan" couleur="gris" muet />
-            <span class="sr-only">Rejoindre le vocal du clan (Discord, nouvel onglet)</span>
-          </a>
-        )}
         <Bouton
           mot={sonActif ? "Son des appels" : "Son coupé"}
           dit="Son des appels"
@@ -225,79 +208,7 @@ function Appeler({ appels, mien, maTenue, maintenant, voix }: { appels: AppelsSt
           testid="clan-son"
         />
       </div>
-    </Panneau>
-  );
-}
-
-/** L'heure pile à Paris, écrite sur son créneau : « 21H ». */
-const HEURE_PARIS = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" });
-const heureEcrite = (iso: string): string => `${HEURE_PARIS.format(new Date(iso)).replace(/\D/g, "")}H`;
-
-/**
- * « Ce soir je joue » : l'heure en cours et les onze suivantes. Sur chaque heure, les Gaulois de ceux qui l'ont annoncée,
- * debout sur son bouton (trois au plus, puis « +n ») ; un clic note son heure, un second la retire. L'écran change aussitôt,
- * le serveur confirme ensuite.
- */
-function CeSoir({ clan, gaulois }: { clan: LeClan; gaulois: GauloisDuClan }) {
-  const [maintenant, setMaintenant] = useState(() => new Date());
-  useEffect(() => {
-    const t = window.setInterval(() => setMaintenant(new Date()), 60_000);
-    return () => window.clearInterval(t);
-  }, []);
-  if (clan.outils === null) {
-    return (
-      <Panneau id="clan-ce-soir" titre="Ce soir je joue" bleu classe="clan-large" testid="clan-ce-soir">
-        <SansDonnees quoi="Le serveur" />
-      </Panneau>
-    );
-  }
-  if (clan.outils === undefined) return null;
-  const heures = planBand(clan.outils.plans, maintenant).filter((h) => h.proposed);
-  const plusDeMonde = heures.find((h) => h.peak) ?? null;
-  return (
-    <Panneau id="clan-ce-soir" titre="Ce soir je joue" bleu classe="clan-large" testid="clan-ce-soir">
-      <p class="clan-phrase">
-        {plusDeMonde ? (
-          <>
-            Le plus de monde : <strong>{plusDeMonde.current ? "maintenant" : plusDeMonde.label}</strong>, {counted(plusDeMonde.count, "Gaulois", "Gaulois")}. Touche ton heure.
-          </>
-        ) : (
-          "Touche l'heure où tu joues."
-        )}{" "}
-        <span class="clan-note">Ton Gaulois y paraîtra pour les autres membres.</span>
-      </p>
-      <ol class="clan-soiree">
-        {heures.map((h) => (
-          <li key={h.at}>
-            <button
-              type="button"
-              class={`clan-creneau ${h.mine ? "clan-creneau-mien" : ""}`}
-              aria-pressed={h.mine}
-              aria-label={h.faces.length > 0 ? `${planSpoken(h)} : ${nomsEnPhrase(h.faces.map((f) => f.name), h.count)}` : planSpoken(h)}
-              onClick={() => {
-                const avant = clan.outils?.plans.mine ?? null;
-                const vers = h.mine ? null : h.at;
-                const moi = monVisage(clan.outils ? (clan.outils.me.nom ?? clan.outils.me.pseudo) : null);
-                void clan.agir("plan", () => call("set_play_plan", { p_at: vers }), h.mine ? "Votre heure est retirée." : "Votre heure est notée.", "outils", {
-                  outils: (o) => ({ ...o, plans: { mine: vers, hours: deplacerMonHeure(o.plans.hours, avant, vers, moi) } }),
-                });
-              }}
-              data-testid="clan-heure"
-            >
-              {h.peak && <Etiquette t="Le plus" ton="or" classe="clan-creneau-pic" />}
-              <span class="clan-creneau-foule">
-                <Foule noms={h.faces.map((f) => f.name)} n={h.count} gaulois={gaulois} echelle={2} />
-              </span>
-              <span class={`jeu-btn ${h.mine ? "" : "jeu-btn-clair"} jeu-n9 clan-creneau-heure`}>
-                <Px t={heureEcrite(h.at)} couleur={h.mine ? "encre" : "gris"} muet />
-              </span>
-              {h.current && <span class="clan-heure-en-cours" aria-hidden="true" />}
-            </button>
-          </li>
-        ))}
-      </ol>
-      <Retour clan={clan} cles={["plan"]} />
-    </Panneau>
+    </section>
   );
 }
 

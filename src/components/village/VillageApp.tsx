@@ -7,7 +7,9 @@ import { Partie, useTabs } from "../compte/Onglets";
 import { Loading, useMe } from "../compte/common";
 import Vestiaire from "../compte/Vestiaire";
 import MaCarte, { useCarteDuJoueur } from "../jeu/MaCarte";
-import { AileDuHall, AppelDuHall, ClanDuHall, JouerDuHall, VersLeHall, type PartieDuJeu } from "../jeu/HallDuJeu";
+import { VersLeHall, type PartieDuJeu } from "../jeu/HallDuJeu";
+import { AmbianceDeLaPartie } from "../jeu/AmbianceDeLaPartie";
+import { EnTeteDeLaPartie, ScenesDuHall } from "../jeu/HallVivant";
 import EcranDesTempsForts from "../jeu/EcranDesTempsForts";
 import type { TempsFort } from "../../lib/rejeu/temps-forts";
 import { RessourcesDuJeu } from "../jeu/RessourcesDuJeu";
@@ -40,7 +42,7 @@ import { waitingOthers } from "../../lib/compte/salons";
 import { start as releverLesAppels, subscribe as suivreLesAppels } from "../compte/appels";
 import AppelDansLaBarre from "./clan/AppelDansLaBarre";
 import { ANCRE_CONSEIL, ANCRE_ENSEMBLE, ANCRE_PARI, useLeClan } from "./clan/donnees";
-import { Foule, useGauloisDuClan } from "./clan/gaulois";
+import { useGauloisDuClan } from "./clan/gaulois";
 import JouerEnsemble from "./clan/JouerEnsemble";
 import LeConseil from "./clan/LeConseil";
 import PariDeLaSemaine from "./clan/PariDeLaSemaine";
@@ -92,12 +94,12 @@ const ONGLETS: PartieDuJeu[] = [
   // dans `/village/kit.css` (`casino-pieces.ts`). Il ne paraît que si le serveur répond à `get_casino`, et, tant que
   // `CASINO_POUR_TOUS` (`casino/acces.ts`) est faux, au seul pilote (`useCasinoDuServeur`).
   { id: ANCRE_CASINO, label: "Le casino", mot: "Casino", dessin: "casino-fine" },
-  // Les trois parties du clan (28 novembre 2026), venues du QG : « Ensemble » (salons, ce soir, vocal, événement), « Pari »
-  // (objectif et pronostic misé), « Conseil » (votes et idées). Elles ne paraissent qu'à un membre validé (`get_qg`).
+  // Les trois parties du clan (28 novembre 2026), venues du QG : « Appel » (les vocaux du clan, l'appel, l'événement), « Pari »
+  // (objectif et pronostic misé), « Suggestion » (votes et idées). Elles ne paraissent qu'à un membre validé (`get_qg`).
   // « Appel » (demande du pilote, 28 novembre 2026) : la tuile rouge, écrite en grand, sans icône.
   { id: ANCRE_ENSEMBLE, label: "L'appel du clan", mot: "Appel", rouge: true },
   { id: ANCRE_PARI, label: "Le pari de la semaine", mot: "Pari", dessin: "pari-fine" },
-  { id: ANCRE_CONSEIL, label: "Le conseil", mot: "Conseil", dessin: "conseil-fine" },
+  { id: ANCRE_CONSEIL, label: "Les suggestions", mot: "Suggestion", dessin: "conseil-fine" },
   { id: ANCRE_STATERES, label: "Mes statères", mot: "Statères" },
 ];
 const IDS = ONGLETS.map((onglet) => onglet.id);
@@ -117,11 +119,12 @@ const ALIAS: Readonly<Record<string, string>> = {
   idees: ANCRE_CONSEIL,
 };
 const PREFIXE = "village";
-/** Les tuiles du hall : à gauche de la carte, celles du Gaulois ; sous les chiffres, celles où l'on joue (le duel en or). */
-const AILE: readonly string[] = ["gaulois", "forge", "vitrine", ANCRE_SENTIER, ANCRE_MARCHE, RAYON_POCHETTES];
-const JOUER: readonly string[] = [ANCRE_DUEL, ANCRE_CASINO, ANCRE_LOTERIE];
 /** Les tuiles du clan, sous celles où l'on joue. */
 const CLAN: readonly string[] = [ANCRE_ENSEMBLE, ANCRE_PARI, ANCRE_CONSEIL];
+
+/** Le hall vivant : les scènes, dans leur ordre, et les parties qui portent la leur en en-tête (les autres sont déjà une scène). */
+const SCENES: readonly string[] = [ANCRE_DUEL, RAYON_POCHETTES, ANCRE_CASINO, ANCRE_SENTIER, ANCRE_MARCHE, "forge", ANCRE_LOTERIE, "vitrine", ANCRE_ENSEMBLE, ANCRE_PARI, ANCRE_CONSEIL];
+const AVEC_EN_TETE: readonly string[] = ["gaulois", ANCRE_MARCHE];
 
 /** Un écran du jeu : un cadre en cases autour des parties d'avant, qui gardent leurs couleurs et toutes leurs fonctions. */
 function Ecran({ children }: { children: ComponentChildren }) {
@@ -150,6 +153,11 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
   // Une partie qui s'ouvre (par une tuile du hall, le bouton « Ma carte », le logo ou un lien) s'ouvre en haut de l'écran :
   // les tuiles sont sous la carte sur téléphone. Pas à l'ouverture de la page, qu'une adresse peut faire descendre.
   const partieAvant = useRef(active);
+  // La couleur de la partie ouverte, sur tout l'écran (40-jeu-hall-vivant.css).
+  useEffect(() => {
+    document.documentElement.dataset.partie = active;
+    return () => void delete document.documentElement.dataset.partie;
+  }, [active]);
   useEffect(() => {
     if (partieAvant.current !== active && window.scrollY > 0) window.scrollTo(0, 0);
     partieAvant.current = active;
@@ -330,16 +338,10 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
   const sentierVisible = sentier.etat.kind === "pret" || active === ANCRE_SENTIER;
   // Le tirage du mardi : les jours qui restent, en mots. Le serveur seul tire ; ceci ne fait que compter jusqu'à mardi.
   const avantLeTirage = motsAvantLeTirage(joursAvantLeTirage(new Date()));
-  // La grande tuile de la vitrine montre de vrais Gaulois du clan. Classée (maquette du 20 décembre 2026) : les trois premiers,
-  // le premier au milieu. Sinon, le sien au milieu, deux autres de la vitrine autour.
   const tousLesGaulois = gauloisDuClan ? [...gauloisDuClan.values()] : [];
   // Le podium de la vitrine classée : les rangs 1 à 3 seulement, jamais le 4e à la place d'un nom que deux comptes portent.
   const podiumClasse = tousLesGaulois.filter((g) => g.rang !== undefined && g.rang <= 3).sort((x, y) => (x.rang ?? 0) - (y.rang ?? 0)).slice(0, 3).map((g) => g.nom);
   const podium = podiumClasse.length > 0 ? podiumClasse : null;
-  const autresDeLaVitrine = tousLesGaulois.filter((g) => !g.moi).slice(0, 2).map((g) => g.nom);
-  const leMien = tousLesGaulois.find((g) => g.moi)?.nom ?? null;
-  const nomsDeLaVitrine = (podium ? [podium[1], podium[0], podium[2]] : [autresDeLaVitrine[0], leMien, autresDeLaVitrine[1]]).filter((n): n is string => !!n);
-  const vignetteDeLaVitrine = nomsDeLaVitrine.length > 0 ? <Foule noms={nomsDeLaVitrine} n={nomsDeLaVitrine.length} gaulois={gauloisDuClan} echelle={2} /> : null;
   const pronostic = clan.outils?.predictions ?? null;
   const pronosticAPoser = pronostic !== null && predictionToDo(pronostic.placed, predictionClosed(pronostic.closesAt, Date.now()));
   const aVoter = clan.qg ? pollsAwaitingVote(clan.qg.polls) : 0;
@@ -352,10 +354,13 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
     // Rien à prendre : la tuile du pass rappelle le jour de la semaine du guerrier, tant qu'il n'est pas gagné.
     if (onglet.id === ANCRE_SENTIER && rappel) return { ...onglet, count: { value: 1, text: rappel.court, words: rappel.mots } };
     if (onglet.id === RAYON_POCHETTES && aOuvrir > 0 && !surLesPochettes) return { ...onglet, count: { value: aOuvrir, words: `${aOuvrir} ${aOuvrir > 1 ? "boosters offerts" : "booster offert"} à ouvrir`, tone: "vif" } };
-    if (onglet.id === "vitrine" && vignetteDeLaVitrine) return { ...onglet, vignette: vignetteDeLaVitrine, ...(podium ? { count: { value: 1, text: "Top 3", words: `les trois premiers : ${podium.join(", ")}` } } : {}) };
+    if (onglet.id === "vitrine" && podium) return { ...onglet, count: { value: 1, text: "Top 3", words: `les trois premiers : ${podium.join(", ")}` } };
     if (onglet.id === ANCRE_LOTERIE) return { ...onglet, count: { value: 1, text: avantLeTirage, words: `tirage ${avantLeTirage === "ce soir" || avantLeTirage === "demain" ? avantLeTirage : `dans ${avantLeTirage}`}` } };
     return onglet;
   });
+  // Les Gaulois des scènes : le premier de la vitrine d'abord, puis les suivants.
+  const tenuesDuHall = [...tousLesGaulois].sort((x, y) => (x.rang ?? 99) - (y.rang ?? 99)).slice(0, 7).map((g) => g.tenue);
+  const enTete = AVEC_EN_TETE.includes(active) ? parties.find((p) => p.id === active) : undefined;
   const dans = (ids: readonly string[]): PartieDuJeu[] => ids.flatMap((id) => parties.filter((p) => p.id === id));
   return (
     <div class="village" data-testid="village">
@@ -364,6 +369,8 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
       {!aCreer && <RessourcesDuJeu sentier={sentier.etat.kind === "pret" ? sentier.etat.sentier : null} versLePass={() => select(ANCRE_SENTIER)} versLaBourse={() => select(ANCRE_STATERES)} />}
       {/* Novembre doublé (27 novembre 2026) : le message, une seule fois, à qui a reçu le rattrapage. */}
       {!aCreer && <PointsDoubles actif={gauloisCree} />}
+      {!aCreer && <AmbianceDeLaPartie partie={active} />}
+      {!aCreer && enTete && <EnTeteDeLaPartie partie={enTete} gens={tenuesDuHall} />}
       <div class="jeu-parties">
         {aCreer && (
           <Ecran>
@@ -390,12 +397,7 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
                 nom={me.openfront_username ?? me.name ?? null}
                 insignesDeSaison={sentier.etat.kind === "pret" ? (sentier.etat.sentier.insignes ?? []) : []}
                 versLeVestiaire={() => ouvrir("gaulois")}
-                // « Le marché » (29 novembre 2026) : avec les tuiles du clan, à côté du pari et du conseil, ce qui se passe entre
-                // Gaulois, sans rangée de plus ; dans le hall d'avant (sans le clan), septième tuile de l'aile.
-                aile={<AileDuHall parties={dans(AILE)} onSelect={ouvrir} />}
-                jouer={<JouerDuHall parties={dans(JOUER)} onSelect={ouvrir} />}
-                clan={<ClanDuHall parties={dans(clanVisible ? [ANCRE_PARI, ANCRE_CONSEIL] : [])} onSelect={ouvrir} />}
-                appel={<AppelDuHall parties={dans([ANCRE_ENSEMBLE])} onSelect={ouvrir} />}
+                scenes={<ScenesDuHall parties={dans(SCENES)} gens={tenuesDuHall} onSelect={ouvrir} />}
                 ecran={<EcranDesTempsForts temps={tempsForts} />}
               />
             )}
@@ -463,9 +465,9 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
               Les boosters
             </h2>
             {active === RAYON_POCHETTES && (
-              <Ecran>
+              <div class="jeu-ecran bo-page">
                 <Boutique pochettes />
-              </Ecran>
+              </div>
             )}
           </Partie>
         )}
@@ -518,7 +520,7 @@ export default function VillageApp({ tempsForts = [] }: { tempsForts?: readonly 
             </Partie>
             <Partie sansOnglets prefix={PREFIXE} id={ANCRE_CONSEIL} active={active} slide={slide}>
               <h2 id={`${PREFIXE}-onglet-${ANCRE_CONSEIL}`} class="sr-only">
-                Le conseil
+                Les suggestions
               </h2>
               {active === ANCRE_CONSEIL && (clan.qg === undefined ? <Loading label="Lecture du clan…" /> : <LeConseil clan={clan} equipe={(me.rank ?? 0) >= 2} gaulois={gauloisDuClan} />)}
             </Partie>

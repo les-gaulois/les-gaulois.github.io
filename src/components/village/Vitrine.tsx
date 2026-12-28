@@ -86,14 +86,14 @@ type LibDesBannieres = Awaited<ReturnType<typeof chargerLesBannieres>>;
  * Sur une carte, le cadre dit la rareté de la tenue : celui de la bannière, d'une autre rareté, brouillerait la couleur.
  */
 const BORD_DE_BANNIERE = 3;
-const FOND = { largeur: DECOR_LARGEUR - 2 * BORD_DE_BANNIERE, hauteur: DECOR_HAUTEUR - 2 * BORD_DE_BANNIERE } as const;
+export const FOND = { largeur: DECOR_LARGEUR - 2 * BORD_DE_BANNIERE, hauteur: DECOR_HAUTEUR - 2 * BORD_DE_BANNIERE } as const;
 /** Les cases de la bannière sous les semelles du Gaulois, comme sur /gaulois : le fond se cale sur ses pieds. */
 const FOND_SOUS_LES_PIEDS = DECOR_HAUTEUR - BORD_DE_BANNIERE - (PLACE_DU_GAULOIS.y + PLACE_DU_GAULOIS.hauteur);
 /** Ce qu'une carte peut prendre de large en plus de son dessin (feuille de style : 6 rem). */
 const MARGE_DE_CARTE = 96;
 
 const fonds = new Map<string, readonly string[] | null>();
-function fondDe(lib: LibDesBannieres, id: string): readonly string[] | null {
+export function fondDe(lib: LibDesBannieres, id: string): readonly string[] | null {
   let fond = fonds.get(id);
   if (fond === undefined) {
     const dessin = lib.dessinDeLaBanniere(id);
@@ -174,7 +174,7 @@ function FondDeBanniere({ lib, id, echelle }: { lib: LibDesBannieres; id: string
 }
 
 /** Le code des bannières, demandé une fois si une carte en montre une ; `null` tant qu'il n'est pas là, ou s'il ne vient pas. */
-function useLibDesBannieres(utile: boolean): LibDesBannieres | null {
+export function useLibDesBannieres(utile: boolean): LibDesBannieres | null {
   const [lib, setLib] = useState<LibDesBannieres | null>(null);
   useEffect(() => {
     if (!utile) return;

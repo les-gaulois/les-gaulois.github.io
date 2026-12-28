@@ -55,7 +55,7 @@ const CADRE_VISAGE = cadreDuVisage();
  * Le visage du Gaulois, pour les cartes du corps : un carré de `cote` cases pris dans le dessin entier, à partir de la
  * rangée `haut` (40 pour une coupe ou une barbe, plus serré pour les yeux, la bouche et la cicatrice).
  */
-function portrait(tenue: Tenue, haut: number, cote = 40): Vignette {
+export function portrait(tenue: Tenue, haut: number, cote = 40): Vignette {
   const gauche = (GAULOIS_LARGEUR - cote) / 2;
   const entier = casesDuGaulois({ ...tenue, tete: "aucun", arme: "aucune" });
   const cases: (string | null)[] = [];
@@ -73,7 +73,7 @@ const teinte = (nom: string): Objet => ({ nom, dessin: null, couleurs: {}, raret
 const fondDeLaTeinte = (id: string): string => `teinte/${id}`;
 
 /** La coupe montrée sur les cartes des couleurs : celle du Gaulois, ou des cheveux longs sous une tête rasée. */
-const coupeDesTeintes = (tenue: Tenue): string => (OBJETS.cheveux[tenue["cheveux"] ?? ""]?.dessin ? (tenue["cheveux"] ?? "longs") : "longs");
+export const coupeDesTeintes = (tenue: Tenue): string => (OBJETS.cheveux[tenue["cheveux"] ?? ""]?.dessin ? (tenue["cheveux"] ?? "longs") : "longs");
 
 interface Choix {
   tenue: Tenue;

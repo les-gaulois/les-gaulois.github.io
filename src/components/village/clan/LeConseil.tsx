@@ -1,11 +1,12 @@
 import { useState } from "preact/hooks";
 import { call } from "../../../lib/compte/api";
 import { fmtVotes, pollRows } from "../../../lib/compte/polls";
-import { IDEA_MAX, IDEA_MIN, IDEA_OPEN_MAX, IDEA_STATUS_LABELS, decidedIdeas, ideaProblem, openIdeas, pollsAwaitingVote, type IdeaStatus, type QgIdea, type QgPoll } from "../../../lib/compte/qg";
+import { IDEA_MAX, IDEA_MIN, IDEA_OPEN_MAX, IDEA_STATUS_LABELS, decidedIdeas, ideaProblem, openIdeas, type IdeaStatus, type QgIdea, type QgPoll } from "../../../lib/compte/qg";
 import { choixEnTete, egaliteEnTete, rangerSondages, tempsRestant } from "../../../lib/compte/qg-decisions";
 import { fmtDate, fmtInt } from "../../../lib/format";
-import { Etiquette, Icone, Px } from "../../jeu/Pixels";
+import { Etiquette, Px } from "../../jeu/Pixels";
 import type { Aussitot, LeClan } from "./donnees";
+import { SceneDesSuggestions } from "./ScenesDuClan";
 import { Buste, Nom, tenueDe, type GauloisDuClan } from "./gaulois";
 import { Barre, Bouton, Panneau, Retour, SansDonnees } from "./kit";
 
@@ -26,7 +27,7 @@ export default function LeConseil({ clan, equipe, gaulois }: { clan: LeClan; equ
   if (clan.qg === null) {
     return (
       <div class="clan-jeu" data-testid="clan-conseil">
-        <Panneau id="clan-conseil-panne" titre="Le conseil" testid="clan-conseil-panne">
+        <Panneau id="clan-conseil-panne" titre="Les suggestions" testid="clan-conseil-panne">
           <SansDonnees quoi="Le serveur" />
         </Panneau>
       </div>
@@ -36,17 +37,16 @@ export default function LeConseil({ clan, equipe, gaulois }: { clan: LeClan; equ
   const sondages = rangerSondages(clan.qg.polls);
   const ouverts = sondages.filter((s) => s.is_open);
   const fermes = sondages.filter((s) => !s.is_open);
-  const aVoter = pollsAwaitingVote(clan.qg.polls);
   return (
     <div class="clan-jeu clan-conseil" data-testid="clan-conseil">
-      <section class="clan-conseil-tete clan-large" aria-label="Ce qui t'attend au conseil" data-testid="clan-conseil-tete">
-        <Icone nom="conseil" classe="clan-conseil-ic" />
-        <div class="clan-conseil-tete-mots">
-          <Px t={aVoter > 0 ? `${aVoter} ${aVoter > 1 ? "votes t'attendent" : "vote t'attend"}` : ouverts.length > 0 ? "Tu as tout voté" : "Une idée pour le clan ?"} couleur="gris" classe="clan-moyen" />
-          <p class="clan-conseil-tete-note">{fmtInt(clan.qg.members)} Gaulois au conseil. Personne ne voit qui a voté quoi.</p>
-        </div>
-      </section>
-      {ouverts.map((s) => (
+      <SceneDesSuggestions gaulois={gaulois} lanternes={openIdeas(clan.qg.ideas).map((i) => i.supports)} panneau={ouverts[0] ? <Vote key={ouverts[0].id} s={ouverts[0]} clan={clan} /> : undefined}>
+        {!ouverts[0] && (
+          <p class="th-mot" data-testid="clan-conseil-tete">
+            <Px t="Une idée pour le clan ?" couleur="creme" relief="cerne" plie />
+          </p>
+        )}
+      </SceneDesSuggestions>
+      {ouverts.slice(1).map((s) => (
         <Vote key={s.id} s={s} clan={clan} />
       ))}
       <Idees clan={clan} idees={clan.qg.ideas} equipe={equipe} gaulois={gaulois} />
@@ -77,7 +77,7 @@ function Vote({ s, clan }: { s: QgPoll; clan: LeClan }) {
           const mien = s.mine === i;
           return (
             <li key={i}>
-              <button type="button" class={`clan-choix-case ${mien ? "clan-choix-mien" : ""}`} aria-pressed={mien} onClick={() => voter(i)} data-testid="clan-option">
+              <button type="button" style={vote ? `--part:${(r.share ?? 0) / 100}` : undefined} class={`clan-choix-case ${mien ? "clan-choix-mien" : ""}`} aria-pressed={mien} onClick={() => voter(i)} data-testid="clan-option">
                 <span class="sr-only">Voter : </span>
                 <Nom nom={r.label} couleur="gris" auPlus={100} classe="clan-choix-nom" />
                 {vote && (

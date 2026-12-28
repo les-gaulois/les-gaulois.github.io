@@ -1,18 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { HAUTEUR as DECOR_HAUTEUR, LARGEUR as DECOR_LARGEUR } from "../../../supabase/functions/code-discord/decors/commun";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ServerError, call } from "../../lib/compte/api";
-import { motionAllowed } from "../../lib/fx/motion";
 import type { CarteDeScene } from "../../lib/jeu/boosters";
 import { urlDeLaPlanche } from "../../lib/jeu/dans-la-page";
 import { nombreEcrit } from "../../lib/jeu/ecriture";
 import { carteDuBoosterDeLoterie, miniBooster, ticketDOr } from "../../lib/jeu/loterie-dessins";
-import { disqueDeChance, medaille, petitBooster, pileDeBillets, sablier } from "../../lib/jeu/loterie-pieces";
+import { disqueDeChance, pileDeBillets, sablier } from "../../lib/jeu/loterie-pieces";
 import type { Planche } from "../../lib/jeu/planche";
-import { GAULOIS_HAUTEUR, GAULOIS_LARGEUR, casesDuGaulois, lireTenue } from "../../lib/gaulois";
-import { jouer } from "../../lib/jeu/sons";
-import { reveillerLeSon, sonRevele } from "../../lib/jeu/sons-des-boosters";
+import { reveillerLeSon } from "../../lib/jeu/sons-des-boosters";
 import { addDays } from "../../lib/time";
-import { POCHETTES_GAGNEES, PREMIER_TIRAGE_LOTERIE, TICKET_D_OR, type BoosterOuvert, type LotDeLoterie, type MaLoterie, type PartDeLoterie } from "../../lib/village/contrat";
+import { PREMIER_TIRAGE_LOTERIE, TICKET_D_OR, type BoosterOuvert, type MaLoterie, type PartDeLoterie } from "../../lib/village/contrat";
 import { instant, nombre, pourcent, stateres } from "../../lib/village/ecran-boutique";
 import { boostersGagnesEnMots } from "../../lib/village/etal";
 import {
@@ -23,12 +19,8 @@ import {
   billetsDe,
   billetsEnMots,
   boosterSuivant,
-  bustesDeLaJauge,
   decompteDuTirage,
   decompteEnMots,
-  dureeDuTirage,
-  etatDuTirage,
-  gagnants,
   jourCourt,
   jourDeLaRangee,
   jourDeParis,
@@ -37,213 +29,23 @@ import {
   lireLoterie,
   maPart,
   messageDuRefusDuBooster,
-  ordreDeLaJauge,
   partEnPourcent,
   pochettesDuLot,
   semaineDesBoosters,
   semaineDuTirage,
   totalDesBillets,
   type EtatDuJour,
-  type Rang,
 } from "../../lib/village/loterie";
 import { Loading, Problem, messageOf } from "../compte/common";
 import { Etiquette, Px } from "../jeu/Pixels";
-import { charger as chargerLesBannieres } from "./Bannieres";
-import { MESURES, dessinDuGaulois, encresDe, images, peindreLaScene, tailleDe, toileDe, type Dessin, type Taille } from "./LoterieToile";
-import { BoutonDesBoosters, FenetreDuBooster, PaquetEnImage, RefusDuBooster, ResultatDuBooster, StateresEnPixels } from "./KitDesBoosters";
+import { BoutonDesBoosters, FenetreDuBooster, PaquetEnImage, RefusDuBooster, ResultatDuBooster } from "./KitDesBoosters";
 import { OuvertureDuBooster } from "./OuvertureDuBooster";
-import { Toile } from "./PlaceToile";
+import { TheatreDeLaLoterie } from "./TheatreDeLaLoterie";
 
 const ILLISIBLE = "La réponse du serveur est illisible. Rechargez la page.";
 /** Refus après lesquels réessayer ne sert à rien. */
 const SANS_RETOUR = new Set(["not_signed_in", "suspended", "not_validated"]);
-/** Les crans de la course de la pointe, chacun avec son tic : ils s'espacent quand elle ralentit. */
-const CRANS_DE_LA_POINTE = 30;
-/** Le son de la carte retournée qui dit chaque marche, celui d'une rareté des boosters : l'or le plus grand. */
-const SON_DU_RANG = { 1: 5, 2: 4, 3: 3 } as const;
 
-/**
- * La scène de la loterie, dessinée sur une toile sans fond : les trois cases des lots, puis la ligne des parts en ruban.
- * Sans `tirage` : le tirage à venir, immobile, les places des gagnants vides. Avec : le dernier tirage ; chaque
- * changement de `lecture` (au-dessus de zéro) rejoue l'animation, si les animations sont permises (bouton pause de
- * l'en-tête, réglage du système), sinon le bilan est posé tout de suite. Décorative : ce qu'elle montre est écrit à côté.
- */
-function SceneDeLoterie({ parts, lots, tirage = false, lecture = 0, onFini }: { parts: readonly PartDeLoterie[]; lots: readonly LotDeLoterie[]; tirage?: boolean; lecture?: number; onFini?: () => void }) {
-  const boite = useRef<HTMLDivElement>(null);
-  const toile = useRef<HTMLCanvasElement>(null);
-  const [taille, setTaille] = useState<Taille>(1);
-  const m = MESURES[taille];
-  // Sans tirage, pas d'épingle sous la ligne : la toile s'arrête juste dessous.
-  const hauteur = tirage ? m.hauteur : m.ligne.y + m.ligne.h + 10;
-  const ordre = useMemo(() => ordreDeLaJauge(parts), [parts]);
-  const avecBuste = useMemo(() => bustesDeLaJauge(parts, Math.floor(m.ligne.cadre.largeur / m.ligne.cadre.buste)), [parts, m]);
-  const dessins = useMemo(() => {
-    const table = new Map<number, Dessin>();
-    parts.forEach((part, i) => {
-      if (!avecBuste.has(i) && part.rang === null) return;
-      const dessin = dessinDuGaulois(part.tenue);
-      if (dessin) table.set(i, dessin);
-    });
-    return table;
-  }, [parts, avecBuste]);
-
-  // Les bannières des gagnants : leur code, lourd, ne se charge que s'il y en a une à montrer.
-  const [lib, setLib] = useState<Awaited<ReturnType<typeof chargerLesBannieres>> | null>(null);
-  const aMontrer = tirage && parts.some((part) => part.rang !== null && part.banniere !== null);
-  useEffect(() => {
-    if (!aMontrer || lib) return;
-    let vivant = true;
-    void chargerLesBannieres().then(
-      (charge) => vivant && setLib(charge),
-      () => undefined,
-    );
-    return () => {
-      vivant = false;
-    };
-  }, [aMontrer, lib]);
-  const fonds = useMemo(() => {
-    const table = new Map<number, HTMLCanvasElement>();
-    if (!lib) return table;
-    parts.forEach((part, i) => {
-      if (part.rang === null || !part.banniere) return;
-      const decor = lib.dessinDeLaBanniere(part.banniere);
-      const fond = decor ? toileDe(decor.cases, DECOR_LARGEUR, DECOR_HAUTEUR) : null;
-      if (fond) table.set(i, fond);
-    });
-    return table;
-  }, [parts, lib]);
-
-  const fini = useRef(onFini);
-  fini.current = onFini;
-  // La dernière lecture déjà jouée : une relecture du serveur ou un changement de largeur ne rejoue pas le tirage.
-  const jouee = useRef(0);
-  // Les bannières arrivent après le départ du tirage : le dessin les lit à chaque image, sans repartir ni s'arrêter.
-  const fondsLus = useRef(fonds);
-  fondsLus.current = fonds;
-  const anime = useRef(false);
-  const auRepos = useRef<(() => void) | null>(null);
-  useEffect(() => {
-    if (!anime.current) auRepos.current?.();
-  }, [fonds]);
-
-  // La largeur se mesure avant le premier dessin : sans cela, le premier passage de l'observateur changerait la toile
-  // juste après le départ du tirage, et l'arrêterait.
-  useLayoutEffect(() => {
-    if (boite.current) setTaille(tailleDe(boite.current.clientWidth));
-  }, []);
-  useEffect(() => {
-    const el = boite.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const observateur = new ResizeObserver(() => setTaille(tailleDe(el.clientWidth)));
-    observateur.observe(el);
-    return () => observateur.disconnect();
-  }, []);
-
-  // Le thème change (clair ou sombre, bouton de l'en-tête ; thème rouge de l'équipe) : la toile lit ses couleurs dans
-  // les jetons de la page au moment de peindre, elle se repeint donc avec les nouvelles.
-  const [theme, setTheme] = useState(0);
-  useEffect(() => {
-    if (typeof MutationObserver === "undefined") return;
-    const observateur = new MutationObserver(() => setTheme((n) => n + 1));
-    observateur.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-theme"] });
-    return () => observateur.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const el = toile.current;
-    const c = el?.getContext("2d");
-    if (!el || !c) {
-      if (tirage && lecture > 0) fini.current?.();
-      return;
-    }
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
-    el.width = m.largeur * dpr;
-    el.height = hauteur * dpr;
-    const encres = encresDe(el);
-    // Faux si le navigateur ne sait pas dessiner la scène (un très vieux navigateur) : le tirage s'arrête là, et le
-    // podium écrit dessous le dit quand même.
-    const peindre = (t: number | null): boolean => {
-      try {
-        c.setTransform(dpr, 0, 0, dpr, 0, 0);
-        c.clearRect(0, 0, m.largeur, hauteur);
-        c.globalAlpha = 1;
-        peindreLaScene(c, m, encres, images(), { parts, lots, ordre, avecBuste, dessins, fonds: fondsLus.current }, t);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    auRepos.current = () => void peindre(tirage ? Infinity : null);
-    if (!tirage) {
-      peindre(null);
-      return;
-    }
-    const duree = dureeDuTirage(gagnants(parts).length);
-    if (lecture < 1 || lecture === jouee.current || duree === 0 || !motionAllowed()) {
-      jouee.current = lecture;
-      peindre(Infinity);
-      if (lecture > 0) fini.current?.();
-      return;
-    }
-    jouee.current = lecture;
-    anime.current = true;
-    let image = 0;
-    const debut = performance.now();
-    // Les sons du jeu suivent le tirage (21 novembre 2026, demande d'une page de loterie « plus jeu ») : un tic à chaque cran de
-    // la pointe, qui ralentit avec elle ; à l'arrêt, le son d'une carte retournée, plus grand pour l'or ; un battement quand le
-    // gagnant s'envole vers sa case. Ils suivent le réglage du son du jeu, et se taisent avec l'animation. Après une image
-    // tardive (l'onglet est revenu au premier plan), ce qui est passé est noté sans bruit : rien ne part d'un coup.
-    reveillerLeSon();
-    const podium = gagnants(parts);
-    const ecoute = podium.map(() => ({ cran: -1, arrive: false, envol: false }));
-    let derniere = 0;
-    const ecouter = (t: number) => {
-      const muet = t - derniere > 0.5;
-      derniere = t;
-      const e = etatDuTirage(t, podium.length);
-      ecoute.forEach((suivi, k) => {
-        const pointe = e.pointes[k];
-        if (pointe === null || pointe === undefined) return;
-        const cran = Math.floor(pointe * CRANS_DE_LA_POINTE);
-        if (!e.arrives[k] && cran !== suivi.cran) {
-          suivi.cran = cran;
-          if (!muet) jouer("tic");
-        }
-        if (e.arrives[k] && !suivi.arrive) {
-          suivi.arrive = true;
-          if (!muet) sonRevele(SON_DU_RANG[podium[k]!.rang]);
-        }
-        if ((e.montees[k] ?? 0) > 0 && !suivi.envol) {
-          suivi.envol = true;
-          if (!muet) jouer("flap");
-        }
-      });
-    };
-    const boucle = (maintenant: number) => {
-      const t = (maintenant - debut) / 1000;
-      ecouter(t);
-      // Mises en pause en cours de route (bouton de l'en-tête) : le bilan, tout de suite.
-      if (t >= duree || !motionAllowed() || !peindre(t)) {
-        anime.current = false;
-        peindre(Infinity);
-        fini.current?.();
-        return;
-      }
-      image = requestAnimationFrame(boucle);
-    };
-    image = requestAnimationFrame(boucle);
-    return () => {
-      anime.current = false;
-      cancelAnimationFrame(image);
-    };
-  }, [m, hauteur, parts, lots, ordre, avecBuste, dessins, tirage, lecture, theme]);
-
-  return (
-    <div ref={boite} class="loterie-scene">
-      <canvas ref={toile} class="loterie-toile" style={{ aspectRatio: `${m.largeur} / ${hauteur}` }} aria-hidden="true" />
-    </div>
-  );
-}
 
 /* ---------- L'écran ---------- */
 
@@ -613,137 +415,8 @@ function MesBoosters({ ma, onOuvert }: { ma: MaLoterie; onOuvert: (apres: MaLote
   );
 }
 
-/** Le code des bannières, demandé une fois s'il y a un gagnant à montrer devant la sienne ; `null` tant qu'il n'est pas là. */
-function useLibDesBannieres(utile: boolean): Awaited<ReturnType<typeof chargerLesBannieres>> | null {
-  const [lib, setLib] = useState<Awaited<ReturnType<typeof chargerLesBannieres>> | null>(null);
-  useEffect(() => {
-    if (!utile || lib) return;
-    let vivant = true;
-    void chargerLesBannieres().then(
-      (charge) => vivant && setLib(charge),
-      () => undefined,
-    );
-    return () => {
-      vivant = false;
-    };
-  }, [utile, lib]);
-  return lib;
-}
 
-/**
- * Un gagnant du dernier tirage, en carte (21 novembre 2026, page de loterie « plus jeu ») : sa médaille,
- * lui devant sa bannière (le Gaulois seul, sans bannière), son nom, son lot en pièce et en boosters dessinés, et le billet
- * tiré (gagné, ou acheté avant le 24 novembre 2026). Rien de plus que ce que le serveur a noté.
- */
-function CarteDuGagnant({ rang, part, billet, lot, lib }: { rang: Rang; part: PartDeLoterie; billet: number; lot: LotDeLoterie | null; lib: Awaited<ReturnType<typeof chargerLesBannieres>> | null }) {
-  const tenue = useMemo(() => lireTenue(part.tenue), [part.tenue]);
-  const scene = useMemo(() => (lib && part.banniere && tenue ? lib.sceneDeLaBanniere(part.banniere, tenue) : null), [lib, part.banniere, tenue]);
-  const seul = useMemo(() => (tenue && !scene ? casesDuGaulois(tenue) : null), [tenue, scene]);
-  return (
-    <li class="loterie-jeu-gagnant" data-rang={rang} data-moi={part.moi ? "" : undefined}>
-      <span class="loterie-jeu-gagnant-medaille">
-        <Piece cle={`medaille|${rang}`} planche={() => medaille(rang)} />
-        <Px t={NOMS_DES_RANGS[rang]} couleur="doux" dit={NOMS_DES_RANGS[rang]} />
-      </span>
-      <span class="loterie-jeu-gagnant-image" aria-hidden="true">
-        {scene ? <Toile largeur={scene.largeur} hauteur={scene.hauteur} cases={scene.cases} echelle={2} /> : seul ? <Toile largeur={GAULOIS_LARGEUR} hauteur={GAULOIS_HAUTEUR} cases={seul} echelle={2} /> : null}
-      </span>
-      <span class="loterie-jeu-gagnant-nom">
-        {part.nom}
-        {part.moi ? " (vous)" : ""}
-      </span>
-      {lot && (
-        <span class="loterie-jeu-gagnant-lot">
-          <StateresEnPixels n={lot.gain} />
-          <span class="loterie-jeu-gagnant-boosters" aria-hidden="true">
-            {POCHETTES_GAGNEES.flatMap((sorte) => Array.from({ length: lot.pochettes[sorte] }, (_, k) => <Piece key={`${sorte}-${k}`} cle={`petit|${sorte}`} planche={() => petitBooster(sorte)} />))}
-          </span>
-          <span class="sr-only">, {pochettesDuLot(lot).join(", ")}</span>
-        </span>
-      )}
-      <span class="pochette-note">billet {billet < part.gratuits ? "gagné" : "acheté"}</span>
-    </li>
-  );
-}
 
-/**
- * Le dernier tirage : la scène animée, ses gagnants en cartes, et le bouton pour le revoir. `nouveau` : la première visite
- * après le tirage, où il se montre en tête de la page, comme un événement.
- */
-function DernierTirage({ dernier, lots, nouveau = false }: { dernier: NonNullable<MaLoterie["dernier"]>; lots: readonly LotDeLoterie[]; nouveau?: boolean }) {
-  const [lecture, setLecture] = useState(0);
-  const [enCours, setEnCours] = useState(false);
-  const podium = gagnants(dernier.parts);
-  const semaine = semaineDuTirage(dernier.tirage);
-  const lib = useLibDesBannieres(podium.some((g) => g.part.banniere !== null));
-
-  // La première fois que ce navigateur voit ce tirage, il se joue seul ; ensuite, le bilan attend.
-  useEffect(() => {
-    let vu: string | null = null;
-    try {
-      vu = localStorage.getItem(CLE_DU_TIRAGE_VU);
-      localStorage.setItem(CLE_DU_TIRAGE_VU, dernier.tirage);
-    } catch {
-      // Sans stockage, le tirage se joue à chaque ouverture : rien de grave.
-    }
-    if (vu !== dernier.tirage && podium.length > 0 && motionAllowed()) {
-      setEnCours(true);
-      setLecture(1);
-    }
-  }, [dernier.tirage]);
-
-  // Un garde-fou : quoi qu'il arrive au dessin, le podium écrit paraît au plus tard quatre secondes après la fin prévue.
-  useEffect(() => {
-    if (!enCours) return;
-    const minuterie = setTimeout(() => setEnCours(false), (dureeDuTirage(podium.length) + 4) * 1000);
-    return () => clearTimeout(minuterie);
-  }, [enCours, lecture]);
-
-  if (dernier.parts.length === 0) return null;
-  return (
-    <section class="loterie-bloc loterie-jeu-dernier jeu-ecran-cadre jeu-n9" data-nouveau={nouveau ? "" : undefined} aria-labelledby="loterie-dernier-titre" data-testid="loterie-dernier">
-      <div class="loterie-jeu-ruban" aria-hidden="true">
-        <span class={`jeu-ruban ${nouveau ? "" : "jeu-ruban-bleu"} jeu-n9`}>
-          <Px t={nouveau ? "Le tirage a eu lieu" : "Dernier tirage"} couleur="creme" relief="ombre" muet />
-        </span>
-      </div>
-      <div class="loterie-bloc-tete">
-        <div>
-          <h3 id="loterie-dernier-titre" class="loterie-jeu-date">
-            <span class="sr-only">{nouveau ? "Le tirage a eu lieu : " : "Dernier tirage : "}</span>
-            <Px t={majuscule(jourEnMots(dernier.tirage))} dit={majuscule(jourEnMots(dernier.tirage))} />
-          </h3>
-          <p class="pochette-note">
-            Points du {jourCourt(semaine.debut)} au {jourCourt(semaine.fin)}, {nombre(totalDesBillets(dernier.parts))} billets.
-          </p>
-        </div>
-        <BoutonDesBoosters
-          t="Revoir le tirage"
-          disabled={enCours}
-          onClick={() => {
-            reveillerLeSon();
-            setEnCours(true);
-            setLecture((n) => n + 1);
-          }}
-          testid="loterie-revoir"
-        />
-      </div>
-      <SceneDeLoterie parts={dernier.parts} lots={lots} tirage lecture={lecture} onFini={() => setEnCours(false)} />
-      {/* Les gagnants en cartes : cachés pendant que la scène les dévoile, pour ne pas les dire avant elle, puis annoncés aux
-          lecteurs d'écran quand ils paraissent. */}
-      <div aria-live="polite">
-        {!enCours && podium.length > 0 && (
-          <ol class="loterie-podium loterie-jeu-gagnants" aria-label="Le podium du tirage" data-testid="loterie-podium">
-            {podium.map((g) => (
-              <CarteDuGagnant key={g.rang} rang={g.rang} part={g.part} billet={g.billet} lot={lots.find((l) => l.rang === g.rang) ?? null} lib={lib} />
-            ))}
-          </ol>
-        )}
-      </div>
-      {!enCours && <TableDesParts parts={dernier.parts} fait titre="Toutes les parts du dernier tirage" />}
-    </section>
-  );
-}
 
 const majuscule = (texte: string): string => texte.charAt(0).toUpperCase() + texte.slice(1);
 
@@ -811,12 +484,13 @@ export default function LoterieDuMardi({ actif }: { actif: boolean }) {
   const { ma: loterie } = etat;
   const semaine = semaineDuTirage(loterie.tirage);
   const gagnees = boostersGagnesEnMots(loterie.bons);
-  const dernier = loterie.dernier ? <DernierTirage key={loterie.dernier.tirage} dernier={loterie.dernier} lots={loterie.lots} nouveau={dernierNouveau} /> : null;
   return (
     <div class="loterie loterie-jeu" data-testid="loterie">
-      {dernierNouveau && dernier}
-
-      <CompteARebours heure={loterie.heure} tirage={loterie.tirage} releve={loterie.releve} enAttente={enAttente} />
+      <TheatreDeLaLoterie
+        ma={loterie}
+        nouveau={dernierNouveau}
+        fronton={<CompteARebours heure={loterie.heure} tirage={loterie.tirage} releve={loterie.releve} enAttente={enAttente} />}
+      />
 
       {gagnees.length > 0 && (
         <p class="loterie-gagnees loterie-jeu-bulle jeu-bulle jeu-n9" data-testid="loterie-gagnees">
@@ -830,12 +504,6 @@ export default function LoterieDuMardi({ actif }: { actif: boolean }) {
         </p>
       )}
 
-      <section aria-labelledby="loterie-parts-titre" class="loterie-prochain loterie-jeu-scene jeu-ecran-cadre jeu-n9">
-        <h3 id="loterie-parts-titre" class="sr-only">
-          Les lots et les parts du prochain tirage
-        </h3>
-        <SceneDeLoterie parts={loterie.parts} lots={loterie.lots} />
-      </section>
       <MesBillets ma={loterie} />
       <MesBoosters
         ma={loterie}
@@ -848,6 +516,7 @@ export default function LoterieDuMardi({ actif }: { actif: boolean }) {
 
       <div class="loterie-jeu-plis jeu-ecran-cadre jeu-n9">
         {loterie.parts.length > 0 && <TableDesParts parts={loterie.parts} fait={false} titre="Toutes les parts du prochain tirage" />}
+        {loterie.dernier && loterie.dernier.parts.length > 0 && <TableDesParts parts={loterie.dernier.parts} fait titre="Toutes les parts du dernier tirage" />}
         {/* Les règles et les lots en toutes lettres : la scène les dessine, ce pli les écrit. */}
         <details class="fold" data-testid="loterie-regles">
           <summary>Les règles et les lots</summary>
@@ -872,7 +541,6 @@ export default function LoterieDuMardi({ actif }: { actif: boolean }) {
         </details>
       </div>
 
-      {!dernierNouveau && dernier}
     </div>
   );
 }

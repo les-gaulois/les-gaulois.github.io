@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef } from "preact/hooks";
+import { createContext } from "preact";
+import { useContext, useEffect, useMemo, useRef } from "preact/hooks";
 import { basePath } from "../../lib/compte/api";
 import { motionAllowed } from "../../lib/fx/motion";
 import { OBJETS, memeTenue, modeleDuGaulois, objetPorte, vignetteDeLObjet, type Emplacement, type Tenue, type Vignette } from "../../lib/gaulois";
 import type { DecorDeBanniere } from "../../lib/village/decor-banniere";
 import { decrireLApercu, vignetteDuFamilier } from "../../lib/village/ecran-familiers";
 import type { Familier } from "../../lib/village/familiers";
-import { NOMS_RAYONS, RAYON_CORPS, echelleEntiere } from "../../lib/village/vestiaire-rayons";
+import { NOMS_RAYONS, RAYON_CORPS, echelleEntiere, visageNu } from "../../lib/village/vestiaire-rayons";
 import { tabKeyTarget } from "../../lib/onglets";
 import {
   BANNIERE,
@@ -18,6 +19,8 @@ import {
   RayonDesObjets,
   RayonDuCorps,
   avantLeGaulois,
+  coupeDesTeintes,
+  portrait,
   estUnRayon,
   useVestiaire,
   visageDuRayon,
@@ -76,30 +79,51 @@ const ICONES_DES_EMPLACEMENTS: Readonly<Record<OngletDuVestiaire, NomDeGrandeIco
   [BANNIERE]: "rayon-banniere",
 };
 /** La place, en pixels, du dessin dans un emplacement : il s'y agrandit d'un nombre entier de fois. */
-const PLACE_EMPLACEMENT = 44;
+const PLACE_EMPLACEMENT = 72;
+
+/** La tenue à l'écran, pour les têtes des parties du corps. */
+const LaTenue = createContext<Tenue | null>(null);
 
 /**
- * Les parties du rayon du corps en icônes (21 novembre 2026, demande du pilote : « des icônes à la place des écritures dans
- * "le corps" », dessins de Claude Fable 5.2). Le mot reste pour les lecteurs d'écran et dans la bulle du survol.
+ * La tête du vrai Gaulois du membre, cadrée sur ce que règle la partie (28 décembre 2026, demande du pilote : « la tête d'un
+ * vrai Gaulois ») : les cheveux de plus haut, les yeux ou la bouche de tout près.
  */
-const ICONES_DU_CORPS: Readonly<Record<PartieDuCorps, NomDeGrandeIcone>> = {
-  corps: "trait-corps",
-  peau: "trait-peau",
-  cheveux: "trait-cheveux",
-  couleur: "trait-couleur",
-  barbe: "trait-barbe",
-  yeux: "trait-yeux",
-  bouche: "trait-bouche",
-  cicatrice: "trait-cicatrice",
-};
+function teteDeLaPartie(partie: PartieDuCorps, tenue: Tenue): Vignette {
+  const nu = visageNu(tenue);
+  switch (partie) {
+    case "corps":
+      return portrait(tenue, 6, 48);
+    case "peau":
+      return portrait({ ...nu, cheveux: "aucun" }, 6, 28);
+    case "cheveux":
+      return portrait({ ...tenue, barbe: "aucune" }, 3, 32);
+    case "couleur":
+      return portrait({ ...tenue, cheveux: coupeDesTeintes(tenue) }, 2, 20);
+    case "barbe":
+      return portrait(tenue["barbe"] === "aucune" ? { ...tenue, barbe: "moustache" } : tenue, 12, 24);
+    case "yeux":
+      return portrait(nu, 11, 18);
+    case "bouche":
+      return portrait(nu, 18, 16);
+    case "cicatrice":
+      return portrait(tenue["cicatrice"] && tenue["cicatrice"] !== "aucune" ? nu : { ...nu, cicatrice: Object.keys(OBJETS.cicatrice).find((c) => c !== "aucune") ?? "aucune" }, 12, 18);
+  }
+}
 
-/** Une partie du corps : un bouton du kit à icône seule, d'or quand elle est ouverte. */
-const PastilleEnIcone: PastilleDuCorps = ({ partie, nom, choisie, choisir }) => (
-  <button type="button" class={`jeu-btn ${choisie ? "" : "jeu-btn-bleu"} jeu-n9 vj-partie`} aria-pressed={choisie} title={nom} onClick={choisir} data-testid={`vestiaire-partie-${partie}`}>
-    <Icone nom={ICONES_DU_CORPS[partie]} />
-    <span class="sr-only">{nom}</span>
-  </button>
-);
+/** Une partie du corps : une tuile avec la tête du Gaulois, son nom dessous, d'or quand elle est ouverte. */
+function TuileDePartie({ partie, nom, choisie, choisir }: Parameters<PastilleDuCorps>[0]) {
+  const tenue = useContext(LaTenue);
+  const tete = useMemo(() => (tenue ? teteDeLaPartie(partie, tenue) : null), [partie, tenue]);
+  return (
+    <button type="button" class="vj-tete" aria-pressed={choisie} onClick={choisir} data-testid={`vestiaire-partie-${partie}`}>
+      <span class="vj-tete-image" aria-hidden="true">
+        {tete && <Pixels largeur={tete.largeur} hauteur={tete.hauteur} cases={tete.cases} echelle={Math.max(1, Math.floor(99 / tete.hauteur))} />}
+      </span>
+      <Px t={nom} couleur="creme" relief="cerne" />
+    </button>
+  );
+}
+const PastilleEnTete: PastilleDuCorps = (p) => <TuileDePartie {...p} />;
 
 /** Ce que montre un emplacement : son dessin, la rareté de ce qu'il porte, et ce qu'il dit aux lecteurs d'écran. */
 interface VueDEmplacement {
@@ -184,7 +208,7 @@ function Emplacement({ vue, ouvert, onChoisir, onClavier }: { vue: VueDEmplaceme
         {vue.decor ? (
           <FondDEmplacement decor={vue.decor} />
         ) : vue.dessin ? (
-          <Pixels largeur={vue.dessin.largeur} hauteur={vue.dessin.hauteur} cases={vue.dessin.cases} echelle={echelleEntiere(vue.dessin.largeur, vue.dessin.hauteur, PLACE_EMPLACEMENT, 3)} class="vj-emplacement-dessin" />
+          <Pixels largeur={vue.dessin.largeur} hauteur={vue.dessin.hauteur} cases={vue.dessin.cases} echelle={echelleEntiere(vue.dessin.largeur, vue.dessin.hauteur, PLACE_EMPLACEMENT, 4)} class="vj-emplacement-dessin" />
         ) : (
           <span class="case-rien" />
         )}
@@ -237,7 +261,7 @@ function CarteDuVestiaire({ tenue, familier, actif }: { tenue: Tenue; familier: 
   }, [signature]);
   return (
     <div ref={racine} class="vj-image" role="img" aria-label={decrireLApercu(tenueVue, familier)} data-testid="vestiaire-carte">
-      <CarteAnimee tenue={tenueVue} fond={fond} finition={carte?.finition ?? null} cadre={carte?.cadre ?? null} familier={familier} classe="vj-carte" />
+      <CarteAnimee tenue={tenueVue} fond={fond} finition={carte?.finition ?? null} familier={familier} classe="vj-pleine" />
     </div>
   );
 }
@@ -268,6 +292,7 @@ export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
   };
   const mention = estUnRayon(ouvert) ? v.collection(ouvert) : null;
   return (
+    <LaTenue.Provider value={v.tenue}>
     <div class="vestiaire-jeu" data-testid="vestiaire">
       <div class="vj-haut">
         {/* La scène : la carte du membre, son Gaulois en essai, ses emplacements autour. */}
@@ -306,12 +331,13 @@ export default function VestiaireDuJeu({ actif }: { actif: boolean }) {
         <PanneDeLInventaire v={v} />
         {/* Les cartes du rayon ouvert, qui défilent. */}
         <div class="vj-cartes">
-          {ouvert === RAYON_CORPS && <RayonDuCorps v={v} pastille={PastilleEnIcone} apresLEssai={() => jouerUneFois(emplacementDe(RAYON_CORPS), "vj-recoit", 700)} activer={activer} />}
+          {ouvert === RAYON_CORPS && <RayonDuCorps v={v} pastille={PastilleEnTete} apresLEssai={() => jouerUneFois(emplacementDe(RAYON_CORPS), "vj-recoit", 700)} activer={activer} />}
           {ouvert === FAMILIER && v.existait && <DefileDesFamiliers {...choixDuFamilier(v)} />}
           {ouvert === BANNIERE && <ChoixDeLaBanniere v={v} actif={actif} kit={KIT_DU_DEFILE} />}
           {estUnRayon(ouvert) && ouvert !== RAYON_CORPS && <RayonDesObjets key={ouvert} v={v} emplacement={ouvert} apresLEssai={() => jouerUneFois(emplacementDe(ouvert), "vj-recoit", 700)} activer={activer} />}
         </div>
       </div>
     </div>
+    </LaTenue.Provider>
   );
 }

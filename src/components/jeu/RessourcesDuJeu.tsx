@@ -44,22 +44,22 @@ export function RessourcesDuJeu({ sentier, versLePass, versLaBourse }: { sentier
             Le pass : palier {atteint} sur {saison.paliers}
             {suivant ? `, ${motPas(suivant.fait)} sur ${suivant.cible} avant le palier ${suivant.palier}` : ", dernier palier atteint"}
           </span>
-          <Px t={`Palier ${atteint}`} couleur="doux" muet classe="jeu-capsule-palier" />
-          <span class="jeu-capsule jeu-n9" aria-hidden="true">
-            <Icone nom="xp" />
-            <span class="jeu-plein jeu-n9 jeu-plein-bleu" style={`--part:${suivant ? suivant.fait / Math.max(1, suivant.cible) : 1}`} />
-            <Px t={suivant ? `${suivant.fait}/${suivant.cible}` : `${saison.paliers}/${saison.paliers}`} couleur="creme" relief="cerne" taille="petite" muet />
+          <Icone nom="xp" />
+          <span class="hv-palier" aria-hidden="true">
+            <Px t={`Palier ${atteint}`} couleur="creme" muet />
+            <small class="tnum">{suivant ? `${suivant.fait} / ${suivant.cible} XP` : `${saison.paliers} / ${saison.paliers}`}</small>
+            <span class="hv-jauge" data-ton="bleu">
+              <i style={`--part:${suivant ? suivant.fait / Math.max(1, suivant.cible) : 1}`} />
+            </span>
           </span>
         </button>
       )}
       {solde !== null && solde > 0 && (
         // Un clic ouvre « Mes statères » (20 décembre 2026) : le bouton enveloppe la capsule, comme celui du pass.
         <button type="button" class="jeu-capsule-lien jeu-capsule-lien-bourse" onClick={versLaBourse} title="Mes statères" data-testid="jeu-bourse-lien">
-          <span class="jeu-capsule jeu-capsule-bourse jeu-n9" data-testid="jeu-bourse">
-            <span class="jeu-capsule-image" aria-hidden="true">
-              <Piece taille={24} echelle={2} />
-            </span>
-            <Px t={nombreEcrit(solde)} couleur="creme" relief="cerne" taille="petite" muet />
+          <span class="hv-bourse" data-testid="jeu-bourse" aria-hidden="true">
+            <Piece taille={24} echelle={2} />
+            <Px t={nombreEcrit(solde)} couleur="creme" relief="cerne" muet />
           </span>
           <span class="sr-only">
             {nombreEcrit(solde)} {motStatere(solde)} : voir mon relevé

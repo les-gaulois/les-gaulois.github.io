@@ -7,8 +7,8 @@ import { jeuDuHall, resumeDuCoup, type LimitesDuPupitre } from "../../../lib/vil
 import { Etiquette } from "../../jeu/Pixels";
 import { PANNE_DU_CASINO, useBourse, useEveilDuSon, useJour } from "./commun";
 import { ContexteDuCasino, gestesDeFinDeTour, type Casino } from "./contexte";
-import { Hall } from "./Hall";
-import { HallUnePage, useUnePage } from "./HallUnePage";
+import { SalleDePoker } from "./SalleDePoker";
+import { CasinoUnique } from "./CasinoUnique";
 import { Bouton, Mots, Peinture } from "./Pieces";
 import LesDes from "./Des";
 import LaMachine from "./Machine";
@@ -37,7 +37,6 @@ const JEUX_OUVERTS: Partial<Record<JeuDuCasino, () => preact.JSX.Element>> = {
   poker: LePoker,
 };
 
-const PRETS: ReadonlySet<JeuDuCasino> = new Set(Object.keys(JEUX_OUVERTS) as JeuDuCasino[]);
 
 /** « Bientôt » : un jeu du hall qui n'est pas encore à la table. */
 function Bientot({ id, retour }: { id: JeuDuCasino; retour: () => void }) {
@@ -150,35 +149,29 @@ export default function LeCasino({ etatDuServeur, relire }: { etatDuServeur: Eta
 
   const jeu = ouvert ? jeuDuHall(ouvert) : null;
   const Jeu = ouvert ? JEUX_OUVERTS[ouvert] : undefined;
-  // Le hall sur un écran, en défilé (29 novembre 2026), dès que l'écran est assez grand ; sinon le hall d'avant, qui défile.
-  const unePage = useUnePage() && !jeu && !direct;
   const versLaTable = {
     ouvrir: (): void => {
       SONS.entree();
       dernierOuvert.current = null;
       setDirect(true);
+      scrollTo({ top: 0, behavior: "auto" });
     },
   };
   return (
     <ContexteDuCasino.Provider value={casino}>
-      <section class={`jeu-ecran jeu-n9 cas-ecran cas-salle casino-jeu ${unePage ? "cas-une-page" : ""}`} aria-labelledby="cas-enseigne" ref={salle} data-testid="casino">
+      <section class={`jeu-ecran jeu-n9 cas-ecran cas-salle casino-jeu ${jeu ? "" : "cu-ecran"}`} aria-labelledby="cas-enseigne" ref={salle} data-testid="casino">
         <h3 class="sr-only" id="cas-enseigne">
           {direct ? "La grande table" : jeu ? jeu.nom : "Le casino"}
         </h3>
-        {!jeu && !direct &&
-          (unePage ? (
-            <HallUnePage etat={etat} prets={PRETS} ouvrir={ouvrir} direct={versLaTable} revenir={dernierOuvert.current} />
-          ) : (
-            <Hall etat={etat} prets={PRETS} ouvrir={ouvrir} direct={versLaTable} />
-          ))}
+        {!jeu && !direct && <CasinoUnique etat={etat} ouvrir={ouvrir} direct={versLaTable} revenir={dernierOuvert.current} />}
         {direct && (
-          <div class="cas-table">
+          <SalleDePoker>
             <div class="cas-table-tete">
               <Bouton icone="retour" nom="Retour au hall du casino" classe="cas-retour" onClick={fermer} />
               <Etiquette t="Le casino ne prend rien" ton="or" dit="Le casino ne prend rien : tout ce qui est misé va aux joueurs" />
             </div>
             <LaGrandeTable key={`direct-${reprise}`} />
-          </div>
+          </SalleDePoker>
         )}
         {jeu && (
           <div class="cas-table">

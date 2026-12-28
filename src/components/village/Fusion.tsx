@@ -1,3 +1,5 @@
+import type { Tenue } from "../../lib/gaulois";
+import { ForgeEnScene } from "./ForgeEnScene";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ServerError, basePath, call } from "../../lib/compte/api";
 import { errorMessage } from "../../lib/compte/errors";
@@ -29,17 +31,15 @@ import {
   type Creuset,
 } from "../../lib/village/fusion";
 import { echelleEntiere } from "../../lib/village/vestiaire-rayons";
-import { Etiquette, PetiteIcone, Px } from "../jeu/Pixels";
+import { PetiteIcone, Px } from "../jeu/Pixels";
 import type { Issue } from "./BoutiqueDialogue";
 import { MarqueDeRarete, Pixels } from "./BoutiquePixels";
 import { Ruban } from "./BoutiqueDuJeu";
 import { preparerLeSon, useSonDuJeu } from "./Carillon";
-import { CarteDeCosmetique } from "./CarteDeCosmetique";
 import { DefileDesObjets, type ObjetDuDefile } from "./DefileDesObjets";
 import { imageEnCases } from "./ImageEnCases";
 import { BoutonDesBoosters, FenetreDuBooster, RareteEnPixels, RefusDuBooster, ResultatDuBooster } from "./KitDesBoosters";
 import { Moule, type DessinDuMoule } from "./Moule";
-import { casesDuChaudron } from "./SentierDessins";
 
 /**
  * La fusion, premier atelier de « La forge » (demande du pilote, 16 novembre 2026) : le membre pose trois de ses objets
@@ -199,7 +199,7 @@ function carteAFondre(objet: ObjetAFondre, creuset: Creuset): ObjetDuDefile {
  * de gauche à droite », sans les onglets des raretés). La rareté fondue est celle du creuset, ou, creuset vide, celle de la
  * carte du milieu ; poser un objet d'une autre rareté recommence le creuset, et le bouton le dit avant l'appui.
  */
-export function Fusion({ fusion, onForge, onRelire }: { fusion: FusionDeLaForge; onForge: (forge: MaForge) => void; onRelire: () => Promise<void> }) {
+export function Fusion({ fusion, tenue, onForge, onRelire }: { tenue: Tenue | null; fusion: FusionDeLaForge; onForge: (forge: MaForge) => void; onRelire: () => Promise<void> }) {
   const [milieu, setMilieu] = useState<string | null>(null);
   const [creuset, setCreuset] = useState<Creuset>([]);
   const [dialogue, setDialogue] = useState<Creuset | null>(null);
@@ -240,7 +240,6 @@ export function Fusion({ fusion, onForge, onRelire }: { fusion: FusionDeLaForge;
   const suivante = rareteSuivante(rarete);
   const plein = creusetPlein(creuset, fusion);
   const manque = fusion.nombre - creuset.length;
-  const chaudron = casesDuChaudron(Math.min(1, creuset.length / fusion.nombre));
   // Ce qui manque au creuset ; une rareté sans assez d'objets, le refus de la carte du milieu le dit, en la nommant.
   const raison = plein || libres[rarete] < fusion.nombre ? null : `Posez encore ${manque} ${manque > 1 ? "objets" : "objet"}.`;
   const refus = auMilieu ? refusDeLaPose(creuset, auMilieu, fusion) : null;
@@ -269,39 +268,27 @@ export function Fusion({ fusion, onForge, onRelire }: { fusion: FusionDeLaForge;
   };
 
   return (
-    <section class="fusion fj-panneau jeu-panneau jeu-n9" style={imagesDuCreuset()} aria-labelledby="fusion-titre" data-testid="fusion">
-      <Ruban t="La fusion" bleu id="fusion-titre" />
-      <p class="fj-regle">
-        <Etiquette t={`${fusion.nombre} objets en donnent un`} ton="or" dit={`${fusion.nombre} objets d'une rareté en donnent un de la suivante`} />
-      </p>
-
-      <div class="fusion-creuset fj-creuset" data-testid="fusion-creuset">
-        <ol class="fusion-places fj-places" aria-label="Le creuset">
+    <section class="fusion" style={imagesDuCreuset()} aria-label="La fusion" data-testid="fusion">
+      <ForgeEnScene tenue={tenue} objets={creuset} places={fusion.nombre} suivante={suivante}>
+        <ol class="th-places" aria-label="Le creuset" data-testid="fusion-creuset">
           {Array.from({ length: fusion.nombre }, (_, place) => {
             const pose = creuset[place];
             return (
               <li key={place}>
                 {pose ? (
-                  <CarteDeCosmetique
-                    nom={nomDeLObjet(pose)}
-                    rarete={pose.rarete}
-                    cle={fondDeLObjet(pose.emplacement, pose.objet)}
-                    dessin={vignetteDeLObjet(pose.emplacement, pose.objet)}
-                    sansBoite
-                    bouton={{
-                      class: "fj-pose",
-                      onClick: () => {
-                        sonDuCreuset(true);
-                        setCreuset(reprendre(creuset, place));
-                      },
-                      "data-testid": "fusion-place",
+                  <button
+                    type="button"
+                    title={`Reprendre ${nomDeLObjet(pose)}`}
+                    aria-label={`${nomDeLObjet(pose)}, le reprendre`}
+                    onClick={() => {
+                      sonDuCreuset(true);
+                      setCreuset(reprendre(creuset, place));
                     }}
-                    dit={<span class="sr-only">, le reprendre</span>}
+                    data-testid="fusion-place"
                   />
                 ) : (
-                  <span class="fusion-place fusion-place-vide fj-place-vide" data-testid="fusion-place-vide">
-                    <span class="fj-plus" aria-hidden="true" />
-                    <span class="sr-only">Place vide</span>
+                  <span class="sr-only" data-testid="fusion-place-vide">
+                    Place vide
                   </span>
                 )}
               </li>
@@ -309,30 +296,23 @@ export function Fusion({ fusion, onForge, onRelire }: { fusion: FusionDeLaForge;
           })}
         </ol>
         {suivante && (
-          <div class="fusion-donne-mot fj-donne">
-            <span class="fj-chaudron" aria-hidden="true">
-              <Pixels largeur={chaudron.largeur} hauteur={chaudron.hauteur} cases={chaudron.cases} echelle={2} />
-            </span>
-            <Px t="donnent" couleur="doux" dit="donnent" />
-            <span class="case fusion-recu fj-recu" data-rarete={suivante} data-testid="fusion-suivante">
-              <span class="fusion-recu-un">1 objet</span>
-              <MarqueDeRarete rarete={suivante} />
-              <span class="fusion-recu-hasard">au hasard</span>
-            </span>
-          </div>
-        )}
-      </div>
-
-      <div class="forge-action fj-action">
-        <button ref={bouton} type="button" class="jeu-btn jeu-n9" disabled={!plein} aria-describedby={raison ? "fusion-raison" : undefined} onClick={() => setDialogue(creuset)} data-testid="fusion-fondre">
-          <Px t={`Fondre ces ${fusion.nombre} objets`} couleur="encre" dit={`Fondre ces ${fusion.nombre} objets`} />
-        </button>
-        {raison && (
-          <p id="fusion-raison" class="forge-raison fj-raison" data-testid="fusion-raison">
-            {raison}
+          <p class="th-donne" data-rarete={suivante} data-testid="fusion-suivante">
+            <Px t={`${fusion.nombre} pour 1`} couleur="creme" relief="cerne" />
+            <MarqueDeRarete rarete={suivante} />
+            <span class="sr-only">objet au hasard</span>
           </p>
         )}
-      </div>
+        <div class="th-action">
+          <button ref={bouton} type="button" class="jeu-btn jeu-n9" disabled={!plein} aria-describedby={raison ? "fusion-raison" : undefined} onClick={() => setDialogue(creuset)} data-testid="fusion-fondre">
+            <Px t={`Fondre ces ${fusion.nombre} objets`} couleur="encre" dit={`Fondre ces ${fusion.nombre} objets`} />
+          </button>
+          {raison && (
+            <p id="fusion-raison" class="th-raison" data-testid="fusion-raison">
+              {raison}
+            </p>
+          )}
+        </div>
+      </ForgeEnScene>
 
       {tous.length > 0 && auMilieu && (
         <DefileDesObjets

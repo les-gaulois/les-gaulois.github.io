@@ -1,0 +1,2631 @@
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- Le hall vivant de « Mon Gaulois » (maquette validée le 29 décembre 2026) ---------- */
+/* La carte du joueur au milieu, les parties autour, chacune une scène qui joue sous le curseur (HallVivant.tsx). La même tuile
+   (fond nuit, double filet d'or, nom en frappée) habille la barre du jeu et l'intérieur de chaque partie. Les scènes sont de
+   nuit dans les deux thèmes : l'écriture y est toujours claire. */
+:root[data-ecran="jeu"] {
+  --hv-or: #c98f12;
+  --hv-nuit: #0a1230;
+  --hv-ecart: 18px;
+  /* Le filet d'une tuile : deux points de nuit, deux points d'or, une épaisseur dessous. */
+  --hv-filet: 0 0 0 2px var(--hv-nuit), 0 0 0 4px var(--hv-or), 0 6px 0 2px var(--hv-nuit);
+}
+.hv-hall {
+  display: grid;
+  gap: var(--hv-ecart);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(9.5rem, auto);
+  width: 100%;
+  max-width: 116rem;
+  margin-inline: auto;
+}
+.hv-scenes {
+  display: contents;
+}
+.hv-hall > .jeu-replay {
+  grid-column: 1 / -1;
+}
+.hv-tuile {
+  position: relative;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: var(--hv-nuit);
+  cursor: pointer;
+  box-shadow: var(--hv-filet);
+  transition:
+    transform 0.16s steps(4),
+    box-shadow 0.16s;
+}
+/* Ce qui attend : le filet passe à l'or clair, sans halo. */
+.hv-tuile[data-attend] {
+  --hv-or: #ffd23f;
+}
+@media (hover: hover) {
+  .hv-tuile:hover {
+    z-index: 3;
+    transform: translateY(-4px);
+    box-shadow:
+      0 0 0 2px var(--hv-nuit),
+      0 0 0 5px #ffe9a8,
+      0 14px 22px 2px #050a1ecc;
+  }
+}
+.hv-tuile:active {
+  transform: translateY(3px);
+}
+.hv-tuile:focus-visible,
+.hv-tuile:has(:focus-visible) {
+  z-index: 3;
+  outline: 3px solid var(--sur-couleur);
+  outline-offset: 6px;
+}
+.hv-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.hv-scene > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+/* Le nom, sur une ombre qui monte du bas : il se lit sur la scène la plus claire. */
+.hv-nom {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  display: flex;
+  padding: 34px 12px 10px;
+  background: linear-gradient(#0a123000, #0a1230d9 78%);
+  pointer-events: none;
+}
+.hv-nom .jeu-px {
+  --jeu-p: 2px;
+}
+.hv-attente {
+  position: absolute;
+  z-index: 3;
+  top: -10px;
+  right: -8px;
+}
+.hv-carte-tiree {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  visibility: hidden;
+}
+/* Le duel a ses barres de vie en bas : son nom monte en haut. */
+.hv-tuile[data-partie="duel"] {
+  grid-column: 1 / -1;
+}
+.hv-tuile[data-partie="duel"] .hv-nom {
+  inset: 0 0 auto;
+  padding: 14px 16px 34px;
+  background: linear-gradient(#0a1230b3, #0a123000);
+}
+
+/* Le duel, fermé le temps qu'on le refasse : la case ne s'enfonce pas et le dit au passage du curseur. */
+.hv-fermee {
+  cursor: default;
+}
+.hv-bientot {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background:
+    repeating-linear-gradient(135deg, #ffd23f 0 14px, #0a1230 14px 28px) 0 0 / 100% 8px no-repeat,
+    repeating-linear-gradient(135deg, #ffd23f 0 14px, #0a1230 14px 28px) 0 100% / 100% 8px no-repeat,
+    #0a1230c4;
+  opacity: 0;
+  transition: opacity 0.18s steps(4);
+  pointer-events: none;
+}
+.hv-bientot .jeu-px {
+  --jeu-p: 3px;
+  justify-content: center;
+}
+@media (hover: hover) {
+  .hv-tuile.hv-fermee:hover {
+    transform: none;
+    box-shadow: var(--hv-filet);
+  }
+  .hv-fermee:hover .hv-bientot {
+    opacity: 1;
+  }
+}
+.hv-tuile.hv-fermee:active {
+  transform: none;
+}
+/* Sans curseur, le mot reste écrit. */
+@media (hover: none) {
+  .hv-bientot {
+    opacity: 1;
+    background-color: #0a12307a;
+  }
+}
+
+/* ---------- La tuile du milieu : la bannière du joueur, ses effets, son Gaulois et son familier ---------- */
+.hv-moi {
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  grid-column: 1 / -1;
+  grid-row: span 3;
+}
+.hv-moi-image {
+  --px: 4.2px;
+}
+/* La carte animée sans son format : la face remplit la tuile, plus de coins, de liseré ni d'inclinaison. */
+:is(.hv-moi-image, .vj-pleine) {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  .podium-carte-case {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    animation: none;
+    perspective: none;
+  }
+  .podium-carte {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+    transform: none;
+    transform-style: flat;
+  }
+  .podium-carte-face {
+    border: 0;
+  }
+  .podium-carte-fx {
+    object-fit: cover;
+    transform: none;
+  }
+  /* Le sol, sous ses pieds : une ombre longue, pour qu'il soit posé dans le décor. */
+  .podium-carte-gaulois {
+    bottom: 17%;
+    transform: none;
+    transform-style: flat;
+  }
+  .podium-carte-gaulois::before {
+    content: "";
+    position: absolute;
+    left: -14%;
+    right: -44%;
+    bottom: calc(var(--px) * -2);
+    height: calc(var(--px) * 6);
+    background: radial-gradient(closest-side, #050a1ed9, #050a1e00);
+  }
+  .podium-carte-gaulois > canvas {
+    filter: drop-shadow(0 0 1px #ffffffb0) drop-shadow(0 calc(var(--px) * 1) 0 #050a1e8c);
+  }
+  .podium-carte-familier {
+    right: auto;
+    left: calc(50% + var(--px) * 9);
+    bottom: calc(17% - var(--px) * 2 + var(--lever, 0) * var(--px) * var(--fe));
+    transform: none;
+    filter: drop-shadow(0 0 1px #ffffffb0) drop-shadow(0 calc(var(--px) * 1) 0 #050a1e8c);
+  }
+}
+@media (hover: hover) {
+  .hv-moi:hover .podium-carte-gaulois {
+    animation-duration: 1.5s;
+  }
+}
+.hv-pseudo {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  padding: 12px 16px 30px;
+  background: linear-gradient(#0a1230c9, #0a123000);
+  color: var(--sur-couleur);
+  font-size: clamp(1.25rem, 1.7vw, 2rem);
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.hv-moi .hv-nom {
+  justify-content: center;
+}
+.hv-moi-ouvrir {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  outline: none;
+}
+.hv-insignes {
+  position: absolute;
+  z-index: 3;
+  right: 24px;
+  bottom: 12px;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+/* ---------- Les chiffres, sous la carte ---------- */
+.hv-chiffres {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  container-type: inline-size;
+  gap: 6px;
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 10px 14px 6px;
+  color: #dfe6fb;
+  background: linear-gradient(#1b2658, #0d1638);
+  box-shadow: var(--hv-filet);
+}
+.hv-chiffres :is(p, .text-muted) {
+  color: #c0c9e2;
+}
+.hv-grand {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 5px;
+  align-items: center;
+}
+.hv-grand > .jeu-ic {
+  grid-row: 1 / span 2;
+}
+.hv-grand-tete {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+.hv-grand-valeur {
+  --jeu-p: 3px;
+}
+.hv-grand-suite {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+}
+.hv-grand-pied {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.hv-grand-pied > .hv-jauge {
+  flex: 1 1 auto;
+}
+.hv-grand-suite .jeu-px {
+  --jeu-p: 1.5px;
+  opacity: 0.85;
+}
+.hv-grand-suite .jeu-ic {
+  width: 24px;
+  height: 24px;
+  margin-block: -6px;
+}
+.hv-jauge {
+  display: block;
+  height: 12px;
+  padding: 2px;
+  background: #060b22;
+  box-shadow: 0 0 0 1px #ffffff2e;
+}
+.hv-jauge > i {
+  --c: #ffc83a;
+  --b: #e09410;
+  display: block;
+  width: calc(100% * var(--part));
+  height: 100%;
+  background: linear-gradient(#ffffff73 0 25%, transparent 25%) , linear-gradient(var(--c) 60%, var(--b) 60%);
+}
+.hv-jauge[data-ton="violet"] > i {
+  --c: #a77bff;
+  --b: #7a49e0;
+}
+.hv-jauge[data-ton="bleu"] > i {
+  --c: #5aa2ff;
+  --b: #2f6bff;
+}
+.hv-petits {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding-top: 7px;
+  border-top: 1px solid #ffffff24;
+}
+.hv-petit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.hv-petit > .jeu-ic {
+  width: 28px;
+  height: 28px;
+}
+/* La phrase entière est au survol : le nom court suffit ici. */
+.hv-petit > span {
+  display: grid;
+  gap: 3px;
+}
+.hv-petit .jeu-px {
+  --jeu-p: 1.5px;
+}
+.hv-petit small {
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  overflow-wrap: normal;
+  color: #c0c9e2;
+}
+.hv-chiffres .jeu-chiffres-note {
+  margin: 0;
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  text-align: right;
+}
+
+/* Un panneau étroit : les mots à une case et demie, pour que l'insigne suivant y tienne. */
+@container (max-width: 21rem) {
+  .hv-grand-tete > .jeu-px:not(.hv-grand-valeur) {
+    --jeu-p: 1.5px;
+  }
+  .hv-grand-tete {
+    gap: 7px;
+  }
+  .hv-petit > .jeu-ic {
+    width: 20px;
+    height: 20px;
+  }
+  .hv-petit {
+    gap: 4px;
+  }
+  .hv-petits {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .hv-petit .jeu-px {
+    --jeu-p: 1px;
+  }
+  .hv-petit small {
+    font-size: 0.625rem;
+  }
+}
+@container (max-width: 15rem) {
+  .hv-petit small {
+    display: none;
+  }
+}
+
+@media (min-width: 48rem) {
+  .hv-hall {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(11.5rem, auto);
+  }
+  .hv-moi {
+    grid-column: 1 / span 2;
+    grid-row: 1 / span 2;
+  }
+  .hv-chiffres {
+    grid-column: 1 / span 2;
+    grid-row: 3;
+  }
+  .hv-tuile[data-partie="duel"] {
+    grid-column: 3 / span 2;
+  }
+}
+/* Ordinateur : la carte au milieu, deux colonnes de scènes de chaque côté, tout dans l'écran. */
+@media (min-width: 64rem) {
+  .hv-hall {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.55fr) repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: auto;
+    min-height: max(calc(100dvh - var(--jeu-barre-h) - 48px), 38rem);
+  }
+  .hv-hall:has(> .jeu-replay) {
+    grid-template-rows: repeat(3, calc((max(100dvh - var(--jeu-barre-h) - 48px, 38rem) - 2 * var(--hv-ecart)) / 3));
+  }
+  .hv-moi {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+  .hv-moi-image {
+    --px: clamp(4px, calc((min(100dvh, 62vw) - 200px) / 112), 9px);
+  }
+  .hv-chiffres {
+    grid-column: 3;
+    grid-row: 3;
+  }
+  .hv-tuile[data-partie="duel"] {
+    grid-column: 1 / span 2;
+  }
+}
+@media (min-width: 64rem) and (min-height: 50rem) {
+  .hv-moi .hv-nom .jeu-px {
+    --jeu-p: 3px;
+  }
+}
+@media (min-width: 100rem) and (min-height: 58rem) {
+  .hv-nom .jeu-px {
+    --jeu-p: 3px;
+  }
+  .hv-grand-valeur {
+    --jeu-p: 4px;
+  }
+  .hv-chiffres {
+    padding: 20px 26px 14px;
+  }
+}
+
+/* ---------- La barre du jeu, dans la même matière que les tuiles ---------- */
+:root[data-ecran="jeu"] {
+  --jeu-barre-h: 64px;
+}
+.jeu-barre {
+  gap: 14px;
+  padding: 6px max(16px, calc(12 * var(--jeu-p))) 5px;
+  color: #eef2ff;
+  background: linear-gradient(#1b2658, #0a1230);
+  border-bottom: 3px solid var(--hv-or);
+}
+.jeu-barre::before {
+  content: none;
+}
+.jeu-ressources {
+  gap: 10px;
+  margin: 0;
+}
+.jeu-capsule-lien {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px 0 6px;
+  background: #0a1230;
+  box-shadow: inset 0 0 0 2px #ffffff1f;
+}
+.jeu-capsule-lien > .jeu-ic {
+  width: 36px;
+  height: 36px;
+}
+.hv-palier {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: end;
+  justify-content: space-between;
+  gap: 5px 14px;
+  min-width: 10.5rem;
+}
+.hv-palier .jeu-px {
+  --jeu-p: 1.5px;
+}
+.hv-palier small {
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: #dfe6fb;
+}
+.hv-palier .hv-jauge {
+  grid-column: 1 / -1;
+  height: 9px;
+}
+.hv-bourse {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hv-bourse .piece {
+  width: 34px;
+  height: 34px;
+  image-rendering: pixelated;
+}
+/* Les réglages : un seul groupe d'icônes, sans plaque ; le retour au site, derrière un filet. */
+.jeu-outils {
+  align-items: center;
+  gap: 0;
+  height: 44px;
+  background: #0a1230;
+  box-shadow: inset 0 0 0 2px #ffffff1f;
+}
+.jeu-outils .jeu-btn.jeu-btn-ic {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 44px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  opacity: 0.85;
+}
+.jeu-outils .jeu-btn.jeu-btn-ic[hidden] {
+  display: none;
+}
+.jeu-outils .jeu-btn-ic .jeu-pic {
+  position: static;
+  margin: 0;
+  grid-area: 1 / 1;
+}
+.jeu-outils a.jeu-btn.jeu-btn-ic {
+  border-left: 2px solid #ffffff1f;
+}
+.jeu-vers-hall-btn.jeu-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: 44px;
+  padding: 0 14px 0 8px;
+  border: 0;
+  background: #0a1230;
+  box-shadow: inset 0 0 0 2px var(--hv-or);
+}
+.jeu-vers-hall-btn.jeu-btn::before,
+.jeu-vers-hall-btn.jeu-btn::after {
+  content: none;
+}
+.jeu-vers-hall-btn.jeu-btn .jeu-pic {
+  position: static;
+}
+.jeu-vers-hall-btn.jeu-btn > .jeu-px {
+  margin: 0;
+}
+@media (hover: hover) {
+  .jeu-capsule-lien:hover,
+  .jeu-vers-hall-btn.jeu-btn:hover {
+    background: #22306b;
+    box-shadow: inset 0 0 0 2px #ffe9a8;
+  }
+  .jeu-outils .jeu-btn.jeu-btn-ic:hover {
+    background: #22306b;
+    opacity: 1;
+  }
+}
+@media (max-width: 63.99rem) {
+  .hv-palier {
+    min-width: 8rem;
+  }
+  .jeu-vers-hall-btn.jeu-btn {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 47.99rem) {
+  :root[data-ecran="jeu"] {
+    --jeu-barre-h: 112px;
+  }
+  .jeu-barre {
+    gap: 8px;
+  }
+  .jeu-ressources {
+    gap: 8px;
+    padding: 0;
+  }
+  .jeu-capsule-lien {
+    flex: 1 1 auto;
+    height: 40px;
+  }
+  .jeu-capsule-lien-bourse {
+    flex: 0 1 auto;
+  }
+  .hv-palier {
+    flex: 1;
+    min-width: 0;
+  }
+  .jeu-outils,
+  .jeu-outils .jeu-btn.jeu-btn-ic {
+    height: 40px;
+  }
+  .jeu-outils .jeu-btn.jeu-btn-ic {
+    width: 36px;
+  }
+  .hv-nom .jeu-px {
+    --jeu-p: 2px;
+  }
+}
+
+@media (max-width: 25.99rem) {
+  .jeu-capsule-lien {
+    min-width: 0;
+  }
+  .hv-palier {
+    grid-template-columns: auto;
+  }
+  .hv-palier small {
+    display: none;
+  }
+}
+
+/* ---------- L'intérieur d'une partie : sa scène en grande tuile, puis des tuiles à sa couleur ---------- */
+.hv-entete {
+  position: relative;
+  width: 100%;
+  height: clamp(11rem, 32vh, 19rem);
+  max-width: 116rem;
+  margin: 0 auto 30px;
+  background: var(--hv-nuit);
+  box-shadow: var(--hv-filet);
+  view-transition-name: partie;
+}
+.hv-entete .hv-nom {
+  inset: auto auto 0 0;
+  padding: 60px 90px 16px 20px;
+  background: radial-gradient(ellipse farthest-side at 0 100%, #0a1230e6 30%, #0a123000);
+}
+.hv-entete .hv-nom .jeu-px {
+  --jeu-p: 4px;
+}
+.hv-entete .hv-carte-tiree {
+  zoom: 0.8;
+}
+.hv-entete .hv-attente {
+  zoom: 1.2;
+}
+/* Les couleurs : `--hv-teinte` pour les tuiles et le paysage, `--hv-vif` pour ce qui ressort. */
+:root[data-partie="pochettes"] {
+  --hv-teinte: #35157a;
+  --hv-vif: #c08bff;
+}
+:root[data-partie="casino"] {
+  --hv-teinte: #6a0f22;
+  --hv-vif: #ff8d9c;
+}
+:root[data-partie="sentier"] {
+  --hv-teinte: #6b470c;
+  --hv-vif: #ffd884;
+}
+:root[data-partie="marche"] {
+  --hv-teinte: #1c5a22;
+  --hv-vif: #a6ea86;
+}
+:root[data-partie="forge"] {
+  --hv-teinte: #6b2413;
+  --hv-vif: #ffab7d;
+}
+:root[data-partie="loterie"] {
+  --hv-teinte: #6e1230;
+  --hv-vif: #ff9db4;
+}
+:root[data-partie="vitrine"] {
+  --hv-teinte: #0f5a40;
+  --hv-vif: #8be8c0;
+}
+:root[data-partie="ensemble"] {
+  --hv-teinte: #7a1c14;
+  --hv-vif: #ffb08a;
+}
+:root[data-partie="pari"] {
+  --hv-teinte: #0f5866;
+  --hv-vif: #8fe6ea;
+}
+:root[data-partie="conseil"] {
+  --hv-teinte: #26369a;
+  --hv-vif: #b4c3ff;
+}
+:root[data-partie="gaulois"] {
+  --hv-teinte: #5b2f14;
+  --hv-vif: #ffcf9a;
+}
+/* Le paysage prend la couleur de la partie. */
+:root:is([data-partie="gaulois"], [data-partie="pochettes"], [data-partie="casino"], [data-partie="sentier"], [data-partie="marche"], [data-partie="forge"], [data-partie="loterie"], [data-partie="vitrine"], [data-partie="ensemble"], [data-partie="pari"], [data-partie="conseil"]) {
+  --hv-tuile-haut: color-mix(in oklab, var(--hv-teinte) 22%, var(--sur-couleur));
+  --hv-tuile-bas: color-mix(in oklab, var(--hv-teinte) 10%, var(--sur-couleur));
+  .jeu-fond::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(color-mix(in oklab, var(--hv-teinte) 82%, transparent), color-mix(in oklab, var(--hv-teinte) 62%, #04060fcc));
+  }
+  /* Les panneaux du kit deviennent des tuiles : le double filet d'or, la couleur de la partie dedans. */
+  :is(.jeu-panneau, .jeu-ecran-cadre, .jeu-ecran):is(.jeu-n9) {
+    border-image-source: none;
+    border-color: transparent;
+    background: linear-gradient(var(--hv-tuile-haut), var(--hv-tuile-bas)) border-box;
+    box-shadow: var(--hv-filet);
+  }
+  /* Le nom d'un panneau : une plaque de la même matière, à gauche, comme le nom d'une tuile. */
+  .jeu-ruban.jeu-n9 {
+    align-items: center;
+    height: 34px;
+    padding: 0 12px;
+    border: 0;
+    background: var(--hv-nuit);
+    box-shadow: 0 0 0 2px var(--hv-or);
+  }
+  :is(.clan-ruban, .loterie-jeu-ruban, .marche-tete > .boutique-jeu-ruban, .pj-fin > .boutique-jeu-ruban, .pj-bloc > .boutique-jeu-ruban, .fj-panneau > .boutique-jeu-ruban) {
+    left: -4px;
+    top: calc(-24px - var(--bt, 12) * 1px);
+    translate: none;
+  }
+}
+:root[data-mode="sombre"]:is([data-partie="gaulois"], [data-partie="pochettes"], [data-partie="casino"], [data-partie="sentier"], [data-partie="marche"], [data-partie="forge"], [data-partie="loterie"], [data-partie="vitrine"], [data-partie="ensemble"], [data-partie="pari"], [data-partie="conseil"]) {
+  --hv-tuile-haut: color-mix(in oklab, var(--hv-teinte) 62%, #0a0d1e);
+  --hv-tuile-bas: color-mix(in oklab, var(--hv-teinte) 34%, #080a18);
+  --color-muted: color-mix(in oklab, var(--hv-vif) 45%, #eef2ff);
+}
+/* Le casino tient sur un écran : son en-tête est bas, et s'efface quand la hauteur manque. */
+:root[data-partie="casino"] .hv-entete {
+  height: 4.75rem;
+  margin-bottom: 18px;
+  .hv-nom {
+    padding-bottom: 14px;
+  }
+}
+:root[data-partie="casino"] .casino-jeu.cas-une-page {
+  --bt: 6;
+  --bb: 6;
+}
+@media (min-height: 54rem) and (min-width: 48rem) {
+  .hv-entete + .jeu-parties .casino-jeu.cas-une-page {
+    height: calc(100dvh - var(--jeu-barre-h) - 34 * var(--jeu-p) - 4.75rem - 18px);
+  }
+}
+@media (max-height: 53.99rem) {
+  :root[data-partie="casino"] .hv-entete {
+    display: none;
+  }
+}
+.clan-conseil-tete .clan-conseil-tete-note {
+  color: var(--color-muted);
+}
+.clan-conseil-tete {
+  border: 0;
+  background: linear-gradient(var(--hv-tuile-haut), var(--hv-tuile-bas));
+  box-shadow: var(--hv-filet);
+  color: var(--ecriture);
+}
+
+/* ---------- L'air de la partie ---------- */
+.hv-ambiance {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+:root[data-ecran="jeu"] .village > :not(.hv-ambiance) {
+  position: relative;
+}
+
+/* ---------- Les boutons : une petite tuile de l'accueil, et un éclat qui la traverse sous le curseur ---------- */
+:root[data-ecran="jeu"] :is(.jeu-parties, dialog) .jeu-btn.jeu-n9:not(.dl-btn, .jeu-tuile) {
+  --bt: 4;
+  --bb: 4;
+  --bl: 8;
+  --br: 8;
+  --b-haut: #ffe07a;
+  --b-bas: #f0a81c;
+  --b-filet: #ffe9a8;
+  margin: 5px;
+  align-items: center;
+  height: calc(20 * var(--jeu-p));
+  border-image-source: none;
+  border-color: transparent;
+  background: linear-gradient(var(--b-haut) 0 12%, color-mix(in oklab, var(--b-haut) 45%, var(--b-bas)) 12% 52%, var(--b-bas) 52%) border-box;
+  box-shadow:
+    0 0 0 2px var(--hv-nuit),
+    0 0 0 4px var(--hv-or),
+    0 7px 0 2px var(--hv-nuit);
+  overflow: hidden;
+  transition:
+    transform 0.12s steps(3),
+    box-shadow 0.12s;
+  > .jeu-px {
+    margin-block: 0;
+  }
+  &:is(.jeu-btn-bleu, .cas-btn-bordeaux) {
+    --b-haut: color-mix(in oklab, var(--hv-teinte, #26369a) 45%, var(--hv-vif, #b4c3ff));
+    --b-bas: color-mix(in oklab, var(--hv-teinte, #26369a) 92%, var(--sur-couleur));
+  }
+  &.jeu-btn-clair:not([aria-pressed="true"]) {
+    --b-haut: var(--sur-couleur);
+    --b-bas: #dfe5f7;
+  }
+  &.jeu-btn-rouge {
+    --b-haut: #ff7a6a;
+    --b-bas: #d0202f;
+  }
+  &.jeu-btn-ic {
+    --bl: 4;
+    --br: 4;
+    display: grid;
+    place-items: center;
+    .jeu-pic {
+      position: static;
+      margin: 0;
+      grid-area: 1 / 1;
+    }
+  }
+  &::before {
+    content: "";
+    position: absolute;
+    inset: calc(-8 * var(--jeu-p)) auto calc(-8 * var(--jeu-p)) 0;
+    width: 34px;
+    height: auto;
+    background: linear-gradient(90deg, #ffffff00, #ffffffa6 40% 60%, #ffffff00);
+    transform: translateX(-90px) skewX(-20deg);
+  }
+  &::after {
+    content: none;
+  }
+  &[hidden] {
+    display: none;
+  }
+  &:active {
+    transform: translateY(4px);
+    box-shadow:
+      0 0 0 2px var(--hv-nuit),
+      0 0 0 4px var(--hv-or),
+      0 3px 0 2px var(--hv-nuit);
+    > * {
+      transform: none;
+    }
+  }
+  &:disabled {
+    filter: grayscale(0.85) brightness(0.72);
+  }
+  &:focus-visible {
+    outline: 3px solid var(--sur-couleur);
+    outline-offset: 5px;
+  }
+}
+@media (hover: hover) {
+  :root[data-ecran="jeu"] :is(.jeu-parties, dialog) .jeu-btn.jeu-n9:not(.dl-btn, .jeu-tuile):hover:not(:disabled, :active) {
+    transform: translateY(-3px);
+    box-shadow:
+      0 0 0 2px var(--hv-nuit),
+      0 0 0 5px var(--b-filet),
+      0 11px 14px 2px #050a1ea6;
+  }
+  :root[data-ecran="jeu"]:not(.fx-off) :is(.jeu-parties, dialog) .jeu-btn.jeu-n9:not(.dl-btn, .jeu-tuile):hover:not(:disabled)::before {
+    transform: translateX(420px) skewX(-20deg);
+    transition: transform 0.7s cubic-bezier(0.3, 0, 0.4, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-ecran="jeu"] .jeu-btn.jeu-n9::before {
+    display: none !important;
+  }
+}
+
+:root[data-ecran="jeu"]::view-transition-group(partie) {
+  animation-duration: 0.42s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:root[data-ecran="jeu"]::view-transition-old(partie),
+:root[data-ecran="jeu"]::view-transition-new(partie) {
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---------- Le pass : la route qu'on parcourt ---------- */
+.rp-cadre {
+  position: relative;
+  color: #eef2ff;
+  background: var(--hv-nuit);
+  box-shadow: var(--hv-filet);
+  view-transition-name: partie;
+}
+.rp-haut {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 40px;
+  padding: 14px 22px;
+  background: linear-gradient(#3b270b, #150e0a);
+  border-bottom: 2px solid var(--hv-or);
+}
+.rp-haut small {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #f3dfb4;
+}
+.rp-titre,
+.rp-avance,
+.rp-palier {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.rp-nom {
+  --jeu-p: 4px;
+}
+.rp-dates {
+  display: grid;
+  gap: 4px;
+}
+.rp-palier {
+  gap: 8px;
+}
+.rp-grand {
+  --jeu-p: 4px;
+}
+.rp-xp {
+  width: 40px;
+  height: 40px;
+}
+.rp-jauge {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+}
+.rp-tresor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px 6px 6px;
+  border: 0;
+  background: #0a1230;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 2px var(--hv-or);
+}
+.rp-tresor:focus-visible,
+.rp-fleche:focus-visible {
+  outline: 3px solid var(--sur-couleur);
+  outline-offset: 3px;
+}
+.rp-tresor-image {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 56px;
+  background: radial-gradient(closest-side, #ffd23f8c, #ffd23f00);
+}
+.rp-tresor-mots {
+  display: grid;
+  gap: 5px;
+}
+.rp-scene {
+  position: relative;
+  height: clamp(24rem, 58vh, 38rem);
+  overflow: hidden;
+}
+.rp-toile {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.rp-defile {
+  position: absolute;
+  inset: 0;
+  overflow: auto hidden;
+  cursor: grab;
+  scrollbar-width: none;
+  user-select: none;
+}
+.rp-defile:active {
+  cursor: grabbing;
+}
+.rp-defile::-webkit-scrollbar {
+  display: none;
+}
+.rp-paliers {
+  display: flex;
+  width: max-content;
+  height: 100%;
+  margin: 0;
+  padding: 0 calc(var(--pas) * var(--e) * 1px) 0 calc((var(--depart) + var(--pas) / 2) * var(--e) * 1px);
+  list-style: none;
+}
+.rp-etape {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: calc(var(--pas) * var(--e) * 1px);
+  padding-top: 5%;
+  padding-top: 26px;
+}
+.rp-objet {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 118px;
+  animation: rp-flotte 3.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.7s);
+}
+.rp-objet > :not(.sr-only) {
+  filter: drop-shadow(0 4px 0 #3b210c8c);
+}
+@keyframes rp-flotte {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+.rp-booster {
+  --e: 2;
+}
+.rp-etape[data-etat="ferme"] .rp-booster {
+  opacity: 0.92;
+}
+.rp-etape .album-declencheur:hover {
+  background: none;
+}
+@media (hover: hover) {
+  .rp-etape:hover .rp-objet {
+    animation: rp-secoue 0.5s steps(6) infinite;
+  }
+}
+@keyframes rp-secoue {
+  25% {
+    transform: translateY(-8px) rotate(-6deg);
+  }
+  75% {
+    transform: translateY(-8px) rotate(6deg);
+  }
+}
+.rp-sceau {
+  position: absolute;
+  right: -14px;
+  bottom: 0;
+}
+.rp-plaque {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 7px 10px 6px;
+  background: #0a1230eb;
+  box-shadow: 0 0 0 2px #0a1230, 0 0 0 3px color-mix(in srgb, var(--hv-or) 80%, transparent);
+}
+.rp-plaque .jeu-px {
+  --jeu-p: 1.5px;
+}
+.rp-plaque small {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #f3dfb4;
+}
+.rp-fleche {
+  position: absolute;
+  top: 34%;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 64px;
+  border: 0;
+  background: #0a1230e0;
+  box-shadow: 0 0 0 2px #0a1230, 0 0 0 4px var(--hv-or);
+  cursor: pointer;
+}
+.rp-fleche[data-sens="avant"] {
+  left: 10px;
+}
+.rp-fleche[data-sens="apres"] {
+  right: 10px;
+}
+.rp-fleche:hover {
+  background: #22306b;
+}
+.rp-fleche > i {
+  width: 14px;
+  height: 24px;
+  background: #fff6da;
+  clip-path: polygon(0 0, 28% 0, 28% 16%, 56% 16%, 56% 33%, 100% 33%, 100% 67%, 56% 67%, 56% 84%, 28% 84%, 28% 100%, 0 100%);
+}
+.rp-fleche[data-sens="avant"] > i {
+  transform: scaleX(-1);
+}
+.rp-pied {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+}
+:root.fx-off .rp-objet {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rp-objet {
+    animation: none !important;
+  }
+}
+@media (max-width: 63.99rem) {
+  .rp-haut {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 47.99rem) {
+  .rp-haut {
+    padding: 12px;
+  }
+  .rp-titre {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .rp-avance {
+    flex-wrap: wrap;
+  }
+  .rp-jauge {
+    flex-basis: 100%;
+  }
+  .rp-fleche {
+    display: none;
+  }
+  .rp-objet {
+    height: 104px;
+  }
+}
+
+/* Aujourd'hui, au pass : chaque mission est une petite tuile avec son dessin en grand, qui s'anime sous le curseur. */
+.pass-jeu .pj-grille {
+  gap: 44px var(--hv-ecart);
+  padding-top: 24px;
+}
+@media (min-width: 62rem) {
+  .pass-jeu .pj-missions {
+    grid-column: 1 / -1;
+  }
+  .pass-jeu .pj-grille {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  .pass-jeu .pj-grille:not(:has(.pj-defi)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.pass-jeu .pj-missions-liste {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 16px;
+}
+.pass-jeu .pj-mission {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "image image" "nom nom" "suite xp";
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px 14px;
+  overflow: hidden;
+  background: #0a1230;
+  box-shadow: 0 0 0 2px #0a1230, 0 0 0 4px var(--hv-or);
+  .pj-mission-image {
+    width: auto;
+    height: 124px;
+    margin-inline: -14px;
+    background:
+      radial-gradient(ellipse 60% 90% at 50% 100%, #ffe9a88c, #ffe9a800),
+      linear-gradient(#7a4f14, #d99a2c);
+    box-shadow: inset 0 -12px 0 #8a5a2c, inset 0 -13px 0 #f0cd8a;
+  }
+  .pj-mission-nom {
+    min-height: 3.1rem;
+  }
+  .pj-coche {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+  }
+  .pj-mission-image canvas {
+    animation: rp-flotte 3.2s ease-in-out infinite;
+  }
+  &[data-faite] .pj-mission-image {
+    background:
+      radial-gradient(ellipse 60% 90% at 50% 100%, #d6ffb48c, #d6ffb400),
+      linear-gradient(#0f5a30, #37a85a);
+    box-shadow: inset 0 -12px 0 #0c4a24, inset 0 -13px 0 #9bf0a8;
+  }
+  &[data-faite] :is(.pj-mission-image, .pj-mission-nom, .pj-mission-xp) {
+    opacity: 1;
+  }
+}
+@media (hover: hover) {
+  .pass-jeu .pj-mission:hover .pj-mission-image canvas {
+    animation: rp-secoue 0.6s steps(6) infinite;
+  }
+  .pass-jeu .pj-jours > li:hover {
+    transform: translateY(-4px);
+  }
+}
+.pass-jeu .pj-etal-case .case {
+  animation: rp-flotte 4s ease-in-out infinite;
+}
+:root.fx-off .pass-jeu :is(canvas, .case) {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pass-jeu :is(canvas, .case) {
+    animation: none !important;
+  }
+}
+
+/* ---------- Le vestiaire : le Gaulois dans sa bannière, ses emplacements en tuiles, les têtes du vrai Gaulois ---------- */
+:root[data-partie="gaulois"] .hv-entete {
+  height: clamp(8rem, 19vh, 12rem);
+  margin-bottom: 22px;
+}
+.vestiaire-jeu {
+  max-width: 116rem;
+}
+.vestiaire-jeu .vj-scene {
+  --vj-px: clamp(4.8px, 0.74vh, 8.4px);
+  --vj-case: 84px;
+  width: 100%;
+  height: clamp(30rem, 62vh, 46rem);
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--hv-nuit);
+  box-shadow: var(--hv-filet);
+}
+.vestiaire-jeu .vj-haut {
+  justify-items: stretch;
+  padding: 4px;
+}
+.vestiaire-jeu .vj-gaulois,
+.vestiaire-jeu .vj-image {
+  position: absolute;
+  inset: 0;
+}
+.vestiaire-jeu :is(.vj-lueur, .vj-socle) {
+  display: none;
+}
+.vj-pleine {
+  --px: var(--vj-px);
+}
+.vj-pleine .podium-carte-gaulois {
+  bottom: 13%;
+}
+.vj-pleine .podium-carte-familier {
+  bottom: calc(13% - var(--px) * 2 + var(--lever, 0) * var(--px) * var(--fe));
+}
+.vestiaire-jeu .vj-emplacements {
+  align-content: space-evenly;
+  padding: 10px 14px;
+  background: linear-gradient(90deg, #0a1230a6, #0a123000 34% 66%, #0a1230a6);
+}
+.vestiaire-jeu .vj-emplacement {
+  --r: #8fa0d8;
+  &[data-rarete="peu-commun"] { --r: #4fd08a; }
+  &[data-rarete="commun"] { --r: #c3cee8; }
+  &[data-rarete="epique"] { --r: #b57bff; }
+  &[data-rarete="mystique"] { --r: #ff6a7c; }
+  &:is([data-rarete="legendaire"], [data-rarete="saison"]) { --r: #ffc23a; }
+  &[data-rarete="divin"] { --r: #7ff0ff; }
+  .vj-emplacement-image {
+    border: 0;
+    border-image-source: none;
+    background: radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--r) 55%, #0a1230), color-mix(in oklab, var(--r) 14%, #0a1230));
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--r) 85%, var(--sur-couleur));
+    filter: none;
+    outline: 2px solid var(--hv-nuit);
+  }
+  .vj-emplacement-dessin {
+    filter: drop-shadow(0 3px 0 #050a1e99);
+  }
+  &::before {
+    inset: -5px;
+    top: -5px;
+    left: -5px;
+    width: auto;
+    height: auto;
+    translate: none;
+    border: 0;
+    border-image-source: none;
+    box-shadow: 0 0 0 4px #ffe9a8;
+  }
+  &:hover .vj-emplacement-image {
+    transform: translateY(-4px);
+  }
+}
+.vestiaire-jeu .vj-panneau {
+  margin: 4px;
+  padding: 24px 22px 20px;
+  border: 0;
+  align-content: center;
+  min-height: 24rem;
+  background:
+    radial-gradient(ellipse 60% 70% at 50% 62%, #ffc46a52, #ffc46a00),
+    linear-gradient(var(--hv-tuile-haut), var(--hv-tuile-bas));
+  box-shadow: var(--hv-filet);
+}
+.vestiaire-jeu .vj-panneau .dc-bande {
+  border: 0;
+  background: none;
+}
+@media (min-width: 80rem) {
+  .vestiaire-jeu {
+    grid-template-columns: minmax(0, 31rem) minmax(0, 1fr);
+    column-gap: var(--hv-ecart);
+    padding: 0;
+    align-items: stretch;
+  }
+  .vestiaire-jeu .vj-haut {
+    position: static;
+  }
+}
+.vestiaire-jeu .vj-panneau .vestiaire-parties {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 7.5rem));
+  justify-content: center;
+  gap: 14px;
+  padding: 0;
+}
+.vj-tete {
+  position: relative;
+  display: grid;
+  grid-template-rows: 100px auto;
+  justify-items: center;
+  gap: 0;
+  min-width: 0;
+  padding: 0 0 9px;
+  overflow: hidden;
+  border: 0;
+  background: #0a1230;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px var(--hv-nuit), 0 0 0 4px var(--hv-or);
+  transition: transform 0.14s steps(4);
+}
+.vj-tete .jeu-px {
+  --jeu-p: 1.5px;
+  margin-top: 8px;
+}
+.vj-tete-image {
+  display: grid;
+  place-items: end center;
+  width: 100%;
+  height: 100px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 100%, #ffe9a859, #ffe9a800),
+    linear-gradient(#7a4320, #c07a3a);
+}
+.vj-tete-image {
+  position: relative;
+}
+.vj-tete-image canvas {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  max-width: none;
+  translate: -50% 0;
+  image-rendering: pixelated;
+}
+.vj-tete[aria-pressed="true"] {
+  background: #f0a81c;
+  box-shadow: 0 0 0 2px var(--hv-nuit), 0 0 0 5px #ffe9a8;
+  .vj-tete-image {
+    background:
+      repeating-conic-gradient(from 0deg at 50% 70%, #ffe27a 0 12deg, #ffc93a 12deg 24deg);
+  }
+}
+@media (hover: hover) {
+  .vj-tete:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 0 0 2px var(--hv-nuit), 0 0 0 5px #ffe9a8;
+  }
+  :root:not(.fx-off) .vj-tete:hover canvas {
+    animation: rp-flotte 0.7s steps(5) infinite;
+  }
+}
+.vj-tete:focus-visible {
+  outline: 3px solid var(--sur-couleur);
+  outline-offset: 6px;
+}
+@media (max-width: 63.99rem) {
+  .vestiaire-jeu .vj-panneau .vestiaire-parties {
+    grid-template-columns: repeat(4, minmax(0, 7.5rem));
+  }
+}
+@media (max-width: 47.99rem) {
+  .vestiaire-jeu .vj-scene {
+    --vj-case: 64px;
+    --vj-px: 3.6px;
+    height: 24rem;
+  }
+  .vestiaire-jeu .vj-panneau {
+    padding: 16px 10px;
+  }
+  .vestiaire-jeu .vj-panneau .vestiaire-parties {
+    gap: 12px;
+  }
+  .vj-tete {
+    grid-template-rows: 84px auto;
+  }
+  .vj-tete-image {
+    height: 84px;
+  }
+  .vj-tete .jeu-px {
+    --jeu-p: 1px;
+  }
+}
+
+/* ---------- La loterie : le théâtre ---------- */
+.lt-theatre {
+  position: relative;
+  color: #eef2ff;
+  background: var(--hv-nuit);
+  box-shadow: var(--hv-filet);
+  view-transition-name: partie;
+}
+/* Le fronton : une rangée d'ampoules en haut et en bas, allumées une sur deux. */
+.lt-fronton {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px 40px;
+  padding: 24px 26px;
+  background: linear-gradient(#8e1730, #4c0a1a);
+  border-bottom: 2px solid var(--hv-or);
+}
+.lt-fronton::before,
+.lt-fronton::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 6px;
+  background:
+    linear-gradient(90deg, #fff1a8 0 6px, transparent 6px) 0 0 / 36px 6px repeat-x,
+    linear-gradient(90deg, transparent 18px, #b9782a 18px 24px, transparent 24px) 0 0 / 36px 6px repeat-x;
+  animation: lt-ampoules 2.4s steps(1) infinite;
+}
+.lt-fronton::before {
+  top: 7px;
+}
+.lt-fronton::after {
+  bottom: 7px;
+}
+@keyframes lt-ampoules {
+  50% {
+    background-position:
+      18px 0,
+      -18px 0;
+  }
+}
+.lt-nom {
+  --jeu-p: 4px;
+}
+.lt-fronton .loterie-jeu-compte.jeu-panneau.jeu-n9 {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.lt-fronton .loterie-jeu-ruban {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.lt-fronton .loterie-jeu-compte-corps {
+  justify-content: flex-end;
+}
+.lt-fronton .loterie-jeu-compte-case {
+  padding: 8px 12px 6px;
+  background: #0a1230;
+  box-shadow: inset 0 0 0 2px var(--hv-or);
+}
+.lt-fronton .loterie-jeu-releve {
+  margin: 8px 0 0;
+  text-align: right;
+  color: #ffd9e0;
+}
+.lt-scene {
+  position: relative;
+  height: clamp(27rem, 66vh, 44rem);
+  overflow: hidden;
+}
+.lt-lots {
+  position: absolute;
+  left: 50%;
+  bottom: calc(8px * var(--e));
+  display: grid;
+  grid-template-columns: repeat(3, calc((var(--l) + 2) * var(--e) * 1px));
+  align-items: end;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  translate: -50% 0;
+}
+.lt-lots > li {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  grid-row: 1;
+  min-width: 0;
+  height: calc((var(--h) - 12) * var(--e) * 1px);
+  padding-inline: 8px;
+  &[data-rang="1"] {
+    --h: 66;
+    grid-column: 2;
+  }
+  &[data-rang="2"] {
+    --h: 57;
+    grid-column: 1;
+  }
+  &[data-rang="3"] {
+    --h: 50;
+    grid-column: 3;
+  }
+}
+.lt-gagnant {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(0.75rem, calc(var(--e) * 7px), 1.625rem);
+  line-height: 1.1;
+  color: #ffe9a8;
+  animation: lt-paraitre 0.35s steps(6);
+}
+@keyframes lt-paraitre {
+  from {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+.lt-lot {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+.lt-lot-boosters {
+  display: flex;
+  gap: 5px;
+}
+.lt-lot-boosters > span {
+  display: flex;
+  align-items: flex-end;
+}
+.lt-lot-boosters .pf-img {
+  width: calc(var(--w) * clamp(1px, calc(var(--e) * 0.66px), 2px));
+  height: calc(var(--h) * clamp(1px, calc(var(--e) * 0.66px), 2px));
+}
+.lt-gestes {
+  position: absolute;
+  top: calc(var(--lt-fronton, 206px) + 74px);
+  right: 9%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+/* Le ruban des parts : chacun y tient la place de ses billets. */
+.lt-ruban {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 2px solid var(--hv-or);
+}
+.lt-ruban > li {
+  --fond: color-mix(in oklab, #2f4fd0, #d03a5c calc(var(--c) * 25%));
+  position: relative;
+  display: flex;
+  flex: var(--part) 1 0;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+  height: 72px;
+  padding: 0 8px;
+  overflow: hidden;
+  background: linear-gradient(#ffffff2e 0 5px, transparent 5px), var(--fond);
+  box-shadow: inset -2px 0 0 #0a1230;
+  transition: filter 0.15s;
+}
+.lt-ruban > li:hover {
+  filter: brightness(1.2);
+}
+.lt-ruban > li[data-moi] {
+  --fond: #b97a08;
+}
+.lt-ruban .lt-tete {
+  flex: none;
+}
+.lt-part {
+  display: grid;
+  align-self: center;
+  min-width: 0;
+  white-space: nowrap;
+  color: var(--sur-couleur);
+}
+.lt-part b,
+.lt-part small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.875rem;
+}
+.lt-vous {
+  align-self: center;
+  margin-left: auto;
+}
+@media (min-width: 64rem) {
+  .loterie-jeu {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    column-gap: var(--hv-ecart);
+  }
+  .loterie-jeu > :not(.loterie-jeu-billets, .loterie-jeu-boosters) {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 63.99rem) {
+  .lt-fronton {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .lt-gestes {
+    position: static;
+    flex-flow: row wrap;
+    justify-content: center;
+    padding: 10px;
+    background: #4c0a1a;
+    border-top: 2px solid var(--hv-or);
+  }
+  .lt-fronton .loterie-jeu-compte-corps {
+    justify-content: center;
+  }
+  .lt-fronton .loterie-jeu-releve {
+    text-align: center;
+  }
+}
+@media (max-width: 47.99rem) {
+  .lt-scene {
+    height: 26rem;
+  }
+  .lt-lots {
+    bottom: 16px;
+  }
+  .lt-fronton .loterie-jeu-sablier {
+    display: none;
+  }
+  .lt-lots .jeu-px {
+    --jeu-p: 1.5px;
+  }
+  .lt-lot-boosters {
+    gap: 2px;
+  }
+  .lt-lot-boosters .pf-img {
+    width: calc(var(--w) * 1px);
+    height: calc(var(--h) * 1px);
+  }
+  .lt-lots > li {
+    padding-inline: 2px;
+  }
+  .lt-part {
+    display: none;
+  }
+  .lt-ruban > li {
+    height: 56px;
+    padding: 0 2px;
+    justify-content: center;
+  }
+  .lt-vous {
+    display: none;
+  }
+}
+:root.fx-off .lt-fronton::before,
+:root.fx-off .lt-fronton::after {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lt-fronton::before,
+  .lt-fronton::after,
+  .lt-gagnant {
+    animation: none;
+  }
+}
+
+/* ---------- Les défilés et les mots posés à côté : la même plaque de nuit au filet d'or ---------- */
+:root[data-ecran="jeu"] .jeu-parties :is(.dc-compte, .vj-mention, .familier-invite, .banniere-description, .loterie-jeu-bulle) {
+  border: 0;
+  border-image-source: none;
+  padding: 8px 16px;
+  color: #eef2ff;
+  background: var(--hv-nuit);
+  box-shadow: 0 0 0 2px var(--hv-nuit), 0 0 0 4px var(--hv-or);
+}
+:root[data-ecran="jeu"] .jeu-parties :is(.familier-invite, .loterie-jeu-bulle) a {
+  color: #ffd884;
+}
+:root[data-ecran="jeu"] .jeu-parties .dc-fleche {
+  border: 0;
+  border-radius: 0;
+  color: #fff6da;
+  background: var(--hv-nuit);
+  box-shadow: 0 0 0 2px var(--hv-nuit), 0 0 0 4px var(--hv-or);
+}
+@media (hover: hover) {
+  :root[data-ecran="jeu"] .jeu-parties .dc-fleche:not(:disabled):hover {
+    background: #22306b;
+    box-shadow: 0 0 0 2px var(--hv-nuit), 0 0 0 5px #ffe9a8;
+  }
+}
+/* À l'ouverture d'une partie, ses tuiles se posent l'une après l'autre. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-ecran="jeu"]:not(.fx-off) .jeu-parties :is(.jeu-panneau, .jeu-ecran-cadre, .vj-panneau, .vj-scene, .rp-cadre, .lt-theatre, .theatre, .hv-chiffres) {
+    animation: hv-pose 0.42s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+  }
+  :root[data-ecran="jeu"]:not(.fx-off) .jeu-parties :is(.jeu-panneau, .jeu-ecran-cadre):nth-of-type(2n) {
+    animation-delay: 0.09s;
+  }
+  :root[data-ecran="jeu"]:not(.fx-off) .jeu-parties :is(.jeu-panneau, .jeu-ecran-cadre):nth-of-type(3n) {
+    animation-delay: 0.17s;
+  }
+}
+@keyframes hv-pose {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.98);
+  }
+}
+
+/* Sur un fond toujours de nuit, l'écriture en pixels garde ses couleurs du thème sombre, dans les deux thèmes. */
+:is(.rp-cadre, .lt-theatre, .th-scene, .sp .gt-tete, .cu-salle, .pj-mission, .vj-tete, .hv-tuile, .hv-entete, .jeu-parties .vj-mention) .jeu-px > i,
+.jeu-parties .vj-mention > i {
+  background-image: var(--i-sombre);
+}
+.jeu-parties .jeu-btn .jeu-px > i {
+  background-image: var(--i);
+}
+
+/* ---------- Les grandes scènes : forge, vitrine, appel, pari, suggestions (Theatre.tsx) ---------- */
+.theatre {
+  position: relative;
+  grid-column: 1 / -1;
+  container-type: inline-size;
+  color: #eef2ff;
+  background: var(--hv-nuit);
+  box-shadow: var(--hv-filet);
+}
+.theatre + * {
+  margin-top: 26px;
+}
+.th-corps {
+  display: grid;
+}
+.th-scene {
+  position: relative;
+  min-height: clamp(26rem, 68vh, 46rem);
+  overflow: hidden;
+}
+.theatre[data-scene="veillee"] .th-scene {
+  min-height: 0;
+  height: 17rem;
+}
+.th-nom {
+  position: absolute;
+  z-index: 2;
+  top: 18px;
+  left: 20px;
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+.theatre[data-scene="veillee"] .th-nom {
+  display: none;
+}
+.th-panneau {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  padding: 18px;
+  background: var(--hv-nuit);
+}
+.th-panneau > .clan-panneau.jeu-panneau {
+  width: 100%;
+  margin: 0;
+}
+@container (min-width: 900px) {
+  .theatre[data-panneau] .th-scene,
+  .th-panneau {
+    grid-area: 1 / 1;
+  }
+  .th-panneau {
+    z-index: 3;
+    justify-self: end;
+    width: min(30rem, 38%);
+    padding: 24px 24px 24px 0;
+    background: none;
+  }
+}
+:is(.th-podium, .th-places, .th-parieurs, .th-attendent) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.theatre b {
+  font-weight: 800;
+}
+
+/* La vitrine : les trois socles, écrits et cliquables */
+.th-podium {
+  position: absolute;
+  left: 50%;
+  bottom: calc(42px * var(--e));
+  display: grid;
+  grid-template-columns: repeat(3, min(calc(92px * var(--e)), calc(33.33cqw - 2px)));
+  align-items: end;
+  translate: -50% 0;
+}
+.th-podium > li {
+  grid-row: 1;
+  &[data-rang="1"] {
+    --h: 44;
+    grid-column: 2;
+  }
+  &[data-rang="2"] {
+    --h: 32;
+    grid-column: 1;
+  }
+  &[data-rang="3"] {
+    --h: 24;
+    grid-column: 3;
+  }
+}
+.th-podium button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  width: 100%;
+  height: calc((var(--h) + 78) * var(--e) * 1px);
+  padding: 0 6px calc(5px * var(--e));
+  color: var(--sur-couleur);
+  text-shadow: 0 2px 0 var(--hv-nuit), 0 0 6px var(--hv-nuit);
+  cursor: pointer;
+}
+.th-podium b {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: clamp(0.85rem, 2cqw, 1.25rem);
+  text-overflow: ellipsis;
+}
+.th-podium small {
+  font-size: clamp(0.72rem, 1.4cqw, 0.95rem);
+}
+.theatre button:focus-visible {
+  outline: 3px solid #ffe27a;
+  outline-offset: -3px;
+}
+.vitrine-jeu-barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 28px;
+}
+
+/* La forge : le creuset est au-dessus de l'enclume, chaque place se reprend d'un clic */
+.th-places {
+  position: absolute;
+  bottom: calc(98px * var(--e));
+  left: 50%;
+  display: grid;
+  grid-template-columns: repeat(3, min(calc(52px * var(--e)), calc(33.33cqw - 2px * var(--e))));
+  translate: -50% 0;
+}
+.th-places > li {
+  height: calc(44px * var(--e));
+}
+.th-places button {
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .th-places button:hover {
+    background: radial-gradient(closest-side, rgb(255 226 122 / 0.35), transparent);
+  }
+}
+.th-donne {
+  position: absolute;
+  bottom: calc(114px * var(--e));
+  left: calc(50% + 82px * var(--e));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  white-space: nowrap;
+  --jeu-p: 3px;
+}
+.th-action {
+  position: absolute;
+  right: 0;
+  bottom: 14px;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.th-raison {
+  margin: 0;
+  padding: 4px 10px;
+  background: var(--hv-nuit);
+}
+@container (max-width: 899px) {
+  .th-donne {
+    top: 128px;
+    bottom: auto;
+    left: 20px;
+  }
+  .theatre[data-scene="forge"] .th-scene {
+    min-height: 38rem;
+  }
+  .theatre[data-scene="appel"] .th-scene {
+    min-height: 36rem;
+  }
+  .th-podium small,
+  .th-podium b {
+    font-size: 0.8rem;
+  }
+}
+
+/* L'appel : ceux qui attendent, sous leur nom */
+.th-attendent {
+  position: absolute;
+  left: 20px;
+  top: 78px;
+  display: grid;
+  gap: 8px;
+}
+.th-attendent > li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 14px;
+  padding: 8px 10px;
+  background: rgb(10 18 48 / 0.88);
+  box-shadow: inset 3px 0 0 #3fce6a;
+}
+.th-attendent a {
+  grid-area: 1 / 2 / 3 / 3;
+}
+.th-soir {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.th-soir-large {
+  min-width: calc(var(--n) * 5.5rem);
+}
+.th-soir .clan-soiree {
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 18px 0 6px;
+}
+.th-soir .clan-soiree > li {
+  padding-inline: 4px;
+}
+
+/* Le pari : la cagnotte et les parieurs */
+.th-pot {
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 18px 8px;
+  text-align: center;
+  background: var(--hv-nuit);
+  box-shadow: inset 0 0 0 2px var(--hv-or);
+  translate: -50% 0;
+  --jeu-p: 4px;
+}
+.th-pot > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.th-parieurs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  position: absolute;
+  right: 0;
+  bottom: 6px;
+  left: 0;
+  justify-content: center;
+  text-shadow: 0 2px 0 var(--hv-nuit);
+}
+.th-parieurs > li {
+  text-align: center;
+  line-height: 1.1;
+}
+.th-parieurs small {
+  display: block;
+  color: #ffe27a;
+}
+@container (min-width: 900px) {
+  .th-pot {
+    left: 32%;
+  }
+  .th-parieurs {
+    display: block;
+    height: calc(9px * var(--e));
+  }
+  .th-parieurs > li {
+    position: absolute;
+    bottom: 0;
+    left: calc(32% + var(--x) * var(--e) * 1px);
+    translate: -50% 0;
+  }
+}
+@container (max-width: 899px) {
+  .th-parieurs > li:nth-child(n + 5) {
+    display: none;
+  }
+}
+.th-mot {
+  position: absolute;
+  top: 78px;
+  left: 20px;
+  margin: 0;
+  --jeu-p: 3px;
+}
+
+/* ---------- Le casino d'un seul tenant : la molette fait avancer la salle ---------- */
+.casino-jeu.cu-ecran {
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+.cu {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+}
+.cu-piste {
+  height: calc(100vh + (var(--n) - 1) * 75vh);
+}
+.cu-salle {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  color: #eef2ff;
+  background: var(--hv-nuit);
+}
+.cu-toile {
+  cursor: pointer;
+}
+.cu-nom {
+  position: absolute;
+  top: clamp(5.5rem, 13vh, 8rem);
+  left: clamp(16px, 4vw, 64px);
+  --jeu-p: 5px;
+}
+.cu-lieu {
+  position: absolute;
+  top: calc(clamp(5.5rem, 13vh, 8rem) + 64px);
+  left: clamp(16px, 4vw, 64px);
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 16px 18px;
+  background: rgb(10 18 48 / 0.9);
+  box-shadow: 0 0 0 2px var(--hv-nuit), 0 0 0 4px var(--hv-or);
+}
+.cu-titre {
+  max-width: 19rem;
+  --jeu-p: 4px;
+}
+.vitrine-jeu-barre :is(summary, details, p) {
+  color: #fff6da;
+}
+.th-panneau .clan-pas {
+  gap: 6px;
+}
+.th-panneau .clan-pas .clan-champ-nombre {
+  min-width: 0;
+  width: 4rem;
+}
+.cu-lieux {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  display: flex;
+  gap: 6px;
+  translate: -50% 0;
+}
+.cu-lieux button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 48px;
+  overflow: hidden;
+  background: var(--hv-nuit);
+  box-shadow: inset 0 0 0 2px #46558f;
+  cursor: pointer;
+  &[aria-current] {
+    box-shadow: inset 0 0 0 3px #ffd84a;
+    translate: 0 -5px;
+  }
+  &:focus-visible {
+    outline: 3px solid #ffe27a;
+    outline-offset: 2px;
+  }
+}
+.cu-bas {
+  display: grid;
+  gap: 28px;
+  max-width: 120rem;
+  margin-inline: auto;
+  padding: 32px clamp(16px, 4vw, 64px);
+}
+.cu-bloc {
+  display: grid;
+  gap: 16px;
+}
+@media (max-width: 640px) {
+  .cu-nom {
+    display: none;
+  }
+  .cu-lieu {
+    top: 126px;
+    right: 16px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 10px 12px;
+  }
+  .cu-jouer {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .cu-titre {
+    --jeu-p: 2px;
+  }
+  .cu-lieux {
+    gap: 2px;
+  }
+  .cu-lieux button {
+    width: 41px;
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.fx-off) .cu-lieu {
+    animation: hv-pose 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+  }
+}
+/* 100vw compte la barre de défilement : la salle ne doit pas élargir la page. */
+:root:has(.cu) {
+  overflow-x: clip;
+}
+
+/* ---------- Les boosters en manège ---------- */
+.bo-cote {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 9rem;
+  width: 34%;
+  color: #fff6da;
+  cursor: pointer;
+  &[data-cote="gauche"] {
+    left: 0;
+  }
+  &[data-cote="droite"] {
+    right: 0;
+  }
+  & > span {
+    position: absolute;
+    top: 55%;
+    width: 0;
+    height: 0;
+    border: 14px solid transparent;
+    transition: translate 0.2s;
+  }
+  &[data-cote="gauche"] > span {
+    left: 20px;
+    border-right-color: #ffd84a;
+    border-left: 0;
+  }
+  &[data-cote="droite"] > span {
+    right: 20px;
+    border-left-color: #ffd84a;
+    border-right: 0;
+  }
+}
+@media (hover: hover) {
+  .bo-cote[data-cote="gauche"]:hover > span {
+    translate: -6px 0;
+  }
+  .bo-cote[data-cote="droite"]:hover > span {
+    translate: 6px 0;
+  }
+}
+.bo-choix {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 106px;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 24px;
+  pointer-events: none;
+  & > button {
+    pointer-events: auto;
+  }
+}
+.bo-nom {
+  --jeu-p: 4px;
+}
+.bo-bande {
+  position: absolute;
+  z-index: 2;
+  bottom: 14px;
+  left: 50%;
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  translate: -50% 0;
+}
+.bo-bande button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 78px;
+  background: rgb(10 18 48 / 0.8);
+  box-shadow: inset 0 0 0 2px #46558f;
+  cursor: pointer;
+  &[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 3px #ffd84a;
+    translate: 0 -5px;
+  }
+  & > b {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 22px;
+    padding: 0 5px;
+    font-size: 0.8rem;
+    line-height: 22px;
+    text-align: center;
+    color: #0a1230;
+    background: #ffd84a;
+  }
+}
+.bo-mini {
+  display: block;
+  width: 45px;
+  height: 66px;
+  background-size: 100% 100%;
+}
+.theatre[data-scene="boosters"] .th-scene {
+  min-height: clamp(34rem, 78vh, 50rem);
+}
+.jeu-ecran.bo-page {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.bo-page .bst-fiche {
+  margin-top: 44px;
+}
+@container (max-width: 899px) {
+  .bo-bande {
+    gap: 3px;
+  }
+  .bo-bande button {
+    width: min(58px, 11.4cqw);
+    height: 56px;
+  }
+  .bo-mini {
+    width: 30px;
+    height: 44px;
+  }
+  .bo-choix {
+    bottom: 82px;
+  }
+}
+
+/* ---------- L'appel : les vocaux du clan, comme sur l'accueil du nouveau site ---------- */
+.dsc-cadre {
+  color: #eef2ff;
+  background: #0a1230f2;
+  box-shadow: 0 0 0 1px #2b3a72;
+  border-radius: 10px;
+  --color-muted: #b9c5ea;
+  & .clan-heros-corps,
+  & > .clan-retour,
+  & > .clan-heros-pied {
+    margin: 0;
+    padding: 12px 16px;
+  }
+  & > .clan-retour:empty {
+    padding: 0;
+  }
+  & > .clan-heros-pied {
+    padding-top: 0;
+  }
+  & .clan-note {
+    color: #b9c5ea;
+  }
+}
+.dsc p {
+  margin: 0;
+}
+.dsc-entete {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  border-bottom: 1px solid #2b3a72;
+  font-weight: 700;
+  & small {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-left: auto;
+    font-weight: 500;
+    color: #b9c5ea;
+    white-space: nowrap;
+  }
+  & small::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #3fce6a;
+  }
+}
+.dsc-cat {
+  padding: 12px 16px 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #b9c5ea;
+}
+:is(.dsc-salons, .dsc-membres, .dsc-noms) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dsc-salons {
+  max-height: 24rem;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.dsc-salon {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-weight: 500;
+  text-align: left;
+  color: #b9c5ea;
+  &[aria-pressed] {
+    cursor: pointer;
+  }
+  &[aria-pressed="true"] {
+    color: var(--sur-couleur);
+    background: #2a3c86;
+    box-shadow: inset 0 0 0 2px #ffd84a;
+  }
+  &:focus-visible {
+    outline: 2px solid #ffe27a;
+    outline-offset: -2px;
+  }
+}
+@media (hover: hover) {
+  .dsc-salon[aria-pressed="false"]:hover {
+    color: var(--sur-couleur);
+    background: #1f2c60;
+  }
+}
+[data-actif] > .dsc-salon {
+  color: var(--sur-couleur);
+  & svg {
+    color: #3fce6a;
+  }
+}
+.dsc-nom {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsc-choisi {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #ffd84a;
+}
+.dsc-jauge {
+  display: flex;
+  overflow: hidden;
+  border-radius: 99px;
+  font-size: 0.8rem;
+  line-height: 23px;
+  color: var(--sur-couleur);
+  background: #22306a;
+  & b {
+    padding: 0 8px 0 10px;
+    font-weight: 600;
+  }
+  & i {
+    padding: 0 10px 0 11px;
+    font-style: normal;
+    background: #34478c;
+    clip-path: polygon(7px 0, 100% 0, 100% 100%, 0 100%);
+  }
+}
+.dsc-membres {
+  padding: 2px 0 8px 36px;
+  & > li {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-height: 44px;
+    color: #dfe6fb;
+  }
+}
+.dsc-rond {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--c);
+  & canvas {
+    position: absolute;
+    top: -21px;
+    left: -29px;
+    width: 96px;
+    max-width: none;
+    height: 128px;
+    image-rendering: pixelated;
+  }
+  & canvas[data-inconnu] {
+    filter: brightness(0) opacity(0.45);
+  }
+}
+.dsc-pseudo {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsc-direct {
+  padding: 0 9px;
+  border-radius: 99px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 21px;
+  color: var(--sur-couleur);
+  background: #c40f22;
+}
+.dsc-appel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 2px 0 4px 36px !important;
+  padding: 6px 8px 6px 12px;
+  border-radius: 6px;
+  background: #14402c;
+  & a {
+    padding: 5px 13px;
+    border-radius: 6px;
+    font-weight: 700;
+    color: #04170c;
+    background: #4ade80;
+  }
+}
+.dsc-releve {
+  padding: 9px 16px;
+  border-top: 1px solid #2b3a72;
+  font-size: 0.85rem;
+  color: #b9c5ea;
+}
+.dsc-compte {
+  position: absolute;
+  top: 74px;
+  left: 20px;
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-shadow: 0 1px 0 #081226, 0 0 10px #081226;
+  &::before {
+    content: "";
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    margin-right: 10px;
+    border-radius: 50%;
+    background: #3fce6a;
+  }
+}
+.dsc-noms > li {
+  position: absolute;
+  bottom: 10px;
+  left: calc(32% + var(--x) * var(--e) * 1px);
+  max-width: calc(45px * var(--e));
+  padding: 2px 9px;
+  overflow: hidden;
+  border-radius: 5px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: #0a1230e6;
+  translate: -50% 0;
+}
+@container (max-width: 899px) {
+  .dsc-noms {
+    display: none;
+  }
+}
+
+/* ---------- La grande table dans la salle du casino ---------- */
+.casino-jeu .cas-table.sp {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  max-width: none;
+  min-height: 100vh;
+  margin-left: calc(50% - 50vw);
+  padding: 92px clamp(12px, 2.5vw, 44px) 44px;
+  overflow: hidden;
+  color: #eef2ff;
+  background: var(--hv-nuit);
+}
+.sp-toile {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  image-rendering: pixelated;
+}
+.sp > :not(.sp-toile) {
+  position: relative;
+  align-self: stretch;
+  width: 100%;
+  max-width: none;
+}
+.casino-jeu .sp .gt-tete {
+  padding: 8px 14px;
+  background: rgb(10 18 48 / 0.88);
+  box-shadow: 0 0 0 2px var(--hv-nuit), 0 0 0 4px var(--hv-or);
+}
+:root:has(.sp) {
+  overflow-x: clip;
+}
+@media (max-width: 760px) {
+  .casino-jeu .cas-table.sp {
+    padding-top: 124px;
+  }
+}

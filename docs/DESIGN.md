@@ -52,3 +52,4 @@ Ce document est découpé en parties depuis le 26 novembre 2026, pour qu'une ses
 - [Accessibilité](design/46-accessibilite.md)
 - [États des données](design/47-etats-des-donnees.md)
 - [Évolutions prévues](design/48-evolutions-prevues.md)
+- [Le hall vivant de « Mon Gaulois » (29 décembre 2026)](design/49-le-hall-vivant-29-decembre-2026.md)

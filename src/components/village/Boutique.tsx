@@ -60,7 +60,7 @@ import {
   type PossedeLisible,
 } from "../../lib/village/ecran-marche";
 import { estEnRayon, lireTournante, motsDeLaCase, raisonHorsRayon, regleDeLaRotation, retourDe, type TournanteLue } from "../../lib/village/boutique-tournante";
-import { boostersGagnesEnMots, pochetteDOuverture, type PochetteDeLEtal } from "../../lib/village/etal";
+import { pochetteDOuverture, type PochetteDeLEtal } from "../../lib/village/etal";
 import { familierDe } from "../../lib/village/familiers";
 import { cleDeLObjet as fondDeLObjet } from "../../lib/village/fonds-objets";
 import { lireMaRevente, lireRevente, messageDeLaRevente, type MaRevente, type ObjetRevendable } from "../../lib/village/revente";
@@ -77,8 +77,8 @@ import { CaseObjet, Prix as PrixDuMarche } from "./MarcheCase";
 import { lireCroisement } from "../../lib/village/cours-du-marche";
 import { useModeles } from "./Modeles";
 import { DialogueAchat as DialogueOffre, DialogueChoixDemande, DialogueDemande, DialogueRevente, DialogueServir, DialogueVente } from "./MarcheDialogues";
-import { DefileDesBoosters } from "./Etal";
-import { BoutonDesBoosters, PaquetEnImage, StateresEnPixels } from "./KitDesBoosters";
+import { BoostersEnScene } from "./BoostersEnScene";
+import { BoutonDesBoosters, StateresEnPixels } from "./KitDesBoosters";
 import { DialoguePochette, Pochette } from "./Pochette";
 import { DialoguePochetteBannieres, FicheDesBannieres } from "./PochetteBannieres";
 import { DialogueFamiliers, PochetteFamiliers } from "./PochetteFamiliers";
@@ -345,7 +345,6 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
   /** Après chaque ouverture, réussie ou refusée : un bon a pu partir, la fenêtre suivante doit le savoir. */
   const puisRelire = <T,>(issue: Promise<Issue<T>>): Promise<Issue<T>> => issue.finally(relireLesGagnees);
   const avecBon = (pochette: PochetteGagnee, solde: number, prix: number): number => (gagnees[pochette] ? Math.max(solde, prix) : solde);
-  const gagneesEnMots = boostersGagnesEnMots(gagnees);
   // L'étal : la pochette dont la carte est montrée. À l'arrivée, la première gagnée à la loterie, sinon la surprise. Le
   // choix se fige dès qu'il est fait, par un clic ou par cette arrivée : il ne suit plus les pochettes gagnées, qui
   // changent pendant qu'on en ouvre une (la carte, et la fenêtre des bannières qu'elle porte, disparaîtraient).
@@ -1880,15 +1879,7 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
                 uniques viennent de leurs sections, juste dessous. Une fonction en panne n'emporte pas les autres pochettes. */}
             {rayon === RAYON_POCHETTES && (
               <>
-                {gagneesEnMots.length > 0 && (
-                  <p class="pochettes-gagnees bst-gagnes" data-testid="pochettes-gagnees">
-                    <Icone nom="loterie" />
-                    <span>Offerts ou gagnés à la loterie, à ouvrir sans rien payer : {gagneesEnMots.join(", ")}.</span>
-                  </p>
-                )}
-                {/* Les huit boosters en cartes qui défilent (29 novembre 2026, à la place de l'étal) : celui du milieu montre sa
-                    carte dessous, seule. */}
-                <DefileDesBoosters
+                <BoostersEnScene
                   choisie={pochetteSurLEtal}
                   gagnees={gagnees}
                   prix={{
@@ -1900,16 +1891,6 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
                     cadres: cosmetiques.mes?.prix ?? null,
                     effets: cosmetiques.mes?.prix ?? null,
                     modeles: modeles.etat.kind === "pret" ? modeles.etat.mes.pochette.prix : null,
-                  }}
-                  dessins={{
-                    surprise: <PaquetEnImage sorte="surprise" classe="bst-defile-paquet" />,
-                    stateres: <PaquetEnImage sorte="stateres" classe="bst-defile-paquet" />,
-                    familiers: <PaquetEnImage sorte="familiers" classe="bst-defile-paquet" />,
-                    fanions: <PaquetEnImage sorte="fanions" classe="bst-defile-paquet" />,
-                    bannieres: <PaquetEnImage sorte="bannieres" classe="bst-defile-paquet" />,
-                    cadres: <PaquetEnImage sorte="cadres" classe="bst-defile-paquet" />,
-                    effets: <PaquetEnImage sorte="effets" classe="bst-defile-paquet" />,
-                    modeles: <PaquetEnImage sorte="modeles" classe="bst-defile-paquet" />,
                   }}
                   onChoisir={setPochetteChoisie}
                 />

@@ -70,6 +70,14 @@ export function Buste({ tenue, echelle = 2, entier = false, classe = "" }: { ten
   );
 }
 
+/** La tête d'un Gaulois dans un rond (les vocaux du clan) ; sans tenue connue, une silhouette. Décorative. */
+export function TeteDuGaulois({ tenue }: { tenue: Tenue | null }) {
+  const toile = useRef<HTMLCanvasElement>(null);
+  const cases = useMemo(() => casesDuGaulois(tenue ?? TENUE_DE_DEPART), [tenue]);
+  useEffect(() => peindre(toile.current, GAULOIS_LARGEUR, GAULOIS_HAUTEUR, cases), [cases]);
+  return <canvas ref={toile} width={GAULOIS_LARGEUR} height={GAULOIS_HAUTEUR} aria-hidden="true" data-inconnu={tenue ? undefined : ""} />;
+}
+
 /** Un nom de membre : en pixels s'il s'y écrit et tient dans `auPlus` cases, sinon en lettres du site. */
 export function Nom({ nom, couleur = "texte", auPlus = 110, classe = "" }: { nom: string; couleur?: CouleurDEcriture; auPlus?: number; classe?: string }) {
   const capitales = enCapitales(nom);

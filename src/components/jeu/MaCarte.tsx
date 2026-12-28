@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { basePath, call } from "../../lib/compte/api";
 import { tenueDuServeur, type Tenue } from "../../lib/gaulois";
 import { cheminDesPaliers, NOMS_DES_INSIGNES } from "../../lib/jeu/paliers-de-victoires";
@@ -14,10 +14,11 @@ import type { CadreDeCarte } from "../../lib/fx/cadres-carte";
 import { Loading, Problem } from "../compte/common";
 import { BANNIERE_CHOISIE } from "../village/Bannieres";
 import { CarteAnimee } from "../village/CarteAnimee";
-import { suivreLaCarte } from "../village/lumiere-des-cartes";
 import InsigneDeSaison from "../village/InsigneDeSaison";
 import { InsignesDuDuelDuMembre } from "../village/duel-tableau/InsigneDuDuel";
 import type { InsigneDuPass } from "../../lib/village/contrat";
+import type { NomDeGrandeIcone } from "../../lib/jeu/icones";
+import { TuileDuVestiaire } from "./HallVivant";
 import { Icone, Insigne, Px } from "./Pixels";
 
 /**
@@ -105,124 +106,98 @@ function useChiffres(pseudo: string | null | undefined) {
   return { lu, relire: () => setFois((n) => n + 1) };
 }
 
-/** Une ligne de chiffres : icône, nom, ce qui est à droite, puis la barre ou le compteur, et une phrase en lettres du site. */
-function Ligne({ icone, nom, cote, children, dit, phrase, testid }: { icone: preact.ComponentChildren; nom: string; cote?: preact.ComponentChildren; children: preact.ComponentChildren; dit: string; phrase?: string | null; testid: string }) {
-  // Chaque chiffre suit la lumière des cartes, comme les tuiles du hall (28 novembre 2026) : sous le pointeur, son panneau
-  // penche, une lumière le suit et un reflet glisse sur son icône et son nom. Au repos, rien ne penche.
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => (ref.current ? suivreLaCarte(ref.current, false) : undefined), []);
+/** Une jauge du hall : son plein à sa vraie part dès l'affichage (une animation ne change jamais une valeur). */
+function Jauge({ part, ton }: { part: number; ton: "or" | "violet" }) {
   return (
-    <div ref={ref} class="jeu-stat" data-testid={testid}>
-      <span class="jeu-stat-halo" aria-hidden="true" />
-      {icone}
-      {/* Le nom et ce qui est à droite sur une ligne qui se replie : sur un téléphone étroit, « Sans prestige » passe sous
-          « Niveau » au lieu de le chevaucher (28 novembre 2026). */}
-      <span class="jeu-stat-tete">
-        <Px t={nom} couleur="texte" muet classe="jeu-stat-nom" />
-        {cote && <span class="jeu-stat-cote">{cote}</span>}
+    <span class="hv-jauge" data-ton={ton} aria-hidden="true">
+      <i style={`--part:${Math.max(0, Math.min(1, part))}`} />
+    </span>
+  );
+}
+
+/** Un grand chiffre : son insigne, le nombre en grand, son nom, ce qui vient ensuite à droite, puis la jauge. */
+function Grand({ image, valeur, nom, suite, part, ton, dit, testid }: { image: preact.ComponentChildren; valeur: string; nom: string; suite: preact.ComponentChildren; part: number; ton: "or" | "violet"; dit: string; testid: string }) {
+  return (
+    <div class="hv-grand" data-testid={testid} title={dit}>
+      {image}
+      <span class="hv-grand-tete" aria-hidden="true">
+        <Px t={valeur} couleur="creme" relief="cerne" muet classe="hv-grand-valeur" />
+        <Px t={nom} couleur="creme" relief="cerne" muet />
       </span>
-      <div class="jeu-stat-corps" aria-hidden="true">
-        {children}
-      </div>
+      <span class="hv-grand-pied" aria-hidden="true">
+        <Jauge part={part} ton={ton} />
+        {suite && <span class="hv-grand-suite">{suite}</span>}
+      </span>
       <p class="sr-only">{dit}</p>
-      {phrase && (
-        <p class="jeu-stat-dit" aria-hidden="true">
-          {phrase}
-        </p>
-      )}
-      <span class="jeu-stat-lumiere" aria-hidden="true" />
     </div>
   );
 }
 
-/**
- * Une barre : un tube, son plein (`part` de 0 à 1), à sa vraie part dès l'affichage (une animation ne change jamais une
- * valeur), et le chiffre toujours calé à droite, dans la partie sombre (revue de Claude Fable 5.2, 21 novembre 2026).
- */
-function Barre({ part, teinte, texte, crans = false, repere }: { part: number; teinte: "or" | "bleu" | "vert" | "violet"; texte: string; crans?: boolean; repere?: number }) {
+/** Un petit chiffre : son icône, sa valeur ; la phrase entière au survol et aux lecteurs d'écran. */
+function Petit({ icone, valeur, nom, dit, testid }: { icone: NomDeGrandeIcone; valeur: string; nom: string; dit: string; testid: string }) {
   return (
-    <div class="jeu-tube jeu-n9">
-      <div class={`jeu-plein jeu-n9 jeu-plein-${teinte} ${part <= 0 ? "jeu-plein-vide" : ""}`} style={`--part:${Math.max(0, Math.min(1, part))}`} />
-      {crans && <div class="jeu-crans" />}
-      {repere !== undefined && <i class="jeu-repere" style={`--x:${repere}`} />}
-      <Px t={texte} couleur="creme" relief="cerne" taille="petite" muet classe="jeu-px-fin" />
+    <div class="hv-petit" data-testid={testid} title={dit}>
+      <Icone nom={icone} />
+      <span aria-hidden="true">
+        <Px t={valeur} couleur="creme" relief="cerne" muet />
+        <small>{nom}</small>
+      </span>
+      <p class="sr-only">{dit}</p>
     </div>
   );
 }
 
-/** Les chiffres d'une carte. */
+/** Les chiffres sous la carte : les victoires et le niveau en grand, les autres en une ligne. */
 function MesChiffres({ c, utiliteLe }: { c: ChiffresDeCarte; utiliteLe: string | null }) {
-  const points = c.points;
+  const { points, serie, record, utilite: u, niveau: n } = c;
   const chemin = cheminDesPaliers(c.victoires);
   const taux = tauxDeVictoire(c);
   const vers = chemin.suivant;
-  const serie = c.serie;
-  const record = c.record;
-  const pions = Math.min(15, Math.max(5, record?.victoires ?? 0, serie?.victoires ?? 0));
-  const u = c.utilite;
-  const n = c.niveau;
   return (
     <>
-      <Ligne
+      <Grand
         testid="ma-carte-victoires"
-        icone={chemin.atteint ? <Insigne rang={chemin.atteint.rang} nom={`Palier de ${nombreEcrit(chemin.atteint.seuil)} victoires : ${NOMS_DES_INSIGNES[chemin.atteint.rang]}`} /> : <Icone nom="victoire" />}
-        nom="Victoires"
+        image={chemin.atteint ? <Insigne rang={chemin.atteint.rang} nom={`Palier de ${nombreEcrit(chemin.atteint.seuil)} victoires : ${NOMS_DES_INSIGNES[chemin.atteint.rang]}`} /> : <Icone nom="victoire" />}
+        valeur={nombreEcrit(c.victoires)}
+        nom={c.victoires > 1 ? "Victoires" : "Victoire"}
+        suite={
+          vers && (
+            <>
+              <Px t={`Encore ${nombreEcrit(vers.seuil - c.victoires)}`} couleur="creme" muet />
+              <Insigne rang={vers.rang} />
+            </>
+          )
+        }
+        part={chemin.part}
+        ton="or"
         dit={`${victoiresEnMots(c.victoires)} sous le tag${vers ? `, prochain palier à ${nombreEcrit(vers.seuil)}` : ", dernier palier atteint"} ; ${nombreEcrit(c.defaites)} ${c.defaites > 1 ? "défaites" : "défaite"}${taux !== null ? `, ${fmtPct(taux)} de victoires` : ""}.`}
-        phrase={`${nombreEcrit(c.defaites)} ${c.defaites > 1 ? "défaites" : "défaite"} sous le tag${taux !== null ? `, ${fmtPct(taux)} de victoires` : ""}`}
-      >
-        <Barre part={chemin.part} teinte="or" texte={vers ? `${nombreEcrit(c.victoires)} / ${nombreEcrit(vers.seuil)}` : nombreEcrit(c.victoires)} />
-        {vers && <Insigne rang={vers.rang} eteint nom={`Prochain palier : ${nombreEcrit(vers.seuil)} victoires`} classe="jeu-stat-suivant" />}
-      </Ligne>
-      {points && (
-        <Ligne
-          testid="ma-carte-points"
-          icone={<Icone nom="points" />}
-          nom="Points au clan"
-          dit={`${pointsEnMots(points.points, fmtScore)} rapportés au clan : chaque partie jouée sous le tag depuis le ${fmtDate(points.luesDepuis)} compte tous ses points, sans partage.`}
-          phrase={`Chaque partie sous le tag depuis le ${fmtDate(points.luesDepuis)} compte tous ses points, sans partage`}
-        >
-          {/* Écrit comme sur la fiche, deux décimales et les milliers séparés ; l'écriture en pixels prend l'espace simple. */}
-          <Px t={fmtScore(points.points).replace(/\u00a0/g, " ")} couleur="texte" relief="ombre" dit={pointsEnMots(points.points, fmtScore)} />
-        </Ligne>
-      )}
-      {serie && (
-        <Ligne
-          testid="ma-carte-serie"
-          icone={<Icone nom="flamme" />}
-          nom="Série"
-          cote={record ? <Px t={`Record ${record.victoires}`} couleur="doux" muet /> : undefined}
-          dit={`Série en cours : ${serie.auMoins ? "au moins " : ""}${victoiresEnMots(serie.victoires)} d'affilée sous le tag, au relevé du ${fmtDateTime(serie.releve)}${record ? ` ; record : ${record.auMoins ? "au moins " : ""}${victoiresEnMots(record.victoires)}, sur les parties lues depuis le ${fmtDate(record.luesDepuis)}` : ""}.`}
-          phrase={`${serie.auMoins ? "Au moins " : ""}${victoiresEnMots(serie.victoires)} d'affilée au relevé du ${fmtDateTime(serie.releve)}${record ? ` ; record${record.auMoins ? " d'au moins " : " de "}${victoiresEnMots(record.victoires)} depuis le ${fmtDate(record.luesDepuis)}` : ""}`}
-        >
-          <span class="jeu-pions">
-            {Array.from({ length: pions }, (_, i) => (
-              <i key={i} data-allume={i < serie.victoires ? "" : undefined} />
-            ))}
-          </span>
-        </Ligne>
-      )}
-      {u && (
-        <Ligne
-          testid="ma-carte-utilite"
-          icone={<Icone nom="utilite" />}
-          nom="Utilité"
-          dit={`Utilité moyenne : ${nombreEcrit(u.moyenne)}, sur ${nombreEcrit(u.parties)} ${u.parties > 1 ? "parties" : "partie"} à revoir ; 100 est la part moyenne d'un Gaulois${utiliteLe ? `, à jour du ${fmtDateTime(utiliteLe)}` : ""}.`}
-          phrase={`Moyenne sur ${nombreEcrit(u.parties)} ${u.parties > 1 ? "parties" : "partie"} à revoir ; 100 : la part moyenne d'un Gaulois${utiliteLe ? `, à jour du ${fmtDateTime(utiliteLe)}` : ""}`}
-        >
-          <Barre part={u.moyenne / 200} teinte="vert" texte={nombreEcrit(u.moyenne)} repere={0.5} />
-        </Ligne>
-      )}
+      />
       {n && (
-        <Ligne
+        <Grand
           testid="ma-carte-niveau"
-          icone={<Icone nom="niveau" />}
-          nom="Niveau"
-          cote={<Px t={n.legende ? "Légende" : n.prestige > 0 ? `Prestige ${n.prestige}` : "Sans prestige"} couleur="doux" muet />}
+          image={<Icone nom="niveau" />}
+          valeur={n.legende ? "Légende" : String(n.niveau)}
+          nom={n.legende ? "" : "Niveau"}
+          suite={!n.legende && n.prestige > 0 && <Px t={`Prestige ${n.prestige}`} couleur="creme" muet />}
+          part={n.legende ? 1 : n.niveau / 100}
+          ton="violet"
           dit={n.legende ? "Compte OpenFront : Légende, tout le jeu." : `Compte OpenFront, tout le jeu : niveau ${n.niveau} sur 100, ${n.prestige > 0 ? `prestige ${n.prestige}` : "sans prestige"}.`}
-          phrase="Compte OpenFront, tout le jeu"
-        >
-          <Barre part={n.legende ? 1 : n.niveau / 100} teinte="violet" crans texte={n.legende ? "Légende" : `${n.niveau} / 100`} />
-        </Ligne>
+        />
+      )}
+      {(serie || u || points) && (
+        <div class="hv-petits">
+          {serie && (
+            <Petit
+              testid="ma-carte-serie"
+              icone="flamme"
+              valeur={String(serie.victoires)}
+              nom={record ? `Série (max ${record.victoires})` : "Série"}
+              dit={`Série en cours : ${serie.auMoins ? "au moins " : ""}${victoiresEnMots(serie.victoires)} d'affilée sous le tag, au relevé du ${fmtDateTime(serie.releve)}${record ? ` ; record : ${record.auMoins ? "au moins " : ""}${victoiresEnMots(record.victoires)}, sur les parties lues depuis le ${fmtDate(record.luesDepuis)}` : ""}.`}
+            />
+          )}
+          {u && <Petit testid="ma-carte-utilite" icone="utilite" valeur={nombreEcrit(u.moyenne)} nom="Utilité" dit={`Utilité moyenne : ${nombreEcrit(u.moyenne)}, sur ${nombreEcrit(u.parties)} ${u.parties > 1 ? "parties" : "partie"} à revoir ; 100 est la part moyenne d'un Gaulois${utiliteLe ? `, à jour du ${fmtDateTime(utiliteLe)}` : ""}.`} />}
+          {points && <Petit testid="ma-carte-points" icone="points" valeur={fmtScore(points.points).replace(/\u00a0/g, " ")} nom="Points au clan" dit={`${pointsEnMots(points.points, fmtScore)} rapportés au clan : chaque partie jouée sous le tag depuis le ${fmtDate(points.luesDepuis)} compte tous ses points, sans partage.`} />}
+        </div>
       )}
     </>
   );
@@ -234,10 +209,7 @@ export default function MaCarte({
   nom,
   insignesDeSaison = [],
   versLeVestiaire,
-  aile,
-  jouer,
-  clan,
-  appel,
+  scenes,
   ecran,
 }: {
   carte: CarteDuJoueur | null;
@@ -247,14 +219,8 @@ export default function MaCarte({
   /** Les insignes des saisons du pass dont le membre a pris le dernier palier (`get_mon_sentier`), le plus récent d'abord. */
   insignesDeSaison?: readonly InsigneDuPass[];
   versLeVestiaire: () => void;
-  /** Le hall : les tuiles du Gaulois, à gauche de la carte. */
-  aile?: preact.ComponentChildren;
-  /** Le hall : les tuiles où l'on joue, sous les chiffres. */
-  jouer?: preact.ComponentChildren;
-  /** Le hall : les tuiles du clan (ce qui était au QG), sous celles où l'on joue. */
-  clan?: preact.ComponentChildren;
-  /** Le hall : la tuile « APPEL », sous les tuiles du Gaulois. */
-  appel?: preact.ComponentChildren;
+  /** Le hall : les scènes des parties (HallVivant.tsx), à côté de la carte et des chiffres. */
+  scenes?: preact.ComponentChildren;
   /** Le hall : l'écran des temps forts (29 novembre 2026, EcranDesTempsForts.tsx). */
   ecran?: preact.ComponentChildren;
 }) {
@@ -262,35 +228,23 @@ export default function MaCarte({
   const fond = carte?.banniere ? `--banniere:url("${basePath()}/bannieres/${carte.banniere}.png")` : undefined;
   const releve = lu !== "lecture" && lu.kind === "lus" ? lu.liste : null;
   return (
-    <div class={`jeu-carte ${aile || jouer ? "jeu-hall" : ""}`} data-testid="ma-carte">
-      {/* L'ordre de la page est celui du téléphone (carte, jouer, clan, tuiles du Gaulois, appel, chiffres) : le clavier le suit. */}
-      <div class="jeu-carte-gauche">
+    <div class="hv-hall" data-testid="ma-carte">
+      {/* La carte, ses chiffres, puis les parties : l'ordre du téléphone et du clavier ; sur ordinateur, la carte est au milieu. */}
+      <TuileDuVestiaire nom={nom} onSelect={versLeVestiaire}>
         {carte === null ? (
           <Loading label="Lecture de votre carte…" />
         ) : carte.tenue ? (
-          <CarteAnimee tenue={carte.tenue} fond={fond} finition={carte.finition} cadre={carte.cadre} familier={carte.familier} classe="jeu-carte-carte" nom={nom} />
+          <CarteAnimee tenue={carte.tenue} fond={fond} finition={carte.finition} familier={carte.familier} classe="hv-moi-image" />
         ) : null}
-        {/* Les insignes gagnés, sous la carte (22-23 novembre 2026) : celui de chaque saison du pass finie jusqu'au dernier
-            palier, et celui du duelliste de la semaine (`InsignesDuDuelDuMembre`, lu au serveur). Chacun ne paraît qu'une
-            fois gagné, avec son nom pour les lecteurs d'écran ; sans aucun, la plaque ne paraît pas. */}
-        <div class="jeu-carte-pied">
-          <div class="jeu-carte-insignes jeu-bulle jeu-n9" data-testid="ma-carte-insignes">
-            {insignesDeSaison.map((i) => (
-              <InsigneDeSaison key={i.saison} saison={i.saison} echelle={2} />
-            ))}
-            <InsignesDuDuelDuMembre echelle={2} />
-          </div>
-          <button type="button" class="jeu-btn jeu-n9" onClick={versLeVestiaire} data-testid="ma-carte-habiller">
-            <Px t="Habiller" couleur="encre" dit="Habiller mon Gaulois" />
-          </button>
+        {/* Les insignes gagnés (saison du pass, duelliste de la semaine), dans le coin de la tuile ; sans aucun, rien. */}
+        <div class="hv-insignes" data-testid="ma-carte-insignes">
+          {insignesDeSaison.map((i) => (
+            <InsigneDeSaison key={i.saison} saison={i.saison} echelle={2} />
+          ))}
+          <InsignesDuDuelDuMembre echelle={2} />
         </div>
-      </div>
-      {jouer}
-      {clan}
-      {aile}
-      {appel}
-      {ecran}
-      <section class="jeu-chiffres jeu-panneau jeu-n9" aria-labelledby="ma-carte-chiffres" data-testid="ma-carte-chiffres">
+      </TuileDuVestiaire>
+      <section class="hv-chiffres" aria-labelledby="ma-carte-chiffres" data-testid="ma-carte-chiffres">
         {/* Le titre ne s'affiche plus (demande du pilote, 28 novembre 2026) : les lecteurs d'écran l'entendent encore. */}
         <h3 id="ma-carte-chiffres" class="sr-only">
           Mes chiffres
@@ -316,6 +270,8 @@ export default function MaCarte({
           </p>
         )}
       </section>
+      {scenes}
+      {ecran}
     </div>
   );
 }

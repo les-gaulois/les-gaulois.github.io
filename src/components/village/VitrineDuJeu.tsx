@@ -5,6 +5,7 @@ import { chercherDansLaVitrine, lireVitrine, type GauloisVitrine } from "../../l
 import { Loading, Problem, messageOf } from "../compte/common";
 import { Etiquette, Px } from "../jeu/Pixels";
 import { BoutonDesBoosters, FenetreDuBooster } from "./KitDesBoosters";
+import { VitrineEnScene } from "./VitrineEnScene";
 import { CartesDeLaVitrine, type FenetreDeLaVitrine } from "./Vitrine";
 
 /**
@@ -88,6 +89,14 @@ export default function VitrineDuJeu({ actif }: { actif: boolean }) {
   const classee = tous.some((g) => g.rang !== undefined);
   return (
     <div class="vitrine-jeu" data-testid="vitrine-jeu">
+      <VitrineEnScene
+        gaulois={tous}
+        voir={(g) => {
+          setCherche("");
+          requestAnimationFrame(() => document.querySelectorAll<HTMLButtonElement>('.vitrine-jeu [data-testid="vitrine-ouvrir"]')[tous.indexOf(g)]?.click());
+        }}
+      />
+      <div class="vitrine-jeu-barre">
       <div class="vitrine-jeu-recherche">
         <label for="vitrine-cherche" class="vitrine-jeu-etiquette">
           <Px t="Chercher un Gaulois" couleur="doux" muet />
@@ -109,6 +118,7 @@ export default function VitrineDuJeu({ actif }: { actif: boolean }) {
           </p>
         </details>
       )}
+      </div>
       <CartesDeLaVitrine gaulois={trouves} enGrand Fenetre={FenetreDuJeu} moi={<Etiquette t="Moi" ton="rouge" classe="vitrine-moi" dit="Moi" />} rang={(n) => <Etiquette t={n === 1 ? "1er" : `${n}e`} ton={n <= 3 ? "or" : "bleu"} classe="vitrine-rang" />} />
     </div>
   );

@@ -8,6 +8,7 @@ import type { ClanWeekFile } from "../../../lib/semaine-du-clan";
 import { Icone, Px } from "../../jeu/Pixels";
 import { Piece } from "../BoutiquePixels";
 import type { LeClan } from "./donnees";
+import { SceneDuPari, placeDuParieur } from "./ScenesDuClan";
 import { Buste, CarteDuMembre, ficheDe, tenueDe, type GauloisDuClan } from "./gaulois";
 import { Barre, Bouton, Panneau, Retour, SansDonnees } from "./kit";
 
@@ -37,10 +38,20 @@ export default function PariDeLaSemaine({ clan, gaulois }: { clan: LeClan; gaulo
   const semaines = predictions ? closedWeeks(predictions.week, predictions.closed) : null;
   return (
     <div class="clan-jeu" data-testid="clan-pari">
+      {predictions && (
+        <SceneDuPari
+          gaulois={gaulois}
+          pot={predictions.pot}
+          parieurs={[...predictions.stakes].sort((a, b) => b.stake - a.stake).slice(0, 4).map((m) => m.name)}
+          pose={predictions.placed}
+          panneau={<Pronostic clan={clan} p={predictions} passee={semaines?.past ?? null} />}
+        >
+          <CagnotteEnScene p={predictions} />
+        </SceneDuPari>
+      )}
       {goal && <Objectif goal={goal} semaine={clan.semaine} />}
       {semaines?.current && semaines.current.guesses.length > 0 && <SemaineEnCours week={semaines.current} semaine={clan.semaine} gaulois={gaulois} />}
-      {predictions && <Pronostic clan={clan} p={predictions} passee={semaines?.past ?? null} />}
-      {predictions && <Cagnotte p={predictions} gaulois={gaulois} />}
+      {predictions && predictions.stakes.length > 4 && <Cagnotte p={predictions} gaulois={gaulois} />}
       {semaines?.past && <SemainePassee week={semaines.past} semaine={clan.semaine} gaulois={gaulois} />}
     </div>
   );
@@ -180,6 +191,30 @@ function Pronostic({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: 
       )}
       <Retour clan={clan} cles={["pronostic"]} />
     </Panneau>
+  );
+}
+
+/** La cagnotte écrite au-dessus de son tas, et chaque parieur sous son nom (jamais son pronostic). */
+function CagnotteEnScene({ p }: { p: Predictions }) {
+  const mises = [...p.stakes].sort((a, b) => b.stake - a.stake).slice(0, 4);
+  return (
+    <>
+      <p class="th-pot" data-testid="clan-cagnotte">
+        <span>
+          <Piece taille={24} echelle={2} />
+          <Px t={fmtInt(p.pot)} couleur="or" relief="cerne" dit={`La cagnotte : ${fmtCount(p.pot, "statère")}`} />
+        </span>
+        <small class="tnum">{p.count > 0 ? fmtCount(p.count, "pronostic") : "Personne n'a encore parié"}</small>
+      </p>
+      <ul class="th-parieurs" data-testid="clan-mises">
+        {mises.map((m, i) => (
+          <li key={`${m.name}-${m.mine}`} data-moi={m.mine ? "" : undefined} style={`--x:${placeDuParieur(i, mises.length)}`}>
+            <b>{m.mine ? "Vous" : m.name}</b>
+            <small class="tnum">{fmtInt(m.stake)}</small>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

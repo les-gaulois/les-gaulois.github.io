@@ -427,7 +427,8 @@ function Siege({ p, bord, e, maintenant, gagnant, revele }: { p: PlaceDeLaTable;
 }
 
 function Salle({ e, decalage, maintenant, etroit, vitrine }: { e: EtatDeLaTable; decalage: number; maintenant: number; etroit: boolean; vitrine: boolean }) {
-  const j = useJour();
+  // La grande table se joue toujours dans la salle de nuit.
+  const j = useJour() && vitrine;
   const sonore = useContext(Sonore);
   const ref = useRef<HTMLElement>(null);
   const fond = useRef<HTMLCanvasElement>(null);
@@ -437,7 +438,7 @@ function Salle({ e, decalage, maintenant, etroit, vitrine }: { e: EtatDeLaTable;
   // La salle et la table se repeignent quand la salle change de taille (le grand écran, une fenêtre tournée) ou de thème.
   useLayoutEffect(() => {
     if (!w || !h || !fond.current || !plateau.current) return;
-    versLaToile(fond.current, peindreLaSalle(pair(w) / 2, pair(h) / 2, j, etroit));
+    if (vitrine) versLaToile(fond.current, peindreLaSalle(pair(w) / 2, pair(h) / 2, j, etroit));
     versLaToile(plateau.current, peindreLaGrandeTable(pair(w) / 2, pair(h) / 2, j, etroit));
   }, [w, h, j, etroit]);
   // Les Gaulois en pixels entiers : deux fois plus grands sur un ordinateur, trois fois en grand écran. Une salle plus
@@ -456,7 +457,7 @@ function Salle({ e, decalage, maintenant, etroit, vitrine }: { e: EtatDeLaTable;
   const angles = ANGLES[n]!;
   const bordDe = (place: number): Point => pointDuBord(forme, angles[Math.max(0, ordre.indexOf(place))] ?? 90);
   const devantDe = (place: number): Point => versLe(bordDe(place), centre, etroit ? 0.34 : 0.24);
-  const miseDe = (place: number): Point => versLe(bordDe(place), centre, etroit ? 0.66 : 0.6);
+  const miseDe = (place: number): Point => versLe(bordDe(place), centre, etroit ? 0.66 : vitrine ? 0.6 : 0.42);
   const ou = useRef({ bordDe, devantDe, miseDe });
   ou.current = { bordDe, devantDe, miseDe };
 
