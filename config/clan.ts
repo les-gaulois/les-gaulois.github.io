@@ -39,12 +39,12 @@ export const clan = {
   },
 
   /**
-   * Fiche du clan constatée dans le jeu le 5 novembre 2026 (voir
-   * docs/API_AUDIT.md). À remettre à jour si le clan change de statut.
+   * Le clan est ouvert à tous, sans validation : dit par le pilote le
+   * 28 décembre 2026 (sur invitation jusque-là, docs/API_AUDIT.md). À remettre à jour si le clan change de statut.
    */
   join: {
-    inviteOnly: true,
-    checkedOn: "2026-11-05",
+    inviteOnly: false,
+    checkedOn: "2026-12-28",
   },
 
   /**

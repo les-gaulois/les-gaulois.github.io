@@ -4,7 +4,7 @@
  * par le pilote le 14 novembre 2026, sur le modèle du message d'un autre robot (« Ho ! Un nouveau membre ! », les tickets
  * pour rejoindre le clan, le vocal, le Staff et les membres certifiés, « ramener d'autres compagnons »).
  *
- * Ici, ce qui se calcule sans réseau ni dessin : retrouver le salon général et celui des tickets à leur nom, les droits qu'il
+ * Ici, ce qui se calcule sans réseau ni dessin : retrouver le salon général à son nom, les droits qu'il
  * y faut, les conseils, et le message. Les appels sont dans `arrivees-discord.ts`, l'image dans `arrivees-general-image.ts`.
  *
  * Le robot ne garde rien ici non plus : le salut part juste après l'image de « nouveaux », une fois, et seulement si elle est
@@ -33,8 +33,6 @@ export function channelKey(name: string): string {
 
 /** Le salon général : son nom, décorations retirées. */
 export const GENERAL_KEYS: readonly string[] = ["general"];
-/** Le salon des tickets, où le robot « Le Gaulois » pose son guichet : son nom, décorations retirées. */
-export const TICKET_KEYS: readonly string[] = ["ticket", "tickets"];
 
 /** Un salon écrit du serveur, le seul type où le robot poste. */
 export const TEXT_CHANNEL = 0;
@@ -55,23 +53,6 @@ export type ChannelSearch = { found: GuildChannel } | { found: null; count: numb
 export function findChannel(channels: readonly GuildChannel[], keys: readonly string[]): ChannelSearch {
   const matches = channels.filter((c) => c.type === TEXT_CHANNEL && keys.includes(channelKey(c.name)));
   return matches.length === 1 && matches[0] ? { found: matches[0] } : { found: null, count: matches.length };
-}
-
-const VIEW_CHANNEL = 1n << 10n;
-
-/**
- * Le salon est-il ouvert à tous les membres du serveur ? Non si ses réglages retirent « Voir le salon » à tout le monde
- * (`@everyone`, dont le numéro est celui du serveur). Les tickets que le robot « Le Gaulois » ouvre pour chaque joueur sont
- * ainsi fermés, et l'un d'eux peut garder le nom « ticket » si son renommage échoue : le bouton ne doit jamais y mener.
- */
-export function openToEveryone(channel: GuildChannel, guildId: string): boolean {
-  const everyone = channel.permission_overwrites.find((o) => o.id === guildId);
-  if (!everyone) return true;
-  try {
-    return (BigInt(/^[0-9]+$/.test(everyone.deny) ? everyone.deny : "0") & VIEW_CHANNEL) === 0n;
-  } catch {
-    return false;
-  }
 }
 
 /** Les salons du serveur tels que Discord les donne : seulement ce dont le robot a besoin, le reste est ignoré. */
@@ -118,10 +99,11 @@ export interface GeneralTip {
 
 /**
  * Les deux conseils. Ils étaient quatre, repris du message que le pilote a montré le 14 novembre 2026 ; le 27 décembre 2026,
- * il a retiré « Une question ? » et « Amuse-toi bien », et mis sous l'image un bouton qui ouvre le formulaire du ticket.
+ * il a retiré « Une question ? » et « Amuse-toi bien ». Le 28, le clan s'est ouvert à tous, sans validation : le premier conseil
+ * mène au site, plus au ticket.
  */
 export const GENERAL_TIPS: readonly GeneralTip[] = [
-  { icone: "porte", titre: "Rejoindre le clan", texte: "Clique sur le bouton juste sous l'image" },
+  { icone: "porte", titre: "Viens sur le site", texte: "Clan ouvert à tous, clique dessous" },
   { icone: "feu", titre: "Viens en vocal", texte: "Pour jouer avec les autres Gaulois" },
 ];
 
@@ -233,28 +215,22 @@ export const GENERAL_GIF_FILENAME = "bienvenue-gaulois.gif";
 /** Le bon nom pour ces octets : un GIF commence toujours par « GIF8 ». */
 export const generalFilename = (image: Uint8Array): string => (String.fromCharCode(...image.subarray(0, 4)) === "GIF8" ? GENERAL_GIF_FILENAME : GENERAL_FILENAME);
 
-/** Le bouton, écrit comme le pilote l'a demandé. */
-export const JOIN_LABEL = "REJOINDRE LE CLAN";
+/** Le bouton de l'accueil du site, le premier : c'est lui que montre la flèche de l'image. */
+export const SITE_LABEL = "VISITER LE SITE";
+export const JOIN_LABEL = "Rejoindre le clan";
 
 export interface LinkButton {
   label: string;
   url: string;
 }
 
-/** L'adresse d'un salon du serveur : un clic l'ouvre dans Discord. */
-export const channelUrl = (guildId: string, channelId: string): string => `https://discord.com/channels/${guildId}/${channelId}`;
-
-/**
- * Les boutons de secours, quand « Le Gaulois » n'a pas pu poster l'image avec son bouton à formulaire (`arrivees-robot.ts`).
- * Des liens seulement : « REJOINDRE LE CLAN » mène au salon des tickets s'il a été trouvé, sinon à la page Rejoindre du site,
- * car l'image parle toujours de ce bouton.
- */
-export function generalButtons(guildId: string, ticketChannelId: string | null, siteUrl: string): LinkButton[] {
-  const buttons: LinkButton[] = [];
-  if (ticketChannelId) buttons.push({ label: JOIN_LABEL, url: channelUrl(guildId, ticketChannelId) });
-  else if (siteUrl) buttons.push({ label: JOIN_LABEL, url: `${siteUrl.replace(/\/$/, "")}/rejoindre` });
-  if (siteUrl) buttons.push({ label: "Le site du clan", url: siteUrl });
-  return buttons;
+/** Les deux boutons, des liens vers le site : son accueil, puis la page Rejoindre et ses étapes. */
+export function generalButtons(siteUrl: string): LinkButton[] {
+  if (!siteUrl) return [];
+  return [
+    { label: SITE_LABEL, url: siteUrl },
+    { label: JOIN_LABEL, url: `${siteUrl.replace(/\/$/, "")}/rejoindre` },
+  ];
 }
 
 /**

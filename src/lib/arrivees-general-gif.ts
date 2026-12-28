@@ -4,7 +4,7 @@
  * deux panneaux animés, et cinq Gaulois de membres en grand, dans leur tenue du moment avec leur familier : chacun son tour
  * lève les bras, saute et dit un mot d'accueil différent.
  *
- * Deux panneaux : « Rejoindre le clan », au bord bleu blanc rouge qui tourne, sa porte qui s'ouvre et sa flèche vers le
+ * Deux panneaux : « Viens sur le site », au bord bleu blanc rouge qui tourne, sa porte qui s'ouvre et sa flèche vers le
  * bouton ; « Viens en vocal », son feu qui danse et ses braises. Rien ne clignote. La première vue dit déjà tout : c'est elle
  * que montre Discord à qui a coupé les GIF.
  *

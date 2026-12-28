@@ -10,9 +10,8 @@
  * d'aucun joueur.
  *
  * Juste après l'image, il salue aussi le nouveau venu dans le salon général du serveur, en le mentionnant, avec une seconde
- * image, un GIF, et deux conseils (`arrivees-general.ts`, demandé par le pilote le 14 novembre 2026). « Le Gaulois » le poste,
- * pour son bouton (`arrivees-robot.ts`) ; ce robot-ci ne le fait lui-même qu'en secours. Il trouve ce salon à son nom ;
- * il n'y lit rien et n'y retire rien.
+ * image, un GIF, et deux conseils (`arrivees-general.ts`, demandé par le pilote le 14 novembre 2026). Ses
+ * boutons mènent au site. Il trouve ce salon à son nom ; il n'y lit rien et n'y retire rien.
  *
  * L'ordre protège le salon : l'image d'abord, puis le retrait du message de Discord. Si le retrait échoue, le passage suivant
  * retrouve l'image à son nom de fichier et ne retire que le message : jamais deux images pour une arrivée. Et rien n'est posté
@@ -34,10 +33,8 @@ import {
   type Decor,
   type Phrase,
 } from "./arrivees";
-import { findChannel, generalFilename, GENERAL_KEYS, generalButtons, generalPayload, missingGeneralPermissions, openToEveryone, readChannels, TICKET_KEYS } from "./arrivees-general";
-import type { SalutAPoster } from "./arrivees-robot";
+import { findChannel, generalFilename, GENERAL_KEYS, generalButtons, generalPayload, missingGeneralPermissions, readChannels } from "./arrivees-general";
 import { APPLICATION_ID as GAL_APPLICATION_ID } from "./discord-commande";
-import type { EnvoiDuRobot } from "./marche-robot";
 
 export const DISCORD_API = "https://discord.com/api/v10";
 /**
@@ -246,11 +243,6 @@ export interface GeneralDeps {
    * accueillies, pour ne pas reprendre le lieu de la précédente. `gaulois` : combien ont été proposés au dessin.
    */
   render: (drawing: ArrivalDrawing, avatar: Buffer | null, seed: string, avant: readonly string[]) => Promise<{ image: Uint8Array; gaulois: number }>;
-  /**
-   * Fait poster le salut par « Le Gaulois », avec le bouton qui ouvre le formulaire du ticket (`arrivees-robot.ts`). Absent, ou
-   * refusé avant l'envoi : le robot des arrivées poste lui-même, avec un lien vers les tickets.
-   */
-  poster?: (salut: SalutAPoster) => Promise<EnvoiDuRobot>;
   /** La description de l'image, pour les lecteurs d'écran. `fullName` : le nom entier du joueur ; `gaulois` : voir `render`. */
   alt: (fullName: string, gaulois: number, anime: boolean) => string;
   /** L'adresse du site, pour le bouton sous l'image. */
@@ -458,9 +450,9 @@ export async function arrivalsPass(deps: ArrivalsDeps): Promise<ArrivalsResult> 
 
   // Le salon général, cherché une fois par passage, au premier salut : `undefined` tant qu'on ne l'a pas cherché, `null` s'il
   // n'y a pas de salut à faire à ce passage (pas de salon de ce nom, droits qui manquent, refus de Discord).
-  let general: { channelId: string; ticketId: string | null } | null | undefined = deps.general ? undefined : null;
+  let general: { channelId: string } | null | undefined = deps.general ? undefined : null;
   let greeted = 0;
-  const generalTarget = async (): Promise<{ channelId: string; ticketId: string | null } | null> => {
+  const generalTarget = async (): Promise<{ channelId: string } | null> => {
     if (general !== undefined) return general;
     general = null;
     const listed = await api.get(`/guilds/${guildId}/channels`);
@@ -485,19 +477,7 @@ export async function arrivalsPass(deps: ArrivalsDeps): Promise<ArrivalsResult> 
       log(`::warning::Salon général : il manque au robot ${quoted(missingThere)} dans ce salon (Modifier le salon, Permissions) : pas de salut tant que ces droits manquent. L'image de « nouveaux » part quand même.${who}`);
       return null;
     }
-    // Le salon des tickets, seulement parmi les salons ouverts à tous : jamais le ticket privé d'un joueur.
-    const tickets = findChannel(
-      channels.filter((c) => openToEveryone(c, guildId)),
-      TICKET_KEYS,
-    );
-    if (!tickets.found) {
-      log(
-        tickets.count === 0
-          ? "Salon général : aucun salon ouvert à tous ne s'appelle « ticket » ou « tickets », le bouton « REJOINDRE LE CLAN » mène à la page Rejoindre du site."
-          : `Salon général : ${tickets.count} salons ouverts à tous s'appellent « ticket », le bouton « REJOINDRE LE CLAN » mène à la page Rejoindre du site. Un seul doit porter ce nom.`,
-      );
-    }
-    general = { channelId: search.found.id, ticketId: tickets.found?.id ?? null };
+    general = { channelId: search.found.id };
     return general;
   };
   /** Salue le nouveau venu dans le salon général. Une fois : sans réponse ou refus de Discord, le salut n'est pas renvoyé. */
@@ -514,19 +494,7 @@ export async function arrivalsPass(deps: ArrivalsDeps): Promise<ArrivalsResult> 
     }
     const filename = generalFilename(drawn.image);
     const alt = deps.general.alt(fullName, drawn.gaulois, filename.endsWith(".gif"));
-    if (deps.general.poster && target.ticketId) {
-      const envoi = await deps.general.poster({ salon: target.channelId, joueur: userId, arrivee: messageId, guichet: target.ticketId, alt, image: drawn.image });
-      if (envoi.etat === "poste") {
-        greeted++;
-        return;
-      }
-      if (envoi.etat === "panne") {
-        log(`::warning::Salon général : « Le Gaulois » n'a pas dit si le salut est parti (${envoi.raison}), il ne sera pas renvoyé.`);
-        return;
-      }
-      log(`::warning::Salon général : le bouton « REJOINDRE LE CLAN » mène au salon des tickets sans ouvrir le formulaire : ${envoi.raison}.`);
-    }
-    const payload = generalPayload(userId, alt, generalButtons(guildId, target.ticketId, deps.general.siteUrl), filename);
+    const payload = generalPayload(userId, alt, generalButtons(deps.general.siteUrl), filename);
     const posted = await api.postImage(`/channels/${target.channelId}/messages`, payload, drawn.image, filename);
     if (posted && posted.status >= 200 && posted.status < 300) {
       greeted++;

@@ -11,7 +11,7 @@ import { RECORD_LABELS } from "../../src/lib/records-discord";
 import type { ClanRecords } from "../../src/lib/results";
 import { NOMBRES_DES_RAPPELS } from "../../src/lib/boosters-discord";
 import { objetsDesBoosters } from "../../src/lib/boosters-objets";
-import { DISCORD_EMOJIS, EMOJI_DU_BLASON, EMOJIS_DES_BOOSTERS, EMOJIS_DES_ROLES, VIGNETTE_ICONES } from "../../src/lib/emojis-discord";
+import { DISCORD_EMOJIS, EMOJIS_DES_BOOSTERS, EMOJIS_DES_ROLES, VIGNETTE_ICONES } from "../../src/lib/emojis-discord";
 import { rolesImageAlt } from "../../src/lib/roles-discord";
 import type { RankedClan } from "../../src/lib/stats";
 import { parseCommandes } from "../../supabase/functions/code-discord/index";
@@ -239,7 +239,7 @@ describe("l'index des commandes", () => {
     expect(index.guichet).toEqual({ image: expect.stringMatching(/^\/commandes\/guichet\.png\?v=[0-9a-f]{12}$/), alt: guichetImageAlt(), page: "/rejoindre" });
     expect(parseCommandes(JSON.parse(JSON.stringify(index)))).toEqual({ clan: index.clan, records: index.records, carte: index.carte, guichet: index.guichet, guide: index.guide, rivaux: index.rivaux, roles: { ...index.roles, gif: null, altGif: null }, boosters: { ...index.boosters, gif: null }, rappels: index.rappels, objets: Object.fromEntries(Object.entries(index.objets).map(([cle, [nom, v]]) => [cle, { nom, image: `/commandes/objet-${cle.replace("/", "-")}.png?v=${v}` }])), emojis: index.emojis, vignettes: index.vignettes });
     // Les émojis et les vignettes du robot, chacun à son adresse versionnée.
-    expect(index.emojis.map((e) => e.name)).toEqual([...DISCORD_EMOJIS.map((e) => e.name), ...EMOJIS_DES_BOOSTERS.map((e) => e.name), ...EMOJIS_DES_ROLES.map((e) => e.name), EMOJI_DU_BLASON]);
+    expect(index.emojis.map((e) => e.name)).toEqual([...DISCORD_EMOJIS.map((e) => e.name), ...EMOJIS_DES_BOOSTERS.map((e) => e.name), ...EMOJIS_DES_ROLES.map((e) => e.name)]);
     expect(index.vignettes.map((v) => v.name)).toEqual([...VIGNETTE_ICONES]);
   });
 

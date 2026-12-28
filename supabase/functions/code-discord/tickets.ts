@@ -246,7 +246,7 @@ const COLORS = { blue: 0x0b5fff, muted: 0x5469ae, red: 0xff1a2e } as const;
 
 /**
  * Les trois demandes du guichet de DraftBot (« Recrutement ? Une question ? Un joueur Cheat ? »), chacune avec son
- * formulaire. L'aide du recrutement reprend les étapes de la page Rejoindre du site (le clan est sur invitation).
+ * formulaire. L'aide du recrutement reprend les étapes de la page Rejoindre du site (le clan est ouvert à tous).
  */
 export const KINDS: Record<TicketKind, KindSpec> = {
   recrutement: {
@@ -262,7 +262,7 @@ export const KINDS: Record<TicketKind, KindSpec> = {
       { id: "profil", label: "Lien du profil OpenFront", short: "Lien du profil OpenFront", style: 1, required: false, max: 120, placeholder: "https://openfront.io/player/…", link: true },
       { id: "mot", label: "Remarque", short: "Remarque", style: 2, required: false, max: 500, placeholder: "Facultatif" },
     ],
-    help: `Dans le jeu : section Clans, onglet Rechercher, [GAL], puis « Demander une invitation ». Un officier vous répond. Les étapes : <${JOIN_URL}>`,
+    help: `Dans le jeu : section Clans, onglet Rechercher, [GAL], puis « Rejoindre le clan ». Il est ouvert à tous. Les étapes : <${JOIN_URL}>`,
   },
   question: {
     button: "Poser une question",

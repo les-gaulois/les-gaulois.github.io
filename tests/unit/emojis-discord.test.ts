@@ -3,7 +3,6 @@ import { DISCORD_EMOJIS, EMOJIS_DES_BOOSTERS, EMOJIS_DES_ROLES, EMOJI_SIZE, emoj
 import { GUICHET_ROWS } from "../../src/lib/guichet-image";
 import { ICONES_PARTIES, ICONE_DEMI, ICONE_PLEIN } from "../../src/lib/icones-parties";
 import { PANEL_ROLES as SITE_PANEL_ROLES } from "../../src/lib/roles-discord";
-import { BLASON_PIXEL } from "../../supabase/functions/code-discord/bienvenue";
 import { appEmojis, buttonEmoji, ensureEmojis, toBase64, vignetteUrl } from "../../supabase/functions/code-discord/emojis";
 import { PANEL_EMOJIS, PANEL_ROLES, type CommandIndex, type DiscordCall, type DiscordReply, type Deps } from "../../supabase/functions/code-discord/index";
 import { KINDS, TICKET_EMOJIS, TICKET_KINDS, panelMessage as deskPanel, welcomeMessage } from "../../supabase/functions/code-discord/tickets";
@@ -49,7 +48,7 @@ describe("les émojis et les vignettes que dessine le site", () => {
 
   it("dessine les vignettes dans la case sombre des images, et donne leur adresse versionnée à l'index", () => {
     for (const icone of VIGNETTE_ICONES) expect(vignetteSvg(icone)).toContain(`width="${VIGNETTE_SIZE}"`);
-    expect(emojiEntries().map((e) => e.name)).toEqual([...[...DISCORD_EMOJIS, ...EMOJIS_DES_BOOSTERS, ...EMOJIS_DES_ROLES].map((e) => e.name), BLASON_PIXEL]);
+    expect(emojiEntries().map((e) => e.name)).toEqual([...DISCORD_EMOJIS, ...EMOJIS_DES_BOOSTERS, ...EMOJIS_DES_ROLES].map((e) => e.name));
     expect(tousLesEmojis().at(-1)!.svg).toContain(`width="${EMOJI_SIZE}" height="${EMOJI_SIZE}"`);
     expect(new Set(tousLesEmojis().map((e) => e.name)).size).toBe(tousLesEmojis().length);
     for (const entry of emojiEntries()) expect(entry.image).toMatch(new RegExp(`^/commandes/emojis/${entry.name}\\.png\\?v=[0-9a-f]{12}$`));

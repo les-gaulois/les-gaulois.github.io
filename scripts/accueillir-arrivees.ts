@@ -36,7 +36,6 @@ try {
   const { ambianceDe, GENERAL_TIPS, generalAlt, greeters, motsDAccueil } = await import("../src/lib/arrivees-general");
   const { GENERAL_GAULOIS_MAX, renderGeneral } = await import("../src/lib/arrivees-general-image");
   const { renderSalutGif } = await import("../src/lib/arrivees-general-gif");
-  const { posterLeSalut } = await import("../src/lib/arrivees-robot");
   const { lireFamiliersDesJoueurs } = await import("../src/lib/familiers-joueurs");
   const { avecOuSansGaulois, gauloisDuPassage } = await import("../src/lib/gaulois-envois");
   const { loadMembers } = await import("../src/lib/data");
@@ -85,8 +84,6 @@ try {
         return { image, gaulois };
       },
       alt: (fullName, gaulois, anime) => generalAlt(fullName, clan.tag, gaulois, anime),
-      // « Le Gaulois » poste le salut : son bouton ouvre le formulaire du ticket.
-      ...(serveur.url && serveur.key ? { poster: (salut) => posterLeSalut({ ...serveur, fetch }, salut) } : {}),
       siteUrl: clan.links.site,
     },
   });

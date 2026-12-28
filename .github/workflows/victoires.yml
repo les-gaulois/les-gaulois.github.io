@@ -116,7 +116,7 @@ jobs:
       # dépôt : le salon dit lui-même ce qui reste à faire. Une panne de Discord ne bloque rien : le passage suivant réessaie.
       # Juste après chaque image, il salue aussi le nouveau venu dans le salon général, avec un GIF où cinq Gaulois du village le
       # saluent : leurs tenues se lisent au serveur du site (SUPABASE_URL, SUPABASE_SECRET_KEY) ; sans eux, l'image part sans
-      # Gaulois. La fonction code-discord le poste, pour que son bouton ouvre le formulaire du ticket.
+      # Gaulois. Ses boutons mènent au site.
       - name: Accueillir les arrivées sur Discord
         continue-on-error: true
         timeout-minutes: 4

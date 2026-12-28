@@ -679,7 +679,7 @@ test("parcours principal", async ({ page }, testInfo) => {
   // Rejoindre.
   await page.goto("/rejoindre");
   await expect(page.getByTestId("join-steps").locator("li")).toHaveCount(4);
-  await expect(page.getByRole("heading", { name: "Demandez une invitation" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Rejoignez le clan" })).toBeVisible();
 
   expect(apiCalls, "aucun appel à l'API OpenFront depuis le navigateur").toEqual([]);
 });

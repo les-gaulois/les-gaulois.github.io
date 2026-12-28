@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   channelKey,
-  channelUrl,
   findChannel,
   GENERAL_FILENAME,
   GENERAL_KEYS,
@@ -10,11 +9,9 @@ import {
   generalAlt,
   generalButtons,
   generalPayload,
-  openToEveryone,
   greeters,
   missingGeneralPermissions,
   readChannels,
-  TICKET_KEYS,
   type GuildChannel,
 } from "../../src/lib/arrivees-general";
 import { ICONES_PARTIES } from "../../src/lib/icones-parties";
@@ -42,12 +39,6 @@ describe("le salon général, retrouvé à son nom", () => {
     expect(findChannel([channel("100000000000000001", "discussion")], GENERAL_KEYS)).toEqual({ found: null, count: 0 });
   });
 
-  it("trouve le salon des tickets, au singulier ou au pluriel", () => {
-    expect(findChannel([channel("100000000000000001", "・「📩」ticket")], TICKET_KEYS).found?.id).toBe("100000000000000001");
-    expect(findChannel([channel("100000000000000001", "tickets")], TICKET_KEYS).found?.id).toBe("100000000000000001");
-    expect(findChannel([channel("100000000000000001", "ticket-1234")], TICKET_KEYS).found).toBeNull();
-  });
-
   it("lit les salons tels que Discord les donne, et ignore ce qui n'a pas la forme attendue", () => {
     const body = [
       { id: "100000000000000001", type: 0, name: "général", position: 3, permission_overwrites: [{ id: GUILD, type: 0, allow: "0", deny: "2048" }, { id: 5 }] },
@@ -71,7 +62,7 @@ describe("le salon général, retrouvé à son nom", () => {
 
 describe("le message du salon général", () => {
   it("ne mentionne que le nouveau venu : sa mention est le seul texte, et rien d'autre ne peut sonner", () => {
-    const payload = generalPayload(USER, "ALT", generalButtons(GUILD, "100000000000000009", "https://les-gaulois.github.io"));
+    const payload = generalPayload(USER, "ALT", generalButtons("https://les-gaulois.github.io"));
     expect(payload).toEqual({
       content: `<@${USER}>`,
       allowed_mentions: { parse: [], users: [USER] },
@@ -80,8 +71,8 @@ describe("le message du salon général", () => {
         {
           type: 1,
           components: [
-            { type: 2, style: 5, label: "REJOINDRE LE CLAN", url: `https://discord.com/channels/${GUILD}/100000000000000009` },
-            { type: 2, style: 5, label: "Le site du clan", url: "https://les-gaulois.github.io" },
+            { type: 2, style: 5, label: "VISITER LE SITE", url: "https://les-gaulois.github.io" },
+            { type: 2, style: 5, label: "Rejoindre le clan", url: "https://les-gaulois.github.io/rejoindre" },
           ],
         },
       ],
@@ -90,13 +81,9 @@ describe("le message du salon général", () => {
     expect(payload["flags"]).toBeUndefined();
   });
 
-  it("sans salon des tickets, « REJOINDRE LE CLAN » mène à la page du site", () => {
-    expect(generalButtons(GUILD, null, "https://les-gaulois.github.io")).toEqual([
-      { label: "REJOINDRE LE CLAN", url: "https://les-gaulois.github.io/rejoindre" },
-      { label: "Le site du clan", url: "https://les-gaulois.github.io" },
-    ]);
+  it("sans adresse du site, part sans bouton", () => {
+    expect(generalButtons("")).toEqual([]);
     expect(generalPayload(USER, "ALT", [])["components"]).toBeUndefined();
-    expect(channelUrl(GUILD, "100000000000000009")).toBe(`https://discord.com/channels/${GUILD}/100000000000000009`);
   });
 
   it("refuse un numéro de joueur qui n'en est pas un : rien d'autre ne peut entrer dans la mention", () => {
@@ -107,15 +94,15 @@ describe("le message du salon général", () => {
   it("décrit l'image entière pour les lecteurs d'écran : le titre, le nom entier et les deux conseils", () => {
     const alt = generalAlt("Brennos 🐉", "GAL");
     expect(alt).toBe(
-      "Image de bienvenue du clan [GAL]. Ho ! Un nouveau membre : Brennos 🐉. Rejoindre le clan : clique sur le bouton juste sous l'image. Viens en vocal : pour jouer avec les autres Gaulois. En bas, la palissade du village.",
+      "Image de bienvenue du clan [GAL]. Ho ! Un nouveau membre : Brennos 🐉. Viens sur le site : clan ouvert à tous, clique dessous. Viens en vocal : pour jouer avec les autres Gaulois. En bas, la palissade du village.",
     );
-    expect(generalAlt("Brennos", "GAL", 5, true)).toMatch(/^Image animée de bienvenue.*Brennos.*juste sous l'image.*lèvent les bras chacun leur tour/);
+    expect(generalAlt("Brennos", "GAL", 5, true)).toMatch(/^Image animée de bienvenue.*Brennos.*ouvert à tous.*lèvent les bras chacun leur tour/);
     expect(generalAlt("Brennos", "GAL", 0, true)).not.toContain("Gaulois du clan");
     expect(alt.length).toBeLessThanOrEqual(1024);
   });
 
-  it("garde les deux conseils que le pilote a gardés", () => {
-    expect(GENERAL_TIPS.map((tip) => tip.titre.replace(/\s/g, " "))).toEqual(["Rejoindre le clan", "Viens en vocal"]);
+  it("donne deux conseils : le site d'abord, puis le vocal", () => {
+    expect(GENERAL_TIPS.map((tip) => tip.titre.replace(/\s/g, " "))).toEqual(["Viens sur le site", "Viens en vocal"]);
     for (const tip of GENERAL_TIPS) expect(ICONES_PARTIES[tip.icone]).toBeDefined();
     expect(GENERAL_TIPS.map((tip) => tip.texte).join(" ")).not.toMatch(/tuto|inconnu|rang|plutonium/i);
   });
@@ -169,16 +156,4 @@ describe("ce que la relecture a trouvé", () => {
     expect(generalAlt("Brennos", "GAL", 0)).not.toContain("coucou");
   });
 
-  it("reconnaît un salon fermé à tout le monde, comme le ticket privé d'un joueur", () => {
-    const VIEW = String(1n << 10n);
-    const base = { id: "100000000000000001", type: 0, name: "ticket" };
-    expect(openToEveryone({ ...base, permission_overwrites: [] }, GUILD)).toBe(true);
-    expect(openToEveryone({ ...base, permission_overwrites: [{ id: GUILD, type: 0, allow: "0", deny: VIEW }] }, GUILD)).toBe(false);
-    expect(openToEveryone({ ...base, permission_overwrites: [{ id: GUILD, type: 0, allow: "0", deny: String((1n << 11n) | (1n << 10n)) }] }, GUILD)).toBe(false);
-    // Fermé à l'écriture seulement : on le voit, il reste ouvert à tous.
-    expect(openToEveryone({ ...base, permission_overwrites: [{ id: GUILD, type: 0, allow: "0", deny: String(1n << 11n) }] }, GUILD)).toBe(true);
-    // Un réglage pour un rôle ou un membre ne ferme pas le salon à tout le monde.
-    expect(openToEveryone({ ...base, permission_overwrites: [{ id: "100000000000000099", type: 1, allow: "0", deny: VIEW }] }, GUILD)).toBe(true);
-    expect(openToEveryone({ ...base, permission_overwrites: [{ id: GUILD, type: 0, allow: "0", deny: "pas un nombre" }] }, GUILD)).toBe(true);
-  });
 });

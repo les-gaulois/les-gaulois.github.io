@@ -26,7 +26,7 @@ Toutes les réponses citées sont réelles. Elles sont raccourcies avec `…`, e
 
 1. **Plusieurs liens Discord, un seul serveur.** Le lien retenu est `discord.gg/cjUc42T7Y2`, fourni pendant le projet. La fiche du clan dans le jeu donne `discord.gg/VdCHEUMWzb` et le brief initial `discord.gg/GHDVgtuHxw`. Vérifiés auprès de Discord, les trois sont valides, sans expiration, et mènent au même serveur « [GAL] OpenFront 🇫🇷 ».
 2. **Le nom dans le jeu** est « Les Gaulois Rejoignez Discord », pas « Les Gaulois ».
-3. **Le clan n'est pas ouvert** (`isOpen: false`) : il faut demander une invitation, et la page Rejoindre doit le dire.
+3. **Le clan n'est pas ouvert** (`isOpen: false`) : il faut demander une invitation, et la page Rejoindre doit le dire. Relevé du 5 novembre 2026 ; ouvert à tous, sans validation, depuis le 28 décembre 2026.
 4. **La description dans le jeu indique une condition d'entrée** : un vocal obligatoire sur Discord pour jouer en équipe avec le tag.
 5. **Le tag est plus ancien que le clan.** Des parties existent dès le 12 novembre 2025, alors que le clan a été créé le 10 avril 2026 et que le premier `joinedAt` date du 3 mai 2026.
 
@@ -422,6 +422,7 @@ Limites à afficher avec la mention « repère indicatif » :
 Constaté dans `ClanDetailView.ts`, `ClanApi.ts` et `resources/lang/fr.json` :
 
 - Il faut un compte : « Créez un compte pour rejoindre un clan ».
+- Depuis le 28 décembre 2026, le clan est ouvert à tous (dit par le pilote) : le bouton est « Rejoindre le clan », sans validation. Les deux lignes suivantes valaient avant.
 - Le clan étant fermé, le bouton affiché est « Demander une invitation », puis « Demande en attente d'une réponse ».
 - Un chef ou un officier approuve ou refuse la demande.
 

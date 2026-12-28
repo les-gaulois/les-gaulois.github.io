@@ -60,7 +60,7 @@
  * (`verify_jwt = false`, `supabase/config.toml`) : Discord n'en envoie pas, et la fonction vérifie elle-même chaque appel.
  * Elle ne note jamais un code, une adresse ni un jeton dans ses journaux.
  *
- * Neuf fichiers, `index.ts`, `tickets.ts`, `bienvenue.ts`, `concours.ts`, `marche.ts`, `billets.ts`, `emojis.ts`, `definitions.ts` et `inscription.ts`,
+ * Entre autres fichiers, `index.ts`, `tickets.ts`, `concours.ts`, `marche.ts`, `billets.ts`, `emojis.ts`, `definitions.ts` et `inscription.ts`,
  * que la commande `supabase functions deploy` envoie ensemble ; les tests du dépôt les lisent avec Node
  * (`tests/unit/code-discord.test.ts`, `tests/unit/tickets-discord.test.ts`, `tests/unit/concours-discord.test.ts`,
  * `tests/unit/billets-tombola.test.ts`, `tests/unit/emojis-discord.test.ts`, `tests/unit/inscription-commandes.test.ts`).
@@ -71,7 +71,6 @@ import { RETIRED_COMMANDS } from "./definitions.ts";
 import { BOOSTERS_COMMAND_NAME, BOOSTERS_PREFIX, boostersCommand, boostersInteraction, RAPPELS_TIC, rappelsTic } from "./boosters.ts";
 import { TICKET_PREFIX, TICKETS_COMMAND_NAME, ticketInteraction, ticketsCommand } from "./tickets.ts";
 import { CONCOURS_COMMAND_NAME, CONCOURS_PREFIX, concoursCommand, concoursImage, concoursInteraction, concoursTic } from "./concours.ts";
-import { bienvenueAnnonce } from "./bienvenue.ts";
 import { MARCHE_PREFIX, marcheAnnonce, marcheInteraction, marcheTic } from "./marche.ts";
 import { SUIVI_PREFIX, suiviBilan, suiviDossier, suiviInteraction } from "./suivi.ts";
 import { buttonEmoji, ensureEmojis, vignetteUrl, type EmojiIds } from "./emojis.ts";
@@ -1621,7 +1620,6 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (path.endsWith(RAPPELS_TIC)) return rappelsTic(deps);
   if (path.endsWith("/concours/tic")) return concoursTic(deps);
   if (path.endsWith("/marche/annonce")) return marcheAnnonce(req, deps);
-  if (path.endsWith("/bienvenue/annonce")) return bienvenueAnnonce(req, deps);
   if (path.endsWith("/marche/tic")) return marcheTic(deps);
   if (path.endsWith("/suivi/dossier")) return suiviDossier(req, deps);
   if (path.endsWith("/suivi/bilan")) return suiviBilan(req, deps);

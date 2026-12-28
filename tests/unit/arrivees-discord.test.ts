@@ -1,4 +1,3 @@
-import type { SalutAPoster } from "../../src/lib/arrivees-robot";
 import { describe, expect, it } from "vitest";
 import { JOIN_MESSAGE_TYPE, markerName, MAX_AGE_MS, PHRASES, readMarker } from "../../src/lib/arrivees";
 import { ARRIVALS_CHANNEL_ID, arrivalPayload, arrivalsPass, botInstallUrl, botPortalUrl, logName, looksLikeToken, channelPermissions, DISCORD_API, missingPermissions, NEEDED_PERMISSIONS, NEEDED_PERMISSIONS_VALUE, readAvatar, refusedTokenMessage, REMOVAL_REASON, tokenBotId, USER_AGENT, type ArrivalDrawing, type ArrivalsDeps } from "../../src/lib/arrivees-discord";
@@ -879,8 +878,8 @@ describe("le salut du salon général", () => {
         {
           type: 1,
           components: [
-            { type: 2, style: 5, label: "REJOINDRE LE CLAN", url: `https://discord.com/channels/${GUILD}/${TICKETS}` },
-            { type: 2, style: 5, label: "Le site du clan", url: SITE },
+            { type: 2, style: 5, label: "VISITER LE SITE", url: SITE },
+            { type: 2, style: 5, label: "Rejoindre le clan", url: `${SITE}/rejoindre` },
           ],
         },
       ],
@@ -891,46 +890,25 @@ describe("le salut du salon général", () => {
     expect(logs).toEqual(["::notice::Arrivées : 1 message d'arrivée remplacé par une image, 1 salut dans le salon général."]);
   });
 
-  it("fait poster le GIF par « Le Gaulois », qui seul peut ouvrir le formulaire, et ne poste alors rien lui-même", async () => {
+  it("poste le GIF sous son vrai type, et tire l'ambiance en connaissant les arrivées d'avant", async () => {
     const [avant, arrival] = [minutesAgo(50), minutesAgo(3)];
     const deja = { id: minutesAgo(49), type: 0, author: { id: BOT, username: "Le Guetteur", bot: true }, content: "", attachments: [{ filename: `arrivee-${avant}-${EPONA.id}-1-nuit.png` }] };
     const discord = fakeDiscord({ members: [BRENNOS], messages: [joinMessage(arrival, BRENNOS), deja], channels: salons() });
-    const { all, logs } = withGeneral(discord);
-    const GIF = new TextEncoder().encode("GIF89a");
-    const recus: SalutAPoster[] = [];
+    const { all } = withGeneral(discord);
     const vus: (readonly string[])[] = [];
     all.general = {
       ...all.general!,
       render: async (_d, _a, _s, dejaLa) => {
         vus.push([...dejaLa]);
-        return { image: GIF, gaulois: 5 };
+        return { image: new TextEncoder().encode("GIF89a"), gaulois: 5 };
       },
       alt: (nom, gaulois, anime) => `${nom} ${gaulois} ${anime}`,
-      poster: async (salut) => {
-        recus.push(salut);
-        return { etat: "poste" };
-      },
     };
     await arrivalsPass(all);
     expect(vus).toEqual([[avant]]);
-    expect(recus).toEqual([{ salon: GENERAL, joueur: BRENNOS.id, arrivee: arrival, guichet: TICKETS, alt: "Brennos 5 true", image: GIF }]);
-    expect(toGeneral(discord)).toEqual([]);
-    expect(logs).toEqual(["::notice::Arrivées : 1 message d'arrivée remplacé par une image, 1 salut dans le salon général."]);
-  });
-
-  it("si « Le Gaulois » ne peut pas, poste le GIF avec un lien ; s'il n'a pas répondu, ne risque pas un second message", async () => {
-    for (const [etat, combien] of [["refuse", 1], ["panne", 0]] as const) {
-      const discord = fakeDiscord({ members: [BRENNOS], messages: [joinMessage(minutesAgo(3), BRENNOS)], channels: salons() });
-      const { all, logs } = withGeneral(discord);
-      all.general = { ...all.general!, render: async () => ({ image: new TextEncoder().encode("GIF89a"), gaulois: 5 }), poster: async () => ({ etat, raison: "RAISON" }) };
-      expect((await arrivalsPass(all)).replaced).toBe(1);
-      const partis = toGeneral(discord);
-      expect(partis).toHaveLength(combien);
-      expect(logs[0]).toMatch(/^::warning::Salon général : .*RAISON/);
-      if (combien === 0) continue;
-      expect([partis[0]!.filename, partis[0]!.file?.type]).toEqual(["bienvenue-gaulois.gif", "image/gif"]);
-      expect(JSON.stringify(partis[0]!.payload)).toContain(`https://discord.com/channels/${GUILD}/${TICKETS}`);
-    }
+    const salut = toGeneral(discord)[0]!;
+    expect([salut.filename, salut.file?.type]).toEqual(["bienvenue-gaulois.gif", "image/gif"]);
+    expect((salut.payload?.["attachments"] as { description: string }[])[0]!.description).toBe("Brennos 5 true");
   });
 
   it("ne salue jamais deux fois : au passage suivant, l'image déjà là dit que tout est fait, même si le retrait avait échoué", async () => {
@@ -961,14 +939,6 @@ describe("le salut du salon général", () => {
     expect(busy.calls.filter((c) => c.path === `/guilds/${GUILD}/channels`)).toHaveLength(1);
     expect(toGeneral(busy).map((c) => c.payload?.["content"])).toEqual([`<@${BRENNOS.id}>`, `<@${EPONA.id}>`]);
     expect(logs).toEqual(["::notice::Arrivées : 2 messages d'arrivée remplacés par une image, 2 saluts dans le salon général."]);
-  });
-
-  it("sans salon des tickets, « REJOINDRE LE CLAN » mène à la page du site", async () => {
-    const discord = fakeDiscord({ members: [BRENNOS], messages: [joinMessage(minutesAgo(3), BRENNOS)], channels: salons().filter((c) => c["id"] !== TICKETS) });
-    await arrivalsPass(withGeneral(discord).all);
-    expect(toGeneral(discord)[0]?.payload?.["components"]).toEqual([
-      { type: 1, components: [{ type: 2, style: 5, label: "REJOINDRE LE CLAN", url: `${SITE}/rejoindre` }, { type: 2, style: 5, label: "Le site du clan", url: SITE }] },
-    ]);
   });
 
   it("sans salon « général », ou avec deux, l'image de « nouveaux » part quand même, et le journal dit pourquoi personne n'est salué", async () => {
@@ -1083,40 +1053,4 @@ describe("le salut du salon général", () => {
     expect((await sharp(Buffer.from(await nouveaux.file!.arrayBuffer())).metadata()).height).toBe(480);
     expect((salut.payload?.["attachments"] as { description: string }[])[0]!.description).toContain("Ho ! Un nouveau membre : Brennos.");
   }, 60_000);
-});
-
-describe("le bouton des tickets, après relecture", () => {
-  const GENERAL = "135090549460002700";
-  const GUICHET = "135090549460002800";
-  const PRIVE = "135090549460002850";
-  const VIEW = String(1n << 10n);
-  const salonsAvec = (tickets: Record<string, unknown>[]) => [{ id: GENERAL, type: 0, name: "général", permission_overwrites: [] }, ...tickets];
-  const passe = async (channels: Record<string, unknown>[]) => {
-    const discord = fakeDiscord({ members: [BRENNOS], messages: [joinMessage(minutesAgo(3), BRENNOS)], channels });
-    const { all, logs } = deps(discord, { general: { render: async () => ({ image: PNG, gaulois: 0 }), alt: () => "ALT", siteUrl: "https://les-gaulois.github.io" } });
-    await arrivalsPass(all);
-    const salut = discord.calls.find((c) => c.method === "POST" && c.path === `/channels/${GENERAL}/messages`);
-    const boutons = ((salut?.payload?.["components"] as { components: { url: string }[] }[] | undefined)?.[0]?.components ?? []).map((b) => b.url);
-    return { boutons, logs };
-  };
-
-  it("ne mène jamais au ticket privé d'un joueur resté sous le nom « ticket »", async () => {
-    const { boutons } = await passe(
-      salonsAvec([
-        { id: GUICHET, type: 0, name: "・「📩」ticket", permission_overwrites: [] },
-        { id: PRIVE, type: 0, name: "ticket", permission_overwrites: [{ id: GUILD, type: 0, allow: "0", deny: VIEW }] },
-      ]),
-    );
-    expect(boutons).toEqual([`https://discord.com/channels/${GUILD}/${GUICHET}`, "https://les-gaulois.github.io"]);
-  });
-
-  it("dit dans le journal quand le bouton ne mène pas au salon des tickets", async () => {
-    const seul = await passe(salonsAvec([{ id: PRIVE, type: 0, name: "ticket", permission_overwrites: [{ id: GUILD, type: 0, allow: "0", deny: VIEW }] }]));
-    expect(seul.boutons).toEqual(["https://les-gaulois.github.io/rejoindre", "https://les-gaulois.github.io"]);
-    expect(seul.logs).toContain("Salon général : aucun salon ouvert à tous ne s'appelle « ticket » ou « tickets », le bouton « REJOINDRE LE CLAN » mène à la page Rejoindre du site.");
-
-    const deux = await passe(salonsAvec([{ id: GUICHET, type: 0, name: "ticket", permission_overwrites: [] }, { id: PRIVE, type: 0, name: "tickets", permission_overwrites: [] }]));
-    expect(deux.boutons).toEqual(["https://les-gaulois.github.io/rejoindre", "https://les-gaulois.github.io"]);
-    expect(deux.logs.some((l) => l.startsWith("Salon général : 2 salons ouverts à tous s'appellent « ticket »"))).toBe(true);
-  });
 });

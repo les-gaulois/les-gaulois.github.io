@@ -1062,10 +1062,10 @@ describe("les émojis du robot et la vignette de la demande", () => {
 });
 
 describe("ce que les tickets partagent avec le site", () => {
-  it("le même site que la fonction, et l'aide du recrutement suit la page Rejoindre : le clan est sur invitation", () => {
+  it("le même site que la fonction, et l'aide du recrutement suit la page Rejoindre : le clan est ouvert à tous", () => {
     expect(TICKETS_SITE_URL).toBe(SITE_URL);
-    expect(clan.join.inviteOnly).toBe(true);
-    expect(KINDS.recrutement.help).toContain("« Demander une invitation »");
+    expect(clan.join.inviteOnly).toBe(false);
+    expect(KINDS.recrutement.help).toContain("« Rejoindre le clan »");
     expect(KINDS.recrutement.help).toContain(`[${clan.tag}]`);
   });
 });

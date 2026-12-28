@@ -42,6 +42,9 @@ describe("les panneaux et la ronde", () => {
       expect(fonts.width(titre.text, "strong", titre.size)).toBeLessThanOrEqual(TEXTE_DU_PANNEAU.width);
       for (const l of lignes) expect(fonts.width(l.text, "body", l.size)).toBeLessThanOrEqual(TEXTE_DU_PANNEAU.width);
     }
+    // La flèche vers le bouton, en bas à droite du premier panneau, ne passe sur aucun mot.
+    const derniere = lignesDuPanneau(GENERAL_TIPS[0]!, fonts.width).lignes.at(-1)!;
+    expect(TEXTE_DU_PANNEAU.x + fonts.width(derniere.text, "body", derniere.size)).toBeLessThanOrEqual(PANNEAU.width - 46 - 8);
     expect(PANNEAU.gauche + PANNEAU.width).toBeLessThan(PANNEAU.droite);
     expect(PANNEAU.gauche).toBe(GENERAL_WIDTH - PANNEAU.droite - PANNEAU.width);
   });

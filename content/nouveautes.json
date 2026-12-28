@@ -1,5 +1,15 @@
 [
   {
+    "date": "2026-12-28",
+    "kind": "ameliore",
+    "title": "Le clan est ouvert à tous",
+    "body": "Dans OpenFront, plus de validation pour entrer dans le clan : la page Rejoindre donne les étapes, et le message de bienvenue du Discord mène maintenant au site.",
+    "link": {
+      "href": "/rejoindre",
+      "label": "Rejoindre le clan"
+    }
+  },
+  {
     "date": "2026-12-27",
     "kind": "nouveau",
     "rank": "staff",
