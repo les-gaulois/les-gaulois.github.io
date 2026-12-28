@@ -191,7 +191,7 @@ export async function preparerDefaite({ etat, ouvrirFilm, defaite: d, tag, siteU
       const gris = await Promise.all(vifs.map(async (a) => ({ ...a, png: await sharp(a.png).modulate({ saturation: 0, brightness: 0.75 }).png().toBuffer() })));
       const nom = fitted(j.nom, "strong", taille, 18, 340, fonts.width);
       const largeurDessins = vifs.reduce((s, a) => s + a.largeur, 0) + Math.max(0, vifs.length - 1) * 2;
-      const hauteurDessins = Math.max(0, ...vifs.map((a) => a.hauteur + a.lever));
+      const hauteurDessins = Math.max(0, ...vifs.map((a) => a.hauteur));
       const [cx, cy] = surLaVue(vue, j.x - 0.5, j.y - 0.5);
       const w = Math.max(largeurDessins, fonts.width(nom.text, "strong", nom.size), fonts.width(`${part(j.max)} puis ${part(j.fin)}`, "strong", petit), fonts.width(chute(images), "strong", petit)) + 10;
       return { ...j, vifs, gris, nomEcrit: nom, largeurDessins, hauteurDessins, cx, cy, w, h: hauteurDessins + taille + petit + 10 };
@@ -217,7 +217,7 @@ export async function preparerDefaite({ etat, ouvrirFilm, defaite: d, tag, siteU
         let x = Math.round(milieu - j.largeurDessins / 2);
         let out = "";
         for (const a of (tombe ? j.gris : j.vifs) as Autocollant[]) {
-          out += `<image x="${x}" y="${Math.round(b.y + j.hauteurDessins - a.hauteur - a.lever)}" width="${a.largeur}" height="${a.hauteur}" href="data:image/png;base64,${a.png.toString("base64")}"/>`;
+          out += `<image x="${x}" y="${Math.round(b.y + j.hauteurDessins - a.hauteur)}" width="${a.largeur}" height="${a.hauteur}" href="data:image/png;base64,${a.png.toString("base64")}"/>`;
           x += a.largeur + 2;
         }
         const y = b.y + j.hauteurDessins + taille * 0.9;

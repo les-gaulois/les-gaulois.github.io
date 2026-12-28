@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { clan } from "../../config/clan";
 import { accueilFacts, accueilImageAlt, accueilRanking } from "../../src/lib/accueil-image";
 import { GazetteFonts } from "../../src/lib/gazette-image";
-import { portraitDuGaulois } from "../../src/lib/gaulois-site";
+import { portraitDeCarte } from "../../src/lib/gaulois-site";
 import { cartesDuPodium, legendeDuPodium } from "../../src/lib/cartes-podium";
 import { loadTerritoryReadings, loadHistory, loadMembers, loadMemberWeeks, loadMeta, loadNouveautes, loadSessions } from "../../src/lib/data";
 import { fmtCount, fmtScore } from "../../src/lib/format";
@@ -313,7 +313,7 @@ test("les cartes du podium de l'accueil reprennent la dernière gazette, sans ri
   const latest = gazetteEditions({ sessions: loadSessions(), history: loadHistory(), territory: loadTerritoryReadings(), weekTops: loadMemberWeeks().tops, members: loadMembers(), archiveStart: clan.archiveStart, completeThrough: meta.sessions.completeThrough })[0];
   await page.goto("/");
   // Les cartes paraissent dès qu'un joueur du podium a son Gaulois relevé (src/lib/cartes-podium.ts) ; sinon, le guerrier reste.
-  if (cartesDuPodium(latest?.players, portraitDuGaulois, () => null) === null) {
+  if (cartesDuPodium(latest?.players, portraitDeCarte, () => null) === null) {
     await expect(page.getByTestId("hero-podium")).toHaveCount(0);
     return;
   }

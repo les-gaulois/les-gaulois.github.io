@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-28",
+    "kind": "nouveau",
+    "rank": "top",
+    "title": "Montez votre familier !",
+    "body": "Dragon, licorne, cheval, cerf… seize familiers se montent sur la carte de votre Gaulois. Tous les autres ont leur vraie taille et leur place. Cheval, taureau, ours et castor sont redessinés.",
+    "link": {
+      "href": "/village",
+      "label": "Ouvrir Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-12-28",
     "kind": "ameliore",
     "rank": "minor",
     "title": "Les flammes au village des Gaulois",

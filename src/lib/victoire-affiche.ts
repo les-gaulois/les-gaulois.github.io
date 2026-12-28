@@ -15,13 +15,15 @@
  */
 import { AGES_EXPLOSION, chargerIconesDuJeu, type IconesDuJeu } from "./icones-du-jeu";
 import sharp, { type OverlayOptions, type Sharp } from "sharp";
-import { familierAPoser } from "../../supabase/functions/code-discord/familiers/familier.ts";
+import type { Familier } from "../../supabase/functions/code-discord/familiers/familier.ts";
 import { familierDe } from "../../supabase/functions/code-discord/familiers/index.ts";
 import { octetsDeLaCouleur } from "./banniere-image";
 import { JOURS_DU_BILAN, type Bilan30Jours } from "./bilan-30-jours";
-import { poseSurLaCarte } from "./carte-familier-pose";
+import { ECHELLE_DU_GAULOIS } from "./carte-familier-pose";
 import { COULEUR_GAULOIS, couleursDesJoueurs, mele, ouverteSurLaMer, type BatimentFinal, type EtatFinal, type Rgb } from "./carte-finale";
 import type { FamiliersParJoueur } from "./familiers-joueurs";
+import { casesDuGaulois, type Tenue } from "./gaulois";
+import { gauloisEtSonFamilier, type Ensemble } from "./gaulois-et-familier";
 import { fmtCount, fmtDec1, fmtInt, fmtScore } from "./format";
 import type { GauloisParJoueur } from "./gaulois-joueurs";
 import { BUST_CUT, placeSprite, spritePixels, tenueOf } from "./gaulois-sprite";
@@ -131,19 +133,19 @@ const CASE = 2;
 /** Au-delà, en buste : tous doivent tenir sur la carte. */
 const EN_PIED_MAX = 6;
 const CONTOUR = 3;
-/** La place d'un familier, en pixels : agrandi d'un nombre entier, comme les Gaulois. */
-const FAMILIER = { largeur: 76, hauteur: 88 } as const;
+/** Pixels par case de la carte du membre : le familier garde à côté du Gaulois la taille qu'il a sur sa carte. */
+const PAR_CASE_DE_CARTE = CASE / ECHELLE_DU_GAULOIS;
+/** En buste, le Gaulois ne montre que le haut du corps : son familier rétrécit d'autant. */
+const EN_BUSTE = 0.6;
 
 export interface Autocollant {
   png: Buffer;
   largeur: number;
   hauteur: number;
-  /** Au-dessus du sol, en pixels : un familier qui vole. */
-  lever: number;
 }
 
 /** Un dessin en cases, bordé de nuit : il se détache de toutes les couleurs de la carte. */
-async function autocollant(points: Uint8Array, largeur: number, hauteur: number, lever = 0): Promise<Autocollant> {
+async function autocollant(points: Uint8Array, largeur: number, hauteur: number): Promise<Autocollant> {
   const w = largeur + 2 * CONTOUR;
   const h = hauteur + 2 * CONTOUR;
   const out = Buffer.alloc(w * h * 4);
@@ -156,39 +158,30 @@ async function autocollant(points: Uint8Array, largeur: number, hauteur: number,
     }
   }
   for (let y = 0; y < hauteur; y++) for (let x = 0; x < largeur; x++) if (plein(x, y)) out.set(points.subarray((y * largeur + x) * 4, (y * largeur + x + 1) * 4), ((y + CONTOUR) * w + x + CONTOUR) * 4);
-  return { png: await sharp(out, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer(), largeur: w, hauteur: h, lever };
+  return { png: await sharp(out, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer(), largeur: w, hauteur: h };
 }
 
-async function dessinDuFamilier(id: string): Promise<Autocollant | null> {
-  const familier = familierDe(id);
-  const pose = familier ? familierAPoser(familier) : null;
-  if (!pose) return null;
-  const cote = Math.max(1, Math.min(CASE, Math.floor(Math.min(FAMILIER.largeur / pose.largeur, FAMILIER.hauteur / pose.hauteur))));
-  const [largeur, hauteur] = [pose.largeur * cote, pose.hauteur * cote];
-  const points = new Uint8Array(largeur * hauteur * 4);
-  for (let y = 0; y < hauteur; y++) {
-    for (let x = 0; x < largeur; x++) {
-      const couleur = pose.cases[Math.floor(y / cote) * pose.largeur + Math.floor(x / cote)];
-      if (couleur) points.set([...octetsDeLaCouleur(couleur), 255], (y * largeur + x) * 4);
-    }
-  }
-  const { echelle, lever } = poseSurLaCarte(pose);
-  return autocollant(points, largeur, hauteur, Math.round(Math.min(40, lever * echelle * CASE)));
-}
-
-/** Le Gaulois d'un membre et son familier, prêts à poser. Vide : pas de Gaulois. Un dessin qui échoue est seulement absent. */
+/** Le Gaulois d'un membre avec son familier, monté, à côté ou derrière, prêt à poser. Vide : pas de Gaulois. Un familier qui échoue est seulement absent. */
 export async function personnages(id: string | null, gaulois: GauloisParJoueur, familiers: FamiliersParJoueur, enBuste: boolean): Promise<Autocollant[]> {
   try {
     const tenue = tenueOf(gaulois, id);
     const place = tenue && placeSprite(tenue, { axis: 0, bottom: 0, scale: CASE, ...(enBuste ? { cut: BUST_CUT } : {}) });
-    if (!place || !id) return [];
+    if (!tenue || !place || !id) return [];
+    const familier = familierDe(familiers.get(id) ?? "");
+    const ensemble = familier ? avecSonFamilier(tenue, familier, enBuste) : null;
+    if (ensemble) return [await autocollant(ensemble.points, ensemble.largeur, ensemble.hauteur)];
     const { data, width, height } = spritePixels(place);
-    const lui = await autocollant(data, width, height);
-    const familier = familiers.get(id);
-    const compagnon = familier ? await dessinDuFamilier(familier).catch(() => null) : null;
-    return compagnon ? [lui, compagnon] : [lui];
+    return [await autocollant(data, width, height)];
   } catch {
     return [];
+  }
+}
+
+function avecSonFamilier(tenue: Tenue, familier: Familier, enBuste: boolean): Ensemble | null {
+  try {
+    return gauloisEtSonFamilier(casesDuGaulois(tenue), familier, PAR_CASE_DE_CARTE, enBuste ? { coupe: BUST_CUT, partDuFamilier: EN_BUSTE } : {});
+  } catch {
+    return null;
   }
 }
 
@@ -301,7 +294,7 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
       const lignes: { text: string; size: number; color?: string }[] = [fitted(p.name, "strong", taille, 18, 340, fonts.width), { text: partDite(p.part), size: taille * 0.66 }, ...(roi ? [{ text: "Le plus utile", size: taille * 0.72, color: OR_COURONNE }] : [])];
       const tete = roi ? 44 : 0;
       const largeurDessins = dessins.reduce((s, d) => s + d.largeur, 0) + Math.max(0, dessins.length - 1) * 2;
-      const hauteurDessins = Math.max(0, ...dessins.map((d) => d.hauteur + d.lever));
+      const hauteurDessins = Math.max(0, ...dessins.map((d) => d.hauteur));
       const [cx, cy] = enPixels(p.centre.x - 0.5, p.centre.y - 0.5);
       return { ...p, tete, dessins, taille, lignes, largeurDessins, hauteurDessins, cx, cy, w: Math.max(largeurDessins, ...lignes.map((l) => large(l.text, "strong", l.size))) + 10, h: tete + hauteurDessins + taille * (lignes.length) + 6 };
     }),
@@ -325,7 +318,7 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
     const milieu = b.x + b.w / 2;
     let x = Math.round(milieu - p.largeurDessins / 2);
     for (const d of p.dessins) {
-      dessinDesGaulois += `<image x="${x}" y="${Math.round(b.y + p.hauteurDessins - d.hauteur - d.lever)}" width="${d.largeur}" height="${d.hauteur}" href="data:image/png;base64,${d.png.toString("base64")}"/>`;
+      dessinDesGaulois += `<image x="${x}" y="${Math.round(b.y + p.hauteurDessins - d.hauteur)}" width="${d.largeur}" height="${d.hauteur}" href="data:image/png;base64,${d.png.toString("base64")}"/>`;
       x += d.largeur + 2;
     }
     let base = b.y + p.hauteurDessins + p.taille * 0.86;

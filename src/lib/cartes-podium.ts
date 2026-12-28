@@ -61,7 +61,8 @@ const metalDeLaPlace = (place: number): MetalDeCarte => (place <= 1 ? "or" : pla
 /** Les cartes à montrer, dans l'ordre du podium, ou `null` : le guerrier reste. */
 export function cartesDuPodium(
   players: readonly { id: string; username: string; place: number; wins: number }[] | null | undefined,
-  portraitDe: (id: string) => PortraitDeGaulois | null,
+  /** Son Gaulois, assis s'il montre une monture (`portraitDeCarte` de `gaulois-site.ts`). */
+  portraitDe: (id: string, familier: string | null) => PortraitDeGaulois | null,
   banniereDe: (id: string) => string | null,
   /** La finition que le joueur montre (`finitions-joueurs.ts`), ou `null` : celle de sa place. Un nom inconnu est ignoré. */
   finitionDe: (id: string) => string | null = () => null,
@@ -70,10 +71,11 @@ export function cartesDuPodium(
 ): CarteDuPodium[] | null {
   if (!players || players.length === 0 || players.length > CARTES_DU_PODIUM) return null;
   const cartes = players.map(({ id, username, place, wins }): CarteDuPodium => {
-    const portrait = portraitDe(id);
+    const montre = familierDe(id);
+    const portrait = portraitDe(id, montre);
     const metal = metalDeLaPlace(place);
     const finition = finitionParId(finitionDe(id)) ?? finitionParId(finitionDuMetal(metal))!;
-    return { id, username, place, wins, metal, finition: finition.id, animee: finition.animee, portrait, echelle: portrait ? echelleDuGaulois(portrait) : 0, banniere: banniereDe(id), familier: portrait ? familierDeCarte(familierDe(id)) : null, champion: place === 1 && portrait !== null };
+    return { id, username, place, wins, metal, finition: finition.id, animee: finition.animee, portrait, echelle: portrait ? echelleDuGaulois(portrait) : 0, banniere: banniereDe(id), familier: portrait ? familierDeCarte(montre, portrait) : null, champion: place === 1 && portrait !== null };
   });
   return cartes.some((c) => c.portrait !== null) ? cartes : null;
 }

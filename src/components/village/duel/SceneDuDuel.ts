@@ -42,6 +42,7 @@ import {
   type Pose,
 } from "../../../lib/jeu/gestes-armes";
 import { Planche, R, cerne, grille, lireCouleur, rr } from "../../../lib/jeu/planche";
+import { ECHELLE_DU_GAULOIS, poseSurLaCarte } from "../../../lib/carte-familier-pose";
 import { familierAPoser, type Familier } from "../../../lib/village/familiers";
 import { CLE_DU_GUIDE, NOMS_DES_RANGS, type Role } from "../../../lib/village/ecran-duel";
 import {
@@ -360,6 +361,8 @@ export function lancerLeDuel(racine: HTMLElement, o: OptionsDeLaScene): SceneDuD
     famYBase: number;
     famL: number;
     famH: number;
+    /** Sa taille à côté du Gaulois : 1, le grain de son dessin. */
+    famE: number;
     famY: Ressort;
     eclat: number;
     eclatVu: number;
@@ -405,6 +408,7 @@ export function lancerLeDuel(racine: HTMLElement, o: OptionsDeLaScene): SceneDuD
     famYBase: 0,
     famL: 18,
     famH: 15,
+    famE: 1,
     famY: res(260, 13),
     eclat: 0,
     eclatVu: 0,
@@ -678,8 +682,10 @@ export function lancerLeDuel(racine: HTMLElement, o: OptionsDeLaScene): SceneDuD
       f.height = `${176 * sT}px`;
       f.margin = `${-88 * sT}px 0 0 ${-68 * sT}px`;
       // le familier se tient derrière son Gaulois, du côté du bord, les pieds sur la même ligne, sans sortir de la bannière
-      const fw = c.famL * gs;
-      const fh = c.famH * gs;
+      // jamais plus de la moitié de la bannière ; sur téléphone, jamais plus grand que son dessin
+      const fe = Math.min(c.famE, tel ? 1 : c.famE, bw / 2 / (c.famL * gs));
+      const fw = Math.round(c.famL * fe * gs);
+      const fh = Math.round(c.famH * fe * gs);
       const dehors = x - c.sens * (gw / 2 + gs) - (c.sens > 0 ? fw : 0);
       c.famX = Math.round(c.sens > 0 ? Math.max(bx + 2 * bs, dehors) : Math.min(bx + bw - 2 * bs - fw, dehors));
       c.famYBase = yF - fh;
@@ -871,6 +877,7 @@ export function lancerLeDuel(racine: HTMLElement, o: OptionsDeLaScene): SceneDuD
     peindre(c.p.famCv, p);
     c.famL = pose.largeur;
     c.famH = pose.hauteur;
+    c.famE = (poseSurLaCarte(f)?.echelle ?? ECHELLE_DU_GAULOIS) / ECHELLE_DU_GAULOIS;
     c.p.fam.setAttribute("aria-label", `${k === "a" ? "Ton familier" : "Son familier"} : ${f.nom}`);
   }
   function poserGaulois(): void {

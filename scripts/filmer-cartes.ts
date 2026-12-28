@@ -55,7 +55,7 @@ const STYLE_DU_FILM =
   "html,body{background:transparent!important}body *{visibility:hidden!important}[data-film],[data-film] *{visibility:visible!important}[data-film] .podium-carte-score{display:none!important}";
 /**
  * Le paysage : la carte prend la largeur de sa bannière (124 cases pour 80 de haut), posée seule en haut de la page. Les
- * toiles de la finition gardent leurs cases carrées et couvrent la carte ; le familier reste à côté du Gaulois ; la plaque
+ * toiles de la finition gardent leurs cases carrées et couvrent la carte ; le familier, placé depuis le milieu, reste avec son Gaulois ; la plaque
  * du nom se resserre au milieu ; le cadre animé, dessiné pour la carte en hauteur, est retiré.
  */
 const STYLE_DU_PAYSAGE = [
@@ -63,7 +63,6 @@ const STYLE_DU_PAYSAGE = [
   "[data-film]{width:calc(var(--px)*124)!important}",
   "[data-film] .podium-carte-fx{object-fit:cover!important}",
   "[data-film] .podium-carte-cadre{display:none!important}",
-  "[data-film] .podium-carte-familier{right:calc(var(--px)*41)!important}",
   "[data-film] .podium-carte-bas{left:calc(var(--px)*32)!important;right:calc(var(--px)*32)!important}",
 ].join("");
 
@@ -169,6 +168,8 @@ async function ouvrir(contexte: BrowserContext, id: string, sorte: SorteDeFilm, 
         adresses,
         // Le cadre animé du rayon « Cadres », à la suite et seulement s'il y en a un : une carte sans cadre garde sa version.
         ...(el.getAttribute("data-cadre") ? [el.getAttribute("data-cadre")] : []),
+        // La taille et la place du familier : sans familier, la carte garde aussi sa version.
+        ...(el.querySelector(".podium-carte-familier") ? [el.querySelector(".podium-carte-familier")!.getAttribute("style")] : []),
       ];
       // Les insignes de la fiche : l'emblème du niveau et la flamme de série, s'ils sont aussi dans /fiches.json.
       const embleme = montre?.niveau ? document.querySelector('[data-testid="member-level"] svg') : null;

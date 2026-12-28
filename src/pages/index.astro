@@ -35,7 +35,7 @@ import { gazetteEditions, playersPeriod, weekLabel } from "../lib/gazette";
 import { cartesDuPodium, legendeDuPodium } from "../lib/cartes-podium";
 import { FAMILIERS_MEMBRES_FILE, familiersDuCache } from "../lib/familiers-joueurs";
 import { FINITIONS_MEMBRES_FILE, finitionsDuCache } from "../lib/finitions-joueurs";
-import { gauloisDuSite, portraitDuGaulois } from "../lib/gaulois-site";
+import { gauloisDuSite, portraitDeCarte, portraitDuGaulois } from "../lib/gaulois-site";
 import { ME_KEY } from "../lib/moi";
 import { findClan, neighbours, winRate, withOfficialRanks } from "../lib/stats";
 import { loadVisitSnapshot } from "../lib/visite-snapshot";
@@ -77,7 +77,7 @@ const gazette = gazetteEditions({ sessions, history: loadHistory(), territory: l
 const fondsDuPodium = fondsDesLignes(bannieresDuCache(BANNIERES_MEMBRES_FILE, (gazette?.players ?? []).map((p) => p.id)));
 const finitionsDuPodium = finitionsDuCache(FINITIONS_MEMBRES_FILE, (gazette?.players ?? []).map((p) => p.id));
 const familiersDuPodium = familiersDuCache(FAMILIERS_MEMBRES_FILE, (gazette?.players ?? []).map((p) => p.id));
-const cartesPodium = cartesDuPodium(gazette?.players, portraitDuGaulois, (id) => fondsDuPodium[id]?.image ?? null, (id) => finitionsDuPodium.get(id) ?? null, (id) => familiersDuPodium.get(id) ?? null);
+const cartesPodium = cartesDuPodium(gazette?.players, portraitDeCarte, (id) => fondsDuPodium[id]?.image ?? null, (id) => finitionsDuPodium.get(id) ?? null, (id) => familiersDuPodium.get(id) ?? null);
 const legendeCartes = gazette ? legendeDuPodium(playersPeriod(gazette), weekLabel(gazette)) : "";
 
 // Le jeu des Gaulois, sous le haut de la page (22 novembre 2026, maquettes « Le booster sur la table » et « Du commun au

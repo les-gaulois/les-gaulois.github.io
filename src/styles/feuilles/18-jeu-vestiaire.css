@@ -157,6 +157,10 @@
   --saut: calc(3 * var(--px));
   animation: gaulois-saut 0.42s ease-out;
 }
+/* En selle, il y reste. */
+.vj-carte .podium-carte-gaulois[data-monte] > canvas.vj-saut {
+  animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .vj-carte .podium-carte-gaulois > canvas.vj-saut {
     animation: none;

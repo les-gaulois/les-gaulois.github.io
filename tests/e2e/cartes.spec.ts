@@ -217,7 +217,7 @@ test("le cadre animé entoure la carte du membre, bouge, et reste en place en pa
   expect((await empreinte()).somme).toBe(fige.somme);
 });
 
-test("le familier se pose en bas à droite de la carte, devant le Gaulois, sans en sortir", async ({ page }) => {
+test("un petit familier se pose en bas à droite de la carte, devant le Gaulois, sans en sortir", async ({ page }) => {
   await page.locator("[data-fx-toggle]").click();
   const carte = page.getByTestId("essai-podium").locator(".podium-carte").first();
   const familier = carte.locator(".podium-carte-familier");
@@ -234,3 +234,35 @@ test("le familier se pose en bas à droite de la carte, devant le Gaulois, sans 
   await expect(page.getByTestId("essai-podium").locator(".podium-carte-familier")).toHaveCount(1);
 });
 
+test("un grand familier se pose derrière le Gaulois, la tête à sa gauche, presque aussi haut que lui", async ({ page }) => {
+  await page.locator("[data-fx-toggle]").click();
+  const carte = page.getByTestId("essai-grand").locator(".podium-carte").first();
+  await expect(carte.locator(".podium-carte-familier")).toBeVisible();
+  const places = await carte.evaluate((el) => {
+    const familier = el.querySelector(".podium-carte-familier")!;
+    const gaulois = el.querySelector(".podium-carte-gaulois")!;
+    const face = el.querySelector(".podium-carte-face")!.getBoundingClientRect();
+    const plaque = el.querySelector(".podium-carte-bas")!.getBoundingClientRect();
+    const f = familier.getBoundingClientRect();
+    const g = gaulois.getBoundingClientRect();
+    const profondeur = (e: Element) => new DOMMatrix(getComputedStyle(e).transform).m43;
+    return { derriere: profondeur(familier) < profondeur(gaulois), depasse: f.left < g.left, dedans: f.left >= face.left - 2 && f.right <= face.right + 2 && f.top >= face.top, auDessusDeLaPlaque: f.bottom <= plaque.top + 1, grand: f.height > g.height * 0.7 };
+  });
+  expect(places).toEqual({ derriere: true, depasse: true, dedans: true, auDessusDeLaPlaque: true, grand: true });
+});
+
+test("le Gaulois est assis sur sa monture : elle est juste derrière lui, les pattes au sol, et saute avec lui", async ({ page }) => {
+  const carte = page.getByTestId("essai-membre").locator(".podium-carte").first();
+  await expect(carte.locator(".podium-carte-familier")).toBeVisible();
+  const animations = await carte.evaluate((el) => [".podium-carte-familier", ".podium-carte-gaulois"].map((s) => getComputedStyle(el.querySelector(s)!).animationName));
+  expect(animations).toEqual(["podium-carte-saut", "podium-carte-saut"]);
+  await page.locator("[data-fx-toggle]").click();
+  const places = await carte.evaluate((el) => {
+    const [familier, gaulois] = [el.querySelector(".podium-carte-familier")!, el.querySelector(".podium-carte-gaulois")!];
+    const [f, g] = [familier.getBoundingClientRect(), gaulois.getBoundingClientRect()];
+    const profondeur = (e: Element) => new DOMMatrix(getComputedStyle(e).transform).m43;
+    const ecart = profondeur(gaulois) - profondeur(familier);
+    return { derriere: ecart > 0 && ecart < 3, assis: g.bottom < f.bottom - 10 && g.bottom > f.top, plusHaut: g.top < f.top, dedans: g.left > f.left && g.left < f.right };
+  });
+  expect(places).toEqual({ derriere: true, assis: true, plusHaut: true, dedans: true });
+});

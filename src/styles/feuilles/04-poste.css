@@ -1074,11 +1074,12 @@ footer h2 {
   animation-delay: var(--retard, 0s);
   position: absolute;
   /* Au-dessus de la plaque du nom, dont l'écriture ne descend pas sous 10 px sur téléphone. */
-  bottom: max(calc(var(--px) * 15), 2.4rem);
+  bottom: calc(max(calc(var(--px) * 15), 2.4rem) + var(--sol, 0) * var(--px));
   left: 50%;
   width: calc(var(--w) * var(--px) * var(--e));
   height: calc(var(--h) * var(--px) * var(--e));
-  margin-left: calc(var(--w) * var(--px) * var(--e) / -2);
+  /* Avec un familier, il se pousse à côté, ou monte dessus (--decale et --sol, en cases ; carte-familier-pose.ts). */
+  margin-left: calc((var(--decale, 0) - var(--w) * var(--e) / 2) * var(--px));
   transform: translateZ(calc(var(--px) * 12));
   transform-style: preserve-3d;
 }
@@ -1135,18 +1136,33 @@ footer h2 {
 .podium-carte-gaulois > img:last-child {
   filter: drop-shadow(0 0 calc(var(--px) * 1.2) color-mix(in srgb, var(--carte-ecriture) 55%, transparent));
 }
-/* Le familier du membre (src/lib/carte-familier.ts) : en bas à droite, devant le Gaulois, les pattes à la hauteur des
-   siennes ; un familier qui vole garde sa hauteur (--lever, en pixels de son image). */
+/* Le familier du membre (src/lib/carte-familier-pose.ts), à sa taille et à sa place : devant le Gaulois, derrière lui
+   (data-derriere) ou sous lui (data-monture). Les pattes au sol ; un familier qui vole garde sa hauteur (--lever, en cases). */
 .podium-carte-familier {
   position: absolute;
-  right: calc(var(--px) * 3);
-  bottom: calc(max(calc(var(--px) * 15), 2.4rem) + var(--lever, 0) * var(--px) * var(--fe));
+  /* Depuis le milieu : la carte élargie des films de Discord garde le familier à côté de son Gaulois. */
+  left: calc(50% + var(--fx) * var(--px));
+  bottom: calc(max(calc(var(--px) * 15), 2.4rem) + var(--lever, 0) * var(--px));
   width: calc(var(--fw) * var(--px) * var(--fe));
   height: calc(var(--fh) * var(--px) * var(--fe));
   max-width: none;
   image-rendering: pixelated;
   pointer-events: none;
   transform: translateZ(calc(var(--px) * 13.5));
+}
+.podium-carte-familier[data-derriere] {
+  transform: translateZ(calc(var(--px) * 5));
+}
+/* La monture, juste derrière son cavalier et contre lui : ils sautent ensemble. L'encolure cache déjà une part de son dessin,
+   le halo clair en marquerait le bord. */
+.podium-carte-familier[data-monture] {
+  transform: translateZ(calc(var(--px) * 11.8));
+  animation: podium-carte-saut 6s ease-in-out infinite;
+  animation-delay: var(--retard, 0s);
+}
+.podium-carte-gaulois[data-monte] > img:last-child,
+.podium-carte-gaulois[data-monte] > canvas {
+  filter: none;
 }
 .podium-carte-rang {
   position: absolute;

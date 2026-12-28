@@ -18,7 +18,7 @@ import { championsDeLaSemaine } from "../../lib/champion-semaine";
 import { FAMILIERS_MEMBRES_FILE, familiersDuCache } from "../../lib/familiers-joueurs";
 import { FINITIONS_MEMBRES_FILE, finitionsDuCache } from "../../lib/finitions-joueurs";
 import { finitionParId } from "../../lib/village/cartes";
-import { portraitDuGaulois } from "../../lib/gaulois-site";
+import { portraitDeCarte } from "../../lib/gaulois-site";
 import { loadCompagnonsDeFlamme, loadMemberGames, loadMemberResultsOnce, loadMembers, loadMeta, loadPointsDesMembres, loadRecordsPersonnels, loadSeriesEnCours, loadSessionIndex } from "../../lib/data";
 import { fmtCount, fmtDate, fmtDateTime, fmtInt, fmtPct, fmtScore } from "../../lib/format";
 import { pointsEnMots } from "../../lib/points-du-membre";
@@ -98,12 +98,13 @@ const fond = banniere
   : { classe: "", style: undefined, id: undefined, rarete: undefined };
 // Sa carte (demande du pilote, 17 novembre 2026 : mettre en valeur les effets des cartes) : son Gaulois devant sa bannière
 // et la finition qu'il montre, relevés avant la construction (src/lib/finitions-joueurs.ts). Sans Gaulois créé : pas de carte.
-const portraitDeCarte = portraitDuGaulois(member.publicId);
+const familierMontre = member.publicId ? (familiersDuCache(FAMILIERS_MEMBRES_FILE, [member.publicId]).get(member.publicId) ?? null) : null;
+const sonPortrait = portraitDeCarte(member.publicId, familierMontre);
 const cadreDeCarte = member.publicId ? (cadresDuCache(CADRES_MEMBRES_FILE, [member.publicId]).get(member.publicId) ?? null) : null;
 // Premier du podium de la semaine : sa carte porte la couronne du champion (`champion-semaine.ts`).
 const championDeLaSemaine = member.publicId !== null && member.publicId !== undefined && championsDeLaSemaine().has(member.publicId);
 const finitionDeCarte = member.publicId ? (finitionsDuCache(FINITIONS_MEMBRES_FILE, [member.publicId]).get(member.publicId) ?? null) : null;
-const familierDeLaCarte = member.publicId ? familierDeCarte(familiersDuCache(FAMILIERS_MEMBRES_FILE, [member.publicId]).get(member.publicId)) : null;
+const familierDeLaCarte = familierDeCarte(familierMontre, sonPortrait);
 // Le reflet de sa carte sur le premier bloc de la fiche (demande du pilote, 17 novembre 2026 : « ajouter l'effet aux bannières
 // de la fiche ») : seulement un reflet, qui s'étire sans se déformer ; une animation en pixels est dessinée pour une carte en
 // hauteur et reste sur la carte. Un seul bloc, immobile sans la souris, sous l'écriture : docs/DESIGN.md, « Les cartes du podium ».
@@ -131,9 +132,9 @@ const tiles = member.team
   <div class="wrap">
     <PageHeader title={username} lettrine={false} intro={`Membre de [${clan.tag}] depuis le ${fmtDate(member.joinedAt)}.`}>
       {/* Sa carte, décorative : à droite de ses informations, comme sur le podium de l'accueil. */}
-      {portraitDeCarte && (
+      {sonPortrait && (
         <CarteDeMembre
-          portrait={portraitDeCarte}
+          portrait={sonPortrait}
           banniere={banniere ? `/bannieres/${encodeURIComponent(banniere.id)}.png` : null}
           finition={finitionDeCarte}
           familier={familierDeLaCarte}

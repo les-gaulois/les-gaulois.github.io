@@ -1,12 +1,18 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { cacheDesFinitions, finitionsDuCache, journalDesFinitions, lireFinitionsDesJoueurs } from "../../src/lib/finitions-joueurs";
 import { FINITIONS, FINITIONS_ANIMEES } from "../../src/lib/fx/finitions-carte";
 import { empreinte } from "../../src/lib/gaulois-joueurs";
 import { CARTES, REFLETS, finitionParId, lireMesCartes, refusDeCarte } from "../../src/lib/village/cartes";
-import { familierDeCarte, pngDuFamilier, poseSurLaCarte } from "../../src/lib/carte-familier";
+import { familierDeCarte, imagesDesFamiliers, pngDuFamilier } from "../../src/lib/carte-familier";
+import { ECHELLE_DU_GAULOIS, MONTURES, PLACES, poseSurLaCarte } from "../../src/lib/carte-familier-pose";
+import { OBJETS, TENUE_DE_DEPART, casesDuGaulois } from "../../src/lib/gaulois";
+import { portraitDeCarte } from "../../src/lib/gaulois-site";
+import { gauloisEtSonFamilier } from "../../src/lib/gaulois-et-familier";
+import { FINESSE, gauloisMonte, hautDuGaulois } from "../../src/lib/monture";
 import { cacheDesFamiliers, familiersDuCache, lireFamiliersDesJoueurs } from "../../src/lib/familiers-joueurs";
 import { FAMILIERS } from "../../supabase/functions/code-discord/familiers/index";
 import { VIGNETTE_HAUTEUR, VIGNETTE_LARGEUR, lireLePng, vignetteDeLaCarte } from "../../src/lib/village/cartes-vignettes";
@@ -168,19 +174,96 @@ describe("le régime économe des cartes", () => {
 describe("le familier sur la carte d'un membre", () => {
   const MIGRATION_FAMILIERS = readFileSync("supabase/migrations/20261117001400_familiers_des_joueurs.sql", "utf8");
 
-  it("tient dans seize cases de large et vingt-deux de haut, jamais plus grand que le Gaulois, à la hauteur où il vole", () => {
-    expect(poseSurLaCarte({ largeur: 10, hauteur: 12, haut: 52 })).toEqual({ echelle: 0.78, lever: 0 });
-    expect(poseSurLaCarte({ largeur: 32, hauteur: 12, haut: 52 }).echelle).toBeCloseTo(0.5);
-    expect(poseSurLaCarte({ largeur: 10, hauteur: 44, haut: 20 }).echelle).toBeCloseTo(0.5);
-    // Un familier qui vole : ses pattes sont à dix rangées du sol.
-    expect(poseSurLaCarte({ largeur: 10, hauteur: 10, haut: 44 }).lever).toBe(10);
+  const parId = (id: string) => FAMILIERS.find((f) => f.id === id)!;
+
+  it("ne place à la main que des familiers du catalogue, chacun d'une seule façon", () => {
+    const ids = new Set(FAMILIERS.map((f) => f.id));
+    for (const id of [...Object.keys(MONTURES), ...Object.keys(PLACES)]) expect(ids.has(id), id).toBe(true);
+    for (const id of Object.keys(MONTURES)) expect(PLACES[id], id).toBeUndefined();
+  });
+
+  it("donne à chaque bête sa taille, sans rendre un petit illisible", () => {
+    const taille = (id: string) => {
+      const [f, pose] = [familierDeCarte(id)!, poseSurLaCarte(parId(id))!];
+      return Math.max(f.largeur, f.hauteur) * pose.echelle;
+    };
+    const rangees = ["souris-des-greniers", "chouette-effraie", "chien-de-berger", "cerf-aux-bois-d-or", "dragon-rouge"].map(taille);
+    expect(rangees).toEqual([...rangees].sort((x, y) => x - y));
+    expect(new Set(rangees).size).toBe(rangees.length);
+    expect(taille("tortue-ile")).toBeGreaterThan(taille("tortue-des-mares") * 2);
+    for (const f of FAMILIERS) expect(poseSurLaCarte(f)!.echelle, f.id).toBeGreaterThanOrEqual(0.5);
+  });
+
+  it("pose chaque familier et son Gaulois au-dessus du sol, sans trop sortir de la carte", () => {
     for (const f of FAMILIERS) {
-      const carte = familierDeCarte(f.id);
-      expect(carte, f.id).not.toBeNull();
-      expect(carte!.largeur * carte!.echelle, f.id).toBeLessThanOrEqual(16.01);
-      expect(carte!.hauteur * carte!.echelle, f.id).toBeLessThanOrEqual(22.01);
-      expect(carte!.image).toBe(`/familiers/${f.id}.png`);
+      const carte = familierDeCarte(f.id)!;
+      for (const pose of [carte, poseSurLaCarte(f)!]) {
+        const droite = pose.gauche + carte.largeur * pose.echelle;
+        // La carte va de 24 cases à gauche de son milieu à 24 à droite, et monte à 65 au-dessus du sol.
+        expect(pose.gauche, f.id).toBeGreaterThanOrEqual(-30.01);
+        expect(droite, f.id).toBeLessThanOrEqual(34);
+        expect(pose.lever, f.id).toBeGreaterThanOrEqual(f.id === "tortue-ile" ? -4 : 0);
+        expect(pose.sol, f.id).toBeGreaterThanOrEqual(0);
+        expect(pose.lever + carte.hauteur * pose.echelle, f.id).toBeLessThanOrEqual(70);
+        // Le haut de sa tête nue : il a toujours la même taille.
+        expect(pose.sol + 58 * ECHELLE_DU_GAULOIS, f.id).toBeLessThanOrEqual(66);
+      }
+      // Sans portrait assis, une monture reste à côté.
+      expect(carte.monture, f.id).toBe(false);
+      expect(carte.image).toBe(`/familiers/${f.id}.png`);
     }
+  });
+
+  it("assied le Gaulois sur sa monture, avec ses deux jambes, quelle que soit sa coiffe", async () => {
+    const debout = casesDuGaulois(TENUE_DE_DEPART);
+    // Une coiffe haute et un Gaulois unique : le dessin commence plus haut, rien ne casse.
+    for (const tenue of [...Object.keys(OBJETS.tete).map((tete) => ({ ...TENUE_DE_DEPART, tete })), { ...TENUE_DE_DEPART, modele: "requin" }]) {
+      const cases = casesDuGaulois(tenue);
+      const monte = gauloisMonte(cases, parId("dragon-rouge"))!;
+      expect(monte.haut).toBe(hautDuGaulois(cases));
+      expect(monte.cases.slice(0, monte.largeur * FINESSE).some(Boolean), JSON.stringify(tenue)).toBe(true);
+    }
+    for (const id of Object.keys(MONTURES)) {
+      const monte = gauloisMonte(debout, parId(id))!;
+      expect(monte.cases, id).toHaveLength(monte.largeur * FINESSE * monte.hauteur * FINESSE);
+      // La rangée des bottes : une à gauche de l'axe, une à droite, rien entre les deux.
+      const rangee = 60 - monte.haut;
+      const plein = (x: number) => monte.cases[(rangee * FINESSE + 1) * monte.largeur * FINESSE + x * FINESSE + 1] !== null;
+      expect(Array.from({ length: 10 }, (_, i) => plein(14 + i)).some(Boolean), id).toBe(true);
+      expect(Array.from({ length: 10 }, (_, i) => plein(25 + i)).some(Boolean), id).toBe(true);
+      expect(plein(23) || plein(24), id).toBe(false);
+      const lui = new Map([["un", TENUE_DE_DEPART]]);
+      const portrait = portraitDeCarte("un", id, lui)!;
+      expect(portrait).toMatchObject({ monte: id, largeur: 48, hauteur: monte.hauteur });
+      expect(familierDeCarte(id, portrait)).toMatchObject({ monture: true, image: `/familiers/${id}-selle.png` });
+      expect(imagesDesFamiliers()).toContain(`${id}-selle`);
+    }
+    const png = await pngDuFamilier("dragon-rouge-selle");
+    const pose = familierDeCarte("dragon-rouge")!;
+    expect(await sharp(png!).metadata()).toMatchObject({ width: pose.largeur, height: pose.hauteur });
+    expect(await pngDuFamilier("souris-des-greniers-selle")).toBeNull();
+    expect(gauloisMonte(debout, parId("souris-des-greniers"))).toBeNull();
+    expect(portraitDeCarte("un", "souris-des-greniers", new Map([["un", TENUE_DE_DEPART]]))!.monte).toBeUndefined();
+  });
+
+  it("réunit en une image le Gaulois et chacun des cent familiers, en pied et en buste, rognée et à la même taille", () => {
+    const debout = casesDuGaulois(TENUE_DE_DEPART);
+    const plein = (e: { points: Buffer; largeur: number }, x: number, y: number) => e.points[(y * e.largeur + x) * 4 + 3]! > 0;
+    for (const f of FAMILIERS) {
+      for (const options of [{}, { coupe: 38, partDuFamilier: 0.6 }]) {
+        const e = gauloisEtSonFamilier(debout, f, 2, options)!;
+        expect(e.points, f.id).toHaveLength(e.largeur * e.hauteur * 4);
+        const lignes = Array.from({ length: e.hauteur }, (_, y) => y);
+        const colonnes = Array.from({ length: e.largeur }, (_, x) => x);
+        expect(colonnes.some((x) => plein(e, x, 0)), f.id).toBe(true);
+        expect(lignes.some((y) => plein(e, 0, y)) && lignes.some((y) => plein(e, e.largeur - 1, y)), f.id).toBe(true);
+        expect(e.axe, f.id).toBeGreaterThan(0);
+        expect(e.axe, f.id).toBeLessThan(e.largeur);
+      }
+    }
+  });
+
+  it("refuse un familier inconnu", () => {
     expect(familierDeCarte("nexiste-pas")).toBeNull();
     expect(familierDeCarte(null)).toBeNull();
   });

@@ -5,11 +5,12 @@
  * ni liseré de métal. Son Gaulois sort de la carte, devant la bannière qu'il montre et la finition qu'il a choisie au rayon
  * « Cartes » de la boutique ; sans finition, le reflet offert. Décorative : le pseudo et ses chiffres sont écrits sur la page.
  *
- * Son familier, s'il en montre un, est posé en bas à droite, devant le Gaulois (demande du pilote, même jour : « faut
+ * Son familier, s'il en montre un, est posé à sa taille et à sa place, ou monté par son Gaulois (demande du pilote, même jour : « faut
  * qu'on puisse ajouter le familier s'ils en ont » ; `src/lib/carte-familier.ts`).
  */
 import { HAUTEUR_DE_TOILE, LARGEUR_DE_TOILE } from "../lib/fx/finitions-carte";
 import type { FamilierDeCarte } from "../lib/carte-familier";
+import { styleDuFamilier, styleDuGaulois } from "../lib/carte-familier-pose";
 import { axeDeLaCouronne, echelleDuGaulois } from "../lib/cartes-podium";
 import CouronneDuChampion from "./CouronneDuChampion.astro";
 import { HAUTEUR_DU_CADRE, LARGEUR_DU_CADRE } from "../lib/fx/cadres-carte";
@@ -51,13 +52,13 @@ const COUCHES = [5, 4, 3, 2, 1, 0];
         <i class="podium-carte-holo"></i>
         <i class="podium-carte-eclat"></i>
       </span>
-      <span class="podium-carte-gaulois" style={`--w:${portrait.largeur};--h:${portrait.hauteur};--e:${echelle.toFixed(3)}`}>
+      <span class="podium-carte-gaulois" data-monte={familier?.monture ? "" : undefined} style={styleDuGaulois(portrait, echelle, familier)}>
         {champion && <CouronneDuChampion axe={axeDeLaCouronne(portrait)} />}
         {COUCHES.map((k) => <img src={`${base}${portrait.image}`} width={portrait.largeur} height={portrait.hauteur} alt="" decoding="async" draggable="false" style={`--k:${k}`} />)}
       </span>
       <canvas class="podium-carte-fx podium-carte-fx-devant" data-toile="devant" width={LARGEUR_DE_TOILE} height={HAUTEUR_DE_TOILE}></canvas>
       {cadreChoisi && <canvas class="podium-carte-cadre" data-toile="cadre" width={LARGEUR_DU_CADRE} height={HAUTEUR_DU_CADRE}></canvas>}
-      {familier && <img class="podium-carte-familier" src={`${base}${familier.image}`} width={familier.largeur} height={familier.hauteur} alt="" decoding="async" draggable="false" style={`--fw:${familier.largeur};--fh:${familier.hauteur};--fe:${familier.echelle.toFixed(3)};--lever:${familier.lever}`} />}
+      {familier && <img class="podium-carte-familier" src={`${base}${familier.image}`} width={familier.largeur} height={familier.hauteur} alt="" decoding="async" draggable="false" data-derriere={familier.derriere ? "" : undefined} data-monture={familier.monture ? "" : undefined} style={styleDuFamilier(familier)} />}
       <span class="podium-carte-bas">
         <span class="podium-carte-nom">{nom}</span>{" "}
         {mot && <span class="podium-carte-score tnum">{mot}</span>}

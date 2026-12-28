@@ -11,14 +11,15 @@
  * Dessiné vue par vue avec sharp, sans navigateur. L'image fixe d'avant (`arrivees-general-image.ts`) reste le secours.
  */
 import sharp, { type OverlayOptions } from "sharp";
-import { familierAPoser } from "../../supabase/functions/code-discord/familiers/familier.ts";
 import { familierDe } from "../../supabase/functions/code-discord/familiers/index.ts";
+import { ECHELLE_DU_GAULOIS, poseSurLaCarte } from "./carte-familier-pose";
+import { calqueDuFamilier, empiler, gauloisEtSonFamilier, type Ensemble } from "./gaulois-et-familier";
 import { pixelsDuDessin, type DessinPose } from "./achats-image";
 import type { Ambiance, GeneralTip } from "./arrivees-general";
 import { enTeteSvg, GENERAL_GAULOIS_MAX, GENERAL_HEIGHT, GENERAL_WIDTH, photoDuNouveau, pseudoOf } from "./arrivees-general-image";
 import type { WarriorAssets } from "./arrivees-image";
 import { flammeQuiDanse, VUES_DE_LA_FLAMME } from "./flamme-serie";
-import { GAULOIS_HAUTEUR, lireTenue, type Tenue } from "./gaulois";
+import { casesDuGaulois, GAULOIS_HAUTEUR, lireTenue, type Tenue } from "./gaulois";
 import { fitted, type CardText, type GazetteFonts, type Measure } from "./gazette-image";
 import { dessinsDuGaulois, imageDeLaPose, MARGES, MILIEU_DU_GAULOIS, POSE_DE_REPOS, type DessinsDuGaulois } from "./jeu/gestes-armes";
 import { paysageEnCases } from "./paysage-cases";
@@ -161,8 +162,20 @@ function bordDeBraise(x: number, vue: number): string {
 /* ---------- Les Gaulois ---------- */
 
 const SOL = 748;
+/** Pixels par case des Gaulois, tous à la même taille : trois dès que l'un d'eux est monté, pour que sa tête reste sous les pseudos. */
 const ECHELLE = 4;
+const ECHELLE_MONTEE = 3;
 const ECART = 224;
+/** Un familier s'arrête sous les pseudos. */
+const FAMILIER_HAUT_MAX = 262;
+/** Un familier à côté est un peu resserré : les Gaulois sont côte à côte. */
+const RESSERRE = 0.86;
+/** Le Gaulois est-il au-dessus de son familier, monté ou debout sur lui ? Ils font alors un seul dessin. */
+const perche = (id: string | null): boolean => {
+  const familier = id ? familierDe(id) : null;
+  const pose = familier ? poseSurLaCarte(familier) : null;
+  return pose !== null && (pose.monture || pose.sol > 0);
+};
 const PSEUDO = { y: 474, size: 25, width: 196 } as const;
 const BULLE = { y: 410, height: 38, size: 26 } as const;
 
@@ -179,7 +192,8 @@ export function quiSalue(vue: number, combien: number): { rang: number; pas: num
 interface Pret {
   pseudo: { text: string; size: number };
   dessins: DessinsDuGaulois;
-  familier: OverlayOptions | null;
+  compagnie: Compagnie | null;
+  echelle: number;
 }
 
 /** Un dessin en cases, agrandi sans lissage, rogné à l'image. */
@@ -192,14 +206,47 @@ async function poser(d: DessinPose["decor"], left: number, top: number, echelle:
   return { input, raw: { width: w, height: h, channels: 4 }, left: left + x0, top: top + y0 };
 }
 
-/** Le familier au pied de son Gaulois, à sa gauche : le plus grand qui tient, d'un nombre entier de pixels par case. */
-async function familierPose(id: string | null, axe: number): Promise<OverlayOptions | null> {
+interface Compagnie {
+  /** Le familier seul, ou le Gaulois et lui en un seul dessin quand il le monte. */
+  dessin: OverlayOptions | null;
+  /** Le même, un peu plus haut à chaque pas du saut : la monture saute avec son cavalier. */
+  sauts: (OverlayOptions | null)[] | null;
+  devant: boolean;
+  /** De combien le Gaulois se pousse à droite, en pixels. */
+  decale: number;
+}
+
+/**
+ * Le familier d'un Gaulois, à la taille et à la place qu'il a sur la carte du membre (`carte-familier-pose.ts`), un peu
+ * resserré ; rien ne monte jusqu'aux pseudos. S'il est monté dessus, ils font un seul dessin.
+ */
+async function compagnieDe(id: string | null, tenue: Tenue, axe: number, echelle: number): Promise<Compagnie | null> {
   const familier = id ? familierDe(id) : null;
-  const pose = familier ? familierAPoser(familier) : null;
-  if (!pose) return null;
-  const e = Math.max(2, Math.min(4, Math.floor(Math.min(92 / pose.largeur, 130 / pose.hauteur))));
-  const largeur = pose.largeur * e;
-  return poser(pose, Math.max(4, Math.round(axe - 98 - largeur / 2)), Math.max(490, SOL + 8 - pose.hauteur * e - (pose.auSol ? 0 : 50)), e);
+  const debout = casesDuGaulois(tenue);
+  const pose = familier ? poseSurLaCarte(familier) : null;
+  if (!familier || !pose) return null;
+  const parCase = echelle / ECHELLE_DU_GAULOIS;
+  if (perche(id)) {
+    const e = gauloisEtSonFamilier(debout, familier, parCase);
+    if (!e) return null;
+    const a = (saut: number) => calquePose(e, axe + pose.decale * parCase - e.axe, SOL - saut * echelle);
+    return { dessin: await a(0), sauts: await Promise.all(SAUT.map((s) => a(-s))), devant: false, decale: 0 };
+  }
+  const essai = calqueDuFamilier(familier, pose, 1);
+  if (!essai) return null;
+  const reduit = Math.min(parCase * RESSERRE, FAMILIER_HAUT_MAX / (essai.bas + essai.hauteur));
+  const calque = calqueDuFamilier(familier, pose, reduit)!;
+  const e = empiler([calque]);
+  return { dessin: await calquePose(e, axe - e.axe, SOL), sauts: null, devant: !pose.derriere, decale: Math.round(pose.decale * parCase * RESSERRE) };
+}
+
+/** Un dessin déjà en pixels, son bas sur le sol, rogné à l'image. */
+async function calquePose({ points, largeur, hauteur }: Ensemble, x: number, sol: number): Promise<OverlayOptions | null> {
+  const left = Math.round(x);
+  const [x0, w] = [Math.max(0, -left), Math.min(largeur, W - left)];
+  if (w - x0 <= 0) return null;
+  const input = await sharp(points, { raw: { width: largeur, height: hauteur, channels: 4 } }).extract({ left: x0, top: 0, width: w - x0, height: hauteur }).raw().toBuffer();
+  return { input, raw: { width: w - x0, height: hauteur, channels: 4 }, left: left + x0, top: sol - hauteur };
 }
 
 /** Un Gaulois dont le pseudo ne s'écrit pas, ou dont la tenue ne se lit pas, n'est pas posé. */
@@ -210,14 +257,15 @@ async function preparer(gaulois: readonly GauloisDuGif[], fonts: GazetteFonts): 
       if (!pseudo) return [];
       try {
         const tenue = lireTenue(g.tenue);
-        return tenue ? [{ pseudo: fitted(pseudo, "strong", PSEUDO.size, 21, PSEUDO.width, fonts.width), dessins: dessinsDuGaulois(tenue), id: g.familier }] : [];
+        return tenue ? [{ pseudo: fitted(pseudo, "strong", PSEUDO.size, 21, PSEUDO.width, fonts.width), dessins: dessinsDuGaulois(tenue), tenue, id: g.familier }] : [];
       } catch {
         return [];
       }
     })
     .slice(0, GENERAL_GAULOIS_MAX);
   const axes = axesDesGaulois(lisibles.length);
-  return Promise.all(lisibles.map(async ({ pseudo, dessins, id }, i) => ({ pseudo, dessins, familier: await familierPose(id, axes[i]!).catch(() => null) })));
+  const echelle = lisibles.some((g) => perche(g.id)) ? ECHELLE_MONTEE : ECHELLE;
+  return Promise.all(lisibles.map(async ({ pseudo, dessins, tenue, id }, i) => ({ pseudo, dessins, echelle, compagnie: await compagnieDe(id, tenue, axes[i]!, echelle).catch(() => null) })));
 }
 
 const SAUT = [-1, -4, -5, -3, 0] as const;
@@ -225,10 +273,12 @@ const SAUT = [-1, -4, -5, -3, 0] as const;
 function gauloisPose(g: Pret, i: number, axe: number, vue: number, combien: number): Promise<OverlayOptions | null> {
   const salue = quiSalue(vue, combien);
   const actif = salue?.rang === i ? salue : null;
+  // En selle, il ne fait qu'un avec sa monture : elle saute quand il salue.
+  if (g.compagnie?.sauts) return Promise.resolve(actif ? (g.compagnie.sauts[actif.pas] ?? null) : g.compagnie.dessin);
   // Au repos, il respire : la tête descend d'une case, chacun à son moment.
   const souffle = !actif && (vue + i * 4) % 15 >= 8 ? 1 : 0;
   const image = imageDeLaPose(g.dessins, { ...POSE_DE_REPOS, saut: actif ? SAUT[actif.pas]! : 0, bras: actif ? "garde" : "repos", tete: { x: 0, y: souffle } });
-  return poser(image, Math.round(axe - MILIEU_DU_GAULOIS * ECHELLE), SOL - (MARGES.haut + GAULOIS_HAUTEUR) * ECHELLE, ECHELLE);
+  return poser(image, Math.round(axe + (g.compagnie?.decale ?? 0) - MILIEU_DU_GAULOIS * g.echelle), SOL - (MARGES.haut + GAULOIS_HAUTEUR) * g.echelle, g.echelle);
 }
 
 /* ---------- Le GIF ---------- */
@@ -257,7 +307,7 @@ export async function renderSalutGif(salut: SalutAnime, fonts: GazetteFonts, war
       calque(
         panneauFixe(P.gauche, "#0B5FFF", lignesDuPanneau(rejoindre, fonts.width), paths) +
           panneauFixe(P.droite, "#9B1B33", lignesDuPanneau(vocal, fonts.width), paths) +
-          axes.map((x) => `<ellipse cx="${x}" cy="${SOL}" rx="66" ry="10" fill="#000" fill-opacity=".5"/>`).join(""),
+          axes.map((x, i) => `<ellipse cx="${x + (crowd[i]?.compagnie?.decale ?? 0)}" cy="${SOL}" rx="66" ry="10" fill="#000" fill-opacity=".5"/>`).join(""),
       ),
     ])
     .raw()
@@ -275,6 +325,7 @@ export async function renderSalutGif(salut: SalutAnime, fonts: GazetteFonts, war
     return Buffer.from(a.map((v, i) => Math.round(v * (1 - k) + b[i]! * k)));
   };
 
+  const familiers = (devant: boolean) => crowd.flatMap(({ compagnie: c }) => (c?.dessin && !c.sauts && c.devant === devant ? [c.dessin] : []));
   const vues: Buffer[] = [];
   for (let vue = 0; vue < VUES; vue++) {
     const debout = await Promise.all(crowd.map((g, i) => gauloisPose(g, i, axes[i]!, vue, crowd.length)));
@@ -303,8 +354,9 @@ export async function renderSalutGif(salut: SalutAnime, fonts: GazetteFonts, war
       await sharp(dessous, { raw: { width: W, height: H, channels: 4 } })
         .composite([
           { input: fixe, raw: { width: W, height: H, channels: 4 }, left: 0, top: 0 },
+          ...familiers(false),
           ...debout.filter((o) => o !== null),
-          ...crowd.flatMap((g) => (g.familier ? [g.familier] : [])),
+          ...familiers(true),
           calque(anime + noms + bulle),
         ])
         .removeAlpha()

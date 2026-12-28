@@ -19,9 +19,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import sharp from "sharp";
+import { familierDe } from "../../supabase/functions/code-discord/familiers/index.ts";
+import { octetsDeLaCouleur } from "./banniere-image";
 import { loadMemberResultsOnce, loadMembers } from "./data";
 import { GAULOIS_FICHES_FILE, gauloisDuCache, type GauloisParJoueur } from "./gaulois-joueurs";
 import { BUST_CUT, SPRITE_AXIS, placeSprite, spritePixels, tenueOf, type SpritePlacement } from "./gaulois-sprite";
+import { casesDuGaulois, type Tenue } from "./gaulois";
+import { FINESSE, gauloisMonte, montureDe } from "./monture";
 import { CLASSE, enteteDuFilm } from "./rejeu/film";
 import { DOSSIER_FILMS, MAX_OCTETS_FILM_DECOMPRESSE, nomDuFilm } from "./rejeu/films-index";
 import { nommesParPartie } from "./serie-en-cours";
@@ -45,6 +49,8 @@ export interface PortraitDeGaulois {
   buste: number;
   /** La colonne de l'axe du corps dans l'image : une arme tenue d'un côté décale la tête du milieu. Absente d'un vieux relevé. */
   axe?: number;
+  /** Assis sur cette monture (identifiant du familier) : le dessin de `monture.ts`, à poser par `carte-familier-pose.ts`. */
+  monte?: string;
 }
 
 /** Le Gaulois entier d'une tenue, une case par pixel, rogné à son contour. `null` : rien à dessiner. */
@@ -53,6 +59,17 @@ const enPied = (gaulois: GauloisParJoueur, id: string | null | undefined): Sprit
   return tenue ? placeSprite(tenue, { axis: 0, bottom: 0, scale: 1 }) : null;
 };
 
+const versionDe = (tenue: Tenue, monture = ""): string =>
+  createHash("sha256")
+    .update(
+      Object.keys(tenue)
+        .sort()
+        .map((cle) => `${cle}=${tenue[cle]}`)
+        .join("|") + monture,
+    )
+    .digest("hex")
+    .slice(0, 8);
+
 /** Le portrait d'un membre, ou `null` s'il n'a pas créé de Gaulois (ou n'a pas de pseudo public). */
 export function portraitDuGaulois(id: string | null | undefined, gaulois: GauloisParJoueur = gauloisDuSite()): PortraitDeGaulois | null {
   const place = enPied(gaulois, id);
@@ -60,16 +77,7 @@ export function portraitDuGaulois(id: string | null | undefined, gaulois: Gauloi
   const { width, height, top, left } = place.crop;
   const buste = BUST_CUT - top;
   // L'adresse change avec la tenue : un Gaulois rhabillé ne reste pas dans le cache du navigateur.
-  const version = createHash("sha256")
-    .update(
-      Object.keys(place.tenue)
-        .sort()
-        .map((cle) => `${cle}=${place.tenue[cle]}`)
-        .join("|"),
-    )
-    .digest("hex")
-    .slice(0, 8);
-  return { image: `/gaulois/${encodeURIComponent(id)}.png?v=${version}`, largeur: width, hauteur: height, buste: buste >= 1 && buste < height ? buste : height, axe: SPRITE_AXIS - left };
+  return { image: `/gaulois/${encodeURIComponent(id)}.png?v=${versionDe(place.tenue)}`, largeur: width, hauteur: height, buste: buste >= 1 && buste < height ? buste : height, axe: SPRITE_AXIS - left };
 }
 
 /** L'image d'un membre, en PNG. `null` : pas de Gaulois. */
@@ -78,6 +86,38 @@ export async function pngDuGaulois(id: string, gaulois: GauloisParJoueur = gaulo
   if (!place) return null;
   const { data, width, height } = spritePixels(place);
   return sharp(data, { raw: { width, height, channels: 4 } })
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+}
+
+/** Le Gaulois d'un membre assis sur la monture qu'il montre ; `null` : pas de Gaulois, ou un familier qui ne se monte pas. */
+function assis(id: string, familier: string | null | undefined, gaulois: GauloisParJoueur) {
+  const monture = montureDe(familier) && familier ? familierDe(familier) : null;
+  const tenue = monture ? tenueOf(gaulois, id) : null;
+  const dessin = tenue && monture ? gauloisMonte(casesDuGaulois(tenue), monture) : null;
+  return dessin && tenue ? { ...dessin, tenue } : null;
+}
+
+/**
+ * Le portrait d'un membre pour sa carte : assis sur sa monture s'il en montre une, sinon debout. L'image du Gaulois assis,
+ * `/gaulois-montes/<identifiant public>.png`, est plus fine que ses mesures, qui restent en cases du Gaulois.
+ */
+export function portraitDeCarte(id: string | null | undefined, familier: string | null | undefined, gaulois: GauloisParJoueur = gauloisDuSite()): PortraitDeGaulois | null {
+  const dessin = id ? assis(id, familier, gaulois) : null;
+  if (!id || !familier || !dessin) return portraitDuGaulois(id, gaulois);
+  const { largeur, hauteur, haut, tenue } = dessin;
+  return { image: `/gaulois-montes/${encodeURIComponent(id)}.png?v=${versionDe(tenue, familier)}`, largeur, hauteur, buste: Math.max(1, BUST_CUT - haut), axe: SPRITE_AXIS, monte: familier };
+}
+
+/** L'image d'un Gaulois assis sur sa monture, en PNG ; `null` : rien à dessiner. */
+export async function pngDuGauloisMonte(id: string, familier: string | null | undefined, gaulois: GauloisParJoueur = gauloisDuSite()): Promise<Buffer | null> {
+  const dessin = assis(id, familier, gaulois);
+  if (!dessin) return null;
+  const points = Buffer.alloc(dessin.cases.length * 4);
+  dessin.cases.forEach((couleur, i) => {
+    if (couleur) points.set([...octetsDeLaCouleur(couleur), 255], i * 4);
+  });
+  return sharp(points, { raw: { width: dessin.largeur * FINESSE, height: dessin.hauteur * FINESSE, channels: 4 } })
     .png({ compressionLevel: 9 })
     .toBuffer();
 }

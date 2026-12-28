@@ -11,8 +11,8 @@ import sharp from "sharp";
 import { FAMILIERS } from "../../supabase/functions/code-discord/familiers/index.ts";
 import { familierDeCarte, type FamilierDeCarte } from "./carte-familier";
 import { cartesDuPodium, type CarteDuPodium } from "./cartes-podium";
-import { tenueAuHasard, type Tenue } from "./gaulois";
-import type { PortraitDeGaulois } from "./gaulois-site";
+import { TENUE_DE_DEPART, tenueAuHasard, type Tenue } from "./gaulois";
+import { pngDuGauloisMonte, portraitDeCarte, type PortraitDeGaulois } from "./gaulois-site";
 import { BUST_CUT, SPRITE_AXIS, placeSprite, spritePixels } from "./gaulois-sprite";
 
 /** La page d'essai est-elle demandée ? Seulement par `GAL_ESSAI=1`, à la construction. */
@@ -25,7 +25,12 @@ function suite(graine: number): () => number {
 }
 
 /** Le portrait d'une tenue, avec son image dans l'adresse même : la page d'essai ne dépend d'aucun fichier. */
-export async function portraitDEssai(tenue: Tenue): Promise<PortraitDeGaulois | null> {
+export async function portraitDEssai(tenue: Tenue, monture: string | null = null): Promise<PortraitDeGaulois | null> {
+  if (monture) {
+    const lui = new Map([["essai", tenue]]);
+    const [portrait, png] = [portraitDeCarte("essai", monture, lui), await pngDuGauloisMonte("essai", monture, lui)];
+    return portrait && png ? { ...portrait, image: `data:image/png;base64,${png.toString("base64")}` } : null;
+  }
   const place = placeSprite(tenue, { axis: 0, bottom: 0, scale: 1 });
   if (!place) return null;
   const { data, width, height } = spritePixels(place);
@@ -41,9 +46,13 @@ export interface CartesDEssai {
   podium: CarteDuPodium[];
   /** Le portrait du premier, pour la carte d'un membre seule. */
   portrait: PortraitDeGaulois;
-  /** Le premier familier du catalogue, sur la carte du premier et sur celle du membre. */
+  /** Un Gaulois sur sa monture, pour la carte du membre ; et un grand familier, derrière lui. Celui du premier du podium est un petit, devant. */
+  monte: PortraitDeGaulois;
   familier: FamilierDeCarte | null;
+  grand: FamilierDeCarte | null;
 }
+
+const MONTURE_D_ESSAI = "cerf-aux-bois-d-or";
 
 /** Les cartes d'essai, ou `null` si un dessin manque. */
 export async function cartesDEssai(): Promise<CartesDEssai | null> {
@@ -63,5 +72,6 @@ export async function cartesDEssai(): Promise<CartesDEssai | null> {
     (id) => (id === "essai-un" ? (FAMILIERS[0]?.id ?? null) : null),
   );
   const portrait = portraits.get("essai-un");
-  return podium && portrait ? { podium, portrait, familier: familierDeCarte(FAMILIERS[0]?.id) } : null;
+  const monte = await portraitDEssai(TENUE_DE_DEPART, MONTURE_D_ESSAI);
+  return podium && portrait && monte ? { podium, portrait, monte, familier: familierDeCarte(MONTURE_D_ESSAI, monte), grand: familierDeCarte("ours-brun-dresse", portrait) } : null;
 }
