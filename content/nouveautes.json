@@ -2,6 +2,13 @@
   {
     "date": "2026-12-28",
     "kind": "ameliore",
+    "rank": "minor",
+    "title": "Les flammes au village des Gaulois",
+    "body": "Sur Discord, l'annonce d'une flamme de série part maintenant dans le salon du village des Gaulois, avec la loterie et le pass."
+  },
+  {
+    "date": "2026-12-28",
+    "kind": "ameliore",
     "rank": "top",
     "title": "Les victoires comme dans le jeu",
     "body": "Sur Discord, le GIF de chaque victoire montre toute la carte avec les pseudos, les vraies icônes du jeu et les explosions. Le Gaulois le plus utile porte la couronne."
