@@ -22,8 +22,8 @@ const DUREE_D_UN_APPEL = 15;
 /**
  * « Ensemble » (28 novembre 2026), la première partie du clan, venue du QG : jouer avec les autres Gaulois, l'appel d'abord
  * (« met en avant le call »). Ceux qui attendent dans un salon, chacun par son Gaulois, avec « Rejoindre » ; puis l'appel du
- * membre, son Gaulois et le cor ; puis « Ce soir je joue » en piles de têtes ; le prochain événement. Les mêmes fonctions du
- * serveur que le QG (`save_lobby_call`, `set_play_plan`, `set_attendance`) et le même relevé des appels que le pop-up
+ * membre et les vocaux du clan ; le prochain événement. « Ce soir je joue » est retiré de l'écran le 29 décembre 2026. Les mêmes fonctions du
+ * serveur que le QG (`save_lobby_call`, `set_attendance`) et le même relevé des appels que le pop-up
  * (`appels.ts`). Le site ne lit rien chez OpenFront ni sur Discord : un appel, c'est un membre qui dit dans quel vocal du
  * clan il attend (29 novembre 2026, idée d'un membre : « choisis le voc dans lequel tu attends » ; le pilote : « je veux
  * plus qu'on puisse coller le lien openfront »). La liste des vocaux vient du serveur (`internal.appel_vocaux`).
@@ -45,7 +45,8 @@ export default function JouerEnsemble({ clan, gaulois, maTenue }: { clan: LeClan
   const autres = liste.filter((a) => !a.mine);
   const mien = liste.find((a) => a.mine) ?? null;
   const vocaux = useVocaux();
-  const enVocal = (vocaux?.salons ?? []).filter((v) => !v.afk).flatMap((v) => v.membres);
+  // Sans relevé récent, on ne sait pas : `null`, jamais « personne ».
+  const enVocal = vocaux ? vocaux.salons.filter((v) => !v.afk).flatMap((v) => v.membres) : null;
   const salonsMontres = new Set([...(vocaux?.salons ?? []), ...(vocaux ? [] : (appels?.data?.vocaux ?? []))].map((v) => v.id));
   const horsSalon = autres.filter((a) => !a.vocal || !salonsMontres.has(a.vocal.id));
   return (
@@ -55,7 +56,7 @@ export default function JouerEnsemble({ clan, gaulois, maTenue }: { clan: LeClan
         moi={maTenue}
         sonne={mien !== null}
         enVocal={enVocal}
-        panneau={<Appeler appels={appels} mien={mien} maintenant={maintenant} vocaux={vocaux} autres={autres} />}
+        panneau={<Appeler appels={appels} mien={mien} maintenant={maintenant} vocaux={vocaux} autres={autres} voix={clan.outils?.voice ?? null} />}
       />
       {horsSalon.length > 0 && (
         <Panneau id="clan-attendent" titre="Ils t'attendent" classe="clan-large" testid="clan-appels">
@@ -99,7 +100,7 @@ function CarteDAppel({ appel, tenue, maintenant }: { appel: LobbyCall; tenue: Te
 }
 
 /** L'appel du membre : son Gaulois et le cor ; le choix de son vocal et « Appeler le clan », ou son appel en cours. */
-function Appeler({ appels, mien, maintenant, vocaux: releve, autres }: { appels: AppelsState | null; mien: LobbyCall | null; maintenant: number; vocaux: Vocaux | null; autres: readonly LobbyCall[] }) {
+function Appeler({ appels, mien, maintenant, vocaux: releve, autres, voix }: { appels: AppelsState | null; mien: LobbyCall | null; maintenant: number; vocaux: Vocaux | null; autres: readonly LobbyCall[]; voix: string | null }) {
   const [vocal, setVocal] = useState<string | null>(null);
   const [ping, setPing] = useState(false);
   const [occupe, setOccupe] = useState(false);
@@ -143,6 +144,12 @@ function Appeler({ appels, mien, maintenant, vocaux: releve, autres }: { appels:
   return (
     <section class="dsc-cadre" aria-label={mien ? "Ton appel est lancé" : "Appeler le clan"} data-testid="clan-appel-heros">
       <SalonsDuServeur vocaux={releve} liste={vocaux} choisi={mien?.vocal?.id ?? vocal} choisir={mien ? null : setVocal} appels={autres} />
+      {/* Texte seul, sans logo ni couleur de Discord (CLAUDE.md, Licences). */}
+      {voix && (
+        <a class="dsc-vocal" href={voix} target="_blank" rel="noopener" data-testid="clan-vocal">
+          Ouvrir le vocal du clan<span class="sr-only"> (Discord, nouvel onglet)</span>
+        </a>
+      )}
       {appels?.problem && <p class="clan-retour clan-retour-probleme">{appels.problem}</p>}
       <div class="clan-heros-corps">
         {mien ? (

@@ -6,7 +6,7 @@ Maquette en cinq séries, validée par le pilote le 29 décembre 2026 (« Oui, m
 - **Les dessins** : `src/lib/jeu/scenes/` (`scenes-du-hall.js`, `salle-du-casino.js`, leurs types dans `types.ts`), chargés à part par `chargerLesScenes`. Ils ne se servent que des dessins du jeu et de trois paysages (`public/paysages/scenes/`, tirés des nôtres). Une scène est un décor : elle n'affiche aucune donnée ; ce qui se lit est du vrai texte par-dessus.
 - **Une partie en grande scène** : `Theatre.tsx` (titre, scène, panneau à droite dès 900 px). Forge, vitrine, boosters, appel, pari, suggestions s'en servent ; le pass a sa route (`RouteDuPass.tsx`), la loterie son théâtre (`TheatreDeLaLoterie.tsx`).
 - **Les boosters** : un manège des huit ; « Ouvrir » passe par le bouton de la fiche, dessous. L'ouverture du paquet n'a pas changé.
-- **L'appel** : les vocaux du clan (`get_vocaux`, relevé toutes les deux minutes environ, l'heure du relevé est écrite), présentés en liste de salons, sans logo ni marque de Discord. Toucher un salon le choisit pour son appel. « Ce soir je joue » est retiré de l'écran.
+- **L'appel** : les vocaux du clan (`get_vocaux`, relevé toutes les deux minutes environ, l'heure du relevé est écrite), présentés en liste de salons, sans logo ni marque de Discord. Toucher un salon le choisit pour son appel ; sans relevé récent, l'écran ne dit pas « personne ». « Ce soir je joue » est retiré de l'écran.
 - **Le casino** : une seule salle que la molette parcourt (`CasinoUnique.tsx`), collée dès le haut de la page ; la grande table se joue dans cette salle (`SalleDePoker.tsx`).
 - **La forge** : la fusion seule. « Graver » est retiré de l'écran ; le serveur garde ses fonctions et les plaques déjà gravées restent sur leurs objets.
 

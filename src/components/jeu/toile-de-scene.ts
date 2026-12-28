@@ -1,9 +1,10 @@
 import type { RefObject } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { arrete, chargerLesScenes, type Outils, type Pinceau } from "./HallVivant";
 
-/** Validé le 29 décembre 2026 : une toile de cases entières qui joue tant qu'elle est à l'écran ; en pause, elle garde une image. */
-export function useToileDeScene(toile: RefObject<HTMLCanvasElement>, casesDeHaut: number, dessiner: (o: Outils, x: Pinceau, W: number, H: number, t: number, e: number) => void): void {
+/** Validé le 29 décembre 2026 : une toile de cases entières qui joue tant qu'elle est à l'écran ; en pause, elle garde une image. Rend `true` si les dessins ne se chargent pas. */
+export function useToileDeScene(toile: RefObject<HTMLCanvasElement>, casesDeHaut: number, dessiner: (o: Outils, x: Pinceau, W: number, H: number, t: number, e: number) => void): boolean {
+  const [panne, setPanne] = useState(false);
   const dernier = useRef(dessiner);
   dernier.current = dessiner;
   useEffect(() => {
@@ -40,13 +41,17 @@ export function useToileDeScene(toile: RefObject<HTMLCanvasElement>, casesDeHaut
       if (vue && !image) image = requestAnimationFrame(boucle);
     });
     oeil.observe(c);
-    void chargerLesScenes().then(({ jeux }) => (outils = jeux.G2));
+    void chargerLesScenes().then(
+      ({ jeux }) => (outils = jeux.G2),
+      () => setPanne(true),
+    );
     return () => {
       vue = false;
       cancelAnimationFrame(image);
       oeil.disconnect();
     };
   }, [toile, casesDeHaut]);
+  return panne;
 }
 
 /** Les pixels d'une case de la scène, toujours entiers : deux au moins. */

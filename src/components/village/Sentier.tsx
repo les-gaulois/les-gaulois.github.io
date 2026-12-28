@@ -398,8 +398,6 @@ export default function LeSentier({ sentier: s, enTete }: { sentier: Sentier; en
   const [occupe, setOccupe] = useState(false);
   const [probleme, setProbleme] = useState<string | null>(null);
   const [reussite, setReussite] = useState<string | null>(null);
-  /** La piste entière, ou seulement la rangée du membre ; `null` tant qu'il n'a rien choisi. */
-  const [] = useState<boolean | null>(null);
   const [tenue, setTenue] = useState<Tenue | null>(null);
   const [inventaire, setInventaire] = useState<ObjetPossede[] | null>(null);
   // La bannière du membre, son Gaulois et ce qu'il possède ne sont que de l'habillage : une panne les laisse de côté, le

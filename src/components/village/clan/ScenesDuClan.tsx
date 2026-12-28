@@ -37,7 +37,8 @@ function ombreDe(): HTMLCanvasElement {
 /** La place de chacun devant le rocher, en cases depuis le milieu. */
 const placeEnVocal = (i: number, n: number): number => (i - (Math.min(n, 4) - 1) / 2) * 45;
 
-export function SceneDeLAppel({ gaulois, moi, sonne, enVocal, panneau, children }: { gaulois: GauloisDuClan; moi: Tenue | null; sonne: boolean; enVocal: readonly GauloisEnVocal[]; panneau: ComponentChildren; children?: ComponentChildren }) {
+export function SceneDeLAppel({ gaulois, moi, sonne, enVocal: releve, panneau, children }: { gaulois: GauloisDuClan; moi: Tenue | null; sonne: boolean; enVocal: readonly GauloisEnVocal[] | null; panneau: ComponentChildren; children?: ComponentChildren }) {
+  const enVocal = releve ?? [];
   const attendent = enVocal.map((m) => m.nom);
   const clan = useToiles(gaulois, attendent, moi);
   const cle = JSON.stringify(moi);
@@ -176,7 +177,8 @@ export function SceneDeLAppel({ gaulois, moi, sonne, enVocal, panneau, children 
         poussieres(o, x, W, H, t, 60, "#ffb03a", "#ffe9a8", "#ff6a3a");
       }}
     >
-      <p class="dsc-compte tnum">{enVocal.length > 0 ? `${enVocal.length} Gaulois en vocal` : "Personne en vocal"}</p>
+      {/* Sans relevé, rien : ce n'est pas « personne ». */}
+      {releve && <p class="dsc-compte tnum">{enVocal.length > 0 ? `${enVocal.length} Gaulois en vocal` : "Personne en vocal"}</p>}
       <ul class="dsc-noms" aria-hidden="true">
         {enVocal.slice(0, 4).map((m, i) => (
           <li key={m.nom} style={`--x:${placeEnVocal(i, enVocal.length)}`}>

@@ -6,11 +6,12 @@ import { jouer } from "../../lib/jeu/sons";
 import { reveillerLeSon, sonRevele } from "../../lib/jeu/sons-des-boosters";
 import { POCHETTES_GAGNEES, type LotDeLoterie, type MaLoterie, type PartDeLoterie } from "../../lib/village/contrat";
 import { pourcent } from "../../lib/village/ecran-boutique";
-import { NOMS_DES_RANGS, RANGS, billetsDe, billetsEnMots, gagnants, jourCourt, ordreDeLaJauge, partEnPourcent, pochettesDuLot, totalDesBillets } from "../../lib/village/loterie";
+import { CLE_DU_TIRAGE_VU, NOMS_DES_RANGS, RANGS, billetsDe, billetsEnMots, gagnants, jourCourt, ordreDeLaJauge, partEnPourcent, pochettesDuLot, totalDesBillets } from "../../lib/village/loterie";
 import { visageDuRayon } from "../compte/Vestiaire";
 import { arrete, toileDe } from "../jeu/HallVivant";
 import { Etiquette, Px } from "../jeu/Pixels";
 import { echelleDeScene, useToileDeScene } from "../jeu/toile-de-scene";
+import { charger as chargerLesBannieres } from "./Bannieres";
 import { Pixels } from "./BoutiquePixels";
 import { ImageEnCases } from "./ImageEnCases";
 import { BoutonDesBoosters, StateresEnPixels } from "./KitDesBoosters";
@@ -30,6 +31,18 @@ const SON_DU_RANG = { 1: 5, 2: 4, 3: 3 } as const;
 const doux = (a: number, b: number, v: number): number => {
   const u = Math.max(0, Math.min(1, (v - a) / (b - a)));
   return u * u * (3 - 2 * u);
+};
+const enToile = ({ largeur, hauteur, cases }: { largeur: number; hauteur: number; cases: readonly string[] }): HTMLCanvasElement => {
+  const c = document.createElement("canvas");
+  c.width = largeur;
+  c.height = hauteur;
+  const x = c.getContext("2d")!;
+  cases.forEach((k, i) => {
+    if (!k) return;
+    x.fillStyle = k;
+    x.fillRect(i % largeur, Math.floor(i / largeur), 1, 1);
+  });
+  return c;
 };
 const enSilhouette = (c: HTMLCanvasElement, couleur: string): HTMLCanvasElement => {
   const s = document.createElement("canvas");
@@ -71,6 +84,39 @@ export function TheatreDeLaLoterie({ ma, nouveau, fronton, apresLaScene }: { ma:
     [podium],
   );
   const total = totalDesBillets(parts);
+  // Montré une fois en tête, ce tirage est noté vu : la prochaine visite s'ouvre sur les parts du suivant.
+  const tirage = dernier?.tirage ?? null;
+  useEffect(() => {
+    if (!tirage) return;
+    try {
+      localStorage.setItem(CLE_DU_TIRAGE_VU, tirage);
+    } catch {
+      // Sans stockage, rien à noter.
+    }
+  }, [tirage]);
+  // La bannière de chaque gagnant, derrière lui dans sa case ; le catalogue ne se charge que pour un tirage montré.
+  const [bannieres, setBannieres] = useState<ReadonlyMap<number, HTMLCanvasElement>>(new Map());
+  useEffect(() => {
+    if (!podium.some((g) => g.part.banniere)) return;
+    let vivant = true;
+    void chargerLesBannieres().then(
+      (lib) => {
+        if (!vivant) return;
+        setBannieres(
+          new Map(
+            podium.flatMap((g) => {
+              const image = g.part.banniere ? lib.vignetteDeLaBanniere(g.part.banniere) : null;
+              return image ? [[g.rang as number, enToile(image)] as const] : [];
+            }),
+          ),
+        );
+      },
+      () => undefined,
+    );
+    return () => {
+      vivant = false;
+    };
+  }, [podium]);
   const toile = useRef<HTMLCanvasElement>(null);
   const ombres = useRef<HTMLCanvasElement[]>([]);
   const silhouettes = useRef<HTMLCanvasElement[]>([]);
@@ -88,7 +134,7 @@ export function TheatreDeLaLoterie({ ma, nouveau, fronton, apresLaScene }: { ma:
     return () => taille.disconnect();
   }, []);
 
-  useToileDeScene(toile, HAUT, (o, x, W, H, t) => {
+  const sansScene = useToileDeScene(toile, HAUT, (o, x, W, H, t) => {
     const l = mesure.l;
     const cx = Math.round(W / 2);
     const sol = H - 8;
@@ -160,7 +206,9 @@ export function TheatreDeLaLoterie({ ma, nouveau, fronton, apresLaScene }: { ma:
       x.fillStyle = la ? "#1c3190" : "#0b1440";
       x.fillRect(X - l / 2, Y - h, l, h);
       if (la) {
-        o.rayons(x, X, Y - 36, 74, t * 1.8, col, 0.6, 14);
+        const banniere = bannieres.get(r);
+        if (banniere) x.drawImage(banniere, Math.round(X - banniere.width / 2), Y - h);
+        else o.rayons(x, X, Y - 36, 74, t * 1.8, col, 0.6, 14);
         o.spr(x, gagnant, X, Y - 2 - Math.abs(Math.sin(t * 4 + r)) * (d < 2.6 ? 9 : (t + r) % 4 < 0.8 ? 6 : 0));
       } else if (!passe || gagnant) {
         const file = gens.length ? gens : silhouettes.current;
@@ -249,7 +297,8 @@ export function TheatreDeLaLoterie({ ma, nouveau, fronton, apresLaScene }: { ma:
     son.current = { cran: -1, dits: 0 };
     setPasse(true);
   };
-  const vus = new Set(podium.slice(0, devoiles).map((p) => p.rang));
+  // Si les dessins ne se chargent pas, les gagnants sont écrits tout de suite.
+  const vus = new Set((sansScene ? podium : podium.slice(0, devoiles)).map((p) => p.rang));
   return (
     <>
       <section class="lt-theatre" aria-labelledby="loterie-parts-titre" data-testid={passe ? "loterie-dernier" : "loterie-prochain"}>
@@ -293,7 +342,7 @@ export function TheatreDeLaLoterie({ ma, nouveau, fronton, apresLaScene }: { ma:
                   testid="loterie-prochain-bouton"
                 />
               )}
-              <BoutonDesBoosters t={`Revoir le ${jourCourt(dernier.tirage)}`} dit="Revoir le dernier tirage" or={passe} disabled={passe && devoiles < podium.length} onClick={rejouer} testid="loterie-revoir" />
+              <BoutonDesBoosters t={`Revoir le ${jourCourt(dernier.tirage)}`} dit="Revoir le dernier tirage" or={passe} disabled={passe && !sansScene && devoiles < podium.length} onClick={rejouer} testid="loterie-revoir" />
             </div>
           )}
         {parts.length > 0 && <RubanDesParts parts={parts} total={total} />}

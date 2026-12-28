@@ -116,13 +116,14 @@ function Jauge({ part, ton }: { part: number; ton: "or" | "violet" }) {
 }
 
 /** Un grand chiffre : son insigne, le nombre en grand, son nom, ce qui vient ensuite à droite, puis la jauge. */
-function Grand({ image, valeur, nom, suite, part, ton, dit, testid }: { image: preact.ComponentChildren; valeur: string; nom: string; suite: preact.ComponentChildren; part: number; ton: "or" | "violet"; dit: string; testid: string }) {
+function Grand({ image, valeur, nom, note, suite, part, ton, dit, testid }: { image: preact.ComponentChildren; valeur: string; nom: string; note?: string; suite: preact.ComponentChildren; part: number; ton: "or" | "violet"; dit: string; testid: string }) {
   return (
     <div class="hv-grand" data-testid={testid} title={dit}>
       {image}
       <span class="hv-grand-tete" aria-hidden="true">
         <Px t={valeur} couleur="creme" relief="cerne" muet classe="hv-grand-valeur" />
         <Px t={nom} couleur="creme" relief="cerne" muet />
+        {note && <small class="hv-grand-note">{note}</small>}
       </span>
       <span class="hv-grand-pied" aria-hidden="true">
         <Jauge part={part} ton={ton} />
@@ -178,6 +179,7 @@ function MesChiffres({ c, utiliteLe }: { c: ChiffresDeCarte; utiliteLe: string |
           image={<Icone nom="niveau" />}
           valeur={n.legende ? "Légende" : String(n.niveau)}
           nom={n.legende ? "" : "Niveau"}
+          note="tout le jeu"
           suite={!n.legende && n.prestige > 0 && <Px t={`Prestige ${n.prestige}`} couleur="creme" muet />}
           part={n.legende ? 1 : n.niveau / 100}
           ton="violet"
@@ -190,8 +192,8 @@ function MesChiffres({ c, utiliteLe }: { c: ChiffresDeCarte; utiliteLe: string |
             <Petit
               testid="ma-carte-serie"
               icone="flamme"
-              valeur={String(serie.victoires)}
-              nom={record ? `Série (max ${record.victoires})` : "Série"}
+              valeur={`${serie.victoires}${serie.auMoins ? " ou plus" : ""}`}
+              nom={record ? `Série (max ${record.victoires}${record.auMoins ? " ou plus" : ""})` : "Série"}
               dit={`Série en cours : ${serie.auMoins ? "au moins " : ""}${victoiresEnMots(serie.victoires)} d'affilée sous le tag, au relevé du ${fmtDateTime(serie.releve)}${record ? ` ; record : ${record.auMoins ? "au moins " : ""}${victoiresEnMots(record.victoires)}, sur les parties lues depuis le ${fmtDate(record.luesDepuis)}` : ""}.`}
             />
           )}

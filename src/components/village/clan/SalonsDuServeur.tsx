@@ -10,10 +10,17 @@ export function useVocaux(): Vocaux | null {
   useEffect(() => {
     let vivant = true;
     let minuteur = 0;
+    let luLe = 0;
     const lire = async (): Promise<void> => {
       const lu = document.hidden ? null : lireVocaux(await lireLesVocaux().catch(() => null));
       if (!vivant) return;
-      if (lu) setVocaux(lu.vocaux);
+      if (lu) {
+        luLe = Date.now();
+        setVocaux(lu.vocaux);
+      } else if (Date.now() - luLe > 3 * 60_000) {
+        // Trois minutes sans réponse : l'ancien relevé ne passe pas pour celui de maintenant.
+        setVocaux(null);
+      }
       minuteur = window.setTimeout(() => void lire(), lu?.bientot ? 6000 : 60_000);
     };
     void lire();
@@ -40,7 +47,7 @@ export function SalonsDuServeur({ vocaux, liste, choisi, choisir, appels }: { vo
     <div class="dsc" data-testid="clan-appel-vocaux">
       <p class="dsc-entete">
         <img src={`${basePath()}/brand/badge.png`} alt="" width={36} height={36} />
-        <span>[GAL] OpenFront France</span>
+        <span>Le Discord du clan</span>
         {vocaux?.enLigne != null && <small class="tnum">{vocaux.enLigne} en ligne</small>}
       </p>
       <p class="dsc-cat">Vocal</p>
