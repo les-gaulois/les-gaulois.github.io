@@ -6,7 +6,7 @@ import { COULEUR_EQUIPE, COULEUR_GAULOIS, EtatFinalMeta, type EtatFinal, type Rg
 import { GazetteFonts, type CardText } from "../../src/lib/gazette-image";
 import { imagesDuFilm } from "../../src/lib/rejeu/film";
 import { ouvrirFilmBrut, UNITES_DU_FILM } from "../../src/lib/rejeu/film-brut";
-import { compterBatiments, descriptionDeLAffiche, ALERTE, GAIN, gifOuAffiche, jusquAuxCotes, MAX_OCTETS_GIF, partDite, PERTE, pointsSignes, preparerAffiche, rythmeDuGif, SANS_PSEUDO, suivreLesTerritoires } from "../../src/lib/victoire-affiche";
+import { compterBatiments, descriptionDeLAffiche, ALERTE, GAIN, gifOuAffiche, impacts, jusquAuxCotes, MAX_OCTETS_GIF, partDite, PERTE, pointsSignes, preparerAffiche, rythmeDuGif, SANS_PSEUDO, suivreLesTerritoires } from "../../src/lib/victoire-affiche";
 import { AFFICHE, cadrer, equipeGagnante, nuances, palette, peindre, poserBlocs, territoires, tramer, type Boite } from "../../src/lib/victoire-carte";
 import type { Victory } from "../../src/lib/victoires";
 import { TENUE_DE_DEPART } from "../../supabase/functions/code-discord/gaulois.ts";
@@ -330,6 +330,38 @@ describe("le GIF de la conquête", () => {
     suite.forEach((x, i) => i > 0 && expect(x).toBeGreaterThan(suite[i - 1]!));
     expect(Math.abs(suite.at(-1)! - arrivee)).toBeLessThan(30);
     expect(suivre(new Int32Array(L * H)).size).toBe(0);
+  });
+  it("écrit les pseudos donnés des autres joueurs pendant la partie, jamais sur l'affiche, et la couronne au plus utile", async () => {
+    const { fonts, ecrits } = polices();
+    const affiche = await preparerAffiche({ etat: etat(), victoire: VICTOIRE, tag: "GAL", siteUrl: "https://les-gaulois.github.io", fonts, root: process.cwd(), gaulois: new Map(), familiers: new Map(), plusUtiles: new Set(["c2"]), autres: new Map([["c9", "[UN] Rival"], ["inconnu", "Fantôme"]]) });
+    const textes = () => ecrits.map((t) => t.text);
+    expect(textes()).toContain("Le plus utile");
+    expect(affiche.mots(9)).toContain(", le plus utile");
+    expect(textes()).not.toContain("[UN] Rival");
+    ecrits.length = 0;
+    const { meta, film } = filmBrut();
+    await affiche.conquete(ouvrirFilmBrut(meta, film, "abc123"), 400);
+    expect(textes()).toContain("[UN] Rival");
+    expect(textes()).not.toContain("Fantôme");
+  });
+  it("fait exploser une bombe là où des retombées apparaissent, une seule fois, pas pour une case isolée", () => {
+    const proprio = new Int32Array(L * H);
+    for (let y = 40; y < 50; y++) for (let x = 100; x < 110; x++) proprio[y * L + x] = 9;
+    proprio[5] = 1;
+    const vues = impacts(new Uint8Array(L * H), proprio, L, 4);
+    expect(vues).toHaveLength(1);
+    expect(vues[0]).toMatchObject({ x: 420, y: 180 });
+    expect(vues[0]!.rayon).toBeCloseTo(Math.sqrt(100 / Math.PI) * 4);
+    expect(impacts(Uint8Array.from(proprio, (v) => v & 1), proprio, L, 4)).toEqual([]);
+  });
+  it("double les images d'un GIF fluide sans changer sa durée", () => {
+    for (const minutes of [8, 20, 53]) {
+      const [normal, fluide] = [rythmeDuGif(minutes * 60, 360), rythmeDuGif(minutes * 60, 360, true)];
+      const dure = (r: typeof normal) => r.montrees.size * r.ms;
+      expect(fluide.montrees.size).toBeGreaterThan(normal.montrees.size * 1.5);
+      expect(fluide.montrees.size).toBeLessThanOrEqual(130);
+      expect(Math.abs(dure(fluide) - dure(normal))).toBeLessThan(1_000);
+    }
   });
   it("étend les territoires sur l'eau du bord, jamais sur la terre libre", () => {
     const terrain = Uint8Array.from([TERRE, 0, 0, 0, TERRE]);

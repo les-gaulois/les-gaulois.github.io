@@ -21,6 +21,7 @@ import { fmtInt } from "./format";
 import { escapeDiscord, type RenderedImage } from "./gazette-discord";
 import { mapLabel } from "./map-names";
 import { MAX_CONTENT } from "./paliers-franchis-discord";
+import { EtatFinalMeta } from "./carte-finale";
 import { bilanDeLaPartie, NOM_DE_LA_COLONNE, NOM_DU_TITRE, rangsDesScores, scoresDuBilan, TITRES, type Bilan, type Titre } from "./rejeu/bilan";
 import { nomsPubliables } from "./rejeu/film-brut";
 import { pseudoEnPartie } from "./rejeu/journal";
@@ -80,6 +81,22 @@ export function bilanDeLaVictoire(metaTexte: string, fiche: unknown, partie: str
   }
   const stats = new Map(joueurs.flatMap((p) => (p.clientID ? [[p.clientID, p.stats] as const] : [])));
   return bilanDeLaPartie(metaTexte, { partie, clients, noms: nomsPubliables(joueurs, pseudosDuClan(members), tagsOfficiels), pseudos, stats });
+}
+
+/**
+ * Le plus utile de la partie, ou les plus utiles à égalité, par identifiant en partie : la couronne du GIF de la victoire est
+ * à lui (demande du pilote, 28 décembre 2026). Le même calcul que le message du score. Vide : la partie n'a pas de score.
+ */
+export function plusUtilesDeLaVictoire(metaTexte: string, fiche: unknown, partie: string, members: StoredMembers | null, tag: string, tagsOfficiels: readonly string[]): Set<string> {
+  const bilan = bilanDeLaVictoire(metaTexte, fiche, partie, members, tag, tagsOfficiels);
+  if (!bilan || !lignesDUtilite(bilan, members)) return new Set();
+  // Le bilan garde l'ordre des joueurs du rejeu, sans leur identifiant : on refait le même tri pour les retrouver.
+  const avecStats = new Set(JoueursDeLaFiche.parse(fiche).info.players.filter((p) => p.clanTag === tag && p.clientID && typeof p.stats === "object" && p.stats !== null).map((p) => p.clientID!));
+  const joueurs = EtatFinalMeta.shape.joueurs.parse((JSON.parse(metaTexte) as { joueurs?: unknown }).joueurs);
+  const clients = joueurs.flatMap((j) => (j.client !== null && avecStats.has(j.client) ? [j.client] : []));
+  if (clients.length !== bilan.gaulois.length) return new Set();
+  const rangs = rangsDesScores(scoresDuBilan(bilan.gaulois));
+  return new Set(clients.filter((_, i) => rangs[i] === 1));
 }
 
 /** Un Gaulois de la partie et son score, tel que le message l'écrit. */

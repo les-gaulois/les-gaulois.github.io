@@ -11,6 +11,13 @@ https://creativecommons.org/licenses/by-sa/4.0/deed.fr
 Copiées sans modification le 15 novembre 2026. La page les colore et les pose sur la carte comme le jeu (formes, couleurs
 des joueurs, contours), dans src/lib/rejeu/details.ts. Ces images restent sous la même licence.
 
+fx-atlas.png : resources/atlases/fx-atlas.png (explosions, fumées)
+status-atlas.png : resources/atlases/status-atlas.png (couronne et signes posés près des noms)
+
+Même source, commit 0fa969729af9571dd620aa9e5018b37f72a46063, même licence, © OpenFront and Contributors. Copiées sans
+modification le 28 décembre 2026. Depuis ce jour, les images et les GIF des victoires du clan sur Discord posent les icônes
+de ces quatre planches sur la carte de la partie, colorées et redimensionnées, dans src/lib/icones-du-jeu.ts.
+
 Carte de France du jeu OpenFront, reprise pour l'onglet « Le sentier » de « Mon Gaulois » (https://les-gaulois.github.io/village#sentier).
 
 france.webp : resources/maps/france/thumbnail.webp (la vignette de la carte « France »)

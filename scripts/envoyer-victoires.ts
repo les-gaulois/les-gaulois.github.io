@@ -42,7 +42,8 @@ import type { StoredSession } from "../src/lib/schemas";
 import { garderSessionsDuPassage, SESSIONS_DU_PASSAGE } from "../src/lib/sessions-du-passage";
 import { isClanMember, mergeStates, parseResend, passSessions, readRecentSessions, readVictoryGame, usableOfficialTags, VictoryState, victoryPass, waitsForFinalMap, type VictoryState as State } from "../src/lib/victoires";
 import { sendVictory } from "../src/lib/victoires-discord";
-import { bilanDeLaVictoire, lignesDUtilite, sendUtility, type LigneDUtilite } from "../src/lib/victoires-utilite";
+import { nomsDesAutres } from "../src/lib/pseudos-affichables";
+import { bilanDeLaVictoire, lignesDUtilite, plusUtilesDeLaVictoire, sendUtility, type LigneDUtilite } from "../src/lib/victoires-utilite";
 
 const STATE_FILE = "data/victoires-envoi.json";
 const CACHED_STATE_FILE = ".cache/victoires-envoi.json";
@@ -171,6 +172,15 @@ try {
       return "none";
     }
   };
+  /** Le plus utile de la partie, pour sa couronne : sans score lisible, personne ne la porte. */
+  const plusUtilesDe = (gameId: string): Set<string> => {
+    try {
+      return plusUtilesDeLaVictoire(readFileSync(fichiersDeLaPartie(gameId)!.meta, "utf8"), fiches.get(gameId), gameId, members, clan.tag, officialTags);
+    } catch (e) {
+      console.log(`Victoires : pas de couronne pour la partie ${gameId} (${e instanceof Error ? e.message : String(e)}).`);
+      return new Set();
+    }
+  };
   const result = await victoryPass({
     stored,
     sessions,
@@ -222,7 +232,19 @@ try {
           if (etat) {
             try {
               const { descriptionDeLAffiche, gifOuAffiche, preparerAffiche } = await import("../src/lib/victoire-affiche");
-              const affiche = await preparerAffiche({ etat, victoire: drawn, tag: clan.tag, siteUrl: clan.links.site, fonts, root, gaulois, familiers: await familiersDuPassage(), bilans: await bilansDe(v.id, v.crew.flatMap((p) => (p.id ? [p.id] : []))) });
+              const affiche = await preparerAffiche({
+                plusUtiles: plusUtilesDe(v.id),
+                autres: nomsDesAutres(fiches.get(v.id), new Set(v.postes?.flatMap((p) => (p.client ? [p.client] : []))), official, clan.tag, (nom) => fonts.drawable(nom, "strong")),
+                etat,
+                victoire: drawn,
+                tag: clan.tag,
+                siteUrl: clan.links.site,
+                fonts,
+                root,
+                gaulois,
+                familiers: await familiersDuPassage(),
+                bilans: await bilansDe(v.id, v.crew.flatMap((p) => (p.id ? [p.id] : []))),
+              });
               const jointe = await gifOuAffiche(affiche, () => filmDe(v.id), v.id, finGifs);
               return { ...jointe, alt: descriptionDeLAffiche(v, clan.tag, affiche, jointe.gif) };
             } catch (e) {

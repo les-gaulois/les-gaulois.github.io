@@ -7,7 +7,7 @@ import { TENUE_DE_DEPART } from "../../src/lib/gaulois";
 import { spriteRect } from "../../src/lib/gaulois-sprite";
 import { ApiVictoryGame, type StoredMembers, type StoredSession } from "../../src/lib/schemas";
 import { MAX_UTILITY_TRIES, mergeStates, PAUSE_MS, readVictoryGame, utilitiesToRetry, UTILITY_PAUSE_MS, UTILITY_RETRY_MS, victoryPass, VictoryState, type UtilityOutcome, type VictoryPassDeps } from "../../src/lib/victoires";
-import { bilanDeLaVictoire, lignesDUtilite, NOTE_DE_L_ARTILLERIE, NOTE_DE_LA_MOYENNE, NOTE_DES_LIMITES, sendUtility, utilityContent, utilityPayload, type LigneDUtilite } from "../../src/lib/victoires-utilite";
+import { bilanDeLaVictoire, lignesDUtilite, plusUtilesDeLaVictoire, NOTE_DE_L_ARTILLERIE, NOTE_DE_LA_MOYENNE, NOTE_DES_LIMITES, sendUtility, utilityContent, utilityPayload, type LigneDUtilite } from "../../src/lib/victoires-utilite";
 import { auCadreDeDiscord, CADRE_DISCORD } from "../../src/lib/victoires-image";
 import { largeurDeBarre, LIGNES_HAUTES_MAX, NOTE_DE_LA_SOURCE, renderUtilityCard, TON_DE_L_AXE, TON_DU_TITRE, utilityCard, utilityImageAlt } from "../../src/lib/victoires-utilite-image";
 
@@ -125,6 +125,11 @@ describe("les lignes du score d'utilité", () => {
   it("un axe où il n'y a rien à partager reste sans nombre : ce n'est pas zéro", () => {
     const sansDon = bilanDeLaVictoire(meta([]), fiche(), PARTIE, MEMBERS, "GAL", [])!;
     expect(lignesDUtilite(sansDon, MEMBERS)!.map((x) => x.axes.soutien)).toEqual([null, null, null]);
+  });
+  it("donne la couronne du GIF au premier de ce score, et à personne sans score", () => {
+    const premier = fiche().info.players.find((p) => p.username?.includes("Zoé"))!.clientID;
+    expect([...plusUtilesDeLaVictoire(meta(FAITS), fiche(), PARTIE, MEMBERS, "GAL", ["UN"])]).toEqual([premier]);
+    expect(plusUtilesDeLaVictoire(meta(), fiche(), PARTIE, MEMBERS, "GAL", []).size).toBe(0);
   });
   it("à utilité égale, le même rang, dans l'ordre du bilan", () => {
     const egaux = { ...bilan(), gaulois: [bilan().gaulois[0]!, { ...bilan().gaulois[0]!, nom: "Jumeau", enPartie: true }] };

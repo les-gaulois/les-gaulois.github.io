@@ -35,10 +35,10 @@ const ASSOMBRIR_BORD = 0.1;
 const FOND_CHANTIER: Rgb = [198, 198, 198];
 const BORD_CHANTIER: Rgb = [127, 127, 127];
 /** Repris de structure.frag.glsl : rayon de la forme et largeur du bord, en part du carré de l'icône. */
-const RAYON = 0.45;
-const BORD = 0.06;
+export const RAYON = 0.45;
+export const BORD = 0.06;
 /** Repris de render-settings.json (« shapes ») : la taille de chaque forme, et la part de l'icône dans la forme. */
-const FORMES: readonly { cotes: number; rotation: number; echelle: number; icone: number }[] = [
+export const FORMES: readonly { cotes: number; rotation: number; echelle: number; icone: number }[] = [
   { cotes: 0, rotation: 0, echelle: 1, icone: 0.85 }, // Ville : un cercle.
   { cotes: 5, rotation: Math.PI / 2, echelle: 1.08, icone: 0.85 }, // Port : un pentagone, pointe en haut.
   { cotes: 6, rotation: Math.PI / 6, echelle: 1.08, icone: 0.85 }, // Usine : un hexagone, à plat en haut.
@@ -77,11 +77,11 @@ export function sommetsDeForme(code: number, cx: number, cy: number, r: number):
 /* ---------- Les unités, comme le jeu ---------- */
 
 /** Repris de UnitPass.ts : la colonne de chaque unité du film (code de `UNITES`, à partir de 6) dans `unit-atlas.png`. */
-const COLONNE_DE_L_UNITE: Readonly<Record<number, number>> = { 6: 2, 7: 0, 8: 3, 9: 4, 10: 5, 11: 8 };
-const CASE_UNITE = 13;
-const CASE_ICONE = 64;
+export const COLONNE_DE_L_UNITE: Readonly<Record<number, number>> = { 6: 2, 7: 0, 8: 3, 9: 4, 10: 5, 11: 8 };
+export const CASE_UNITE = 13;
+export const CASE_ICONE = 64;
 /** Les bombes : le jeu les fait clignoter (rouge, orange, jaune, blanc) ; le site les garde à la première teinte, fixe. */
-const BOMBE: { territoire: Rgb; bord: Rgb } = { territoire: [255, 0, 0], bord: [255, 255, 0] };
+export const BOMBE: { territoire: Rgb; bord: Rgb } = { territoire: [255, 0, 0], bord: [255, 255, 0] };
 
 /** Repris de unit.frag.glsl : la couleur d'un pixel de sprite selon son gris. */
 export function couleurDeSprite(gris: number, territoire: Rgb, bord: Rgb): Rgb {

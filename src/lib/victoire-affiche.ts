@@ -7,18 +7,20 @@
  * comme sur le suivi des défaites (demande du pilote, le même jour). Le GIF : l'affiche d'abord (ce qu'on voit si Discord n'anime pas
  * l'image), la partie du début à la fin, puis l'affiche plus longtemps.
  *
- * Seuls les membres du clan que nomme déjà la victoire (`Victory.postes`) ont leur nom sur la carte : jamais un porteur du tag
- * hors du clan, ni un adversaire. Les signes des constructions sont dessinés ici, ceux d'OpenFront ne sont pas repris. Le
+ * Seuls les membres du clan que nomme déjà la victoire (`Victory.postes`) ont leur nom sur l'affiche : jamais un porteur du tag
+ * hors du clan. Pendant le GIF, les autres joueurs aussi (demande du pilote, 28 décembre 2026 : « comme si je jouais »), sous
+ * leur pseudo filtré par `pseudos-affichables.ts`. Les icônes sont celles du jeu, CC BY-SA 4.0 (`icones-du-jeu.ts`). Le
  * terrain vient des cartes du jeu (CC BY-SA 4.0) : l'image porte tout le crédit, comme celle d'avant (`victoires-image.ts`),
  * qui reste le secours. Voir NOTICE.md.
  */
+import { AGES_EXPLOSION, chargerIconesDuJeu, type IconesDuJeu } from "./icones-du-jeu";
 import sharp, { type OverlayOptions, type Sharp } from "sharp";
 import { familierAPoser } from "../../supabase/functions/code-discord/familiers/familier.ts";
 import { familierDe } from "../../supabase/functions/code-discord/familiers/index.ts";
 import { octetsDeLaCouleur } from "./banniere-image";
 import { JOURS_DU_BILAN, type Bilan30Jours } from "./bilan-30-jours";
 import { poseSurLaCarte } from "./carte-familier-pose";
-import { COULEUR_GAULOIS, couleursDesJoueurs, mele, type BatimentFinal, type EtatFinal, type Rgb } from "./carte-finale";
+import { COULEUR_GAULOIS, couleursDesJoueurs, mele, ouverteSurLaMer, type BatimentFinal, type EtatFinal, type Rgb } from "./carte-finale";
 import type { FamiliersParJoueur } from "./familiers-joueurs";
 import { fmtCount, fmtDec1, fmtInt, fmtScore } from "./format";
 import type { GauloisParJoueur } from "./gaulois-joueurs";
@@ -29,7 +31,7 @@ import type { FilmBrutLu } from "./rejeu/film-brut";
 import { formatLabel } from "./results";
 import { shownAddress } from "./salon-discord";
 import { stateresDeVictoire } from "./stateres";
-import { AFFICHE, cadrer, equipeGagnante, nuances, palette, peindre, poserBlocs, territoires, tramer, type Boite, type Vue } from "./victoire-carte";
+import { AFFICHE, cadrer, equipeGagnante, nuances, palette, peindre, poserBlocs, territoires, tramer, type Boite, type Trame, type Vue } from "./victoire-carte";
 import type { Victory } from "./victoires";
 import { countedWords, OPENFRONT_CREDIT, rivalTag, victoryTitle } from "./victoires-discord";
 import { coinRects, creditAddresses, FINAL_NOTE, STATERES_SUR_LES_VICTOIRES, tileLength, victoryImageAlt, victoryWhen } from "./victoires-image";
@@ -102,6 +104,26 @@ export function compterBatiments(batiments: readonly BatimentFinal[], nous: Read
   return comptes;
 }
 
+/** L'or de la couronne du jeu. */
+const OR_COURONNE = "#FEEA4F";
+/** Le côté d'une ville sur la carte, en pixels de l'affiche. */
+const COTE_ICONE = { grand: 36, serre: 28 } as const;
+/** À partir de tant de constructions à la fin, elles se dessinent plus petites : elles couvriraient la carte. */
+const FOULE = 220;
+/** Une carte entière qui prend moins que cette part du cadre, dans un sens, ne se lit plus. */
+const PART_LISIBLE = 0.45;
+/** L'océan du jeu (`oceanColor` de render-settings.json d'OpenFront), sans dégradé. */
+const MER_DU_JEU: Rgb = [71, 133, 181];
+/** Ce qui passe devant quand la place manque, du premier plan au dernier. */
+const DEVANT: readonly number[] = [0, 1, 2, 3, 6, 4, 5];
+/** Une unité qui bouge : bateau de troupes ou bombe, son code dans `UNITES`. */
+export interface Mobile {
+  code: number;
+  x: number;
+  y: number;
+  joueur: number;
+}
+
 /* ---------- Les Gaulois ---------- */
 
 /** Deux pixels par case : à trois, ils prenaient « beaucoup de place » (le pilote, 26 décembre 2026). */
@@ -172,7 +194,6 @@ export async function personnages(id: string | null, gaulois: GauloisParJoueur, 
 
 /* ---------- Les pseudos pendant la partie ---------- */
 
-const TAILLE_DU_NOM = 28;
 /** À chaque image, un nom fait cette part du chemin vers sa nouvelle place : il glisse au lieu de sauter. */
 const GLISSE = 0.4;
 
@@ -221,6 +242,10 @@ export interface AfficheDeps {
   familiers: FamiliersParJoueur;
   /** Les points sur 30 jours, par identifiant public. Vide : pas de panneau, la carte prend sa place. */
   bilans?: ReadonlyMap<string, Bilan30Jours>;
+  /** Le plus utile de la partie (ou les, à égalité), par identifiant en partie : la couronne du jeu est à lui. Vide : personne. */
+  plusUtiles?: ReadonlySet<string>;
+  /** Le nom des autres joueurs, par identifiant en partie, déjà filtrés (`pseudos-affichables.ts`) : écrits pendant le GIF seulement. */
+  autres?: ReadonlyMap<string, string>;
 }
 
 export interface Affiche {
@@ -241,7 +266,7 @@ const DEGRADE = `<defs><linearGradient id="nuit" x2="0" y2="1"><stop offset="0" 
 export const calqueSvg = (dedans: string): OverlayOptions => ({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${DEGRADE}${dedans}</svg>`) });
 
 /** Prépare l'affiche d'une victoire : la carte cadrée, les Gaulois posés, l'image fixe dessinée ; le GIF se fait à la demande. */
-export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, root, gaulois, familiers, bilans }: AfficheDeps): Promise<Affiche> {
+export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, root, gaulois, familiers, bilans, plusUtiles, autres: autresNoms }: AfficheDeps): Promise<Affiche> {
   const camps = couleursDesJoueurs(etat.joueurs, new Set(v.clients ?? []), v.team ?? null);
   const nous = equipeGagnante(camps);
   const couleurs = nuances(camps, nous, etat);
@@ -251,6 +276,7 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
     // Sans pseudo public, pas de points, et la raison en rouge : le joueur sait quoi faire pour les voir.
     ...(bilans ? (v.postes ?? []).filter((p) => p.sansPseudo).map((p) => ({ name: p.name, bilan: null, sansPseudo: true })) : []),
   ];
+  const icones = await chargerIconesDuJeu(root);
   const vue = cadrer(etat, nous, lignes.length > 0 ? W - PANNEAU : W);
   const enPixels = (x: number, y: number) => surLaVue(vue, x, y);
 
@@ -271,11 +297,13 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
     surLaCarte.map(async (p) => {
       const dessins = await personnages(p.id, gaulois, familiers, surLaCarte.length > EN_PIED_MAX);
       const taille = Math.max(23, Math.min(40, (p.centre.cote / vue.ech) * 0.3));
-      const lignes = [fitted(p.name, "strong", taille, 18, 340, fonts.width), { text: partDite(p.part), size: taille * 0.66 }];
+      const roi = plusUtiles?.has(p.client) ?? false;
+      const lignes: { text: string; size: number; color?: string }[] = [fitted(p.name, "strong", taille, 18, 340, fonts.width), { text: partDite(p.part), size: taille * 0.66 }, ...(roi ? [{ text: "Le plus utile", size: taille * 0.72, color: OR_COURONNE }] : [])];
+      const tete = roi ? 44 : 0;
       const largeurDessins = dessins.reduce((s, d) => s + d.largeur, 0) + Math.max(0, dessins.length - 1) * 2;
       const hauteurDessins = Math.max(0, ...dessins.map((d) => d.hauteur + d.lever));
       const [cx, cy] = enPixels(p.centre.x - 0.5, p.centre.y - 0.5);
-      return { ...p, dessins, taille, lignes, largeurDessins, hauteurDessins, cx, cy, w: Math.max(largeurDessins, ...lignes.map((l) => large(l.text, "strong", l.size))) + 10, h: hauteurDessins + taille * 2 + 6 };
+      return { ...p, tete, dessins, taille, lignes, largeurDessins, hauteurDessins, cx, cy, w: Math.max(largeurDessins, ...lignes.map((l) => large(l.text, "strong", l.size))) + 10, h: tete + hauteurDessins + taille * (lignes.length) + 6 };
     }),
   );
 
@@ -285,14 +313,15 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
   const boites = poserBlocs(aPoser, zone, mini ? [mini.boite] : []);
 
   /** Une ligne écrite sur la carte, bordée de nuit pour se lire sur toutes les couleurs. */
-  const cernee = (t: { text: string; x: number; y: number; size: number }) => {
+  const cernee = (t: { text: string; x: number; y: number; size: number; color?: string }) => {
     const ligne = { ...t, anchor: "middle" as const };
     const contour = fonts.paths({ font: "strong", color: NUIT, ...ligne }).replaceAll("<path ", '<path vector-effect="non-scaling-stroke" ');
     return `<g stroke="${NUIT}" stroke-width="${nb(t.size * 0.28)}" stroke-linejoin="round">${contour}</g>${texte(ligne)}`;
   };
   let dessinDesGaulois = "";
   aPoser.forEach((p, i) => {
-    const b = boites[i]!;
+    const b = { ...boites[i]!, y: boites[i]!.y + p.tete };
+    if (p.tete) dessinDesGaulois += icones.couronne(b.x + b.w / 2, b.y - 2, 50);
     const milieu = b.x + b.w / 2;
     let x = Math.round(milieu - p.largeurDessins / 2);
     for (const d of p.dessins) {
@@ -301,32 +330,45 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
     }
     let base = b.y + p.hauteurDessins + p.taille * 0.86;
     for (const l of p.lignes) {
-      dessinDesGaulois += cernee({ text: l.text, x: milieu, y: Math.round(base * 10) / 10, size: l.size });
+      dessinDesGaulois += cernee({ text: l.text, x: milieu, y: Math.round(base * 10) / 10, size: l.size, ...(l.color ? { color: l.color } : {}) });
       base += p.taille * 0.9;
     }
   });
 
   /** Les signes des constructions de l'équipe, dans la vue, sauf sous un Gaulois ou la petite carte. */
-  const signes = (batiments: readonly BatimentFinal[], caches: readonly Boite[]) => {
-    let out = "";
-    for (const [genre, x, y, n, niveau] of batiments) {
-      if (!nous.has(n)) continue;
-      const [px, py] = enPixels(x, y);
-      if (px < 0 || py < 0 || px > W || py > H || caches.some((o) => px > o.x - 6 && px < o.x + o.w + 6 && py > o.y - 6 && py < o.y + o.h + 6)) continue;
-      out += signe(genre, px, py, 7 + Math.min(4, 1.35 * Math.log2(niveau)), css(mele(couleurs.get(n)!, [4, 10, 40], 0.45)));
+  const cote = (etat.batiments?.length ?? 0) > FOULE ? COTE_ICONE.serre : COTE_ICONE.grand;
+  const signes = (batiments: readonly BatimentFinal[], caches: readonly Boite[], ou: Pick<Vue, "x" | "y" | "ech"> = vue, mobiles: readonly Mobile[] = []) => {
+    const dedans = (px: number, py: number) => px > 0 && py > HAUT - 10 && px < vue.largeur && py < H - BAS + 10;
+    const poses: [number, number][] = [];
+    const dessins: string[] = [];
+    // Les plus rares d'abord ; une icône presque sous une autre ne se dessine pas. Les premières posées passent devant.
+    for (const [genre, x, y, n, niveau, chantier] of [...batiments].sort((a, b) => DEVANT.indexOf(b[0]) - DEVANT.indexOf(a[0]) || b[4] - a[4])) {
+      const couleur = couleurs.get(n);
+      const [px, py] = surLaVue(ou, x, y);
+      if (!couleur || !dedans(px, py) || caches.some((o) => px > o.x - 4 && px < o.x + o.w + 4 && py > o.y - 4 && py < o.y + o.h + 4)) continue;
+      if (poses.some(([a, b]) => Math.hypot(a - px, b - py) < cote * 0.62)) continue;
+      poses.push([px, py]);
+      const niveauDit = niveau > 1 && genre < 6 ? cernee({ text: String(niveau), x: nbre(px), y: nbre(py - cote * 0.38), size: 15 }) : "";
+      dessins.push(icones.poser(genre, px, py, cote, couleur, chantier === 1) + niveauDit);
     }
-    return out;
+    const enVol = mobiles.map((m) => {
+      const [px, py] = surLaVue(ou, m.x, m.y);
+      const couleur = couleurs.get(m.joueur);
+      return couleur && dedans(px, py) ? icones.poser(m.code, px, py, m.code === 7 ? 30 : cote, couleur) : "";
+    });
+    return icones.defs + dessins.reverse().join("") + enVol.join("");
   };
 
   /* L'en-tête, le pied et leurs chiffres. */
   const comptesFinaux = compterBatiments(etat.batiments ?? [], nous);
-  const decor = habiller({ v, tag, siteUrl, comptesFinaux, lignes, horsCarte: [...(v.postes ?? []).filter((p) => !surLaCarte.some((q) => q.client === p.client)).map((p) => p.name), ...countedWords(v)], texte, fonts });
+  const decor = habiller({ icones, v, tag, siteUrl, comptesFinaux, lignes, horsCarte: [...(v.postes ?? []).filter((p) => !surLaCarte.some((q) => q.client === p.client)).map((p) => p.name), ...countedWords(v)], texte, fonts });
 
   const logo = await logoLayer(root, LOGO.cote);
   const calques: OverlayOptions[] = [...(mini ? [{ input: mini.png, left: mini.boite.x, top: mini.boite.y }] : []), ...(logo ? [{ input: logo, left: LOGO.x, top: LOGO.y }] : [])];
 
   /* L'image fixe : la carte peinte au double, puis réduite. */
   const fine = tramer(etat, { ...vue, ech: vue.ech / 2 }, W * 2, H * 2);
+  mettreLaMer(fine, etat, MER_DU_JEU);
   const qui = new Uint16Array(fine.cases.length);
   const retombees = new Uint8Array(fine.cases.length);
   fine.cases.forEach((t, p) => {
@@ -344,21 +386,96 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
     .png()
     .toBuffer();
 
+  /**
+   * Le GIF, comme si on regardait la partie dans le jeu (demandes du pilote sur maquettes, 28 décembre 2026) : la carte
+   * entière, le pseudo de chacun à la taille de son territoire, les constructions et les navires de tous, les explosions.
+   */
   const conquete = (film: FilmBrutLu, largeur: number, jusqua = Infinity): Promise<Buffer> => {
-    // Le pseudo de chacun, dès qu'il a une terre (demande du pilote, 26 décembre 2026) : il suit son territoire.
-    const noms = new Map(
-      postes.map((p) => {
-        const nom = fitted(p.name, "strong", TAILLE_DU_NOM, 18, 260, fonts.width);
-        return [p.n, { ...nom, w: large(nom.text, "strong", nom.size) + 12, h: nom.size * 1.3 }];
-      }),
-    );
-    const suivre = suivreLesTerritoires(film, vue, new Map([...noms].map(([n, { w, h }]) => [n, { w, h }])), zone, mini ? [mini.boite] : []);
-    const dessus = ({ secondes, debout, bombes, proprio }: InstantDuFilm) => {
-      const places = suivre(proprio);
-      const ecrits = [...places].map(([n, b]) => cernee({ text: noms.get(n)!.text, x: nbre(b.x + b.w / 2), y: nbre(b.y + b.h * 0.76), size: noms.get(n)!.size })).join("");
-      return signes(debout, [...places.values(), ...(mini ? [mini.boite] : [])]) + bombes + decor(secondes, compterBatiments(debout, nous)) + ecrits;
+    const place = vue.largeur;
+    const libre = H - HAUT - BAS;
+    const ech = Math.max(etat.largeur / place, etat.hauteur / (libre + 60));
+    const entiere: Vue = { x: (etat.largeur - place * ech) / 2, y: (etat.hauteur - libre * ech) / 2 - HAUT * ech, ech, largeur: place, entiere: true };
+    // Un long fleuve montré en entier ne serait plus qu'un trait : le GIF garde alors le cadre de l'affiche.
+    const lisible = Math.min(etat.largeur / ech / place, etat.hauteur / ech / libre) >= PART_LISIBLE;
+    const toute = lisible ? entiere : vue;
+    const reserve = !lisible && mini ? [mini.boite] : [];
+    const { facteur, largeur: gl, hauteur: gh } = film.film;
+    const vueDuFilm = { x: toute.x / facteur, y: toute.y / facteur, ech: toute.ech / facteur, largeur: place };
+    const nosNoms = new Map(postes.map((p) => [p.n, p.name] as const));
+    const tousLesNoms = new Map([...[...(autresNoms ?? [])].flatMap(([client, nom]) => (numeros.has(client) ? [[numeros.get(client)!, nom] as const] : [])), ...nosNoms]);
+    const qui = new Uint16Array(gl * gh);
+    const suivis = new Map<number, { cx: number; cy: number; size: number }>();
+    const visibles = new Set<number>();
+    const rois = new Set(postes.filter((p) => plusUtiles?.has(p.client)).map((p) => p.n));
+    // Deux fois plus d'images : chacune fait deux fois moins de chemin.
+    const GLISSE_FINE = 0.23;
+    const ecrire = (t: { text: string; x: number; y: number; size: number }, color: string, bord: string) => {
+      const ligne = { ...t, anchor: "middle" as const, font: "strong" as const };
+      const contour = fonts.paths({ ...ligne, color: bord }).replaceAll("<path ", '<path vector-effect="non-scaling-stroke" ');
+      return `<g stroke="${bord}" stroke-width="${nb(t.size * 0.26)}" stroke-linejoin="round">${contour}</g>${fonts.paths({ ...ligne, color })}`;
     };
-    return animer({ film, largeur, jusqua, etat, vue, encres, fixe, duree: v.seconds, calques, dessus });
+    const dessus = ({ secondes, debout, mobiles, explosions, proprio }: InstantDuFilm) => {
+      for (let c = 0; c < qui.length; c++) qui[c] = proprio[c]! >> 1;
+      const terresDuMoment = territoires({ largeur: gl, hauteur: gh, proprio: qui, terrain: film.terrain }, new Set(tousLesNoms.keys()), vueDuFilm);
+      const presents: { n: number; text: string; cx: number; cy: number; size: number; w: number; h: number; gaulois: boolean }[] = [];
+      for (const [n, text] of tousLesNoms) {
+        const centre = terresDuMoment.get(n)?.centre;
+        if (!centre) {
+          suivis.delete(n);
+          visibles.delete(n);
+          continue;
+        }
+        const gaulois = nosNoms.has(n);
+        const unite = large(text, "strong", 100) / 100;
+        // Comme dans le jeu : le nom remplit le plus grand carré du territoire, et déborde un peu.
+        const voulue = Math.min(46, ((centre.cote / vueDuFilm.ech) * 1.75) / unite);
+        const but = { cx: (centre.x - vueDuFilm.x) / vueDuFilm.ech, cy: (centre.y - vueDuFilm.y) / vueDuFilm.ech, size: gaulois ? Math.max(24, voulue) : voulue };
+        const avant = suivis.get(n);
+        const la = avant ? { cx: avant.cx + (but.cx - avant.cx) * GLISSE_FINE, cy: avant.cy + (but.cy - avant.cy) * GLISSE_FINE, size: avant.size + (but.size - avant.size) * GLISSE_FINE } : but;
+        // Un nom ne reste jamais sur une terre que son joueur a perdue, et rétrécit aussitôt avec elle.
+        const [gx, gy] = [Math.floor(vueDuFilm.x + la.cx * vueDuFilm.ech), Math.floor(vueDuFilm.y + la.cy * vueDuFilm.ech)];
+        if (qui[gy * gl + gx] !== n) Object.assign(la, { cx: but.cx, cy: but.cy });
+        la.size = Math.min(la.size, but.size);
+        suivis.set(n, la);
+        // Un nom paraît à 17 pixels et ne s'efface qu'à 14 : il ne clignote pas.
+        if (!gaulois && la.size < (visibles.has(n) ? 14 : 17)) {
+          visibles.delete(n);
+          continue;
+        }
+        presents.push({ n, text, ...la, w: unite * la.size + 8, h: la.size * 1.2, gaulois });
+      }
+      const nousLa = presents.filter((p) => p.gaulois);
+      // La couronne du plus utile compte dans la place de son nom : aucun autre nom ne passe dessous.
+      const couronneDe = (p: { n: number; size: number }) => (rois.has(p.n) ? Math.max(40, p.size * 1.25) : 0);
+      const blocs = [...nousLa].sort((a, b) => couronneDe(b) - couronneDe(a));
+      const poses = poserBlocs(blocs.map((p) => ({ ...p, cy: p.cy - couronneDe(p) * 0.4, h: p.h + couronneDe(p) * 0.8 })), zone, reserve);
+      const boitesNous = nousLa.map((p) => poses[blocs.indexOf(p)]!);
+      let ecrits = "";
+      const prises: Boite[] = [...boitesNous, ...reserve];
+      for (const p of presents.filter((q) => !q.gaulois).sort((a, b) => Number(visibles.has(b.n)) - Number(visibles.has(a.n)) || b.size - a.size)) {
+        const b = { x: Math.max(zone.x, Math.min(zone.x + zone.w - p.w, p.cx - p.w / 2)), y: p.cy - p.h / 2, w: p.w, h: p.h };
+        if (prises.some((o) => b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y)) {
+          visibles.delete(p.n);
+          continue;
+        }
+        visibles.add(p.n);
+        prises.push(b);
+        const teinte = couleurs.get(p.n);
+        ecrits += ecrire({ text: p.text, x: nbre(b.x + b.w / 2), y: nbre(b.y + b.h * 0.76), size: nbre(p.size) }, teinte ? css(mele(teinte, [255, 255, 255], 0.78)) : BLANC, teinte ? css(mele(teinte, [4, 10, 40], 0.82)) : NUIT);
+      }
+      nousLa.forEach((p, i) => {
+        const haut = couronneDe(p) * 0.8;
+        const b = { ...boitesNous[i]!, y: boitesNous[i]!.y + haut, h: p.h };
+        if (haut) ecrits += icones.couronne(b.x + b.w / 2, b.y + p.size * 0.12, couronneDe(p));
+        ecrits += ecrire({ text: p.text, x: nbre(b.x + b.w / 2), y: nbre(b.y + b.h * 0.76), size: nbre(p.size) }, BLANC, NUIT);
+      });
+      const eclats = explosions.map((e) => {
+        const [x, y] = surLaVue(toute, e.x, e.y);
+        return x > 0 && x < place && y > HAUT && y < H - BAS ? icones.explosion(x, y, Math.min(260, Math.max(90, (e.rayon * 3) / toute.ech)), e.age) : "";
+      }).join("");
+      return signes(debout, prises, toute, mobiles) + eclats + decor(secondes, compterBatiments(debout, nous)) + ecrits;
+    };
+    return animer({ film, largeur, jusqua, etat, vue: toute, encres, fixe, duree: v.seconds, fluide: true, calques: lisible && mini ? calques.slice(1) : calques, mer: MER_DU_JEU, dessus });
   };
 
   const autres = [
@@ -369,7 +486,7 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
   const parts = surLaCarte
     .map((p) => {
       const bilan = p.id ? bilans?.get(p.id) : undefined;
-      return `${p.name}, ${partDite(p.part)}${bilan ? `, ${pointsSignes(bilan.total)} sur ${JOURS_DU_BILAN} jours` : bilans && p.sansPseudo ? `, ${SANS_PSEUDO.toLowerCase().replace("openfront", "OpenFront")}` : ""}`;
+      return `${p.name}, ${partDite(p.part)}${p.client && plusUtiles?.has(p.client) ? ", le plus utile" : ""}${bilan ? `, ${pointsSignes(bilan.total)} sur ${JOURS_DU_BILAN} jours` : bilans && p.sansPseudo ? `, ${SANS_PSEUDO.toLowerCase().replace("openfront", "OpenFront")}` : ""}`;
     });
   const mots = (n: number) => `${debut}.${n > 0 && parts.length > 0 ? ` À la fin : ${parts.slice(0, n).join(" ; ")}.` : ""}`;
   return { fixe, conquete, mots };
@@ -386,8 +503,45 @@ export interface InstantDuFilm {
   debout: readonly BatimentFinal[];
   /** Les bombes en vol, déjà dessinées. */
   bombes: string;
+  mobiles: readonly Mobile[];
+  explosions: readonly (Explosion & { age: number })[];
   /** Les cases de la grille du film : voir `FilmBrutLu.images`. À lire tout de suite. */
   proprio: Int32Array;
+}
+/** L'impact d'une bombe : le milieu et le rayon des cases que ses retombées viennent de toucher, sur la carte. */
+export interface Explosion {
+  x: number;
+  y: number;
+  rayon: number;
+}
+const vieillir = (eclats: readonly (Explosion & { age: number })[]) => eclats.map((e) => ({ ...e, age: e.age + 1 })).filter((e) => e.age < AGES_EXPLOSION);
+/**
+ * Les impacts entre deux images du film : les cases qui viennent de prendre des retombées, réunies par taches. Une bombe
+ * arrêtée par un SAM n'en laisse aucune : elle n'explose pas à l'écran.
+ */
+export function impacts(avant: Uint8Array, proprio: Int32Array, largeur: number, facteur: number): Explosion[] {
+  const nouvelles = new Set<number>();
+  for (let c = 0; c < avant.length; c++) if (proprio[c]! & 1 && !avant[c]) nouvelles.add(c);
+  const out: Explosion[] = [];
+  for (const depart of nouvelles) {
+    nouvelles.delete(depart);
+    const tache = [depart];
+    for (let i = 0; i < tache.length; i++) {
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const x = (tache[i]! % largeur) + dx;
+          const c = tache[i]! + dy * largeur + dx;
+          if (x >= 0 && x < largeur && nouvelles.delete(c)) tache.push(c);
+        }
+      }
+    }
+    // Une ou deux cases seules : un bord de tache qui bouge, pas un impact.
+    if (tache.length < 4) continue;
+    const x = tache.reduce((s, c) => s + (c % largeur), 0) / tache.length;
+    const y = tache.reduce((s, c) => s + Math.floor(c / largeur), 0) / tache.length;
+    out.push({ x: (x + 0.5) * facteur, y: (y + 0.5) * facteur, rayon: Math.sqrt(tache.length / Math.PI) * facteur });
+  }
+  return out;
 }
 export interface Animation {
   film: FilmBrutLu;
@@ -402,15 +556,26 @@ export interface Animation {
   /** La durée de la partie, en secondes. */
   duree: number;
   calques: readonly OverlayOptions[];
+  /** La couleur de la mer. Sans elle : la mer de nuit de la carte de fin. */
+  mer?: Rgb;
+  /** Deux fois plus d'images par seconde, et les explosions. */
+  fluide?: boolean;
   dessus: (instant: InstantDuFilm) => string;
 }
 
+/** Peint l'eau d'une seule couleur ; hors de la carte aussi, sauf autour d'une carte fermée par la terre. */
+function mettreLaMer(trame: Pick<Trame, "cases" | "fond" | "terre">, etat: EtatFinal, mer: Rgb): void {
+  const ouverte = ouverteSurLaMer(etat.terrain, etat.largeur, etat.hauteur);
+  for (let p = 0; p < trame.terre.length; p++) if (!trame.terre[p] && (trame.cases[p]! >= 0 || ouverte)) trame.fond.set(mer, p * 3);
+}
+
 /** Le GIF d'une partie : l'affiche, la partie du début à la fin, puis l'affiche. Partagé par les victoires et les défaites. */
-export async function animer({ film, largeur, jusqua = Infinity, etat, vue, encres, fixe, duree, calques, dessus }: Animation): Promise<Buffer> {
+export async function animer({ film, largeur, jusqua = Infinity, etat, vue, encres, fixe, duree, calques, mer, fluide = false, dessus }: Animation): Promise<Buffer> {
   const { film: grille } = film;
   const trame = tramer(etat, vue, W, H);
+  if (mer) mettreLaMer(trame, etat, mer);
   const cellules = trame.cases.map((t) => (t < 0 ? -1 : Math.floor(Math.floor(t / etat.largeur) / grille.facteur) * grille.largeur + Math.floor((t % etat.largeur) / grille.facteur)));
-  const { montrees, ms } = rythmeDuGif(duree, grille.images);
+  const { montrees, ms } = rythmeDuGif(duree, grille.images, fluide);
   const hauteur = Math.round((largeur * H) / W);
   // Chaque image est réduite avant d'être réunie aux autres : réduire le film réuni n'en garderait qu'une.
   const reduire = (image: Sharp) => image.png({ compressionLevel: 1 }).toBuffer().then((b) => sharp(b).resize(largeur, hauteur).png({ compressionLevel: 1 }).toBuffer());
@@ -418,18 +583,40 @@ export async function animer({ film, largeur, jusqua = Infinity, etat, vue, encr
   const images = [finale];
   const delais = [MS_AFFICHE_AVANT];
   const unites = new Map<number, BatimentFinal | { bombe: number; x: number; y: number }>();
+  const mobiles = new Map<number, Mobile>();
   const sous = new Uint16Array(trame.cases.length);
   const vertes = new Uint8Array(trame.cases.length);
+  // En retard sur le temps donné, le GIF saute une image sur deux : il est moins fluide, mais il part. La précédente dure le double.
+  const debutDuDessin = Date.now();
+  let [vues, sautee] = [0, false];
+  const enRetard = () => jusqua !== Infinity && vues > 4 && (Date.now() - debutDuDessin) / (jusqua - debutDuDessin) > (0.9 * vues) / montrees.size;
+  const vertesAvant = new Uint8Array(grille.largeur * grille.hauteur);
+  let eclats: (Explosion & { age: number })[] = [];
   let k = 0;
   // Le film est lu jusqu'au bout, même après la dernière image montrée : ses contrôles vont jusqu'à son dernier octet.
   for (const { proprio, unites: changees } of film.images()) {
     for (const { id, unite: u } of changees) {
       if (u && u.code < BATIMENTS.length) unites.set(id, [u.code, u.x, u.y, u.joueur, u.niveau, u.chantier ? 1 : 0]);
-      else if (u && u.code >= PREMIERE_BOMBE) unites.set(id, { bombe: u.code, x: u.x, y: u.y });
+      else if (u) mobiles.set(id, { code: u.code, x: u.x, y: u.y, joueur: u.joueur });
+      else mobiles.delete(id);
+      if (u && u.code < BATIMENTS.length) continue;
+      if (u && u.code >= PREMIERE_BOMBE) unites.set(id, { bombe: u.code, x: u.x, y: u.y });
       else unites.delete(id);
+    }
+    if (fluide) {
+      for (const e of impacts(vertesAvant, proprio, grille.largeur, grille.facteur)) eclats.push({ ...e, age: 0 });
+      for (let c = 0; c < vertesAvant.length; c++) vertesAvant[c] = proprio[c]! & 1;
     }
     if (montrees.has(k++)) {
       if (Date.now() > jusqua) throw new Error("trop long à dessiner");
+      vues++;
+      if (fluide && !sautee && vues < montrees.size && enRetard()) {
+        sautee = true;
+        delais[delais.length - 1]! += ms;
+        eclats = vieillir(eclats);
+        continue;
+      }
+      sautee = false;
       const cases = jusquAuxCotes(proprio, film.terrain, grille.largeur);
       for (let p = 0; p < cellules.length; p++) {
         const valeur = cellules[p]! < 0 ? 0 : cases[cellules[p]!]!;
@@ -450,12 +637,13 @@ export async function animer({ film, largeur, jusqua = Infinity, etat, vue, encr
       images.push(
         await reduire(
           sharp(peindre(trame, sous, vertes, encres, 2), { raw: { width: W, height: H, channels: 3 } }).composite([
-            calqueSvg(dessus({ rang: k - 1, secondes, debout, bombes, proprio })),
+            calqueSvg(dessus({ rang: k - 1, secondes, debout, bombes, mobiles: [...mobiles.values()], explosions: eclats, proprio })),
             ...calques,
           ]),
         ),
       );
       delais.push(ms);
+      eclats = vieillir(eclats);
     }
   }
   images.push(finale);
@@ -502,11 +690,13 @@ const MS_PARTIE = { min: 6_000, max: 25_000 } as const;
 /** Au moins un quart de seconde par image, et 80 images au plus : le temps de les dessiner, et le poids que Discord accepte. */
 const MS_PAR_IMAGE_MIN = 250;
 const IMAGES_DU_GIF = 80;
+/** Un GIF fluide montre deux fois plus d'images par seconde ; au-delà de ce nombre, elles durent un peu plus. */
+const IMAGES_FLUIDES = 130;
 
 /** Le rythme du GIF d'une partie de `duree` secondes filmée en `images` images : les images montrées, du début à la fin, et leur durée. */
-export function rythmeDuGif(duree: number, images: number): { montrees: Set<number>; ms: number } {
+export function rythmeDuGif(duree: number, images: number, fluide = false): { montrees: Set<number>; ms: number } {
   const total = Math.min(MS_PARTIE.max, Math.max(MS_PARTIE.min, (duree / 60) * MS_PAR_MINUTE));
-  const n = Math.min(images, IMAGES_DU_GIF, Math.round(total / MS_PAR_IMAGE_MIN));
+  const n = Math.min(images, fluide ? IMAGES_FLUIDES : IMAGES_DU_GIF, Math.round(total / (MS_PAR_IMAGE_MIN / (fluide ? 2 : 1))));
   const montrees = new Set(Array.from({ length: n }, (_, i) => (n === 1 ? 0 : Math.round((i * (images - 1)) / (n - 1)))));
   // Un GIF compte ses durées en centièmes de seconde.
   return { montrees, ms: Math.round(total / n / 10) * 10 };
@@ -585,6 +775,7 @@ function panneauDesPoints(toutes: Habits["lignes"], texte: Habits["texte"], font
 /* ---------- L'en-tête et le pied ---------- */
 
 interface Habits {
+  icones?: IconesDuJeu | null;
   v: Victory;
   tag: string;
   siteUrl: string;
@@ -603,7 +794,7 @@ interface Habits {
  * Prépare l'en-tête et le pied, et rend de quoi les écrire à un instant de la partie : le temps écoulé et les constructions de
  * l'équipe changent, rien ne bouge, chaque chiffre ayant la place de sa valeur finale.
  */
-export function habiller({ v, tag, siteUrl, comptesFinaux, lignes, horsCarte, texte, fonts, defaite }: Habits): (secondes: number, comptes: readonly number[]) => string {
+export function habiller({ icones, v, tag, siteUrl, comptesFinaux, lignes, horsCarte, texte, fonts, defaite }: Habits): (secondes: number, comptes: readonly number[]) => string {
   const large = (t: string, font: CardFont, size: number) => fonts.width(t, font, size);
   let fixe = lignes.length > 0 ? `<rect x="${W - PANNEAU - 60}" width="${PANNEAU + 60}" height="${H}" fill="url(#panneau)"/>` : "";
   fixe += `<rect width="${W}" height="${HAUT + 50}" fill="url(#nuit)"/><g transform="translate(0 ${H}) scale(1 -1)"><rect width="${W}" height="${BAS + 70}" fill="url(#nuit)"/></g>`;
@@ -657,7 +848,7 @@ export function habiller({ v, tag, siteUrl, comptesFinaux, lignes, horsCarte, te
   for (let i = genres.length - 1; i >= 0; i--) {
     const { genre, nom } = genres[i]!;
     const a = x - mesures.genres[i]!;
-    fixe += signe(genre, a + 10 * s, y - 13 * s, 10 * s, css(COULEUR_GAULOIS)) + texte({ text: nom, x: a, y: y + 34, size: 22 * s, color: CLAIR });
+    fixe += (icones ? icones.poser(genre, a + 10 * s, y - 13 * s, 26 * s, COULEUR_GAULOIS) : signe(genre, a + 10 * s, y - 13 * s, 10 * s, css(COULEUR_GAULOIS))) + texte({ text: nom, x: a, y: y + 34, size: 22 * s, color: CLAIR });
     ecrits.push((_, comptes) => texte({ text: fmtInt(comptes[genre] ?? 0), x: a + 28 * s, y, size: 36 * s, font: "title" }));
     x = a - 28 * s;
   }
