@@ -91,7 +91,7 @@ Le détail est dans `docs/CARTE-DU-PROJET.md` : le lire avant de toucher une par
 
 ### Serveur Supabase
 
-- Le serveur décide de tout : droits et résultats vérifiés en SQL, jamais en masquant un bouton. Le navigateur n'appelle que des fonctions SQL via `src/lib/compte/api.ts`. Trois exceptions, dans ce même fichier : `uploadDiscordImage` (image des messages Discord, sous la règle d'accès du stockage : admins et fondateur), `signInWithCode` (code de connexion vers `code-discord`) et `noteSiteVisit` (compte d'une visite vers `note_site_visit`, sans charger le code de Supabase).
+- Le serveur décide de tout : droits et résultats vérifiés en SQL, jamais en masquant un bouton. Le navigateur n'appelle que des fonctions SQL via `src/lib/compte/api.ts`. Quatre exceptions, dans ce même fichier : `uploadDiscordImage` (image des messages Discord, sous la règle d'accès du stockage : admins et fondateur), `signInWithCode` (code de connexion vers `code-discord`), `noteSiteVisit` (compte d'une visite) et `lireLesVocaux` (qui est en vocal), sans charger le code de Supabase.
 - L'identité vient de `auth.identities`, ou, pour la connexion par code, d'une commande `/code` signée par Discord et vérifiée par `code-discord` ; jamais de `raw_user_meta_data` ni de l'adresse e-mail, qu'un joueur peut choisir. Un compte sans Discord ne peut rien demander. Un compte Discord n'a qu'un compte sur le site.
 - Une migration appliquée ne se modifie jamais : on en ajoute une nouvelle. Détail et mise en ligne : skill `supabase`.
 
@@ -100,7 +100,7 @@ Le détail est dans `docs/CARTE-DU-PROJET.md` : le lire avant de toucher une par
 Le détail de chaque règle et son histoire : `docs/CARTE-DU-PROJET.md`, « Le village des Gaulois », et la partie du même nom de `docs/DIRECTION.md`.
 
 - **Statères** : 60 par point rapporté au clan, jamais « des victoires » ; ils ne s'achètent pas. Le solde et son relevé (« Mes statères ») : à leur seul titulaire ; aucun classement en statères, mais la vitrine se classe en points de rareté de tout ce qu'on a ; les totaux de l'onglet Village de la Direction s'affichent sans seuil. Seules créations de statères : les points, la loterie, le don du titulaire, les jetons de « La main de Gaulois » (100 statères versés au solde par victoire sur un autre membre, 6 par jour au plus, un par adversaire et par jour, seulement un jour joué avec le clan, jamais en mode GOD), et une fois chacun le trop-payé rendu du 21 novembre 2026 et novembre doublé du 27 novembre 2026 (nature `points_doubles`). Ne pas en ajouter d'autre.
-- **Pas de temps réel** venu d'OpenFront (sauf l'état vocal, toutes les 5 min) : l'écran le dit. Exceptions : les salles et le match en direct du duel, la grande table du casino, relus chaque seconde, sans abonnement temps réel.
+- **Pas de temps réel** venu d'OpenFront (sauf l'état vocal) : l'écran le dit. Exceptions : les salles et le match en direct du duel, la grande table du casino, relus chaque seconde, sans abonnement temps réel.
 - **L'API Claude** n'écrit plus rien pour le site : toute dépense ou tout usage se demande au pilote, et une clé n'entre jamais dans le dépôt.
 - Clins d'œil en pièces banales, nom du héros seul dans `inspirations.ts` ; rien pour cacher son Gaulois.
 - **Familiers** (100) : seulement dans leur pochette, 1 000 statères (le serveur refuse moins de 500), jamais deux fois le même, jamais au marché. **Trésors des bannières** (20) : seulement dans le booster des trésors, 1 000 statères, jamais deux fois ; 40 pochettes sur 100 rendent 20 à 60 % du prix.

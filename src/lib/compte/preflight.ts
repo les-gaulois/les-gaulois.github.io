@@ -656,7 +656,7 @@ export async function runPreflight({ url, publishableKey, secretKey, fetcher = f
   const notReady = CODE_LOGIN_OPEN ? "fail" : "warn";
   try {
     const etat = await fetcher(`${base}/functions/v1/code-discord/etat`);
-    const answer = etat.ok ? ((await etat.json().catch(() => null)) as { discord?: unknown; service?: unknown; signature?: unknown; robot?: unknown; concours?: unknown; inscription?: unknown } | null) : null;
+    const answer = etat.ok ? ((await etat.json().catch(() => null)) as { discord?: unknown; service?: unknown; signature?: unknown; robot?: unknown; concours?: unknown; inscription?: unknown; vocaux?: unknown } | null) : null;
     if (!answer) add(codeLabel, notReady, `La fonction code-discord répond ${etat.status} : elle n'est pas encore déployée. Voir docs/DIRECTION.md, « Se connecter avec un code ».`);
     else if (answer.discord === true && answer.service === true && answer.signature === true) add(codeLabel, "ok");
     else {
@@ -675,6 +675,9 @@ export async function runPreflight({ url, publishableKey, secretKey, fetcher = f
       // Les concours : leur migration, que la fonction appelle. À regarder, jamais bloquant.
       if (answer.concours === true) add("Les concours ont leur base", "ok");
       else add("Les concours ont leur base", "warn", "La fonction code-discord ne trouve pas les fonctions des concours : migration 20261112000800 absente. Voir docs/DIRECTION.md, « Les concours sur Discord ».");
+      // Qui est en vocal : la migration des vocaux, et une fonction assez récente pour les relever. À regarder, jamais bloquant.
+      if (answer.vocaux === true) add("Les vocaux du clan ont leur base", "ok");
+      else add("Les vocaux du clan ont leur base", "warn", "Migration 20261228000100 absente, ou fonction code-discord à remettre en ligne. Voir docs/direction/44-4-qui-est-en-vocal.md.");
       // Les commandes du serveur Discord, que la fonction met à jour elle-même (docs/DIRECTION.md, « Les commandes Discord se
       // créent seules ») : une définition refusée par Discord ne se verrait sinon que dans ses journaux. À regarder, jamais bloquant.
       const commandsLabel = "Les commandes du serveur Discord sont celles du code";

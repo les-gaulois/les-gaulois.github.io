@@ -77,7 +77,7 @@ const HEALTHY: Record<string, Route> = {
   "/rest/v1/polls": { status: 401, body: {} },
   "/rest/v1/app_state": { status: 200, body: [{ value: {} }] },
   "/storage/v1/bucket/discord-images": { status: 200, body: { id: "discord-images", public: true, file_size_limit: 8388608 } },
-  "/functions/v1/code-discord/etat": { status: 200, body: { ok: true, discord: true, service: true, signature: true, robot: true, concours: true, inscription: true } },
+  "/functions/v1/code-discord/etat": { status: 200, body: { ok: true, discord: true, service: true, signature: true, robot: true, concours: true, inscription: true, vocaux: true } },
 };
 
 /** Ce qui s'ouvre avec la clé secrète, et à elle seule : la table des profils, la lecture des parties notées pour les statères. */

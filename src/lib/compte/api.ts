@@ -225,6 +225,25 @@ export function noteSiteVisit(payload: string): void {
   }).catch(() => undefined);
 }
 
+/**
+ * Qui est en vocal sur le Discord du clan (`get_vocaux`, ouverte aux visiteurs ; à lire avec `lireVocaux` de `src/lib/vocaux.ts`),
+ * sans charger le code de Supabase. `null` : le serveur ne répond pas.
+ */
+export async function lireLesVocaux(): Promise<unknown> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_vocaux`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
+      body: "{}",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+    });
+    return res.ok ? ((await res.json()) as unknown) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function signOut(): Promise<void> {
   // Le prochain compte ouvert dans ce navigateur repart de la vue normale, sans le brouillon d'un autre.
   setPlayerView(false);

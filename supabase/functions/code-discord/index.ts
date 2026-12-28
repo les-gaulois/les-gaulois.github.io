@@ -44,6 +44,7 @@
  * Et au marché des Gaulois (`marche.ts`) : `POST …/code-discord/marche/annonce`, avec la clé de service, poste une image par
  * objet en vente ; son bouton « Acheter » l'achète ; `POST …/code-discord/marche/tic` efface ce qui n'est plus en vente.
  * Et au suivi des joueurs, réservé à l'équipe gauloise (`suivi.ts`) : `POST …/code-discord/suivi/dossier` et `suivi/bilan`.
+ * Et à « Qui est en vocal » (`vocaux.ts`) : `POST …/code-discord/vocaux/tic` relève les salons vocaux ouverts à tous.
  *
  * Et aux commandes elles-mêmes (`inscription.ts`) : la fonction met à jour sur le serveur du clan celles que décrit
  * `definitions.ts`, au premier appel de chaque instance (une neuve après chaque mise en ligne), avec le jeton du robot. Une
@@ -73,6 +74,7 @@ import { TICKET_PREFIX, TICKETS_COMMAND_NAME, ticketInteraction, ticketsCommand 
 import { CONCOURS_COMMAND_NAME, CONCOURS_PREFIX, concoursCommand, concoursImage, concoursInteraction, concoursTic } from "./concours.ts";
 import { MARCHE_PREFIX, marcheAnnonce, marcheInteraction, marcheTic } from "./marche.ts";
 import { SUIVI_PREFIX, suiviBilan, suiviDossier, suiviInteraction } from "./suivi.ts";
+import { lirePasserelle, VOCAUX_TIC, vocauxTic, type Prise } from "./vocaux.ts";
 import { buttonEmoji, ensureEmojis, vignetteUrl, type EmojiIds } from "./emojis.ts";
 import { decrireGaulois, decrireLaScene, lireTenue, pngDuGaulois, type Tenue } from "./gaulois.ts";
 import { insignesDeLaScene } from "./insignes.ts";
@@ -239,6 +241,11 @@ export interface Deps {
    * Absent des tests qui n'en parlent pas : `/etat` dit alors `"inscription":false`.
    */
   commandSync?(): Promise<boolean>;
+  /**
+   * L'état du serveur du clan par la passerelle de Discord (`vocaux.ts`), ou `null`. Chaque appel compte dans les 1 000
+   * présentations par jour du robot : `vocauxTic` seul s'en sert. Absent sans jeton, et des tests qui n'en parlent pas.
+   */
+  passerelle?(): Promise<Record<string, unknown> | null>;
   /** Fait durer une tâche après la réponse à Discord (`EdgeRuntime.waitUntil`). Ses erreurs vont au journal. */
   background(task: Promise<unknown>): void;
   sleep(ms: number): Promise<void>;
@@ -1610,7 +1617,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const une = deps.serviceReady ? (await deps.rpc("discord_une", { p_discord_id: "etat", p_id: 0 }))?.["error"] === "sans_compte" : false;
     // Le suivi des joueurs : sa migration est installée.
     const suivi = deps.serviceReady ? (await deps.rpc("suivi_voir", { p_id: 0 }))?.["error"] === "inconnu" : false;
-    return json({ ok: true, discord, service, signature: await signatureWorks(), fiches, commandes, moi, gaulois, robot, concours, boosters, inscription, feu, marche, une, suivi }, 200, CORS);
+    // Les vocaux : un relevé vide de sens, refusé sans rien écrire, prouve que leur migration est installée.
+    const vocaux = deps.serviceReady ? (await deps.rpc("vocaux_noter", { p_salons: null, p_en_ligne: null }))?.["error"] === "invalid_request" : false;
+    return json({ ok: true, discord, service, signature: await signatureWorks(), fiches, commandes, moi, gaulois, robot, concours, boosters, inscription, feu, marche, une, suivi, vocaux }, 200, CORS);
   }
   if (req.method === "GET" || req.method === "HEAD") {
     const billet = await concoursImage(path, req.method === "HEAD", deps);
@@ -1621,6 +1630,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (path.endsWith("/concours/tic")) return concoursTic(deps);
   if (path.endsWith("/marche/annonce")) return marcheAnnonce(req, deps);
   if (path.endsWith("/marche/tic")) return marcheTic(deps);
+  if (path.endsWith(VOCAUX_TIC)) return vocauxTic(deps);
   if (path.endsWith("/suivi/dossier")) return suiviDossier(req, deps);
   if (path.endsWith("/suivi/bilan")) return suiviBilan(req, deps);
   if (path.endsWith("/discord")) return discordRoute(req, deps);
@@ -1896,6 +1906,10 @@ export function liveDeps(env: Env, fetcher: typeof fetch = fetch): Deps {
     botId,
     discord: (method, path, call = {}) => (botToken !== "" && botId !== "" ? discordCall(method, path, call, `Bot ${botToken}`) : Promise.resolve(null)),
     webhook: (method, path, call = {}) => (path.startsWith("/webhooks/") ? discordCall(method, path, call, null) : Promise.resolve(null)),
+    passerelle:
+      botToken !== "" && botId !== "" && botId === applicationId
+        ? () => lirePasserelle(botToken, (env.get("DISCORD_GUILD_ID") ?? "").trim() || GAL_GUILD_ID, (adresse) => new WebSocket(adresse) as unknown as Prise, log)
+        : undefined,
     async botAccepted() {
       if (botToken === "" || botId === "" || botId !== applicationId) return false;
       const kept = botChecks.get(fetcher);
