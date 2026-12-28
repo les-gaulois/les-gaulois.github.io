@@ -178,7 +178,7 @@ test("la couronne du champion est sur la tête du premier, et de lui seul", asyn
 });
 
 test("le cadre animé entoure la carte du membre, bouge, et reste en place en pause", async ({ page }) => {
-  const carte = page.getByTestId("member-card");
+  const carte = page.getByTestId("essai-membre").getByTestId("member-card");
   await carte.scrollIntoViewIfNeeded();
   const toile = carte.locator('canvas[data-toile="cadre"]');
   await expect(toile).toHaveCount(1);
@@ -246,7 +246,9 @@ test("un grand familier se pose derrière le Gaulois, la tête à sa gauche, pre
     const f = familier.getBoundingClientRect();
     const g = gaulois.getBoundingClientRect();
     const profondeur = (e: Element) => new DOMMatrix(getComputedStyle(e).transform).m43;
-    return { derriere: profondeur(familier) < profondeur(gaulois), depasse: f.left < g.left, dedans: f.left >= face.left - 2 && f.right <= face.right + 2 && f.top >= face.top, auDessusDeLaPlaque: f.bottom <= plaque.top + 1, grand: f.height > g.height * 0.7 };
+    // Un grand sort un peu de la carte, comme sur les planches validées : six cases sur quarante-huit au plus.
+    const bord = (face.width * 6) / 48;
+    return { derriere: profondeur(familier) < profondeur(gaulois), depasse: f.left < g.left, dedans: f.left >= face.left - bord && f.right <= face.right + bord && f.top >= face.top, auDessusDeLaPlaque: f.bottom <= plaque.top + 1, grand: f.height > g.height * 0.7 };
   });
   expect(places).toEqual({ derriere: true, depasse: true, dedans: true, auDessusDeLaPlaque: true, grand: true });
 });

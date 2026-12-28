@@ -133,10 +133,10 @@ export function poseSurLaCarte(familier: Familier, { monter = true }: { monter?:
   return {
     echelle,
     lever: auDessusDuSol * echelle,
-    gauche: petit ? 23 - largeur * echelle : -23,
+    gauche: petit ? 21 - largeur * echelle : -23,
     derriere: !petit && hauteur * echelle > 28,
     monture: false,
-    decale: petit ? -4 : grand ? 10 : 6,
+    decale: petit ? -5 : grand ? 10 : 6,
     sol: 0,
   };
 }
