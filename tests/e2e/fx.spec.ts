@@ -589,6 +589,8 @@ test("les blocs n'attendent pas un script lent, et ne disparaissent pas à son a
     await new Promise((fin) => setTimeout(fin, 3000));
     await route.continue().catch(() => undefined);
   });
+  // Assez haut pour que le bloc soit à l'écran : plus bas, il attendrait son tour, caché, ce qui est voulu.
+  await page.setViewportSize({ width: 1280, height: 2600 });
   await ouvrirLeBloc(page, "commit");
   const bloc = page.locator(".stage-blue");
   await expect(bloc).toHaveCSS("opacity", "1", { timeout: 1500 });

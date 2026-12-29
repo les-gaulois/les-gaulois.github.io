@@ -250,7 +250,7 @@ test("les pages en scène écrivent leurs titres en pixels, la Carte en onciale 
   expect(publique.chargees).toContain("GAL Onciale Cases");
   expect(polices.some((p) => p.endsWith("/onciale-cases.woff2"))).toBe(true);
   // Les petits titres d'une page en scène, dans la même écriture que les grands.
-  await page.goto("/records");
+  await page.goto("/nouveautes");
   await page.waitForLoadState("networkidle");
   expect((await familles()).petit).toBe("GAL Pixels");
   polices.length = 0;
