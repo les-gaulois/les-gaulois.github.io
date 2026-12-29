@@ -41,6 +41,9 @@ export const banniereParId = (id: string | null | undefined): Banniere | null =>
   return b ? { id: b.id, nom: b.nom, rarete: b.rarete, famille: b.famille, description: b.description } : null;
 };
 
+/** Le dessin seul, sans son cadre, pour une image qui n'en montre qu'une partie ; `null` pour un identifiant inconnu. */
+export const dessinSansCadre = (id: string): Decor | null => PAR_ID.get(id)?.dessiner() ?? null;
+
 const dessins = new Map<string, Decor>();
 
 /**

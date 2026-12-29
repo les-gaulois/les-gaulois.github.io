@@ -1,11 +1,11 @@
 /**
  * L'affiche d'une victoire sur Discord, et son GIF (choix du pilote sur maquettes, 26 décembre 2026 : « Oui, mets le GIF »).
  *
- * L'affiche : la carte de fin de la partie rejouée, sur toute l'image ; chaque Gaulois du village et son familier debout sur
+ * L'affiche : la carte de fin de la partie rejouée, dans l'habillage de `victoire-decor.ts` ; chaque Gaulois du village et son familier debout sur
  * leur territoire, avec le nom porté dans la partie et la part des terres ; les constructions de l'équipe, chacune son signe ;
  * les clans en face ; les chiffres de la partie au pied ; à droite, les points gagnés de chacun sur 30 jours (`bilan-30-jours.ts`) ;
  * le suivi des défaites, lui, montre aussi les perdus et le total. Le GIF : l'affiche d'abord (ce qu'on voit si Discord n'anime pas
- * l'image), la partie du début à la fin, puis l'affiche plus longtemps.
+ * l'image), la partie du début à la fin, l'affiche encore, puis le plus utile au milieu de la carte (`victoire-finale.ts`).
  *
  * Seuls les membres du clan que nomme déjà la victoire (`Victory.postes`) ont leur nom sur l'affiche : jamais un porteur du tag
  * hors du clan. Pendant le GIF, les autres joueurs aussi (demande du pilote, 28 décembre 2026 : « comme si je jouais »), sous
@@ -13,55 +13,38 @@
  * terrain vient des cartes du jeu (CC BY-SA 4.0) : l'image porte tout le crédit, comme celle d'avant (`victoires-image.ts`),
  * qui reste le secours. Voir NOTICE.md.
  */
-import { AGES_EXPLOSION, chargerIconesDuJeu, type IconesDuJeu } from "./icones-du-jeu";
+import { AGES_EXPLOSION, chargerIconesDuJeu } from "./icones-du-jeu";
 import sharp, { type OverlayOptions, type Sharp } from "sharp";
 import type { Familier } from "../../supabase/functions/code-discord/familiers/familier.ts";
 import { familierDe } from "../../supabase/functions/code-discord/familiers/index.ts";
 import { octetsDeLaCouleur } from "./banniere-image";
 import { JOURS_DU_BILAN, type Bilan30Jours } from "./bilan-30-jours";
 import { ECHELLE_DU_GAULOIS } from "./carte-familier-pose";
-import { COULEUR_GAULOIS, couleursDesJoueurs, mele, ouverteSurLaMer, type BatimentFinal, type EtatFinal, type Rgb } from "./carte-finale";
+import { couleursDesJoueurs, mele, ouverteSurLaMer, type BatimentFinal, type EtatFinal, type Rgb } from "./carte-finale";
 import type { FamiliersParJoueur } from "./familiers-joueurs";
 import { casesDuGaulois, type Tenue } from "./gaulois";
 import { gauloisEtSonFamilier, type Ensemble } from "./gaulois-et-familier";
-import { fmtCount, fmtDec1, fmtInt, fmtScore } from "./format";
+import { fmtDec1, fmtScore } from "./format";
 import type { GauloisParJoueur } from "./gaulois-joueurs";
-import { BUST_CUT, placeSprite, spritePixels, tenueOf } from "./gaulois-sprite";
+import { BUST_CUT, tenueOf } from "./gaulois-sprite";
 import { fitted, logoLayer, type CardFont, type CardText, type GazetteFonts } from "./gazette-image";
-import { mapLabel } from "./map-names";
 import type { FilmBrutLu } from "./rejeu/film-brut";
-import { formatLabel } from "./results";
-import { shownAddress } from "./salon-discord";
-import { stateresDeVictoire } from "./stateres";
-import { AFFICHE, cadrer, equipeGagnante, nuances, palette, peindre, poserBlocs, territoires, tramer, type Boite, type Trame, type Vue } from "./victoire-carte";
-import type { Victory } from "./victoires";
-import { countedWords, OPENFRONT_CREDIT, rivalTag, victoryTitle } from "./victoires-discord";
-import { coinRects, creditAddresses, FINAL_NOTE, STATERES_SUR_LES_VICTOIRES, tileLength, victoryImageAlt, victoryWhen } from "./victoires-image";
+import { AFFICHE, cadrer, CADRE_DE_VICTOIRE, equipeGagnante, nuances, palette, peindre, poserBlocs, territoires, tramer, type Boite, type Trame, type Vue } from "./victoire-carte";
+import { BLANC, css, decorDeVictoire, NUIT, PANNEAU, SANS_PSEUDO, type LigneDuPanneau } from "./victoire-decor";
+import { casesInconnues, finaleDeVictoire, gauloisSeul, ROIS_MAX, type ImageDuGif, type Roi } from "./victoire-finale";
+import type { Poste, Victory } from "./victoires";
+import { countedWords } from "./victoires-discord";
+import { victoryImageAlt } from "./victoires-image";
 
-const { largeur: W, hauteur: H, haut: HAUT, bas: BAS } = AFFICHE;
-const MARGE = 36;
-const NUIT = "#06102E";
-const BLANC = "#FFFFFF";
-const CLAIR = "#C9D6F5";
-const PALE = "#AFC0E8";
+export { ALERTE, GAIN, PANNEAU, SANS_PSEUDO } from "./victoire-decor";
+
+const { largeur: W, hauteur: H } = AFFICHE;
+const { haut: HAUT, bas: BAS } = CADRE_DE_VICTOIRE;
 const BLEU = "#8FB4FF";
-const ROUGE = "#FF8A93";
-/** La raison d'un bilan absent, « en rouge vive » (le pilote, 27 décembre 2026) : contraste de 5,3 sur le marine du panneau. */
-export const ALERTE = "#FF4050";
-export const SANS_PSEUDO = "Pas de pseudo public sur OpenFront";
 /** L'orange d'une perte, déjà celui d'une baisse sur les images du robot. */
 export const PERTE = "#FF9A4A";
-/** Les points gagnés, à la demande du pilote (26 décembre 2026) ; leur signe « + » les dit aussi. */
-export const GAIN = "#7BE495";
-/** La couleur d'un nombre de points : gagnés, perdus, ou zéro. */
-const couleurDesPoints = (n: number, zero = BLANC) => (n > 0 ? GAIN : n < 0 ? PERTE : zero);
-/** La largeur du panneau des points, à droite. */
-export const PANNEAU = 430;
-/** Au-delà, les lignes seraient trop petites pour se lire. */
-const LIGNES_MAX = 10;
 const LOGO = { x: 32, y: 26, cote: 112 } as const;
 
-const css = (c: Rgb) => `rgb(${c.map(Math.round).join(",")})`;
 const nbre = (n: number) => Math.round(n * 10) / 10;
 const nb = (n: number) => String(nbre(n));
 
@@ -83,22 +66,6 @@ export const BATIMENTS = [
 /** Dans `UNITES_DU_FILM` : après les constructions et les navires, les transports (7), puis les bombes en vol. */
 const PREMIERE_BOMBE = 8;
 const BOMBE_H = 9;
-/** Un contour par genre, autour de zéro ; la ville est un rond. */
-const CONTOURS: readonly (readonly (readonly [number, number])[] | null)[] = [
-  null,
-  [[0, -1.1], [1.1, 0], [0, 1.1], [-1.1, 0]],
-  [[-0.9, -0.9], [0.9, -0.9], [0.9, 0.9], [-0.9, 0.9]],
-  [[-0.9, -0.9], [0.9, -0.9], [0.9, 0.2], [0, 1.15], [-0.9, 0.2]],
-  [[-0.55, -1], [0.55, -1], [1.1, 0], [0.55, 1], [-0.55, 1], [-1.1, 0]],
-  [[0, -1.1], [1.1, 0.9], [-1.1, 0.9]],
-  [[-1.25, -0.3], [1.25, -0.3], [0.7, 0.6], [-0.7, 0.6]],
-];
-export function signe(genre: number, x: number, y: number, r: number, fond: string): string {
-  const trait = `fill="${fond}" stroke="${BLANC}" stroke-width="${nb(r * 0.26)}" stroke-linejoin="round"`;
-  const contour = CONTOURS[genre];
-  return contour ? `<polygon ${trait} points="${contour.map(([a, b]) => `${nb(x + a * r)},${nb(y + b * r)}`).join(" ")}"/>` : `<circle ${trait} cx="${nb(x)}" cy="${nb(y)}" r="${nb(r * 0.92)}"/>`;
-}
-
 /** Combien de constructions finies de chaque genre tient l'équipe. */
 export function compterBatiments(batiments: readonly BatimentFinal[], nous: ReadonlySet<number>): number[] {
   const comptes = BATIMENTS.map(() => 0);
@@ -106,8 +73,6 @@ export function compterBatiments(batiments: readonly BatimentFinal[], nous: Read
   return comptes;
 }
 
-/** L'or de la couronne du jeu. */
-const OR_COURONNE = "#FEEA4F";
 /** Le côté d'une ville sur la carte, en pixels de l'affiche. */
 const COTE_ICONE = { grand: 36, serre: 28 } as const;
 /** À partir de tant de constructions à la fin, elles se dessinent plus petites : elles couvriraient la carte. */
@@ -130,11 +95,11 @@ export interface Mobile {
 
 /** Deux pixels par case : à trois, ils prenaient « beaucoup de place » (le pilote, 26 décembre 2026). */
 const CASE = 2;
+/** Sur l'affiche d'une victoire, dessinée plus grand que le GIF : deux pixels une fois réduite. */
+const CASE_DE_L_AFFICHE = 3;
 /** Au-delà, en buste : tous doivent tenir sur la carte. */
 const EN_PIED_MAX = 6;
 const CONTOUR = 3;
-/** Pixels par case de la carte du membre : le familier garde à côté du Gaulois la taille qu'il a sur sa carte. */
-const PAR_CASE_DE_CARTE = CASE / ECHELLE_DU_GAULOIS;
 /** En buste, le Gaulois ne montre que le haut du corps : son familier rétrécit d'autant. */
 const EN_BUSTE = 0.6;
 
@@ -161,25 +126,29 @@ async function autocollant(points: Uint8Array, largeur: number, hauteur: number)
   return { png: await sharp(out, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer(), largeur: w, hauteur: h };
 }
 
-/** Le Gaulois d'un membre avec son familier, monté, à côté ou derrière, prêt à poser. Vide : pas de Gaulois. Un familier qui échoue est seulement absent. */
-export async function personnages(id: string | null, gaulois: GauloisParJoueur, familiers: FamiliersParJoueur, enBuste: boolean): Promise<Autocollant[]> {
+/**
+ * Le Gaulois d'un membre avec son familier, monté, à côté ou derrière, prêt à poser. Un familier qui échoue est seulement
+ * absent. Sans Gaulois : rien, ou avec `inconnu` un Gaulois gris au point d'interrogation. `parCase` : pixels par case.
+ */
+export async function personnages(id: string | null, gaulois: GauloisParJoueur, familiers: FamiliersParJoueur, enBuste: boolean, { parCase = CASE, inconnu = false }: { parCase?: number; inconnu?: boolean } = {}): Promise<Autocollant[]> {
   try {
     const tenue = tenueOf(gaulois, id);
-    const place = tenue && placeSprite(tenue, { axis: 0, bottom: 0, scale: CASE, ...(enBuste ? { cut: BUST_CUT } : {}) });
-    if (!tenue || !place || !id) return [];
+    if (!tenue || !id) {
+      if (!inconnu) return [];
+      const lui = gauloisSeul(casesInconnues(enBuste), parCase, enBuste);
+      return [await autocollant(lui.points, lui.largeur, lui.hauteur)];
+    }
     const familier = familierDe(familiers.get(id) ?? "");
-    const ensemble = familier ? avecSonFamilier(tenue, familier, enBuste) : null;
-    if (ensemble) return [await autocollant(ensemble.points, ensemble.largeur, ensemble.hauteur)];
-    const { data, width, height } = spritePixels(place);
-    return [await autocollant(data, width, height)];
+    const { points, largeur, hauteur } = (familier && avecSonFamilier(tenue, familier, enBuste, parCase)) || gauloisSeul(casesDuGaulois(tenue), parCase, enBuste);
+    return [await autocollant(points, largeur, hauteur)];
   } catch {
     return [];
   }
 }
 
-function avecSonFamilier(tenue: Tenue, familier: Familier, enBuste: boolean): Ensemble | null {
+function avecSonFamilier(tenue: Tenue, familier: Familier, enBuste: boolean, parCase: number): Ensemble | null {
   try {
-    return gauloisEtSonFamilier(casesDuGaulois(tenue), familier, PAR_CASE_DE_CARTE, enBuste ? { coupe: BUST_CUT, partDuFamilier: EN_BUSTE } : {});
+    return gauloisEtSonFamilier(casesDuGaulois(tenue), familier, parCase / ECHELLE_DU_GAULOIS, enBuste ? { coupe: BUST_CUT, partDuFamilier: EN_BUSTE } : {});
   } catch {
     return null;
   }
@@ -227,7 +196,6 @@ export interface AfficheDeps {
   etat: EtatFinal;
   /** La victoire, ses noms déjà réduits à ce que les polices savent dessiner. */
   victoire: Victory;
-  tag: string;
   siteUrl: string;
   fonts: GazetteFonts;
   root: string;
@@ -237,6 +205,10 @@ export interface AfficheDeps {
   bilans?: ReadonlyMap<string, Bilan30Jours>;
   /** Le plus utile de la partie (ou les, à égalité), par identifiant en partie : la couronne du jeu est à lui. Vide : personne. */
   plusUtiles?: ReadonlySet<string>;
+  /** Son score d'utilité, pour la fin du GIF. `null` : pas de score. */
+  utilite?: number | null;
+  /** Les bannières des membres (`bannieres-joueurs.ts`), par identifiant public : celle du plus utile se déroule derrière lui. */
+  bannieres?: ReadonlyMap<string, { id: string }>;
   /** Le nom des autres joueurs, par identifiant en partie, déjà filtrés (`pseudos-affichables.ts`) : écrits pendant le GIF seulement. */
   autres?: ReadonlyMap<string, string>;
 }
@@ -259,39 +231,42 @@ const DEGRADE = `<defs><linearGradient id="nuit" x2="0" y2="1"><stop offset="0" 
 export const calqueSvg = (dedans: string): OverlayOptions => ({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${DEGRADE}${dedans}</svg>`) });
 
 /** Prépare l'affiche d'une victoire : la carte cadrée, les Gaulois posés, l'image fixe dessinée ; le GIF se fait à la demande. */
-export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, root, gaulois, familiers, bilans, plusUtiles, autres: autresNoms }: AfficheDeps): Promise<Affiche> {
+export async function preparerAffiche({ etat, victoire: v, siteUrl, fonts, root, gaulois, familiers, bilans, plusUtiles, utilite = null, bannieres, autres: autresNoms }: AfficheDeps): Promise<Affiche> {
   const camps = couleursDesJoueurs(etat.joueurs, new Set(v.clients ?? []), v.team ?? null);
   const nous = equipeGagnante(camps);
   const couleurs = nuances(camps, nous, etat);
   const encres = palette(couleurs, nous);
-  const lignes = [
-    ...(v.postes ?? []).flatMap((p) => (p.id && bilans?.has(p.id) ? [{ name: p.name, bilan: bilans.get(p.id)! }] : [])).sort((a, b) => b.bilan.gagnes - a.bilan.gagnes || (a.name < b.name ? -1 : 1)),
+  const numeros = new Map(etat.joueurs.flatMap((j) => (j.client ? [[j.client, j.n] as const] : [])));
+  /** Sa ligne au panneau, avec la couleur de ses terres. */
+  const ligneDe = (p: Poste, bilan: Bilan30Jours | null): LigneDuPanneau => ({ name: p.name, bilan, couleur: p.client === null ? undefined : couleurs.get(numeros.get(p.client) ?? -1), roi: p.client !== null && (plusUtiles?.has(p.client) ?? false) });
+  const lignes: LigneDuPanneau[] = [
+    ...(v.postes ?? []).flatMap((p) => (p.id && bilans?.has(p.id) ? [{ ...ligneDe(p, null), bilan: bilans.get(p.id)! }] : [])).sort((a, b) => b.bilan.gagnes - a.bilan.gagnes || (a.name < b.name ? -1 : 1)),
     // Sans pseudo public, pas de points, et la raison en rouge : le joueur sait quoi faire pour les voir.
-    ...(bilans ? (v.postes ?? []).filter((p) => p.sansPseudo).map((p) => ({ name: p.name, bilan: null, sansPseudo: true })) : []),
+    ...(bilans ? (v.postes ?? []).filter((p) => p.sansPseudo).map((p) => ({ ...ligneDe(p, null), sansPseudo: true })) : []),
   ];
   const icones = await chargerIconesDuJeu(root);
-  const vue = cadrer(etat, nous, lignes.length > 0 ? W - PANNEAU : W);
+  const vue = cadrer(etat, nous, lignes.length > 0 ? W - PANNEAU : W, CADRE_DE_VICTOIRE);
   const enPixels = (x: number, y: number) => surLaVue(vue, x, y);
 
   const texte = (t: Partial<CardText> & { text: string; x: number; y: number; size: number }) => fonts.paths({ font: "strong", color: BLANC, ...t });
   const large = (t: string, font: CardFont, size: number) => fonts.width(t, font, size);
 
   /* Les Gaulois : du plus grand territoire au plus petit. */
-  const numeros = new Map(etat.joueurs.flatMap((j) => (j.client ? [[j.client, j.n] as const] : [])));
   const postes = (v.postes ?? []).flatMap((p) => (p.client !== null && numeros.has(p.client) ? [{ ...p, client: p.client, n: numeros.get(p.client)! }] : []));
-  const terres = territoires(etat, new Set(postes.map((p) => p.n)), vue);
+  const terres = territoires(etat, new Set(postes.map((p) => p.n)), vue, CADRE_DE_VICTOIRE);
   const surLaCarte = postes
     .flatMap((p) => {
       const t = terres.get(p.n);
       return t?.centre ? [{ ...p, part: t.part, centre: t.centre }] : [];
     })
     .sort((a, b) => b.part - a.part || a.n - b.n);
+  const enBuste = surLaCarte.length > EN_PIED_MAX;
   const aPoser = await Promise.all(
     surLaCarte.map(async (p) => {
-      const dessins = await personnages(p.id, gaulois, familiers, surLaCarte.length > EN_PIED_MAX);
-      const taille = Math.max(23, Math.min(40, (p.centre.cote / vue.ech) * 0.3));
+      const dessins = await personnages(p.id, gaulois, familiers, enBuste, { parCase: CASE_DE_L_AFFICHE, inconnu: true });
+      const taille = Math.max(27, Math.min(46, (p.centre.cote / vue.ech) * 0.3));
       const roi = plusUtiles?.has(p.client) ?? false;
-      const lignes: { text: string; size: number; color?: string }[] = [fitted(p.name, "strong", taille, 18, 340, fonts.width), { text: partDite(p.part), size: taille * 0.66 }, ...(roi ? [{ text: "Le plus utile", size: taille * 0.72, color: OR_COURONNE }] : [])];
+      const lignes = [fitted(p.name, "strong", taille, 18, 340, fonts.width), { text: partDite(p.part), size: taille * 0.72 }];
       const tete = roi ? 44 : 0;
       const largeurDessins = dessins.reduce((s, d) => s + d.largeur, 0) + Math.max(0, dessins.length - 1) * 2;
       const hauteurDessins = Math.max(0, ...dessins.map((d) => d.hauteur));
@@ -306,26 +281,28 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
   const boites = poserBlocs(aPoser, zone, mini ? [mini.boite] : []);
 
   /** Une ligne écrite sur la carte, bordée de nuit pour se lire sur toutes les couleurs. */
-  const cernee = (t: { text: string; x: number; y: number; size: number; color?: string }) => {
+  const cernee = (t: { text: string; x: number; y: number; size: number }) => {
     const ligne = { ...t, anchor: "middle" as const };
     const contour = fonts.paths({ font: "strong", color: NUIT, ...ligne }).replaceAll("<path ", '<path vector-effect="non-scaling-stroke" ');
     return `<g stroke="${NUIT}" stroke-width="${nb(t.size * 0.28)}" stroke-linejoin="round">${contour}</g>${texte(ligne)}`;
   };
-  let dessinDesGaulois = "";
-  aPoser.forEach((p, i) => {
+  /** Le nom de chacun, sa part, sa couronne ; `dessins` : lui aussi. Le GIF le pose après coup, en vrais pixels, pour qu'il reste net. */
+  const gauloisDebout = aPoser.map((p, i) => {
+    let [dessins, mots] = ["", ""];
     const b = { ...boites[i]!, y: boites[i]!.y + p.tete };
-    if (p.tete) dessinDesGaulois += icones.couronne(b.x + b.w / 2, b.y - 2, 50);
+    if (p.tete) mots += icones.couronne(b.x + b.w / 2, b.y - 2, 50);
     const milieu = b.x + b.w / 2;
     let x = Math.round(milieu - p.largeurDessins / 2);
     for (const d of p.dessins) {
-      dessinDesGaulois += `<image x="${x}" y="${Math.round(b.y + p.hauteurDessins - d.hauteur)}" width="${d.largeur}" height="${d.hauteur}" href="data:image/png;base64,${d.png.toString("base64")}"/>`;
+      dessins += `<image x="${x}" y="${Math.round(b.y + p.hauteurDessins - d.hauteur)}" width="${d.largeur}" height="${d.hauteur}" href="data:image/png;base64,${d.png.toString("base64")}"/>`;
       x += d.largeur + 2;
     }
     let base = b.y + p.hauteurDessins + p.taille * 0.86;
     for (const l of p.lignes) {
-      dessinDesGaulois += cernee({ text: l.text, x: milieu, y: Math.round(base * 10) / 10, size: l.size, ...(l.color ? { color: l.color } : {}) });
+      mots += cernee({ text: l.text, x: milieu, y: nbre(base), size: l.size });
       base += p.taille * 0.9;
     }
+    return { dessins, mots, pieds: { x: milieu, y: b.y + p.hauteurDessins } };
   });
 
   /** Les signes des constructions de l'équipe, dans la vue, sauf sous un Gaulois ou la petite carte. */
@@ -354,7 +331,7 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
 
   /* L'en-tête, le pied et leurs chiffres. */
   const comptesFinaux = compterBatiments(etat.batiments ?? [], nous);
-  const decor = habiller({ icones, v, tag, siteUrl, comptesFinaux, lignes, horsCarte: [...(v.postes ?? []).filter((p) => !surLaCarte.some((q) => q.client === p.client)).map((p) => p.name), ...countedWords(v)], texte, fonts });
+  const decor = decorDeVictoire({ icones, v, siteUrl, comptesFinaux, lignes, horsCarte: [...(v.postes ?? []).filter((p) => !surLaCarte.some((q) => q.client === p.client)).map((p) => p.name), ...countedWords(v)], fonts });
 
   const logo = await logoLayer(root, LOGO.cote);
   const calques: OverlayOptions[] = [...(mini ? [{ input: mini.png, left: mini.boite.x, top: mini.boite.y }] : []), ...(logo ? [{ input: logo, left: LOGO.x, top: LOGO.y }] : [])];
@@ -374,16 +351,14 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
     .png({ compressionLevel: 1 })
     .toBuffer();
   const dessus = signes(etat.batiments ?? [], [...boites, ...(mini ? [mini.boite] : [])]);
-  const fixe = await sharp(fond)
-    .composite([calqueSvg(dessus + decor(v.seconds, comptesFinaux) + dessinDesGaulois), ...calques])
-    .png()
-    .toBuffer();
+  const alAffiche = (gaulois: string) => sharp(fond).composite([calqueSvg(dessus + decor(v.seconds, comptesFinaux) + gaulois), ...calques]);
+  const fixe = await alAffiche(gauloisDebout.map((g) => g.dessins + g.mots).join("")).png().toBuffer();
 
   /**
    * Le GIF, comme si on regardait la partie dans le jeu (demandes du pilote sur maquettes, 28 décembre 2026) : la carte
    * entière, le pseudo de chacun à la taille de son territoire, les constructions et les navires de tous, les explosions.
    */
-  const conquete = (film: FilmBrutLu, largeur: number, jusqua = Infinity): Promise<Buffer> => {
+  const conquete = async (film: FilmBrutLu, largeur: number, jusqua = Infinity): Promise<Buffer> => {
     const place = vue.largeur;
     const libre = H - HAUT - BAS;
     const ech = Math.max(etat.largeur / place, etat.hauteur / (libre + 60));
@@ -409,7 +384,7 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
     };
     const dessus = ({ secondes, debout, mobiles, explosions, proprio }: InstantDuFilm) => {
       for (let c = 0; c < qui.length; c++) qui[c] = proprio[c]! >> 1;
-      const terresDuMoment = territoires({ largeur: gl, hauteur: gh, proprio: qui, terrain: film.terrain }, new Set(tousLesNoms.keys()), vueDuFilm);
+      const terresDuMoment = territoires({ largeur: gl, hauteur: gh, proprio: qui, terrain: film.terrain }, new Set(tousLesNoms.keys()), vueDuFilm, CADRE_DE_VICTOIRE);
       const presents: { n: number; text: string; cx: number; cy: number; size: number; w: number; h: number; gaulois: boolean }[] = [];
       for (const [n, text] of tousLesNoms) {
         const centre = terresDuMoment.get(n)?.centre;
@@ -468,7 +443,27 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
       }).join("");
       return signes(debout, prises, toute, mobiles) + eclats + decor(secondes, compterBatiments(debout, nous)) + ecrits;
     };
-    return animer({ film, largeur, jusqua, etat, vue: toute, encres, fixe, duree: v.seconds, fluide: true, calques: lisible && mini ? calques.slice(1) : calques, mer: MER_DU_JEU, dessus });
+
+    /* L'affiche à la taille du GIF : les Gaulois y sont posés après la réduction, à un nombre entier de pixels par case. */
+    const k = largeur / W;
+    const nets = await Promise.all(aPoser.map((p) => personnages(p.id, gaulois, familiers, enBuste, { parCase: Math.max(1, Math.round((CASE * largeur) / LARGEUR_DU_GIF)), inconnu: true })));
+    const nette = async (garde: (n: number) => boolean) => {
+      const gardes = aPoser.flatMap((p, i) => (garde(p.n) ? [i] : []));
+      const reduite = await sharp(await alAffiche(gardes.map((i) => gauloisDebout[i]!.mots).join("")).png({ compressionLevel: 1 }).toBuffer()).resize(largeur, Math.round((largeur * H) / W)).png({ compressionLevel: 1 }).toBuffer();
+      const poses = gardes.flatMap((i) => nets[i]!.map((d) => ({ input: d.png, left: Math.max(0, Math.round(gauloisDebout[i]!.pieds.x * k - d.largeur / 2)), top: Math.max(0, Math.round(gauloisDebout[i]!.pieds.y * k - d.hauteur)) })));
+      return sharp(reduite).composite(poses).png({ compressionLevel: 1 }).toBuffer();
+    };
+    const grandis = postes.filter((p) => rois.has(p.n)).slice(0, ROIS_MAX);
+    const lesRois = grandis.map((p): Roi => ({ name: p.name, id: p.id, couleur: couleurs.get(p.n), banniere: (p.id && bannieres?.get(p.id)?.id) || null, depart: gauloisDebout[aPoser.findIndex((q) => q.n === p.n)]?.pieds ?? null }));
+    let fin: ImageDuGif[] = [];
+    if (lesRois.length > 0) {
+      try {
+        fin = await finaleDeVictoire({ sansRois: await nette((n) => !grandis.some((p) => p.n === n)), largeur, place, fonts, gaulois, familiers, rois: lesRois, utilite });
+      } catch (e) {
+        console.log(`::warning::Victoires : la fin du GIF ne se dessine pas (${e instanceof Error ? e.message : String(e)}), il finit sur l'affiche.`);
+      }
+    }
+    return animer({ film, largeur, jusqua, etat, vue: toute, encres, fixe: await nette(() => true), fin, couleurs: 256, duree: v.seconds, fluide: true, calques: lisible && mini ? calques.slice(1) : calques, mer: MER_DU_JEU, dessus });
   };
 
   const autres = [
@@ -544,8 +539,14 @@ export interface Animation {
   etat: EtatFinal;
   vue: Pick<Vue, "x" | "y" | "ech">;
   encres: ReturnType<typeof palette>;
-  /** L'affiche, première et dernière image du GIF. */
+  /** L'affiche, première et dernière image du GIF ; réduite s'il le faut. */
   fixe: Buffer;
+  /** Ce qui suit la dernière affiche. */
+  fin?: readonly ImageDuGif[];
+  /** Le nombre de couleurs de chaque image. */
+  couleurs?: number;
+  /** Au-delà, le GIF est refait plus léger. */
+  maxOctets?: number;
   /** La durée de la partie, en secondes. */
   duree: number;
   calques: readonly OverlayOptions[];
@@ -562,8 +563,8 @@ function mettreLaMer(trame: Pick<Trame, "cases" | "fond" | "terre">, etat: EtatF
   for (let p = 0; p < trame.terre.length; p++) if (!trame.terre[p] && (trame.cases[p]! >= 0 || ouverte)) trame.fond.set(mer, p * 3);
 }
 
-/** Le GIF d'une partie : l'affiche, la partie du début à la fin, puis l'affiche. Partagé par les victoires et les défaites. */
-export async function animer({ film, largeur, jusqua = Infinity, etat, vue, encres, fixe, duree, calques, mer, fluide = false, dessus }: Animation): Promise<Buffer> {
+/** Le GIF d'une partie : l'affiche, la partie du début à la fin, puis l'affiche, et ce qui la suit. Partagé par les victoires et les défaites. */
+export async function animer({ film, largeur, jusqua = Infinity, etat, vue, encres, fixe, fin = [], couleurs = COULEURS_SOBRES, maxOctets = MAX_OCTETS_GIF, duree, calques, mer, fluide = false, dessus }: Animation): Promise<Buffer> {
   const { film: grille } = film;
   const trame = tramer(etat, vue, W, H);
   if (mer) mettreLaMer(trame, etat, mer);
@@ -573,7 +574,7 @@ export async function animer({ film, largeur, jusqua = Infinity, etat, vue, encr
   // Chaque image est réduite avant d'être réunie aux autres : réduire le film réuni n'en garderait qu'une.
   const reduire = (image: Sharp) => image.png({ compressionLevel: 1 }).toBuffer().then((b) => sharp(b).resize(largeur, hauteur).png({ compressionLevel: 1 }).toBuffer());
   const finale = await reduire(sharp(fixe));
-  const images = [finale];
+  const images: Buffer[] = [finale];
   const delais = [MS_AFFICHE_AVANT];
   const unites = new Map<number, BatimentFinal | { bombe: number; x: number; y: number }>();
   const mobiles = new Map<number, Mobile>();
@@ -639,15 +640,23 @@ export async function animer({ film, largeur, jusqua = Infinity, etat, vue, encr
       eclats = vieillir(eclats);
     }
   }
-  images.push(finale);
-  delais.push(MS_AFFICHE_APRES);
-  return sharp(images, { join: { animated: true } }).gif({ delay: delais, loop: 0, effort: 6, colours: 160, dither: 0, interFrameMaxError: 5 }).toBuffer();
+  images.push(finale, ...fin.map((i) => i.png));
+  delais.push(fin.length > 0 ? MS_AVANT_LA_FIN : MS_AFFICHE_APRES, ...fin.map((i) => i.ms));
+  const reunir = (n: number, colours: number, delay = delais.slice(0, n)) => sharp(images.slice(0, n), { join: { animated: true } }).gif({ delay, loop: 0, effort: 6, colours, dither: 0, interFrameMaxError: 5 }).toBuffer();
+  let gif = await reunir(images.length, couleurs);
+  // Trop lourd pour Discord : moins de couleurs, puis sans sa fin, plutôt que pas de GIF du tout.
+  if (gif.length > maxOctets && couleurs > COULEURS_SOBRES) gif = await reunir(images.length, COULEURS_SOBRES);
+  const sansFin = images.length - fin.length;
+  if (gif.length > maxOctets && fin.length > 0) gif = await reunir(sansFin, COULEURS_SOBRES, [...delais.slice(0, sansFin - 1), MS_AFFICHE_APRES]);
+  return gif;
 }
 
 /** Assez large pour lire les noms une fois l'image ouverte ; Discord la montre à 550 pixels. */
 export const LARGEUR_DU_GIF = 1_100;
 /** Discord refuse un fichier joint de plus de 10 Mo : un GIF qui s'en approche laisse sa place à l'affiche. */
 export const MAX_OCTETS_GIF = 8_000_000;
+/** Le nombre de couleurs d'une image de GIF, sauf demande contraire. */
+const COULEURS_SOBRES = 160;
 /** Le temps laissé aux images d'un GIF, avant sa compression. */
 const MS_PAR_GIF = 75_000;
 
@@ -674,6 +683,8 @@ export async function gifOuAffiche(affiche: Pick<Affiche, "fixe" | "conquete">, 
 /** L'affiche d'abord, pour qui ne voit que la première image ; puis la partie ; l'affiche encore, le temps de la lire. */
 const MS_AFFICHE_AVANT = 1_500;
 const MS_AFFICHE_APRES = 5_000;
+/** Suivie de la fin, l'affiche dure moins. */
+const MS_AVANT_LA_FIN = 2_000;
 /**
  * Une minute de partie dure 1,25 seconde (réglé avec le pilote, 26 décembre 2026 : six secondes pour toute partie allait trop
  * vite, deux secondes par minute étaient trop longues). Au-delà de vingt minutes, le GIF accélère : 25 secondes au plus.
@@ -731,133 +742,10 @@ async function petiteCarte(etat: EtatFinal, vue: Vue, encres: ReturnType<typeof 
   return { png, boite: { x: vue.largeur - w - MINI.marge, y: HAUT + 8, w, h } };
 }
 
-/* ---------- Le panneau des points ---------- */
+/* ---------- Les points, en mots ---------- */
 
 /** « +12,34 », « −0,22 », « 0 ». */
 export const pointsSignes = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${n === 0 ? "0" : fmtScore(Math.abs(n))}`;
-
-/**
- * Une victoire ne montre que les points gagnés : les points perdus n'enlèvent rien au clan (demande du pilote, 29 décembre 2026).
- * Une défaite (`avecPertes`, salon privé) garde le total, les gagnés et les perdus.
- */
-function panneauDesPoints(toutes: Habits["lignes"], texte: Habits["texte"], fonts: GazetteFonts, avecPertes: boolean): string {
-  const [gauche, droite] = [W - PANNEAU + 14, W - MARGE];
-  const haut = HAUT + 44;
-  const montrees = toutes.slice(0, LIGNES_MAX);
-  const reste = toutes.length - montrees.length;
-  const pas = Math.min(112, (H - BAS - haut - 30 - (reste > 0 ? 34 : 0)) / montrees.length);
-  const taille = Math.min(34, pas * 0.36);
-  let out = texte({ text: `${avecPertes ? "Leurs points" : "Points gagnés"} sur ${JOURS_DU_BILAN} jours`, x: gauche, y: haut, size: 25, color: CLAIR });
-  montrees.forEach(({ name, bilan: b, sansPseudo }, i) => {
-    const y = haut + 20 + i * pas;
-    const [y1, y2] = [y + pas * 0.44, y + pas * 0.8];
-    if (!b) {
-      out += `<rect x="${gauche}" y="${nb(y)}" width="${droite - gauche}" height="1.5" fill="${BLANC}" fill-opacity=".22"/>`;
-      out += texte({ ...fitted(name, "strong", taille, Math.min(18, taille), droite - gauche, fonts.width), x: gauche, y: y1 }) + texte({ ...fitted(sansPseudo ? SANS_PSEUDO : "ses parties ne se lisent pas", "strong", taille * 0.7, 10, droite - gauche, fonts.width), x: gauche, y: y2, color: sansPseudo ? ALERTE : CLAIR });
-      return;
-    }
-    const grand = avecPertes ? b.total : b.gagnes;
-    const total = pointsSignes(grand);
-    const place = droite - gauche - fonts.width(total, "title", taille * 1.12) - 16;
-    out += `<rect x="${gauche}" y="${nb(y)}" width="${droite - gauche}" height="1.5" fill="${BLANC}" fill-opacity=".22"/>`;
-    out += texte({ ...fitted(name, "strong", taille, Math.min(18, taille), place, fonts.width), x: gauche, y: y1 }) + texte({ text: total, x: droite, y: y1, size: taille * 1.12, font: "title", anchor: "end", color: couleurDesPoints(grand) });
-    const petit = taille * 0.7;
-    out += texte({ text: `${fmtInt(b.victoires)} V  ${fmtInt(b.defaites)} D`, x: gauche, y: y2, size: petit, color: CLAIR });
-    if (!avecPertes) return;
-    const perdus = pointsSignes(b.perdus);
-    out += texte({ text: perdus, x: droite, y: y2, size: petit, anchor: "end", color: couleurDesPoints(b.perdus, CLAIR) }) + texte({ text: pointsSignes(b.gagnes), x: droite - fonts.width(perdus, "strong", petit) - 20, y: y2, size: petit, anchor: "end", color: couleurDesPoints(b.gagnes, CLAIR) });
-  });
-  if (reste > 0) out += texte({ text: `et ${reste} ${reste > 1 ? "autres" : "autre"}`, x: gauche, y: haut + 20 + montrees.length * pas + 28, size: 22, color: CLAIR });
-  return out;
-}
-
-/* ---------- L'en-tête et le pied ---------- */
-
-interface Habits {
-  icones?: IconesDuJeu | null;
-  v: Victory;
-  tag: string;
-  siteUrl: string;
-  comptesFinaux: readonly number[];
-  /** Les lignes du panneau des points, dans l'ordre où il les montre. */
-  lignes: readonly { name: string; bilan: Bilan30Jours | null; sansPseudo?: boolean }[];
-  /** Les Gaulois que la carte ne montre pas (plus de terre, ou hors du cadre), puis ceux qui sont seulement comptés : dans l'en-tête. */
-  horsCarte: readonly string[];
-  texte: (t: Partial<CardText> & { text: string; x: number; y: number; size: number }) => string;
-  fonts: GazetteFonts;
-  /** Une défaite (`defaite-affiche.ts`) : ses points, négatifs ou nuls. `comptesFinaux` sont alors ceux de l'équipe au plus fort ; `carte` : elle est dessinée. */
-  defaite?: { points: number; carte: boolean };
-}
-
-/**
- * Prépare l'en-tête et le pied, et rend de quoi les écrire à un instant de la partie : le temps écoulé et les constructions de
- * l'équipe changent, rien ne bouge, chaque chiffre ayant la place de sa valeur finale.
- */
-export function habiller({ icones, v, tag, siteUrl, comptesFinaux, lignes, horsCarte, texte, fonts, defaite }: Habits): (secondes: number, comptes: readonly number[]) => string {
-  const large = (t: string, font: CardFont, size: number) => fonts.width(t, font, size);
-  let fixe = lignes.length > 0 ? `<rect x="${W - PANNEAU - 60}" width="${PANNEAU + 60}" height="${H}" fill="url(#panneau)"/>` : "";
-  fixe += `<rect width="${W}" height="${HAUT + 50}" fill="url(#nuit)"/><g transform="translate(0 ${H}) scale(1 -1)"><rect width="${W}" height="${BAS + 70}" fill="url(#nuit)"/></g>`;
-
-  // À droite : le format et l'heure, les clans en face, ceux qui n'ont plus de terre.
-  const droite = [
-    { ...fitted(`${v.format ? `${formatLabel(v.format)} · ` : ""}${victoryWhen(v)}`, "strong", 26, 20, 640, fonts.width), color: CLAIR },
-    ...(v.rivals.length > 0 ? [{ ...fitted(`contre ${v.rivals.map(rivalTag).join(" ")}`, "strong", 26, 18, 640, fonts.width), color: ROUGE }] : []),
-    ...(horsCarte.length > 0 ? [{ ...fitted(`avec ${horsCarte.join(", ")}`, "strong", 24, 18, 640, fonts.width), color: BLEU }] : []),
-  ];
-  droite.forEach((l, i) => (fixe += texte({ ...l, x: W - MARGE, y: 62 + i * 40, anchor: "end" })));
-  const place = W - MARGE - 168 - 30 - Math.max(...droite.map((l) => large(l.text, "strong", l.size)));
-  fixe += texte({ text: (defaite ? `Défaite de [${tag}]` : victoryTitle(tag)).toUpperCase(), x: 168, y: defaite ? 54 : 62, size: 26, font: "monoStrong", color: defaite ? PERTE : BLEU, tracking: 0.06 });
-  fixe += texte({ ...fitted(mapLabel(v.map), "title", 72, 34, place, fonts.width), x: 166, y: 134, font: "title" });
-
-  // Le panneau : les points de chacun en grand, dessous ses victoires et ses défaites ; pour une défaite, aussi ce qu'il a gagné et perdu.
-  if (lignes.length > 0) fixe += panneauDesPoints(lignes, texte, fonts, defaite !== undefined);
-
-  // Au pied : les chiffres de la partie à gauche, les constructions à droite, serrés ensemble si la ligne déborde.
-  const stateres = STATERES_SUR_LES_VICTOIRES && !defaite ? stateresDeVictoire(v.points, v.gaulois) : 0;
-  const chiffres = [
-    ...(defaite ? [{ valeur: pointsSignes(defaite.points), nom: defaite.points > -2 ? "point" : "points", piece: false, duree: false, couleur: couleurDesPoints(defaite.points) }] : []),
-    { valeur: fmtInt(v.gaulois), nom: `Gaulois sur ${fmtInt(v.players)}`, piece: false, duree: false },
-    ...(v.points === null ? [] : [{ valeur: `+${fmtScore(v.points)}`, nom: v.points < 2 ? "point" : "points", piece: false, duree: false, couleur: couleurDesPoints(v.points) }]),
-    { valeur: tileLength(v.seconds), nom: "de partie", piece: false, duree: true },
-    ...(stateres > 0 ? [{ valeur: fmtInt(stateres), nom: fmtCount(stateres, "statère").replace(/^\S+\s/, ""), piece: true, duree: false }] : []),
-  ];
-  const genres = comptesFinaux.flatMap((n, genre) => (n > 0 ? [{ genre, n, nom: BATIMENTS[genre]![n > 1 ? 1 : 0] }] : []));
-  const mesurer = (s: number) => ({
-    chiffres: chiffres.map((c) => Math.max((c.piece ? 42 : 0) + large(c.valeur, "title", 58 * s), large(c.nom, "strong", 24 * s))),
-    genres: genres.map((g) => Math.max(large(g.nom, "strong", 22 * s), 28 * s + large(fmtInt(g.n), "title", 36 * s))),
-  });
-  const total = (m: ReturnType<typeof mesurer>, s: number) => m.chiffres.reduce((a, b) => a + b + 46 * s, 0) + m.genres.reduce((a, b) => a + b + 28 * s, 0);
-  let s = 1;
-  while (s > 0.5 && total(mesurer(s), s) > W - 2 * MARGE) s -= 0.05;
-  const mesures = mesurer(s);
-  const y = H - 112;
-
-  const ecrits: ((secondes: number, comptes: readonly number[]) => string)[] = [];
-  let x = MARGE;
-  chiffres.forEach((c, i) => {
-    const a = x;
-    if (c.piece) fixe += coinRects(a, y - 38, 16, 2).map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.width}" height="${r.height}" fill="${r.color}"/>`).join("");
-    fixe += texte({ text: c.nom, x: a, y: y + 34, size: 24 * s, color: CLAIR });
-    const valeur = (t: string) => texte({ text: t, x: a + (c.piece ? 42 : 0), y, size: 58 * s, font: "title", color: "couleur" in c ? c.couleur : BLANC });
-    if (c.duree) ecrits.push((secondes) => valeur(tileLength(secondes)));
-    else fixe += valeur(c.valeur);
-    x += mesures.chiffres[i]! + 46 * s;
-  });
-  x = W - MARGE;
-  for (let i = genres.length - 1; i >= 0; i--) {
-    const { genre, nom } = genres[i]!;
-    const a = x - mesures.genres[i]!;
-    fixe += (icones ? icones.poser(genre, a + 10 * s, y - 13 * s, 26 * s, COULEUR_GAULOIS) : signe(genre, a + 10 * s, y - 13 * s, 10 * s, css(COULEUR_GAULOIS))) + texte({ text: nom, x: a, y: y + 34, size: 22 * s, color: CLAIR });
-    ecrits.push((_, comptes) => texte({ text: fmtInt(comptes[genre] ?? 0), x: a + 28 * s, y, size: 36 * s, font: "title" }));
-    x = a - 28 * s;
-  }
-
-  // Le crédit d'OpenFront, en entier : la mention, la licence, l'adresse de la source et celle de la licence.
-  fixe += texte({ text: defaite ? "Réservé à l'équipe gauloise" : shownAddress(siteUrl, "/parties"), x: MARGE, y: H - 40, size: 21, font: "body", color: PALE });
-  fixe += texte({ text: defaite?.carte === false ? `Nom de la carte : ${OPENFRONT_CREDIT}, CC BY-SA 4.0` : FINAL_NOTE, x: W - MARGE, y: H - 42, size: 18, font: "body", color: PALE, anchor: "end" });
-  fixe += texte({ text: creditAddresses(v.map, (ligne) => large(ligne, "body", 17) <= W - 2 * MARGE), x: W - MARGE, y: H - 16, size: 17, font: "body", color: PALE, anchor: "end" });
-  return (secondes, comptes) => fixe + ecrits.map((e) => e(secondes, comptes)).join("");
-}
 
 /* ---------- La description ---------- */
 

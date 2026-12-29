@@ -7,12 +7,14 @@ import { GazetteFonts, type CardText } from "../../src/lib/gazette-image";
 import { imagesDuFilm } from "../../src/lib/rejeu/film";
 import { ouvrirFilmBrut, UNITES_DU_FILM } from "../../src/lib/rejeu/film-brut";
 import { compterBatiments, descriptionDeLAffiche, ALERTE, GAIN, gifOuAffiche, impacts, jusquAuxCotes, MAX_OCTETS_GIF, partDite, pointsSignes, preparerAffiche, rythmeDuGif, SANS_PSEUDO, suivreLesTerritoires } from "../../src/lib/victoire-affiche";
-import { AFFICHE, cadrer, equipeGagnante, nuances, palette, peindre, poserBlocs, territoires, tramer, type Boite } from "../../src/lib/victoire-carte";
+import { AFFICHE, cadrer, CADRE_DE_VICTOIRE, equipeGagnante, nuances, palette, peindre, poserBlocs, territoires, tramer, type Boite } from "../../src/lib/victoire-carte";
 import type { Victory } from "../../src/lib/victoires";
 import { TENUE_DE_DEPART } from "../../supabase/functions/code-discord/gaulois.ts";
 import { familierDe } from "../../supabase/functions/code-discord/familiers/index.ts";
 
 const TERRE = 0x80;
+/** Le haut du pied d'une victoire. */
+const PIED = AFFICHE.hauteur - CADRE_DE_VICTOIRE.bas;
 const [L, H] = [160, 100];
 /** Une carte inventée : une île au milieu d'une mer ; à gauche deux Gaulois et leur équipier, à droite un adversaire. */
 const JOUEURS = [
@@ -103,7 +105,7 @@ function polices() {
 }
 const FAMILIER = "grand-duc";
 const preparer = (fonts: GazetteFonts, v = VICTOIRE, bilans?: ReadonlyMap<string, Bilan30Jours>) =>
-  preparerAffiche({ etat: etat(), victoire: v, tag: "GAL", siteUrl: "https://les-gaulois.github.io", fonts, root: process.cwd(), gaulois: new Map([["id-alpha", TENUE_DE_DEPART]]), familiers: new Map([["id-alpha", FAMILIER]]), bilans });
+  preparerAffiche({ etat: etat(), victoire: v, siteUrl: "https://les-gaulois.github.io", fonts, root: process.cwd(), gaulois: new Map([["id-alpha", TENUE_DE_DEPART]]), familiers: new Map([["id-alpha", FAMILIER]]), bilans });
 /** L'affiche de la même victoire, dessinée une seule fois pour tout le fichier : un dessin en pleine taille est ce qui coûte ici. */
 let dessinee: Promise<{ affiche: Awaited<ReturnType<typeof preparer>>; ecrits: CardText[]; alAffiche: readonly CardText[] }> | undefined;
 const afficheCommune = () =>
@@ -195,7 +197,7 @@ describe("l'affiche", () => {
     const { affiche, alAffiche: ecrits } = await afficheCommune();
     const textes = () => ecrits.map((t) => t.text);
     expect(await sharp(affiche.fixe).metadata()).toMatchObject({ format: "png", width: AFFICHE.largeur, height: AFFICHE.hauteur });
-    expect(textes()).toEqual(expect.arrayContaining(["Alpha", "35,7 % des terres", "Beta", "10,7 % des terres", "avec Gamma, 1 Gaulois sans nom", "contre [UN]", "+4,90", "12 min", "ville", "silo"]));
+    expect(textes()).toEqual(expect.arrayContaining(["Alpha", "35,7 % des terres", "Beta", "10,7 % des terres", "avec Gamma, 1 Gaulois sans nom", "contre [UN]", "Victoire", "+4,90", "12 min"]));
     // L'équipier et l'adversaire tiennent des terres : leur nom ni leur identifiant n'y sont.
     expect(textes().join(" ")).not.toMatch(/c8|c9|id-/);
     expect(affiche.mots(6)).toMatch(/en nuances de bleu les terres de l'équipe des Gaulois, dans d'autres couleurs celles des adversaires\. À la fin : Alpha, 35,7 % des terres ; Beta, 10,7 % des terres\.$/);
@@ -216,10 +218,20 @@ describe("l'affiche", () => {
     const { fonts, ecrits } = polices();
     const etatPlein = { ...etat(), batiments: Array.from({ length: 7_000 }, (_, i) => [i % 7, 20, 20, 1, 1, 0] as [number, number, number, number, number, number]) };
     const v = { ...VICTOIRE, seconds: 9_000, points: 123.45, gaulois: 38, players: 125, postes: VICTOIRE.postes!.map((p) => ({ ...p, name: "W".repeat(27) })) };
-    await preparerAffiche({ etat: etatPlein, victoire: v, tag: "GAL", siteUrl: "https://les-gaulois.github.io", fonts, root: process.cwd(), gaulois: new Map(), familiers: new Map() });
-    const pied = ecrits.filter((t) => t.y === AFFICHE.hauteur - 112).map((t) => [t.x, t.x + FONTS.width(t.text, t.font, t.size)] as const).sort((a, b) => a[0] - b[0]);
+    await preparerAffiche({ etat: etatPlein, victoire: v, siteUrl: "https://les-gaulois.github.io", fonts, root: process.cwd(), gaulois: new Map(), familiers: new Map() });
+    const pied = ecrits.filter((t) => t.y === PIED + 56 || t.y === PIED + 50).map((t) => {
+      const de = t.x - (t.anchor === "end" ? FONTS.width(t.text, t.font, t.size) : 0);
+      return [de, de + FONTS.width(t.text, t.font, t.size)] as const;
+    }).sort((a, b) => a[0] - b[0]);
     pied.forEach(([, fin], i) => i + 1 < pied.length && expect(fin).toBeLessThanOrEqual(pied[i + 1]![0]));
     expect(pied.at(-1)![1]).toBeLessThanOrEqual(AFFICHE.largeur);
+    // L'en-tête aussi : les chiffres en haut, leurs noms à la hauteur de la carte et des clans en face.
+    for (const rangee of [[76, 82], [112, 122]]) {
+      const mots = ecrits.filter((t) => rangee.includes(t.y)).map((t) => [t.x, t.x + FONTS.width(t.text, t.font, t.size)] as const).sort((a, b) => a[0] - b[0]);
+      expect(mots.length).toBeGreaterThan(3);
+      mots.forEach(([, fin], i) => i + 1 < mots.length && expect(fin).toBeLessThanOrEqual(mots[i + 1]![0]));
+      expect(mots.at(-1)![1]).toBeLessThanOrEqual(AFFICHE.largeur);
+    }
   });
   it("montre les points gagnés sur 30 jours des membres au pseudo public, du plus grand au plus petit, sans les perdus ni le total, à droite de la carte", async () => {
     const { fonts, ecrits, textes } = polices();
@@ -228,7 +240,7 @@ describe("l'affiche", () => {
       ["id-gamma", { victoires: 14, defaites: 4, gagnes: 24.75, perdus: -0.9, total: 23.85 }],
     ]);
     const affiche = await preparer(fonts, VICTOIRE, bilans);
-    expect(textes()).toEqual(expect.arrayContaining(["Points gagnés sur 30 jours", "+24,75", "14 V  4 D", "0", "0 V  2 D"]));
+    expect(textes()).toEqual(expect.arrayContaining(["Points gagnés sur 30 jours", "+24,75", "Ratio 3,50", "0", "Ratio 0,00"]));
     // Les points perdus n'enlèvent rien au clan : ni eux ni la soustraction ne s'écrivent.
     for (const absent of ["Leurs points sur 30 jours", "+23,85", "−0,90", "−0,22"]) expect(textes()).not.toContain(absent);
     const total = (t: string) => ecrits.find((e) => e.text === t && e.font === "title")!;
@@ -293,8 +305,8 @@ describe("le GIF de la conquête", () => {
     const lu = await sharp(gif, { animated: true }).metadata();
     expect(lu).toMatchObject({ format: "gif", pages: 5, loop: 0, width: 400 });
     expect(lu.delay).toEqual([1_500, 5_000, 5_000, 5_000, 5_000]);
-    // Le temps écoulé ne dépasse jamais la durée de la partie.
-    expect(ecrits.map((t) => t.text)).not.toContain("12 min");
+    // Le temps écoulé ne dépasse jamais la durée de la partie : elle n'est écrite que sur l'affiche, redessinée une fois à la taille du GIF.
+    expect(ecrits.filter((t) => t.text === "12 min")).toHaveLength(1);
     // Chaque pseudo est écrit (contour et texte) dès que le joueur a une terre : Alpha aux trois images, Beta aux deux dernières.
     const fois = (nom: string) => ecrits.filter((t) => t.text === nom).length / 2;
     expect([fois("Alpha"), fois("Beta")]).toEqual([3, 2]);
@@ -335,16 +347,21 @@ describe("le GIF de la conquête", () => {
   });
   it("écrit les pseudos donnés des autres joueurs pendant la partie, jamais sur l'affiche, et la couronne au plus utile", async () => {
     const { fonts, ecrits } = polices();
-    const affiche = await preparerAffiche({ etat: etat(), victoire: VICTOIRE, tag: "GAL", siteUrl: "https://les-gaulois.github.io", fonts, root: process.cwd(), gaulois: new Map(), familiers: new Map(), plusUtiles: new Set(["c2"]), autres: new Map([["c9", "[UN] Rival"], ["inconnu", "Fantôme"]]) });
+    const affiche = await preparerAffiche({ etat: etat(), victoire: VICTOIRE, siteUrl: "https://les-gaulois.github.io", fonts, root: process.cwd(), gaulois: new Map(), familiers: new Map(), plusUtiles: new Set(["c2"]), autres: new Map([["c9", "[UN] Rival"], ["inconnu", "Fantôme"]]) });
     const textes = () => ecrits.map((t) => t.text);
-    expect(textes()).toContain("Le plus utile");
+    // La couronne seule : l'image du score, qui suit, dit déjà qu'il est le plus utile (le pilote, 29 décembre 2026).
+    expect(textes().join(" ")).not.toMatch(/plus utile/i);
     expect(affiche.mots(9)).toContain(", le plus utile");
     expect(textes()).not.toContain("[UN] Rival");
     ecrits.length = 0;
     const { meta, film } = filmBrut();
-    await affiche.conquete(ouvrirFilmBrut(meta, film, "abc123"), 400);
+    const gif = await affiche.conquete(ouvrirFilmBrut(meta, film, "abc123"), 400);
     expect(textes()).toContain("[UN] Rival");
     expect(textes()).not.toContain("Fantôme");
+    // La fin du GIF y est : une dernière affiche plus courte, puis le plus utile en grand.
+    const { delay, pages } = await sharp(gif, { animated: true }).metadata();
+    expect(delay!.slice(4, 6)).toEqual([2_000, 80]);
+    expect(pages).toBeGreaterThan(40);
   });
   it("fait exploser une bombe là où des retombées apparaissent, une seule fois, pas pour une case isolée", () => {
     const proprio = new Int32Array(L * H);

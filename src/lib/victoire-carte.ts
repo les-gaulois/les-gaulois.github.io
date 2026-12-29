@@ -10,8 +10,15 @@ import { COULEUR_EQUIPE, COULEUR_GAULOIS, couleurBord, couleurDeFond, estTerre, 
 
 /** L'affiche : la forme du cadre où Discord montre une image (550 sur 350), et ce que l'en-tête et le pied couvrent. */
 export const AFFICHE = { largeur: 1600, hauteur: 1018, haut: 150, bas: 172 } as const;
-/** Une carte montrée en entier passe un peu sous l'en-tête et le pied, en dégradé. */
-const HAUTEUR_CARTE_ENTIERE = 750;
+/** Ce que l'en-tête et le pied couvrent ; `carte` : la hauteur d'une carte montrée en entier, qui passe un peu dessous. */
+export interface Cadre {
+  haut: number;
+  bas: number;
+  carte: number;
+}
+const CADRE: Cadre = { haut: AFFICHE.haut, bas: AFFICHE.bas, carte: 750 };
+/** Une victoire a un en-tête et un pied plus bas (maquette du 29 décembre 2026) : la carte y gagne. */
+export const CADRE_DE_VICTOIRE: Cadre = { haut: 140, bas: 118, carte: 770 };
 /** Au plus cinq pixels par case : au-delà, il n'y aurait plus que de gros carrés. */
 const ZOOM_MAX = 5;
 /** La part des territoires laissée de côté à chaque bord : un îlot lointain ne doit pas empêcher de regarder de près. */
@@ -29,7 +36,7 @@ export interface Vue {
 }
 
 /** Le cadre : là où est l'équipe gagnante, ou la carte entière si elle est presque partout. `place` : la largeur libre. */
-export function cadrer(etat: Pick<EtatFinal, "largeur" | "hauteur" | "proprio">, nous: ReadonlySet<number>, place: number = AFFICHE.largeur): Vue {
+export function cadrer(etat: Pick<EtatFinal, "largeur" | "hauteur" | "proprio">, nous: ReadonlySet<number>, place: number = AFFICHE.largeur, cadre: Cadre = CADRE): Vue {
   const { largeur, hauteur, proprio } = etat;
   const colonnes = new Uint32Array(largeur);
   const lignes = new Uint32Array(hauteur);
@@ -42,9 +49,9 @@ export function cadrer(etat: Pick<EtatFinal, "largeur" | "hauteur" | "proprio">,
       total++;
     }
   }
-  const libre = AFFICHE.hauteur - AFFICHE.haut - AFFICHE.bas;
-  const entiere = Math.max(largeur / place, hauteur / HAUTEUR_CARTE_ENTIERE);
-  const toute: Vue = { x: (largeur - place * entiere) / 2, y: (hauteur - libre * entiere) / 2 - AFFICHE.haut * entiere, ech: entiere, largeur: place, entiere: true };
+  const libre = AFFICHE.hauteur - cadre.haut - cadre.bas;
+  const entiere = Math.max(largeur / place, hauteur / cadre.carte);
+  const toute: Vue = { x: (largeur - place * entiere) / 2, y: (hauteur - libre * entiere) / 2 - cadre.haut * entiere, ech: entiere, largeur: place, entiere: true };
   if (total === 0) return toute;
   const borne = (comptes: Uint32Array, part: number) => {
     let somme = 0;
@@ -57,7 +64,7 @@ export function cadrer(etat: Pick<EtatFinal, "largeur" | "hauteur" | "proprio">,
   if (ech >= entiere) return toute;
   // Au milieu de l'équipe, sans sortir de la carte tant qu'elle est plus grande que la place.
   const caler = (milieu: number, vu: number, max: number) => (vu >= max ? (max - vu) / 2 : Math.min(Math.max(0, milieu - vu / 2), max - vu));
-  return { x: caler((x0 + x1) / 2, place * ech, largeur), y: caler((y0 + y1) / 2, libre * ech, hauteur) - AFFICHE.haut * ech, ech, largeur: place, entiere: false };
+  return { x: caler((x0 + x1) / 2, place * ech, largeur), y: caler((y0 + y1) / 2, libre * ech, hauteur) - cadre.haut * ech, ech, largeur: place, entiere: false };
 }
 
 /** Une nuance par joueur dans la couleur de son camp, pour les autres équipes. */
@@ -231,12 +238,12 @@ export interface Territoire {
   centre: { x: number; y: number; cote: number } | null;
 }
 /** La part des terres de chaque joueur demandé, et où se tenir sur son territoire. Un joueur sans terre n'y est pas. */
-export function territoires(etat: Pick<EtatFinal, "largeur" | "hauteur" | "proprio" | "terrain">, joueurs: ReadonlySet<number>, vue: Pick<Vue, "x" | "y" | "ech" | "largeur">): Map<number, Territoire> {
+export function territoires(etat: Pick<EtatFinal, "largeur" | "hauteur" | "proprio" | "terrain">, joueurs: ReadonlySet<number>, vue: Pick<Vue, "x" | "y" | "ech" | "largeur">, cadre: Cadre = CADRE): Map<number, Territoire> {
   const { largeur, hauteur, proprio, terrain } = etat;
   const dansLaVue = (x: number, y: number) => {
     const px = (x - vue.x) / vue.ech;
     const py = (y - vue.y) / vue.ech;
-    return px >= 0 && px <= vue.largeur && py >= AFFICHE.haut && py <= AFFICHE.hauteur - AFFICHE.bas;
+    return px >= 0 && px <= vue.largeur && py >= cadre.haut && py <= AFFICHE.hauteur - cadre.bas;
   };
   let terres = 0;
   const cases = new Map<number, number>();

@@ -13,6 +13,7 @@
 import sharp, { type OverlayOptions } from "sharp";
 import { COULEUR_GAULOIS, couleursDesJoueurs, mele, ouverteSurLaMer, type BatimentFinal, type EtatFinal } from "./carte-finale";
 import type { Defaite } from "./defaites";
+import { habiller, signe } from "./defaite-decor";
 import { escapeDiscord } from "./gazette-discord";
 import { imageMessage, textMessage } from "./discord-post";
 import type { FamiliersParJoueur } from "./familiers-joueurs";
@@ -23,7 +24,7 @@ import { mapLabel } from "./map-names";
 import { MAX_CONTENT } from "./paliers-franchis-discord";
 import { equipeDesGaulois, type FilmBrutLu } from "./rejeu/film-brut";
 import { AFFICHE, cadrer, equipeGagnante, nuances, palette, peindre, poserBlocs, seConquiert, tramer, type Boite, type Vue } from "./victoire-carte";
-import { animer, BATIMENTS, calqueSvg, compterBatiments, habiller, PANNEAU, PERTE, personnages, pointsSignes, signe, suivreLesTerritoires, surLaVue, type Affiche, type Autocollant } from "./victoire-affiche";
+import { animer, BATIMENTS, calqueSvg, compterBatiments, PANNEAU, PERTE, personnages, pointsSignes, suivreLesTerritoires, surLaVue, type Affiche, type Autocollant } from "./victoire-affiche";
 import { countedWords, OPENFRONT_CREDIT, revoirLaPartie } from "./victoires-discord";
 import { FINAL_NOTE, tileLength, victoryWhen } from "./victoires-image";
 
@@ -139,10 +140,10 @@ export interface AfficheDeDefaite extends Pick<Affiche, "fixe" | "conquete"> {
   carte: boolean;
 }
 
-export async function preparerDefaite({ etat, ouvrirFilm, defaite: d, tag, siteUrl, fonts, root, gaulois, familiers }: DefaiteDeps): Promise<AfficheDeDefaite> {
+export async function preparerDefaite({ etat, ouvrirFilm, defaite: d, tag, fonts, root, gaulois, familiers }: DefaiteDeps): Promise<AfficheDeDefaite> {
   const texte = (t: Partial<CardText> & { text: string; x: number; y: number; size: number }) => fonts.paths({ font: "strong", color: BLANC, ...t });
   const lignes = d.joueurs.map((j) => ({ name: j.nom, bilan: j.bilan }));
-  const habits = { v: { ...d, points: null }, tag, siteUrl, lignes, texte, fonts };
+  const habits = { v: d, tag, lignes, texte, fonts };
   const logo = await logoLayer(root, 112);
   const calques: OverlayOptions[] = logo ? [{ input: logo, left: 32, top: 26 }] : [];
   const film = etat ? ouvrirFilm() : null;

@@ -32,6 +32,7 @@ import { lireEtatFinal, MAX_OCTETS_CASES, MAX_OCTETS_DESCRIPTION, type EtatFinal
 import { lireBilans30Jours } from "../src/lib/bilan-30-jours";
 import { avecOuSansGaulois, gauloisDuPassage, idsAuPseudoPublic } from "../src/lib/gaulois-envois";
 import { AUCUN_FAMILIER, journalDesFamiliers, lireFamiliersDesJoueurs, type FamiliersParJoueur } from "../src/lib/familiers-joueurs";
+import { AUCUNE_BANNIERE, journalDesBannieres, lireBannieresDesJoueurs, type BannieresParJoueur } from "../src/lib/bannieres-joueurs";
 import { isWebhookUrl } from "../src/lib/gazette-discord";
 import { ApiClient } from "../src/lib/pipeline";
 import { FICHIER_PASSAGE, fichiersDeLaPartie, lirePassage } from "../src/lib/rejeu-openfront";
@@ -141,6 +142,17 @@ try {
       },
       () => AUCUN_FAMILIER,
     ));
+  // Leurs bannières, pour la fin du GIF : de même.
+  let bannieres: Promise<BannieresParJoueur> | null = null;
+  const bannieresDuPassage = () =>
+    (bannieres ??= lireBannieresDesJoueurs(idsAuPseudoPublic(members), process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY).then(
+      (lecture) => {
+        const ligne = journalDesBannieres(lecture);
+        if (ligne) console.log(ligne);
+        return lecture.bannieres;
+      },
+      () => AUCUNE_BANNIERE,
+    ));
   // Les points des Gaulois d'une victoire sur 30 jours. Il y faut les sessions du mois : sans la collecte, pas de bilan.
   const parPartie = new Map((sessions ?? []).map((s) => [s.gameId, s]));
   const bilansDe = async (gameId: string, ids: readonly string[]) => {
@@ -232,12 +244,16 @@ try {
           if (etat) {
             try {
               const { descriptionDeLAffiche, gifOuAffiche, preparerAffiche } = await import("../src/lib/victoire-affiche");
+              const plusUtiles = plusUtilesDe(v.id);
+              // Le score du premier, le même pour tous ceux qui portent la couronne.
+              const scores = plusUtiles.size > 0 ? utilityOf(v.id) : "none";
               const affiche = await preparerAffiche({
-                plusUtiles: plusUtilesDe(v.id),
+                plusUtiles,
+                utilite: Array.isArray(scores) ? (scores[0]?.utilite ?? null) : null,
+                bannieres: plusUtiles.size > 0 ? await bannieresDuPassage() : AUCUNE_BANNIERE,
                 autres: nomsDesAutres(fiches.get(v.id), new Set(v.postes?.flatMap((p) => (p.client ? [p.client] : []))), official, clan.tag, (nom) => fonts.drawable(nom, "strong")),
                 etat,
                 victoire: drawn,
-                tag: clan.tag,
                 siteUrl: clan.links.site,
                 fonts,
                 root,
