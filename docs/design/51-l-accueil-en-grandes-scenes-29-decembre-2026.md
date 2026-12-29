@@ -4,7 +4,7 @@ Le pilote trouvait le site « surchargé » et aime landonorris.com et terminal-
 
 ## Les scènes, dans l'ordre
 
-1. **La conquête** (`Conquete.astro`, `conquete.js`) : une vraie victoire du clan rejouée au fil de la molette, le titre forgé, six Gaulois du clan (les plus hautes raretés, puis le plus de victoires).
+1. **La charge du clan** (`Charge.astro`, `charge.js`) : voir plus bas.
 2. **Les vocaux** (`Vocaux.astro`) : qui est en vocal, en photo de groupe, avec l'âge du relevé.
 3. **Les jeux** (`Jeux.astro`) : la bande avance de gauche à droite avec la molette ; les vraies scènes du hall de « Mon Gaulois ».
 4. **Les cartes** (`Cartes.astro`) : toutes les cartes du jeu, par `CarteDeCosmetique`, jamais redessinées.
@@ -19,7 +19,18 @@ Le pilote trouvait le site « surchargé » et aime landonorris.com et terminal-
 - **Mêmes couleurs dans les deux thèmes** : fond marine, écriture `var(--sur-couleur)`. Un composant du site posé sur une scène de nuit prend la classe `.sur-nuit` (`01-socle.css`), qui lui donne les jetons sombres.
 - **Sans script, en pause ou avec « réduire les animations »** : les scènes se lisent à la suite, les vidéos ne jouent pas, tout reste écrit.
 - **Le poids** : chaque scène charge ses images et sa vidéo quand on en approche, jamais avant.
-- **La hauteur est connue d'avance** (CSS, `--ecrans`, `--gaulois`) : la page ne s'allonge pas quand un script arrive.
+- **La hauteur est connue d'avance** (CSS, `--ecrans`) : la page ne s'allonge pas quand un script arrive.
+
+## La charge du clan
+
+Le même jour, le pilote a trouvé la première version du haut de page (une victoire rejouée sur la carte, des fusées) « chiante ». Quatre versions d'une maquette plus tard : « Oui, remplace-le ».
+
+- **La scène** : l'armée du clan devant son village attaque un boss géant fait de blocs. Cinq boss du duel se relaient sans pause (dragon, givre, magma, ovni, squelette) et chacun tombe d'un coup à lui : épée, marteau, hache, lances, carnyx. Le titre est un étendard planté dans la plaine.
+- **Qui est là** : à pied, les 52 Gaulois de membres au pseudo public les plus victorieux ; en selle, les membres qui montrent une monture sur leur carte, puis des cavaliers sans nom de joueur, dits « Une monture du jeu ». Survolé, un Gaulois donne son pseudo et ses victoires sous le tag ; cliqué, il part à l'attaque.
+- **La fabrique** (`src/lib/armee-accueil.ts`, `armee-du-site.ts`) : une planche et ses mesures, faites à chaque construction avec les dessins du jeu, servies par `/accueil/armee.webp` et `/accueil/armee.json`.
+- **Le dessin** : WebGL 2 sans bibliothèque. La caméra ne bouge pas. La scène s'arrête hors de l'écran, avec le bouton pause et avec « réduire les animations » (une seule image). Une machine lente dessine moins de points, puis plus rien ne bouge.
+- **Sans carte graphique** (absente, ou scène dessinée par le processeur, qui bloquerait la page) : `public/accueil/charge.webp` et `charge-tel.webp`, deux images prises dans la scène.
+- **Refusés** : le boss qui explose en blocs, l'écroulement en pierre, le bouton « Chargez ! ».
 
 ## Ce que le pilote ne veut pas
 

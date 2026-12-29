@@ -3,7 +3,7 @@
  * elle approche : le haut de la page n'attend que le sien. En pause ou avec « réduire les animations », rien ne bouge.
  */
 import type { DonneesDuVoyage } from "../../lib/accueil-voyage";
-import type { GauloisDeLArene } from "../../lib/accueil-scenes";
+import type { DonneesDeLArmee } from "../../lib/armee-accueil";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const racine = document.documentElement;
@@ -16,12 +16,17 @@ function donnees<T>(id: string): T | null {
   return el ? (JSON.parse(el.textContent) as T) : null;
 }
 
-if (document.getElementById("conquete")) {
-  const partie = fetch(`${BASE}/accueil/partie.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`partie : ${r.status}`))));
-  // Sans la partie ou sans le script, le titre écrit et l'image restent : rien ne manque à lire.
-  Promise.all([import("./conquete"), partie])
-    .then(([{ lancerLaConquete }, p]) => lancerLaConquete({ gaulois: donnees<GauloisDeLArene[]>("gaulois-de-l-arene") ?? [], partie: p, base: BASE, fige }))
-    .catch((e: unknown) => console.warn("Accueil :", e));
+const charge = document.getElementById("charge");
+if (charge) {
+  const armee = fetch(charge.dataset["donnees"]!).then((r) => (r.ok ? (r.json() as Promise<DonneesDeLArmee>) : Promise.reject(new Error(`armée : ${r.status}`))));
+  // Sans carte graphique, sans l'armée ou sans le script : une image de la scène, le titre et les boutons.
+  Promise.all([import("./charge"), armee])
+    .then(([{ lancerLaCharge }, donnees]) => lancerLaCharge({ section: charge, donnees, planche: charge.dataset["planche"]!, fige }))
+    .then((lancee) => charge.classList.toggle("sans3d", !lancee))
+    .catch((e: unknown) => {
+      charge.classList.add("sans3d");
+      console.warn("Accueil :", e);
+    });
 }
 
 const voyage = document.getElementById("voyage") ?? document.getElementById("venir");

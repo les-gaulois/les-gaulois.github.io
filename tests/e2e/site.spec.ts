@@ -551,7 +551,7 @@ test("parcours principal", async ({ page }, testInfo) => {
 
   // Accueil : les cartes affichent les valeurs collectées.
   await page.goto("/");
-  await expect(page.locator("#conquete").getByRole("link", { name: "Rejoindre le Discord" })).toHaveAttribute("href", "https://discord.gg/cjUc42T7Y2");
+  await expect(page.locator("#charge").getByRole("link", { name: "Rejoindre le Discord" })).toHaveAttribute("href", "https://discord.gg/cjUc42T7Y2");
   await expect(page.getByRole("link", { name: "Jouer à OpenFront" }).first()).toBeVisible();
   // Le vrai chiffre, tout de suite : l'entrée animée ne le fait plus monter depuis zéro.
   const ligne = page.getByTestId("course-clan").filter({ has: page.getByRole("rowheader", { name: "GAL", exact: true }) });

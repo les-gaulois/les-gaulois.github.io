@@ -224,7 +224,8 @@ test.describe("à la souris", () => {
     expect(await menuPrevented(page)).toBe(false);
     expect(await tileAt(page, BACKGROUND.x, BACKGROUND.y)).not.toBe("red");
 
-    const heading = page.locator("main h1");
+    // Le titre de l'accueil est un étendard dessiné : un titre écrit de la même page
+    const heading = page.locator("#place-title");
     await heading.selectText();
     await heading.click({ button: "right" });
     expect(await menuPrevented(page)).toBe(false);

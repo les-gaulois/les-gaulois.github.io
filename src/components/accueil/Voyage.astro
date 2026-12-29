@@ -84,6 +84,7 @@ const ENTIER: Record<string, string> = {
           )}
           {["quand", "rivaux", "records", "utiles"].includes(s.id) && <canvas data-voyage={s.id} aria-hidden="true" />}
           {ENTIER[s.id] && <p class="ac-entier">{ENTIER[s.id]}</p>}
+          {(s.id === "replay" || s.id === "victoire") && <p class="ac-credit"><a href={`${base}/mentions-legales#credits`}>© OpenFront and Contributors</a></p>}
           <a class="ac-leg" href={s.href} rel={s.href.startsWith("http") ? "noopener" : undefined}>
             <h3>{s.nom}</h3>
             <span>{s.dit}</span>

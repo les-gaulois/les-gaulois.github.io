@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import Base from "../layouts/Base.astro";
-import Conquete from "../components/accueil/Conquete.astro";
+import Charge from "../components/accueil/Charge.astro";
 import Vocaux from "../components/accueil/Vocaux.astro";
 import Jeux from "../components/accueil/Jeux.astro";
 import Cartes from "../components/accueil/Cartes.astro";
@@ -52,7 +52,7 @@ const gazette = gazetteEditions({ sessions, history: loadHistory(), territory: l
 // « Mon Gaulois », avec la rareté la plus haute qu'ils portent et leur bannière.
 const tenues = gauloisDuSite();
 const gauloisDuJeu = gauloisMontres();
-// Les six Gaulois du haut de la page, avec leur familier.
+// Les six Gaulois en vedette des scènes, avec leur familier.
 const familiersDesGaulois = familiersDuCache(FAMILIERS_MEMBRES_FILE, gauloisDuJeu.map((g) => g.id));
 const arene = gauloisDeLArene(gauloisDuJeu, (id) => tenueOf(tenues, id), (id) => familiersDesGaulois.get(id) ?? null);
 // Les dernières scènes : les mêmes calculs que les pages qu'elles ouvrent (src/lib/accueil-voyage.ts).
@@ -86,7 +86,7 @@ const imageAlt = hasImage && imageFacts ? accueilImageAlt(imageFacts, clan.tag, 
 
 <Base image={image} imageAlt={imageAlt}>
   <link slot="tete" rel="stylesheet" href={`${base}/village/kit.css?v=${kit.version}`} />
-  <Conquete gaulois={arene} />
+  <Charge />
   {AUTH_ENABLED && <Vocaux />}
   {AUTH_ENABLED && <Jeux gaulois={arene} />}
   {AUTH_ENABLED && <Cartes />}

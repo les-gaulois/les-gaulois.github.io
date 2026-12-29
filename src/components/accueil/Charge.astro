@@ -1,0 +1,29 @@
+---
+/**
+ * Le haut de l'accueil, « La charge du clan » (maquette validée par le pilote le 29 décembre 2026, à la place de la conquête) :
+ * les Gaulois des membres et leurs cavaliers contre cinq boss du duel, l'un après l'autre. Une scène de jeu, pas un relevé.
+ * Sans script ou sans carte graphique : une image de la scène, le titre et les boutons.
+ */
+import { clan } from "../../../config/clan";
+import { armeeDuSite } from "../../lib/armee-du-site";
+import { AUTH_ENABLED } from "../../lib/compte/api";
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const { version } = await armeeDuSite();
+---
+
+<section id="charge" class="ac-charge" data-planche={`${base}/accueil/armee.webp?v=${version}`} data-donnees={`${base}/accueil/armee.json?v=${version}`}>
+  <picture class="ac-repli">
+    <source media="(max-aspect-ratio: 19/20)" srcset={`${base}/accueil/charge-tel.webp`} />
+    <img src={`${base}/accueil/charge.webp`} alt="L'armée des Gaulois devant son village, face à un boss géant" width="1920" height="1080" loading="lazy" />
+  </picture>
+  <noscript><style is:inline>.ac-charge .ac-repli { display: block; }</style></noscript>
+  <canvas id="charge-scene" role="img" aria-label="L'armée des Gaulois du clan charge un boss géant devant son village"></canvas>
+  <h1 class="ac-titre sans-lettrine" data-titre-a-part><span>{clan.name}</span></h1>
+  <div class="ac-mot">
+    {AUTH_ENABLED ? <a class="ac-b" href={`${base}/village`} aria-label="Jouer à Mon Gaulois">Mon Gaulois</a> : <a class="ac-b" href={clan.links.openfront} rel="noopener">Jouer à OpenFront</a>}
+    <a class="ac-b ac-b-contour" href={clan.links.discord} rel="noopener" aria-label="Rejoindre le Discord">Discord</a>
+  </div>
+  <div id="charge-nom" class="ac-nomg" aria-hidden="true" hidden><b></b><span></span></div>
+  <div id="charge-boss" class="ac-boss" aria-hidden="true"><p id="charge-boss-nom"></p><div><i id="charge-boss-vie"></i></div></div>
+</section>

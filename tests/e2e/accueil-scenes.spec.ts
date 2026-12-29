@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { loadMeta, loadSessions } from "../../src/lib/data";
+import { loadMembers, loadMeta, loadSessions } from "../../src/lib/data";
 import { fmtInt } from "../../src/lib/format";
 import { groupesDuMat, heuresDuVoyage } from "../../src/lib/accueil-voyage";
 import { buildHeatmap, groupStats } from "../../src/lib/sessions";
@@ -15,14 +15,31 @@ const sansErreur = (page: Page): string[] => {
   return erreurs;
 };
 
-test("le haut de l'accueil rejoue une vraie victoire et garde son titre lisible", async ({ page }) => {
+test("le haut de l'accueil : la scène ou son image, le titre lisible et les deux boutons", async ({ page }) => {
   const erreurs = sansErreur(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Les Gaulois");
-  await expect(page.locator(".prete #toile-titre")).toBeVisible();
-  await expect(page.locator("#conquete").getByRole("link", { name: "Rejoindre le Discord" })).toBeVisible();
-  await expect(page.locator("#conquete").getByRole("link", { name: "© OpenFront and Contributors" })).toBeVisible();
+  // Avec une carte graphique, la scène est dessinée ; sans, son image prend sa place.
+  await expect(page.locator("#charge.prete, #charge.sans3d")).toBeVisible();
+  if (await page.locator("#charge.sans3d").count()) {
+    const image = page.locator("#charge .ac-repli img");
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  }
+  const haut = page.locator("#charge");
+  for (const nom of ["Jouer à Mon Gaulois", "Jouer à OpenFront"]) if (await haut.getByRole("link", { name: nom }).count()) await expect(haut.getByRole("link", { name: nom })).toBeInViewport({ ratio: 1 });
+  await expect(haut.getByRole("link", { name: "Rejoindre le Discord" })).toBeInViewport({ ratio: 1 });
   expect(erreurs).toEqual([]);
+});
+
+test("l'armée du haut de l'accueil ne porte que des pseudos publics, et ses fichiers se chargent", async ({ page, request }) => {
+  await page.goto("/");
+  const { donnees, planche } = await page.locator("#charge").evaluate((e) => ({ ...(e as HTMLElement).dataset }));
+  const armee = (await (await request.get(donnees!)).json()) as { gens: { n: string; anonyme?: 1 }[] };
+  expect((await request.get(planche!)).headers()["content-type"]).toContain("image/webp");
+  const publics = new Set((loadMembers()?.members ?? []).map((m) => m.username));
+  expect(armee.gens.length).toBeGreaterThan(0);
+  expect(armee.gens.filter((g) => !g.anonyme && !publics.has(g.n))).toEqual([]);
 });
 
 test("« Tout OpenFront, vu par le clan » : une scène à la fois, une étape y mène, et chacune ouvre sa page", async ({ page }) => {
@@ -39,7 +56,8 @@ test("« Tout OpenFront, vu par le clan » : une scène à la fois, une étape y
   await expect(etapes.nth(1)).toHaveAttribute("aria-current", "true");
   await expect(scenes.nth(1)).toBeVisible();
   await expect(scenes.nth(0)).toBeHidden();
-  await expect(page.locator('[data-scene="replay"] a')).toHaveAttribute("href", "/revoir");
+  await expect(page.locator('[data-scene="replay"] a.ac-leg')).toHaveAttribute("href", "/revoir");
+  for (const scene of ["replay", "victoire"]) await expect(page.locator(`[data-scene="${scene}"] .ac-credit a`)).toHaveText("© OpenFront and Contributors");
   for (const [scene, href] of [["quand", "/activite"], ["rivaux", "/rivaux"], ["records", "/records"], ["utiles", "/utiles"]] as const) {
     const lien = page.locator(`[data-scene="${scene}"] a`);
     if ((await lien.count()) > 0) await expect(lien).toHaveAttribute("href", href);

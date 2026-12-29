@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-29",
+    "kind": "nouveau",
+    "rank": "top",
+    "title": "L'armée des Gaulois charge sur l'accueil",
+    "body": "En haut de l'accueil, vos Gaulois affrontent cinq boss géants, chacun vaincu par un coup différent. Survolez un Gaulois pour lire son pseudo, cliquez pour l'envoyer frapper.",
+    "link": {
+      "label": "Voir l'accueil",
+      "href": "/"
+    }
+  },
+  {
+    "date": "2026-12-29",
     "kind": "ameliore",
     "rank": "minor",
     "title": "Les objets reçus, à la même taille sur Discord",
