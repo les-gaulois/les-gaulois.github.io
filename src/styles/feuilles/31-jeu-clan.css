@@ -422,13 +422,19 @@ button.clan-option:focus-visible {
   right: calc(-6 * var(--jeu-p));
   top: calc(-6 * var(--jeu-p));
 }
-/* Les mots de l'appel, seulement là où la barre leur laisse la place entre le retour et le palier ; sinon les visages seuls. */
+/* Les mots de l'appel, là où la barre leur laisse la place entre le retour et le palier : tout dès 88 rem, « Rejoindre » ou les
+   minutes seuls dès 80 rem, les visages seuls en dessous (le survol dit le reste). */
 @media (min-width: 88rem) {
   .clan-barre-nombre {
     display: none;
   }
 }
 @media (max-width: 87.99rem) {
+  .clan-barre-suite {
+    display: none;
+  }
+}
+@media (max-width: 79.99rem) {
   .clan-barre-mot {
     display: none;
   }

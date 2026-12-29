@@ -15,7 +15,7 @@ export function adresseEnLecture(jeu: string): string {
 }
 
 /**
- * Le lien du lecteur en « écran » du hall de « Mon Gaulois » (`?ecran=<étape>`, lu par la page du lecteur, `pageDuLecteur`) :
+ * Le lien du lecteur en « écran » du hall de « Mon Gaulois », retiré du hall le 29 décembre 2026 (`?ecran=<étape>`, lu par la page du lecteur, `pageDuLecteur`) :
  * sans ses panneaux, placé sur le temps fort de cette étape, en attente du site du clan pour jouer.
  */
 export function adresseEnEcran(jeu: string, etape: number): string {

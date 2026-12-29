@@ -17,6 +17,7 @@
   - un Gaulois attend : son Gaulois et « Rejoindre », d'un clic ;
   - plusieurs attendent : leur nombre ;
   - son propre appel : les minutes qui restent ;
+  - sous 88 rem de large, « Rejoindre » ou les minutes seuls ; sous 80 rem, les visages seuls, le reste au survol (29 décembre 2026) ;
   - personne : rien (retiré le 29 novembre 2026, la tuile rouge « Appel » du hall suffit).
   Le pop-up des appels sur tout le site reste (`AppelsGaulois.tsx`) et mène à `/village#ensemble`.
 - **Les Gaulois des membres** viennent de la vitrine (`get_village`), par le nom du site (`internal.village_nom`). Un nom inconnu n'a pas de Gaulois de remplacement : il est compté dans « +n », ou montré en silhouette.

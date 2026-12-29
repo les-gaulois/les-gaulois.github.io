@@ -1,4 +1,5 @@
 /**
+ * Écran retiré du hall le 29 décembre 2026 (demande du pilote) : ce calcul n'est plus affiché, il reste testé.
  * Les temps forts de l'écran du hall de « Mon Gaulois » (29 novembre 2026, demandes du pilote : « un petit écran replay qui
  * montre les meilleurs passages en partie OpenFront des joueurs gal », puis « un joli écran sobre du replay qui change de scène
  * et montre les exploits des Gaulois déterminés par les données ») : dans chaque victoire du clan qui a son vrai replay,

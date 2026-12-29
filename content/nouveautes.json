@@ -25,7 +25,7 @@
     "kind": "corrige",
     "rank": "minor",
     "title": "La barre du jeu ne se chevauche plus",
-    "body": "Quand un Gaulois appelle, l'appel, le palier et la bourse gardent chacun leur place, sur ordinateur comme sur téléphone.",
+    "body": "Quand un Gaulois appelle, l'appel, le palier et la bourse ne se recouvrent plus, sur ordinateur comme sur téléphone.",
     "link": {
       "href": "/village",
       "label": "Ouvrir Mon Gaulois"

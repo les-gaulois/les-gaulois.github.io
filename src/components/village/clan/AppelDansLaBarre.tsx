@@ -36,10 +36,10 @@ export default function AppelDansLaBarre({ gaulois, ouvrir }: { gaulois: Gaulois
   if (autres.length === 1) {
     const a = autres[0]!;
     contenu = (
-      <a class="jeu-btn jeu-n9 clan-barre-appel clan-barre-appel-or" href={joinUrl(a)} target="_blank" rel="noopener" data-testid="barre-appel-rejoindre">
+      <a class="jeu-btn jeu-n9 clan-barre-appel clan-barre-appel-or" href={joinUrl(a)} target="_blank" rel="noopener" title={`Rejoindre ${a.name}`} data-testid="barre-appel-rejoindre">
         <Buste tenue={tenueDe(gaulois, a.name)} echelle={1} classe="clan-buste-tete" />
         <Px t="Rejoindre" couleur="encre" muet classe="clan-barre-mot" />
-        <Nom nom={a.name} couleur="encre" auPlus={60} classe="clan-barre-mot" />
+        <Nom nom={a.name} couleur="encre" auPlus={60} classe="clan-barre-suite" />
         <span class="sr-only">
           {a.vocal ? `${a.name} attend en vocal (${a.vocal.nom}) : le rejoindre (Discord, nouvel onglet)` : `${a.name} attend dans un salon : rejoindre sa partie (nouvel onglet)`}
         </span>
@@ -47,13 +47,13 @@ export default function AppelDansLaBarre({ gaulois, ouvrir }: { gaulois: Gaulois
     );
   } else if (autres.length > 1) {
     contenu = (
-      <button type="button" class="jeu-btn jeu-n9 clan-barre-appel clan-barre-appel-or" onClick={ouvrir} data-testid="barre-appel-plusieurs">
+      <button type="button" class="jeu-btn jeu-n9 clan-barre-appel clan-barre-appel-or" onClick={ouvrir} title={`${autres.length} Gaulois attendent`} data-testid="barre-appel-plusieurs">
         <span class="clan-barre-bustes">
           {autres.slice(0, 3).map((a) => (
             <Buste key={a.id} tenue={tenueDe(gaulois, a.name)} echelle={1} classe="clan-buste-tete" />
           ))}
         </span>
-        <Px t={`${autres.length} t'attendent`} couleur="encre" muet classe="clan-barre-mot" />
+        <Px t={`${autres.length} t'attendent`} couleur="encre" muet classe="clan-barre-suite" />
         <Etiquette t={String(autres.length)} classe="clan-barre-nombre" />
         <span class="sr-only">{autres.length} Gaulois attendent : les voir</span>
       </button>
@@ -61,9 +61,10 @@ export default function AppelDansLaBarre({ gaulois, ouvrir }: { gaulois: Gaulois
   } else if (mien) {
     const reste = remainingMinutes(mien.expiresAt, maintenant);
     contenu = (
-      <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9 clan-barre-appel" onClick={ouvrir} data-testid="barre-appel-mien">
+      <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9 clan-barre-appel" onClick={ouvrir} title={reste === null ? "Votre appel" : `Votre appel, encore ${reste} min`} data-testid="barre-appel-mien">
         <PetiteIcone nom="cor" />
-        <Px t={reste === null ? "Ton appel" : `Ton appel ${reste} min`} couleur="creme" relief="cerne" muet classe="clan-barre-mot" />
+        <Px t="Ton appel" couleur="creme" relief="cerne" muet classe="clan-barre-suite" />
+        {reste !== null && <Px t={`${reste} min`} couleur="creme" relief="cerne" muet classe="clan-barre-mot" />}
         <span class="sr-only">Votre appel est en cours{reste === null ? "" : `, encore ${reste} minutes`} : le gérer</span>
       </button>
     );
