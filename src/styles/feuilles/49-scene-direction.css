@@ -3398,17 +3398,26 @@
 .d-app .d-etats .d-eti {
   margin-top: .3rem;
 }
+.d-app .d-etats li {
+  align-content: start;
+}
+/* Le nom et l'état sur une ligne, la date dessous : à trois de front, la date prenait toute la place du nom. */
 .d-app .d-sources {
   display: grid;
   grid-template-columns: repeat(auto-fill,minmax(min(100%,17rem),1fr));
-  gap: .3rem 1.5rem;
+  gap: .7rem;
 }
 .d-app .d-sources li {
   display: grid;
-  grid-template-columns: auto minmax(0,1fr) auto;
-  gap: .6rem;
-  align-items: center;
-  min-height: 2.6rem;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: .15rem .8rem;
+  align-items: baseline;
+  padding: .8rem 1rem;
+  border-radius: .7rem;
+  background: var(--bloc2);
+}
+.d-app .d-sources li .d-doux {
+  grid-column: 1/-1;
 }
 /* prix et chances */
 .d-app .d-labo {

@@ -85,8 +85,8 @@ export default function LeSite({ sante }: { sante: Sante }) {
             <ul class="d-sources">
               {etat.sources.map((s) => (
                 <li key={s.key}>
-                  <Eti ton={TONS[s.level]!}>{MOTS[s.level]}</Eti>
                   <b>{s.label}</b>
+                  <Eti ton={TONS[s.level]!}>{MOTS[s.level]}</Eti>
                   <span class="d-doux">{s.text.replace(/^à jour, /, "")}</span>
                 </li>
               ))}
