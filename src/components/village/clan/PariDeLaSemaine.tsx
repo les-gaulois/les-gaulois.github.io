@@ -72,7 +72,7 @@ export default function PariDeLaSemaine({ clan, gaulois }: { clan: LeClan; gaulo
               </Colonne>
               <Colonne ton="kept" titre="Cette semaine" n={current?.guesses.length ?? 0} testid="clan-en-cours">
                 {goal && <Objectif goal={goal} semaine={clan.semaine} />}
-                <SemaineEnCours week={current} semaine={clan.semaine} gaulois={gaulois} />
+                <SemaineEnCours week={current} semaine={clan.semaine} gaulois={gaulois} avant={past?.result?.outcome === "regle" ? past.result.wins : null} compte={goal?.kind !== "wins"} />
               </Colonne>
               <Colonne ton="done" titre="Semaine passée" n={past?.guesses.length ?? 0} testid="clan-passee">
                 {past ? <SemainePassee week={past} semaine={clan.semaine} gaulois={gaulois} /> : <li class="sug-vide">Bientôt.</li>}
@@ -186,13 +186,17 @@ function Billet({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: Clo
   const [mise, setMise] = useState(0);
   const [probleme, setProbleme] = useState<string | null>(null);
   const clos = predictionClosed(p.closesAt, Date.now());
-  const plafond = Math.min(p.stakeMax, p.balance);
   const derniere = passee?.result?.outcome === "regle" ? passee.result.wins : null;
   const nombre = /^\d+$/.test(victoires.trim()) ? Number(victoires.trim()) : null;
   /** La règle va un peu plus loin que le double de la semaine passée ; au-delà, le nombre s'écrit. */
   const haut = Math.max(100, Math.ceil(((derniere ?? 0) * 2) / 10) * 10);
   const pas = (d: number): void => {
     setVictoires(String(Math.max(0, Math.min(PREDICTION_MAX, (nombre ?? derniere ?? 0) + d))));
+  };
+  const choisir = (j: number): void => {
+    if (j > p.balance) return setProbleme(`Il te manque ${fmtCount(j - p.balance, "statère")} pour miser ${fmtInt(j)}.`);
+    setProbleme(null);
+    setMise(j);
   };
   const parier = (): void => {
     const refus = predictionProblem(victoires) ?? stakeProblem(String(mise), p.balance, p.stakeMax);
@@ -260,9 +264,14 @@ function Billet({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: Clo
           <fieldset class="paris-jetons">
             <legend>
               <Px t="Ta mise" couleur="encre" />
+              <span class="paris-solde tnum">
+                Tu as <Piece taille={16} echelle={1} />
+                {fmtInt(p.balance)}
+              </span>
             </legend>
-            {[0, ...JETONS.filter((j) => j <= plafond)].map((j) => (
-              <button key={j} type="button" aria-pressed={mise === j} aria-label={j === 0 ? "Pour l'honneur, sans mise" : fmtCount(j, "statère")} data-jeton={j} onClick={() => setMise(j)} data-testid={`clan-jeton-${j}`}>
+            {/* Tous les jetons restent sur la table ; ceux au-dessus du solde sont ternis, et disent ce qu'il manque. */}
+            {[0, ...JETONS.filter((j) => j <= p.stakeMax)].map((j) => (
+              <button key={j} type="button" aria-disabled={j > p.balance ? "true" : undefined} aria-pressed={mise === j} aria-label={j === 0 ? "Pour l'honneur, sans mise" : fmtCount(j, "statère")} data-jeton={j} onClick={() => choisir(j)} data-testid={`clan-jeton-${j}`}>
                 <i aria-hidden="true" style={`--i:${urlDeLaPlanche(`jeton-d-or|${j}`, () => jetonDOr(j))}`} />
                 <span>
                   <Px t={j === 0 ? "0" : fmtInt(j)} couleur="or" relief="cerne" muet />
@@ -302,8 +311,9 @@ function Billet({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: Clo
 /**
  * La semaine qui se joue : ses paris sont clos depuis son lundi 0 h et sa cagnotte attend le résultat. Ce que chacun a dit
  * se voit depuis la clôture ; les victoires relevées jusqu'ici sont provisoires, sans plus près avant la fin de la semaine.
+ * Elles s'écrivent en grand, avec la semaine passée (`avant`) pour repère, sauf si l'objectif du clan les compte déjà (`compte` faux).
  */
-function SemaineEnCours({ week, semaine, gaulois }: { week: ClosedWeek | null; semaine: ClanWeekFile | null | undefined; gaulois: GauloisDuClan }) {
+function SemaineEnCours({ week, semaine, gaulois, avant, compte }: { week: ClosedWeek | null; semaine: ClanWeekFile | null | undefined; gaulois: GauloisDuClan; avant: number | null; compte: boolean }) {
   if (!week || week.guesses.length === 0) return <li class="sug-vide">Aucun pari en jeu.</li>;
   const bilan = closedSummary(week, semaine ? clanWeekOf(semaine.weeks, week.week) : null);
   return (
@@ -314,9 +324,21 @@ function SemaineEnCours({ week, semaine, gaulois }: { week: ClosedWeek | null; s
           <span>{fmtCount(week.pot, "statère")} en jeu</span>
         </li>
       )}
-      {bilan.wins !== null && semaine?.until && (
-        <li class="paris-moi tnum" data-testid="clan-en-cours-victoires">
-          {bilan.status === "final" ? `Semaine entièrement relevée : ${fmtCount(bilan.wins, "victoire")}.` : `Pour l'instant : ${fmtCount(bilan.wins, "victoire")}, relevées le ${fmtDayAndTime(semaine.until)}.`}
+      {compte && bilan.wins !== null && semaine?.until && (
+        <li class="paris-fiche paris-direct" data-testid="clan-en-cours-victoires">
+          <Px t={fmtInt(bilan.wins)} couleur="or" relief="cerne" classe="clan-grand" dit={fmtInt(bilan.wins)} />
+          <span>
+            <b>{bilan.wins > 1 ? "victoires" : "victoire"} {bilan.status === "final" ? "en tout" : "pour l'instant"}</b>
+            <small class="tnum">{bilan.status === "final" ? "Semaine entièrement relevée" : `Relevé le ${fmtDayAndTime(semaine.until)}`}</small>
+          </span>
+          {avant !== null && avant > 0 && (
+            <>
+              <Barre part={bilan.wins / avant} texte="" teinte={bilan.wins >= avant ? "vert" : "or"} />
+              <p class="tnum">
+                <small>{fmtInt(avant)} la semaine passée</small>
+              </p>
+            </>
+          )}
         </li>
       )}
       {bilan.guesses.map((g, i) => (

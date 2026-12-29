@@ -13,6 +13,17 @@
     "date": "2026-12-29",
     "kind": "corrige",
     "rank": "minor",
+    "title": "Tous les jetons sur la table des paris",
+    "body": "Les mises plus grandes que votre solde restent visibles et disent ce qu'il vous manque. Les victoires de la semaine s'affichent en grand, et la salle du trésor se voit mieux.",
+    "link": {
+      "href": "/village#pari",
+      "label": "Ouvrir les paris"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "corrige",
+    "rank": "minor",
     "title": "Les boosters se lisent, le casino s'ouvre",
     "body": "La fiche des boosters se lit en thème clair, « Voir le contenu » ouvre bien l'album, et une jauge montre les statères qui manquent. Le casino ne reste plus figé après une mise à jour du site."
   },
