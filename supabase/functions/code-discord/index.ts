@@ -45,6 +45,7 @@
  * objet en vente ; son bouton « Acheter » l'achète ; `POST …/code-discord/marche/tic` efface ce qui n'est plus en vente.
  * Et au suivi des joueurs, réservé à l'équipe gauloise (`suivi.ts`) : `POST …/code-discord/suivi/dossier` et `suivi/bilan`.
  * Et à « Qui est en vocal » (`vocaux.ts`) : `POST …/code-discord/vocaux/tic` relève les salons vocaux ouverts à tous.
+ * Et à la Direction (`direction.ts`) : `POST …/code-discord/direction/tic` relit les salons, ouvre celui qu'on choisit, corrige un message.
  *
  * Et aux commandes elles-mêmes (`inscription.ts`) : la fonction met à jour sur le serveur du clan celles que décrit
  * `definitions.ts`, au premier appel de chaque instance (une neuve après chaque mise en ligne), avec le jeton du robot. Une
@@ -75,6 +76,7 @@ import { TICKET_PREFIX, TICKETS_COMMAND_NAME, ticketInteraction, ticketsCommand 
 import { CONCOURS_COMMAND_NAME, CONCOURS_PREFIX, concoursCommand, concoursImage, concoursInteraction, concoursTic } from "./concours.ts";
 import { MARCHE_PREFIX, marcheAnnonce, marcheInteraction, marcheTic } from "./marche.ts";
 import { SUIVI_PREFIX, suiviBilan, suiviDossier, suiviInteraction } from "./suivi.ts";
+import { DIRECTION_TIC, directionTic } from "./direction.ts";
 import { lirePasserelle, VOCAUX_TIC, vocauxTic, type Prise } from "./vocaux.ts";
 import { buttonEmoji, ensureEmojis, vignetteUrl, type EmojiIds } from "./emojis.ts";
 import { decrireGaulois, decrireLaScene, lireTenue, pngDuGaulois, type Tenue } from "./gaulois.ts";
@@ -1622,7 +1624,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const suivi = deps.serviceReady ? (await deps.rpc("suivi_voir", { p_id: 0 }))?.["error"] === "inconnu" : false;
     // Les vocaux : un relevé vide de sens, refusé sans rien écrire, prouve que leur migration est installée.
     const vocaux = deps.serviceReady ? (await deps.rpc("vocaux_noter", { p_salons: null, p_en_ligne: null }))?.["error"] === "invalid_request" : false;
-    return json({ ok: true, discord, service, signature: await signatureWorks(), fiches, commandes, moi, gaulois, robot, concours, boosters, inscription, feu, marche, une, suivi, vocaux }, 200, CORS);
+    // La Direction : de même.
+    const direction = deps.serviceReady ? (await deps.rpc("direction_noter", { p_serveur: null, p_liens: null, p_ouverts: null, p_corriges: null }))?.["error"] === "invalid_request" : false;
+    return json({ ok: true, discord, service, signature: await signatureWorks(), fiches, commandes, moi, gaulois, robot, concours, boosters, inscription, feu, marche, une, suivi, vocaux, direction }, 200, CORS);
   }
   if (req.method === "GET" || req.method === "HEAD") {
     const billet = await concoursImage(path, req.method === "HEAD", deps);
@@ -1634,6 +1638,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (path.endsWith("/marche/annonce")) return marcheAnnonce(req, deps);
   if (path.endsWith("/marche/tic")) return marcheTic(deps);
   if (path.endsWith(VOCAUX_TIC)) return vocauxTic(deps);
+  if (path.endsWith(DIRECTION_TIC)) return directionTic(deps);
   if (path.endsWith("/suivi/dossier")) return suiviDossier(req, deps);
   if (path.endsWith("/suivi/bilan")) return suiviBilan(req, deps);
   if (path.endsWith("/discord")) return discordRoute(req, deps);
