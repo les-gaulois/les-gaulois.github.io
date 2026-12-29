@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-29",
+    "kind": "nouveau",
+    "rank": "top",
+    "title": "L'accueil a changé de visage",
+    "body": "Une vraie victoire du clan se rejoue quand vous faites défiler. Ensuite : qui est en vocal, les jeux, toutes les cartes, le classement et les exploits du clan.",
+    "link": {
+      "href": "/",
+      "label": "Voir l'accueil"
+    }
+  },
+  {
+    "date": "2026-12-29",
     "kind": "corrige",
     "rank": "minor",
     "title": "Les boosters du pass annoncés sur Discord",

@@ -163,11 +163,11 @@ test("l'invite et la console sont décoratives, et la pause arrête leurs animat
   page.on("request", (r) => {
     if (r.url().includes("jetbrains-mono")) fonts.push(new URL(r.url()).pathname);
   });
-  await page.goto("/");
+  await page.goto("/rejoindre");
   await page.waitForLoadState("networkidle");
   expect(fonts.length).toBeGreaterThan(0);
   await expect(page.locator(".invite")).toHaveAttribute("aria-hidden", "true");
-  // Le guerrier de l'accueil tombe en colonnes à l'ouverture : la pause et « réduire les animations » l'arrêtent aussi.
+  // Le guerrier de Rejoindre tombe en colonnes à l'ouverture : la pause et « réduire les animations » l'arrêtent aussi.
   const falling = () => page.evaluate(() => getComputedStyle(document.querySelector(".holo-logo .console-goutte")!).animationName);
   expect(await falling()).toBe("console-goutte");
   // Une page de lecture : la rubrique en dossier, la page en commande. La lumière qui passait sur le titre est retirée
@@ -194,7 +194,7 @@ test("l'invite et la console sont décoratives, et la pause arrête leurs animat
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
   expect(await reading()).toEqual({ light: "none", prompt: "none", cursor: "none" });
-  await page.goto("/");
+  await page.goto("/rejoindre");
   expect(await falling()).toBe("none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.evaluate(() => localStorage.setItem("gal-fx", "off"));
@@ -594,18 +594,12 @@ test("parcours principal", async ({ page }, testInfo) => {
 
   // Accueil : les cartes affichent les valeurs collectées.
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Aller sur le Discord" })).toHaveAttribute("href", "https://discord.gg/cjUc42T7Y2");
-  // L'accueil parle d'abord aux membres : rejoindre le clan a sa rubrique dans le menu et le pied de page, depuis le
-  // 22 novembre 2026 plus de bloc dans l'accueil.
-  await expect(page.locator("main").getByRole("link", { name: /^Rejoindre/ })).toHaveCount(0);
+  await expect(page.locator("#conquete").getByRole("link", { name: "Rejoindre le Discord" })).toHaveAttribute("href", "https://discord.gg/cjUc42T7Y2");
   await expect(page.getByRole("link", { name: "Jouer à OpenFront" }).first()).toBeVisible();
-  const cards = page.getByTestId("stat-card");
-  await expect(cards).toHaveCount(5);
   // Le vrai chiffre, tout de suite : l'entrée animée ne le fait plus monter depuis zéro.
-  expect(digits(await cards.nth(2).locator("[data-count]").textContent())).toBe(String(gal.games));
-  // Des mots, pas de signe de division.
-  await expect(cards.nth(4)).toContainText("part des parties gagnées");
-  for (const texte of await cards.allTextContents()) expect(texte).not.toContain("÷");
+  const ligne = page.getByTestId("course-clan").filter({ has: page.getByRole("rowheader", { name: "GAL", exact: true }) });
+  await expect(ligne).toHaveCount(1);
+  if (!mobile) expect(digits(await ligne.locator("td").nth(1).textContent())).toBe(String(gal.games));
   await expect(page.getByTestId("data-status")).toContainText("Dernière mise à jour");
   await expect(page.getByText("Site communautaire non officiel, sans lien avec les éditeurs d'OpenFront.")).toBeVisible();
 

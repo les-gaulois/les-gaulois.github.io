@@ -1,0 +1,103 @@
+---
+/**
+ * « Tout OpenFront, vu par le clan » (maquette validée par le pilote le 29 décembre 2026) : une scène de plein écran par page du
+ * site, poussée par la suivante au fil de la molette (src/scripts/accueil/voyage-defile.ts). Sans script, en pause ou avec
+ * « réduire les animations », elles se lisent à la suite. Une scène sans données n'est pas dans la page.
+ */
+import { readFileSync } from "node:fs";
+import { clan } from "../../../config/clan";
+import { AUTH_ENABLED } from "../../lib/compte/api";
+import { GRIMPE, PASSE, RESTE, type DonneesDuVoyage } from "../../lib/accueil-voyage";
+import type { GauloisDeLArene, GauloisDeLaCommande } from "../../lib/accueil-scenes";
+import { loadMembers } from "../../lib/data";
+import { fmtInt } from "../../lib/format";
+import { portraitDuGaulois } from "../../lib/gaulois-site";
+import MesCartes from "./MesCartes";
+
+const { donnees, arene, commande } = Astro.props as { donnees: DonneesDuVoyage; arene: GauloisDeLArene[]; commande: GauloisDeLaCommande | null };
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const jeu = AUTH_ENABLED ? `${base}/village` : `${base}/rejoindre`;
+const scenes = [
+  { id: "replay", nom: "Revoir une partie", dit: "Le vrai replay, et ce que fait chaque joueur.", href: `${base}/revoir`, la: true },
+  { id: "victoire", nom: "Chaque victoire", dit: "Postée sur le Discord, comme dans le jeu.", href: clan.links.discord, la: true },
+  { id: "cartes", nom: "Ta carte, ton Gaulois", dit: "Deux commandes sur le Discord.", href: jeu, la: arene.length > 0 },
+  { id: "moments", nom: "Tes grands moments", dit: "Des exemples : flamme, duel, booster et pass, fêtés sur le Discord.", href: jeu, la: true },
+  { id: "quand", nom: "Quand jouer", dit: "Les heures où tu trouveras un groupe.", href: `${base}/activite`, la: donnees.heures.length > 0 },
+  { id: "rivaux", nom: "Nos rivaux", dit: "L'écart avec les clans voisins, jour après jour.", href: `${base}/rivaux`, la: donnees.ecarts.length > 0 },
+  { id: "records", nom: "Records", dit: "Les exploits du clan.", href: `${base}/records`, la: donnees.records.length > 0 },
+  { id: "utiles", nom: "Les plus utiles", dit: "Leur part dans l'effort du clan. 100, c'est la moyenne.", href: `${base}/utiles`, la: donnees.utiles.length > 0 },
+].filter((s) => s.la);
+// La hauteur du voyage est connue d'avance : la page ne s'allonge pas quand le script arrive.
+const ecrans = scenes.slice(0, -1).reduce((n, s) => n + (s.id === "quand" ? GRIMPE : RESTE) + PASSE, 0) + 1.3;
+// Les Gaulois du fil du replay, quand ils en ont un.
+const faits = JSON.parse(readFileSync("public/accueil/voyage/replay.json", "utf8")) as { f: [number, string, string, string, string][] };
+// Reconnus par leur pseudo public du moment : aucun identifiant n'est dans le fichier du replay.
+const visages = Object.fromEntries([...new Set(faits.f.map((f) => f[3]))].flatMap((nom) => {
+  const membre = loadMembers()?.members.find((m) => m.username === nom);
+  const p = membre?.publicId ? portraitDuGaulois(membre.publicId) : null;
+  return p ? [[nom, `${base}${p.image}`]] : [];
+}));
+// Ce que les scènes dessinées montrent, en toutes lettres : pour un lecteur d'écran, et à l'écran sans script.
+const { heures, ecarts, rival, records, utiles } = donnees;
+const pointe = heures.indexOf(Math.max(...heures));
+const [jour, ecart] = ecarts.at(-1) ?? ["", 0];
+const ENTIER: Record<string, string> = {
+  quand: heures.length > 0 ? `L'heure la plus jouée : ${pointe} h, ${fmtInt(heures[pointe] ?? 0)} parties.` : "",
+  rivaux: rival ? `Le ${jour}, ${fmtInt(Math.abs(ecart))} points ${ecart >= 0 ? "d'avance" : "de retard"} sur [${rival}].` : "",
+  records: records.map((r) => `${r.nom} : ${r.valeur} ${r.mot}.`).join(" "),
+  utiles: utiles.map((u) => `${u.rang} : ${u.nom}, ${Math.round(u.utilite)}.`).join(" "),
+};
+---
+
+<section id="voyage" class="ac-voyage" aria-labelledby="voyage-titre" style={`--ecrans:${ecrans.toFixed(2)}`}>
+  <div class="ac-voy-titre"><h2 id="voyage-titre" class="ac-h2">Tout OpenFront, vu par le clan</h2></div>
+  <div class="ac-voy-cale">
+    {
+      scenes.map((s) => (
+        <div class="ac-sc" data-scene={s.id} data-nom={s.nom}>
+          {s.id === "replay" && (
+            <>
+              <video src={`${base}/accueil/voyage/replay.webm`} poster={`${base}/accueil/voyage/replay.webp`} width="1600" height="800" muted loop playsinline preload="none" aria-label="Le replay d'une partie du clan, sans le son" />
+              <div class="ac-fil">
+                <ol data-visages={JSON.stringify(visages)} aria-label="Ce que fait chaque joueur" />
+              </div>
+            </>
+          )}
+          {s.id === "victoire" && (
+            <>
+              <canvas data-voyage="fond" data-fond="15" data-nuit aria-hidden="true" />
+              <video class="ac-affiche" src={`${base}/accueil/voyage/victoire.webm`} poster={`${base}/accueil/voyage/victoire.webp`} width="1100" height="700" muted loop playsinline preload="none" aria-label="Une victoire du clan, telle que le robot la poste" />
+            </>
+          )}
+          {s.id === "cartes" && (
+            <>
+              <canvas data-voyage="fond" data-fond="1" aria-hidden="true" />
+              <MesCartes client:visible={{ rootMargin: "300px" }} gaulois={arene.slice(0, 3).map(({ nom, tenue, familier }) => ({ nom, tenue, familier }))} commande={commande} />
+            </>
+          )}
+          {s.id === "moments" && (
+            <>
+              <canvas data-voyage="fond" data-fond="6" data-nuit aria-hidden="true" />
+              <canvas class="ac-affiche" data-affiche="flamme" width="1200" height="760" role="img" aria-label="Exemple d'image du robot : la flamme de série" />
+              <canvas class="ac-affiche" data-affiche="robot" width="1200" height="760" role="img" aria-label="Exemples d'images du robot : un duel, un booster, le pass" />
+            </>
+          )}
+          {["quand", "rivaux", "records", "utiles"].includes(s.id) && <canvas data-voyage={s.id} aria-hidden="true" />}
+          {ENTIER[s.id] && <p class="ac-entier">{ENTIER[s.id]}</p>}
+          <a class="ac-leg" href={s.href} rel={s.href.startsWith("http") ? "noopener" : undefined}>
+            <h3>{s.nom}</h3>
+            <span>{s.dit}</span>
+            <i aria-hidden="true">
+              <svg viewBox="0 0 12 12" width="24" height="24" shape-rendering="crispEdges">
+                <path fill="currentColor" d="M6 1h2v1h1v1h1v1h1v1h1v2h-1v1h-1v1H9v1H8v1H6V9h1V8H0V4h7V3H6z" />
+              </svg>
+            </i>
+          </a>
+        </div>
+      ))
+    }
+    <canvas class="ac-voy-passage" aria-hidden="true"></canvas>
+    <div class="ac-voy-etapes" role="group" aria-label="Aller à une scène"></div>
+  </div>
+</section>
+<script type="application/json" id="donnees-du-voyage" set:html={JSON.stringify(donnees).replaceAll("<", "\\u003c")} />

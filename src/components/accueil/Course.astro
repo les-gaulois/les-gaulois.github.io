@@ -1,0 +1,74 @@
+---
+/**
+ * La place du clan au classement officiel, sur l'accueil (maquette validée par le pilote le 29 décembre 2026) : les trois
+ * premiers sur leurs pierres, puis les huit premiers clans. Le rang et les points sont ceux de l'API, jamais recalculés.
+ */
+import { clan } from "../../../config/clan";
+import type { GauloisMontre } from "../../lib/accueil-jeu";
+import { frNumber } from "../../lib/nombre";
+import { fmtDateTime, fmtInt, fmtRank } from "../../lib/format";
+import type { LeaderboardEntry } from "../../lib/schemas";
+
+type Clan = LeaderboardEntry & { rank: number };
+const { clans, arrete, porteurs } = Astro.props as { clans: Clan[]; arrete: string; porteurs: GauloisMontre[] };
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const nous = (c: Clan) => c.clanTag.toUpperCase() === clan.tag.toUpperCase();
+const moi = clans.find(nous) ?? null;
+const premiers = clans.slice(0, 8);
+const lignes = moi && !premiers.includes(moi) ? [...premiers, moi] : premiers;
+const haut = Math.max(1, ...lignes.map((c) => c.weightedWins));
+// Lus 1, 2, 3 ; à l'écran, le premier est au milieu (ordre posé en CSS).
+const marches = clans.slice(0, 3);
+const ratio = frNumber({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+---
+
+<section id="course" class="ac-bloc" aria-labelledby="course-titre">
+  <div class="ac-fond"><canvas data-accueil-paysage="p5-plaine" data-nuit aria-hidden="true"></canvas></div>
+  <h2 id="course-titre" class="ac-h2 ac-milieu">{moi ? `${fmtRank(moi.rank)} clan d'OpenFront` : "Les clans d'OpenFront"}</h2>
+  <ol class="ac-marches" aria-label="Les trois premiers clans">
+    {
+      marches.map((c) => (
+        <li data-marche={c.rank} data-nous={nous(c) ? "" : undefined}>
+          {nous(c) && porteurs.length > 0 && (
+            <span class="ac-porteurs" aria-hidden="true">
+              {porteurs.slice(0, 3).map((g) => (
+                <img src={`${base}${g.portrait.image}`} alt="" width={g.portrait.largeur} height={g.portrait.hauteur} style={`--l:${g.portrait.largeur}`} loading="lazy" />
+              ))}
+            </span>
+          )}
+          <b>[{c.clanTag}]</b>
+          <div>
+            <em>{fmtRank(c.rank)}</em>
+            <strong data-count={Math.round(c.weightedWins)} data-decimals="0">{fmtInt(Math.round(c.weightedWins))}</strong>
+            <span>points</span>
+          </div>
+        </li>
+      ))
+    }
+  </ol>
+  <div class="ac-tableau">
+    <table>
+      <thead>
+        <tr><th scope="col">Rang</th><th scope="col">Clan</th><th scope="col" class="ac-large-seul">Parties</th><th scope="col">Points gagnés</th><th scope="col" class="ac-large-seul">Points perdus</th><th scope="col">Ratio</th></tr>
+      </thead>
+      <tbody>
+        {
+          lignes.map((c) => (
+            <tr data-nous={nous(c) ? "" : undefined} data-testid="course-clan">
+              <td>{c.rank}</td>
+              <th scope="row">{c.clanTag}</th>
+              <td class="ac-large-seul">{fmtInt(c.games)}</td>
+              <td class="ac-points" style={`--w:${((c.weightedWins / haut) * 100).toFixed(1)}%`}>
+                <span>{fmtInt(Math.round(c.weightedWins))}</span>
+              </td>
+              <td class="ac-large-seul">{fmtInt(Math.round(c.weightedLosses))}</td>
+              <td>{ratio.format(c.weightedWLRatio)}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="ac-milieu ac-bas"><a class="ac-b" href={`${base}/classement`}>Voir tout le classement</a></p>
+  <p class="ac-milieu ac-note">Sur 90 jours, au {fmtDateTime(arrete)}.</p>
+</section>

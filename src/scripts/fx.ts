@@ -784,6 +784,8 @@ function init(): void {
 
   for (const heading of document.querySelectorAll<HTMLElement>("main h1, main h2.section-title")) {
     if (heading.closest("astro-island")) continue;
+    // Un titre dessiné autrement (celui de l'accueil, forgé sur une toile) garde son contenu.
+    if (heading.hasAttribute("data-titre-a-part")) continue;
     // Le script arrive tard et le titre est déjà sous les yeux : il ne disparaît pas pour revenir mot à mot.
     if (arriveTard && aLEcran(heading)) continue;
     let i = 0;
@@ -995,7 +997,6 @@ function init(): void {
 
   /* ---------- Démarrage ---------- */
 
-  for (const hint of document.querySelectorAll<HTMLElement>("[data-fx-hint]")) hint.hidden = !finePointer;
   resize();
   useCustomTips(enabled);
   if (enabled) {
@@ -1007,14 +1008,6 @@ function init(): void {
   finirLEntree();
   start();
 
-  // Sur l'accueil, une première conquête montre l'effet avant tout clic.
-  if (document.querySelector("[data-fx-hint]")) {
-    window.setTimeout(() => {
-      if (!enabled) return;
-      launchWave(0, height * 0.62, lead, width * 0.4, 520, 0.75);
-      launchWave(width, height * 0.62, reply, width * 0.4, 520, 0.75);
-    }, 450);
-  }
   root.classList.add("fx-ready");
 }
 

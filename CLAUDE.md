@@ -15,7 +15,7 @@ La personne qui pilote le projet ne développe pas et t'a confié le site en aut
 - Tu ne t'arrêtes pour demander que dans ces cas : la maquette d'une nouvelle fonction, à faire valider avant de la construire (« Travailler sans gaspiller ») ; une dépense, quelle qu'elle soit ; la suppression de données du vrai projet Supabase ou de l'historique dans `data/` ; une migration qui supprime ou vide une table ou une colonne ; une action hors de ce dépôt (comptes GitHub, Supabase, Discord, cron-job.org) ; une question que ces règles ne tranchent pas. Alors : prépare tout, explique en une phrase ce qui bloque, et attends.
 - Les sections « Données », « Secrets » et « Licences » ne se négocient pas. Si une demande les contredit, explique pourquoi et propose autre chose.
 - Chaque changement visible du site ajoute son entrée en tête de `content/nouveautes.json`, en français simple et sans rien inventer, avec son rang (`rank`) : `top` pour ce qu'un joueur doit retenir, rien pour une nouveauté ordinaire, `minor` pour une retouche ou une correction, `staff` pour ce qui ne concerne que l'équipe gauloise (skill `publier`, étape 1).
-- En fin de tâche, rapporte en français simple, sans embellir : ce qui est fait, ce qui est en ligne, ce qui a échoué et pourquoi. Une étape à la fois, sans jargon inutile.
+- En fin de tâche, rapporte en français simple, sans embellir : ce qui est fait, ce qui est en ligne, ce qui a échoué et pourquoi. Une étape à la fois, sans jargon.
 
 ## Travailler sans gaspiller
 
@@ -23,7 +23,7 @@ La personne qui pilote le projet ne développe pas et t'a confié le site en aut
 - **Une demande, une session.** Quand le pilote passe à un sujet sans lien, ou revient après une longue pause sur une longue session, propose une nouvelle session avec un court brief plutôt que de continuer : chaque action relit toute la conversation.
 - **Vérifier avant de proposer.** Une idée ne se propose qu'après avoir cherché si elle existe déjà (`grep -rni` dans `scripts/`, `src/lib/`, `supabase/`, `docs/direction/`), jamais de mémoire.
 - **Lire peu.** `grep -n` puis lecture de la partie utile ; `docs/` se lit par parties (`docs/direction/`, `docs/design/`) ; ne pas relire un fichier déjà lu s'il n'a pas changé ; couper les longues sorties (`| head`, `| tail -40`).
-- **Contrôles ciblés pendant le travail, série complète une fois avant de publier** (skill `verifier`). **Un calcul lourd à la fois** (l'écran du pilote fige) : build, `npm test` et e2e font la queue ; simulation ou e2e ciblé par `npm run a-tour -- …`.
+- **Contrôles ciblés pendant le travail, série complète une fois avant de publier** (skill `verifier`). **Un calcul lourd à la fois** (l'écran fige) : build, `npm test` et e2e font la queue ; simulation ou e2e ciblé par `npm run a-tour -- …`.
 - **Sous-agents seulement pour un vrai lot** : brief court, rapport court. Le relecteur tourne sur Sonnet ; Opus dessine et code, Fable seulement s'il ferait mieux, après un aperçu.
 - **Ce fichier reste court** (moins de 25 000 caractères, `tests/unit/claude-md.test.ts`) : une règle, un interdit, un renvoi. Le détail d'une fonction, son histoire et les citations du pilote vont dans `docs/` ou `docs/CARTE-DU-PROJET.md`.
 
@@ -48,7 +48,7 @@ Le détail est dans `docs/CARTE-DU-PROJET.md` : le lire avant de toucher une par
 
 - `config/clan.ts` : tag, nom, liens, logos, date de création. Les champs à `null` ou `[]` masquent leur section.
 - `src/pages/*.astro` : une page par fichier, mise en page `src/layouts/Base.astro` ; plan du site dans `src/lib/nav.ts`. `compte`, `qg`, `direction` et `membres/[id]` en `noindex` ; `admin` mène à la Direction.
-- `src/components/` : `.astro` statiques, `.tsx` Preact hydratés ; `compte/` la connexion, `village/` « Mon Gaulois » (boosters, marché, vestiaire, forge, pass, vitrine, loterie, `duel/`, `duel-salles/`, `duel-tableau/`, `casino/`), `jeu/` le kit du jeu, `accueil/` le jeu sur l'accueil, `carte/alliance/`.
+- `src/components/` : `.astro` statiques, `.tsx` Preact hydratés ; `compte/` la connexion, `village/` « Mon Gaulois » (boosters, marché, vestiaire, forge, pass, vitrine, loterie, `duel/`, `duel-salles/`, `duel-tableau/`, `casino/`), `jeu/` le kit du jeu, `accueil/` les scènes de l'accueil, `carte/alliance/`.
 - `src/lib/` : calculs purs et testés. `schemas.ts` (Zod), `data.ts`, `compte/` (`api.ts`, seul client Supabase), `clanmap/`, `village/` (`contrat.ts` fait foi entre écrans et serveur ; un fichier par système : économie, boutique, bannières, défilé, forge et fusion, familiers, modèles, vitrine, loterie, pass, duel, casino), `jeu/` (dessins et sons en cases), `rejeu/` (films, bilan et utilité, journal « Entre Gaulois », lecteur du replay), `alliance/`, `compagnon/`, `fx/`.
 - `src/scripts/` : scripts navigateur (effets, carte, accueil, compagnon, nouveautés, visites, paysages du jeu).
 - `src/styles/feuilles/` : la feuille de style en morceaux, dans l'ordre de la cascade (`01-socle.css` jetons et classes de base ; pages de chaque morceau dans `src/lib/feuilles.ts`). Plus de `global.css`.
@@ -128,7 +128,7 @@ Le détail de chaque règle et son histoire : `docs/CARTE-DU-PROJET.md`, « Le v
 - La loterie, « le podium d'abord » : les trois cases des lots où le gagnant paraît devant sa bannière, la ligne des parts en ruban, sans or pour les billets achetés, et les règles dans un pli, pas en étiquettes en haut de l'écran.
 - Le hall vivant, scènes à la place des tuiles (`docs/design/49-…`) ; ni « Graver » ni « Ce soir je joue ».
 - Les huit paysages animés derrière le jeu (15 minutes chacun) : pas de retour à la bannière et aux collines.
-- Podium de l'accueil en cartes, pas de guerrier seul.
+- L'accueil en scènes (`docs/design/51-…`), sans guerrier ni podium.
 - /gaulois en GIF paysage avec niveau et flamme : ni image fixe seule, ni format en hauteur.
 - Le journal « Entre Gaulois » nomme les vrais pseudos (tag du clan seulement s'il est au classement officiel), jamais « Gaulois 1 » ni « un adversaire » ; pas les embargos.
 - Le calcul de l'utilité ne change pas sans refaire l'essai contre le hasard (`scripts/essai-utilite.ts`) ; le score envoyé après chaque victoire reprend le calcul du bilan, jamais refait à part.

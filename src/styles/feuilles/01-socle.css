@@ -251,7 +251,8 @@
    « Le thème sombre », contrôlés par tests/unit/theme-sombre.test.ts. */
 :root[data-mode="sombre"],
 :root[data-mode="sombre"][data-ambiance="console"][data-console="terminal"],
-:root[data-mode="sombre"][data-lettres="onciale"][data-ambiance="console"][data-console="terminal"] {
+:root[data-mode="sombre"][data-lettres="onciale"][data-ambiance="console"][data-console="terminal"],
+.sur-nuit {
   color-scheme: dark;
   --ecriture: #fff;
   --color-navy: #0a1230;
@@ -295,6 +296,10 @@
   --chaleur-4-texte: var(--sur-couleur);
   --chaleur-5-texte: #0a1230;
   --chaleur-6-texte: #0a1230;
+}
+/* Un bloc posé sur une scène de nuit (l'accueil, 29 décembre 2026) : les mêmes couleurs dans les deux thèmes. */
+.sur-nuit {
+  color: var(--ecriture);
 }
 /* Le vert d'un terminal, clair sur le marine (9,6:1 sur une carte) : au QG, à la Direction, au guide et sur la Carte
    seulement, comme en clair. Posé sur toute la racine, il verdirait ce qui le lit avec un repli. */
@@ -2194,7 +2199,6 @@ main .fx-in,
 .fx-off #fx-sparks,
 .fx-off #fx-aurora,
 .fx-off #fx-progress,
-.fx-off [data-fx-hint],
 .fx-off .chart-sweep {
   display: none;
 }

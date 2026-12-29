@@ -214,7 +214,7 @@ test("au premier chargement d'un onglet, avec son salut, ni lui ni sa bulle ne c
 test("sa bulle ouverte passe le contrôle d'accessibilité", async ({ page }) => {
   await sansSalut(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/classement");
   await page.waitForLoadState("networkidle");
   await luiParler(page);
   await expect(bulle(page)).toBeVisible();
@@ -368,7 +368,7 @@ test("en prison, il attend au coin bas gauche sur toutes les pages, et un clic l
   page.on("request", (r) => {
     if (r.url().includes("/compagnon/prison.png")) planches.push(r.url());
   });
-  await page.goto("/");
+  await page.goto("/classement");
   await luiParler(page);
   await page.getByRole("button", { name: "En prison" }).click();
   await expect(compagnon(page)).toBeHidden();
@@ -488,10 +488,12 @@ test("« réduire les animations » : il reste debout à sa place, sans salut ni
 });
 
 test("il salue une fois par onglet, pas à chaque page", async ({ page }) => {
-  await page.goto("/");
+  // Il ne salue que d'une place où sa bulle ne couvre rien : une page dégagée, au téléphone comme à l'ordinateur.
+  await pageVide(page);
+  await page.goto("/classement");
   await expect(compagnon(page)).toHaveAttribute("data-bulle", "1", { timeout: 6_000 });
   await expect(parole(page)).not.toBeEmpty();
-  await page.goto("/classement");
+  await page.goto("/records");
   await expect(compagnon(page)).toBeVisible();
   await page.waitForTimeout(3_000);
   await expect(compagnon(page)).not.toHaveAttribute("data-bulle", "1");
@@ -648,7 +650,7 @@ test("le clavier d'un téléphone ou la page agrandie du bout des doigts l'effac
 
 test("ni à l'impression, ni en contraste élevé il ne gêne la lecture", async ({ page }) => {
   await sansSalut(page);
-  await page.goto("/");
+  await page.goto("/classement");
   await expect(compagnon(page)).toBeVisible();
   await page.emulateMedia({ media: "print" });
   await expect(compagnon(page)).toBeHidden();
@@ -671,7 +673,7 @@ test("un visiteur ne télécharge pas le dessin du Gaulois : deux petites images
     if (r.url().includes("/compagnon/depart-")) planches.push(r.url());
     if (r.url().includes("/compagnon/prison")) prisons.push(r.url());
   });
-  await page.goto("/");
+  await page.goto("/rejoindre");
   await expect(compagnon(page)).toBeVisible();
   await page.goto("/classement");
   await expect(compagnon(page)).toBeVisible();

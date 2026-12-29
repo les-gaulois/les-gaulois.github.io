@@ -1,0 +1,1447 @@
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- L'accueil en grandes scènes (maquette validée par le pilote le 29 décembre 2026) ---------- */
+/* Des scènes colorées, les mêmes dans les deux thèmes : fond marine, écriture blanche, titres en « GAL Pixels ». */
+.ac-conquete,
+.ac-bloc {
+  --ac-nuit: #0a1230;
+  --ac-rouge: #dc1c35;
+  --ac-pixels: "GAL Pixels", "Outfit Variable", system-ui, sans-serif;
+  --ac-relief: 0 0.05em 0 #060b20, 0 0.1em 0.5em #060b20b0;
+  color: var(--sur-couleur);
+}
+/* Le haut de la page : sous l'en-tête, qui flotte dessus. Un cran de molette, une étape ; la hauteur les contient toutes. */
+.ac-conquete {
+  position: relative;
+  height: calc(var(--gaulois) * 110px + 870px + 225svh);
+  margin-top: -4.75rem;
+  overflow-anchor: none;
+  background: #26496b;
+}
+@media (max-width: 39.99rem) {
+  .ac-conquete {
+    margin-top: -4rem;
+  }
+}
+.ac-fixe {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+}
+.ac-fixe::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#081226a6, #08122600 34%, #08122600 72%, #08122699);
+  pointer-events: none;
+}
+.ac-table {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: max(100vw, 200svh);
+  aspect-ratio: 2;
+}
+.ac-table > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+.ac-eclair {
+  position: absolute;
+  inset: 0;
+  background: #fff4d0;
+  opacity: 0;
+  pointer-events: none;
+}
+.ac-titre {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 11svh;
+  translate: -50% 0;
+  width: min(92vw, calc(46svh * var(--ratio, 4)), 93.75rem);
+  color: inherit;
+  text-align: center;
+  line-height: 0;
+}
+.ac-titre canvas {
+  display: none;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.ac-titre span {
+  font: 700 clamp(3.5rem, 13vw, 11rem) / 1 var(--ac-pixels);
+  letter-spacing: 0;
+  text-shadow: var(--ac-relief);
+}
+.prete .ac-titre canvas {
+  display: block;
+}
+.prete .ac-titre span {
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.ac-heros {
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 0;
+  height: 84svh;
+  pointer-events: none;
+}
+.ac-heros canvas {
+  position: absolute;
+  left: 0;
+  bottom: calc(5svh + 58px);
+  width: 100%;
+  height: calc(84svh - 58px);
+  image-rendering: pixelated;
+}
+.ac-nomg {
+  position: absolute;
+  right: 0;
+  bottom: 5svh;
+  left: 0;
+  text-align: center;
+  text-shadow: var(--ac-relief);
+}
+.ac-nomg b {
+  display: block;
+  font: 700 2.375rem / 1.1 var(--ac-pixels);
+}
+.ac-nomg span {
+  color: #ffe27a;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.ac-mot {
+  position: absolute;
+  z-index: 4;
+  bottom: 5.5rem;
+  left: max(5vw, 1.25rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+.ac-b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: var(--ac-rouge);
+  color: var(--sur-couleur);
+  font: 600 1.0625rem / 1.2 var(--ac-pixels);
+  font-variant-ligatures: none;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.ac-b:hover {
+  background: #c01229;
+}
+.ac-b-contour {
+  background: #0a1230b8;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--sur-couleur) 55%, transparent);
+}
+.ac-b-contour:hover {
+  background: #1b2a66;
+}
+.ac-credit a {
+  color: #e4eafc;
+  font-size: 0.8125rem;
+  text-shadow: 0 1px 4px #060b20;
+}
+.ac-conquete :focus-visible,
+.ac-bloc :focus-visible {
+  outline: 3px solid #ffcb3a;
+  outline-offset: 3px;
+}
+.ac-devant {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+@media (max-width: 47.5rem) {
+  .ac-table {
+    translate: -52% -50%;
+  }
+  .ac-titre {
+    top: 10svh;
+    width: 96vw;
+  }
+  .ac-heros {
+    height: 86svh;
+  }
+  .ac-heros canvas {
+    bottom: 228px;
+    height: calc(86svh - 300px);
+  }
+  .ac-nomg {
+    bottom: 168px;
+  }
+  .ac-nomg b {
+    font-size: 1.875rem;
+  }
+  .ac-mot {
+    right: 1.25rem;
+    bottom: 1rem;
+    align-items: stretch;
+    text-align: center;
+  }
+}
+/* Une scène pleine largeur, sur un paysage du jeu. */
+.ac-bloc {
+  position: relative;
+  padding: clamp(6rem, 12vw, 10.5rem) max(5vw, 1.25rem);
+  overflow: clip;
+  background: var(--ac-nuit);
+}
+.ac-bloc > * {
+  position: relative;
+}
+.ac-bloc > .ac-fond {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.ac-fond canvas {
+  display: block;
+  max-width: none;
+  image-rendering: pixelated;
+}
+.ac-fond::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#0a1230b0, #0a123038 45%, #0a123070);
+}
+.ac-h2 {
+  color: inherit;
+  font: 700 clamp(1.875rem, 4.6vw, 4.5rem) / 1 var(--ac-pixels);
+  font-variant-ligatures: none;
+  text-shadow: var(--ac-relief);
+  text-wrap: balance;
+}
+/* Les vocaux. */
+.ac-voc-grille {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-items: center;
+  max-width: 93.75rem;
+  min-height: max(calc(100svh - 14.375rem), 32rem);
+  margin-inline: auto;
+}
+.ac-voc-gauche {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.5rem;
+  min-width: 0;
+}
+.ac-voc-ligne {
+  font-size: 1.1875rem;
+  text-shadow: 0 1px 0 #081226, 0 0 10px #081226;
+}
+.ac-voc-ligne::before {
+  content: "";
+  display: inline-block;
+  width: 0.6875rem;
+  height: 0.6875rem;
+  margin-right: 0.625rem;
+  border-radius: 50%;
+  background: #43c981;
+}
+.ac-voc-photo {
+  position: relative;
+  align-self: stretch;
+  margin-top: auto;
+}
+.ac-voc-un {
+  position: absolute;
+  inset: 0;
+}
+.ac-voc-un canvas {
+  position: absolute;
+  max-width: none;
+  image-rendering: pixelated;
+  animation: ac-souffle 3.6s steps(2) infinite;
+  animation-delay: calc(var(--n) * -0.7s);
+}
+.ac-voc-un canvas + canvas {
+  animation-duration: 2.6s;
+}
+@keyframes ac-souffle {
+  50% {
+    transform: translateY(3px);
+  }
+}
+.ac-voc-un canvas[data-inconnu],
+.ac-voc-rond canvas[data-inconnu] {
+  filter: brightness(0) invert(0.32) sepia(0.5) saturate(4) hue-rotate(190deg);
+}
+.ac-voc-un b {
+  position: absolute;
+  z-index: 4;
+  translate: -50% 0;
+  overflow: hidden;
+  padding: 0.1875rem 0.625rem;
+  border-radius: 0.3125rem;
+  background: #0a1230e6;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ac-voc-serveur {
+  overflow: hidden;
+  border: 1px solid #6f83c9;
+  border-radius: 0.625rem;
+  background: #0a1230f2;
+}
+.ac-voc-serveur ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ac-voc-entete {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid #2b3a72;
+  font: 600 1.1875rem / 1.2 var(--ac-pixels);
+}
+.ac-voc-serveur .ac-voc-salons {
+  max-height: 38rem;
+  overflow-y: auto;
+  padding: 0.5rem 0.5rem 0.75rem;
+}
+.ac-voc-salon {
+  display: flex;
+  align-items: center;
+  gap: 0.5625rem;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border-radius: 0.375rem;
+  color: #b9c5e8;
+  font-weight: 500;
+  text-decoration: none;
+}
+.ac-voc-salon > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ac-voc-salon:hover {
+  background: #1f2c60;
+}
+.ac-voc-salon:hover,
+[data-actif] > .ac-voc-salon {
+  color: var(--sur-couleur);
+}
+[data-actif] > .ac-voc-salon svg {
+  color: #43c981;
+}
+.ac-voc-jauge {
+  display: flex;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #22306a;
+  color: var(--sur-couleur);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+}
+.ac-voc-jauge > * {
+  padding: 0 0.625rem;
+  font-style: normal;
+}
+.ac-voc-jauge i {
+  background: #34478c;
+}
+.ac-voc-salons ul {
+  padding: 0.125rem 0 0.625rem 2.375rem;
+}
+.ac-voc-salons ul li {
+  display: flex;
+  align-items: center;
+  gap: 0.6875rem;
+  min-height: 3rem;
+  padding: 0 0.5rem;
+}
+.ac-voc-salons ul li > span:nth-child(2) {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ac-voc-rond {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--c);
+}
+.ac-voc-rond canvas {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  max-width: none;
+  image-rendering: pixelated;
+}
+.ac-voc-salons em {
+  padding: 0 0.5625rem;
+  border-radius: 99px;
+  background: #d91228;
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.375rem;
+}
+.ac-voc-releve {
+  padding: 0.625rem 1rem;
+  border-top: 1px solid #2b3a72;
+  color: #b9c5e8;
+  font-size: 0.875rem;
+}
+@media (min-width: 61.3rem) {
+  .ac-voc-grille[data-releve] {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 27.5rem);
+    gap: 5vw;
+  }
+  [data-releve] .ac-voc-gauche {
+    align-self: stretch;
+  }
+}
+@media (max-width: 61.29rem) {
+  .ac-voc-grille {
+    gap: 2rem;
+    min-height: 0;
+  }
+}
+/* Les huit jeux : la bande avance avec la molette ; sans script, elle se fait défiler à la main. */
+.ac-jeux {
+  padding: 0;
+  overflow: visible;
+}
+.ac-jeux-fixe {
+  position: relative;
+  height: 100svh;
+  overflow: auto hidden;
+  padding: 5.5rem 0 5.25rem;
+}
+/* La hauteur est connue d'avance (onze largeurs de jeu, le casino en prend quatre) : la page ne s'allonge pas après coup. */
+@media (scripting: enabled) {
+  .ac-jeux-course {
+    height: calc(100svh + min(86vw, 70rem) * 11 + 7.875rem + 2 * max(5vw, 1.25rem) - 100vw);
+  }
+  .ac-jeux-fixe {
+    position: sticky;
+    top: 0;
+    overflow: hidden;
+  }
+}
+.ac-jeux-piste {
+  position: relative;
+  display: flex;
+  gap: 1.125rem;
+  width: max-content;
+  height: 100%;
+  margin: 0;
+  padding: 0 max(5vw, 1.25rem);
+  list-style: none;
+  will-change: transform;
+}
+.ac-jeu {
+  --un: min(86vw, 70rem);
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  width: var(--un);
+  border-radius: 1.125rem;
+  background: var(--ac-nuit);
+  box-shadow: inset 0 0 0 1px #6f83c9;
+}
+.ac-jeu[data-jeu="casino"] {
+  width: calc(var(--un) * 4);
+}
+.ac-jeu > a {
+  position: absolute;
+  inset: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.ac-jeu > a:focus-visible {
+  outline-offset: -5px;
+}
+.ac-jeu .hv-scene,
+.ac-jeu .hv-scene > canvas,
+.ac-jeu-toile {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.ac-jeu .hv-carte-tiree {
+  position: absolute;
+  top: 54%;
+  left: 50%;
+  visibility: hidden;
+}
+.ac-jeu-mots {
+  position: absolute;
+  z-index: 60;
+  inset: 0 auto auto 0;
+  display: block;
+  width: var(--un);
+  padding: clamp(1.25rem, 3vw, 2.375rem) clamp(1.25rem, 3vw, 2.625rem) 4.375rem;
+  background: linear-gradient(#070d24e6, #070d2400);
+  transform: translateX(var(--dep, 0));
+}
+.ac-jeu-mots b {
+  display: block;
+}
+.ac-jeu-mots > span {
+  display: block;
+  max-width: 34em;
+  margin-top: 0.625rem;
+  font-size: clamp(1rem, 1.5vw, 1.3125rem);
+  text-shadow: 0 1px 6px #060b20;
+}
+.ac-jeux-points {
+  position: absolute;
+  right: 0;
+  bottom: 2.5rem;
+  left: 0;
+  display: none;
+  justify-content: center;
+  gap: 0.5rem;
+}
+[data-vif] .ac-jeux-points {
+  display: flex;
+}
+.ac-jeux-points i {
+  width: 1.625rem;
+  height: 0.3125rem;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--sur-couleur) 35%, transparent);
+}
+.ac-jeux-points i[data-vu] {
+  width: 2.875rem;
+  background: var(--sur-couleur);
+}
+.ac-ronde {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  perspective: 1400px;
+}
+.ac-ronde > i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 190px;
+  height: 266px;
+  font-style: normal;
+  will-change: transform;
+}
+.ac-ronde > canvas {
+  position: absolute;
+  z-index: 55;
+  top: 58.5%;
+  left: 50%;
+  height: 33%;
+  image-rendering: pixelated;
+  transform: translate(-50%, -100%);
+}
+/* Les cartes à collectionner. */
+.ac-cartes {
+  padding-inline: 0;
+  background: linear-gradient(#7d0d20, #b3142d 60%, #7d0d20);
+}
+.ac-cartes-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-inline: max(5vw, 1.25rem);
+}
+.ac-filtres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.75rem 0 2.25rem;
+  padding-inline: max(5vw, 1.25rem);
+}
+.ac-filtres button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5625rem;
+  min-height: 2.875rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: #0a1230b0;
+  color: var(--sur-couleur);
+  font: 600 1rem / 1.2 var(--ac-pixels);
+  cursor: pointer;
+}
+.ac-filtres button::before {
+  content: "";
+  width: 0.6875rem;
+  height: 0.6875rem;
+  background: var(--r, currentcolor);
+  rotate: 45deg;
+}
+.ac-filtres em {
+  font-style: normal;
+  opacity: 0.8;
+}
+.ac-filtres button:hover {
+  background: var(--ac-nuit);
+}
+.ac-filtres button[aria-pressed="true"] {
+  background: var(--sur-couleur);
+  color: #0a1230;
+}
+.ac-mur {
+  overflow: hidden;
+}
+.ac-rang {
+  display: flex;
+  gap: 1rem;
+  width: max-content;
+  padding: 0.5625rem 0;
+  animation: ac-file 110s linear infinite;
+}
+.ac-rang:nth-child(even) {
+  animation-direction: reverse;
+}
+.ac-mur:hover .ac-rang,
+.ac-mur:focus-within .ac-rang {
+  animation-play-state: paused;
+}
+@keyframes ac-file {
+  to {
+    transform: translateX(calc(-50% - 0.5rem));
+  }
+}
+.ac-carte {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 0.25s;
+}
+.ac-carte:hover,
+.ac-carte:focus-visible {
+  z-index: 3;
+  transform: translateY(-10px) scale(1.06);
+}
+.ac-triees {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--large));
+  justify-content: center;
+  gap: clamp(0.875rem, 1.5vw, 1.25rem);
+  padding-inline: max(2vw, 0.75rem);
+}
+.ac-triees p {
+  grid-column: 1 / -1;
+  text-align: center;
+}
+.ac-tirage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  background: #070d24f0;
+  color: var(--sur-couleur);
+}
+.ac-tirage[open] {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.375rem;
+}
+.ac-tirage p {
+  display: flex;
+  gap: 0.75rem;
+}
+.ac-tiree {
+  animation: ac-donne 0.85s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+@keyframes ac-donne {
+  from {
+    transform: perspective(1100px) rotateY(540deg) scale(0.4);
+  }
+}
+/* Le classement : trois pierres, puis les huit premiers clans. */
+.ac-milieu {
+  text-align: center;
+}
+.ac-bas {
+  margin-top: 2rem;
+}
+.ac-note {
+  margin-top: 1rem;
+  color: #e4eafc;
+  font-size: 0.9375rem;
+  text-shadow: 0 1px 6px #060b20;
+}
+.ac-marches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+  max-width: 62.5rem;
+  margin: 3.5rem auto 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+.ac-marches [data-marche="2"] {
+  order: -1;
+}
+.ac-marches b {
+  display: block;
+  margin-bottom: 0.75rem;
+  font: 700 clamp(1.25rem, 2.6vw, 2.25rem) / 1 var(--ac-pixels);
+  text-shadow: var(--ac-relief);
+}
+.ac-marches li > div {
+  height: clamp(8.75rem, 15vw, 11.125rem);
+  padding: 1.375rem 0.5rem;
+  border-radius: 0.75rem 0.75rem 0 0;
+  background: linear-gradient(#5a6ba8, #1c2a63);
+  transform-origin: bottom;
+}
+.ac-marches [data-marche="1"] > div {
+  height: clamp(13.125rem, 25vw, 18.75rem);
+  background: linear-gradient(#a86c08, #6a4007);
+}
+.ac-marches [data-marche="2"] > div {
+  height: clamp(10.5rem, 19vw, 14.125rem);
+}
+.ac-marches [data-nous] > div {
+  background: linear-gradient(#d91d38, #7a0c1f);
+}
+.ac-marches em {
+  font-style: normal;
+  font-weight: 700;
+}
+.ac-marches strong {
+  display: block;
+  font: 700 clamp(1.375rem, 3.6vw, 3.125rem) / 1.1 var(--ac-pixels);
+}
+.ac-porteurs {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-bottom: 0.5rem;
+}
+.ac-porteurs img {
+  --k: 1px;
+  width: calc(var(--l) * var(--k));
+  max-width: none;
+  height: auto;
+  margin-inline: calc(var(--k) * -5);
+  image-rendering: pixelated;
+}
+@media (min-width: 47.5rem) {
+  .ac-porteurs img {
+    --k: 2px;
+  }
+}
+.ac-marches[data-attend=""] li > div {
+  transform: scaleY(0);
+}
+.ac-marches[data-attend="vu"] li > div {
+  animation: ac-pousse 0.9s cubic-bezier(0.2, 1.1, 0.3, 1) backwards;
+}
+.ac-marches[data-attend="vu"] [data-marche="2"] > div {
+  animation-delay: 0.12s;
+}
+.ac-marches[data-attend="vu"] [data-marche="1"] > div {
+  animation-delay: 0.25s;
+}
+@keyframes ac-pousse {
+  from {
+    transform: scaleY(0);
+  }
+}
+.ac-tableau {
+  overflow: hidden;
+  max-width: 82.5rem;
+  margin-inline: auto;
+  border-radius: 0.875rem;
+  background: #0a1230f0;
+  box-shadow: inset 0 0 0 1px #6f83c9;
+}
+.ac-tableau table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.ac-tableau :is(td, th) {
+  height: 3.25rem;
+  padding: 0 0.625rem;
+  text-align: right;
+}
+.ac-tableau :is(td, th):nth-child(-n + 2) {
+  text-align: left;
+}
+.ac-tableau thead th {
+  color: #b9c5e8;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.ac-tableau tbody :is(td, th) {
+  border-top: 1px solid #22306a;
+}
+.ac-tableau tbody th {
+  font-weight: 800;
+}
+.ac-tableau [data-nous] :is(td, th) {
+  border-color: var(--ac-rouge);
+  background: var(--ac-rouge);
+  font-weight: 800;
+}
+.ac-points {
+  width: 34%;
+}
+.ac-points span {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.875rem;
+  font-weight: 700;
+}
+.ac-points span::before {
+  content: "";
+  flex: 1;
+  height: 0.875rem;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #3f63f0, #7f9cff) 0 / var(--w) 100% no-repeat;
+}
+[data-nous] .ac-points span::before,
+[data-nous].ac-points span::before {
+  background-image: linear-gradient(90deg, #ffb42e, #ffe27a);
+}
+@media (max-width: 47.49rem) {
+  .ac-large-seul {
+    display: none;
+  }
+}
+@media (min-width: 47.5rem) {
+  .ac-tableau :is(td, th) {
+    padding: 0 1rem;
+    font-size: 1.125rem;
+  }
+}
+/* Ce qui est à chacun. */
+.ac-moi-pile {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  max-width: 82.5rem;
+  margin-inline: auto;
+}
+.ac-moi .ac-h2 {
+  font-size: clamp(1.75rem, 3vw, 2.75rem);
+}
+/* Tout OpenFront, vu par le clan : des scènes de plein écran, à la suite ; le script les empile et les fait défiler. */
+.ac-voyage {
+  --ac-pixels: "GAL Pixels", "Outfit Variable", system-ui, sans-serif;
+  --ac-relief: 0 0.05em 0 #060b20, 0 0.1em 0.5em #060b20b0;
+  position: relative;
+  background: #0a1230;
+  color: var(--sur-couleur);
+}
+.ac-voyage :focus-visible {
+  outline: 3px solid #ffcb3a;
+  outline-offset: 3px;
+}
+.ac-voy-titre {
+  display: grid;
+  place-content: center;
+  height: 13.125rem;
+  padding-inline: max(5vw, 1.25rem);
+  text-align: center;
+}
+.ac-voy-cale {
+  position: relative;
+  overflow: hidden;
+}
+.ac-sc {
+  position: relative;
+  overflow: hidden;
+  height: 100svh;
+  background: #0a1230;
+}
+@media (scripting: enabled) {
+  .ac-voyage:not([data-plat]) {
+    height: calc(var(--ecrans) * 100svh + 13.125rem);
+  }
+  .ac-voyage:not([data-plat]) .ac-voy-cale {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+  }
+  .ac-voyage:not([data-plat]) .ac-sc {
+    position: absolute;
+    inset: 0;
+    display: none;
+    backface-visibility: hidden;
+  }
+  .ac-voyage:not([data-plat]) .ac-sc:first-child {
+    display: block;
+  }
+}
+.ac-sc > canvas[data-voyage],
+.ac-sc[data-scene="replay"] > video,
+.ac-voy-passage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+.ac-sc[data-scene="replay"] > video {
+  object-fit: cover;
+}
+.ac-voy-passage {
+  z-index: 20;
+  pointer-events: none;
+}
+[data-plat] .ac-voy-passage,
+[data-plat] .ac-voy-etapes {
+  display: none;
+}
+.ac-sc::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(100deg, #070d24c0, #070d2400 46%);
+  pointer-events: none;
+}
+.ac-sc[data-scene="replay"]::before {
+  background: linear-gradient(15deg, #070d24e0, #070d2400 45%);
+}
+.ac-leg {
+  position: absolute;
+  z-index: 6;
+  top: 7rem;
+  left: max(5vw, 1.25rem);
+  max-width: 36vw;
+  color: inherit;
+  text-decoration: none;
+}
+.ac-leg h3 {
+  color: inherit;
+  font: 700 clamp(1.875rem, 4.5vw, 4.25rem) / 1 var(--ac-pixels);
+  font-variant-ligatures: none;
+  text-shadow: var(--ac-relief);
+  text-wrap: balance;
+}
+.ac-leg span {
+  display: block;
+  margin-top: 0.75rem;
+  font-size: clamp(1rem, 1.45vw, 1.3125rem);
+  font-weight: 500;
+  line-height: 1.35;
+  text-shadow: 0 1px 2px #060b20, 0 0 10px #060b20, 0 0 18px #060b20;
+}
+.ac-leg i {
+  display: grid;
+  place-items: center;
+  width: 3.375rem;
+  height: 3.375rem;
+  margin-top: 1.125rem;
+  border-radius: 50%;
+  background: #dc1c35;
+  transition: translate 0.2s;
+}
+.ac-leg:hover i {
+  translate: 8px 0;
+}
+[data-scene="replay"] .ac-leg {
+  top: auto;
+  bottom: 4rem;
+  max-width: 62vw;
+}
+[data-scene="victoire"] .ac-leg {
+  max-width: 23vw;
+}
+[data-scene="victoire"] .ac-leg h3 {
+  font-size: clamp(1.75rem, 3.5vw, 3.5rem);
+}
+[data-scene="cartes"] .ac-leg {
+  max-width: 62vw;
+}
+[data-scene="cartes"] .ac-leg i {
+  display: none;
+}
+[data-scene="moments"] .ac-leg span {
+  max-width: 25vw;
+}
+[data-scene="utiles"] .ac-leg {
+  max-width: 25vw;
+}
+[data-scene="utiles"] .ac-leg span {
+  max-width: 17vw;
+}
+.ac-affiche {
+  position: absolute;
+  z-index: 3;
+  overflow: hidden;
+  height: auto;
+  border-radius: 1rem;
+  background: #0a1230;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sur-couleur) 19%, transparent), 0 24px 60px #04081ac0;
+}
+[data-scene="victoire"] .ac-affiche {
+  right: 4vw;
+  bottom: 5vh;
+  width: min(68vw, calc((100svh - 170px) * 1.571));
+}
+[data-affiche="flamme"] {
+  top: 52%;
+  left: 4vw;
+  width: min(36vw, 58svh);
+}
+[data-affiche="robot"] {
+  top: 17%;
+  right: 4vw;
+  width: min(48vw, 104svh);
+}
+/* Le fil du replay. */
+.ac-fil {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  width: clamp(18.75rem, 25vw, 23.75rem);
+  background: linear-gradient(90deg, #0a123000, #0a1230d8 22%);
+}
+.ac-fil ol {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.75rem 1.25rem 2.125rem 1.625rem;
+  list-style: none;
+}
+.ac-fil li {
+  --k: #8fd0ff;
+  display: grid;
+  grid-template-columns: 2.875rem 1fr;
+  align-items: center;
+  gap: 0.6875rem;
+  padding: 0.5rem 0.625rem 0.5rem 0.5rem;
+  border-radius: 0.625rem;
+  background: color-mix(in srgb, var(--k) 11%, #101c46);
+  color: #e6ecff;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+.ac-fil [data-genre="troupes"] {
+  --k: #7fe0a0;
+}
+.ac-fil [data-genre="or"] {
+  --k: #ffd23f;
+}
+.ac-fil [data-genre="elimination"] {
+  --k: #ff8c98;
+}
+.ac-fil [data-genre="bombe"] {
+  --k: #ff9d4a;
+}
+.ac-fil li > span {
+  display: grid;
+  overflow: hidden;
+  place-items: start center;
+  width: 2.875rem;
+  height: 2.875rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--k) 30%, #0a1230);
+}
+.ac-fil li img {
+  width: 4.75rem;
+  max-width: none;
+  height: auto;
+  image-rendering: pixelated;
+}
+.ac-fil li em {
+  align-self: center;
+  font: 700 1.5rem / 1 var(--ac-pixels);
+}
+.ac-fil li p b {
+  color: var(--sur-couleur);
+}
+.ac-fil li i {
+  color: var(--k);
+  font-style: normal;
+  font-weight: 700;
+}
+.ac-fil time {
+  float: right;
+  color: #b7c3e8;
+  font-size: 0.8125rem;
+}
+.ac-fil svg {
+  display: inline;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  color: var(--k);
+  vertical-align: -1.5px;
+}
+.ac-fil li[data-neuf] {
+  animation: ac-dit 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes ac-dit {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+/* /macarte et /gaulois : les vraies cartes du jeu, à la taille de l'écran. */
+.ac-mescartes {
+  position: absolute;
+  z-index: 3;
+  right: 4vw;
+  bottom: 6.5vh;
+  left: 4vw;
+  display: grid;
+  grid-template-columns: 172fr 136fr;
+  gap: 1.25rem;
+  width: min(92vw, 136svh);
+  margin-inline: auto;
+}
+.ac-commande {
+  overflow: hidden;
+  container-type: inline-size;
+  border-radius: 1rem;
+  background: linear-gradient(#1c2a66, #0e1740);
+  box-shadow: 0 0 0 1px #6f83c9;
+}
+.ac-commande > b {
+  display: block;
+  padding: 0.875rem 1.125rem 1rem;
+  background: #0a1230;
+  font: 600 1.75rem / 1.1 var(--ac-pixels);
+}
+.ac-alignees {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--pz) * 7);
+  padding: calc(var(--pz) * 6) 0;
+}
+.ac-trois {
+  --pz: calc(100cqw / 172);
+}
+.ac-large {
+  --pz: calc(100cqw / 136);
+}
+.ac-alignees > div {
+  flex: none;
+  width: calc(var(--pz) * 48);
+}
+/* La case se mesure sur le cadre de la commande, pas sur la carte. */
+.ac-alignees .podium-cartes {
+  display: block;
+  container-type: normal;
+  margin: 0;
+}
+.ac-alignees .podium-carte-case {
+  --px: var(--pz);
+  width: calc(var(--pz) * 48);
+  margin: 0;
+  padding: 0;
+  transform: none;
+}
+.ac-large > div,
+.ac-large .podium-carte-case,
+.ac-large .podium-carte-case .podium-carte {
+  width: calc(var(--pz) * 124);
+}
+.ac-large .podium-carte .podium-carte-fx {
+  object-fit: cover;
+}
+.ac-large .podium-carte .podium-carte-familier {
+  right: calc(var(--pz) * 41);
+}
+.ac-large .podium-carte .podium-carte-bas {
+  right: calc(var(--pz) * 32);
+  left: calc(var(--pz) * 32);
+}
+.ac-insigne {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--pz) * 11);
+  display: grid;
+  justify-items: center;
+  font: 600 calc(var(--pz) * 7) / 1 var(--ac-pixels);
+  text-shadow: 0 0 6px #060b20, 0 2px 0 #060b20;
+}
+.ac-insigne[data-cote="niveau"] {
+  left: calc(var(--pz) * 12);
+}
+.ac-insigne[data-cote="flamme"] {
+  right: calc(var(--pz) * 12);
+}
+.ac-insigne > svg {
+  width: calc(var(--pz) * 17);
+  height: auto;
+}
+.ac-insigne > canvas {
+  width: calc(var(--pz) * 11);
+  image-rendering: pixelated;
+}
+.ac-voy-etapes {
+  position: absolute;
+  z-index: 40;
+  right: 0;
+  bottom: 2px;
+  left: 0;
+  display: flex;
+  justify-content: center;
+}
+.ac-voy-etapes button {
+  width: 2.125rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.ac-voy-etapes button::before {
+  content: "";
+  display: block;
+  height: 0.375rem;
+  margin: 0 0.25rem;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--sur-couleur) 50%, transparent);
+  box-shadow: 0 0 0 2px #0a123080;
+}
+.ac-voy-etapes button[aria-current]::before {
+  height: 0.625rem;
+  background: var(--sur-couleur);
+}
+@media (max-aspect-ratio: 1/1) {
+  .ac-mescartes {
+    bottom: 2.875rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.625rem;
+    width: min(80vw, 46svh);
+  }
+  .ac-commande > b {
+    padding: 0.375rem 0.875rem 0.5rem;
+    font-size: 1.375rem;
+  }
+  .ac-trois {
+    --pz: calc(100cqw / 115);
+  }
+  .ac-trois > div:nth-child(3) {
+    display: none;
+  }
+  .ac-sc .ac-leg {
+    max-width: 90vw;
+  }
+  .ac-sc .ac-leg span {
+    max-width: none;
+  }
+  .ac-leg i {
+    width: 2.875rem;
+    height: 2.875rem;
+    margin-top: 0.625rem;
+  }
+  .ac-sc::before,
+  .ac-sc[data-scene="replay"]::before {
+    background: linear-gradient(#070d24d0, #070d2400 40%);
+  }
+  [data-scene="replay"] .ac-leg {
+    top: 7rem;
+    bottom: auto;
+  }
+  .ac-fil {
+    top: auto;
+    left: 0;
+    width: auto;
+    height: 42%;
+    background: linear-gradient(#0a123000, #0a1230e8 18%);
+  }
+  [data-scene="victoire"] .ac-affiche {
+    top: 42%;
+    bottom: auto;
+    width: 92vw;
+  }
+  .ac-sc [data-affiche] {
+    right: auto;
+    left: 6vw;
+    width: 84vw;
+  }
+  [data-affiche="flamme"] {
+    top: 38%;
+  }
+  [data-affiche="robot"] {
+    top: 67%;
+  }
+}
+/* Plus on est de Gaulois, plus on gagne. */
+.ac-venir {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding-block: 0;
+}
+.ac-bloc > .ac-mat {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+.ac-venir-haut {
+  z-index: 2;
+  padding-top: clamp(6rem, 14svh, 9.375rem);
+}
+.ac-venir-haut h2 {
+  max-width: min(13em, 56vw);
+}
+.ac-dits {
+  min-height: 2.6em;
+  margin-top: 1.125rem;
+  font-size: clamp(1.125rem, 2vw, 1.5625rem);
+  text-shadow: 0 1px 6px #060b20;
+}
+.ac-dits b {
+  margin-right: 0.5rem;
+  color: #ffe27a;
+  font: 700 clamp(2.5rem, 5vw, 4.75rem) / 1 var(--ac-pixels);
+}
+.ac-tailles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  max-width: 35rem;
+  margin-top: 1rem;
+}
+.ac-tailles button {
+  min-width: 2.875rem;
+  min-height: 2.875rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: #0a1230c0;
+  color: var(--sur-couleur);
+  font: 600 1.0625rem / 1.2 var(--ac-pixels);
+  cursor: pointer;
+}
+.ac-tailles button:hover {
+  background: #1b2a66;
+}
+.ac-tailles button[aria-pressed="true"] {
+  background: var(--sur-couleur);
+  color: #0a1230;
+}
+@media (scripting: enabled) {
+  .ac-venir:not([data-vif]) [data-dit]:not(:first-child) {
+    display: none;
+  }
+}
+@media (scripting: none) {
+  .ac-tailles {
+    display: none;
+  }
+}
+.ac-venir-bas {
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-top: auto;
+  padding-block: 1.375rem 2.125rem;
+  color: #e4eafc;
+  font-size: 0.9375rem;
+  text-shadow: 0 1px 6px #060b20;
+}
+@media (max-width: 47.49rem) {
+  .ac-venir {
+    min-height: 58.75rem;
+  }
+  .ac-venir-haut h2 {
+    max-width: none;
+  }
+  .ac-bloc > .ac-mat {
+    inset: auto 0 0;
+    height: 26.875rem;
+  }
+}
+
+/* Les chiffres des scènes dessinées, en toutes lettres : lus par un lecteur d'écran, et montrés sans script. */
+.ac-entier {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (scripting: none) {
+  .ac-entier {
+    inset: 50% 1rem auto;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    text-align: center;
+    font-weight: 600;
+    color: var(--sur-couleur);
+  }
+}
+.ac-tirage .ac-exemple {
+  color: var(--sur-couleur);
+  font-size: 0.95rem;
+}

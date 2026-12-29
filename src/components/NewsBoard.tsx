@@ -116,7 +116,7 @@ export default function NewsBoard({ announcements, events, now, live = false }: 
   return (
     <section aria-label="Annonces et événements" data-testid="news-board">
       {/* Les annonces et les événements, deux parties : l'écart entre parties quand elles s'empilent sur téléphone. */}
-      <div class="grid gap-x-6 gap-y-section md:grid-cols-2">
+      <div class="grid gap-x-6 gap-y-8 md:grid-cols-2">
         {allAnnouncements.length > 0 && (
           <div>
             <h2 class="text-2xl">Annonces</h2>

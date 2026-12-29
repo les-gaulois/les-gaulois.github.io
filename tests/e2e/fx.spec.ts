@@ -174,13 +174,7 @@ test.describe("à la souris", () => {
     expect(errors, "aucune erreur JavaScript").toEqual([]);
   });
 
-  test("l'accueil montre une première conquête sans aucun clic", async ({ page }) => {
-    const [blue, red] = await Promise.all([seesTile(page, 20, 500, "blue"), seesTile(page, 1260, 500, "red")]);
-    expect(blue).toBe(true);
-    expect(red).toBe(true);
-  });
-
-  // Ces deux tests utilisent une page sans la conquête d'ouverture de l'accueil.
+  // L'accueil a sa propre conquête, sur toute la page : les vagues se regardent sur une page au fond libre.
   test("le clic gauche lance une vague bleue", async ({ page }) => {
     await page.goto("/rejoindre");
     await page.mouse.click(BACKGROUND.x, BACKGROUND.y);
@@ -267,6 +261,8 @@ test.describe("à la souris", () => {
   });
 
   test("les blocs s'inclinent sans s'allumer, puis tout revient", async ({ page }) => {
+    await page.goto("/records");
+    await page.waitForLoadState("networkidle");
     const stage = page.locator(".stage-blue");
     await centerOnScreen(stage);
     await blocksSettled(page);
@@ -286,6 +282,8 @@ test.describe("à la souris", () => {
   });
 
   test("une onde traverse le bloc cliqué", async ({ page }) => {
+    await page.goto("/records");
+    await page.waitForLoadState("networkidle");
     const stage = page.locator(".stage-blue");
     await centerOnScreen(stage);
     await blocksSettled(page);
@@ -306,73 +304,9 @@ test.describe("à la souris", () => {
     await expect.poll(painted, { timeout: 1000 }).toBeGreaterThan(1000);
   });
 
-  test("le guerrier de l'accueil prend du relief, tourne la tête vers le curseur et réagit aux deux boutons", async ({ page }) => {
-    const logo = page.locator("[data-fx-logo]");
-    const toile = page.locator(".holo-toile");
-    const bulle = page.locator(".holo-bulle");
-    // Le relief prend le relais du dessin à plat une fois ses colonnes tombées : le dessin garde sa place, caché.
-    await holoAwake(page);
-    await expect(toile).toBeVisible();
-    await expect(page.locator(".holo-logo")).toBeHidden();
-    // Il est bien dessiné : des milliers de pixels allumés sur la toile.
-    const lit = await toile.evaluate((el: HTMLCanvasElement) => {
-      const data = el.getContext("2d")!.getImageData(0, 0, el.width, el.height).data;
-      let count = 0;
-      for (let i = 3; i < data.length; i += 4) if (data[i]! > 60) count++;
-      return count;
-    });
-    expect(lit).toBeGreaterThan(5000);
-
-    // La tête se tourne vers le curseur : à gauche, à droite, en haut, en bas.
-    await page.mouse.move(60, 300, { steps: 4 });
-    await expect.poll(async () => (await holoPose(page))?.lacet ?? 0).toBeLessThan(-10);
-    await page.mouse.move(1275, 300, { steps: 4 });
-    await expect.poll(async () => (await holoPose(page))?.lacet ?? 0).toBeGreaterThan(5);
-    await page.mouse.move(1000, 2, { steps: 4 });
-    await expect.poll(async () => (await holoPose(page))?.tangage ?? 0).toBeGreaterThan(3);
-    await page.mouse.move(1000, 795, { steps: 4 });
-    await expect.poll(async () => (await holoPose(page))?.tangage ?? 0).toBeLessThan(-3);
-    // Elle tourne dans l'espace : le cadre du dessin, lui, n'est pas incliné à plat.
-    expect(await logo.evaluate((el: HTMLElement) => el.style.transform)).toBe("");
-
-    // Le logo flotte en permanence : on clique à ses coordonnées, sans attendre qu'il s'immobilise.
-    const box = (await logo.boundingBox())!;
-    const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-
-    /** Ce que dit la bulle, espaces ramenées à une seule. */
-    const said = async () => ((await bulle.textContent()) ?? "").replace(/\s+/g, " ").trim();
-
-    const pulse = seesScriptAnimation(logo);
-    await page.mouse.click(center.x, center.y);
-    expect(await pulse).toBe(true);
-    await expect(bulle).toHaveText(REACTIONS.clic[0]);
-    await expect.poll(() => logo.evaluate((el) => el.getAnimations().length)).toBe(0);
-    // Un second clic, une fois la première réponse lue : il ne redit pas la même, il en a d'autres. Un clic trop tôt
-    // ne change rien (une seconde et demie entre deux réponses, comptée en images) : on reclique jusqu'à la suivante.
-    await page.waitForTimeout(1600);
-    await expect(async () => {
-      await page.mouse.click(center.x, center.y);
-      await expect(bulle).not.toHaveText(REACTIONS.clic[0], { timeout: 700 });
-    }).toPass({ timeout: 10_000 });
-    expect(REACTIONS.clic.slice(1)).toContain(await said());
-    await expect.poll(() => logo.evaluate((el) => el.getAnimations().length)).toBe(0);
-
-    // Clic droit : le tour complet se fait dans l'espace, sans menu ; puis la tête revient.
-    await watchContextMenu(page);
-    await page.mouse.click(center.x, center.y, { button: "right" });
-    expect(await menuPrevented(page)).toBe(true);
-    await expect.poll(async () => (await holoPose(page))?.tour).toBe(true);
-    await expect(bulle).toHaveText(REACTIONS.tour[0]);
-    await expect.poll(async () => (await holoPose(page))?.tour, { timeout: 4000 }).toBe(false);
-    await expect.poll(async () => Math.abs((await holoPose(page))?.lacet ?? 99)).toBeLessThan(3);
-    // Un second tour : une autre réponse.
-    await page.mouse.click(center.x, center.y, { button: "right" });
-    await expect.poll(async () => (await holoPose(page))?.tour).toBe(true);
-    await expect(bulle).not.toHaveText(REACTIONS.tour[0]);
-    expect(REACTIONS.tour.slice(1)).toContain(await said());
-  });
-
   test("le guerrier parle dans sa bulle, lettre à lettre, sans rien dire aux lecteurs d'écran", async ({ page }) => {
+    await page.goto("/rejoindre");
+    await page.waitForLoadState("networkidle");
     const bulle = page.locator(".holo-bulle");
     // Dans la page publiée, la bulle est vide et cachée.
     await expect(bulle).toHaveAttribute("aria-hidden", "true");
@@ -398,6 +332,8 @@ test.describe("à la souris", () => {
   });
 
   test("la pause rend le dessin à plat et fait taire la bulle ; la reprise réveille le guerrier", async ({ page }) => {
+    await page.goto("/rejoindre");
+    await page.waitForLoadState("networkidle");
     const logo = page.locator("[data-fx-logo]");
     await holoAwake(page);
     await expect(page.locator(".holo-bulle")).toBeVisible({ timeout: 6000 });
@@ -482,7 +418,7 @@ test.describe("à la souris", () => {
   });
 
   test("les chiffres clés entrent déjà à la valeur collectée, en se levant doucement", async ({ page }) => {
-    const value = page.getByTestId("stat-card").nth(2).locator("[data-count]");
+    const value = page.locator("#course [data-count]").nth(2);
     const expected = await value.getAttribute("data-count");
     expect((await value.textContent())?.replace(/\D/g, "")).toBe(expected);
     // L'entrée se joue quand le chiffre arrive à l'écran : s'il y était dès le chargement, elle est déjà passée.
@@ -624,6 +560,8 @@ test.describe("à la souris", () => {
   });
 
   test("le bouton pause arrête tout, et le choix est conservé", async ({ page }) => {
+    await page.goto("/rejoindre");
+    await page.waitForLoadState("networkidle");
     await pauseButton(page).click();
     await expect(page.locator("html")).toHaveClass(/fx-off/);
     await expect(pauseButton(page)).toHaveAttribute("aria-pressed", "true");
@@ -688,7 +626,7 @@ for (const path of PAGES) {
 test("si le script échoue, les blocs s'affichent quand même", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Testé une seule fois.");
   await page.route("**/_astro/*script*", (route) => route.abort());
-  await page.goto("/");
+  await page.goto("/records");
   await expect(page.locator("html")).toHaveClass(/fx-entree/);
   await expect(page.locator(".stage-blue")).toHaveCSS("opacity", "1", { timeout: 1000 });
   // Un bloc sans entrée à lui entre par le fondu de la page, sans script.
@@ -754,7 +692,7 @@ for (const path of PAGES) {
 test("si le script du relief ne se charge pas, le guerrier reste à plat et suit le curseur comme les autres logos", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "La souris est testée sur desktop.");
   await page.route("**/_astro/holo*", (route) => route.abort());
-  await page.goto("/");
+  await page.goto("/rejoindre");
   await page.waitForLoadState("networkidle");
   const logo = page.locator("[data-fx-logo]");
   // Même après le temps de la chute : ni toile, ni bulle, le dessin est là.
@@ -795,7 +733,6 @@ test("au toucher, une pression lance une vague et aucun effet de survol n'appara
   test.skip(testInfo.project.name !== "mobile", "Le toucher est testé sur mobile.");
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await expect(page.locator("[data-fx-hint]")).toBeHidden();
   await page.touchscreen.tap(8, 300);
   expect(await seesTile(page, 8, 300, "blue")).toBe(true);
 });
@@ -804,13 +741,15 @@ test("au toucher, le guerrier flâne, puis regarde l'endroit touché ; sa bulle 
   test.skip(testInfo.project.name !== "mobile", "Le toucher est testé sur mobile.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto("/");
+  // Rejoindre ne montre le guerrier que sur un écran large : une tablette à l'horizontale, au doigt.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/rejoindre");
   await page.waitForLoadState("networkidle");
   await holoAwake(page);
   // Sans curseur, la tête tourne seule, lentement, de dix degrés au plus.
   await expect.poll(async () => Math.abs((await holoPose(page))?.lacet ?? 0), { timeout: 6000 }).toBeGreaterThan(1);
   expect(Math.abs((await holoPose(page))?.lacet ?? 99)).toBeLessThanOrEqual(10.5);
-  // La première réplique, entière dans l'écran du téléphone.
+  // La première réplique, entière dans l'écran.
   const bulle = page.locator(".holo-bulle");
   await expect(bulle).toBeVisible({ timeout: 6000 });
   await expect(bulle).toHaveText(REPLIQUES[0]!);
@@ -837,8 +776,9 @@ test("avec « réduire les animations », aucun effet n'est lancé", async ({ pa
   await watchContextMenu(page);
   await page.mouse.click(BACKGROUND.x, BACKGROUND.y, { button: "right" });
   expect(await menuPrevented(page)).toBe(false);
-  await expect(page.locator("[data-fx-hint]")).toBeHidden();
-  // Le guerrier reste le dessin à plat : ni toile en relief, ni bulle, même après le temps de sa chute.
+  // Sur Rejoindre, le guerrier reste le dessin à plat : ni toile en relief, ni bulle, même après le temps de sa chute.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/rejoindre");
   await page.waitForTimeout(3500);
   await expect(page.locator(".holo-toile")).toHaveCount(0);
   await expect(page.locator(".holo-logo")).toBeVisible();
@@ -857,7 +797,7 @@ for (const [mode, reducedMotion] of [
     await page.emulateMedia({ reducedMotion });
     // La valeur finale : le texte écrit au build, dans la page telle que le serveur l'envoie.
     const html = await (await page.request.get("/")).text();
-    const finals = [...html.matchAll(/<p\b[^>]*\sdata-count="[^"]*"[^>]*>([^<]*)<\/p>/g)].map((m) => (m[1] ?? "").replace(/\D/g, ""));
+    const finals = [...html.matchAll(/<strong\b[^>]*\sdata-count="[^"]*"[^>]*>([^<]*)<\/strong>/g)].map((m) => (m[1] ?? "").replace(/\D/g, ""));
     expect(finals.length).toBeGreaterThan(0);
     await page.goto("/");
     await page.waitForLoadState("networkidle");
@@ -880,18 +820,23 @@ test("avec la pause, un chiffre clé ne se lève pas et garde sa valeur", async 
   expect(changes).toBe(0);
   // Ni attente transparente hors de l'écran, ni entrée : le chiffre est là, tel quel.
   await expect(page.locator(".fx-count-wait, .fx-count-in")).toHaveCount(0);
-  await expect(page.getByTestId("stat-card").nth(1).locator("[data-count]")).toHaveCSS("opacity", "1");
+  await expect(page.locator("#course [data-count]").nth(1)).toHaveCSS("opacity", "1");
 });
 
 test("sans JavaScript, tout le contenu reste visible", async ({ browser }, testInfo) => {
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL: testInfo.project.use.baseURL });
   const page = await context.newPage();
   await page.goto("/");
-  await expect(page.getByTestId("stat-card")).toHaveCount(5);
+  await expect(page.locator("#course [data-count]")).toHaveCount(3);
   await expect(page.getByTestId("my-place")).toHaveCSS("opacity", "1");
   await expect(page.locator("[data-fx-toggle]")).toBeHidden();
   await expect(page.locator("#fx-territory")).toHaveCount(0);
+  // Le titre écrit, et toutes les scènes à la suite.
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  for (const scene of await page.locator(".ac-sc").all()) await expect(scene).toBeVisible();
   // Le guerrier est là, à plat ; sa bulle, vide, ne paraît pas.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/rejoindre");
   await expect(page.locator(".holo-logo")).toBeVisible();
   await expect(page.locator(".holo-bulle")).toBeHidden();
   await context.close();

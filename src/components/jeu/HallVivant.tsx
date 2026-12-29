@@ -188,7 +188,7 @@ export const arrete = (): boolean => document.documentElement.classList.contains
  * seconde, que sous le curseur ou au clavier (demande du pilote, 28 décembre 2026 : « ça fait une surcharge d'animations »).
  * L'hôte est l'élément `data-hote` qui la porte : la tuile, l'en-tête ou la carte du joueur.
  */
-function SceneVivante({ id, gens, enContinu = false }: { id: string; gens: readonly Tenue[]; /** L'en-tête d'une partie : sa scène joue tant qu'elle est à l'écran. */ enContinu?: boolean }) {
+export function SceneVivante({ id, gens, enContinu = false, enGrand = false }: { id: string; gens: readonly Tenue[]; /** L'en-tête d'une partie : sa scène joue tant qu'elle est à l'écran. */ enContinu?: boolean; /** Sur l'accueil, en grand : la scène garde sa hauteur en cases, ses cases grossissent. */ enGrand?: boolean }) {
   const toile = useRef<HTMLCanvasElement>(null);
   const boite = useRef<HTMLSpanElement>(null);
   const [carte, setCarte] = useState<{ nom: string; rarete: string; emplacement: keyof typeof OBJETS; objet: string } | null>(null);
@@ -205,7 +205,8 @@ function SceneVivante({ id, gens, enContinu = false }: { id: string; gens: reado
     const x = c.getContext("2d")!;
     const peindre = (): void => {
       // La loterie (trois marches) et le duel (les barres de vie) gardent leur hauteur : 150 et 108 cases au moins.
-      const echelle = Math.min(c.clientWidth > 420 ? 3 : 2, id === "loterie" ? c.clientHeight / 150 : id === "duel" ? c.clientHeight / 108 : id === "gaulois" ? c.clientHeight / 78 : 3);
+      const auHall = Math.min(c.clientWidth > 420 ? 3 : 2, id === "loterie" ? c.clientHeight / 150 : id === "duel" ? c.clientHeight / 108 : id === "gaulois" ? c.clientHeight / 78 : 3);
+      const echelle = enGrand ? Math.max(1, Math.min(Math.round(c.clientHeight / (id === "loterie" ? 195 : 168)), Math.floor(c.clientWidth / 166))) : auHall;
       const W = Math.ceil(c.clientWidth / echelle);
       const H = Math.ceil(c.clientHeight / echelle);
       if (!W || !H || !dessiner) return;
@@ -343,13 +344,13 @@ function SceneVivante({ id, gens, enContinu = false }: { id: string; gens: reado
       hote.removeEventListener("focusout", cesser);
       taille.disconnect();
     };
-  }, [id, cle, enContinu]);
+  }, [id, cle, enContinu, enGrand]);
   return (
     <span class="hv-scene" aria-hidden="true">
       <canvas ref={toile} />
       {id === "pochettes" && (
         <span ref={boite} class="hv-carte-tiree">
-          {carte && <CarteDeCosmetique key={carte.objet} nom={carte.nom} rarete={carte.rarete} cle={cleDeLObjet(carte.emplacement, carte.objet)} dessin={vignetteDeLObjet(carte.emplacement as never, carte.objet as never)} largeur={118} />}
+          {carte && <CarteDeCosmetique key={carte.objet} nom={carte.nom} rarete={carte.rarete} cle={cleDeLObjet(carte.emplacement, carte.objet)} dessin={vignetteDeLObjet(carte.emplacement as never, carte.objet as never)} largeur={enGrand ? 210 : 118} />}
         </span>
       )}
     </span>

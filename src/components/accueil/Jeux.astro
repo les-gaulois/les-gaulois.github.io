@@ -1,0 +1,12 @@
+---
+/** Les huit jeux de « Mon Gaulois » sur l'accueil (29 décembre 2026), avec les Gaulois du haut de la page. */
+import LesJeux from "./LesJeux";
+import type { GauloisDeLArene } from "../../lib/accueil-scenes";
+
+const { gaulois } = Astro.props as { gaulois: GauloisDeLArene[] };
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+
+<section id="jeux" class="ac-bloc ac-jeux" aria-label="Les jeux de Mon Gaulois">
+  <LesJeux client:visible={{ rootMargin: "600px" }} gens={gaulois.map((g) => g.tenue)} village={`${base}/village`} />
+</section>

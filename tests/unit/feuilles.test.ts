@@ -219,7 +219,9 @@ describe("les morceaux de la feuille de style", () => {
     const jetons = [...theme.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]!);
     // Chaque jeton du thème est employé quelque part dans la feuille ou le code : sinon, Tailwind ne l'écrit pas.
     const tout = [...TEXTES.values()].join("\n") + fichiersDuDossier("src").filter((f) => /\.(ts|tsx|astro)$/.test(f)).map((f) => readFileSync(f, "utf8")).join("\n");
-    for (const v of jetons) expect(tout.split(v).length - 1, `${v} n'est employé nulle part`).toBeGreaterThan(1);
+    // Un jeton d'écart (--spacing-section) sert par ses classes (mt-section, mb-section), sans que son nom soit écrit.
+    const parClasse = (v: string): boolean => v.startsWith("--spacing-") && new RegExp(`\\b(m|p)[tblrxy]?-${v.slice(10)}\\b`).test(tout);
+    for (const v of jetons) expect(tout.split(v).length > 2 || parClasse(v), `${v} n'est employé nulle part`).toBe(true);
   });
 
   it("les attributs de <html> ne viennent que de Base.astro, selon la règle que le test applique", () => {

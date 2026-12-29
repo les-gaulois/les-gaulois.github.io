@@ -1,12 +1,9 @@
 /**
- * Le jeu des Gaulois sur l'accueil (22 novembre 2026) : les paysages animés du jeu derrière « Ouvre ton premier booster » et
- * « Du commun au divin », et le défilement de « Du commun au divin ». Décoratif : rien n'y change une valeur. Les paysages
- * sont ceux de « Mon Gaulois » (`public/paysages/`, contrat dans src/lib/jeu/fonds-du-jeu.ts), chargés seulement quand leur
+ * Les paysages animés du jeu derrière les scènes de l'accueil (22 novembre puis 29 décembre 2026). Décoratif : rien n'y change
+ * une valeur. Ce sont ceux de « Mon Gaulois » (`public/paysages/`, contrat dans src/lib/jeu/fonds-du-jeu.ts), chargés seulement quand leur
  * bande approche, dessinés trente fois par seconde au plus, et figés par la pause de l'en-tête (`fx-off`), par « réduire
  * les animations », hors de l'écran et dans un onglet caché.
  */
-import { bourseDExemple } from "../lib/accueil-jeu";
-import { fmtInt } from "../lib/format";
 import { VERSION_DES_FONDS, estUnFond, toileDuFond, type FondDuJeu } from "../lib/jeu/fonds-du-jeu";
 
 declare global {
@@ -70,7 +67,9 @@ function monter(s: Scene): boolean {
   const l = s.hote.clientWidth;
   const h = s.hote.clientHeight;
   if (l < 2 || h < 2) return false;
-  const cle = `${l}x${h}|${sombre()}`;
+  // `data-nuit` : une scène toujours de nuit, dans les deux thèmes.
+  const nuit = sombre() || "nuit" in s.toile.dataset;
+  const cle = `${l}x${h}|${nuit}`;
   if (s.monte === cle) return true;
   const { largeur, hauteur, echelle } = toileDuFond(l, h);
   s.toile.width = largeur;
@@ -79,7 +78,7 @@ function monter(s: Scene): boolean {
   s.toile.style.height = `${hauteur * echelle}px`;
   s.ctx.imageSmoothingEnabled = false;
   try {
-    s.fond.monter({ largeur, hauteur, sombre: sombre(), echelle });
+    s.fond.monter({ largeur, hauteur, sombre: nuit, echelle });
     s.fond.dessiner(s.ctx, temps, souris);
   } catch (e) {
     s.casse = true;
@@ -151,93 +150,4 @@ if (scenes.length > 0) {
     requestAnimationFrame(boucle);
   };
   requestAnimationFrame(boucle);
-}
-
-// ---------- « Du commun au divin » : quatre étapes au fil du défilement ----------
-
-const piste = document.querySelector<HTMLElement>("[data-parcours]");
-const scene = piste?.querySelector<HTMLElement>(".accueil-parcours-scene") ?? null;
-if (piste && scene) {
-  // Sans ce script, les quatre étapes se lisent à la suite ; avec lui, la scène reste en place et suit le défilement.
-  piste.classList.add("accueil-parcours-vivant");
-  const etapes = [...piste.querySelectorAll<HTMLElement>(".accueil-parcours-etape")];
-  const plein = piste.querySelector<HTMLElement>("[data-parcours-plein]");
-  const stateres = piste.querySelector<HTMLElement>("[data-parcours-stateres]");
-  const points = piste.querySelector<HTMLElement>("[data-parcours-points]");
-  const motDesPoints = piste.querySelector<HTMLElement>("[data-parcours-mot]");
-  const boutons = [...piste.querySelectorAll<HTMLButtonElement>("[data-aller]")];
-  const sprites = [...piste.querySelectorAll<HTMLElement>(".accueil-echelle-sprite")];
-  const noms = [...piste.querySelectorAll<HTMLElement>(".accueil-echelle-nom")];
-  const marches = [...piste.querySelectorAll<HTMLElement>(".accueil-echelle li")];
-  let etapeVue = -1;
-  let marcheVue = -1;
-  let pointsVus = -1;
-
-  const part = (): number => {
-    const r = piste.getBoundingClientRect();
-    const course = Math.max(1, r.height - scene.clientHeight);
-    return Math.min(1, Math.max(0, -r.top / course));
-  };
-  const suivre = (): void => {
-    const p = part();
-    const etape = Math.min(3, Math.floor(p * 4));
-    const local = p * 4 - etape;
-    plein?.style.setProperty("--part", p.toFixed(3));
-    if (etape !== etapeVue) {
-      etapeVue = etape;
-      scene.dataset["etape"] = String(etape);
-      etapes.forEach((li, i) => li.classList.toggle("actif", i === etape));
-      boutons.forEach((b, i) => (i === etape ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current")));
-    }
-    if (etape === 1 && stateres && points) {
-      const b = bourseDExemple(local * 1.3);
-      if (b.points !== pointsVus) {
-        pointsVus = b.points;
-        stateres.textContent = fmtInt(b.stateres);
-        points.textContent = fmtInt(b.points);
-        if (motDesPoints) motDesPoints.textContent = b.points > 1 ? "points" : "point";
-      }
-    }
-    if (etape === 2 && sprites.length > 0) {
-      const marche = Math.min(sprites.length - 1, Math.floor(local * sprites.length));
-      if (marche !== marcheVue) {
-        marcheVue = marche;
-        sprites.forEach((s, i) => {
-          const oui = i === marche;
-          s.classList.toggle("actif", oui);
-          if (oui && !calme.matches) {
-            s.classList.remove("saut");
-            void s.offsetWidth;
-            s.classList.add("saut");
-          }
-        });
-        noms.forEach((n, i) => n.classList.toggle("actif", i === marche));
-        marches.forEach((m) => m.classList.toggle("actif", m.dataset["marche"] === String(marche)));
-      }
-    }
-  };
-  let prevu = false;
-  addEventListener(
-    "scroll",
-    () => {
-      if (prevu) return;
-      prevu = true;
-      requestAnimationFrame(() => {
-        prevu = false;
-        suivre();
-      });
-    },
-    { passive: true },
-  );
-  addEventListener("resize", suivre);
-  // Un clic sur une étape y mène : le haut de la piste, plus la part de cette étape.
-  for (const bouton of boutons) {
-    bouton.addEventListener("click", () => {
-      const k = Number(bouton.dataset["aller"]);
-      const r = piste.getBoundingClientRect();
-      const course = r.height - scene.clientHeight;
-      scrollTo({ top: scrollY + r.top + course * (k / 4 + 0.08), behavior: fige() ? "auto" : "smooth" });
-    });
-  }
-  suivre();
 }

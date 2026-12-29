@@ -1,0 +1,31 @@
+---
+/**
+ * « Plus on est de Gaulois, plus on gagne » (maquette validée par le pilote le 29 décembre 2026) : les Gaulois hissent le drapeau
+ * du clan à la hauteur de leur part de victoires (`groupStats`, src/lib/sessions.ts).
+ */
+import { clan } from "../../../config/clan";
+import type { GroupeDuMat } from "../../lib/accueil-voyage";
+import { frNumber } from "../../lib/nombre";
+import { fmtDate, fmtInt } from "../../lib/format";
+
+const { groupes } = Astro.props as { groupes: GroupeDuMat[] };
+const taux = frNumber({ maximumFractionDigits: 0 });
+---
+
+<section id="venir" class="ac-bloc ac-venir" aria-labelledby="venir-titre">
+  <div class="ac-fond"><canvas data-accueil-paysage="p4-sommets" data-nuit aria-hidden="true"></canvas></div>
+  <canvas class="ac-mat" role="img" aria-label="Des Gaulois hissent le drapeau du clan : plus ils sont nombreux, plus il monte"></canvas>
+  <div class="ac-venir-haut">
+    <h2 id="venir-titre" class="ac-h2">Plus on est de Gaulois, plus on gagne</h2>
+    <div class="ac-dits">
+      {groupes.map((g) => <p data-dit><b>{taux.format(g.taux)} %</b> de victoires {g.mot}, sur {fmtInt(g.parties)} parties</p>)}
+    </div>
+    <div class="ac-tailles" role="group" aria-label="Nombre de Gaulois dans la partie">
+      {groupes.map((g, i) => <button type="button" data-groupe={g.n} aria-pressed={i === 0 ? "true" : "false"}>{g.bouton}</button>)}
+    </div>
+  </div>
+  <div class="ac-venir-bas">
+    <a class="ac-b" href={clan.links.discord} rel="noopener">Rejoindre le Discord</a>
+    <p>Depuis le {fmtDate(clan.archiveStart)}. Un lien, pas une preuve.</p>
+  </div>
+</section>

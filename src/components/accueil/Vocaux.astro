@@ -1,0 +1,9 @@
+---
+/** La scène « N Gaulois en vocal » de l'accueil (29 décembre 2026) : le relevé des vocaux du clan, lu par VocauxDuClan.tsx. */
+import VocauxDuClan from "./VocauxDuClan";
+---
+
+<section id="vocaux" class="ac-bloc" aria-labelledby="vocaux-titre">
+  <div class="ac-fond"><canvas data-accueil-paysage="p1-camp" data-nuit aria-hidden="true"></canvas></div>
+  <VocauxDuClan client:visible={{ rootMargin: "400px" }} />
+</section>

@@ -48,7 +48,7 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   { fichier: "13-compagnon.css", pages: TOUTES },
   // La forge de « Mon Gaulois » ; le monde du village, qui partageait ce morceau, est retiré depuis le 15 novembre 2026.
   // « Mon compte » aussi : le vestiaire de l'inscription montre les plaques de la forge.
-  { fichier: "14-forge.css", pages: ["/compte", "/village", "/direction"] },
+  { fichier: "14-forge.css", pages: ["/", "/compte", "/village", "/direction"] },
   // Le lecteur des films de parties, « Revoir une partie » (15 novembre 2026).
   { fichier: "15-revoir.css", pages: ["/revoir", "/utiles", "/direction"] },
   // « Mon Gaulois » en écran de jeu (21 novembre 2026) : le kit en pixels (cadres, boutons, rubans, barres, icônes) et le
@@ -78,8 +78,6 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   { fichier: "23-jeu-duel-salles.css", pages: ["/village", "/direction"] },
   // Les cartes des cosmétiques (22 novembre 2026) : les cases du vestiaire en sont, et « Mon compte » les pose à l'inscription.
   { fichier: "24-cartes.css", pages: ["/", "/compte", "/village", "/direction"] },
-  // Le jeu des Gaulois sur l'accueil (22 novembre 2026) : « Ouvre ton premier booster » et « Du commun au divin ».
-  { fichier: "25-accueil-jeu.css", pages: ["/", "/direction"] },
   // « Le tableau » du duel (22 novembre 2026) : les duellistes de la semaine et de la saison, le podium, la cagnotte et ses
   // parts, l'entrée dans l'accueil du duel. Tout sous `.duel-jeu`, classes `dt-…` ; il reprend `.ds-img` des salles.
   { fichier: "26-jeu-duel-tableau.css", pages: ["/village", "/direction"] },
@@ -97,7 +95,7 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   { fichier: "30-jeu-main-boss.css", pages: ["/village", "/direction"] },
   // Les parties du clan de « Mon Gaulois » (28 novembre 2026), venues du QG : « Ensemble », « Pari », « Conseil ». Classes
   // `clan-…` (src/components/village/clan/).
-  { fichier: "31-jeu-clan.css", pages: ["/village", "/direction"] },
+  { fichier: "31-jeu-clan.css", pages: ["/", "/village", "/direction"] },
   // « La grande table » du casino (28 novembre 2026) : le poker en direct entre Gaulois, la table, ses sièges, la
   // file et le fil, le grand écran. Sous `.casino-jeu`, classes `gt-…`.
   { fichier: "32-jeu-grande-table.css", pages: ["/village", "/direction"] },
@@ -119,9 +117,11 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   // « La semaine du guerrier », en haut du pass (maquette validée le 27 décembre 2026). Classes `sg-…`, sur la route du pass.
   { fichier: "39-jeu-semaine.css", pages: ["/village", "/direction"] },
   // Le hall vivant de « Mon Gaulois » (maquette validée le 29 décembre 2026).
-  { fichier: "40-jeu-hall-vivant.css", pages: ["/village", "/direction"] },
+  { fichier: "40-jeu-hall-vivant.css", pages: ["/", "/village", "/direction"] },
   // L'en-tête et le menu en trois portes (refonte « grandes scènes », 29 décembre 2026).
   { fichier: "41-menu.css", pages: TOUTES },
+  // L'accueil en grandes scènes (maquette validée le 29 décembre 2026). Classes `ac-…`.
+  { fichier: "42-accueil-scenes.css", pages: ["/", "/direction"] },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */

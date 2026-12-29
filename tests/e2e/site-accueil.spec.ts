@@ -4,13 +4,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { clan } from "../../config/clan";
 import { accueilFacts, accueilImageAlt, accueilRanking } from "../../src/lib/accueil-image";
 import { GazetteFonts } from "../../src/lib/gazette-image";
-import { portraitDeCarte } from "../../src/lib/gaulois-site";
-import { cartesDuPodium, legendeDuPodium } from "../../src/lib/cartes-podium";
 import { loadTerritoryReadings, loadHistory, loadMembers, loadMemberWeeks, loadMeta, loadNouveautes, loadSessions } from "../../src/lib/data";
-import { fmtCount, fmtScore } from "../../src/lib/format";
+import { fmtInt, fmtRank, fmtScore } from "../../src/lib/format";
 import type { LeaderboardEntry } from "../../src/lib/schemas";
 import { withOfficialRanks } from "../../src/lib/stats";
-import { gazetteEditions, playersPeriod, weekLabel } from "../../src/lib/gazette";
+import { gazetteEditions } from "../../src/lib/gazette";
 import { placeOf } from "../../src/lib/members";
 import { meVisitLines } from "../../src/lib/moi-visite";
 import { headlineCount, isForPlayers, newsDays, newsMarker, NOUVEAUTES_KEY, splitDays } from "../../src/lib/nouveautes";
@@ -31,14 +29,22 @@ test("l'accueil n'affiche que des données collectées", async ({ page }) => {
   const below = clans[me?.rank ?? 0];
   // Les écarts avec les voisins ont leur page (le classement, Nos rivaux) : l'accueil y renvoie sans les recopier.
   await expect(page.getByTestId("home-race")).toHaveCount(0);
-  const ranking = page.locator("#classement-clan");
+  const ranking = page.locator("#course");
   for (const near of [above, below]) {
     if (me && near) await expect(ranking).not.toContainText(fmtScore(Math.abs(near.weightedWins - me.weightedWins)));
   }
-  if (me && (above || below)) await expect(ranking.getByTestId("home-rivals")).toHaveAttribute("href", /\/rivaux$/);
-  await expect(ranking.getByRole("link", { name: "Voir le classement complet" })).toHaveAttribute("href", /\/classement$/);
+  // Le rang, les points et les huit premiers clans : ceux de l'API, tels quels.
+  if (me) await expect(ranking.getByRole("heading", { level: 2 })).toHaveText(`${fmtRank(me.rank)} clan d'OpenFront`);
+  const lignes = ranking.getByTestId("course-clan");
+  const attendus = clans.slice(0, 8);
+  await expect(lignes).toHaveCount(attendus.length + (me && me.rank > 8 ? 1 : 0));
+  for (const [i, c] of attendus.entries()) {
+    await expect(lignes.nth(i).getByRole("rowheader")).toHaveText(c.clanTag);
+    await expect(lignes.nth(i)).toContainText(fmtInt(Math.round(c.weightedWins)));
+  }
+  await expect(ranking.getByRole("link", { name: "Voir tout le classement" })).toHaveAttribute("href", /\/classement$/);
   // Retirés le 22 novembre 2026, à la demande du pilote : les portes de la Carte et du village, la semaine et l'appel à rejoindre.
-  for (const id of ["home-week", "home-map", "home-village", "home-join"]) await expect(page.getByTestId(id)).toHaveCount(0);
+  for (const id of ["home-week", "home-map", "home-village", "home-join", "home-booster", "home-parcours"]) await expect(page.getByTestId(id)).toHaveCount(0);
 });
 
 test("l'accueil donne le classement avant Ma place, et remonte Ma place pour qui a dit « C'est moi »", async ({ page }) => {
@@ -46,8 +52,8 @@ test("l'accueil donne le classement avant Ma place, et remonte Ma place pour qui
   const at = (list: string[], text: string) => list.findIndex((t) => t.includes(text));
   await page.goto("/");
   const visitor = await titles();
-  expect(at(visitor, "Le clan au classement officiel")).toBeGreaterThanOrEqual(0);
-  expect(at(visitor, "Le clan au classement officiel")).toBeLessThan(at(visitor, "Ma place dans le clan"));
+  expect(at(visitor, "clan d'OpenFront")).toBeGreaterThanOrEqual(0);
+  expect(at(visitor, "clan d'OpenFront")).toBeLessThan(at(visitor, "Ma place dans le clan"));
 
   const named = members.members.find((m: { username: string | null; publicId: string | null; team: unknown }) => m.username && m.publicId && m.team);
   await page.evaluate((id) => localStorage.setItem("gal-moi", id), named.publicId);
@@ -55,10 +61,10 @@ test("l'accueil donne le classement avant Ma place, et remonte Ma place pour qui
   await hydrated(page);
   // Déplacée dans la page, pas seulement à l'écran : le clavier et les lecteurs d'écran la trouvent aussi avant le classement.
   const member = await titles();
-  expect(at(member, "Ma place dans le clan")).toBeLessThan(at(member, "Le clan au classement officiel"));
+  expect(at(member, "Ma place dans le clan")).toBeLessThan(at(member, "clan d'OpenFront"));
   await expect(page.getByTestId("my-place-result")).toContainText(named.username);
   const row = (await page.getByTestId("home-me-row").boundingBox())!;
-  const ranking = (await page.locator("#classement-clan").boundingBox())!;
+  const ranking = (await page.locator("#course").boundingBox())!;
   expect(row.y + row.height).toBeLessThanOrEqual(ranking.y);
 });
 
@@ -279,25 +285,4 @@ test("un pseudo retenu qui n'est plus dans la liste publique n'est plus gardé",
   await expect(page.getByTestId("my-place-gone")).toBeVisible();
   await expect(page.getByLabel("Votre pseudo dans le jeu")).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("gal-moi"))).toBeNull();
-});
-
-test("les cartes du podium de l'accueil reprennent la dernière gazette, sans rien inventer", async ({ page }) => {
-  const meta = loadMeta();
-  const latest = gazetteEditions({ sessions: loadSessions(), history: loadHistory(), territory: loadTerritoryReadings(), weekTops: loadMemberWeeks().tops, members: loadMembers(), archiveStart: clan.archiveStart, completeThrough: meta.sessions.completeThrough })[0];
-  await page.goto("/");
-  // Les cartes paraissent dès qu'un joueur du podium a son Gaulois relevé (src/lib/cartes-podium.ts) ; sinon, le guerrier reste.
-  if (cartesDuPodium(latest?.players, portraitDeCarte, () => null) === null) {
-    await expect(page.getByTestId("hero-podium")).toHaveCount(0);
-    return;
-  }
-  if (!latest?.players) throw new Error("des cartes sans podium");
-  // Mêmes joueurs, mêmes victoires, même lien vers la fiche, même période que le podium de la gazette.
-  await expect(page.getByTestId("hero-card")).toHaveCount(latest.players.length);
-  for (const player of latest.players) {
-    const carte = page.locator(`[data-testid="hero-card"][href="/membres/${encodeURIComponent(player.id)}"]`);
-    await expect(carte).toHaveCount(1);
-    await expect(carte).toContainText(player.username);
-    await expect(carte).toContainText(fmtCount(player.wins, "victoire"));
-  }
-  await expect(page.getByTestId("hero-podium-legende")).toHaveText(legendeDuPodium(playersPeriod(latest), weekLabel(latest)));
 });
