@@ -1,6 +1,6 @@
 import { gzipSync } from "node:zlib";
 import sharp from "sharp";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { Bilan30Jours } from "../../src/lib/bilan-30-jours";
 import { COULEUR_EQUIPE, COULEUR_GAULOIS, EtatFinalMeta, type EtatFinal, type Rgb } from "../../src/lib/carte-finale";
 import { GazetteFonts, type CardText } from "../../src/lib/gazette-image";
@@ -345,23 +345,31 @@ describe("le GIF de la conquête", () => {
     expect(Math.abs(suite.at(-1)! - arrivee)).toBeLessThan(30);
     expect(suivre(new Int32Array(L * H)).size).toBe(0);
   });
-  it("écrit les pseudos donnés des autres joueurs pendant la partie, jamais sur l'affiche, et la couronne au plus utile", async () => {
+  describe("les pseudos des autres joueurs et la couronne", () => {
+    // L'affiche se prépare à part : dessinée dans le même test que le GIF, elle le menait au bout de son délai sur GitHub.
     const { fonts, ecrits } = polices();
-    const affiche = await preparerAffiche({ etat: etat(), victoire: VICTOIRE, siteUrl: "https://les-gaulois.github.io", fonts, root: process.cwd(), gaulois: new Map(), familiers: new Map(), plusUtiles: new Set(["c2"]), autres: new Map([["c9", "[UN] Rival"], ["inconnu", "Fantôme"]]) });
     const textes = () => ecrits.map((t) => t.text);
-    // La couronne seule : l'image du score, qui suit, dit déjà qu'il est le plus utile (le pilote, 29 décembre 2026).
-    expect(textes().join(" ")).not.toMatch(/plus utile/i);
-    expect(affiche.mots(9)).toContain(", le plus utile");
-    expect(textes()).not.toContain("[UN] Rival");
-    ecrits.length = 0;
-    const { meta, film } = filmBrut();
-    const gif = await affiche.conquete(ouvrirFilmBrut(meta, film, "abc123"), 120);
-    expect(textes()).toContain("[UN] Rival");
-    expect(textes()).not.toContain("Fantôme");
-    // La fin du GIF y est : une dernière affiche plus courte, puis le plus utile en grand.
-    const { delay, pages } = await sharp(gif, { animated: true }).metadata();
-    expect(delay!.slice(4, 6)).toEqual([2_000, 80]);
-    expect(pages).toBeGreaterThan(40);
+    let affiche: Awaited<ReturnType<typeof preparerAffiche>>;
+    beforeAll(async () => {
+      affiche = await preparerAffiche({ etat: etat(), victoire: VICTOIRE, siteUrl: "https://les-gaulois.github.io", fonts, root: process.cwd(), gaulois: new Map(), familiers: new Map(), plusUtiles: new Set(["c2"]), autres: new Map([["c9", "[UN] Rival"], ["inconnu", "Fantôme"]]) });
+    });
+    it("l'affiche n'écrit pas les pseudos des autres, et dit le plus utile dans sa description", () => {
+      // La couronne seule : l'image du score, qui suit, dit déjà qu'il est le plus utile (le pilote, 29 décembre 2026).
+      expect(textes().join(" ")).not.toMatch(/plus utile/i);
+      expect(affiche.mots(9)).toContain(", le plus utile");
+      expect(textes()).not.toContain("[UN] Rival");
+    });
+    it("le GIF écrit les pseudos donnés des autres pendant la partie, et finit sur le plus utile", async () => {
+      ecrits.length = 0;
+      const { meta, film } = filmBrut();
+      const gif = await affiche.conquete(ouvrirFilmBrut(meta, film, "abc123"), 120);
+      expect(textes()).toContain("[UN] Rival");
+      expect(textes()).not.toContain("Fantôme");
+      // La fin du GIF y est : une dernière affiche plus courte, puis le plus utile en grand.
+      const { delay, pages } = await sharp(gif, { animated: true }).metadata();
+      expect(delay!.slice(4, 6)).toEqual([2_000, 80]);
+      expect(pages).toBeGreaterThan(40);
+    });
   });
   it("fait exploser une bombe là où des retombées apparaissent, une seule fois, pas pour une case isolée", () => {
     const proprio = new Int32Array(L * H);
