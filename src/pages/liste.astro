@@ -1,19 +1,18 @@
 ---
 // La liste officielle des membres, onglet de la rubrique Membres depuis le 12 novembre 2026 à la demande du pilote :
-// elle était en bas de la page Membres, qui garde les paliers, l'encadrement et le classé.
+// elle était en bas de la page Membres, qui garde les paliers, l'équipe gauloise et le classé.
 import Base from "../layouts/Base.astro";
 import DataStatus from "../components/DataStatus.astro";
 import PageHeader from "../components/PageHeader.astro";
 import MembersTable, { membersPreview } from "../components/MembersTable.tsx";
 import ReadingNote from "../components/ReadingNote.astro";
-import { NiveauEmblem } from "../components/NiveauEmblem";
 import { clan } from "../../config/clan";
 import { BANNIERES_MEMBRES_FILE, bannieresDuCache, fondsDesLignes } from "../lib/bannieres-joueurs";
 import { loadMembers, loadMeta } from "../lib/data";
 import { MAX_AGE_HOURS } from "../lib/freshness";
-import { prestigeKey } from "../lib/niveau";
+import { gauloisDeDepart } from "../lib/gaulois-montres";
+import { portraitDuGaulois } from "../lib/gaulois-site";
 
-const PRESTIGE_KEY = prestigeKey();
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const meta = loadMeta();
 const src = `${base}/data/members.json`;
@@ -22,32 +21,32 @@ const liste = loadMembers();
 const preview = membersPreview(liste);
 // La bannière que montre le Gaulois d'un membre au pseudo public, relevée avant la construction (src/lib/bannieres-joueurs.ts).
 const fonds = fondsDesLignes(bannieresDuCache(BANNIERES_MEMBRES_FILE, (liste?.members ?? []).map((m) => (m.username ? m.publicId : null))));
+/** La tête du Gaulois de chacun ; une ombre grise pour ceux qui n'en ont pas créé. */
+const tetes = Object.fromEntries(
+  (liste?.members ?? []).flatMap((m) => {
+    const p = m.username && m.publicId ? portraitDuGaulois(m.publicId) : null;
+    return p && m.publicId ? [[m.publicId, { image: `${base}${p.image}`, largeur: p.largeur, hauteur: p.hauteur }]] : [];
+  }),
+);
+const ombre = await gauloisDeDepart();
 ---
 
 <Base title="Liste des membres" description="La liste officielle des membres du clan GAL sur OpenFront : victoires, parties et taux en équipe sous le tag, date d'arrivée et niveau du compte de ceux qui le montrent.">
   <div class="wrap">
-    <PageHeader title="Liste des membres">
+    <PageHeader title="La liste">
       <div class="mt-4">
         <DataStatus state={meta.members} maxAgeHours={MAX_AGE_HOURS.members} />
       </div>
     </PageHeader>
 
-    <MembersTable client:load src={src} preview={preview} fonds={fonds} />
+    <MembersTable client:load src={src} preview={preview} fonds={fonds} tetes={tetes} ombre={ombre} />
     <noscript><p class="card mt-4 p-5">JavaScript est nécessaire pour trier la liste, y chercher un pseudo et voir les autres membres.</p></noscript>
     {/* Comme sur les autres pages, les précisions sont en bas, en un seul repli. */}
     <ReadingNote page>
         <p data-testid="members-scope">La liste officielle du clan dans OpenFront. Parties publiques en équipe jouées avec le tag {clan.tag}, sans le classé, le FFA ni Humains contre Nations.</p>
         <p>« 0 » signifie aucune partie sous le tag, ce qui ne veut pas dire que le joueur est inactif. « — » signifie pas de données, ou pas de taux sans partie jouée. Un pseudo mène à la fiche du membre.</p>
-        {Object.keys(fonds).length > 0 && <p data-testid="members-banner-scope">Une ligne en couleurs porte la bannière que le membre a choisie pour son Gaulois, relevée à la dernière mise à jour du site. Son cadre a la couleur de sa rareté : bleu clair pour commune, bleu pour peu commune, violet pour épique, rouge pour mystique, or pour légendaire.</p>}
-        <p data-testid="members-level-scope">Le niveau et le prestige sont ceux du compte OpenFront, tout le jeu confondu, pas seulement les parties sous le tag. « non visible » : le réglage « Montrer mon niveau aux autres joueurs » est éteint dans son compte OpenFront, ou il n'a pas encore de niveau. Chaque cran allumé autour de l'emblème est un prestige, dans la couleur que lui donne le jeu :</p>
-        <ul class="mt-2 flex flex-wrap gap-x-6 gap-y-2" data-testid="prestige-colors">
-          {PRESTIGE_KEY.map((k) => (
-            <li class="flex items-center gap-2 whitespace-nowrap text-sm">
-              <NiveauEmblem account={k.account} />
-              {k.label}
-            </li>
-          ))}
-        </ul>
+        {Object.keys(fonds).length > 0 && <p data-testid="members-banner-scope">Une carte en couleurs porte la bannière que le membre a choisie pour son Gaulois, relevée à la dernière mise à jour du site. Son cadre a la couleur de sa rareté : bleu clair pour commune, bleu pour peu commune, violet pour épique, rouge pour mystique, or pour légendaire.</p>}
+        <p>« non visible » : le réglage « Montrer mon niveau aux autres joueurs » est éteint dans son compte OpenFront, ou il n'a pas encore de niveau. Le niveau et le prestige comptent tout le jeu, pas seulement les parties sous le tag.</p>
     </ReadingNote>
   </div>
 </Base>

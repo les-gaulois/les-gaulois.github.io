@@ -1,0 +1,282 @@
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- La fiche d'un membre (refonte « grandes scènes », 29 décembre 2026) ---------- */
+.fi-page {
+  padding-top: clamp(1.25rem, 3vw, 2.5rem);
+}
+.fi-haut {
+  display: grid;
+  overflow: hidden;
+}
+/* Sa carte devant la bannière de son Gaulois, ou devant l'oppidum. Le voile la détache du décor. */
+.fi-cote {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 2rem 1rem;
+  overflow: hidden;
+  background:
+    linear-gradient(#0a123026, #0a123073),
+    var(--im) 50% 100% / cover;
+}
+.fi-cote[data-fond="banniere"] {
+  background:
+    linear-gradient(#0a123073, #0a1230a6),
+    var(--im) 50% 58% / cover;
+  image-rendering: pixelated;
+}
+.fi-carte.carte-membre {
+  --px: 3.25px;
+  float: none;
+  display: block;
+  margin: 0;
+}
+.fi-carte .podium-carte-case {
+  margin-top: 0;
+}
+/* Le pseudo est écrit en grand à côté : sur la carte, un long nom reste sur une ligne, sans couvrir les pieds du Gaulois. */
+.fi-carte .podium-carte-nom {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fi-ombre {
+  --k: 4px;
+}
+.fi-dit {
+  min-width: 0;
+  padding: 1.5rem 1.25rem;
+}
+.fi-nom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+[data-grande-scene] .fi-nom .page-tete {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  container-type: inline-size;
+}
+/* Un pseudo d'un seul long mot rapetisse pour tenir sur sa ligne (`--mot-em`, posé par PageHeader.astro). */
+[data-grande-scene] .fi-nom .page-tete .page-title {
+  font-size: max(1.125rem, min(clamp(2rem, 4.2vw, 4.25rem), 128cqi / var(--mot-em, 1)));
+  overflow-wrap: anywhere;
+}
+[data-grande-scene] .fi-nom .page-tete-infos {
+  padding-top: 0.5rem;
+}
+.fi-nom > svg {
+  width: clamp(4rem, 7vw, 6rem);
+  height: auto;
+}
+.fi-role {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.fi-flamme {
+  display: flex;
+  align-items: center;
+  gap: 1.125rem;
+  margin-top: 1.25rem;
+  padding: 0.875rem 1.125rem;
+  border-radius: 0.875rem;
+  background: #1c2a63;
+}
+.fi-flamme > svg {
+  flex: none;
+}
+.fi-flamme > p {
+  min-width: 0;
+}
+.fi-flamme strong {
+  display: block;
+  font: 700 clamp(1.25rem, 2vw, 1.625rem) / 1.2 var(--ac-pixels);
+}
+.fi-flamme span {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+[data-grande-scene] main .fi-sous {
+  margin-top: 1.5rem;
+  color: #c0cbee;
+  font: 600 1.0625rem / 1.3 var(--font-sans);
+}
+.fi-vide {
+  margin-top: 0.5rem;
+  font: 700 1.625rem / 1.2 var(--ac-pixels);
+}
+.fi-chiffres {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.125rem 1.25rem;
+  margin-top: 0.75rem;
+}
+.fi-chiffres dt {
+  color: #c0cbee;
+  font-size: 0.9375rem;
+}
+.fi-chiffres dd {
+  font: 700 clamp(2rem, 3.4vw, 3.25rem) / 1.05 var(--ac-pixels);
+  font-variant-ligatures: none;
+}
+.fi-petits {
+  margin: 1.5rem 0 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ps-filet);
+}
+.fi-petits dd {
+  font-size: clamp(1.1875rem, 1.7vw, 1.5rem);
+  line-height: 1.2;
+}
+.fi-palier {
+  margin-top: 1.5rem;
+}
+.fi-fort {
+  font: 600 1.25rem / 1.3 var(--ac-pixels);
+  font-variant-ligatures: none;
+}
+.fi-jauge {
+  height: 0.75rem;
+  margin-top: 0.625rem;
+  overflow: hidden;
+  border-radius: 0.375rem;
+  background: #2a3a7a;
+}
+.fi-jauge > i {
+  display: block;
+  width: var(--v);
+  height: 100%;
+  border-radius: inherit;
+  background: #ffcb3a;
+}
+.fi-faits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0.875rem;
+  margin-top: 0.875rem;
+}
+.fi-faits > div {
+  padding: 1.375rem 1.5rem;
+}
+.fi-faits b {
+  display: block;
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  line-height: 1.15;
+}
+.fi-faits .fi-fort {
+  font-size: 1.0625rem;
+}
+.fi-faits p + p {
+  margin-top: 0.5rem;
+  color: #c0cbee;
+  font-size: 0.9375rem;
+}
+/* Seul ou en groupe, et ses dernières parties : côte à côte quand la place le permet. */
+.fi-deux {
+  display: grid;
+  gap: 0.875rem;
+  margin-top: 0.875rem;
+}
+[data-grande-scene] main .stage.fi-bloc {
+  --coupe: 0px;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(1.25rem, 2.4vw, 2rem);
+}
+/* La bannière du membre en fond, sous un voile marine : le dessin se devine, l'écriture reste nette. */
+:root:root:root .stage.stage-banniere.fi-bloc {
+  background-image:
+    linear-gradient(100deg, #0a1230f2 30%, #0a1230c7),
+    var(--banniere);
+  background-position: center, center 58%;
+  background-size: cover;
+  clip-path: none;
+  font-weight: inherit;
+  text-shadow: 0 1px 3px #060b20;
+}
+.fi-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.fi-actions [hidden] {
+  display: none;
+}
+.fi-copie {
+  min-height: 1.5rem;
+  margin-top: 0.75rem;
+  text-shadow: var(--ps-lire);
+  overflow-wrap: anywhere;
+}
+[data-grande-scene] main .fi-bloc .panel {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.fi-deux:not(:has(> *)) {
+  display: none;
+}
+.fi-page > details.fold {
+  margin-top: 0.875rem;
+}
+@media (min-width: 40rem) {
+  .fi-dit {
+    padding: 2rem;
+  }
+  .fi-chiffres {
+    grid-template-columns: repeat(5, auto);
+    justify-content: space-between;
+  }
+  .fi-petits {
+    grid-template-columns: repeat(2, auto);
+    justify-content: start;
+    column-gap: 3.5rem;
+  }
+}
+@media (min-width: 62rem) {
+  .fi-haut {
+    grid-template-columns: minmax(18rem, 0.62fr) 1fr;
+  }
+  .fi-carte.carte-membre {
+    --px: 5px;
+  }
+  .fi-ombre {
+    --k: 6px;
+  }
+  .fi-dit {
+    padding: clamp(2rem, 3vw, 3.25rem);
+  }
+  .fi-deux:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 39.99rem) {
+  /* Cinq chiffres sur deux colonnes : les victoires prennent la première ligne. */
+  .fi-chiffres:not(.fi-petits) > :first-child:nth-last-child(5) {
+    grid-column: 1 / -1;
+  }
+  .fi-chiffres:not(.fi-petits) > :first-child:nth-last-child(5) dd {
+    font-size: 3.25rem;
+  }
+  .fi-petits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fi-nom {
+    gap: 0.75rem;
+  }
+  .fi-nom > svg {
+    width: 3.25rem;
+  }
+  .fi-actions .ps-bouton {
+    flex: 1 1 100%;
+  }
+}

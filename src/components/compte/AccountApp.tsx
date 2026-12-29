@@ -4,7 +4,7 @@ import { CODE_LOGIN_OPEN, basePath, call, signOut } from "../../lib/compte/api";
 import { ROLE_LABELS, type Me } from "../../lib/compte/types";
 import { fmtDate } from "../../lib/format";
 import { ADRESSE_VILLAGE, RETOUR_VILLAGE_KEY } from "../../lib/gaulois";
-import { EVENEMENT_ENREGISTRE } from "../../lib/compagnon/tenue";
+import { EVENEMENT_ENREGISTRE } from "../../lib/village/annonce-gaulois";
 import { ADRESSE_BOUTIQUE, RETOUR_BOUTIQUE_KEY } from "../../lib/village/boutique-rayons";
 import { COMPTE_OPENFRONT_URL } from "../../lib/compte/lien-openfront";
 import { CodeLogin, DiscordButton, DiscordGives, Loading, Problem, codeLoginShown, messageOf, useMe } from "./common";
@@ -118,10 +118,10 @@ function retourApresDiscord(me: Me | null): string | null {
 function Porte({ code }: { code: boolean }) {
   return (
     <section class="card max-w-3xl p-6" data-testid="signed-out">
-      <h2 class="text-2xl">Connectez-vous</h2>
+      <h2 class="text-2xl">Connexion</h2>
       <p class="mt-2 text-muted">Le site ne reçoit jamais votre mot de passe.</p>
       <div class="mt-4">
-        <DiscordButton returnPath="/compte" />
+        <DiscordButton returnPath="/compte" label="Continuer avec Discord" />
       </div>
       <DiscordGives />
       {code && <CodeLogin />}
@@ -246,8 +246,8 @@ export default function AccountApp() {
           <h2 class="text-xl">Carte de l'alliance</h2>
           <p class="mt-2">
             {allie.enAttente
-              ? `Votre demande, comme joueur de ${allie.tag} sous le nom ${allie.name}, attend l'accord de l'encadrement de GAL.`
-              : `L'encadrement de GAL vous a accepté comme joueur de ${allie.tag}, sous le nom ${allie.name}. Votre accès : la carte de l'alliance, ses zones et sa discussion.`}
+              ? `Votre demande, comme joueur de ${allie.tag} sous le nom ${allie.name}, attend l'accord de l'équipe gauloise.`
+              : `L'équipe gauloise vous a accepté comme joueur de ${allie.tag}, sous le nom ${allie.name}. Votre accès : la carte de l'alliance, ses zones et sa discussion.`}
           </p>
           <a class="btn btn-primary mt-4" href={`${basePath()}${ADRESSE_ALLIANCE}`}>
             Ouvrir la carte de l'alliance

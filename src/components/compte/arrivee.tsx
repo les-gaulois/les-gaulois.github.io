@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { AccesCarte, AttenteAllie } from "../../lib/alliance/types";
-import { basePath, call, getSession } from "../../lib/compte/api";
+import { basePath, call } from "../../lib/compte/api";
 import { PORTE_ARRIVEE, etapeAFaire, gauloisASavoir, type EtapeArrivee } from "../../lib/compte/arrivee";
 import type { Me } from "../../lib/compte/types";
-import { EVENEMENT_ENREGISTRE, tenueGardee } from "../../lib/compagnon/tenue";
+import { EVENEMENT_ENREGISTRE } from "../../lib/village/annonce-gaulois";
 
 /**
  * L'inscription d'un compte (`src/lib/compte/arrivee.ts`) : ce qui reste à faire, et la porte qui le dit. Fichier léger,
@@ -51,8 +51,7 @@ export function useAllie(me: Me | null): Allie | null | undefined {
 /**
  * Le compte connecté a-t-il créé son Gaulois ? `cle` : ce qui distingue ce compte à l'écran (un autre compte relit) ;
  * `null` : rien à savoir. `undefined` le temps de la lecture, `null`
- * si le serveur n'a pas répondu. Le Gaulois que le compagnon a déjà lu pour ce compte, dans cet onglet, suffit : sans lui,
- * `get_mon_gaulois` (un Gaulois ne s'efface pas, seul un oui se garde). Le vestiaire annonce un Gaulois tout juste créé
+ * si le serveur n'a pas répondu. La lecture passe par `get_mon_gaulois` (un Gaulois ne s'efface pas, seul un oui se garde). Le vestiaire annonce un Gaulois tout juste créé
  * (`gal:gaulois-enregistre`) : l'étape est faite aussitôt, sans relire.
  */
 export function useGauloisCree(cle: string | null): boolean | null | undefined {
@@ -71,9 +70,6 @@ export function useGauloisCree(cle: string | null): boolean | null | undefined {
     };
     window.addEventListener(EVENEMENT_ENREGISTRE, cree);
     void (async () => {
-      const session = await getSession().catch(() => null);
-      const gardee = tenueGardee();
-      if (session && gardee && gardee.compte === session.user.id && gardee.tenue !== null) return noter(true);
       try {
         const r = await call<{ tenue?: unknown } | null>("get_mon_gaulois");
         noter(r?.tenue !== null && r?.tenue !== undefined);

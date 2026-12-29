@@ -19,11 +19,10 @@ import {
   type Arrival,
   type Grid,
 } from "../lib/fx/territory";
-import type { Holo } from "./holo";
 
 const STORAGE_KEY = "gal-fx";
 /** Le clic droit garde son menu habituel sur ces éléments, et sur le texte sélectionné. */
-const NATIVE_MENU = "a, button, input, select, textarea, summary, label, video, [contenteditable], img:not([data-fx-logo])";
+const NATIVE_MENU = "a, button, input, select, textarea, summary, label, video, [contenteditable], img";
 const NO_WAVE = "input, select, textarea";
 const BLOCKS = ".stage, main .card";
 /** Ce qui apparaît en fondu : les blocs, et les graphiques posés sur le décor sans cadre (`.fx-block`), qui n'ont ni halo ni onde à eux. */
@@ -277,19 +276,19 @@ function init(): void {
   let locals: LocalWave[] = [];
   let sparksDrawn = false;
 
-  function burst(x: number, y: number, side: Side, big = false): void {
+  function burst(x: number, y: number, side: Side): void {
     const owner = side === "left" ? lead : reply;
-    launchWave(x, y, owner, big ? 520 : 380, 760, 1);
+    launchWave(x, y, owner, 380, 760, 1);
     const main = COLORS[owner];
     const other = COLORS[side === "left" ? reply : lead];
     // La couleur de l'écriture à la place d'un blanc en dur : marine sur la page blanche, où des éclats blancs ne se
     // verraient pas, blanche en thème sombre. Lue à chaque éclat : le visiteur peut changer de thème sans recharger.
     const ecriture = getComputedStyle(document.documentElement).getPropertyValue("--ecriture").trim() || "#0a1230";
     const palette = [main, main, main, ecriture, ecriture, other];
-    const count = (finePointer ? 18 : 10) * (big ? 2 : 1);
+    const count = finePointer ? 18 : 10;
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const speed = 180 + Math.random() * (big ? 520 : 340);
+      const speed = 180 + Math.random() * 340;
       sparks.push({
         x,
         y,
@@ -301,7 +300,7 @@ function init(): void {
         color: palette[i % palette.length] ?? main,
       });
     }
-    rings.push({ x, y, life: 0, ttl: 0.55, radius: big ? 190 : 120, color: main });
+    rings.push({ x, y, life: 0, ttl: 0.55, radius: 120, color: main });
     if (sparks.length > 200) sparks = sparks.slice(-200);
   }
 
@@ -450,47 +449,6 @@ function init(): void {
     tipTarget = null;
   }
 
-  /* ---------- Le guerrier en relief (accueil et Rejoindre) ---------- */
-
-  // Son script ne se charge que sur une page qui le montre, et seulement quand les effets sont permis : il prend alors
-  // le relais du dessin à plat (src/scripts/holo.ts). S'il ne se charge pas, ou si le dessin n'est pas affiché
-  // (contraste élevé), le relief est hors service : le logo reste à plat, et suit le curseur comme les autres logos.
-  // Masqué par la mise en page (Rejoindre sous 1 024 px), le guerrier attend d'être affiché : son script ne se charge
-  // qu'alors, par exemple quand une tablette passe à l'horizontale.
-  const holoEl = document.querySelector<HTMLElement>("[data-holo]");
-  let holo: Holo | null = null;
-  let holoAsked = false;
-  let holoOut = false;
-  let holoWatch: ResizeObserver | null = null;
-
-  function wakeHolo(): void {
-    if (holo) {
-      holo.reveil();
-      return;
-    }
-    if (!holoEl || holoAsked) return;
-    if (holoEl.clientWidth === 0) {
-      holoWatch ??= new ResizeObserver(() => {
-        if (holoEl.clientWidth === 0) return;
-        holoWatch?.disconnect();
-        holoWatch = null;
-        if (enabled) wakeHolo();
-      });
-      holoWatch.observe(holoEl);
-      return;
-    }
-    holoAsked = true;
-    import("./holo")
-      .then(({ monterHolo }) => {
-        holo = monterHolo(holoEl);
-        holoOut = holo === null;
-        if (!enabled) holo?.veille();
-      })
-      .catch(() => {
-        holoOut = true;
-      });
-  }
-
   function clearCross(): void {
     for (const cell of crossCells) cell.classList.remove("fx-cross");
     crossTable?.classList.remove("fx-crosshair");
@@ -548,24 +506,6 @@ function init(): void {
       const r = magnet.getBoundingClientRect();
       const pull = (d: number) => Math.max(-6, Math.min(6, d * 0.12));
       magnet.style.translate = `${pull(x - (r.left + r.width / 2))}px ${pull(y - (r.top + r.height / 2))}px`;
-    }
-
-    // Le logo suit le curseur à travers toute la page.
-    for (const logo of document.querySelectorAll<HTMLElement>("[data-fx-logo]")) {
-      const r = logo.getBoundingClientRect();
-      if (r.width === 0 || r.bottom < 0 || r.top > height) continue;
-      const nx = Math.max(-1, Math.min(1, (x - (r.left + r.width / 2)) / (width / 2)));
-      const ny = Math.max(-1, Math.min(1, (y - (r.top + r.height / 2)) / (height / 2)));
-      if (logo === holoEl && !holoOut) {
-        // Le guerrier en relief tourne la tête lui-même : l'incliner à plat en plus le déformerait.
-        holo?.viser(x, y);
-      } else {
-        const tilt = tiltFor(logo, 900);
-        tilt.targetRx = -ny * 10;
-        tilt.targetRy = nx * 14;
-      }
-      const glow = logo.closest(".fx-stage")?.querySelector<HTMLElement>(".hero-glow");
-      if (glow) glow.style.translate = `${nx * 28}px ${ny * 28}px`;
     }
 
     // Réticule sur la heatmap : le jour et l'heure de la case survolée.
@@ -635,9 +575,6 @@ function init(): void {
     const y = window.scrollY;
     const max = root.scrollHeight - window.innerHeight;
     progress.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max) : 0})`;
-    for (const stage of document.querySelectorAll<HTMLElement>(".fx-stage")) {
-      stage.style.translate = `0 ${(Math.min(y, 900) * 0.08).toFixed(1)}px`;
-    }
   }
 
   /* ---------- Boucle d'animation ---------- */
@@ -662,7 +599,6 @@ function init(): void {
     drawOverlay(now, dt);
     updateTilts(dt);
     updateAurora(dt);
-    holo?.image(dt);
   }
 
   function start(): void {
@@ -708,15 +644,13 @@ function init(): void {
     { passive: true },
   );
 
-  root.addEventListener("pointerleave", (e) => {
+  root.addEventListener("pointerleave", () => {
     releaseTilt(tiltTarget);
     tiltTarget = null;
     clearSpot();
     clearMagnet();
     hideTip();
     clearCross();
-    // Un doigt qui se lève « quitte » aussi la page : seul le départ de la souris rend la tête à sa flânerie.
-    if (e.pointerType === "mouse") holo?.lacher();
   });
 
   window.addEventListener("pointerdown", (e) => {
@@ -734,21 +668,11 @@ function init(): void {
 
   function press(e: MouseEvent, side: Side): void {
     const target = e.target instanceof Element ? e.target : null;
-    const logo = target?.closest<HTMLElement>("[data-fx-logo]");
-    burst(e.clientX, e.clientY, side, Boolean(logo));
+    burst(e.clientX, e.clientY, side);
     const block = target?.closest<HTMLElement>(BLOCKS);
     if (block) launchLocal(block, e.clientX, e.clientY, side);
     const group = target?.closest("[data-ripple-group]");
     if (group) ripple(group, e.clientX, e.clientY, side);
-    const inRelief = logo === holoEl ? holo : null;
-    if (logo && side === "left") {
-      logo.animate([{ scale: 1 }, { scale: 1.1 }, { scale: 0.96 }, { scale: 1 }], { duration: 520, easing: "ease-out" });
-      inRelief?.reagir("clic");
-    } else if (inRelief?.tour()) {
-      // Le guerrier en relief fait son tour lui-même, dans l'espace, et y répond dans sa bulle.
-    } else if (logo) {
-      logo.animate([{ rotate: "y 0deg" }, { rotate: "y 360deg" }], { duration: 900, easing: "cubic-bezier(0.3, 0.7, 0.2, 1)" });
-    }
   }
 
   window.addEventListener("click", (e) => {
@@ -961,9 +885,6 @@ function init(): void {
     clearMagnet();
     hideTip();
     clearCross();
-    for (const glow of document.querySelectorAll<HTMLElement>(".hero-glow")) glow.style.translate = "";
-    for (const stage of document.querySelectorAll<HTMLElement>(".fx-stage")) stage.style.translate = "";
-    holo?.veille();
     revealAll();
     // Un chiffre clé qui attend ou se lève : la pause le montre à sa place, et la reprise ne rejoue pas son entrée.
     for (const el of document.querySelectorAll<HTMLElement>(".fx-count-wait, .fx-count-in")) {
@@ -980,7 +901,6 @@ function init(): void {
     useCustomTips(on);
     if (on) {
       scrollDirty = true;
-      wakeHolo();
       start();
     } else {
       stop();
@@ -1001,7 +921,6 @@ function init(): void {
   useCustomTips(enabled);
   if (enabled) {
     prepareReveal();
-    wakeHolo();
   }
   // Après les blocs : un chiffre dans un bloc qui attend d'apparaître n'a pas encore été vu.
   prepareCounters();

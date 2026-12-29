@@ -1,30 +1,31 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { fmtDate, fmtInt, fmtPct } from "../lib/format";
+import { fmtCount, fmtDate, fmtInt, fmtPct } from "../lib/format";
 import { motionAllowed } from "../lib/fx/motion";
 import { filterMembers, gamesOf, rateOf, sortMembers, type SortDir, type SortKey } from "../lib/members";
-import { accountLabel, accountShort } from "../lib/niveau";
+import { accountLabel, accountShort, comptesParPrestige, prestigeIndex, prestigeKey } from "../lib/niveau";
 import type { StoredMember, StoredMembers } from "../lib/schemas";
 import { ChoisirPseudo } from "./ChoisirPseudo";
 import { NiveauEmblem } from "./NiveauEmblem";
 
 /**
- * Les membres montrés d'abord, le reste d'un clic, comme pour le classement. Sur téléphone, chaque membre est une carte :
+ * Les membres montrés d'abord, le reste d'un clic, comme pour le classement. Sur téléphone, les cartes se suivent une à une :
  * dix suffisent, trente en feraient plus de quatre écrans. La longueur est choisie à l'ouverture, puis à chaque tri ou recherche :
  * elle ne suit pas une rotation de l'écran, pour que la liste ne bouge pas sous le doigt. « N affichés » reste toujours vrai.
  */
 const PAGE = 30;
 const PAGE_PHONE = 10;
-/** La largeur sous laquelle la liste passe en cartes : `md` de Tailwind, en rem comme lui. */
+/** La largeur sous laquelle les cartes sont sur une seule colonne : `md` de Tailwind, en rem comme lui. */
 const PHONE = "(width < 48rem)";
 const firstPage = () => (typeof window !== "undefined" && window.matchMedia(PHONE).matches ? PAGE_PHONE : PAGE);
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
-const ROLE: Record<StoredMember["role"], string> = { leader: "Chef", officer: "Officier", member: "Membre" };
+const ROLE: Record<StoredMember["role"], string | null> = { leader: "Chef", officer: "Officier", member: null };
+const PRESTIGES = prestigeKey();
 const SORTS: { key: SortKey; label: string }[] = [
   { key: "wins", label: "Victoires" },
   { key: "games", label: "Parties" },
   { key: "rate", label: "Taux" },
   { key: "joinedAt", label: "Arrivée" },
-  { key: "level", label: "Niveau du compte" },
+  { key: "level", label: "Prestige" },
 ];
 
 type State = { status: "loading" } | { status: "error" } | { status: "ready"; data: StoredMembers };
@@ -43,6 +44,8 @@ export interface MembersPreview {
   total: number;
   count: number;
   anonymous: number;
+  /** Les membres à chaque prestige, dans l'ordre de `prestigeKey`. */
+  prestiges: number[];
   first: StoredMember[];
 }
 
@@ -52,57 +55,16 @@ export function membersPreview(data: StoredMembers | null): MembersPreview {
     total: data?.total ?? 0,
     count: members.length,
     anonymous: members.filter((m) => !m.username).length,
+    prestiges: comptesParPrestige(members),
     first: sortMembers(members, START_SORT, START_DIR).slice(0, PAGE),
   };
 }
 
-/** `stretch` : sur téléphone, toute la carte du membre mène à sa fiche. Le pseudo seul ne fait que 20 pixels de haut, trop peu pour le doigt. */
-function Name({ m, stretch = false }: { m: StoredMember; stretch?: boolean }) {
-  if (!m.username) return <span class="text-muted italic">Membre anonyme</span>;
-  return (
-    <a
-      class={`pseudo${stretch ? " after:absolute after:inset-0 after:content-['']" : ""}`}
-      href={`${BASE}/membres/${encodeURIComponent(m.publicId ?? "")}`}
-    >
-      {m.username}
-    </a>
-  );
-}
-
-function RoleBadge({ role }: { role: StoredMember["role"] }) {
-  if (role === "member") return null;
-  return <span class="role-badge ml-2 rounded border border-line px-1.5 py-0.5 text-xs font-semibold text-muted">{ROLE[role]}</span>;
-}
-
-/** « — » : pas de stats reçues. Zéro partie : affiché tel quel, sans taux. */
-const wlText = (m: StoredMember) =>
-  m.team === null ? "Pas de données" : gamesOf(m) === 0 ? "Aucune partie sous le tag" : null;
-
-/**
- * Le niveau du compte, tout le jeu confondu, à part des parties sous le tag. « non visible » : la liste du clan ne le donne pas. Vérifié sur deux
- * membres le 13 novembre 2026 : leur profil non plus (404), le réglage « Montrer mon niveau aux autres joueurs » étant éteint, ou faute de niveau.
- * Aussi quand le site écarte une valeur abîmée ou un niveau sans son prestige (src/lib/members.ts).
- */
-function Level({ m }: { m: StoredMember }) {
-  if (!m.account) return <span class="text-xs text-muted">non visible</span>;
-  const short = accountShort(m.account);
-  return (
-    // Le prestige sous le chiffre : la colonne reste étroite, pour que le tableau tienne dès 768 pixels.
-    <span class="inline-flex items-center gap-2 whitespace-nowrap" title={accountLabel(m.account)}>
-      <NiveauEmblem account={m.account} />
-      <span class="flex flex-col leading-tight">
-        <span>{short.level}</span>
-        {short.prestige && <span class="text-xs text-muted">{short.prestige}</span>}
-      </span>
-    </span>
-  );
-}
-
 /**
  * La bannière que le Gaulois du membre montre, en fond de sa ligne (demande du pilote, 16 novembre 2026) : son image,
- * publiée par le site, et le cadre de sa rareté. Le texte passe en clair cerné de sombre (feuille 01-socle,
- * « .ligne-banniere »). La page les donne par identifiant public (`fondsDesLignes` de src/lib/bannieres-joueurs.ts).
- * `null` : pas de bannière, la ligne reste comme avant.
+ * publiée par le site, et le cadre de sa rareté. Un voile marine la tient sous l'écriture (feuille 43-pages-scenes,
+ * « .ls-carte »). La page les donne par identifiant public (`fondsDesLignes` de src/lib/bannieres-joueurs.ts).
+ * `null` : pas de bannière, la carte reste marine.
  */
 export type FondsDesLignes = Readonly<Record<string, { image: string; rarete: string }>>;
 /** La rareté dite en toutes lettres à qui ne voit pas le cadre (lecteur d'écran) : à l'œil, elle ne se lit qu'à sa couleur. */
@@ -113,44 +75,53 @@ function fondDeLigne(m: StoredMember, fonds: FondsDesLignes | undefined): { clas
   return { classe: ` ligne-banniere ligne-banniere-${fond.rarete}`, dit: `, bannière ${RARETE_DITE[fond.rarete] ?? "du Gaulois"}`, style: { "--banniere": `url("${BASE}${fond.image}")` } };
 }
 
+/** La tête d'un Gaulois : l'image de ceux qui ont créé le leur, par identifiant public, et l'ombre grise des autres. */
+export interface Tete {
+  image: string;
+  largeur: number;
+  hauteur: number;
+}
+export type TetesDesMembres = Readonly<Record<string, Tete>>;
+
 const memberKey = (m: StoredMember) => m.publicId ?? `anon-${m.joinedAt}`;
 /** Au-delà, on ne fait plus glisser les lignes : le gain visuel ne vaut pas le coût. */
 const FLIP_MAX_ROWS = 150;
 
-/** Après un tri, chaque ligne glisse de son ancienne place vers la nouvelle. */
+/** Après un tri, chaque carte glisse de son ancienne place vers la nouvelle. */
 function useGlidingRows(container: { current: HTMLElement | null }, change: unknown): void {
-  const tops = useRef(new Map<string, number>());
+  const places = useRef(new Map<string, readonly [number, number]>());
 
   useLayoutEffect(() => {
     const el = container.current;
     if (!el) {
-      tops.current.clear();
+      places.current.clear();
       return;
     }
     const rows = [...el.children] as HTMLElement[];
-    const next = new Map<string, number>();
+    const next = new Map<string, readonly [number, number]>();
     const animate = rows.length <= FLIP_MAX_ROWS && motionAllowed();
     for (const row of rows) {
       const key = row.dataset.key;
       if (!key) continue;
-      const top = row.offsetTop;
-      next.set(key, top);
-      const before = tops.current.get(key);
-      if (animate && before !== undefined && before !== top) {
-        row.animate([{ transform: `translateY(${before - top}px)` }, { transform: "none" }], {
+      const [x, y] = [row.offsetLeft, row.offsetTop];
+      next.set(key, [x, y]);
+      const avant = places.current.get(key);
+      if (animate && avant && (avant[0] !== x || avant[1] !== y)) {
+        row.animate([{ transform: `translate(${avant[0] - x}px, ${avant[1] - y}px)` }, { transform: "none" }], {
           duration: 480,
           easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
         });
       }
     }
-    tops.current = next;
+    places.current = next;
   }, [change]);
 }
 
 /** `preview` : l'ouverture de la liste, rendue dans la page à sa construction (voir `membersPreview`). */
-export default function MembersTable({ src, preview, fonds }: { src: string; preview?: MembersPreview; fonds?: FondsDesLignes }) {
+export default function MembersTable({ src, preview, fonds, tetes, ombre }: { src: string; preview?: MembersPreview; fonds?: FondsDesLignes; tetes?: TetesDesMembres; ombre?: Tete }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [query, setQuery] = useState("");
+  const [prestige, setPrestige] = useState("");
   const [sort, setSort] = useState<SortKey>(START_SORT);
   const [dir, setDir] = useState<SortDir>(START_DIR);
   // Trente au départ, comme dans la page construite, que le navigateur reprend telle quelle ; dix sur téléphone dès l'effet
@@ -180,33 +151,43 @@ export default function MembersTable({ src, preview, fonds }: { src: string; pre
   }, [src, attempt]);
 
   const members = state.status === "ready" ? state.data.members : [];
-  const rows = useMemo(() => sortMembers(filterMembers(members, query), sort, dir), [members, query, sort, dir]);
+  const rows = useMemo(
+    () => sortMembers(filterMembers(members, query).filter((m) => prestige === "" || prestigeIndex(m.account) === Number(prestige)), sort, dir),
+    [members, query, prestige, sort, dir],
+  );
+  const parPrestige = useMemo(() => comptesParPrestige(members), [members]);
 
-  useEffect(() => setLimit(firstPage()), [query, sort, dir]);
+  useEffect(() => setLimit(firstPage()), [query, prestige, sort, dir]);
 
   // Ce que montre la liste : la liste entière une fois lue ; avant elle, l'aperçu de la construction, mêmes lignes et mêmes
   // comptes. Les réglages attendent la liste entière (`waiting`) : trier ou chercher dans trente membres serait faux.
   const view =
     state.status === "ready"
-      ? { list: rows, found: rows.length, count: members.length, total: state.data.total, anonymous: members.filter((m) => !m.username).length }
+      ? { list: rows, found: rows.length, count: members.length, total: state.data.total, anonymous: members.filter((m) => !m.username).length, prestiges: parPrestige }
       : preview
         ? // En attendant la liste entière, et si elle ne se charge pas : les premiers membres restent à l'écran.
-          { list: preview.first, found: preview.count, count: preview.count, total: preview.total, anonymous: preview.anonymous }
+          { list: preview.first, found: preview.count, count: preview.count, total: preview.total, anonymous: preview.anonymous, prestiges: preview.prestiges }
         : null;
   const waiting = state.status !== "ready";
   const visible = (view?.list ?? []).slice(0, limit);
 
-  const tableBody = useRef<HTMLTableSectionElement>(null);
-  const cardList = useRef<HTMLUListElement>(null);
-  useGlidingRows(tableBody, visible);
-  useGlidingRows(cardList, visible);
+  const cartes = useRef<HTMLUListElement>(null);
+  const outils = useRef<HTMLDivElement>(null);
+  const choixDuPrestige = useRef<HTMLSelectElement>(null);
+  useGlidingRows(cartes, visible);
 
-  const toggleSort = (key: SortKey) => {
+  const trier = (key: SortKey) => {
     if (key === sort) setDir(dir === "desc" ? "asc" : "desc");
     else {
       setSort(key);
       setDir("desc");
     }
+  };
+  /** Un emblème de la clé montre ses membres : on remonte à la liste, et le choix fait est celui du menu. */
+  const montrer = (rang: number) => {
+    setPrestige(String(rang));
+    outils.current?.scrollIntoView({ block: "start", behavior: motionAllowed() ? "smooth" : "auto" });
+    choixDuPrestige.current?.focus({ preventScroll: true });
   };
 
   if (state.status === "loading" && !view) {
@@ -243,120 +224,105 @@ export default function MembersTable({ src, preview, fonds }: { src: string; pre
           <button type="button" class="btn btn-ghost" onClick={() => setAttempt(attempt + 1)}>Réessayer</button>
         </div>
       )}
-      <p class="tnum text-sm text-muted">
-        {fmtInt(view.total)} membres dans la liste officielle, dont {fmtInt(view.anonymous)} sans pseudo public, donc sans fiche ni nom dans les podiums.{" "}
-        <ChoisirPseudo />
+      <p class="ls-compte tnum">
+        {fmtInt(view.total)} membres, dont {fmtInt(view.total - view.anonymous)} avec un pseudo public.
       </p>
-      <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-        <label class="block flex-1 sm:max-w-sm" htmlFor="member-search">
-          <span class="mb-1 block text-sm font-semibold">Rechercher par pseudo</span>
-          <input id="member-search" class="field" type="search" value={query} disabled={waiting} onInput={(e) => setQuery(e.currentTarget.value)} />
-        </label>
-        {/* Jusqu'à 1 024 pixels, la colonne du niveau est sous le pseudo : son tri passe par ce menu. */}
-        <div class="flex items-end gap-2 lg:hidden">
-          <label class="block flex-1" htmlFor="member-sort">
-            <span class="mb-1 block text-sm font-semibold">Trier par</span>
-            <select id="member-sort" class="field" value={sort} disabled={waiting} onChange={(e) => setSort(e.currentTarget.value as SortKey)}>
-              {SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-            </select>
-          </label>
-          <button type="button" class="btn btn-ghost" disabled={waiting} onClick={() => setDir(dir === "desc" ? "asc" : "desc")}>
-            {dir === "desc" ? "Décroissant" : "Croissant"}
+      <div class="ls-outils" ref={outils}>
+        <div class="ps-choix" role="group" aria-label="Trier par">
+          {SORTS.map((s) => (
+            <button key={s.key} type="button" aria-pressed={sort === s.key} disabled={waiting} onClick={() => trier(s.key)}>
+              {s.label}
+            </button>
+          ))}
+        </div>
+        <div class="ps-choix">
+          <button type="button" disabled={waiting} onClick={() => setDir(dir === "desc" ? "asc" : "desc")}>
+            {sort === "joinedAt" ? (dir === "desc" ? "Récents d'abord" : "Anciens d'abord") : dir === "desc" ? "Du plus grand" : "Du plus petit"}
           </button>
+          <select class="field" aria-label="Prestige" ref={choixDuPrestige} value={prestige} disabled={waiting} onChange={(e) => setPrestige(e.currentTarget.value)}>
+            <option value="">Tous les prestiges</option>
+            {PRESTIGES.map((k, rang) => ({ ...k, rang })).reverse().filter((k) => view.prestiges[k.rang]).map((k) => <option key={k.rang} value={k.rang}>{k.label}</option>)}
+          </select>
+          <input id="member-search" class="field" type="search" aria-label="Rechercher par pseudo" placeholder="Chercher un pseudo" value={query} disabled={waiting} onInput={(e) => setQuery(e.currentTarget.value)} />
         </div>
       </div>
-      <p class="info-discrete tnum mt-2" role="status" data-testid="member-count">
+      <p class="info-discrete tnum" role="status" data-testid="member-count">
         {fmtInt(view.found)} résultat{view.found > 1 ? "s" : ""}, {fmtInt(visible.length)} affiché{visible.length > 1 ? "s" : ""}
       </p>
 
       {view.found === 0 ? (
-        <p class="card mt-4 p-5 text-muted">Aucun pseudo ne correspond à « {query.trim()} ». Les membres anonymes ne peuvent pas être recherchés.</p>
+        <p class="card mt-4 p-5 text-muted">{query.trim() ? `Aucun pseudo ne correspond à « ${query.trim()} ». Les membres anonymes ne peuvent pas être recherchés.` : "Personne avec ce prestige."}</p>
       ) : (
-        <>
-          <div class="fx-block mt-4 hidden overflow-hidden md:block">
-            <table class="data-table tnum w-full text-sm">
-              <caption class="sr-only">Membres du clan, leurs parties d'équipe sous le tag et le niveau de leur compte</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Membre</th>
-                  {SORTS.map((s) => (
-                    <th key={s.key} scope="col" class={s.key === "level" ? "hidden lg:table-cell" : s.key === "joinedAt" ? "" : "num"} aria-sort={sort === s.key ? (dir === "asc" ? "ascending" : "descending") : "none"}>
-                      <button type="button" class="uppercase hover:text-white" disabled={waiting} onClick={() => toggleSort(s.key)}>
-                        {s.label} {sort === s.key ? (dir === "asc" ? "↑" : "↓") : ""}
-                      </button>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody ref={tableBody}>
-                {visible.map((m, i) => {
-                  const rate = rateOf(m);
-                  const fond = fondDeLigne(m, fonds);
-                  return (
-                    <tr key={memberKey(m)} class={`fx-row${fond?.classe ?? ""}`} data-key={memberKey(m)} data-testid="member-row" style={{ "--i": Math.min(i, 18), ...fond?.style }}>
-                      <td>
-                        <Name m={m} /><RoleBadge role={m.role} />
-                        {fond && <span class="sr-only">{fond.dit}</span>}
-                        {/* De 768 à 1 023 pixels, six colonnes coupaient les taux et les dates : le niveau passe sous le pseudo. */}
-                        <span class="mt-1 flex items-center gap-2 text-xs text-muted lg:hidden" data-testid="member-row-level">
-                          {m.account ? (
-                            <>
-                              <NiveauEmblem account={m.account} />
-                              {accountLabel(m.account)}
-                            </>
-                          ) : (
-                            "Niveau non visible"
-                          )}
-                        </span>
-                      </td>
-                      <td class="num">{m.team ? fmtInt(m.team.wins) : "—"}</td>
-                      <td class="num">{fmtInt(gamesOf(m))}</td>
-                      <td class="num">
-                        {rate !== null && !fond && <span class="score-bar" aria-hidden="true" style={{ width: `${rate}%`, "--i": Math.min(i, 18) }} />}
-                        <span class="relative">{fmtPct(rate)}</span>
-                      </td>
-                      <td>{fmtDate(m.joinedAt)}</td>
-                      <td class="hidden lg:table-cell" data-testid="member-level"><Level m={m} /></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <ul class="mt-4 space-y-2 md:hidden" ref={cardList}>
-            {visible.map((m, i) => {
-              const note = wlText(m);
-              const fond = fondDeLigne(m, fonds);
-              return (
-                <li key={memberKey(m)} class={`fx-row card tnum relative p-3${fond?.classe ?? ""}`} data-key={memberKey(m)} data-testid="member-card" style={{ "--i": Math.min(i, 18), ...fond?.style }}>
-                  <p><Name m={m} stretch /><RoleBadge role={m.role} />{fond && <span class="sr-only">{fond.dit}</span>}</p>
-                  <p class="mt-1 text-sm">
-                    {note ?? `${fmtInt(m.team?.wins)} victoires · ${fmtInt(gamesOf(m))} parties · ${fmtPct(rateOf(m))}`}
-                  </p>
-                  {m.account ? (
-                    <p class="mt-1 flex items-center gap-2 text-sm" data-testid="member-card-level">
-                      <NiveauEmblem account={m.account} />
-                      {accountLabel(m.account)}
-                    </p>
-                  ) : (
-                    <p class="mt-1 text-xs text-muted" data-testid="member-card-level">Niveau non visible</p>
-                  )}
-                  <p class="mt-1 text-xs text-muted">Arrivé·e le {fmtDate(m.joinedAt)}</p>
-                </li>
-              );
-            })}
-          </ul>
-
-          {visible.length < view.found && (
-            <div class="mt-4 text-center">
-              <button type="button" class="btn btn-ghost" data-testid="members-more" disabled={waiting} onClick={() => setLimit(view.found)}>
-                {view.found - visible.length > 1 ? `Voir les ${fmtInt(view.found - visible.length)} autres membres` : "Voir le dernier membre"}
-              </button>
-            </div>
-          )}
-        </>
+        <ul class="ls-liste tnum" ref={cartes}>
+          {visible.map((m) => <Carte key={memberKey(m)} m={m} sort={sort} fond={fondDeLigne(m, fonds)} tete={m.publicId && tetes && Object.hasOwn(tetes, m.publicId) ? tetes[m.publicId] : undefined} ombre={ombre} />)}
+        </ul>
       )}
+      {visible.length < view.found && (
+        <p class="mt-6 text-center">
+          <button type="button" class="ps-bouton ps-bouton-sobre" data-testid="members-more" disabled={waiting} onClick={() => setLimit(view.found)}>
+            {view.found - visible.length > 1 ? `Voir les ${fmtInt(view.found - visible.length)} autres membres` : "Voir le dernier membre"}
+          </button>
+        </p>
+      )}
+      <p class="ls-pseudo"><ChoisirPseudo /></p>
+
+      <section class="mt-section" aria-labelledby="prestiges">
+        <h2 id="prestiges" class="section-title">Les prestiges</h2>
+        <p class="mb-sous" data-testid="members-level-scope">Le compte OpenFront, tout le jeu confondu. Le chiffre du milieu est le niveau, un trait de couleur vaut un prestige.</p>
+        <ul class="ls-cles" data-testid="prestige-colors">
+          {PRESTIGES.map((k, rang) => (
+            <li key={rang}>
+              <button type="button" disabled={waiting || !view.prestiges[rang]} onClick={() => montrer(rang)}>
+                <NiveauEmblem account={k.account} size="md" muet />
+                <b>{k.label}</b>
+                <small>{fmtCount(view.prestiges[rang] ?? 0, "membre")}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
+  );
+}
+
+/**
+ * Un membre : la tête de son Gaulois, son pseudo, son arrivée, l'emblème de son compte et ses trois nombres sous le tag, celui
+ * du tri en grand. Toute la carte mène à sa fiche. « — » : pas de stats reçues, ou pas de taux sans partie jouée. « non visible » :
+ * la liste du clan ne donne pas ce compte. Vérifié sur deux membres le 13 novembre 2026 : leur profil non plus (404), le réglage
+ * « Montrer mon niveau aux autres joueurs » étant éteint, ou faute de niveau ; aussi quand le site écarte une valeur abîmée ou un
+ * niveau sans son prestige (src/lib/members.ts).
+ */
+function Carte({ m, sort, fond, tete, ombre }: { m: StoredMember; sort: SortKey; fond: ReturnType<typeof fondDeLigne>; tete: Tete | undefined; ombre: Tete | undefined }) {
+  const court = m.account ? accountShort(m.account) : null;
+  const image = tete ?? ombre;
+  const nombres = [
+    ["wins", m.team ? fmtInt(m.team.wins) : "—", "victoires"],
+    ["games", fmtInt(gamesOf(m)), "parties"],
+    ["rate", fmtPct(rateOf(m)), "de victoires"],
+  ] as const;
+  return (
+    <li class={`ls-carte${fond?.classe ?? ""}`} style={fond?.style} data-key={memberKey(m)} data-testid="member-card">
+      <span class="ps-tete-g" aria-hidden="true">
+        {image && <img class={tete ? undefined : "ps-sans"} src={image.image} width={image.largeur} height={image.hauteur} alt="" loading="lazy" decoding="async" />}
+      </span>
+      <p class="ls-qui">
+        {m.username ? <a class="pseudo" href={`${BASE}/membres/${encodeURIComponent(m.publicId ?? "")}`}>{m.username}</a> : <i>Membre anonyme</i>}
+        {fond && <span class="sr-only">{fond.dit}</span>}
+        <small>{ROLE[m.role] ? <><span class="role-badge">{ROLE[m.role]}</span>, le {fmtDate(m.joinedAt)}</> : `Depuis le ${fmtDate(m.joinedAt)}`}</small>
+      </p>
+      <p class="ls-compte-jeu" data-testid="member-card-level">
+        <NiveauEmblem account={m.account ?? null} size="md" />
+        <small aria-hidden={m.account ? "true" : undefined}>{court ? (court.prestige ?? "légende") : "non visible"}</small>
+        {m.account && <span class="sr-only">{accountLabel(m.account)}</span>}
+      </p>
+      <dl>
+        {nombres.map(([cle, valeur, mot]) => (
+          <div key={cle} data-tri={sort === cle ? "" : undefined}>
+            <dt>{mot}</dt>
+            <dd>{valeur}</dd>
+          </div>
+        ))}
+      </dl>
+    </li>
   );
 }

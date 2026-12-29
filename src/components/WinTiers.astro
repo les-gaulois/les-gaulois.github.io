@@ -66,7 +66,7 @@ const niveau = (m: StoredMember) => (m.account ? accountLabel(m.account) : "Nive
                       <li class="mb-marcheur" title={niveau(m)}>
                         <img class:list={["ps-gaulois", { "ps-sans": p.sans }]} src={p.image} width={p.largeur} height={p.hauteur} style={`--l:${p.largeur}`} alt="" loading="lazy" decoding="async" />
                         <span class="mb-plaque">
-                          <NiveauEmblem account={m.account} size="md" />
+                          <NiveauEmblem account={m.account ?? null} size="md" />
                           {m.username ? <a class="pseudo" href={profile(m.publicId)}>{m.username}</a> : <i>Anonyme</i>}
                           {etage.grande && <small class="tnum">{fmtInt(m.team?.wins ?? 0)} victoires</small>}
                         </span>

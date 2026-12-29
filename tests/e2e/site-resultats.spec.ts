@@ -82,7 +82,7 @@ test("la course avec les voisins part du premier relevé", async ({ page }) => {
     return;
   }
   await expect(page.getByTestId("reading-note").locator('[data-note-bloc="La course avec nos voisins"]')).toContainText("L'API ne donne pas le passé du classement");
-  const gaps = race.getByRole("heading", { name: /^Face à \[/ });
+  const gaps = race.getByTestId("voisin");
   // Le clan au-dessus et les deux en dessous, s'ils existent.
   await expect(gaps).toHaveCount(lb.clans.filter((_: unknown, i: number) => i !== me && i >= me - 1 && i <= me + 2).length);
   await race.getByText("Voir le tableau des écarts").click();
@@ -93,7 +93,7 @@ test("la course avec les voisins part du premier relevé", async ({ page }) => {
 test("les records du clan disent ce qu'ils ne comptent pas, sans résultats par format ni par carte", async ({ page }) => {
   await page.goto("/records");
   await expect(page.getByTestId("clan-record")).toHaveCount(4);
-  await expect(page.getByTestId("reading-note").locator('[data-note-bloc="Les records du clan"]')).toContainText("n'est pas comptée");
+  await expect(page.getByTestId("reading-note").locator('[data-note-bloc="Tout le clan"]')).toContainText("n'est pas comptée");
   for (const gone of ["format-results", "map-results"]) await expect(page.getByTestId(gone)).toHaveCount(0);
 });
 
@@ -161,7 +161,10 @@ test("à l'ouverture de Nos rivaux, l'écart avec le premier voisin n'est écrit
   await page.goto("/rivaux");
   await hydrated(page);
   await expect(page.getByTestId("compare-table").locator("thead")).toContainText(`[${rival.clanTag}]`);
-  expect(occurrences(await page.locator("main").innerText(), fmtScore(Math.abs(gap)))).toBe(1);
+  // Écrit en points entiers, sur la carte de ce voisin.
+  if (series) await expect(page.getByTestId("voisin").filter({ hasText: `[${rival.clanTag}]` }).locator(".rv-ecart strong")).toHaveText(fmtInt(Math.round(Math.abs(gap))));
+  expect(occurrences(await page.locator("main").innerText(), fmtScore(Math.abs(gap)))).toBe(series ? 0 : 1);
+  await expect(page.getByTestId("compare-gap")).toHaveCount(series ? 0 : 1);
 });
 
 test("le comparateur met côte à côte deux clans de la liste officielle, sans redire l'écart que la course écrit déjà", async ({ page }) => {
@@ -244,9 +247,9 @@ test("un bouton de filtre actif reste lisible au survol", async ({ page }, testI
   const active = page.getByRole("button", { name: "Toutes", exact: true });
   await expect(active).toBeEnabled();
   await active.hover();
-  // Thème clair du 14 novembre 2026 : le filtre actif est marine, son texte blanc.
-  await expect(active).toHaveCSS("color", "rgb(255, 255, 255)");
-  await expect(active).toHaveCSS("background-color", "rgb(10, 18, 48)");
+  // Grandes scènes du 29 décembre 2026 : le filtre actif est blanc, son texte marine.
+  await expect(active).toHaveCSS("color", "rgb(10, 18, 48)");
+  await expect(active).toHaveCSS("background-color", "rgb(244, 247, 255)");
 });
 
 test("sans le fichier des scores, le comparateur garde ses chiffres et le signale", async ({ page }) => {
@@ -301,7 +304,7 @@ test("la progression suit le nombre de membres, relevé chaque jour", async ({ p
   if (!last) throw new Error("L'historique devrait avoir au moins un relevé.");
   await page.goto("/progression");
   await hydrated(page);
-  await expect(page.getByRole("heading", { name: "Membres", exact: true })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Mesure de la montagne" }).getByRole("button", { name: /^Membres/ })).toBeVisible();
   await page.getByText("Voir le tableau des relevés").click();
   const row = page.getByRole("table", { name: "Rang, score et nombre de membres relevés chaque jour" }).locator("tbody tr").first();
   expect(digits(await row.locator("td").nth(3).textContent())).toBe(last.membersTotal === null ? "" : String(last.membersTotal));

@@ -1,6 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { REACTIONS, REPLIQUES } from "../../src/lib/fx/repliques";
 
 const PAGES = ["/", "/gazette", "/parties", "/classement", "/rivaux", "/progression", "/records", "/utiles", "/membres", "/liste", "/village", "/carte", "/activite", "/debuter", "/rejoindre"];
 
@@ -136,13 +135,6 @@ const menuPrevented = (page: Page) => page.evaluate(() => (window as unknown as 
 
 const pauseButton = (page: Page) => page.getByRole("button", { name: "Mettre les animations en pause" });
 
-/** Attend que le guerrier (accueil, Rejoindre) ait pris son relief : ses colonnes tombent d'abord, en un peu plus de deux secondes. */
-const holoAwake = (page: Page) => expect(page.locator("[data-fx-logo]")).toHaveAttribute("data-holo", "vif", { timeout: 10_000 });
-
-/** La pose que le guerrier vient de dessiner, en degrés (src/scripts/holo.ts la pose sur sa toile pour ces tests). */
-const holoPose = (page: Page) =>
-  page.locator(".holo-toile").evaluate((el) => (el as HTMLCanvasElement & { pose?: { lacet: number; tangage: number; roulis: number; tour: boolean } }).pose ?? null);
-
 /** Fait défiler toute la page, comme un visiteur, puis revient en haut. */
 const scrollThrough = (page: Page) =>
   page.evaluate(async () => {
@@ -261,7 +253,7 @@ test.describe("à la souris", () => {
   });
 
   test("les blocs s'inclinent sans s'allumer, puis tout revient", async ({ page }) => {
-    await page.goto("/records");
+    await page.goto("/gazette");
     await page.waitForLoadState("networkidle");
     const stage = page.locator(".stage-blue");
     await centerOnScreen(stage);
@@ -282,7 +274,7 @@ test.describe("à la souris", () => {
   });
 
   test("une onde traverse le bloc cliqué", async ({ page }) => {
-    await page.goto("/records");
+    await page.goto("/gazette");
     await page.waitForLoadState("networkidle");
     const stage = page.locator(".stage-blue");
     await centerOnScreen(stage);
@@ -302,92 +294,6 @@ test.describe("à la souris", () => {
         [box.x + box.width / 2 - 150, box.y + box.height / 2],
       );
     await expect.poll(painted, { timeout: 1000 }).toBeGreaterThan(1000);
-  });
-
-  test("le guerrier parle dans sa bulle, lettre à lettre, sans rien dire aux lecteurs d'écran", async ({ page }) => {
-    await page.goto("/rejoindre");
-    await page.waitForLoadState("networkidle");
-    const bulle = page.locator(".holo-bulle");
-    // Dans la page publiée, la bulle est vide et cachée.
-    await expect(bulle).toHaveAttribute("aria-hidden", "true");
-    await holoAwake(page);
-    // Sa première réplique : il fixe le curseur.
-    await expect(bulle).toBeVisible({ timeout: 6000 });
-    await expect(bulle).toHaveText(REPLIQUES[0]!);
-    await expect(bulle.locator(".holo-lettre").first()).toHaveCSS("animation-name", "holo-frappe");
-    // Le pavé de la machine paraît juste après la dernière lettre, puis clignote comme le curseur de l'invite.
-    await expect(bulle.locator(".holo-pave")).toHaveCount(1);
-    await expect(bulle.locator(".holo-pave")).toHaveCSS("animation-name", "holo-frappe, console-clignote");
-    expect(await bulle.locator(".holo-pave").evaluate((el) => getComputedStyle(el).animationIterationCount)).toBe("1, infinite");
-    // La bulle reste dans l'écran, et ne prend aucun clic au guerrier.
-    const box = (await bulle.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(1280);
-    expect(box.y).toBeGreaterThanOrEqual(0);
-    await expect(bulle).toHaveCSS("pointer-events", "none");
-    // Puis elle se tait : le silence dure plus de dix secondes.
-    await expect(bulle).toBeHidden({ timeout: 8000 });
-    await page.waitForTimeout(1500);
-    await expect(bulle).toBeHidden();
-  });
-
-  test("la pause rend le dessin à plat et fait taire la bulle ; la reprise réveille le guerrier", async ({ page }) => {
-    await page.goto("/rejoindre");
-    await page.waitForLoadState("networkidle");
-    const logo = page.locator("[data-fx-logo]");
-    await holoAwake(page);
-    await expect(page.locator(".holo-bulle")).toBeVisible({ timeout: 6000 });
-    await pauseButton(page).click();
-    await expect(logo).toHaveAttribute("data-holo", "");
-    await expect(page.locator(".holo-toile")).toBeHidden();
-    await expect(page.locator(".holo-bulle")).toBeHidden();
-    await expect(page.locator(".holo-bulle")).toBeEmpty();
-    await expect(page.locator(".holo-logo")).toBeVisible();
-    // En pause, le curseur ne fait plus rien tourner.
-    await page.mouse.move(60, 300, { steps: 4 });
-    await page.waitForTimeout(400);
-    await expect(logo).toHaveAttribute("data-holo", "");
-    // Le même bouton relance les animations : les colonnes retombent, puis le relief revient.
-    await pauseButton(page).click();
-    await expect(page.locator("html")).not.toHaveClass(/fx-off/);
-    await holoAwake(page);
-    await expect(page.locator(".holo-toile")).toBeVisible();
-    await expect(page.locator(".holo-logo")).toBeHidden();
-  });
-
-  // Depuis le 14 novembre 2026, Rejoindre montre le guerrier de l'accueil à la place du logo à plat (demande du pilote).
-  // Le logo à plat ne reste qu'en secours, sans le fichier du guerrier : aucune page publiée ne le montre plus.
-  test("sur Rejoindre, le guerrier de l'accueil prend du relief, tourne la tête vers le curseur et réagit aux deux boutons", async ({ page }) => {
-    await page.goto("/rejoindre");
-    const logo = page.locator("[data-fx-logo]");
-    const bulle = page.locator(".holo-bulle");
-    await expect(logo).toHaveCount(1);
-    // Décoratif ici : le titre de la scène dit déjà de quoi elle parle.
-    await expect(logo).toHaveAttribute("aria-hidden", "true");
-    await holoAwake(page);
-    await expect(page.locator(".holo-toile")).toBeVisible();
-    await expect(page.locator(".holo-logo")).toBeHidden();
-
-    await page.mouse.move(60, 300, { steps: 4 });
-    await expect.poll(async () => (await holoPose(page))?.lacet ?? 0).toBeLessThan(-10);
-    await page.mouse.move(1275, 300, { steps: 4 });
-    await expect.poll(async () => (await holoPose(page))?.lacet ?? 0).toBeGreaterThan(5);
-    expect(await logo.evaluate((el: HTMLElement) => el.style.transform)).toBe("");
-
-    // Le logo flotte en permanence : on clique à ses coordonnées, sans attendre qu'il s'immobilise.
-    const box = (await logo.boundingBox())!;
-    const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-
-    const pulse = seesScriptAnimation(logo);
-    await page.mouse.click(center.x, center.y);
-    expect(await pulse).toBe(true);
-    await expect(bulle).toHaveText(REACTIONS.clic[0]);
-    await expect.poll(() => logo.evaluate((el) => el.getAnimations().length)).toBe(0);
-
-    await watchContextMenu(page);
-    await page.mouse.click(center.x, center.y, { button: "right" });
-    expect(await menuPrevented(page)).toBe(true);
-    await expect.poll(async () => (await holoPose(page))?.tour).toBe(true);
   });
 
   test("les blocs apparaissent en fondu, sans découpe case par case", async ({ page }) => {
@@ -441,32 +347,40 @@ test.describe("à la souris", () => {
   test("le graphique suit le curseur et rejoue son animation à chaque période", async ({ page }) => {
     await page.goto("/progression");
     await hydrated(page);
-    const bars = page.locator("[data-ripple-group] [data-ripple]");
+    const bars = page.getByTestId("barre");
     await expect(bars).toHaveCount(30);
     await centerOnScreen(bars.nth(15));
-    await blocksSettled(page);
-    // Les barres poussent à l'apparition du bloc : on attend leur taille finale avant d'en viser une.
-    await bars.nth(15).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-    const box = (await bars.nth(15).boundingBox())!;
-
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 });
+    const box = (await page.locator("[data-graphique] svg").boundingBox())!;
     const label = page.getByTestId("chart-label");
+    await expect(label).toBeHidden();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 });
     await expect(label).toBeVisible();
-    expect(Number((await label.textContent())?.replace(/\D/g, ""))).toBeGreaterThanOrEqual(0);
-    await expect(page.locator(".chart-cursor")).toBeVisible();
-
-    const wave = seesScriptAnimation(bars.nth(20));
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    expect(await wave).toBe(true);
-
+    await expect(label).toContainText(/\d+ victoires?/);
+    await expect(label).toContainText(/\d+ défaites?/);
     await page.mouse.move(4, 4);
     await expect(label).toBeHidden();
 
-    // Le balayage repart : l'élément est recréé à chaque changement de période.
-    const firstSweep = await page.locator(".chart-sweep").elementHandle();
+    // Les barres repoussent : elles sont recréées à chaque changement de période.
+    const avant = await bars.first().elementHandle();
     await page.getByRole("button", { name: "7 jours" }).click();
     await expect(bars).toHaveCount(7);
-    expect(await page.locator(".chart-sweep").evaluate((el, old) => el !== old, firstSweep)).toBe(true);
+    expect(await bars.first().evaluate((el, old) => el !== old, avant)).toBe(true);
+  });
+
+  test("le Gaulois monte sur la montagne au jour visé, au clavier comme à la souris", async ({ page }) => {
+    await page.goto("/progression");
+    await hydrated(page);
+    const jours = page.getByRole("slider", { name: "Score du clan, jour après jour" });
+    const bulle = page.locator(".pr-bulle");
+    await jours.focus();
+    await page.keyboard.press("Home");
+    const premier = await bulle.textContent();
+    await expect(jours).toHaveAttribute("aria-valuetext", /points/);
+    await page.keyboard.press("End");
+    await expect(bulle).not.toHaveText(premier ?? "");
+    // Le rang : une autre mesure, la même montagne.
+    await page.getByRole("group", { name: "Mesure de la montagne" }).getByRole("button", { name: /^Rang/ }).click();
+    await expect(bulle).toContainText("au classement");
   });
 
   test("changer de période écrit aussitôt le nouveau chiffre, qui se lève doucement sans défiler", async ({ page }) => {
@@ -525,17 +439,18 @@ test.describe("à la souris", () => {
     expect(await table.locator(".fx-cross").count()).toBe(0);
   });
 
-  test("le classement montre les scores en barres proportionnelles", async ({ page }) => {
-    await page.goto("/classement");
-    const first = page.locator("tbody tr .score-bar").first();
-    await expect(first).toHaveAttribute("style", /width:\s*100%/);
-    await page.goto("/rivaux");
-    await expect(page.getByTestId("score-lanes").locator("li")).toHaveCount(3);
+  test("les barres des groupes et des créneaux ont la longueur de leur chiffre", async ({ page }) => {
+    await page.goto("/activite");
+    const groupes = await page.getByTestId("group-size").evaluateAll((list) => list.map((li) => [Number((li as HTMLElement).style.getPropertyValue("--v")) * 100, li.textContent ?? ""] as const));
+    expect(groupes.length).toBeGreaterThan(2);
+    for (const [v, texte] of groupes) expect(Math.abs(v - Number.parseFloat(/([\d]+,\d)\s*%/.exec(texte)![1]!.replace(",", "."))), texte).toBeLessThan(0.1);
+    const creneaux = await page.getByTestId("best-slot").evaluateAll((list) => list.map((li) => [Number.parseFloat(li.querySelector<HTMLElement>(".meter > i")!.style.getPropertyValue("--v")), Number(/(\d+) parties/.exec(li.textContent ?? "")![1])] as const));
+    for (const [v, parties] of creneaux) expect(v).toBeCloseTo((parties / Math.max(...creneaux.map(([, n]) => n))) * 100, 1);
   });
 
-  test("trier les membres fait glisser les lignes", async ({ page }) => {
+  test("trier les membres fait glisser leurs cartes", async ({ page }) => {
     await page.goto("/liste");
-    await expect(page.getByTestId("member-row").first()).toBeVisible();
+    await expect(page.getByTestId("member-card").first()).toBeVisible();
     // Les trente premiers sont dans la page construite : le tri attend la liste entière, qui ouvre alors la recherche.
     await expect(page.locator("#member-search")).toBeEnabled();
     await page.waitForTimeout(800);
@@ -545,7 +460,7 @@ test.describe("à la souris", () => {
         new Promise<boolean>((resolve) => {
           const begin = performance.now();
           const check = () => {
-            const found = [...document.querySelectorAll("tbody tr[data-key]")].some((row) =>
+            const found = [...document.querySelectorAll("li[data-key]")].some((row) =>
               row.getAnimations().some((a) => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)),
             );
             if (found) return resolve(true);
@@ -555,7 +470,7 @@ test.describe("à la souris", () => {
           check();
         }),
     );
-    await page.getByRole("button", { name: /Parties/ }).click();
+    await page.getByRole("button", { name: "Parties", exact: true }).click();
     expect(await glided).toBe(true);
   });
 
@@ -567,7 +482,8 @@ test.describe("à la souris", () => {
     await expect(pauseButton(page)).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("#fx-territory")).toBeHidden();
     await expect(page.locator("#fx-progress")).toBeHidden();
-    await expect(page.locator(".float")).toHaveCSS("animation-name", "none");
+    // Rejoindre : le défilé des étapes s'arrête, et le Gaulois est tout de suite en couleurs.
+    await expect(page.locator("[data-toi]")).toHaveAttribute("data-pret", "");
     await expect(page.locator(".fx-hidden")).toHaveCount(0);
     await expect(page.locator(".fx-count-wait, .fx-count-in")).toHaveCount(0);
 
@@ -626,11 +542,10 @@ for (const path of PAGES) {
 test("si le script échoue, les blocs s'affichent quand même", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Testé une seule fois.");
   await page.route("**/_astro/*script*", (route) => route.abort());
-  await page.goto("/records");
+  await page.goto("/gazette");
   await expect(page.locator("html")).toHaveClass(/fx-entree/);
   await expect(page.locator(".stage-blue")).toHaveCSS("opacity", "1", { timeout: 1000 });
   // Un bloc sans entrée à lui entre par le fondu de la page, sans script.
-  await page.goto("/gazette");
   const bloc = page.getByTestId("gazette-now");
   await expect(bloc).toHaveCSS("animation-name", "fx-entree");
   await expect(bloc).toHaveCSS("opacity", "1", { timeout: 1000 });
@@ -689,79 +604,12 @@ for (const path of PAGES) {
   });
 }
 
-test("si le script du relief ne se charge pas, le guerrier reste à plat et suit le curseur comme les autres logos", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop", "La souris est testée sur desktop.");
-  await page.route("**/_astro/holo*", (route) => route.abort());
-  await page.goto("/rejoindre");
-  await page.waitForLoadState("networkidle");
-  const logo = page.locator("[data-fx-logo]");
-  // Même après le temps de la chute : ni toile, ni bulle, le dessin est là.
-  await page.waitForTimeout(3500);
-  await expect(page.locator(".holo-toile")).toHaveCount(0);
-  await expect(page.locator(".holo-logo")).toBeVisible();
-  await expect(page.locator(".holo-bulle")).toBeHidden();
-  await expect(logo).toHaveAttribute("data-holo", "");
-  // Il retrouve les gestes du logo à plat : il s'incline vers le curseur, et le clic droit lui fait faire son tour.
-  await page.mouse.move(1200, 100, { steps: 4 });
-  await expect.poll(() => logo.evaluate((el: HTMLElement) => el.style.transform)).toContain("rotateY");
-  const box = (await logo.boundingBox())!;
-  await watchContextMenu(page);
-  const spin = seesScriptAnimation(logo);
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
-  expect(await spin).toBe(true);
-  expect(await menuPrevented(page)).toBe(true);
-});
-
-test("sur Rejoindre, le guerrier masqué d'un écran étroit ne charge son relief qu'une fois affiché", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop", "Testé une seule fois.");
-  const demandes: string[] = [];
-  page.on("request", (r) => {
-    if (r.url().includes("/_astro/holo")) demandes.push(r.url());
-  });
-  await page.setViewportSize({ width: 800, height: 800 });
-  await page.goto("/rejoindre");
-  await page.waitForLoadState("networkidle");
-  await expect(page.locator("[data-fx-logo]")).toBeHidden();
-  expect(demandes).toEqual([]);
-  // La fenêtre s'élargit, comme une tablette qui passe à l'horizontale : le guerrier paraît, puis prend son relief.
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await holoAwake(page);
-  expect(demandes).toHaveLength(1);
-});
-
 test("au toucher, une pression lance une vague et aucun effet de survol n'apparaît", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "Le toucher est testé sur mobile.");
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   await page.touchscreen.tap(8, 300);
   expect(await seesTile(page, 8, 300, "blue")).toBe(true);
-});
-
-test("au toucher, le guerrier flâne, puis regarde l'endroit touché ; sa bulle tient dans l'écran", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "mobile", "Le toucher est testé sur mobile.");
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(String(e)));
-  // Rejoindre ne montre le guerrier que sur un écran large : une tablette à l'horizontale, au doigt.
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/rejoindre");
-  await page.waitForLoadState("networkidle");
-  await holoAwake(page);
-  // Sans curseur, la tête tourne seule, lentement, de dix degrés au plus.
-  await expect.poll(async () => Math.abs((await holoPose(page))?.lacet ?? 0), { timeout: 6000 }).toBeGreaterThan(1);
-  expect(Math.abs((await holoPose(page))?.lacet ?? 99)).toBeLessThanOrEqual(10.5);
-  // La première réplique, entière dans l'écran.
-  const bulle = page.locator(".holo-bulle");
-  await expect(bulle).toBeVisible({ timeout: 6000 });
-  await expect(bulle).toHaveText(REPLIQUES[0]!);
-  const box = (await bulle.boundingBox())!;
-  const viewport = page.viewportSize()!;
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
-  expect(box.y).toBeGreaterThanOrEqual(0);
-  // Un toucher à gauche du guerrier, hors de lui : il s'y tourne, au-delà de sa flânerie.
-  await page.touchscreen.tap(6, 300);
-  await expect.poll(async () => (await holoPose(page))?.lacet ?? 0).toBeLessThan(-11);
-  expect(errors).toEqual([]);
 });
 
 test("avec « réduire les animations », aucun effet n'est lancé", async ({ page }) => {
@@ -776,15 +624,11 @@ test("avec « réduire les animations », aucun effet n'est lancé", async ({ pa
   await watchContextMenu(page);
   await page.mouse.click(BACKGROUND.x, BACKGROUND.y, { button: "right" });
   expect(await menuPrevented(page)).toBe(false);
-  // Sur Rejoindre, le guerrier reste le dessin à plat : ni toile en relief, ni bulle, même après le temps de sa chute.
-  await page.setViewportSize({ width: 1280, height: 800 });
+  // Sur Rejoindre, le défilé des étapes ne tourne pas : le Gaulois est tout de suite en couleurs, et le reste.
   await page.goto("/rejoindre");
+  await expect(page.locator("[data-toi]")).toHaveAttribute("data-pret", "");
   await page.waitForTimeout(3500);
-  await expect(page.locator(".holo-toile")).toHaveCount(0);
-  await expect(page.locator(".holo-logo")).toBeVisible();
-  await expect(page.locator(".holo-bulle")).toBeHidden();
-  await expect(page.locator(".holo-bulle")).toBeEmpty();
-  await expect(page.locator("[data-fx-logo]")).toHaveAttribute("data-holo", "");
+  await expect(page.locator("[data-toi]")).toHaveAttribute("data-pret", "");
 });
 
 // Une animation ne change jamais une valeur. Jusqu'au 14 novembre 2026, les chiffres clés de l'accueil montaient de zéro :
@@ -834,10 +678,9 @@ test("sans JavaScript, tout le contenu reste visible", async ({ browser }, testI
   // Le titre écrit, et toutes les scènes à la suite.
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   for (const scene of await page.locator(".ac-sc").all()) await expect(scene).toBeVisible();
-  // Le guerrier est là, à plat ; sa bulle, vide, ne paraît pas.
-  await page.setViewportSize({ width: 1280, height: 800 });
+  // Rejoindre se lit en entier : les étapes et les deux taux.
   await page.goto("/rejoindre");
-  await expect(page.locator(".holo-logo")).toBeVisible();
-  await expect(page.locator(".holo-bulle")).toBeHidden();
+  await expect(page.getByTestId("join-steps").locator("li")).toHaveCount(4);
+  await expect(page.getByTestId("join-rate").last()).toBeVisible();
   await context.close();
 });

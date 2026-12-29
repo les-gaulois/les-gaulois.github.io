@@ -3,7 +3,7 @@
 /* ---------- Les pages en grandes scènes (maquette validée par le pilote le 29 décembre 2026) ---------- */
 /* Un paysage du jeu derrière toute la page, des blocs marine posés dessus, les titres et les chiffres en « GAL Pixels ». Les
    mêmes couleurs dans les deux thèmes (`.sur-nuit`) : seul le paysage change, sauf où il est toujours de nuit. */
-[data-scene] {
+[data-grande-scene] {
   --font-display: "GAL Pixels", "Outfit Variable", system-ui, sans-serif;
   --font-cases: "GAL Pixels", "Outfit Variable", system-ui, sans-serif;
   --ac-nuit: #0a1230;
@@ -14,76 +14,80 @@
   --ps-filet: #6f83c960;
   --ps-lire: 0 1px 3px #060b20, 0 0 12px #060b20;
 }
-.ps-fond {
+[data-grande-scene] .ps-fond {
   position: fixed;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   background: #16254f;
 }
-.ps-fond canvas {
+[data-grande-scene] .ps-fond canvas {
   display: block;
   max-width: none;
   image-rendering: pixelated;
 }
-.ps-fond::after {
+[data-grande-scene] .ps-fond::after {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(#0a1230b8, #0a123059 40%, #0a123073);
 }
-[data-scene] body {
+/* Sous le paysage, le temps qu'il se dessine : une nuit, jamais une page blanche sous une écriture claire. */
+:root[data-grande-scene] {
+  background: #16254f;
+}
+[data-grande-scene] body {
   background: none;
 }
 /* Le quadrillage et les lueurs de la page n'ont rien à faire sur un paysage. */
-[data-scene]:root body::before,
-[data-scene]:root body::after {
+[data-grande-scene]:root body::before,
+[data-grande-scene]:root body::after {
   display: none;
 }
-[data-scene] main :is(h1, h2, h3) {
+[data-grande-scene] main :is(h1, h2, h3) {
   font-variant-ligatures: none;
 }
-[data-scene] main :is(.page-title, .section-title) {
+[data-grande-scene] main :is(.page-title, .section-title) {
   text-shadow: var(--ac-relief);
 }
-[data-scene] main :is(h1, .section-title):is(*, :hover)::first-letter,
-[data-scene] main :is(h1, .section-title) > .fx-word:first-child::first-letter {
+[data-grande-scene] main :is(h1, .section-title):is(*, :hover)::first-letter,
+[data-grande-scene] main :is(h1, .section-title) > .fx-word:first-child::first-letter {
   color: inherit;
   font-size: inherit;
 }
-[data-scene] .page-tete {
+[data-grande-scene] .page-tete {
   padding-top: clamp(1.75rem, 4vw, 3.25rem);
   text-shadow: var(--ps-lire);
 }
-[data-scene] .page-tete .page-title {
+[data-grande-scene] .page-tete .page-title {
   font-size: clamp(2.375rem, 5.6vw, 5.5rem);
   line-height: 1;
 }
-[data-scene] .page-tete-corps {
+[data-grande-scene] .page-tete-corps {
   display: block;
 }
-[data-scene] .page-tete-infos {
+[data-grande-scene] .page-tete-infos {
   padding-top: 0.75rem;
 }
-[data-scene] main .info-discrete {
+[data-grande-scene] main .info-discrete {
   color: #dbe3fb;
 }
 /* Un texte posé à même le paysage. */
-[data-scene] main :is(.section-title + p, .kpi) {
+[data-grande-scene] main :is(.section-title + p, .kpi) {
   text-shadow: var(--ps-lire);
 }
-[data-scene] main :is(.text-muted, .kpi-label, .kpi-hint):not(:is(.card, .fold, .stage, .ps-verre, .ac-tableau) *, .card) {
+[data-grande-scene] main :is(.text-muted, .kpi-label, .kpi-hint):not(:is(.card, .fold, .stage, .ps-verre, .ac-tableau) *, .card) {
   color: #eef2fc;
   text-shadow: var(--ps-lire);
 }
 .ps-verre,
-[data-scene] main :is(.card, .fold):not(:is(.card, .fold, .stage, .ps-verre) *) {
+[data-grande-scene] main :is(.card, .fold):not(:is(.card, .fold, .stage, .ps-verre) *) {
   border: 0;
   border-radius: 1rem;
   background-color: var(--ps-verre);
   box-shadow: inset 0 0 0 1px var(--ps-filet);
 }
-[data-scene] main .stage {
+[data-grande-scene] main .stage {
   --stage-bg: none;
   clip-path: none;
   border: 0;
@@ -91,33 +95,33 @@
   background: var(--ps-verre);
   box-shadow: inset 0 0 0 1px var(--ps-filet);
 }
-[data-scene] main .stage::after {
+[data-grande-scene] main .stage::after {
   display: none;
 }
-[data-scene] main .fold:not(:is(.card, .fold, .stage, .ps-verre) *) {
+[data-grande-scene] main .fold:not(:is(.card, .fold, .stage, .ps-verre) *) {
   padding: 0.25rem 1.25rem;
 }
-[data-scene] main .fold:not(:is(.card, .fold, .stage, .ps-verre) *) + .fold {
+[data-grande-scene] main .fold:not(:is(.card, .fold, .stage, .ps-verre) *) + .fold {
   margin-top: 0.625rem;
 }
-:root[data-scene]:not([data-theme="rouge"]) main .fold > summary {
+:root[data-grande-scene]:not([data-theme="rouge"]) main .fold > summary {
   font-family: inherit;
   color: var(--ecriture);
 }
-:root[data-scene]:not([data-theme="rouge"]) main .fold > summary:hover {
+:root[data-grande-scene]:not([data-theme="rouge"]) main .fold > summary:hover {
   color: #ffcb3a;
 }
 /* Deux replis à la suite : une seule pile, pas une section entre les deux. */
-[data-scene] main .fold.mt-section:is(.fold + *, div:has(> .fold:last-child) + *) {
+[data-grande-scene] main .fold.mt-section:is(.fold + *, div:has(> .fold:last-child) + *) {
   margin-top: 0.625rem;
 }
-[data-scene] main .field {
+[data-grande-scene] main .field {
   min-height: 3rem;
   border-color: #6f83c9;
   border-radius: 0.625rem;
   background-color: var(--ps-verre);
 }
-[data-scene] main .chip,
+[data-grande-scene] main .chip,
 .ps-choix button {
   min-height: 3rem;
   padding: 0 1.125rem;
@@ -130,23 +134,18 @@
   font-variant-ligatures: none;
   cursor: pointer;
 }
-[data-scene] main .chip:hover,
+[data-grande-scene] main .chip:hover,
 .ps-choix button:hover {
   background: #22306a;
 }
-[data-scene] main .chip:is([aria-pressed="true"], [aria-current="page"], [aria-selected="true"]),
+[data-grande-scene] main .chip:is([aria-pressed="true"], [aria-current="page"], [aria-selected="true"]),
 .ps-choix button[aria-pressed="true"] {
   background: #f4f7ff;
   color: #0a1230;
 }
-[data-scene] main :focus-visible {
+[data-grande-scene] main :focus-visible {
   outline: 3px solid #ffcb3a;
   outline-offset: 3px;
-}
-[data-scene] footer {
-  position: relative;
-  margin-top: 5rem;
-  background-color: #0a1230;
 }
 .ps-choix {
   display: flex;
@@ -643,11 +642,11 @@
 .rv-compa td:first-child {
   --cote: 100%;
 }
-.rv-compa [data-mieux="nous"] td:first-child strong,
+.rv-compa [data-mieux="gal"] td:first-child strong,
 .rv-compa [data-mieux="eux"] td:last-child strong {
   color: var(--sur-couleur);
 }
-.rv-compa [data-mieux="nous"] td:first-child i {
+.rv-compa [data-mieux="gal"] td:first-child i {
   background-image: linear-gradient(#e8415a, #e8415a);
 }
 .rv-compa [data-mieux="eux"] td:last-child i {
@@ -1391,6 +1390,7 @@
 .mb-etage {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   justify-content: center;
   gap: 0 2.125rem;
   padding-bottom: 1rem;
@@ -1591,10 +1591,10 @@
     display: none;
   }
   .mb-plaque :is(.pseudo, i) {
-    max-width: 5.5rem;
-    overflow: hidden;
     font-size: 0.8125rem;
-    text-overflow: ellipsis;
+  }
+  .mb-pied {
+    margin-block: 0.875rem 0.5rem;
   }
   .mb-fanion {
     min-width: 3.25rem;
@@ -1745,4 +1745,166 @@
 }
 .mb-classe [data-or] {
   background-color: #ffcb3a;
+}
+.ps-bouton-sobre {
+  background: #0a1230e6;
+  box-shadow: inset 0 0 0 1.5px #ffffff66;
+}
+.ps-bouton-sobre:hover {
+  background: #22306a;
+}
+/* La liste : une carte par membre. */
+.ls-compte,
+.ls-pseudo {
+  font-size: 1.125rem;
+  text-shadow: var(--ps-lire);
+}
+.ls-pseudo {
+  margin-top: 1.5rem;
+  font-size: 1rem;
+}
+.ls-outils {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1.375rem;
+  margin-top: 1.375rem;
+  scroll-margin-top: 6rem;
+}
+.ls-outils .ps-choix {
+  margin-bottom: 0.75rem;
+}
+[data-grande-scene] main .ls-outils .field {
+  width: auto;
+}
+.ls-outils input {
+  flex: 1 1 12rem;
+}
+.ls-liste {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 23rem), 1fr));
+  gap: 0.625rem;
+  margin-top: 0.75rem;
+}
+.ls-carte {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.375rem 0.875rem;
+  align-items: center;
+  padding: 0.875rem;
+  border-radius: 1rem;
+  background-color: var(--ps-verre);
+  box-shadow: inset 0 0 0 1px var(--ps-filet);
+  transition: translate 0.15s;
+}
+.ls-carte:has(a):hover {
+  background-color: #1b2a66;
+  translate: 0 -3px;
+}
+/* La bannière du membre sous un voile marine : les nombres se lisent sur toutes. */
+.ls-carte.ligne-banniere {
+  background-image: linear-gradient(90deg, #0a1230eb, #0a1230c7), var(--banniere);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 2px var(--cadre);
+}
+.ls-carte.ligne-banniere:hover {
+  background-image: linear-gradient(90deg, #0a1230d9, #0a1230a6), var(--banniere);
+}
+.ls-qui {
+  min-width: 0;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.ls-qui a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.ls-qui i {
+  color: #c0c9e2;
+  font-size: 1.0625rem;
+}
+.ls-carte small {
+  display: block;
+  color: #c0c9e2;
+  font-size: 0.90625rem;
+  font-weight: 400;
+}
+.ls-compte-jeu {
+  display: grid;
+  justify-items: center;
+  min-width: 5.5rem;
+}
+.ls-compte-jeu small {
+  font-size: 0.8125rem;
+  line-height: 1.1;
+}
+.ls-carte dl {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  padding-top: 0.5625rem;
+  border-top: 1px solid #6f83c960;
+}
+.ls-carte dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.ls-carte dt {
+  color: #c0c9e2;
+  font-size: 0.84375rem;
+  line-height: 1.2;
+}
+.ls-carte dd {
+  color: #c6d0ee;
+  font: 700 1.3125rem / 1.1 var(--ac-pixels);
+}
+.ls-carte [data-tri] :is(dt, dd) {
+  color: var(--sur-couleur);
+}
+.ls-carte [data-tri] dd {
+  font-size: 1.5625rem;
+}
+.ls-cles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.625rem;
+  margin-top: 1.375rem;
+}
+.ls-cles button {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.875rem 0.375rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--ps-verre);
+  box-shadow: inset 0 0 0 1px var(--ps-filet);
+  color: var(--sur-couleur);
+  cursor: pointer;
+}
+.ls-cles button:not(:disabled):hover {
+  background: #22306a;
+}
+.ls-cles button:disabled {
+  cursor: default;
+}
+.ls-cles small {
+  color: #c0c9e2;
+  font-size: 0.90625rem;
+}
+@media (min-width: 93.75rem) {
+  .ls-cles {
+    grid-template-columns: repeat(12, 1fr);
+  }
+}
+/* Un texte long (mentions légales, confidentialité) est posé sur un bloc : son premier titre part du haut. */
+.text-page.ps-verre > :first-child {
+  margin-top: 0;
 }

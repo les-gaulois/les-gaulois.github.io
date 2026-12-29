@@ -1,0 +1,838 @@
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- « Revoir une partie » et « Dernières parties » en grande scène (maquette validée le 29 décembre 2026) ---------- */
+/* Le replay en grand, le bilan des Gaulois à sa droite, le fil « Entre Gaulois » dessous (RejeuPartie.tsx, 15-revoir.css pour les
+   lignes du fil), puis toutes les parties jour par jour (PartiesParJour.tsx). */
+.re-haut,
+.re-tete,
+.re-outils,
+.re-compte,
+.re-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+.re-haut {
+  align-items: end;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+.re-haut .page-tete {
+  padding-bottom: 0;
+}
+/* Le résultat, en ruban : le mot le dit, la couleur ne fait que le répéter. */
+.re-ruban {
+  --re-ton: #2b67d6;
+  display: inline-block;
+  padding: 0.4375rem 1.5rem 0.5rem 0.875rem;
+  background: var(--re-ton);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.75rem) 50%, 100% 100%, 0 100%);
+  color: var(--sur-couleur);
+  font: 700 1.1875rem / 1 var(--ac-pixels);
+  font-variant-ligatures: none;
+  text-shadow: none;
+  white-space: nowrap;
+}
+.re-ruban[data-resultat="defaite"] {
+  --re-ton: #c92d42;
+}
+
+/* Le lecteur déborde un peu les marges de la page : le replay est grand. */
+.re-tout {
+  width: min(100vw - 2 * min(2rem, var(--wrap-marge)), 144rem);
+  margin-left: 50%;
+  translate: -50% 0;
+  scroll-margin-top: 6.5rem;
+}
+/* Déplacé, il enfermerait le lecteur qui remplit la fenêtre. */
+.re-tout:has(.re-plein) {
+  width: auto;
+  margin-left: 0;
+  translate: none;
+}
+.re-tout:focus,
+.re-seul:focus {
+  outline: 0;
+}
+.re-tete {
+  gap: 0.75rem 1.875rem;
+  margin-bottom: 1.125rem;
+  text-shadow: var(--ps-lire);
+}
+.re-tete h2 {
+  font-size: clamp(1.875rem, 3.4vw, 3.25rem);
+  line-height: 1.05;
+}
+.re-tete h2 small {
+  display: block;
+  margin-top: 0.375rem;
+  font: 500 1.0625rem / 1.3 var(--font-sans);
+}
+.re-tete .re-ruban {
+  padding: 0.6875rem 1.875rem 0.75rem 1.125rem;
+  font-size: 1.4375rem;
+}
+.re-tete dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem 1.875rem;
+  margin-left: auto;
+}
+.re-tete dt {
+  color: #dbe3fb;
+  font-size: 0.9375rem;
+}
+.re-tete dd {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.re-lecteur {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+.re-ecran {
+  --re-forme: 1.7778;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #0a1230;
+  box-shadow: 0 0 0 1px var(--ps-filet);
+  container-type: inline-size;
+}
+/* Toute la largeur de sa colonne, et la hauteur que demande la forme de la carte sans dépasser l'écran. La carte remplit toujours
+   le cadre (le lecteur s'en charge, sans fond autour) : une carte plus haute que l'écran déborde, à faire glisser. Jamais moins de
+   18 rem, pour le classement et la frise du jeu. */
+.re-cadre {
+  position: relative;
+  display: grid;
+  height: clamp(18rem, 100cqw / var(--re-forme), max(18rem, 70svh));
+  background:
+    linear-gradient(#0a1230b3, #0a1230b3),
+    var(--im, linear-gradient(#16204a, #16204a)) 50% 50% / cover;
+}
+.re-cadre iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.re-barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 1rem;
+  padding: 0.75rem 1rem;
+}
+.re-barre .ps-choix {
+  margin: 0;
+}
+.re-barre .ps-bouton {
+  min-height: 3rem;
+  text-align: center;
+}
+.re-barre > :last-child {
+  margin-left: auto;
+}
+.re-barre .ps-bouton:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+.re-probleme {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.25rem;
+  text-align: center;
+}
+.re-probleme-titre {
+  font: 700 clamp(1.25rem, 2.4vw, 1.875rem) / 1.15 var(--ac-pixels);
+  text-wrap: balance;
+}
+.re-seul {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.75rem 1.25rem;
+  text-align: center;
+}
+.re-voisines {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.625rem;
+  margin-top: 0.875rem;
+}
+
+/* Le bilan des Gaulois (BilanDesGaulois.tsx) : une ligne par joueur, ses nombres au clic. */
+.re-bilan,
+.re-detail {
+  --bilan-creux: #0a1230;
+}
+.re-bilan [data-axe="economie"] {
+  --bilan-ton: #ffd45e;
+}
+.re-bilan [data-axe="combat"] {
+  --bilan-ton: #ff7f85;
+}
+.re-bilan [data-axe="soutien"] {
+  --bilan-ton: #7fb0ff;
+}
+.re-bilan [data-axe="artillerie"] {
+  --bilan-ton: #52ef8d;
+}
+/* Le bilan se range selon sa propre largeur. */
+.re-bilan {
+  container: re-bilan / inline-size;
+  min-width: 0;
+  padding: 1rem 0.875rem 0.875rem;
+}
+.re-bilan-titre {
+  margin: 0 0.25rem 0.5rem;
+  font-size: clamp(1.5rem, 1.9vw, 2.125rem);
+  line-height: 1.1;
+}
+.re-rang {
+  display: grid;
+  grid-template-columns: 1.25rem 2.375rem minmax(4.75rem, 1fr) 2.875rem repeat(4, minmax(3.375rem, 0.4fr));
+  align-items: center;
+  gap: 0 0.3125rem;
+}
+.re-bilan[data-colonnes="3"] .re-rang {
+  grid-template-columns: 1.25rem 2.375rem minmax(4.75rem, 1fr) 2.875rem repeat(3, minmax(3.375rem, 0.4fr));
+}
+.re-tris button {
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: 0.1875rem;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.25rem 0;
+  border-radius: 0.5rem;
+  color: #dbe3fb;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.re-tris button:first-child {
+  grid-column: 4;
+}
+.re-tris button:hover {
+  background: #22306a;
+}
+.re-tris [aria-pressed="true"] {
+  background: #f4f7ff;
+  color: #0a1230;
+}
+.re-tris [aria-pressed="true"] .bilan-icone {
+  color: #0a1230;
+  --bilan-creux: #f4f7ff;
+}
+.re-lignes > li {
+  border-top: 1px solid #26346e;
+}
+.re-lignes > li > button {
+  width: 100%;
+  min-height: 3.375rem;
+  padding: 0.375rem 0;
+  border-radius: 0.5rem;
+  text-align: left;
+  cursor: pointer;
+}
+.re-lignes > li > button:hover,
+.re-lignes > li[data-ouvert] > button {
+  background: #1b2a66;
+}
+.re-lignes em {
+  color: #ffcb3a;
+  font: 700 1.0625rem / 1 var(--ac-pixels);
+  text-align: center;
+}
+.re-nom {
+  min-width: 0;
+}
+.re-nom b {
+  display: block;
+  overflow: hidden;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.re-nom small {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.125rem;
+  color: #c0c9e2;
+  font-size: 0.8125rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+.re-niveau {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  font-weight: 700;
+}
+.re-utilite {
+  color: #c6d0ee;
+  font: 700 1.5rem / 1 var(--ac-pixels);
+  text-align: center;
+}
+.re-utilite[data-tri] {
+  color: var(--ecriture);
+}
+.re-part {
+  min-width: 0;
+  padding: 0.3125rem 0.25rem 0.4375rem;
+  border-radius: 0.4375rem;
+  text-align: center;
+}
+.re-part b {
+  display: block;
+  color: var(--bilan-ton);
+  font: 700 1.0625rem / 1.25 var(--ac-pixels);
+  white-space: nowrap;
+}
+.re-part i {
+  display: block;
+  height: 0.3125rem;
+  border-radius: 3px;
+  background: linear-gradient(var(--bilan-ton), var(--bilan-ton)) 0 / var(--w) 100% no-repeat #26346e;
+}
+.re-part[data-tri] {
+  background: #26346e;
+}
+.re-part[data-tri] i {
+  background-color: #0a1230;
+}
+.re-part[data-titre] {
+  box-shadow: inset 0 0 0 2px var(--bilan-ton);
+}
+.re-detail {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.625rem 0.5rem 1rem;
+}
+.re-scene {
+  --k: 1.6px;
+  height: 7.5rem;
+  border-radius: 0.625rem;
+  background-color: #1c2a63;
+  background-position: 50% 50%;
+  image-rendering: pixelated;
+}
+.re-scene[data-rarete] {
+  box-shadow: 0 0 0 2px var(--rarete);
+}
+.re-detail > ul {
+  display: grid;
+  gap: 0.375rem;
+}
+.re-detail li {
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+.re-detail li b {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.5rem;
+  color: var(--bilan-ton);
+}
+.re-moyenne,
+.re-detail > .ps-bouton {
+  grid-column: 1 / -1;
+}
+/* De 0 au double de la part moyenne, qui est au milieu. */
+.re-moyenne {
+  position: relative;
+}
+.re-moyenne::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.75rem;
+  border-radius: 1rem;
+  background: linear-gradient(90deg, #0000 calc(50% - 1px), #ffcb3a 0 calc(50% + 1px), #0000 0) #26346e;
+}
+.re-moyenne > i {
+  position: relative;
+  display: block;
+  height: 0.75rem;
+  border-radius: 1rem;
+  background: #f4f7ffd9;
+}
+.re-moyenne p {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.25rem;
+  color: #c0c9e2;
+  font-size: 0.875rem;
+}
+.re-bilan-note {
+  margin: 0.625rem 0.25rem 0;
+  padding-top: 0.625rem;
+  border-top: 1px solid #26346e;
+  color: #c0c9e2;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.fx-off) .re-vu .re-part i {
+    animation: re-remplit 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+}
+@keyframes re-remplit {
+  from {
+    background-size: 0 100%;
+  }
+}
+
+/* Le fil, plus étroit que le replay sur un téléphone. */
+.re-lecteur > .dons {
+  height: 30rem;
+}
+@media (min-width: 40rem) {
+  .re-lecteur > .dons {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(11rem, 0.5fr) minmax(0, 1fr);
+    gap: 0 1rem;
+    height: 21.25rem;
+  }
+}
+@media (min-width: 75rem) {
+  .re-lecteur:has(> .re-bilan) {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(32rem, 30vw, 42rem);
+    align-items: start;
+  }
+  .re-lecteur > .re-bilan {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .re-lecteur > .re-ecran,
+  .re-lecteur > .dons {
+    grid-column: 1;
+  }
+  .re-lecteur:has(> .re-bilan) > .dons {
+    align-self: stretch;
+    height: auto;
+    min-height: 21.25rem;
+    contain: size;
+  }
+  .re-cadre {
+    height: clamp(18rem, 100cqw / var(--re-forme), max(24rem, 100svh - 11.5rem));
+  }
+}
+/* Un bilan étroit (téléphone, à côté du replay en plein écran) : le nom et l'utilité, puis les parts dessous. */
+@container re-bilan (max-width: 27rem) {
+  .re-bilan .re-tris.re-rang {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+  .re-tris button:first-child {
+    grid-column: auto;
+  }
+  .re-bilan .re-lignes .re-rang {
+    grid-template-columns: 1.25rem 2.375rem repeat(4, minmax(0, 1fr));
+    gap: 0.1875rem 0.3125rem;
+    padding-block: 0.5rem;
+  }
+  .re-bilan[data-colonnes="3"] .re-lignes .re-rang {
+    grid-template-columns: 1.25rem 2.375rem repeat(3, minmax(0, 1fr));
+  }
+  .re-lignes .re-rang > :is(em, .dons-case) {
+    grid-row: 1 / 3;
+  }
+  .re-nom {
+    grid-column: 3 / -2;
+  }
+}
+@media (max-width: 39.99rem) {
+  .re-bilan {
+    padding-inline: 0.5rem;
+  }
+  .re-tete dl {
+    margin-left: 0;
+  }
+  .re-barre .ps-bouton {
+    flex: 1 1 40%;
+    padding-inline: 0.75rem;
+  }
+  .re-voisines .ps-bouton {
+    flex: 1 1 100%;
+  }
+}
+
+/* Le plein écran : celui du navigateur, ou toute la fenêtre là où il le refuse. */
+.re-sans-defilement {
+  overflow: hidden;
+}
+.re-sans-defilement main {
+  z-index: 200;
+}
+.re-lecteur.re-plein {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #060b20;
+}
+.re-plein .re-ecran {
+  grid-area: 1 / 1;
+  border-radius: 0;
+  box-shadow: none;
+}
+.re-plein .re-cadre {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+.re-plein .re-barre {
+  padding: 0.5rem 1rem;
+}
+.re-plein:not([data-cote="fil"]) > .dons,
+.re-plein:not([data-cote="bilan"]) > .re-bilan {
+  display: none;
+}
+.re-lecteur.re-plein > :is(.dons, .re-bilan) {
+  align-self: stretch;
+  height: auto;
+  min-height: 0;
+  border-radius: 0;
+  contain: none;
+}
+.re-plein > .dons {
+  grid-area: 1 / 2;
+}
+.re-lecteur.re-plein > .re-bilan {
+  grid-area: 1 / 2;
+  overflow-y: auto;
+}
+.re-plein[data-cote="fil"] > .dons {
+  display: flex;
+  gap: 0.75rem;
+}
+.re-lecteur.re-plein[data-cote="fil"] {
+  grid-template-columns: minmax(0, 1fr) clamp(20rem, 30vw, 32.5rem);
+}
+.re-lecteur.re-plein[data-cote="bilan"] {
+  grid-template-columns: minmax(0, 1fr) clamp(32rem, 32vw, 40rem);
+}
+@media (max-width: 53.75rem) and (orientation: portrait) {
+  .re-lecteur.re-plein[data-cote] {
+    grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .re-lecteur.re-plein > :is(.dons, .re-bilan) {
+    grid-area: 2 / 1;
+  }
+  .re-plein .dons-totaux {
+    display: none;
+  }
+  .re-plein .re-barre :is(.ps-choix, .ps-choix button) {
+    flex: 1 1 auto;
+  }
+  .re-plein .re-barre .ps-choix button {
+    padding: 0 0.75rem;
+    white-space: nowrap;
+  }
+  .re-plein .re-barre .ps-bouton {
+    flex: 0 1 auto;
+  }
+}
+/* Un téléphone couché : tout ce qui n'est pas la carte se serre. */
+@media (max-height: 32.5rem) {
+  .re-plein .dons-totaux {
+    display: none;
+  }
+  .re-plein .re-barre {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    padding: 0.25rem 0.75rem;
+  }
+  .re-plein .re-barre :is(.ps-choix button, .ps-bouton) {
+    flex: none;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    font-size: 0.9375rem;
+    white-space: nowrap;
+  }
+  .re-plein .re-barre .ps-choix {
+    flex-wrap: nowrap;
+  }
+  .re-lecteur.re-plein[data-cote="bilan"] {
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 45vw);
+  }
+}
+
+/* Toutes les parties, jour par jour. */
+.re-toutes {
+  margin-top: 5rem;
+  scroll-margin-top: 5rem;
+}
+.re-toutes .ps-tete p {
+  text-shadow: var(--ps-lire);
+}
+.re-toutes .ps-tete h2 + p {
+  margin-top: 0.75rem;
+  font-size: 1.125rem;
+}
+.re-boutons {
+  gap: 0.625rem;
+}
+.re-outils {
+  justify-content: space-between;
+}
+.re-outils .ps-choix {
+  margin: 0;
+}
+.re-outils button:disabled {
+  opacity: 0.75;
+  cursor: default;
+}
+.re-listes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.re-listes .field {
+  width: auto;
+  max-width: 100%;
+}
+.re-compte {
+  min-height: 3.25rem;
+  margin: 0.375rem 0 1.25rem;
+  text-shadow: var(--ps-lire);
+}
+.re-compte p:focus {
+  outline-offset: 0.25rem;
+}
+.re-jour + .re-jour {
+  margin-top: 2.5rem;
+}
+.re-jour header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.625rem;
+  margin-bottom: 1rem;
+}
+.re-jour h3 {
+  font-size: clamp(1.625rem, 2.6vw, 2.5rem);
+  line-height: 1.1;
+  text-shadow: var(--ac-relief);
+}
+.re-jour header p {
+  display: flex;
+  gap: 0.5rem;
+}
+.re-jour header b {
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.4375rem;
+  background: #2b67d6;
+}
+.re-jour header b[data-resultat="defaite"] {
+  background: #b32439;
+}
+.re-journee {
+  display: flex;
+  flex: 1 1 12.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 3px;
+}
+.re-journee i {
+  width: 9px;
+  height: 1.375rem;
+  border-radius: 2px;
+  background: #5c94ff;
+}
+.re-journee [data-resultat="defaite"] {
+  background: #ff7176;
+}
+.re-parties {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 23.125rem), 1fr));
+  gap: 1rem;
+}
+.re-partie {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-top: 7px solid #3f7ff0;
+  border-radius: 1rem;
+  background: #0a1230;
+  box-shadow: 0 0 0 1px var(--ps-filet);
+}
+.re-partie[data-resultat="defaite"] {
+  border-color: #d9364c;
+}
+.re-partie[data-ici] {
+  box-shadow: 0 0 0 3px #f4f7ff;
+}
+.re-vignette {
+  position: relative;
+  aspect-ratio: 8 / 5;
+  overflow: hidden;
+  background: var(--im, repeating-linear-gradient(45deg, #16204a 0 12px, #1b2858 12px 24px)) 50% 50% / cover;
+}
+.re-vignette .re-ruban {
+  position: absolute;
+  left: 0;
+  top: 0.875rem;
+}
+.re-vignette time {
+  position: absolute;
+  right: 0.75rem;
+  top: 0.875rem;
+  padding: 0.3125rem 0.6875rem;
+  border-radius: 0.4375rem;
+  background: #0a1230e6;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.re-vignette em {
+  position: absolute;
+  z-index: 1;
+  left: 0.75rem;
+  top: 3.5rem;
+  padding: 0.25rem 0.6875rem;
+  border-radius: 0.375rem;
+  background: #f4f7ff;
+  color: #0a1230;
+  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 700;
+}
+.re-debout {
+  --k: 1.35px;
+  position: absolute;
+  inset: auto 0.625rem 0;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+}
+.re-debout .ps-gaulois {
+  margin-inline: -9px;
+  filter: drop-shadow(0 3px 2px #0009);
+}
+.re-debout .ps-sans {
+  filter: grayscale(1) brightness(0.72) drop-shadow(0 3px 2px #0009);
+}
+.re-texte {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.4375rem;
+  padding: 1rem 1.125rem 1.125rem;
+  color: #c0c9e2;
+  line-height: 1.35;
+}
+.re-texte h4 {
+  color: var(--ecriture);
+  font: 700 1.6875rem / 1.1 var(--ac-pixels);
+  font-variant-ligatures: none;
+}
+.re-noms {
+  color: var(--ecriture);
+}
+.re-noms span {
+  display: inline-block;
+  margin-right: 0.3125rem;
+}
+.re-noms a {
+  color: inherit;
+  display: inline-block;
+  padding-block: 0.125rem;
+  text-decoration: underline;
+  text-decoration-color: #6f83c9;
+  text-underline-offset: 0.2em;
+}
+.re-noms a:hover {
+  color: #ffcb3a;
+}
+@media (pointer: coarse) {
+  .re-noms a {
+    min-width: 2.75rem;
+    padding-block: 0.625rem;
+  }
+}
+.re-clans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
+}
+.re-clans b {
+  display: inline-block;
+  margin-right: 0.25rem;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 0.3125rem;
+  background: #26346e;
+  color: var(--ecriture);
+  font-size: 0.9375rem;
+}
+.re-utile b {
+  color: var(--ecriture);
+}
+.re-utile em {
+  color: #ffcb3a;
+  font: 700 1.1875rem / 1 var(--ac-pixels);
+}
+.re-texte .ps-bouton {
+  margin-top: auto;
+}
+.re-suite {
+  margin-top: 1.25rem;
+  text-align: center;
+}
+@media (max-width: 39.99rem) {
+  .re-toutes {
+    margin-top: 3.5rem;
+  }
+  .re-listes .field {
+    width: 100%;
+  }
+  .re-journee {
+    justify-content: flex-start;
+  }
+}
+
+/* « Dernières parties », en tableau. */
+.re-tableau .re-ruban {
+  font-size: 1rem;
+}
+.re-tableau .data-table th {
+  padding-block: 1rem;
+  background: #1c2a63;
+  color: #dbe3fb;
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.re-tableau .data-table td {
+  border-color: #22306a;
+}
+.re-tableau .data-table tbody tr:hover {
+  background: #1b2a66;
+}
+.re-ligne {
+  border-left: 6px solid #3f7ff0 !important;
+}
+.re-ligne[data-resultat="defaite"] {
+  border-color: #d9364c !important;
+}

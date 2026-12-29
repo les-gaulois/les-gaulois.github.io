@@ -1,0 +1,63 @@
+---
+/**
+ * Le pied de page de tout le site (refait le 29 décembre 2026 à la demande du pilote) : le camp des Gaulois, la nuit, dans les
+ * deux thèmes. Mêmes rubriques et mêmes mots que le menu (`src/lib/menu.ts`), puis les pages que le menu ne montre plus, tant
+ * qu'elles sont en ligne : aucune page n'est sans lien. La mention d'OpenFront, le « non officiel » et les mentions légales
+ * (loi du 21 juin 2004, article 1-1) restent sur chaque page. Style : 41-menu.css, « Le pied de page ».
+ */
+import { clan, SITE_DISCLAIMER, SITE_LICENSE_NOTICE } from "../../config/clan";
+import { brandFile } from "../lib/brand";
+import { AUTH_ENABLED } from "../lib/compte/api";
+import { loadMeta } from "../lib/data";
+import { fmtDateTime } from "../lib/format";
+import { LIEN_DISCORD, PORTES } from "../lib/menu";
+import { SECTIONS } from "../lib/nav";
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const lastRun = loadMeta().lastRunAt;
+const badge = brandFile("badge");
+const adresse = (href: string) => (href === LIEN_DISCORD ? clan.links.discord : `${base}${href}`);
+const portes = PORTES.map((p) => ({ titre: p.titre, pages: p.pages.filter((l) => l.href !== "/compte" || AUTH_ENABLED) }));
+const auMenu = new Set(PORTES.flatMap((p) => p.pages.map((l) => l.href)));
+const aussi = SECTIONS.flatMap((s) => s.pages).filter((p) => !auMenu.has(p.href) && p.href !== "/village");
+---
+
+<footer class="pied sur-nuit">
+  <div class="wrap pied-corps">
+    <div class="pied-clan">
+      <a class="pied-logo" href={`${base}/`}>
+        {badge && <img src={`${base}/generated/badge-96.webp`} alt="" width="64" height="64" loading="lazy" decoding="async" />}
+        <span>{clan.name}</span>
+      </a>
+      <p class="pied-boutons">
+        <a class="pied-bouton" href={`${base}/village`}>Mon Gaulois</a>
+        <a class="pied-bouton pied-bouton-sobre" href={clan.links.openfront} rel="noopener">Jouer à OpenFront</a>
+      </p>
+      <p class="pied-releve">
+        Chiffres d'OpenFront, relevés toutes les heures.{lastRun && <span class="tnum"> Dernier relevé : {fmtDateTime(lastRun)}, heure de Paris.</span>}
+      </p>
+    </div>
+    <nav aria-label="Plan du site" id="plan-du-site" class="pied-plan" data-testid="footer-plan">
+      {portes.map((p) => (
+        <div>
+          <h2>{p.titre}</h2>
+          <ul>{p.pages.map((l) => <li><a href={adresse(l.href)} rel={l.href === LIEN_DISCORD ? "noopener" : undefined}>{l.label}</a></li>)}</ul>
+        </div>
+      ))}
+      {aussi.length > 0 && (
+        <div>
+          <h2>Aussi</h2>
+          <ul>{aussi.map((l) => <li><a href={`${base}${l.href}`}>{l.label}</a></li>)}</ul>
+        </div>
+      )}
+    </nav>
+  </div>
+  <div class="wrap pied-bas">
+    <ul>
+      {AUTH_ENABLED && <li><a href={`${base}/confidentialite`}>Confidentialité</a></li>}
+      <li><a href={`${base}/mentions-legales`}>Mentions légales</a></li>
+      <li><a href={clan.links.source} rel="noopener">Code source</a></li>
+    </ul>
+    <p>{SITE_DISCLAIMER} {SITE_LICENSE_NOTICE}</p>
+  </div>
+</footer>

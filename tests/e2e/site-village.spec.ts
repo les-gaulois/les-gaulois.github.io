@@ -172,7 +172,7 @@ test("les nouveautés du jeu paraissent en plaques au retour d'un joueur, et une
   await expect(vues).toHaveCount(plaques.length);
   // En bas de page, la licence d'OpenFront reste lisible, hors des plaques.
   await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
-  const mention = await page.locator("[data-compagnon-mention]").boundingBox();
+  const mention = await page.locator("[data-mention-licence]").boundingBox();
   const premiere = await vues.first().boundingBox();
   expect(mention!.x + mention!.width <= premiere!.x || mention!.y + mention!.height <= premiere!.y - 82).toBe(true);
   for (const [i, p] of plaques.entries()) await expect(vues.nth(i).getByRole("link")).toHaveAttribute("href", p.ancre ? `#${p.ancre}` : "/nouveautes");

@@ -1,42 +1,61 @@
 ---
+// Les nouveautés du site, en grande scène depuis le 29 décembre 2026 : une seule grille de blocs, du plus récent au plus ancien,
+// chacun avec sa sorte et son jour. Les jours restent des sections pour les lecteurs d'écran (NouveautesDay.astro).
 import Base from "../layouts/Base.astro";
 import Empty from "../components/Empty.astro";
 import NouveautesDay from "../components/NouveautesDay.astro";
 import PageHeader from "../components/PageHeader.astro";
 import { loadNouveautes } from "../lib/data";
-import { newsDays, splitDays } from "../lib/nouveautes";
+import { KIND_LABELS, newsDays, splitDays } from "../lib/nouveautes";
+import type { Nouveaute } from "../lib/schemas";
 
 const days = newsDays(loadNouveautes());
 const { shown, folded } = splitDays(days);
+/** Les sortes qui ont au moins une entrée, dans l'ordre des mots du site. */
+const kinds = (Object.keys(KIND_LABELS) as Nouveaute["kind"][]).filter((kind) => days.some((d) => d.entries.some((e) => e.kind === kind)));
 ---
 
 <Base title="Nouveautés du site" description="Les mises à jour du site du clan GAL, expliquées simplement : ce qui change pour les joueurs d'abord, jour par jour.">
-  <div class="wrap" data-nouveautes-page>
-    <PageHeader title="Nouveautés du site" />
+  <div class="wrap nv-page" data-nouveautes-page>
+    <div class="nv-tete">
+      <PageHeader title="Nouveautés du site" />
+      {/* Le tri demande le script de la page (src/scripts/nouveautes.ts) : sans lui, les boutons restent cachés. */}
+      {
+        kinds.length > 1 && (
+          <div class="ps-choix nv-choix" role="group" aria-label="Choisir une sorte de mise à jour" data-nouveautes-choix hidden>
+            <button type="button" data-kind="" aria-pressed="true">Tout</button>
+            {kinds.map((kind) => (
+              <button type="button" data-kind={kind} aria-pressed="false">{KIND_LABELS[kind]}</button>
+            ))}
+          </div>
+        )
+      }
+    </div>
 
     {
       days.length === 0 ? (
         <Empty title="Pas de nouveautés">Aucune mise à jour n'est encore notée.</Empty>
       ) : (
-        <div class="space-y-6">
-          {shown.map((day) => (
-            <NouveautesDay day={day} />
-          ))}
+        <>
+          <div class="nv-grille">
+            {shown.map((day, i) => (
+              <NouveautesDay day={day} rang={i} />
+            ))}
+          </div>
           {folded.length > 0 && (
-            <details class="fold" data-testid="nouveautes-older">
-              <summary>
-                <span>
-                  Jours précédents
-                </span>
+            <details class="nv-suite" data-testid="nouveautes-older">
+              <summary class="ps-bouton ps-bouton-sobre">
+                <span class="nv-ouvrir">En voir plus</span>
+                <span class="nv-fermer">Replier les jours précédents</span>
               </summary>
-              <div class="mt-4 space-y-6">
-                {folded.map((day) => (
-                  <NouveautesDay day={day} />
+              <div class="nv-grille">
+                {folded.map((day, i) => (
+                  <NouveautesDay day={day} rang={shown.length + i} />
                 ))}
               </div>
             </details>
           )}
-        </div>
+        </>
       )
     }
   </div>

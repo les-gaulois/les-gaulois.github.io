@@ -1,138 +1,57 @@
 ---
 import Base from "../layouts/Base.astro";
+import LaSemaine from "../components/activite/LaSemaine.tsx";
 import DataStatus from "../components/DataStatus.astro";
 import Empty from "../components/Empty.astro";
 import GroupPlay from "../components/GroupPlay.astro";
 import PageHeader from "../components/PageHeader.astro";
 import ReadingNote from "../components/ReadingNote.astro";
+import { clan } from "../../config/clan";
 import { loadMeta, loadSessions } from "../lib/data";
-import { fmtDay, fmtDec1, fmtInt } from "../lib/format";
+import { fmtDay, fmtInt } from "../lib/format";
 import { MAX_AGE_HOURS } from "../lib/freshness";
+import { gauloisDeDepart, gauloisDeTete } from "../lib/gaulois-montres";
+import { PARTIES_POUR_LA_MOYENNE, PARTIES_POUR_LE_TAUX, semaineDuClan } from "../lib/quand-jouer";
 import { HEATMAP_DAYS, bestSlots, buildHeatmap } from "../lib/sessions";
-import { WEEKDAYS_FR } from "../lib/time";
 
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const meta = loadMeta();
-const map = buildHeatmap(loadSessions(), meta.sessions.coveredUntil);
-const slots = bestSlots(map);
-const DAYS = WEEKDAYS_FR;
-const HOURS = Array.from({ length: 24 }, (_, h) => h);
-
-// Rampe à une seule teinte, en six pas : les jetons --chaleur-1 à --chaleur-6 de 01-socle.css, avec la couleur du chiffre
-// de chaque pas (--chaleur-N-texte). Du plus pâle au plus foncé sur la page blanche, du plus sombre au plus clair en thème
-// sombre : dans les deux, l'heure la plus jouée est celle qui se détache le plus du fond.
-const PAS = 6;
-function cell(n: number) {
-  if (!map || map.max === 0 || n === 0) return { background: "transparent", color: "var(--color-muted)" };
-  const step = Math.min(PAS - 1, Math.floor((n / map.max) * PAS)) + 1;
-  return { background: `var(--chaleur-${step})`, color: `var(--chaleur-${step}-texte)` };
-}
-const count = (d: number, h: number) => map?.grid[d]?.[h] ?? 0;
-const tip = (d: number, h: number) => `${DAYS[d]} ${h} h : ${fmtInt(count(d, h))} partie${count(d, h) > 1 ? "s" : ""}`;
+const sessions = loadSessions();
+const map = buildHeatmap(sessions, meta.sessions.coveredUntil);
+const lue = map && map.total > 0 ? map : null;
+const [guide] = gauloisDeTete(1);
+const marcheur = guide ? { ...guide.portrait, image: `${base}${guide.portrait.image}` } : await gauloisDeDepart();
 ---
 
 <Base title="Quand jouer" description="Quand trouver des Gaulois pour jouer : parties enregistrées par jour et par heure de Paris, et résultats selon la taille du groupe.">
   <div class="wrap">
-    <PageHeader title="Quand jouer" intro="Parties enregistrées, heure de Paris.">
-      <div class="mt-4">
+    <PageHeader title="Quand jouer">
+      <p class="tnum qj-intro">
+        {lue && `${fmtInt(lue.total)} parties en ${HEATMAP_DAYS} jours (du ${fmtDay(lue.from)} au ${fmtDay(lue.to)}). `}Parties enregistrées, heure de Paris.
+      </p>
+      <div class="mt-3">
         <DataStatus state={meta.sessions} maxAgeHours={MAX_AGE_HOURS.sessions} />
       </div>
     </PageHeader>
 
     {
-      !map || map.total === 0 ? (
-        <Empty title="Pas de données">Aucune partie enregistrée n'est disponible sur cette période.</Empty>
+      lue ? (
+        <LaSemaine client:load semaine={semaineDuClan(sessions, lue, meta.sessions.coveredUntil)} slots={bestSlots(lue)} marcheur={marcheur} discord={clan.links.discord} />
       ) : (
-        <>
-          <p class="tnum text-sm text-muted">
-            {fmtInt(map.total)} parties, du {fmtDay(map.from)} au {fmtDay(map.to)} ({HEATMAP_DAYS} jours).
-          </p>
-
-          <section class="mt-6" aria-labelledby="slots-title">
-            <h2 id="slots-title" class="section-title">Meilleurs créneaux pour jouer ensemble</h2>
-            {slots.length === 0 ? (
-              <p class="card mt-4 p-5 text-muted">Pas assez de parties pour dégager un créneau.</p>
-            ) : (
-              <ol class="fx-block mt-6 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-5">
-                {/* Sans cadre : un filet à gauche de chaque créneau, blanc et plus épais pour le meilleur. */}
-                {slots.map((s, i) => (
-                  <li class:list={["kpi", i === 0 && "kpi-accent"]} data-testid="best-slot">
-                    <p class="kpi-label">{DAYS[s.weekday]}</p>
-                    <p class="kpi-value kpi-value-md">{s.hour} h – {(s.hour + 1) % 24} h</p>
-                    <p class="kpi-hint tnum">{fmtInt(s.games)} parties, {fmtDec1(s.avgPlayers)} joueurs du clan en moyenne</p>
-                    <div class="meter mt-3" aria-hidden="true"><i style={{ "--v": `${(s.games / map.max) * 100}%` }}></i></div>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-
-          <section class="mt-section" aria-labelledby="heat-title">
-            <h2 id="heat-title" class="section-title">Parties par jour et par heure</h2>
-            <div class="mt-3 flex items-center gap-2 text-xs text-muted" aria-hidden="true">
-              <span>Moins</span>
-              {Array.from({ length: PAS }, (_, i) => <i class="inline-block h-3 w-6 rounded-sm" style={{ background: `var(--chaleur-${i + 1})` }} />)}
-              <span>Plus</span>
-            </div>
-
-            {/* Grand écran : une ligne par jour. */}
-            <div class="fx-block mt-4 hidden lg:block">
-              <table class="tnum w-full table-fixed border-separate border-spacing-0.5 text-xs" data-testid="heatmap" data-ripple-group>
-                <caption class="sr-only">Nombre de parties enregistrées par jour de la semaine et par heure de Paris</caption>
-                <thead>
-                  <tr>
-                    <td class="w-24"></td>
-                    {HOURS.map((h) => <th scope="col" class="pb-1 font-medium text-muted">{h}<span class="sr-only"> h</span></th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {DAYS.map((name, d) => (
-                    <tr>
-                      <th scope="row" class="whitespace-nowrap pr-2 text-left text-sm font-semibold">{name}</th>
-                      {HOURS.map((h) => (
-                        <td class="heat-cell h-9 rounded text-center" data-ripple="scale" style={{ ...cell(count(d, h)), "--d": d, "--h": h }} title={tip(d, h)}>{count(d, h)}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Petit écran : une ligne par heure, pour éviter tout défilement horizontal. */}
-            <div class="fx-block mt-4 lg:hidden">
-              <table class="tnum w-full table-fixed border-separate border-spacing-0.5 text-xs" data-ripple-group>
-                <caption class="sr-only">Nombre de parties enregistrées par heure de Paris et par jour de la semaine</caption>
-                <thead>
-                  <tr>
-                    <td class="w-9"></td>
-                    {DAYS.map((name) => <th scope="col" class="pb-1 font-semibold"><abbr title={name} class="no-underline">{name.slice(0, 3)}</abbr></th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {HOURS.map((h) => (
-                    <tr>
-                      <th scope="row" class="pr-1 text-right font-medium text-muted">{h} h</th>
-                      {DAYS.map((_, d) => (
-                        <td class="heat-cell h-8 rounded text-center" data-ripple="scale" style={{ ...cell(count(d, h)), "--d": d, "--h": h }} title={tip(d, h)}>{count(d, h)}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </>
+        <Empty title="Pas de données">Aucune partie enregistrée n'est disponible sur cette période.</Empty>
       )
     }
-    <div class="mt-section">
-      <GroupPlay />
-    </div>
+    <GroupPlay />
     {/* Un seul repli pour la page, en bas, sous le nom du bloc qu'il précise. */}
     {
-      map && map.total > 0 && (
+      lue && (
         <ReadingNote page>
           <ReadingNote bloc="Meilleurs créneaux pour jouer ensemble">
             <p>Parties publiques en équipe jouées avec le tag : ni FFA, ni classé, ni Humains contre Nations. Ce sont des parties enregistrées, pas des joueurs connectés.</p>
             <p>Créneaux classés par nombre de parties, puis par joueurs du clan par partie, à partir de 5 parties.</p>
+          </ReadingNote>
+          <ReadingNote bloc="Toute la semaine">
+            <p>Le nombre de Gaulois par partie n'est montré qu'à partir de {PARTIES_POUR_LA_MOYENNE} parties, le taux de victoire qu'à partir de {PARTIES_POUR_LE_TAUX} : en dessous, il ne voudrait rien dire.</p>
           </ReadingNote>
         </ReadingNote>
       )

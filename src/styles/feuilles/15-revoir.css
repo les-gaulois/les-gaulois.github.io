@@ -1,288 +1,59 @@
 /* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
 @reference "./01-socle.css";
-/* ---------- Revoir une partie (15 novembre 2026) ---------- */
-/* Le lecteur de « Revoir une partie » (RejeuPartie.tsx) et la liste des dernières parties (src/pages/revoir.astro). Depuis
-   le 16 novembre 2026 (demande du pilote : « enlève ce bleu »), le lecteur n'est plus une scène : il est posé sur la page
-   blanche, écriture marine, et le replay est le seul aplat de couleur. Un cadre au filet fin, à la forme de la carte ; les
-   faits de la partie et les sorties à côté, dessous quand la place manque. Depuis le 16 novembre 2026 aussi (« je veux plus
-   de film mais uniquement le replay »), le replay du jeu seul : ses règles du film sont retirées. Une partie sans replay
-   prêt donne une carte de message. */
-
-/* Le titre (la carte, la date) et le résultat, sur une ligne quand la place le permet. */
-.revoir-tete {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1.5rem;
+/* ---------- Revoir une partie ---------- */
+/* Le fil « Entre Gaulois » (JournalDeLaPartie.tsx) et les dessins des colonnes du bilan, que montre aussi « Les plus utiles ».
+   Le reste de la page (lecteur, bilan, liste des parties) est dans 44-scene-revoir.css depuis la refonte du 29 décembre 2026. */
+.bilan-icone {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--bilan-ton);
 }
-.revoir-titre {
-  font-size: clamp(1.375rem, 2.6vw, 2.125rem);
-  line-height: 1.15;
-  text-wrap: balance;
-}
-
-/* Victoire ou défaite : la pastille et le mot de « Dernières parties », dans un cartouche. Le mot dit le résultat, la
-   couleur ne fait que le répéter. */
-.revoir-resultat {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--revoir-ton) 60%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--revoir-ton) 16%, transparent);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.revoir-resultat > i {
-  width: 0.625rem;
-  height: 0.625rem;
-  border-radius: 50%;
-  background: var(--revoir-ton);
-}
-.revoir-resultat[data-resultat="victoire"],
-.revoir-voisine-partie > i[data-resultat="victoire"] {
-  --revoir-ton: var(--color-win);
-}
-.revoir-resultat[data-resultat="defaite"],
-.revoir-voisine-partie > i[data-resultat="defaite"] {
-  --revoir-ton: var(--color-loss);
-}
-
-/* Le replay, sa fiche, puis le fil « Entre Gaulois », l'un sous l'autre ; sur un écran large, la fiche passe en une ligne
-   au-dessus du replay et le fil à sa droite (plus bas dans cette feuille). Le cadre a la forme de la carte
-   (`--revoir-forme`, largeur sur hauteur, donnée par la liste publiée ; 16 sur 9 sans elle) : la carte le remplit, sans
-   bande autour. Il prend toute la largeur que cette forme permet sans dépasser la hauteur de l'écran, en-tête du site
-   déduit : une carte haute donne un cadre moins large, une carte large un cadre bas (sur téléphone, 18 rem de haut au
-   moins). */
-.revoir-corps {
-  --revoir-forme: 1.7778;
-  --revoir-haut: max(15rem, 100svh - 7rem);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  margin-top: 1.25rem;
-}
-.revoir-scene {
-  order: -1;
-  width: min(100%, var(--revoir-haut) * var(--revoir-forme));
-}
-/* La fiche : les faits de la partie (libellés en chasse fixe, comme ceux des chiffres clés) et les sorties, vers le replay
-   en grand et vers OpenFront, en lignes qui se replient. */
-.revoir-fiche {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.5rem 2rem;
-  min-width: 0;
-}
-.revoir-faits {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 2rem;
-}
-.revoir-faits dt {
-  font-family: var(--font-console);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--stage-muted);
-}
-.revoir-faits dd {
-  margin-top: 0.125rem;
-  font-weight: 600;
-}
-/* Sur téléphone, le lien de sortie garde une cible de 44 px. */
-.revoir-sortie > a,
-.revoir-probleme a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-}
-
-/* Pas de replay, replay pas disponible ou injoignable : la carte du site, centrée comme « Pas de données ». */
-.revoir-probleme {
-  padding: 1.5rem;
-  text-align: center;
-}
-
-/* Passer d'une partie à l'autre (18 novembre 2026) : la plus récente à gauche, la liste complète au milieu, la plus
-   ancienne à droite, sous un filet. Chaque voisine dit sa carte, sa date et son résultat, en mot, que sa pastille répète.
-   Sur téléphone, les trois l'une sous l'autre, chacune une cible de 44 px. */
-.revoir-voisines {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0.75rem 1.5rem;
-  margin-top: 2rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--color-line);
-}
-.revoir-voisine {
-  display: grid;
-  /* Une seule colonne qui peut rétrécir : sans elle, le nom d'une longue carte, sur une ligne, élargissait la case et la page. */
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.125rem;
-  min-height: 2.75rem;
-  min-width: 0;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--color-line);
-  border-radius: 0.375rem;
-  color: inherit;
-  text-decoration: none;
-}
-.revoir-voisine:hover {
-  border-color: var(--color-line-strong);
-  background-color: var(--color-surface-2);
-}
-.revoir-voisine:focus-visible {
-  outline: 2px solid var(--anneau);
-  outline-offset: 2px;
-}
-.revoir-voisine[data-sens="ancienne"] {
-  text-align: right;
-}
-.revoir-voisine-sens {
-  font-family: var(--font-console);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-muted);
-}
-/* Les flèches sont décoratives : leur texte de remplacement est vide, les lecteurs d'écran ne les lisent pas. */
-.revoir-voisine[data-sens="recente"] .revoir-voisine-sens::before {
-  content: "← " / "";
-}
-.revoir-voisine[data-sens="ancienne"] .revoir-voisine-sens::after {
-  content: " →" / "";
-}
-.revoir-voisine-partie {
-  overflow: hidden;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.revoir-voisine-partie > i {
-  display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-right: 0.375rem;
-  vertical-align: 0.1em;
-  border-radius: 50%;
-  background: var(--revoir-ton);
-}
-.revoir-toutes {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  white-space: nowrap;
-}
-@media (max-width: 40rem) {
-  .revoir-voisines {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .revoir-voisine[data-sens="ancienne"] {
-    text-align: left;
-  }
-  .revoir-voisines > span[aria-hidden] {
-    display: none;
-  }
-  .revoir-toutes {
-    order: 3;
-  }
-}
-
-/* Le vrai lecteur du jeu dans la page (16 novembre 2026), seul quand la partie l'a. Son cadre a la forme de la carte, que
-   le lecteur montre entière et sans fond autour ; son classement en haut et sa frise en bas passent par-dessus elle, et
-   son bandeau « modifié, non officiel » reste à lui : rien du site ne passe par-dessus. Le filet est un contour, hors de
-   la boîte : le cadre garde la forme exacte de la carte. Fond pâle pendant qu'il se charge. */
-.revoir-cadre {
-  aspect-ratio: var(--revoir-forme);
-  overflow: hidden;
-  border-radius: 0.375rem;
-  outline: 1px solid var(--color-line-strong);
-  background: var(--color-night);
-}
-.revoir-cadre iframe {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-/* Une carte très large, sur un téléphone, ferait un cadre trop bas pour le classement (68 px) et la frise (44 px) du jeu :
-   il garde 18 rem de haut. Sa largeur reste celle de la page (une hauteur minimale sur une forme imposée l'élargirait, et la
-   page déborderait) : sa hauteur suit la forme de la carte sur cette largeur, mesurée en largeur de son conteneur (`cqw`),
-   jamais moins de 18 rem. Le lecteur remplit toujours sa vue de carte, sans gris : elle déborde alors sur les côtés, à faire
-   glisser du doigt. */
-@media (max-width: 40rem) {
-  .revoir-scene-jeu {
-    container-type: inline-size;
-  }
-  .revoir-cadre {
-    width: 100%;
-    aspect-ratio: auto;
-    height: max(18rem, calc(100cqw / var(--revoir-forme)));
-  }
-}
-
-/* Les deux sorties, côte à côte, à la ligne s'il le faut : le replay en grand, puis la partie sur OpenFront. */
-.revoir-sortie {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1.5rem;
+.bilan-icone-titre {
+  width: 1.125rem;
+  height: 1.125rem;
 }
 
 /* ---------- Entre Gaulois : le journal de la partie (17 novembre 2026) ---------- */
-/* Les faits de la partie où un Gaulois est en jeu (JournalDeLaPartie.tsx), à côté du replay (dessous sur un écran étroit) : un
-   fil de discussion qui se remplit avec lui. Chaque fait est une ligne : la case de son auteur, son nom, ce qu'il a fait,
-   puis l'heure de la partie (un bouton qui y mène le replay). Les classes gardent le nom du premier jet, « dons ». Le genre se
-   lit aux mots et à l'icône ; la teinte (`data-ton` : bleu des troupes, ambre de l'or, rouge des combats, gris du chat, vert
-   de la diplomatie) ne fait que le répéter. Tout se lit dans les deux thèmes : écriture et jetons seulement. */
+/* Les faits de la partie où un Gaulois est en jeu : un fil de discussion qui se remplit avec le replay. Chaque fait est une ligne :
+   la case de son auteur, son nom, ce qu'il a fait, puis l'heure de la partie (un bouton qui y mène le replay). Le genre se lit
+   aux mots et à l'icône ; la teinte (`data-ton`) ne fait que le répéter. Sur le verre marine des pages en scène, dans les deux
+   thèmes. */
 .dons {
-  --dons-ton: var(--color-win);
-  --dons-creux: var(--color-navy);
+  --dons-ton: #7fb0ff;
+  --dons-creux: #16204a;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--color-line);
-  border-radius: 0.75rem;
-  background: var(--color-surface);
-  overflow: hidden;
+  min-width: 0;
+  padding: 1.125rem 0.875rem 0.875rem;
 }
 .dons [data-ton="or"] {
-  --dons-ton: var(--color-warn);
+  --dons-ton: #ffd45e;
 }
 .dons [data-ton="combats"] {
-  --dons-ton: var(--color-danger);
+  --dons-ton: #ff7f85;
 }
 .dons [data-ton="chat"] {
-  --dons-ton: var(--color-line-strong);
+  --dons-ton: #c6d0ee;
 }
 .dons [data-ton="diplomatie"] {
-  --dons-ton: var(--color-ok);
+  --dons-ton: #52ef8d;
 }
 .dons-tete {
   display: grid;
-  gap: 0.4375rem;
-  padding: 0.625rem 0.75rem;
-  border-bottom: 1px solid var(--color-line);
-  background: var(--color-surface-2);
+  align-content: start;
+  gap: 0.625rem;
+  padding: 0 0.25rem;
 }
 .dons-titre {
-  font-family: var(--font-console);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-muted);
+  font-size: 1.5625rem;
+  line-height: 1.1;
 }
 .dons-totaux {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem 1.25rem;
-  font-size: 0.875rem;
+  display: grid;
+  gap: 0.25rem;
+  color: #c0c9e2;
+  font-size: 1rem;
 }
 .dons-totaux > li {
   display: inline-flex;
@@ -290,7 +61,8 @@
   gap: 0.4375rem;
 }
 .dons-totaux b {
-  font-size: 1rem;
+  color: var(--ecriture);
+  font: 700 1.3125rem / 1 var(--ac-pixels);
 }
 /* Les filtres, quand le journal a plusieurs familles de faits : un bouton par famille, enfoncé quand ses lignes sont
    montrées, avec leur nombre dans la partie. Relâché : pâle et barré, ses lignes sont retirées du fil. */
@@ -303,28 +75,27 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  min-height: 1.75rem;
-  padding: 0.125rem 0.625rem;
-  border: 1px solid color-mix(in srgb, var(--dons-ton) 60%, var(--color-line));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--dons-ton) 14%, var(--color-navy));
-  font-size: 0.8125rem;
-  font-weight: 600;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: #26346e;
+  box-shadow: inset 0 -3px 0 var(--dons-ton);
+  color: var(--ecriture);
+  font: 600 0.9375rem / 1.2 var(--ac-pixels);
   cursor: pointer;
 }
 .dons-filtre > span {
-  font-weight: 400;
-  color: var(--color-muted);
+  color: #c0c9e2;
 }
 .dons-filtre[aria-pressed="false"] {
-  border-color: var(--color-line);
-  background: transparent;
-  color: var(--color-muted);
+  background: #0a1230;
+  box-shadow: inset 0 0 0 1.5px #ffffff40;
+  color: #c0c9e2;
   text-decoration: line-through;
 }
-.dons-filtre:focus-visible {
-  outline: 2px solid var(--anneau);
-  outline-offset: 2px;
+.dons-filtre:hover {
+  background: #22306a;
 }
 .dons-icone {
   flex: none;
@@ -332,64 +103,56 @@
   height: 0.9375rem;
   color: var(--dons-ton);
 }
-/* Le fil : il ne dépasse pas la hauteur du replay à côté, et défile au-delà. */
+/* Le fil remplit la place qu'on lui laisse, et défile au-delà. */
 .dons-fil {
-  max-height: clamp(14rem, 100svh - 26rem, 34rem);
+  flex: 1 1 0;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding: 0.25rem;
+  scrollbar-color: #5b6896 #0000;
   scrollbar-width: thin;
-  padding: 0.5rem 0.625rem 0.625rem;
-}
-.dons-fil:focus-visible {
-  outline: 2px solid var(--anneau);
-  outline-offset: -2px;
 }
 .dons-attente {
   padding: 1.25rem 0;
-  text-align: center;
-  font-size: 0.875rem;
-  color: var(--color-muted);
+  color: #c0c9e2;
 }
 .dons-liste {
   display: grid;
-  gap: 0.1875rem;
+  gap: 0.375rem;
 }
 /* Un fait par ligne (choix du pilote sur maquettes, 17 novembre 2026, pour voir deux à trois fois plus de lignes) : la case
    de l'auteur, son nom et ce qu'il fait, puis l'heure. Le filet de gauche est à la teinte du fait. Une ligne trop longue
    pour le fil passe à la ligne. */
 .dons-message {
   display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  grid-template-columns: 2.375rem minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.125rem 0.5rem 0.125rem 0.25rem;
-  border-left: 3px solid var(--dons-ton);
-  border-radius: 0.125rem 0.375rem 0.375rem 0.125rem;
-  background: color-mix(in srgb, var(--dons-ton) 9%, var(--color-navy));
-  font-size: 0.8125rem;
+  gap: 0.625rem;
+  padding: 0.375rem 0.5rem;
+  border-left: 4px solid var(--dons-ton);
+  border-radius: 0.5625rem;
+  background: #16204a;
+  font-size: 0.9375rem;
   line-height: 1.3;
 }
-/* La case du donneur (demande du pilote, 17 novembre 2026 : « un carré du gaulois à côté de la ligne ») : une carte de la
-   vitrine en petit. Carrée, au fond et au cadre de la rareté la plus haute de ce qu'il porte (jetons du socle, cadre en
-   dégradé pour le légendaire et le divin) ; la tête de son Gaulois y tient, peinte case pour case, le bas coupé par
-   la case. Sans Gaulois : la même case, neutre, à son initiale ou à son numéro. */
+/* La tête d'un Gaulois (TeteDuReplay.tsx) : une carte de la vitrine en petit, au fond et au cadre de la rareté la plus haute de
+   ce qu'il porte. Un autre joueur : la même case, neutre, au dessin du fait. */
 .dons-case {
-  --rarete: var(--color-line-strong);
-  --rarete-cadre: var(--rarete);
+  --rarete: #6f83c9;
+  --rarete-cadre: #0000;
   position: relative;
   display: grid;
+  flex: none;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
+  width: 2.375rem;
+  height: 2.375rem;
   border: 2px solid transparent;
-  border-radius: 0.3125rem;
+  border-radius: 0.5rem;
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--rarete) 50%, var(--color-navy)), color-mix(in srgb, var(--rarete) 14%, var(--color-navy)) 78%) padding-box,
+    linear-gradient(color-mix(in srgb, var(--rarete) 45%, #1c2a63), #1c2a63) padding-box,
     var(--rarete-cadre) border-box;
   overflow: hidden;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  line-height: 1;
 }
 .dons-case > img {
   position: absolute;
@@ -399,29 +162,27 @@
   translate: -50% 0;
   image-rendering: pixelated;
 }
-.dons-case[data-rarete="commun"],
-:is(.bilan-socle, .bilan-carte)[data-rarete="commun"] {
+:is(.dons-case, .re-scene)[data-rarete="commun"] {
   --rarete: var(--rarete-commun);
+  --rarete-cadre: var(--rarete);
 }
-.dons-case[data-rarete="peu-commun"],
-:is(.bilan-socle, .bilan-carte)[data-rarete="peu-commun"] {
+:is(.dons-case, .re-scene)[data-rarete="peu-commun"] {
   --rarete: var(--rarete-peu-commun);
+  --rarete-cadre: var(--rarete);
 }
-.dons-case[data-rarete="epique"],
-:is(.bilan-socle, .bilan-carte)[data-rarete="epique"] {
+:is(.dons-case, .re-scene)[data-rarete="epique"] {
   --rarete: var(--rarete-epique);
+  --rarete-cadre: var(--rarete);
 }
-.dons-case[data-rarete="mystique"],
-:is(.bilan-socle, .bilan-carte)[data-rarete="mystique"] {
+:is(.dons-case, .re-scene)[data-rarete="mystique"] {
   --rarete: var(--rarete-mystique);
+  --rarete-cadre: var(--rarete);
 }
-.dons-case[data-rarete="legendaire"],
-:is(.bilan-socle, .bilan-carte)[data-rarete="legendaire"] {
+:is(.dons-case, .re-scene)[data-rarete="legendaire"] {
   --rarete: var(--rarete-legendaire);
   --rarete-cadre: var(--rarete-legendaire-degrade);
 }
-.dons-case[data-rarete="divin"],
-:is(.bilan-socle, .bilan-carte)[data-rarete="divin"] {
+:is(.dons-case, .re-scene)[data-rarete="divin"] {
   --rarete: var(--rarete-divin);
   --rarete-cadre: var(--rarete-divin-degrade);
 }
@@ -429,34 +190,32 @@
   overflow-wrap: anywhere;
 }
 .dons-nom-sans {
-  color: var(--color-muted);
+  color: #c0c9e2;
   font-style: italic;
 }
 .dons-heure {
-  font-family: var(--font-console);
-  font-size: 0.75rem;
-  color: var(--color-muted);
+  color: #c0c9e2;
+  font-size: 0.9375rem;
 }
 button.dons-heure {
-  margin: -0.375rem -0.5rem;
-  padding: 0.375rem 0.5rem;
-  border-radius: 0.25rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin: -0.375rem -0.375rem -0.375rem 0;
+  border-radius: 0.375rem;
   text-decoration: underline;
-  text-decoration-color: var(--hairline);
   text-underline-offset: 0.2em;
   cursor: pointer;
 }
 button.dons-heure:hover {
   color: var(--ecriture);
-  background: color-mix(in srgb, var(--ecriture) 8%, transparent);
+  background: #22306a;
 }
 button.dons-heure:focus-visible {
-  outline: 2px solid var(--anneau);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 .dons-quoi {
   min-width: 0;
-  color: var(--color-muted);
+  color: #c0c9e2;
 }
 .dons-quoi .dons-nom {
   color: var(--ecriture);
@@ -487,31 +246,29 @@ button.dons-heure:focus-visible {
   color: var(--ecriture);
   quotes: "« " " »";
 }
-.dons-case-sans > .dons-icone {
+.dons-case > .dons-icone {
   width: 1rem;
   height: 1rem;
-  color: var(--color-muted);
+  color: #c0c9e2;
 }
 /* La dernière ligne : la fin de la partie et son résultat, d'après la session du clan. */
 .dons-fin {
-  --dons-ton: var(--color-win);
+  --dons-ton: #7fb0ff;
   margin-top: 0.25rem;
   padding: 0.5rem 0.75rem;
-  border: 1px dashed color-mix(in srgb, var(--dons-ton) 70%, var(--color-line));
+  border: 1px dashed color-mix(in srgb, var(--dons-ton) 70%, #26346e);
   border-radius: 0.5rem;
   text-align: center;
   font-size: 0.875rem;
   font-weight: 600;
 }
 .dons-fin[data-resultat="defaite"] {
-  --dons-ton: var(--color-loss);
+  --dons-ton: #ff7f85;
 }
 .dons-fin > span {
   margin-right: 0.375rem;
-  font-family: var(--font-console);
-  font-size: 0.75rem;
   font-weight: 400;
-  color: var(--color-muted);
+  color: #c0c9e2;
 }
 .dons-montant > .dons-icone {
   align-self: center;
@@ -533,477 +290,5 @@ button.dons-heure:focus-visible {
   from {
     opacity: 0;
     transform: translateY(0.375rem);
-  }
-}
-
-/* Sur un écran large (17 novembre 2026, demandes du pilote : « que tout rentre dans un écran, le replay et le texte à droite
-   du replay au lieu de dessous », puis, sur maquettes, « tout le haut pour le fil ») : la fiche tient en une ligne sous le
-   titre ; dessous, le replay et, à sa droite, le fil « Entre Gaulois » sur toute la hauteur du replay. Le titre, la fiche, le
-   replay et le fil tiennent ensemble dans la hauteur de l'écran, en-tête du site déduit. Le replay cède de la largeur au
-   fil ; le fil remplit sa colonne et défile. À côté d'une carte large, donc d'un replay bas, le fil descend plus bas que
-   lui, sans dépasser l'écran. Sans fil, le replay est seul sous la fiche. */
-@media (min-width: 64rem) {
-  .revoir-corps {
-    --revoir-haut: max(18rem, 100svh - 14.5rem);
-    grid-template-columns: minmax(0, calc(var(--revoir-haut) * var(--revoir-forme)));
-    gap: 0.75rem 1.25rem;
-  }
-  .revoir-corps:has(> .revoir-fil) {
-    grid-template-columns: minmax(0, calc(var(--revoir-haut) * var(--revoir-forme))) minmax(clamp(20rem, 26vw, 27rem), 1fr);
-  }
-  .revoir-fiche {
-    grid-column: 1 / -1;
-  }
-  .revoir-scene {
-    order: 0;
-    width: auto;
-  }
-  .revoir-sortie > a {
-    min-height: 2rem;
-  }
-  .revoir-fil {
-    position: relative;
-    max-width: 36rem;
-    min-height: min(var(--revoir-haut), 34rem);
-  }
-  .revoir-fil > .dons {
-    position: absolute;
-    inset: 0;
-  }
-  .revoir-fil .dons-fil {
-    flex: 1 1 0;
-    min-height: 0;
-    max-height: none;
-  }
-}
-
-/* ---------- Bilan des Gaulois et classement général (17 novembre 2026) ---------- */
-/* Sous le replay (BilanDesGaulois.tsx) et sur la page « Les plus utiles » (utiles.astro), demandes du pilote : le score de
-   « celui qui a été le plus utile dans la partie », « en thème avec les personnages gaulois des joueurs », puis la bannière
-   du joueur sur toute sa carte et une mécanique qui se comprend sans texte. Une carte par joueur. En haut, sur sa bannière :
-   son Gaulois en pied sur un socle à la couleur de sa rareté, son rang, son nom, son utilité et une jauge dont le repère du
-   milieu est la part moyenne. Dessous, trois cases, une par axe : son dessin, sa part en grand, sa barre, les nombres du
-   jeu. Les axes se lisent à leur nom et à leur nombre ; la teinte (ambre de l'or, rouge des combats, bleu des dons) ne fait
-   que les répéter. Les trois premiers rangs ont un filet d'or, d'argent, de bronze, que le rang écrit dit déjà.
-   Sur une bannière, l'écriture du haut est claire et cernée de marine, comme sur la ligne d'un membre de la liste
-   (« .ligne-banniere » du socle : elle n'est jamais sur la page, toujours sur l'image) ; les cases gardent le fond du
-   thème, pour que barres et nombres se lisent dans les deux. Sans bannière : écriture et jetons seulement. */
-.bilan {
-  --bilan-creux: var(--color-surface);
-  margin-top: 2rem;
-}
-.bilan-titre {
-  font-size: clamp(1.125rem, 2vw, 1.5rem);
-  line-height: 1.2;
-}
-.bilan [data-axe="economie"] {
-  --bilan-ton: var(--color-warn);
-}
-.bilan [data-axe="combat"] {
-  --bilan-ton: var(--color-danger);
-}
-.bilan [data-axe="soutien"] {
-  --bilan-ton: var(--color-win);
-}
-/* L'artillerie en vert (demande du pilote, 29 novembre 2026 : « met artilleur en vert au lieu de marron ») : le vert des réussites. */
-.bilan [data-axe="artillerie"] {
-  --bilan-ton: var(--color-ok);
-}
-.bilan-icone {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  color: var(--bilan-ton);
-}
-.bilan-liste {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
-  gap: 0.75rem;
-  margin-top: 0.875rem;
-}
-.bilan-carte {
-  --bilan-filet: var(--color-line);
-  --bilan-cerne: #0a1230;
-  display: grid;
-  align-content: start;
-  gap: 0.625rem;
-  padding: 0.75rem;
-  border: 1px solid var(--color-line);
-  border-top: 3px solid var(--bilan-filet);
-  border-radius: 0.75rem;
-  background: var(--color-surface);
-  font-size: 0.875rem;
-}
-.bilan-carte[data-rang="1"] {
-  --bilan-filet: var(--rarete-legendaire);
-}
-.bilan-carte[data-rang="2"] {
-  --bilan-filet: var(--color-line-strong);
-}
-.bilan-carte[data-rang="3"] {
-  --bilan-filet: var(--color-loss);
-}
-/* Le cadre de la carte, à la couleur de la rareté la plus haute de ce que porte son Gaulois, comme le socle : un trait de
-   plus autour d'elle, plus épais pour le légendaire et le divin. Sans Gaulois dessiné : pas de cadre. */
-.bilan-carte[data-rarete] {
-  box-shadow: 0 0 0 2px var(--rarete);
-}
-.bilan-carte:is([data-rarete="legendaire"], [data-rarete="divin"]) {
-  box-shadow: 0 0 0 3px var(--rarete);
-}
-/* La bannière du joueur, sur toute sa carte : l'image de /bannieres/ en pleine couleur, sans voile. */
-.bilan-carte[data-banniere] {
-  gap: 1.25rem;
-  padding-bottom: 0.875rem;
-  background-color: var(--bilan-cerne);
-  background-image: var(--banniere);
-  background-position: center;
-  background-size: cover;
-  image-rendering: pixelated;
-}
-/* Sans bannière choisie (demande du pilote, 17 novembre 2026 ; la bannière du clan par défaut, essayée, a été refusée) : le
-   haut de la carte est une case d'un gris-blanc très pâle, semée de points d'interrogation à peine visibles. Elle dit qu'il
-   n'y a pas de bannière, sans en inventer une. Le gris et les points sont l'écriture du thème, en transparence : ils se
-   lisent dans les deux. Les points sont un masque (un dessin SVG répété), décoratif. */
-.bilan-carte:not([data-banniere]) .bilan-haut {
-  position: relative;
-  margin: -0.25rem;
-  padding: 0.25rem;
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--ecriture) 5%, transparent);
-}
-.bilan-carte:not([data-banniere]) .bilan-haut::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--ecriture);
-  opacity: 0.09;
-  pointer-events: none;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Ctext x='8' y='22' font-family='sans-serif' font-size='18' font-weight='700'%3E%3F%3C/text%3E%3Ctext x='36' y='48' font-family='sans-serif' font-size='14' font-weight='700'%3E%3F%3C/text%3E%3C/svg%3E") 0 0 / 3.5rem 3.5rem repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Ctext x='8' y='22' font-family='sans-serif' font-size='18' font-weight='700'%3E%3F%3C/text%3E%3Ctext x='36' y='48' font-family='sans-serif' font-size='14' font-weight='700'%3E%3F%3C/text%3E%3C/svg%3E") 0 0 / 3.5rem 3.5rem repeat;
-}
-.bilan-carte:not([data-banniere]) .bilan-haut > * {
-  position: relative;
-}
-.bilan-carte[data-banniere] .bilan-identite {
-  color: var(--sur-couleur);
-  font-weight: 700;
-  text-shadow:
-    -2px 0 var(--bilan-cerne),
-    2px 0 var(--bilan-cerne),
-    0 -2px var(--bilan-cerne),
-    0 2px var(--bilan-cerne),
-    -1.5px -1.5px var(--bilan-cerne),
-    1.5px -1.5px var(--bilan-cerne),
-    -1.5px 1.5px var(--bilan-cerne),
-    1.5px 1.5px var(--bilan-cerne),
-    0 3px 4px color-mix(in srgb, var(--bilan-cerne) 70%, transparent),
-    /* Le même halo que sur la liste des membres (18 novembre 2026), pour les bannières chargées. */
-    0 0 0.375rem color-mix(in srgb, var(--bilan-cerne) 70%, transparent);
-}
-.bilan-carte[data-banniere] :is(.bilan-utilite, .bilan-utilite > b, .bilan-jauge-mots, .bilan-nom, .bilan-moyenne) {
-  color: inherit;
-}
-.bilan-carte[data-banniere] .bilan-rang {
-  background: var(--bilan-cerne);
-  text-shadow: none;
-}
-.bilan-carte[data-banniere] .bilan-jauge {
-  border-color: var(--sur-couleur);
-  background: color-mix(in srgb, var(--bilan-cerne) 78%, transparent);
-}
-.bilan-carte[data-banniere] .bilan-jauge > i {
-  background: var(--sur-couleur);
-}
-.bilan-carte[data-banniere] .bilan-jauge-repere {
-  background: var(--rarete-legendaire);
-}
-.bilan-haut {
-  display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr);
-  gap: 0.875rem;
-}
-.bilan-socle {
-  --rarete: var(--color-line-strong);
-  --rarete-cadre: var(--rarete);
-  position: relative;
-  display: grid;
-  place-items: end center;
-  align-self: start;
-  height: 9rem;
-  border: 2px solid transparent;
-  border-radius: 0.5rem;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--rarete) 50%, var(--color-navy)), color-mix(in srgb, var(--rarete) 14%, var(--color-navy)) 78%) padding-box,
-    var(--rarete-cadre) border-box;
-  overflow: hidden;
-  font-size: 2rem;
-  font-weight: 700;
-}
-.bilan-socle > img {
-  max-width: none;
-  margin-bottom: 0.25rem;
-  image-rendering: pixelated;
-}
-.bilan-socle-sans {
-  color: color-mix(in srgb, var(--color-muted) 55%, transparent);
-}
-.bilan-socle > .bilan-silhouette {
-  width: 5rem;
-  height: 8rem;
-  margin-bottom: 0.25rem;
-}
-.bilan-identite {
-  display: grid;
-  align-content: center;
-  gap: 0.25rem;
-  min-width: 0;
-}
-.bilan-tete {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.5rem;
-}
-.bilan-rang {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.5rem;
-  height: 1.5rem;
-  padding: 0 0.25rem;
-  border-radius: 0.375rem;
-  background: var(--color-surface-2);
-  font-family: var(--font-console);
-  font-size: 0.8125rem;
-  font-weight: 700;
-}
-.bilan-nom {
-  font-size: 1rem;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-.bilan-nom-sans {
-  font-weight: 400;
-  font-style: italic;
-  color: var(--color-muted);
-}
-.bilan-utilite {
-  color: var(--color-muted);
-}
-.bilan-utilite > b {
-  margin-right: 0.1875rem;
-  font-size: 1.75rem;
-  line-height: 1.1;
-  color: var(--ecriture);
-}
-.bilan-moyenne {
-  font-size: 0.8125rem;
-  color: var(--color-muted);
-}
-/* La jauge d'utilité : de 0 au double de la part moyenne ; le repère du milieu est cette moyenne. */
-.bilan-jauge {
-  position: relative;
-  height: 0.75rem;
-  border: 1px solid var(--color-line-strong);
-  border-radius: 999px;
-  background: var(--color-surface-2);
-}
-.bilan-jauge > i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--ecriture);
-}
-.bilan-jauge-repere {
-  position: absolute;
-  top: -0.25rem;
-  bottom: -0.25rem;
-  left: calc(50% - 1px);
-  width: 2px;
-  background: var(--color-danger);
-}
-.bilan-jauge-mots {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  font-family: var(--font-console);
-  font-size: 0.75rem;
-  color: var(--color-muted);
-}
-.bilan-jauge-mots > :last-child {
-  text-align: right;
-}
-/* Les trois cases, une par axe. */
-.bilan-axes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.375rem;
-}
-/* Quatre cases avec l'artillerie : deux par rangée, la carte n'en a pas la place pour quatre côte à côte. */
-.bilan-axes[data-colonnes="4"] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.bilan-axes > div {
-  display: grid;
-  align-content: start;
-  gap: 0.25rem;
-  padding: 0.5rem;
-  border: 1px solid var(--color-line);
-  border-top: 3px solid var(--bilan-ton);
-  border-radius: 0.5rem;
-  background: var(--color-surface);
-}
-.bilan-axes > div[data-titre] {
-  border-color: var(--bilan-ton);
-  background: color-mix(in srgb, var(--bilan-ton) 12%, var(--color-surface));
-}
-/* Sur une bannière, les cases la laissent paraître un peu (demande du pilote : « laisser respirer la bannière »). */
-.bilan-carte[data-banniere] .bilan-axes > div {
-  background: color-mix(in srgb, var(--color-surface) 86%, transparent);
-}
-.bilan-carte[data-banniere] .bilan-axes > div[data-titre] {
-  background: color-mix(in srgb, color-mix(in srgb, var(--bilan-ton) 12%, var(--color-surface)) 88%, transparent);
-}
-.bilan-axes dt {
-  display: flex;
-  align-items: center;
-  gap: 0.3125rem;
-  font-family: var(--font-console);
-  /* 11 px, pas 12 : à 12, « ÉCONOMIE » se coupait en deux dans la case d'un téléphone (essayé le 18 novembre 2026). */
-  font-size: 0.6875rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-muted);
-}
-.bilan-axes dd {
-  display: grid;
-  gap: 0.1875rem;
-}
-.bilan-part {
-  font-size: 1.25rem;
-  line-height: 1.1;
-}
-.bilan-barre {
-  height: 0.375rem;
-  border-radius: 999px;
-  background: var(--color-line);
-  overflow: hidden;
-}
-.bilan-barre > i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--bilan-ton);
-}
-.bilan-nombre,
-.bilan-sans {
-  font-size: 0.75rem;
-  line-height: 1.3;
-  color: var(--color-muted);
-}
-/* Le titre du premier d'un axe : son dessin (couronne, casque, main tendue) et son nom, sans pastille. */
-.bilan-titre-axe {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  margin-top: 0.125rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-.bilan-icone-titre {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-/* Les boutons qui retrient les cartes : par utilité, ou par la part d'un axe. Enfoncé : l'ordre en cours. */
-.bilan-tris {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  margin-top: 0.75rem;
-}
-.bilan-tri {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: 2rem;
-  padding: 0.125rem 0.75rem;
-  border: 1px solid var(--color-line-strong);
-  border-radius: 999px;
-  background: transparent;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--color-muted);
-  cursor: pointer;
-}
-.bilan-tri[aria-pressed="true"] {
-  border-color: var(--bilan-ton, var(--ecriture));
-  background: color-mix(in srgb, var(--bilan-ton, var(--ecriture)) 14%, var(--color-navy));
-  color: var(--ecriture);
-}
-.bilan-tri:focus-visible {
-  outline: 2px solid var(--anneau);
-  outline-offset: 2px;
-}
-.bilan-tri > .bilan-icone {
-  width: 1rem;
-  height: 1rem;
-}
-/* La première carte, un peu plus large que les autres quand la place le permet (demande du pilote : « le premier en plus
-   grand », sans marches ni podium) : deux colonnes, son utilité en plus gros. Seulement dans l'ordre de l'utilité. */
-@media (min-width: 52rem) {
-  .bilan-liste:not([data-tri]) > .bilan-carte[data-rang="1"]:first-child,
-  .bilan-liste[data-tri="utilite"] > .bilan-carte[data-rang="1"]:first-child {
-    grid-column: span 2;
-  }
-  .bilan-liste:not([data-tri]) > .bilan-carte[data-rang="1"]:first-child .bilan-utilite > b,
-  .bilan-liste[data-tri="utilite"] > .bilan-carte[data-rang="1"]:first-child .bilan-utilite > b {
-    font-size: 2.5rem;
-  }
-  .bilan-liste:not([data-tri]) > .bilan-carte[data-rang="1"]:first-child .bilan-nom,
-  .bilan-liste[data-tri="utilite"] > .bilan-carte[data-rang="1"]:first-child .bilan-nom {
-    font-size: 1.25rem;
-  }
-}
-/* Monte ou descend, sur « Les plus utiles » : une flèche et le nombre de places, à côté du rang, dans une pastille comme
-   lui (marine sur une bannière). Le sens se lit à la forme de la flèche, pas à une couleur. */
-.bilan-mouvement {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.125rem;
-  padding: 0 0.3125rem;
-  border-radius: 0.375rem;
-  background: var(--color-surface-2);
-  font-family: var(--font-console);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-.bilan-carte[data-banniere] .bilan-mouvement {
-  background: var(--bilan-cerne);
-  color: var(--sur-couleur);
-  text-shadow: none;
-}
-.bilan-mouvement > svg {
-  width: 0.75rem;
-  height: 0.75rem;
-}
-.bilan-note {
-  max-width: 48rem;
-  margin-top: 0.75rem;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  color: var(--color-muted);
-}
-/* Les barres et la jauge se remplissent une fois, doucement, quand le bilan arrive à l'écran (`.bilan-vu`, posée par
-   BilanDesGaulois.tsx ; d'emblée sur la page « Les plus utiles »). Les nombres sont écrits dès le départ : seule la longueur
-   bouge. Rien pour qui veut moins d'animations (réglage du système, ou bouton pause). */
-@media (prefers-reduced-motion: no-preference) {
-  html:not(.fx-off) .bilan-vu :is(.bilan-barre, .bilan-jauge) > i {
-    transform-origin: left center;
-    animation: bilan-remplit 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-}
-@keyframes bilan-remplit {
-  from {
-    transform: scaleX(0);
   }
 }

@@ -4,13 +4,26 @@ import PageHeader from "../components/PageHeader.astro";
 import AccountApp, { PlaceDeLaPorte } from "../components/compte/AccountApp";
 import NotOpen from "../components/compte/NotOpen.astro";
 import { AUTH_ENABLED } from "../lib/compte/api";
+import { gauloisDeDepart, gauloisDeTete } from "../lib/gaulois-montres";
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+// La garde devant la porte : les Gaulois de trois membres, à défaut l'ombre d'un Gaulois.
+const montres = gauloisDeTete(3);
+const garde = montres.length > 0 ? montres.map((g) => ({ ...g.portrait, image: `${base}${g.portrait.image}`, sans: false })) : [{ ...(await gauloisDeDepart()), sans: true }];
 ---
 
 <Base title="Mon compte" description="Votre compte sur le site du clan GAL : statut, validation et confidentialité." noindex>
-  <div class="wrap">
-    <PageHeader title="Mon compte" />
+  <div class="wrap co-page">
+    <div>
+      <PageHeader title="Mon compte">
+        <p class="co-accueil">Votre Gaulois vous attend.</p>
+      </PageHeader>
+      <div class="co-garde" aria-hidden="true">
+        {garde.map((p) => <img class:list={["ps-gaulois", { "ps-sans": p.sans }]} src={p.image} width={p.largeur} height={p.hauteur} style={`--l:${p.largeur}`} alt="" decoding="async" />)}
+      </div>
+    </div>
     {/* Les cartes du compte gardent leur colonne (max-w-3xl) ; le vestiaire de l'inscription prend la largeur du site. */}
-    <div class="mt-6">
+    <div class="co-corps">
       {/* `fallback` : avant le script, la place de la porte, invisible, pour que le pied de page ne saute pas à son arrivée. */}
       {AUTH_ENABLED ? (
         <AccountApp client:only="preact">

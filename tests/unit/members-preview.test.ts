@@ -29,7 +29,9 @@ describe("membersPreview", () => {
   });
 
   it("sans liste collectée, ne montre rien : pas de données n'est pas zéro membre affiché", () => {
-    expect(membersPreview(null)).toEqual({ total: 0, count: 0, anonymous: 0, first: [] });
+    const { prestiges, ...reste } = membersPreview(null);
+    expect(reste).toEqual({ total: 0, count: 0, anonymous: 0, first: [] });
+    expect(prestiges.every((n) => n === 0)).toBe(true);
   });
 
   it("sur la vraie liste, reprend le début du tri d'ouverture", () => {

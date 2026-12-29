@@ -3,13 +3,11 @@ import { existsSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { clan } from "../../config/clan";
-import { loadMemberResults, loadMembers, loadMeta, loadSessions } from "../../src/lib/data";
-import { fmtDateTime, fmtInt } from "../../src/lib/format";
-import type { LeaderboardEntry } from "../../src/lib/schemas";
-import { neighbours, withOfficialRanks } from "../../src/lib/stats";
-import { playerPodiums } from "../../src/lib/podiums";
+import { loadMeta } from "../../src/lib/data";
+import { fmtDate, fmtDateTime, fmtInt } from "../../src/lib/format";
 import { PORTES } from "../../src/lib/menu";
 import { SECTIONS } from "../../src/lib/nav";
+import { sceneDeLaPage } from "../../src/lib/scenes-des-pages";
 import { LETTRINE_TITRE, largeurTexte } from "../../src/lib/police/largeur";
 import { CHOOSE_NAME_URL } from "../../src/lib/pseudo-openfront";
 import { PAGES, lb, members, gal, digits, openFolds, hydrated } from "./outils-site";
@@ -154,7 +152,7 @@ test("au QG et à la Direction, aucun texte ni chiffre n'est vert", async ({ pag
 });
 
 // Le poste de commandement (docs/DESIGN.md) : depuis le 12 novembre 2026, la chasse fixe de la console est préchargée sur
-// toutes les pages, et chacune a son invite décorative (la lumière qui passait sur le titre est retirée le 13 novembre
+// toutes les pages, et les pages hors des grandes scènes (la Carte) ont leur invite décorative (la lumière qui passait sur le titre est retirée le 13 novembre
 // 2026). La Direction et le QG gardent leur console. La pause comme « réduire les animations » arrêtent l'invite, la chute
 // du guerrier de l'accueil et la bande de la console, portée par <html> lui-même, que `.fx-off *` ne vise pas.
 test("l'invite et la console sont décoratives, et la pause arrête leurs animations", async ({ page }, testInfo) => {
@@ -163,18 +161,16 @@ test("l'invite et la console sont décoratives, et la pause arrête leurs animat
   page.on("request", (r) => {
     if (r.url().includes("jetbrains-mono")) fonts.push(new URL(r.url()).pathname);
   });
-  await page.goto("/rejoindre");
+  // Une page en grande scène commence par son titre : pas d'invite (refonte du 29 décembre 2026).
+  await page.goto("/classement");
   await page.waitForLoadState("networkidle");
   expect(fonts.length).toBeGreaterThan(0);
-  await expect(page.locator(".invite")).toHaveAttribute("aria-hidden", "true");
-  // Le guerrier de Rejoindre tombe en colonnes à l'ouverture : la pause et « réduire les animations » l'arrêtent aussi.
-  const falling = () => page.evaluate(() => getComputedStyle(document.querySelector(".holo-logo .console-goutte")!).animationName);
-  expect(await falling()).toBe("console-goutte");
+  await expect(page.locator(".invite")).toHaveCount(0);
   // Une page de lecture : la rubrique en dossier, la page en commande. La lumière qui passait sur le titre est retirée
   // depuis le 13 novembre 2026, avec la surbrillance : plus rien n'est dessiné par-dessus lui.
-  await page.goto("/classement");
+  await page.goto("/carte");
   await expect(page.locator(".invite")).toHaveAttribute("aria-hidden", "true");
-  await expect(page.locator(".invite")).toHaveText(/^gal@clan:~\/resultats\$\s\.\/classement$/);
+  await expect(page.locator(".invite")).toHaveText(/^gal@clan:~\$\s\.\/carte$/);
   const reading = () =>
     page.evaluate(() => ({
       light: getComputedStyle(document.querySelector("h1")!, "::after").animationName,
@@ -194,13 +190,9 @@ test("l'invite et la console sont décoratives, et la pause arrête leurs animat
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
   expect(await reading()).toEqual({ light: "none", prompt: "none", cursor: "none" });
-  await page.goto("/rejoindre");
-  expect(await falling()).toBe("none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.evaluate(() => localStorage.setItem("gal-fx", "off"));
   await page.reload();
-  expect(await falling()).toBe("none");
-  await page.goto("/classement");
   expect(await reading()).toEqual({ light: "none", prompt: "none", cursor: "none" });
   await page.evaluate(() => localStorage.removeItem("gal-fx"));
   await page.goto("/direction");
@@ -226,10 +218,9 @@ test("l'invite et la console sont décoratives, et la pause arrête leurs animat
   expect(await moving()).toEqual({ band: "none", prompt: "none", cursor: "none" });
 });
 
-// L'onciale de cases (docs/DESIGN.md, « Typographie ») : depuis le 12 novembre 2026, les titres et les gros chiffres des
-// pages ouvertes à tous, les grands titres et les chiffres clés en cases visibles, choisies par le pilote. Le pied de page
-// garde ses titres en chasse fixe, et le QG et la Direction gardent Outfit : ils ne chargent pas l'onciale.
-test("l'onciale de cases écrit les titres des pages ouvertes à tous, pas ceux du QG ni de la Direction", async ({ page }, testInfo) => {
+// L'écriture des titres : « GAL Pixels » sur les pages en grande scène et dans le pied de page (29 décembre 2026), l'onciale
+// de cases sur la Carte (12 novembre 2026), Outfit à la Direction, qui ne charge pas l'onciale.
+test("les pages en scène écrivent leurs titres en pixels, la Carte en onciale de cases, la Direction en Outfit", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Même rendu sur mobile.");
   const polices: string[] = [];
   page.on("request", (r) => {
@@ -242,22 +233,27 @@ test("l'onciale de cases écrit les titres des pages ouvertes à tous, pas ceux 
         return el ? (getComputedStyle(el).fontFamily.split(",")[0] ?? "").replace(/"/g, "").trim() : null;
       };
       const chargees = [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replace(/"/g, ""));
-      return { titre: premiere("main h1"), chiffre: premiere(".kpi-value"), pied: premiere("footer h2"), chargees };
+      return { titre: premiere("main h1"), petit: premiere("main h3"), pied: premiere("footer h2"), chargees };
     });
   await page.goto("/classement");
   await page.waitForLoadState("networkidle");
   await page.evaluate(() => document.fonts.ready);
-  // Toutes les pages sauf le QG et la Direction, même une page en ambiance console : c'est data-lettres qui décide.
+  const scene = await familles();
+  expect({ titre: scene.titre, pied: scene.pied }).toEqual({ titre: "GAL Pixels", pied: "GAL Pixels" });
+  expect(scene.chargees).toContain("GAL Pixels");
+  // La Carte, en ambiance console : c'est data-lettres qui décide.
+  await page.goto("/carte");
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => document.fonts.ready);
   await expect(page.locator("html")).toHaveAttribute("data-lettres", "onciale");
   const publique = await familles();
-  expect({ titre: publique.titre, chiffre: publique.chiffre, pied: publique.pied }).toEqual({ titre: "GAL Onciale Cases", chiffre: "GAL Onciale Cases", pied: "JetBrains Mono Variable" });
+  expect(publique.titre).toBe("GAL Onciale Cases");
   expect(publique.chargees).toContain("GAL Onciale Cases");
   expect(polices.some((p) => p.endsWith("/onciale-cases.woff2"))).toBe(true);
-  // Les petits titres, dans les mêmes lettres taillées, sans cases. L'accueil n'en a plus depuis le retrait de « Les Gaulois de
-  // la semaine » (22 novembre 2026) : ceux de la gazette, dont ce bloc était le résumé.
+  // Les petits titres d'une page en scène, dans la même écriture que les grands.
   await page.goto("/gazette");
   await page.waitForLoadState("networkidle");
-  expect(await page.evaluate(() => getComputedStyle(document.querySelector("main h3")!).fontFamily)).toMatch(/^"GAL Onciale",/);
+  expect((await familles()).petit).toBe("GAL Pixels");
   polices.length = 0;
   for (const path of ["/direction"]) {
     await page.goto(path);
@@ -268,15 +264,14 @@ test("l'onciale de cases écrit les titres des pages ouvertes à tous, pas ceux 
   expect(polices).toEqual([]);
 });
 
-// Les vraies minuscules et les lettrines (12 novembre 2026, choisies par le pilote sur captures) : les titres des pages
-// ouvertes à tous ne sont plus en capitales ; la première lettre d'un titre de page est plus grande et rouge, celle d'un
-// titre de section plus grande. La Carte et le guide du clan, en console, gardent leurs capitales sans lettrine, comme le
-// QG et la Direction.
+// Les vraies minuscules (12 novembre 2026, choisies par le pilote sur captures) : les titres des pages ouvertes à tous ne
+// sont plus en capitales. La lettrine rouge de l'onciale reste à la Carte ; une page en grande scène n'en a pas (29 décembre
+// 2026), ni le guide du clan et la Direction, en capitales.
 // Le pseudo d'une fiche de membre n'a pas de lettrine non plus : un nom s'écrit tel quel.
 // Deux cas à tenir : avec les effets, fx.ts pose chaque mot du titre dans un bloc (.fx-word) et la lettrine est la première
 // lettre de ce bloc ; en mouvement réduit, c'est celle du titre lui-même. Une règle écrite pour un seul des deux cas ne
 // montrait la lettrine qu'en mouvement réduit.
-test("les titres ont de vraies minuscules et une lettrine, sauf en console, au QG et à la Direction", async ({ page }, testInfo) => {
+test("les titres ont de vraies minuscules, avec une lettrine à la Carte et sans lettrine sur les pages en scène", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Même rendu sur mobile.");
   // La première lettre du titre comparée à la deuxième, telles qu'elles sont dessinées : le rapport de leurs hauteurs est
   // la taille de la lettrine. La couleur est lue sur le bloc qui porte la lettre (le mot, ou le titre).
@@ -323,30 +318,22 @@ test("les titres ont de vraies minuscules et une lettrine, sauf en console, au Q
     await page.emulateMedia({ reducedMotion: mouvement });
     await ouvrir("/classement");
     const page1 = await titre("main h1");
-    expect(page1, mouvement).toMatchObject({ casse: "none", rouge: true, interligne: 1.15 });
-    expect(page1?.lettrine, mouvement).toBeCloseTo(LETTRINE_TITRE, 1);
+    expect(page1, mouvement).toMatchObject({ casse: "none", rouge: false });
+    expect(page1?.lettrine, mouvement).toBeCloseTo(1, 1);
     expect((page1?.motsAnimes ?? 0) > 0, mouvement).toBe(mouvement === "no-preference");
     // La page Carte reprend les lettres du site depuis le 13 novembre 2026 au soir : minuscules et lettrine rouge.
     await ouvrir("/carte");
     const carte = await titre("main h1");
     expect(carte, mouvement).toMatchObject({ casse: "none", rouge: true });
     expect(carte?.lettrine, mouvement).toBeCloseTo(LETTRINE_TITRE, 1);
-    // Un titre de section : une lettrine plus petite, rouge elle aussi depuis le 13 novembre 2026 (« plus utiliser la
-    // seconde couleur qui est le rouge », remarque transmise par le pilote).
     await ouvrir("/activite");
     const section = await titre("main .section-title");
-    expect(section, mouvement).toMatchObject({ casse: "none", rouge: true, interligne: 1.15 });
-    expect(section?.lettrine, mouvement).toBeCloseTo(1.3, 1);
+    expect(section, mouvement).toMatchObject({ casse: "none", rouge: false });
+    expect(section?.lettrine, mouvement).toBeCloseTo(1, 1);
   }
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  // Une étiquette garde ses capitales, même posée sur un titre : le libellé d'une courbe (.kpi-label sur un h3), la date
-  // d'un jour des nouveautés (.uppercase sur un h2). La règle des minuscules ne pèse pas plus qu'une balise.
-  await ouvrir("/progression");
-  expect(await page.evaluate(() => getComputedStyle(document.querySelector("main h3.kpi-label")!).textTransform)).toBe("uppercase");
-  await ouvrir("/nouveautes");
-  expect(await page.evaluate(() => getComputedStyle(document.querySelector('main [data-testid="nouveautes-day"] h2')!).textTransform)).toBe("uppercase");
   // La police a un dessin pour chaque minuscule : un mot a la largeur de ses dessins, plus étroite en minuscules.
-  await ouvrir("/classement");
+  await ouvrir("/carte");
   const largeurs = await page.evaluate(() => {
     const ctx = document.createElement("canvas").getContext("2d")!;
     ctx.font = '100px "GAL Onciale Cases"';
@@ -367,17 +354,15 @@ test("les titres ont de vraies minuscules et une lettrine, sauf en console, au Q
   const nomme = members.members.find((m: { username: string | null; publicId: string | null }) => m.publicId && /^[A-Za-z0-9]{2}/.test(m.username ?? ""));
   await ouvrir(`/membres/${nomme.publicId}`);
   const fiche = await titre("main h1");
-  expect(fiche).toMatchObject({ casse: "none", rouge: false, interligne: 1.15 });
+  expect(fiche).toMatchObject({ casse: "none", rouge: false });
   expect(fiche?.lettrine).toBeCloseTo(1, 1);
-  // Les titres de section de la fiche gardent la leur.
-  expect((await titre("main .section-title"))?.lettrine).toBeCloseTo(1.3, 1);
 });
 
-// Les onglets d'une rubrique font une seule suite de pages : en passant de l'un à l'autre, la rangée d'onglets, la ligne
-// tricolore et le titre partent du même bord, même vers le QG et le guide, qui sont en console (01-socle.css, « --page-max »).
+// En passant d'une page à l'autre, le titre part du même bord, même vers le guide, qui est en console et garde sa rangée
+// d'onglets et sa ligne tricolore (01-socle.css, « --page-max »).
 // Depuis le 15 novembre 2026, le QG prend toute la largeur du site, sous ses onglets ; la Direction, sans rubrique, prend
 // tout l'écran (data-largeur="ecran"), avec les marges du site.
-test("d'un onglet à l'autre d'une rubrique, les onglets, la ligne tricolore et le titre ne bougent pas", async ({ page }, testInfo) => {
+test("d'une page à l'autre d'une rubrique, le titre ne bouge pas", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Largeurs testées une seule fois.");
   test.slow();
   const bords = async (path: string) => {
@@ -412,15 +397,16 @@ test("d'un onglet à l'autre d'une rubrique, les onglets, la ligne tricolore et 
     ];
     for (const [repere, ...autres] of rubriques) {
       const attendu = await bords(repere);
-      expect(attendu.onglet, `${repere} à ${width} px`).not.toBeNull();
-      expect(attendu.filet, `${repere} à ${width} px`).toBeCloseTo(attendu.onglet!, 0);
-      expect(attendu.titre, `${repere} à ${width} px`).toBeCloseTo(attendu.onglet!, 0);
+      expect(attendu.titre, `${repere} à ${width} px`).not.toBeNull();
+      expect(attendu.deborde, `${repere} à ${width} px`).toBeLessThanOrEqual(0);
       for (const path of autres) {
         const ici = await bords(path);
         const ou = `${path} à ${width} px`;
-        expect(ici.onglet, ou).toBeCloseTo(attendu.onglet!, 0);
-        expect(ici.filet, ou).toBeCloseTo(attendu.onglet!, 0);
-        expect(ici.titre, ou).toBeCloseTo(attendu.onglet!, 0);
+        expect(ici.titre, ou).toBeCloseTo(attendu.titre!, 0);
+        if (path === "/debuter") {
+          expect(ici.onglet, ou).toBeCloseTo(attendu.titre!, 0);
+          expect(ici.filet, ou).toBeCloseTo(attendu.titre!, 0);
+        }
         expect(ici.deborde, ou).toBeLessThanOrEqual(0);
       }
     }
@@ -504,84 +490,51 @@ test("le titre de la page est plus fort que les titres de ses blocs", async ({ p
   }
 });
 
-// Même cause pour les colonnes étroites : un rang ou un tag qui tenait en Outfit se coupe en deux dans l'onciale. Le
-// 12 novembre 2026, dans les podiums de Records, « 1er » passait sur deux lignes (« 1e » puis « r ») dans sa colonne de
-// 2,25 rem. Dans « Le score autour de [GAL] » de Nos rivaux, la moitié des tags du classement ne tenaient pas dans la
-// colonne fixe : on y écrit le plus large d'entre eux, qui doit garder sa ligne, à côté de sa barre, et les barres partir
-// toutes du même point.
-test("un rang de podium ou un tag de clan tient sur une ligne et dans sa colonne, de 360 à 1 920 px", async ({ page }, testInfo) => {
+// Une colonne étroite ne coupe ni un pseudo, ni un chiffre, ni un tag : le podium de Records a cinq pierres même sur un
+// téléphone, et les coureurs de Nos rivaux portent leur tag et leur score au bout de la piste. Le tag le plus large du
+// classement y est essayé, à la place du nôtre.
+test("un pseudo de podium ou un tag de clan tient dans sa pierre et sur sa piste, de 360 à 1 920 px", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Largeurs testées une seule fois.");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  // Sans les lettres taillées, tout se mesurerait en Outfit, plus étroite, et passerait.
   const ouvrir = async (path: string) => {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     await page.evaluate(() => document.fonts.ready);
-    const chargee = await page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/"/g, "") === "GAL Onciale" && f.status === "loaded"));
-    expect(chargee, `${path} : police GAL Onciale chargée`).toBe(true);
+    const chargee = await page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/"/g, "") === "GAL Pixels" && f.status === "loaded"));
+    expect(chargee, `${path} : police GAL Pixels chargée`).toBe(true);
   };
-  // Pour chaque élément : sa police, son nombre de lignes (sa hauteur rapportée à son interligne) et de combien son texte
-  // dépasse à droite de sa colonne.
-  const mesurer = (selecteur: string) =>
-    page.locator(selecteur).evaluateAll((els) =>
-      els.map((el) => {
-        const style = getComputedStyle(el);
-        const boite = el.getBoundingClientRect();
-        const texte = document.createRange();
-        texte.selectNodeContents(el);
-        return {
-          texte: el.textContent?.trim() ?? "",
-          police: style.fontFamily,
-          lignes: Math.round(boite.height / parseFloat(style.lineHeight)),
-          depasse: texte.getBoundingClientRect().right - boite.right,
-        };
-      }),
+  /** De combien chaque texte d'un bloc dépasse de ce bloc, à gauche ou à droite. */
+  const depassements = (blocs: string) =>
+    page.locator(blocs).evaluateAll((els) =>
+      els
+        .filter((el) => el.getClientRects().length > 0)
+        .map((el) => {
+          const boite = el.getBoundingClientRect();
+          let pire = 0;
+          const marche = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          for (let n = marche.nextNode(); n; n = marche.nextNode()) {
+            if (!n.textContent?.trim() || n.parentElement!.closest(".sr-only")) continue;
+            const r = document.createRange();
+            r.selectNodeContents(n);
+            for (const x of r.getClientRects()) if (x.width > 0) pire = Math.max(pire, boite.left - x.left, x.right - boite.right);
+          }
+          return { texte: el.textContent?.trim() ?? "", pire };
+        }),
     );
-  const tenir = (mesures: Awaited<ReturnType<typeof mesurer>>, ou: string) => {
-    for (const m of mesures) {
-      expect(m.police, `« ${m.texte} », ${ou}`).toMatch(/^"GAL Onciale"/);
-      expect(m.lignes, `« ${m.texte} », ${ou}`).toBe(1);
-      expect(m.depasse, `« ${m.texte} », ${ou}`).toBeLessThanOrEqual(0.5);
-    }
-  };
-  // Combien de rangs et de lignes chaque page doit montrer, d'après les mêmes calculs qu'elle : rien ne passe à vide.
-  const podiums = playerPodiums(loadMemberResults(), loadSessions(), loadMembers(), loadMeta().sessions.coveredUntil);
-  const voisins = neighbours(withOfficialRanks(lb.clans as LeaderboardEntry[]), clan.tag);
-  const attendus = {
-    records: podiums.since === null ? 0 : podiums.streaks.length + podiums.days.length,
-    rivaux: voisins ? 1 + (voisins.above ? 1 : 0) + (voisins.below ? 1 : 0) : 0,
-  };
-  const tags: string[] = lb.clans.map((c: { clanTag: string }) => `[${c.clanTag}]`);
-  const plusLarge = tags.reduce((a, b) => (largeurTexte(b) > largeurTexte(a) ? b : a));
+  const tags: string[] = lb.clans.map((c: { clanTag: string }) => c.clanTag);
+  const plusLarge = tags.reduce((a, b) => (b.length > a.length ? b : a));
   for (const width of [360, 375, 768, 1024, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await ouvrir("/records");
-    const records = await mesurer('[data-testid="podium-row"] > :first-child');
-    expect(records, `/records à ${width} px`).toHaveLength(attendus.records);
-    tenir(records, `/records à ${width} px`);
+    const pierres = await depassements('[data-testid="podium-row"]');
+    expect(pierres.length, `/records à ${width} px`).toBeGreaterThan(0);
+    for (const m of pierres) expect(m.pire, `« ${m.texte} », /records à ${width} px`).toBeLessThanOrEqual(0.5);
     await ouvrir("/rivaux");
-    const lignes = page.locator('[data-testid="score-lanes"] li');
-    await expect(lignes, `/rivaux à ${width} px`).toHaveCount(attendus.rivaux);
-    if (attendus.rivaux === 0) continue;
-    await lignes.first().locator(":scope > :first-child").evaluate((el, tag) => (el.textContent = tag), plusLarge);
-    tenir(await mesurer('[data-testid="score-lanes"] li > :first-child'), `/rivaux à ${width} px avec ${plusLarge}`);
-    // Tag, barre et score côte à côte sur chaque ligne (sans subgrid, ils s'empileraient), et toutes les barres alignées.
-    const placees = await lignes.evaluateAll((lis) =>
-      lis.map((li) => {
-        const boite = (i: number) => li.children[i]!.getBoundingClientRect();
-        const tag = boite(0);
-        const barre = boite(1);
-        const score = boite(2);
-        const milieu = (r: DOMRect) => r.top + r.height / 2;
-        return {
-          coteACote: barre.left >= tag.right - 0.5 && score.left >= barre.right - 0.5,
-          memeLigne: Math.abs(milieu(barre) - milieu(tag)) <= 2 && Math.abs(milieu(score) - milieu(tag)) <= 2,
-          depart: Math.round(barre.left),
-        };
-      }),
-    );
-    for (const p of placees) expect({ coteACote: p.coteACote, memeLigne: p.memeLigne }, `/rivaux à ${width} px`).toEqual({ coteACote: true, memeLigne: true });
-    expect(new Set(placees.map((p) => p.depart)).size, `barres de /rivaux à ${width} px`).toBe(1);
+    const noms = page.getByTestId("couloir").locator(".rv-nom b");
+    if ((await noms.count()) === 0) continue;
+    for (const nom of await noms.all()) await nom.evaluate((el, tag) => (el.textContent = tag), plusLarge);
+    const pistes = await depassements('[data-testid="couloir"]');
+    for (const m of pistes) expect(m.pire, `« ${m.texte} », /rivaux à ${width} px`).toBeLessThanOrEqual(0.5);
   }
 });
 
@@ -634,10 +587,9 @@ test("parcours principal", async ({ page }, testInfo) => {
   await expect(page.getByTestId("member-count")).toContainText(fmtInt(members.total));
   // Un membre sans pseudo n'a jamais choisi le nom de son compte : le lien ouvre la fenêtre du jeu où il le choisit.
   await expect(page.getByTestId("choose-name")).toHaveAttribute("href", CHOOSE_NAME_URL);
-  // Trente membres d'abord, dix sur téléphone où chacun est une carte : le reste d'un clic, la page reste courte.
+  // Trente membres d'abord, dix sur téléphone où ils se suivent un à un : le reste d'un clic, la page reste courte.
   const firstPage = mobile ? 10 : 30;
-  // La liste que le visiteur voit : des cartes sur téléphone, les lignes du tableau au-delà.
-  const memberRows = page.getByTestId(mobile ? "member-card" : "member-row").filter({ visible: true });
+  const memberRows = page.getByTestId("member-card").filter({ visible: true });
   await expect(memberRows).toHaveCount(Math.min(firstPage, members.members.length));
   if (members.members.length > firstPage) {
     await page.getByTestId("members-more").click();
@@ -649,9 +601,15 @@ test("parcours principal", async ({ page }, testInfo) => {
   await page.getByLabel("Rechercher par pseudo").fill(named);
   await expect(page.getByRole("link", { name: named }).filter({ visible: true }).first()).toBeVisible();
   await page.getByLabel("Rechercher par pseudo").fill("");
-  if (mobile) await page.getByLabel("Trier par").selectOption("joinedAt");
-  else await page.getByRole("button", { name: /Arrivée/ }).click();
+  await page.getByRole("group", { name: "Trier par" }).getByRole("button", { name: "Arrivée" }).click();
   await expect(page.getByText(/\d+ affichés/)).toBeVisible();
+  const arrivees = [...members.members].map((m: { joinedAt: string }) => m.joinedAt).sort();
+  await expect(memberRows.first()).toContainText(fmtDate(arrivees.at(-1)!));
+  // Un emblème de la clé des prestiges ne garde que ses membres, et le menu le dit.
+  await page.getByTestId("prestige-colors").getByRole("button", { name: /Prestige 1\s*\d/ }).click();
+  const prestige1 = members.members.filter((m: { account?: { prestige: number; legend: boolean } | null }) => m.account?.prestige === 1 && !m.account.legend).length;
+  await expect(page.getByTestId("member-count")).toContainText(`${fmtInt(prestige1)} résultat`);
+  await expect(page.getByRole("combobox", { name: "Prestige" })).toHaveValue("1");
 
   // Activité : la ligne « Parties enregistrées » et la heatmap.
   await page.goto("/activite");
@@ -674,7 +632,7 @@ test("parcours principal", async ({ page }, testInfo) => {
   // Rejoindre.
   await page.goto("/rejoindre");
   await expect(page.getByTestId("join-steps").locator("li")).toHaveCount(4);
-  await expect(page.getByRole("heading", { name: "Rejoignez le clan" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Deviens Gaulois" })).toBeVisible();
 
   expect(apiCalls, "aucun appel à l'API OpenFront depuis le navigateur").toEqual([]);
 });
@@ -691,7 +649,8 @@ test("le bouton de l'en-tête passe du thème clair au thème sombre, et le choi
       barre: document.querySelector('meta[name="theme-color"]')?.getAttribute("content") ?? "",
       schema: document.querySelector('meta[name="color-scheme"]')?.getAttribute("content") ?? "",
     }));
-  await page.goto("/classement");
+  // La Carte : une page en grande scène garde son paysage de nuit dans les deux thèmes, sans fond de page à comparer.
+  await page.goto("/carte");
   // Sur téléphone, le choix est dans le menu, écrit en toutes lettres (test « le menu ouvre ses trois portes ») : ici, l'icône.
   await page.setViewportSize({ width: 1280, height: 800 });
   const bouton = page.getByRole("button", { name: "Thème sombre" });
@@ -712,7 +671,7 @@ test("le bouton de l'en-tête passe du thème clair au thème sombre, et le choi
   expect(sombre.schema).toBe("dark");
 
   // Retenu : une autre page s'ouvre en sombre, à la Direction (rouge) comme ailleurs.
-  for (const [chemin, fond] of [["/liste", "rgb(10, 18, 48)"], ["/carte", "rgb(10, 18, 48)"], ["/direction", "rgb(48, 10, 16)"]] as const) {
+  for (const [chemin, fond] of [["/debuter", "rgb(10, 18, 48)"], ["/carte", "rgb(10, 18, 48)"], ["/direction", "rgb(48, 10, 16)"]] as const) {
     await page.goto(chemin);
     const vu = await etat();
     expect(vu.mode, chemin).toBe("sombre");
@@ -754,12 +713,16 @@ test("en thème sombre, chaque page passe les contrôles d'accessibilité", asyn
 
 test("les jauges n'ont qu'une couleur, et la date de mise à jour reste discrète", async ({ page }) => {
   // Remarque reçue le 12 novembre 2026 : une jauge passait du bleu au blanc, celle de GAL par les trois couleurs.
-  for (const path of ["/activite", "/rivaux"]) {
-    await page.goto(path);
-    const bars = await page.locator("main .meter > i").evaluateAll((list) => list.map((i) => getComputedStyle(i).backgroundImage));
-    expect(bars.length, path).toBeGreaterThan(0);
-    for (const image of bars) expect(image, path).toBe("none");
-  }
+  await page.goto("/activite");
+  const bars = await page.locator("main .meter > i").evaluateAll((list) => list.map((i) => getComputedStyle(i).backgroundImage));
+  expect(bars.length).toBeGreaterThan(0);
+  for (const image of bars) expect(image).toBe("none");
+  // Le comparateur de Nos rivaux : ses jauges sont peintes d'un dégradé, d'une seule couleur elles aussi.
+  await page.goto("/rivaux");
+  await hydrated(page);
+  const jauges = await page.getByTestId("compare-row").locator("td i").evaluateAll((list) => list.map((i) => getComputedStyle(i).backgroundImage));
+  expect(jauges.length).toBeGreaterThan(0);
+  for (const image of jauges) expect(new Set(image.match(/rgba?\([^)]*\)/g) ?? []).size, image).toBeLessThanOrEqual(1);
   // La date de mise à jour : toujours écrite, en petit, en italique et en gris.
   await page.goto("/classement");
   const date = page.getByTestId("data-status").locator("p").first();
@@ -792,7 +755,7 @@ test("une page n'écrit qu'une fois sa date et ses précisions, sans perdre une 
 });
 
 test.describe("le plan du site", () => {
-  test("chaque page appartient à une rubrique, et ses onglets y mènent", async ({ page }) => {
+  test("chaque page appartient à une rubrique ; ses onglets y mènent, sauf en grande scène où le menu suffit", async ({ page }) => {
     for (const section of SECTIONS) {
       for (const target of section.pages) {
         await page.goto(target.href);
@@ -804,7 +767,7 @@ test.describe("le plan du site", () => {
           await expect(page.getByTestId("jeu-retour")).toHaveAttribute("href", "/");
           continue;
         }
-        if (section.pages.length === 1) {
+        if (section.pages.length === 1 || sceneDeLaPage(target.href) !== null) {
           await expect(tabs).toHaveCount(0);
           continue;
         }
@@ -847,7 +810,7 @@ test.describe("le plan du site", () => {
   });
   test("sur téléphone, les onglets tiennent sur une ligne et l'onglet ouvert y est visible", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "La ligne qui glisse est celle du téléphone.");
-  for (const path of ["/utiles", "/records", "/classement", "/nouveautes"]) {
+  for (const path of ["/debuter"]) {
     await page.goto(path);
     const ligne = page.getByTestId("section-nav");
     const boites = await ligne.locator("a").evaluateAll((liens) => liens.map((a) => a.getBoundingClientRect().top));
@@ -861,14 +824,17 @@ test.describe("le plan du site", () => {
   }
 });
 test("passer d'un onglet à l'autre change de page sans repasser par le menu", async ({ page }) => {
-    await page.goto("/classement");
-    await page.getByTestId("section-nav").getByRole("link", { name: "Nos rivaux" }).click();
-    await expect(page).toHaveURL(/rivaux/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nos rivaux");
+    await page.goto("/debuter");
+    await page.getByTestId("section-nav").getByRole("link", { name: "Quand jouer" }).click();
+    await expect(page).toHaveURL(/activite/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quand jouer");
   });
   test("le pied de page donne le plan complet", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByTestId("footer-plan").locator("a")).toHaveCount(SECTIONS.flatMap((s) => s.pages).length);
+    const liens = await page.locator("footer a").evaluateAll((list) => list.map((a) => a.getAttribute("href")));
+    for (const p of [...SECTIONS.flatMap((s) => s.pages), { href: "/mentions-legales" }]) expect(liens.filter((h) => h === p.href), p.href).toHaveLength(1);
+    await expect(page.locator("footer")).toContainText("© OpenFront and Contributors");
+    await expect(page.locator("footer")).toContainText("non officiel");
   });
 });
 
@@ -980,9 +946,9 @@ for (const path of ["/liste", "/compte"]) {
 // les vrais comptes. Le tri, la recherche et la suite attendent le script : leurs commandes restent inactives.
 test.describe("sans JavaScript", () => {
   test.use({ javaScriptEnabled: false });
-  test("la liste des membres montre déjà ses premiers", async ({ page }, testInfo) => {
+  test("la liste des membres montre déjà ses premiers", async ({ page }) => {
     await page.goto("/liste");
-    const shown = page.getByTestId(testInfo.project.name === "mobile" ? "member-card" : "member-row").filter({ visible: true });
+    const shown = page.getByTestId("member-card").filter({ visible: true });
     await expect(shown).toHaveCount(Math.min(30, members.members.length));
     await expect(page.getByTestId("member-count")).toContainText(fmtInt(members.members.length));
     type Row = { username: string | null; team: { wins: number } | null };

@@ -283,7 +283,7 @@ const ID_DES_RAYONS = "boutique-rayons-choix";
  *
  * « Le porter », après un achat : la tenue enregistrée est relue (`get_mon_gaulois`), l'objet y prend sa place, et le
  * serveur l'enregistre (`enregistrer_mon_gaulois`, qui vérifie la propriété) ; puis `gal:gaulois-enregistre`, comme le
- * vestiaire, pour le Gaulois compagnon et l'inscription.
+ * vestiaire, pour l'inscription.
  */
 export default function Boutique({ pochettes = false, marcheAPart = false }: { pochettes?: boolean; marcheAPart?: boolean }) {
   const [etat, setEtat] = useState<Etat>({ kind: "lecture" });
@@ -841,7 +841,7 @@ export default function Boutique({ pochettes = false, marcheAPart = false }: { p
       setEssai(null);
       setEssaiModele(null);
       modeles.noterLaTenue(enregistree);
-      // Comme le vestiaire : le Gaulois compagnon (src/scripts/compagnon.ts) et l'inscription écoutent cette annonce.
+      // Comme le vestiaire : l'inscription écoute cette annonce.
       window.dispatchEvent(new CustomEvent("gal:gaulois-enregistre", { detail: { tenue: enregistree } }));
       fait();
     } catch (e) {

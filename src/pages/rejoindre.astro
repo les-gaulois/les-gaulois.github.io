@@ -1,138 +1,165 @@
 ---
 import Base from "../layouts/Base.astro";
-import GuerrierRelief from "../components/GuerrierRelief.astro";
 import PageHeader from "../components/PageHeader.astro";
 import { clan } from "../../config/clan";
-import { brandFile } from "../lib/brand";
-import { loadSessions } from "../lib/data";
+import { loadMembers, loadMeta, loadSessions } from "../lib/data";
 import { fmtDate, fmtInt, fmtPct } from "../lib/format";
-import { logoMatriceDepuisImage } from "../lib/logo-matrice-image";
-import { groupStats } from "../lib/sessions";
+import { gauloisDeDepart, gauloisDeTete } from "../lib/gaulois-montres";
+import { taillesDeRejoindre } from "../lib/rejoindre";
+import { bestSlots, buildHeatmap, groupStats } from "../lib/sessions";
+import { WEEKDAYS_FR } from "../lib/time";
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-// Le guerrier de l'accueil, à la même finesse (72 colonnes).
-const logoHeros = await logoMatriceDepuisImage(72);
-const hasLogo = brandFile("vertical") !== null;
-const group = groupStats(loadSessions());
-const alone = group?.sizes[0];
-const together = group?.sizes[group.sizes.length - 1];
-// Une étape qui se comprend à son titre n'a pas de phrase. Celle du Discord reprend la règle du vocal, écrite sur Quand jouer.
-const steps: { title: string; body?: string }[] = [
-  { title: "Créez un compte OpenFront" },
-  { title: `Cherchez le clan [${clan.tag}]`, body: "Ouvrez la section Clans du jeu, puis l'onglet Rechercher." },
+const sessions = loadSessions();
+const total = loadMembers()?.total ?? null;
+const tailles = taillesDeRejoindre(groupStats(sessions));
+const seul = tailles[0];
+const ensemble = tailles[tailles.length - 1];
+/** Le groupe montré d'abord : quatre Gaulois, à défaut le plus grand. */
+const depart = tailles.some((t) => t.de === 4) ? 4 : (ensemble?.de ?? 8);
+const meilleur = bestSlots(buildHeatmap(sessions, loadMeta().sessions.coveredUntil), 1)[0];
+
+// Les Gaulois de vrais membres, les plus rares d'abord ; s'il en manque, les mêmes reviennent, et sans aucun, l'ombre.
+const ombre = await gauloisDeDepart();
+const montres = gauloisDeTete(23);
+const image = (i: number) => {
+  const p = montres[i % (montres.length || 1)]?.portrait;
+  return p ? { ...p, image: `${base}${p.image}`, sans: false } : { ...ombre, sans: true };
+};
+const suite = (de: number, combien: number) => Array.from({ length: combien }, (_, i) => image(de + i));
+const ligne = suite(0, 6);
+
+const etapes = [
+  { titre: "Crée ton compte OpenFront", mot: "C'est gratuit, dans le navigateur." },
+  { titre: `Cherche le clan [${clan.tag}]`, mot: "Dans le jeu : Clans, puis Rechercher." },
   clan.join.inviteOnly
-    ? { title: "Demandez une invitation", body: "Sur sa fiche : « Demander une invitation ». Un officier vous répond." }
-    : { title: "Rejoignez le clan", body: "Sur sa fiche, utilisez « Rejoindre le clan ». Il est ouvert à tous, sans validation." },
-  { title: "Retrouvez-nous sur Discord", body: "Vocal obligatoire pour jouer en équipe avec le tag." },
+    ? { titre: "Demande une invitation", mot: "Sur la fiche du clan : « Demander une invitation ». Un officier te répond." }
+    : { titre: "Rejoins le clan", mot: "Sur sa fiche : « Rejoindre le clan ». Il est ouvert à tous, sans validation." },
+  { titre: "Viens sur le Discord", mot: "On joue ensemble, en vocal." },
+];
+const attend = [
+  { lieu: "p1-camp", href: clan.links.discord, titre: "Le vocal", mot: "Obligatoire pour jouer en équipe avec le tag." },
+  { lieu: "p6-oppidum", href: `${base}/compte`, titre: "Ton Gaulois", mot: "Dix boosters offerts à sa création." },
+  {
+    lieu: "p8-lac",
+    href: `${base}/activite`,
+    titre: meilleur && meilleur.hour >= 18 ? "Du monde le soir" : "Quand jouer",
+    mot: meilleur ? `${WEEKDAYS_FR[meilleur.weekday]} ${meilleur.hour} h, l'heure la plus jouée.` : "Les heures où trouver un groupe.",
+  },
 ];
 ---
 
 <Base title="Rejoindre" description="Comment rejoindre le clan GAL dans OpenFront et sur Discord.">
-  {/* Le logo et son halo tiennent dans la scène de l'argument, qui les rogne : ils ne peuvent pas élargir la page. */}
-  <div class="overflow-x-clip">
-    <div class="wrap">
-      <PageHeader title="Rejoindre le clan" />
-
-      {/* L'argument d'abord : les deux bouts du calcul de Quand jouer (groupStats), sans son tableau. Sans données, pas de bloc. */}
-      {
-        alone && together && (
-          <section class="stage stage-indigo reveal mb-8 grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_auto]" aria-labelledby="join-group-title" data-testid="join-group">
-            <div>
-              <h2 id="join-group-title" class="section-title section-title-sm">Plus on est de Gaulois, plus on gagne</h2>
-              <div class="kpi-row mt-8">
-                {
-                  [alone, together].map((size) => (
-                    <div class="kpi" data-testid="join-rate">
-                      <p class="kpi-label">{size.label}</p>
-                      <p class="kpi-value kpi-value-xl">{fmtPct(size.winRate)}</p>
-                      {/* Deux jauges de la même longueur : elles se comparent à l'œil. */}
-                      <div class="meter meter-lg mt-3 w-56" aria-hidden="true">
-                        <i style={{ "--v": `${size.winRate}%` }} />
-                      </div>
-                      <p class="kpi-hint tnum">
-                        {fmtInt(size.wins)} victoires sur {fmtInt(size.games)} parties
-                      </p>
-                    </div>
-                  ))
-                }
-              </div>
-              <p class="info-discrete mt-6">
-                Depuis le {fmtDate(`${clan.archiveStart}T12:00:00Z`)}. Un lien, pas une preuve. <a href={`${base}/activite`}>Voir quand trouver un groupe</a>.
-              </p>
-            </div>
-            {/* Le même guerrier qu'à l'accueil, décoratif ici (demande du pilote, 14 novembre 2026). Sans son fichier, le logo vertical. */}
-            {
-              logoHeros ? (
-                <div class="fx-stage relative hidden justify-center lg:flex">
-                  <div class="hero-glow" aria-hidden="true" />
-                  <GuerrierRelief data={logoHeros} id="logo-rejoindre" class="w-64 xl:w-80" />
-                </div>
-              ) : (
-                hasLogo && (
-                  <div class="fx-stage relative hidden justify-center lg:flex">
-                    <div class="hero-glow" aria-hidden="true" />
-                    <div class="float relative w-56 xl:w-64">
-                      <img src={`${base}/generated/logo-vertical-720.webp`} width="720" height="720" alt="" class="h-auto w-full" draggable="false" data-fx-logo />
-                    </div>
-                  </div>
-                )
-              )
-            }
-          </section>
-        )
-      }
-
-      <ol class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="join-steps">
+  <div class="wrap rj-page">
+    <section class="rj-venir">
+      <div class="rj-appel">
+        <PageHeader title="Deviens Gaulois">
+          <p class="rj-sous">{total === null ? `Un seul tag : [${clan.tag}].` : `${fmtInt(total)} joueurs, un seul tag : [${clan.tag}].`}</p>
+          <p class="rj-actes">
+            <a class="ps-bouton" href={clan.links.discord} rel="noopener">Rejoindre le Discord</a>
+            <a class="ps-bouton ps-bouton-sobre" href={clan.links.openfront} rel="noopener">Jouer à OpenFront</a>
+          </p>
+          <p class="rj-guide" data-testid="join-guides">Nouveau sur OpenFront ? <a href={`${base}/debuter`}>Lis le guide du clan</a>.</p>
+        </PageHeader>
+      </div>
+      <ol class="rj-pas" data-testid="join-steps" data-pas>
         {
-          steps.map((s, i) => (
-            <li class="card flex gap-4 p-5" data-tilt="2">
-              <span class="tnum font-display text-3xl font-extrabold text-blue-text" aria-hidden="true">
-                {i + 1}
-              </span>
+          etapes.map((e, i) => (
+            <li class="ps-verre">
+              <button type="button" aria-pressed="false" aria-label={`Étape ${i + 1}`}>{i + 1}</button>
               <div>
-                <h2 class="text-lg">{s.title}</h2>
-                {s.body && <p class="mt-1 text-muted">{s.body}</p>}
+                <h2>{e.titre}</h2>
+                <p>{e.mot}</p>
               </div>
             </li>
           ))
         }
       </ol>
-
-      <div class="mt-6 flex flex-col gap-3 sm:flex-row">
-        <a href={clan.links.discord} class="btn btn-lg btn-primary" rel="noopener">Rejoindre le Discord</a>
-        {/* À côté du bouton principal, le second bouton est en contour : plein, en marine, il pesait autant que lui. */}
-        <a href={clan.links.openfront} class="btn btn-lg btn-ghost" rel="noopener">Jouer à OpenFront</a>
+      {/* Le Gaulois gris du milieu, c'est le visiteur : ses couleurs montent d'un quart à chaque étape. */}
+      <div class="rj-ligne" aria-hidden="true">
+        {ligne.slice(0, 3).map((p) => <img class:list={["ps-gaulois", { "ps-sans": p.sans }]} src={p.image} width={p.largeur} height={p.hauteur} style={`--l:${p.largeur}`} alt="" decoding="async" />)}
+        <div class="rj-toi" data-toi>
+          <b>Toi</b>
+          <img class="ps-gaulois ps-sans" src={ombre.image} width={ombre.largeur} height={ombre.hauteur} style={`--l:${ombre.largeur}`} alt="" />
+          <img class="ps-gaulois rj-couleurs" src={ombre.image} width={ombre.largeur} height={ombre.hauteur} style={`--l:${ombre.largeur}`} alt="" />
+        </div>
+        {ligne.slice(3).map((p) => <img class:list={["ps-gaulois", { "ps-sans": p.sans }]} src={p.image} width={p.largeur} height={p.hauteur} style={`--l:${p.largeur}`} alt="" decoding="async" />)}
       </div>
-      <p class="reveal mt-6 max-w-3xl text-muted" data-testid="join-guides">Nouveau sur OpenFront ? <a href={`${base}/debuter`}>Lisez le guide du clan</a>.</p>
+    </section>
 
-      {
-        clan.entryConditions.length > 0 && (
-          <section class="mt-10 max-w-3xl">
-            <h2 class="text-2xl">Conditions d'entrée</h2>
-            <ul class="mt-3 list-disc space-y-1 pl-5 text-muted">
-              {clan.entryConditions.map((c) => <li>{c}</li>)}
-            </ul>
+    {/* Le calcul de Quand jouer (groupStats), un groupe à la fois. Sans données, pas de bloc. */}
+    {
+      seul && ensemble && seul !== ensemble && (
+        <section class="rj-part" aria-labelledby="join-group-title" data-testid="join-group">
+          <h2 id="join-group-title" class="section-title">Plus on est de Gaulois, plus on gagne</h2>
+          <div class="ps-verre rj-ensemble" data-groupe>
+            <div class="rj-taux" aria-live="polite">
+              {tailles.map((t) => (
+                <div data-de={t.de} data-a={t.a} hidden={depart < t.de || depart > t.a} data-testid="join-size">
+                  <p>{t.mot}</p>
+                  <strong class="tnum">{fmtPct(t.winRate)}</strong>
+                  <p>de victoires</p>
+                  <small class="tnum">{fmtInt(t.wins)} victoires sur {fmtInt(t.games)} parties</small>
+                </div>
+              ))}
+            </div>
+            <div class="rj-huit" role="group" aria-label="Nombre de Gaulois dans la partie">
+              {suite(6, 8).map((p, i) => {
+                const n = i + 1;
+                return (
+                  <button type="button" data-n={n} data-la={n <= depart ? "" : undefined} aria-pressed={n === depart ? "true" : "false"} aria-label={n === 8 ? "8 Gaulois et plus" : `${n} Gaulois`} disabled={!tailles.some((t) => n >= t.de && n <= t.a)}>
+                    <b>{n === 8 ? "8 et plus" : n}</b>
+                    <img class="ps-gaulois" src={p.image} width={p.largeur} height={p.hauteur} style={`--l:${p.largeur}`} alt="" loading="lazy" decoding="async" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <p class="rj-note">
+            {[seul, ensemble].map((t) => <span class="tnum" data-testid="join-rate">{t.mot} : <b>{fmtPct(t.winRate)}</b>. </span>)}
+            Depuis le {fmtDate(`${clan.archiveStart}T12:00:00Z`)}. Un lien, pas une preuve. <a href={`${base}/activite`}>Voir quand trouver un groupe</a>.
+          </p>
+        </section>
+      )
+    }
+
+    <section class="rj-part" aria-labelledby="attend-titre">
+      <h2 id="attend-titre" class="section-title">Ce qui t'attend</h2>
+      <ul class="rj-attend">
+        {
+          attend.map((c, i) => (
+            <li>
+              <a class="ps-verre" href={c.href} rel={c.href.startsWith("http") ? "noopener" : undefined}>
+                <span class="ps-decor rj-lieu" style={`--im: url("${base}/paysages/scenes/${c.lieu}.webp")`} aria-hidden="true">
+                  {suite(14 + i * 3, 3).map((p) => <img class:list={["ps-gaulois", { "ps-sans": p.sans }]} src={p.image} width={p.largeur} height={p.hauteur} style={`--l:${p.largeur}`} alt="" loading="lazy" decoding="async" />)}
+                </span>
+                <b>{c.titre}</b>
+                <small>{c.mot}</small>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    {/* Trois parties que le clan n'a pas encore écrites (config/clan.ts) : vides, elles ne paraissent pas. */}
+    {
+      [
+        { titre: "Conditions d'entrée", lignes: clan.entryConditions },
+        { titre: "Nos valeurs", lignes: clan.values },
+        { titre: "Notre histoire", lignes: clan.history ? [clan.history] : [] },
+      ]
+        .filter((p) => p.lignes.length > 0)
+        .map((p) => (
+          <section class="rj-part">
+            <h2 class="section-title">{p.titre}</h2>
+            <div class="ps-verre rj-mots">{p.lignes.map((l) => <p>{l}</p>)}</div>
           </section>
-        )
-      }
-      {
-        clan.values.length > 0 && (
-          <section class="mt-10 max-w-3xl">
-            <h2 class="text-2xl">Nos valeurs</h2>
-            <ul class="mt-3 list-disc space-y-1 pl-5 text-muted">
-              {clan.values.map((v) => <li>{v}</li>)}
-            </ul>
-          </section>
-        )
-      }
-      {
-        clan.history && (
-          <section class="mt-10 max-w-3xl">
-            <h2 class="text-2xl">Notre histoire</h2>
-            <p class="mt-3 text-muted">{clan.history}</p>
-          </section>
-        )
-      }
-    </div>
+        ))
+    }
   </div>
 </Base>
+
+<script>
+  import "../scripts/rejoindre";
+</script>

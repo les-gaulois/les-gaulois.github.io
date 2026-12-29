@@ -6,7 +6,7 @@
  * qu'au hall, « Ma carte » : jamais par-dessus une partie en cours (37-jeu-plaques.css).
  */
 import { loadNouveautes } from "../../lib/data";
-import { VERSION_DESSIN } from "../../lib/compagnon/version-dessin";
+import { VERSION_DESSIN } from "../../lib/heraut/version-dessin";
 import type { NomDeGrandeIcone } from "../../lib/jeu/icones";
 import { KIND_LABELS, plaquesDuJeu, typo } from "../../lib/nouveautes";
 
@@ -33,7 +33,7 @@ const ICONES: Readonly<Record<string, NomDeGrandeIcone>> = {
 {
   plaques.length > 0 && (
     <section class="plaques" aria-label="Nouveautés du jeu" data-plaques data-testid="plaques-nouveautes" hidden>
-      <span class="plaques-heraut" style={`background-image:url("${base}/compagnon/heraut.png?v=${VERSION_DESSIN}")`} aria-hidden="true" />
+      <span class="plaques-heraut" style={`background-image:url("${base}/village/heraut.png?v=${VERSION_DESSIN}")`} aria-hidden="true" />
       <ul>
         {plaques.map(({ entree, marque, ancre }) => (
           <li class="plaque jeu-panneau jeu-n9" data-plaque={marque} data-testid="plaque-nouveaute" hidden>

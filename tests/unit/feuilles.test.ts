@@ -27,7 +27,7 @@ import {
 // La feuille de style en morceaux (src/lib/feuilles.ts, docs/DESIGN.md « Les feuilles de style, en morceaux ») : chaque
 // page ne charge que ses morceaux, dans l'ordre de la cascade. Ce test vérifie, sans construire le site, qu'aucune règle
 // d'un morceau qu'une page ne charge pas ne peut toucher ce qu'elle affiche, y compris ce qu'on ne voit qu'une fois
-// connecté (menu du compte, appels du QG, barre « voir comme un joueur », compagnon habillé…) : il lit tout ce que la page
+// connecté (menu du compte, appels du QG, barre « voir comme un joueur »…) : il lit tout ce que la page
 // assemble, de proche en proche, et chaque nom que ce code peut écrire.
 
 const RACINE = resolve(".");
@@ -39,7 +39,6 @@ const rel = (f: string) => relative(RACINE, f).replace(/\\/g, "/");
  * dans le fichier, à la main ; le test refuse une ligne dont le mot a disparu du fichier.
  */
 const PAS_DES_CLASSES: PasUneClasse[] = [
-  { fichier: "src/scripts/compagnon.ts", mots: ["embed"], raison: "un nom de balise (BALISES_D_IMAGE), comparé à tagName" },
   {
     fichier: "src/lib/gazette-image.ts",
     mots: ["cases", "pixels"],

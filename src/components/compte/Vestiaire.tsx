@@ -25,7 +25,7 @@ import {
   type Tenue,
   type Vignette,
 } from "../../lib/gaulois";
-import { EVENEMENT_ENREGISTRE } from "../../lib/compagnon/tenue";
+import { EVENEMENT_ENREGISTRE } from "../../lib/village/annonce-gaulois";
 import type { MesStateres } from "../../lib/stateres";
 import type { MaBoutique, PlaqueVue } from "../../lib/village/contrat";
 import { SOLDE_INCONNU, exemplaires, lireBoutique, lireStateres, motStatere, nombre, quantitePossedee, soldeAffiche } from "../../lib/village/ecran-boutique";
@@ -409,8 +409,7 @@ export function useVestiaire(actif: boolean | undefined) {
     try {
       const enregistree = tenueDuServeur(await call<unknown>("enregistrer_mon_gaulois", { p_tenue: suite }));
       setEtat({ kind: "pret", enregistree });
-      // Le script du Gaulois compagnon (src/scripts/compagnon.ts), absent du village, garde la tenue annoncée par
-      // « gal:gaulois-enregistre » pour les pages suivantes.
+      // L'inscription écoute cette annonce (src/lib/village/annonce-gaulois.ts) : son étape est faite aussitôt.
       if (enregistree) window.dispatchEvent(new CustomEvent("gal:gaulois-enregistre", { detail: { tenue: enregistree } }));
       const enregistre = "Votre Gaulois est enregistré. Tapez /gaulois dans le Discord du clan pour le montrer.";
       setReussite(enregistre);
@@ -655,8 +654,7 @@ export function MessagesDuVestiaire({ v }: { v: LeVestiaire }) {
  * Le familier montré à côté du Gaulois (15 novembre 2026) se choisit au-dessus des rayons, parmi ceux qu'on a
  * (`MonFamilier` de `src/components/village/Familiers.tsx`) : le choix part tout de suite au serveur
  * (`choisir_familier`), sans passer par l'enregistrement de la tenue, qui ne change pas. Il ne s'annonce pas par
- * `gal:gaulois-enregistre` : cette annonce porte la tenue enregistrée, que le Gaulois compagnon garde, et le compagnon
- * n'a pas de familier.
+ * `gal:gaulois-enregistre` : cette annonce porte la tenue enregistrée, sans familier.
  *
  * Le corps (15 novembre 2026) se choisit en tête du rayon du corps : l'humain, ou un des Gaulois uniques du compte
  * (`MonCorps` de `src/components/village/Modeles.tsx`, lus par `get_mes_modeles`). C'est une clé de la tenue : il change

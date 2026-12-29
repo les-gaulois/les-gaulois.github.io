@@ -1,79 +1,63 @@
 ---
-import { fmtLongDay } from "../lib/format";
+import { fmtDay, fmtLongDay } from "../lib/format";
 import { KIND_LABELS, minorWords, typo, type NewsDay } from "../lib/nouveautes";
-import type { Nouveaute } from "../lib/schemas";
 
 /**
- * Une journée de mises à jour sur la page des nouveautés, triée pour les joueurs : ce qui est à retenir en grandes cases,
- * les nouveautés ordinaires en lignes courtes, les retouches et corrections dans un pli.
+ * Une journée de mises à jour sur la page des nouveautés, triée pour les joueurs : ce qui est à retenir d'abord, dont deux
+ * grands blocs devant un paysage du jeu, puis les nouveautés ordinaires, puis les retouches et corrections dans un pli.
+ * La journée n'a pas de boîte à elle (`display: contents`) : ses blocs se rangent dans la grille de la page.
  */
 interface Props {
   day: NewsDay;
+  /** Le rang du jour dans la page : il choisit les paysages. */
+  rang?: number;
 }
-const { day } = Astro.props;
+const { day, rang = 0 } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const id = `jour-${day.date}`;
-/** La couleur du mot qui dit la sorte de mise à jour : des jetons, lisibles dans les deux thèmes. */
-const KIND_COLOR: Record<Nouveaute["kind"], string> = {
-  nouveau: "text-ok",
-  ameliore: "text-blue-text",
-  corrige: "text-warn",
-  retire: "text-muted",
-};
+const jour = fmtDay(day.date);
+const PAYSAGES = ["p2-foret", "p8-lac", "p4-sommets", "p1-camp", "p6-oppidum", "p3-falaises", "p5-plaine"];
+const GRANDS = 2;
+const grand = (i: number) => (i < GRANDS ? `--im: url("${base}/paysages/scenes/${PAYSAGES[(rang * GRANDS + i) % PAYSAGES.length]}.webp")` : undefined);
+const listes = [
+  { testid: "nouveautes-top", entries: day.top, top: true },
+  { testid: "nouveautes-usual", entries: day.usual, top: false },
+].filter((l) => l.entries.length > 0);
 ---
 
-<section class="card scroll-mt-24 p-5 md:p-6" id={id} aria-labelledby={`${id}-titre`} data-testid="nouveautes-day">
-  <h2 id={`${id}-titre`} class="text-sm uppercase tracking-wide text-muted">{fmtLongDay(day.date)}</h2>
+<section class="nv-jour" id={id} aria-labelledby={`${id}-titre`} data-testid="nouveautes-day">
+  <h2 id={`${id}-titre`} class="sr-only uppercase">{fmtLongDay(day.date)}</h2>
 
   {
-    day.top.length > 0 && (
-      <ul class="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3" data-testid="nouveautes-top">
-        {day.top.map((entry) => (
-          <li class="flex flex-col rounded-lg border border-line-strong bg-surface-2 p-4 md:p-5" data-testid="nouveautes-entry">
-            <p class:list={["text-xs font-semibold uppercase tracking-wide", KIND_COLOR[entry.kind]]}>{KIND_LABELS[entry.kind]}</p>
-            <h3 class="mt-1 text-xl">{typo(entry.title)}</h3>
-            <p class="mt-2">{typo(entry.body)}</p>
+    listes.map((l) => (
+      <ul class="nv-liste" role="list" data-testid={l.testid}>
+        {l.entries.map((entry, i) => (
+          <li class:list={["nv-bloc ps-verre", { "nv-grand": l.top && i < GRANDS }]} style={l.top ? grand(i) : undefined} data-kind={entry.kind} data-testid="nouveautes-entry">
+            <p class="nv-sorte"><b>{KIND_LABELS[entry.kind]}</b> <time datetime={day.date}>{jour}</time></p>
+            <h3>{typo(entry.title)}</h3>
+            <p>{typo(entry.body)}</p>
             {entry.link && (
-              <p class="mt-auto pt-3 font-semibold">
+              <p class="nv-lien">
                 <a href={`${base}${entry.link.href}`}>{entry.link.label}</a>
               </p>
             )}
           </li>
         ))}
       </ul>
-    )
-  }
-
-  {
-    day.usual.length > 0 && (
-      <ul class="mt-4 grid gap-x-8 sm:grid-cols-2 2xl:grid-cols-3" data-testid="nouveautes-usual">
-        {day.usual.map((entry) => (
-          <li class="border-t border-line py-3" data-testid="nouveautes-entry">
-            <p class:list={["text-xs font-semibold uppercase tracking-wide", KIND_COLOR[entry.kind]]}>{KIND_LABELS[entry.kind]}</p>
-            <h3 class="mt-0.5 text-base font-semibold">{typo(entry.title)}</h3>
-            <p class="mt-1 text-sm text-muted">{typo(entry.body)}</p>
-            {entry.link && (
-              <p class="mt-1 text-sm">
-                <a href={`${base}${entry.link.href}`}>{entry.link.label}</a>
-              </p>
-            )}
-          </li>
-        ))}
-      </ul>
-    )
+    ))
   }
 
   {
     day.minor.length > 0 && (
-      <details class="fold mt-4" data-testid="nouveautes-minor">
+      <details class="nv-retouches ps-verre" data-testid="nouveautes-minor">
         <summary>
-          <span>{minorWords(day.minor)}</span>
+          <span>{minorWords(day.minor)}</span> <time datetime={day.date}>{jour}</time>
         </summary>
-        <ul class="grid gap-x-8 sm:grid-cols-2 2xl:grid-cols-3">
+        <ul>
           {day.minor.map((entry) => (
-            <li class="py-2 text-sm" data-testid="nouveautes-entry">
-              <h3 class="text-sm font-semibold">{typo(entry.title)}</h3>
-              <p class="text-muted">
+            <li data-kind={entry.kind} data-testid="nouveautes-entry">
+              <h3>{typo(entry.title)}</h3>
+              <p>
                 {typo(entry.body)}
                 {entry.link && (
                   <>

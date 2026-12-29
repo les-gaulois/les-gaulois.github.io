@@ -1,0 +1,213 @@
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- Les nouveautés (refonte « grandes scènes », 29 décembre 2026) ---------- */
+.nv-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0 2rem;
+  padding-bottom: 2rem;
+}
+[data-grande-scene] .nv-tete .page-tete {
+  padding-bottom: 0;
+}
+.nv-choix {
+  margin: 1.25rem 0 0;
+}
+.nv-choix[hidden] {
+  display: none;
+}
+.nv-grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  grid-auto-flow: dense;
+  gap: 0.875rem;
+}
+/* Un jour et ses listes n'ont pas de boîte : leurs blocs sont ceux de la grille. */
+.nv-jour,
+.nv-liste {
+  display: contents;
+}
+.nv-bloc {
+  --c: #7fe0a0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: 1.5rem;
+}
+.nv-bloc[hidden] {
+  display: none;
+}
+.nv-bloc[data-kind="ameliore"] {
+  --c: #8fd0ff;
+}
+.nv-bloc[data-kind="corrige"] {
+  --c: #ffb42e;
+}
+.nv-bloc[data-kind="retire"] {
+  --c: #c0cbee;
+}
+.nv-sorte {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: #c0cbee;
+  font-size: 0.9375rem;
+}
+.nv-sorte b {
+  color: var(--c);
+}
+.nv-bloc h3 {
+  font: 700 1.5rem / 1.1 var(--ac-pixels);
+  text-wrap: balance;
+}
+.nv-bloc > p:not(.nv-sorte) {
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+.nv-page a {
+  color: #9dbcff;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.nv-page a:hover {
+  color: #ffcb3a;
+}
+.nv-lien {
+  margin-top: auto;
+}
+.nv-lien a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+/* À retenir : deux grands blocs par jour, devant un paysage du jeu. */
+.nv-bloc.nv-grand {
+  justify-content: end;
+  min-height: 16.875rem;
+  background:
+    linear-gradient(105deg, #0a1230f5 45%, #0a123066),
+    var(--im) 50% / cover;
+}
+.nv-grand .nv-lien {
+  margin-top: 0;
+}
+.nv-grand h3 {
+  font-size: clamp(1.625rem, 2.4vw, 2.25rem);
+}
+.nv-grand > :is(h3, p:not(.nv-sorte)) {
+  max-width: 36em;
+}
+.nv-grand time {
+  color: var(--sur-couleur);
+  text-shadow: var(--ps-lire);
+}
+/* Les retouches du jour : un bloc de la grille, qui prend toute la ligne une fois ouvert. */
+.nv-retouches {
+  min-width: 0;
+}
+.nv-retouches:not([open]) > summary {
+  height: 100%;
+}
+.nv-retouches > summary span {
+  font: 600 1.1875rem / 1.25 var(--ac-pixels);
+}
+.nv-retouches[open] {
+  grid-column: 1 / -1;
+}
+.nv-retouches[hidden] {
+  display: none;
+}
+.nv-retouches > summary {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3.75rem;
+  padding: 0.75rem 1.5rem;
+  border-radius: 1rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.nv-retouches > summary::-webkit-details-marker {
+  display: none;
+}
+.nv-retouches > summary:hover {
+  color: #ffcb3a;
+}
+.nv-retouches > summary time {
+  margin-left: auto;
+  white-space: nowrap;
+  color: #c0cbee;
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+.nv-retouches > summary::after {
+  content: "";
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  background:
+    linear-gradient(currentcolor 0 0) 50% / 100% 3px no-repeat,
+    linear-gradient(currentcolor 0 0) 50% / 3px 100% no-repeat;
+}
+.nv-retouches[open] > summary::after {
+  background: linear-gradient(currentcolor 0 0) 50% / 100% 3px no-repeat;
+}
+/* Trié par sorte : le jour reste, le compte de toutes les retouches se tait. */
+.nv-retouches[data-trie] > summary span {
+  display: none;
+}
+.nv-retouches[data-trie] > summary time {
+  margin-left: 0;
+}
+.nv-retouches[data-trie] > summary::after {
+  margin-left: auto;
+}
+.nv-retouches ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1.25rem 2rem;
+  padding: 0.5rem 1.5rem 1.5rem;
+}
+.nv-retouches li {
+  min-width: 0;
+}
+.nv-retouches li[hidden] {
+  display: none;
+}
+.nv-retouches h3 {
+  font: 700 1rem / 1.35 var(--font-sans);
+}
+.nv-retouches li p {
+  margin-top: 0.25rem;
+  color: #c0cbee;
+  font-size: 0.9375rem;
+}
+.nv-suite {
+  margin-top: 2rem;
+}
+.nv-suite > summary {
+  display: flex;
+  width: fit-content;
+  margin-inline: auto;
+  list-style: none;
+}
+.nv-suite > summary::-webkit-details-marker {
+  display: none;
+}
+.nv-suite:not([open]) .nv-fermer,
+.nv-suite[open] .nv-ouvrir {
+  display: none;
+}
+.nv-suite > .nv-grille {
+  margin-top: 1.5rem;
+}
+@media (min-width: 53.75rem) {
+  .nv-grand {
+    grid-column: span 2;
+  }
+}

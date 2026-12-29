@@ -46,8 +46,7 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   // L'onglet Comptes de la Direction.
   { fichier: "11-comptes.css", pages: ["/direction"] },
   // 12-qg.css, les onglets du QG, est parti avec lui le 28 novembre 2026.
-  // Le Gaulois compagnon, sur toutes les pages.
-  { fichier: "13-compagnon.css", pages: TOUTES },
+  // 13-compagnon.css, le Gaulois qui suivait le visiteur, est parti avec lui le 29 décembre 2026, à la demande du pilote.
   // La forge de « Mon Gaulois » ; le monde du village, qui partageait ce morceau, est retiré depuis le 15 novembre 2026.
   // « Mon compte » aussi : le vestiaire de l'inscription montre les plaques de la forge.
   { fichier: "14-forge.css", pages: ["/", "/compte", "/village", "/direction"] },
@@ -120,7 +119,7 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   { fichier: "39-jeu-semaine.css", pages: ["/village", "/direction"] },
   // Le hall vivant de « Mon Gaulois » (maquette validée le 29 décembre 2026).
   { fichier: "40-jeu-hall-vivant.css", pages: ["/", "/village", "/direction"] },
-  // L'en-tête et le menu en trois portes (refonte « grandes scènes », 29 décembre 2026).
+  // L'en-tête, le menu en trois portes et le pied de page (refonte « grandes scènes », 29 décembre 2026).
   { fichier: "41-menu.css", pages: TOUTES },
   // L'accueil en grandes scènes (maquette validée le 29 décembre 2026). Classes `ac-…`.
   // Le classement reprend ses pierres et son tableau.
@@ -131,6 +130,13 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   // Les autres pages en grandes scènes (29 décembre 2026) : le paysage derrière, les blocs marine, les titres en pixels.
   // Classes `ps-…`, puis un préfixe par page (`cl-`, `rv-`, `pr-`).
   { fichier: "43-pages-scenes.css", pages: [...Object.keys(SCENES_DES_PAGES), "/direction"] },
+  // Une page par morceau, sur le socle de 43 : « Revoir une partie » et ses parties (`re-`), « Quand jouer » (`qj-`), « Rejoindre »
+  // (`rj-`) et « Mon compte » (`co-`), les nouveautés (`nv-`) et la fiche d'un membre (`fi-`).
+  { fichier: "44-scene-revoir.css", pages: ["/revoir", "/parties", "/utiles", "/direction"] },
+  { fichier: "45-scene-activite.css", pages: ["/activite", "/direction"] },
+  { fichier: "46-scene-rejoindre.css", pages: ["/rejoindre", "/compte", "/direction"] },
+  { fichier: "47-scene-nouveautes.css", pages: ["/nouveautes", "/direction"] },
+  { fichier: "48-scene-fiche.css", pages: ["/membres/[id]", "/direction"] },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */

@@ -102,6 +102,19 @@ export const EMBLEME_CRANS: readonly string[] = Array.from({ length: PRESTIGE_ST
 /** La case hexagonale, en points SVG. */
 export const EMBLEME_HEXAGONE = Array.from({ length: 6 }, (_, i) => pointDeLEmbleme(-90 + i * 60, 32).replace(" ", ",")).join(" ");
 
+/** Le rang d'un compte dans `prestigeKey` : de 0 (sans prestige) à 10, puis 11 pour une Légende. `null` : compte non visible. */
+export const prestigeIndex = (a: AccountLevel | null | undefined): number | null => (a ? (a.legend ? PRESTIGE_STEPS + 1 : prestigeLit(a)) : null);
+
+/** Combien de comptes à chaque rang de `prestigeKey` ; les comptes non visibles ne sont dans aucun. */
+export function comptesParPrestige(members: readonly { account?: AccountLevel | null | undefined }[]): number[] {
+  const n = Array.from({ length: PRESTIGE_STEPS + 2 }, () => 0);
+  for (const m of members) {
+    const rang = prestigeIndex(m.account);
+    if (rang !== null) n[rang] = (n[rang] ?? 0) + 1;
+  }
+  return n;
+}
+
 /** L'ordre du tri : le prestige d'abord, puis le niveau ; une Légende tout en haut. */
 export function accountRank(a: AccountLevel): number {
   return (a.legend ? 1 : 0) * 100_000 + a.prestige * 1_000 + a.level;

@@ -8,7 +8,8 @@ import type { AccountLevel } from "../lib/schemas";
  * Rendu au build sur les fiches, dans le navigateur pour la liste des membres.
  */
 
-export function NiveauEmblem({ account, size = "sm" }: { account: AccountLevel | null; size?: "xs" | "sm" | "md" | "lg" }) {
+/** `muet` : l'emblème seul, sans le niveau au milieu (la clé des prestiges). */
+export function NiveauEmblem({ account, size = "sm", muet = false }: { account: AccountLevel | null; size?: "xs" | "sm" | "md" | "lg"; muet?: boolean }) {
   const lit = account ? segmentColors(account) : [];
   const color = account ? prestigeColor(account) : "var(--color-line)";
   // « xs » : à côté d'un nom, dans une ligne du fil « Entre Gaulois » de « Revoir une partie ».
@@ -20,7 +21,7 @@ export function NiveauEmblem({ account, size = "sm" }: { account: AccountLevel |
       {EMBLEME_CRANS.map((d, i) => (
         <path key={i} d={d} fill="none" stroke={lit[i] ?? "var(--color-line)"} stroke-width="8" />
       ))}
-      {(size === "lg" || size === "md") && (
+      {!muet && (size === "lg" || size === "md") && (
         <text x="50" y="52" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-size={account && account.level >= 100 ? 26 : 32} font-weight="800" class="font-display">
           {account ? account.level : "?"}
         </text>

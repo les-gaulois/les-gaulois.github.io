@@ -25,19 +25,25 @@ test("Rejoindre donne l'argument du jeu en groupe et renvoie vers son détail", 
   const block = page.getByTestId("join-group");
   await expect(block).toContainText("Un lien, pas une preuve");
   await expect(block.getByRole("link")).toHaveAttribute("href", /\/activite$/);
-  // L'argument en grand, avant les étapes : deux chiffres clés, les mêmes que sur Quand jouer, pas son tableau.
+  // Deux chiffres toujours écrits, les mêmes que sur Quand jouer, sous le grand taux du groupe choisi.
   const rates = block.getByTestId("join-rate");
   await expect(rates).toHaveCount(2);
-  for (const [i, [label, rate]] of expected.entries()) {
-    await expect(rates.nth(i).locator(".kpi-label")).toHaveText(label!);
-    await expect(rates.nth(i).locator(".kpi-value")).toHaveText(rate!);
-    // La jauge a la longueur du taux écrit (sa largeur demandée : une animation d'entrée peut encore l'étirer).
-    const share = await rates.nth(i).locator(".meter > i").evaluate((el: HTMLElement) => Number.parseFloat(el.style.getPropertyValue("--v")));
-    expect(Math.abs(share - Number.parseFloat(rate!.replace(",", "."))), label).toBeLessThan(0.1);
-  }
+  for (const [i, [, rate]] of expected.entries()) await expect(rates.nth(i).locator("b")).toHaveText(rate!);
+  await expect(rates.first()).toContainText("Seul sous le tag");
+  await expect(rates.last()).toContainText("À 8 Gaulois ou plus");
+  // Un groupe à la fois : chaque Gaulois touché montre la part de victoires de cette taille.
+  const grand = block.getByTestId("join-size").filter({ visible: true });
+  await hydrated(page);
+  await block.getByRole("button").first().click();
+  await expect(grand).toHaveCount(1);
+  await expect(grand).toContainText(expected[0]![1]!);
+  await block.getByRole("button").last().click();
+  await expect(grand).toHaveCount(1);
+  await expect(grand).toContainText(expected[1]![1]!);
   expect(expected[0]![0]).toBe("Seul sous le tag");
-  const [top, steps] = await Promise.all([block.boundingBox(), page.getByTestId("join-steps").boundingBox()]);
-  expect(top!.y).toBeLessThan(steps!.y);
+  // Les étapes d'abord : c'est pour elles qu'on vient.
+  const [groupe, steps] = await Promise.all([block.boundingBox(), page.getByTestId("join-steps").boundingBox()]);
+  expect(steps!.y).toBeLessThan(groupe!.y);
   await expect(page.getByTestId("join-guides").getByRole("link")).toHaveAttribute("href", /\/debuter$/);
 });
 

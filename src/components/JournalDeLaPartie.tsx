@@ -5,28 +5,8 @@ import { accountLabel, accountShort } from "../lib/niveau";
 import type { Insignes as InsignesDuJournal } from "../lib/rejeu/insignes";
 import { serieEnMots } from "../lib/serie-en-cours";
 import { NiveauEmblem } from "./NiveauEmblem";
+import TeteDuReplay, { type PortraitDuJournal } from "./TeteDuReplay";
 import { BOMBES, CODES, FAMILLES, NOM_DE_FAMILLE, faitsJusquA, faitsParFamille, journalALEcran, montantAffiche, montantDit, nomDit, secondesDuFait, totauxDesDons, type FaitALEcran, type Famille, type JoueurDuJournal, type JournalALEcran } from "../lib/rejeu/journal-ecran";
-
-/** Le Gaulois d'un membre, tel que la page le passe (`PortraitDeGaulois`, src/lib/gaulois-site.ts), l'adresse déjà complète. */
-export interface PortraitDuJournal {
-  image: string;
-  largeur: number;
-  hauteur: number;
-  buste: number;
-  /** La rareté la plus haute de ce qu'il porte, comme le cadre de sa carte de la vitrine (`rareteDuCadre`) ; `null` sans elle. */
-  rarete: string | null;
-  /** L'image de la bannière qu'il a choisie pour son Gaulois (`/bannieres/<id>.png`), pour sa carte du bilan ; absente sans elle. */
-  banniere?: string | null;
-}
-
-/**
- * Le côté libre de la case de 32 pixels (`.dons-case`), cadre déduit. Le Gaulois y est peint case pour case, sans réduction :
- * plus large qu'elle, il y montre sa tête, cadrée d'après la hauteur de son buste.
- */
-const COTE_DE_LA_CASE = 28;
-const LARGEUR_DU_GAULOIS = COTE_DE_LA_CASE;
-/** Ce que la case montre sous le visage : les épaules sont coupées un peu au-dessus du bas du buste. */
-const SOUS_LE_VISAGE = 6;
 
 export type { InsignesDuJournal };
 /** La flamme de série et la flamme d'or du record, en images prêtes (construites par la page, `flamme-serie.ts`). */
@@ -48,6 +28,8 @@ interface Props {
   portraits: Record<string, PortraitDuJournal>;
   insignes: Record<string, InsignesDuJournal>;
   flammes: FlammesDuJournal;
+  /** Un Gaulois en tenue de départ, montré en gris pour qui n'a pas créé le sien. */
+  ombre: { image: string; largeur: number; hauteur: number };
 }
 
 /**
@@ -109,36 +91,6 @@ function dessinDuFait(f: FaitALEcran): Dessin {
   return f.famille === "chat" ? "chat" : "diplomatie";
 }
 const tonDuFait = (f: FaitALEcran) => (f.code === CODES.donOr ? "or" : f.famille);
-
-/**
- * La case de l'auteur, carrée, comme une carte de la vitrine en petit (demande du pilote, 17 novembre 2026 : « un carré du
- * gaulois à côté de la ligne ») : la tête de son Gaulois (case de 32 px des lignes serrées), peint case pour case, agrandi d'un nombre entier de fois, sur le fond et dans le
- * cadre de sa rareté. Un Gaulois sans dessin : la même case, à son initiale, ou à son numéro sans pseudo public. Un autre
- * joueur : la case neutre, au dessin du fait.
- */
-function Visage({ qui, portrait, dessin }: { qui: JoueurDuJournal; portrait: PortraitDuJournal | undefined; dessin: Dessin }) {
-  if (portrait) {
-    const fois = Math.max(1, Math.floor(LARGEUR_DU_GAULOIS / portrait.largeur));
-    return (
-      <span class="dons-case" data-rarete={portrait.rarete ?? undefined} aria-hidden="true">
-        <img
-          src={portrait.image}
-          width={portrait.largeur * fois}
-          height={portrait.hauteur * fois}
-          style={{ top: `${-Math.max(0, (portrait.buste - SOUS_LE_VISAGE) * fois - COTE_DE_LA_CASE)}px` }}
-          alt=""
-          loading="lazy"
-          decoding="async"
-        />
-      </span>
-    );
-  }
-  return (
-    <span class="dons-case dons-case-sans" aria-hidden="true">
-      {qui.camp !== "gaulois" ? <Icone dessin={dessin} /> : qui.nom ? [...qui.nom][0]!.toLocaleUpperCase("fr") : qui.numero || ""}
-    </span>
-  );
-}
 
 const Nom = ({ qui, debut = false }: { qui: JoueurDuJournal; debut?: boolean }) => (qui.nom ? <b class="dons-nom">{qui.nom}</b> : <span class="dons-nom dons-nom-sans">{nomDit(qui, debut)}</span>);
 
@@ -262,7 +214,7 @@ function ligneDuFait(f: FaitALEcran): { auteur: JoueurDuJournal; texte: Componen
 }
 
 /**
- * Le journal « Entre Gaulois », à côté du replay (demandes du pilote du 17 novembre 2026 : « un chat des événements entre
+ * Le journal « Entre Gaulois », sous le replay, à son côté en plein écran (demandes du pilote du 17 novembre 2026 : « un chat des événements entre
  * gal », puis « vas-y ajoute tout ça »). Chaque fait de la partie où un Gaulois est en jeu, noté par le moteur du jeu quand le
  * robot du site l'a rejouée (src/lib/rejeu/journal.ts) : dons, éliminations, bombes, cibles, émojis, messages rapides,
  * alliances, embargos. Le replay vient d'un autre site : il dit où il en est par un message (`pageDuLecteur`), et le journal ne
@@ -270,7 +222,7 @@ function ligneDuFait(f: FaitALEcran): { auteur: JoueurDuJournal; texte: Componen
  * le replay. Tant que le replay n'a rien dit, tout le journal est là. Des filtres par famille, quand il y en a plusieurs.
  * Rien n'est montré si le journal ne se lit pas.
  */
-export default function JournalDeLaPartie({ partie, victoire, adresse, cadre, origine, portraits, insignes, flammes }: Props) {
+export default function JournalDeLaPartie({ partie, victoire, adresse, cadre, origine, portraits, insignes, flammes, ombre }: Props) {
   const [journal, setJournal] = useState<JournalALEcran | null>(null);
   // L'étape où en est le replay ; `null` tant qu'il ne l'a pas dite.
   const [etape, setEtape] = useState<number | null>(null);
@@ -341,7 +293,7 @@ export default function JournalDeLaPartie({ partie, victoire, adresse, cadre, or
   };
 
   return (
-    <section class="dons" aria-labelledby="dons-titre" data-testid="rejeu-dons" data-compagnon-obstacle>
+    <section class="dons ps-verre" aria-labelledby="dons-titre" data-testid="rejeu-dons">
       <header class="dons-tete">
         <h3 id="dons-titre" class="dons-titre">
           Entre Gaulois
@@ -402,7 +354,13 @@ export default function JournalDeLaPartie({ partie, victoire, adresse, cadre, or
               const { auteur, texte } = ligneDuFait(f);
               return (
                 <li key={`${f.etape}-${f.code}-${i}`} class="dons-message" data-ton={tonDuFait(f)} data-famille={f.famille}>
-                  <Visage qui={auteur} portrait={auteur.camp === "gaulois" && auteur.nom && !auteur.enPartie && Object.hasOwn(portraits, auteur.nom) ? portraits[auteur.nom] : undefined} dessin={dessinDuFait(f)} />
+                  {auteur.camp === "gaulois" ? (
+                    <TeteDuReplay portrait={auteur.nom && !auteur.enPartie && Object.hasOwn(portraits, auteur.nom) ? portraits[auteur.nom] : undefined} ombre={ombre} />
+                  ) : (
+                    <span class="dons-case" aria-hidden="true">
+                      <Icone dessin={dessinDuFait(f)} />
+                    </span>
+                  )}
                   {/* Un fait par ligne (choix du pilote sur maquettes, 17 novembre 2026) : qui, ce qu'il fait, puis l'heure. */}
                   <p class="dons-quoi">
                     <Nom qui={auteur} debut />

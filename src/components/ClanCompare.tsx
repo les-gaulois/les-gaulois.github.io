@@ -98,7 +98,7 @@ export default function ClanCompare({ clans, tag, faceOffs, src, inRace = [], ra
               const a = row.poids(mine);
               const b = row.poids(theirs);
               const plus = Math.max(a ?? 0, b ?? 0) || 1;
-              const mieux = row.neutre || a === null || b === null || a === b ? null : a > b ? "nous" : "eux";
+              const mieux = row.neutre || a === null || b === null || a === b ? null : a > b ? "gal" : "eux";
               return (
                 <tr key={row.label} data-testid="compare-row" data-mieux={mieux}>
                   <td style={{ "--w": `${((a ?? 0) / plus) * 100}%` }}><div><strong>{row.value(mine)}</strong><i aria-hidden="true" /></div></td>

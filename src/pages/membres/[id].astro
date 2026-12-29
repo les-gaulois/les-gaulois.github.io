@@ -18,15 +18,16 @@ import { championsDeLaSemaine } from "../../lib/champion-semaine";
 import { FAMILIERS_MEMBRES_FILE, familiersDuCache } from "../../lib/familiers-joueurs";
 import { FINITIONS_MEMBRES_FILE, finitionsDuCache } from "../../lib/finitions-joueurs";
 import { finitionParId } from "../../lib/village/cartes";
+import { gauloisDeDepart } from "../../lib/gaulois-montres";
 import { portraitDeCarte } from "../../lib/gaulois-site";
 import { loadCompagnonsDeFlamme, loadMemberGames, loadMemberResultsOnce, loadMembers, loadMeta, loadPointsDesMembres, loadRecordsPersonnels, loadSeriesEnCours, loadSessionIndex } from "../../lib/data";
-import { fmtCount, fmtDate, fmtDateTime, fmtInt, fmtPct, fmtScore } from "../../lib/format";
+import { fmtCount, fmtDate, fmtDateTime, fmtInt, fmtPct, fmtRank, fmtScore } from "../../lib/format";
 import { pointsEnMots } from "../../lib/points-du-membre";
 import { ficheFacts, ficheImageAlt } from "../../lib/fiche-image";
 import { ficheImageVersion } from "../../lib/fiches-discord";
 import { mapLabel } from "../../lib/map-names";
 import { accountLabel } from "../../lib/niveau";
-import { gamesOf, rateOf, recentGamesTitle, singlePseudos } from "../../lib/members";
+import { gamesOf, placeOf, rateOf, recentGamesTitle, singlePseudos } from "../../lib/members";
 import { nextTier, tierOf } from "../../lib/paliers";
 import { formatLabel } from "../../lib/results";
 import type { StoredMember } from "../../lib/schemas";
@@ -104,6 +105,8 @@ const cadreDeCarte = member.publicId ? (cadresDuCache(CADRES_MEMBRES_FILE, [memb
 // Premier du podium de la semaine : sa carte porte la couronne du champion (`champion-semaine.ts`).
 const championDeLaSemaine = member.publicId !== null && member.publicId !== undefined && championsDeLaSemaine().has(member.publicId);
 const finitionDeCarte = member.publicId ? (finitionsDuCache(FINITIONS_MEMBRES_FILE, [member.publicId]).get(member.publicId) ?? null) : null;
+// Sans Gaulois : l'ombre grise de la tenue de départ, comme sur la liste et l'escalier des membres.
+const ombre = sonPortrait ? null : await gauloisDeDepart();
 const familierDeLaCarte = familierDeCarte(familierMontre, sonPortrait);
 // Le reflet de sa carte sur le premier bloc de la fiche (demande du pilote, 17 novembre 2026 : « ajouter l'effet aux bannières
 // de la fiche ») : seulement un reflet, qui s'étire sans se déformer ; une animation en pixels est dessinée pour une carte en
@@ -118,6 +121,8 @@ const refletDuBloc = (() => {
 const utiles = classementDuSite();
 const utilite = member.publicId && utiles.ids.get(username) === member.publicId ? (utiles.lignes.find((l) => l.nom === username) ?? null) : null;
 const utiliteTitres = utilite ? AXES.filter((a) => utilite.titres[a] > 0).map((a) => `${TITRE_DE_L_AXE[a]} ${fmtInt(utilite.titres[a])} fois`) : [];
+// Sa place aux victoires sous le tag, la même que sur son image d'aperçu ; sans victoire, tous sont à égalité : rien à dire.
+const place = list && wins > 0 ? placeOf(list.members, member) : null;
 const tiles = member.team
   ? [
       { label: "Victoires", value: fmtInt(member.team.wins) },
@@ -126,160 +131,184 @@ const tiles = member.team
       { label: "Taux de victoire", value: fmtPct(rate) },
     ]
   : [];
+// Le décor derrière sa carte : la bannière de son Gaulois, sinon l'oppidum du jeu.
+const decor = banniere ? `${base}/bannieres/${encodeURIComponent(banniere.id)}.png` : `${base}/paysages/scenes/p6-oppidum.webp`;
 ---
 
 <Base title={username} description={`Fiche de ${username}, membre du clan ${clan.tag} : ses parties d'équipe sous le tag.`} noindex image={image} imageAlt={imageAlt}>
-  <div class="wrap">
-    <PageHeader title={username} lettrine={false} intro={`Membre de [${clan.tag}] depuis le ${fmtDate(member.joinedAt)}.`}>
-      {/* Sa carte, décorative : à droite de ses informations, comme sur le podium de l'accueil. */}
-      {sonPortrait && (
-        <CarteDeMembre
-          portrait={sonPortrait}
-          banniere={banniere ? `/bannieres/${encodeURIComponent(banniere.id)}.png` : null}
-          finition={finitionDeCarte}
-          familier={familierDeLaCarte}
-          cadre={cadreDeCarte}
-          champion={championDeLaSemaine}
-          nom={username}
-          mot={member.team ? fmtCount(member.team.wins, "victoire") : null}
-        />
-      )}
-      {/* Vide pour un visiteur : sa photo Discord, s'il a choisi de se montrer, pour un membre validé connecté (src/scripts/visages.ts). */}
-      <span class="face-slot face-slot-lg mt-4" aria-hidden="true" data-face={face} hidden></span>
-      {ROLE[member.role] && <p class="mt-2 font-semibold" data-testid="member-role">{ROLE[member.role]}</p>}
-      {/* Le fond des scènes ne se lit pas : son nom et sa rareté sont dits une fois, à qui ne voit pas l'image. */}
-      {banniere && <p class="sr-only" data-testid="member-banner">Les blocs de sa fiche ont pour fond la bannière de son Gaulois, « {banniere.nom} », {RARETE_DITE[banniere.rarete]}.</p>}
-      {/* La flamme de série (src/lib/serie-en-cours.ts) : à partir de 5 victoires d'affilée sous le tag, au dernier relevé. Elle
-          vient avant le niveau, qui est tout le jeu ; deux blocs à part. Sous 5, ou sans données : rien. */}
-      {
-        serie && serieLigne && (
-          <div class="mt-4 flex items-center gap-4" data-testid="member-streak" data-record={record?.doree ? "" : undefined}>
-            <span class="flex w-24 shrink-0 justify-center">
-              <FlammeSerie doree={record?.doree ?? false} />
+  <div class="wrap fi-page">
+    {/* La grande scène (maquette du 29 décembre 2026) : à gauche sa carte dans un décor, à droite son nom et ses chiffres. */}
+    <section class="fi-stats" aria-labelledby="member-stats-title" data-testid="member-stats">
+      <div class="fi-haut ps-verre" data-banniere={fond.id} data-rarete={fond.rarete}>
+        <div class:list={["fi-cote", { "stage-avec-effet": refletDuBloc }]} data-fond={banniere ? "banniere" : undefined} style={`--im: url("${decor}")`}>
+          {/* Le reflet de sa carte, décoratif, entre la bannière et la carte. */}
+          {refletDuBloc && (
+            <span class="bloc-effet" data-carte-bloc aria-hidden="true" data-testid="member-stats-effet">
+              <span class="podium-carte" data-finition={refletDuBloc} data-reflet="">
+                <span class="podium-carte-face">
+                  <i class="podium-carte-holo"></i>
+                  <i class="podium-carte-eclat"></i>
+                </span>
+              </span>
             </span>
-            <p class="min-w-0">
-              <span class="block font-display text-2xl font-bold">
-                {serieLigne}
-                {record?.doree && ", son record"}
-              </span>
-              <span class="block text-sm text-muted">Victoires {datesDeLaSerie(serie)}, sans défaite sous le tag depuis, au dernier relevé du {fmtDateTime(serie.releve)}</span>
-              {
-                compagnons && (
-                  <span class="mt-1 block text-sm leading-relaxed text-muted [overflow-wrap:anywhere]" data-testid="member-streak-mates">
-                    {compagnons.intro}
-                    {compagnons.noms.map((c) => (
-                      <Fragment>
-                        {c.avant}
-                        <a class="pseudo pseudo-phrase" href={`${base}/membres/${encodeURIComponent(c.id)}`}>{c.username}</a>
-                      </Fragment>
-                    ))}
-                    {compagnons.fin}
-                  </span>
-                )
-              }
-            </p>
-          </div>
-        )
-      }
-      {
-        member.account && (
-          <div class="mt-4 flex items-center gap-4" data-testid="member-level">
-            <NiveauEmblem account={member.account} size="lg" />
-            <p>
-              <span class="block font-display text-2xl font-bold">{accountLabel(member.account)}</span>
-              <span class="block text-sm text-muted">Son compte OpenFront, tout le jeu confondu</span>
-            </p>
-          </div>
-        )
-      }
-      {/* Son utilité dans les parties à revoir : à part des stats du clan, avec le lien vers le classement qui l'explique. */}
-      {
-        utilite && (
-          <div class="mt-4 flex items-center gap-4" data-testid="member-utilite">
-            <span class="flex w-24 shrink-0 justify-center font-display text-4xl font-bold tnum">{fmtInt(utilite.utilite)}</span>
-            <p class="min-w-0">
-              <span class="block font-display text-2xl font-bold">d'utilité, rang {fmtInt(utiles.rangs.get(username)!)} des plus utiles</span>
-              <span class="block text-sm text-muted">
-                Moyenne sur ses {fmtInt(utilite.parties)} dernières parties qui ont leur bilan, 100 étant la part moyenne d'un Gaulois{utiliteTitres.length > 0 && ` ; ${utiliteTitres.join(", ")}`}{utiles.fait && `, à jour du ${fmtDateTime(utiles.fait)}`}.{" "}
-                <a class="link" href={`${base}/utiles`}>Les plus utiles</a>
-              </span>
-            </p>
-          </div>
-        )
-      }
-      {/* Une seule date pour la fiche. Ses dernières parties ont leur propre relevé : une panne s'y signale ici, avec son nom. */}
-      <div class="mt-4">
-        <DataStatus sources={games !== null && games > 0 && meta.memberGames.lastError ? ["members", "memberGames"] : ["members"]} />
-      </div>
-    </PageHeader>
+          )}
+          {sonPortrait && (
+            <CarteDeMembre
+              class="fi-carte"
+              portrait={sonPortrait}
+              banniere={banniere ? `/bannieres/${encodeURIComponent(banniere.id)}.png` : null}
+              finition={finitionDeCarte}
+              familier={familierDeLaCarte}
+              cadre={cadreDeCarte}
+              champion={championDeLaSemaine}
+              nom={username}
+              mot={member.team ? fmtCount(member.team.wins, "victoire") : null}
+            />
+          )}
+          {ombre && <img class="ps-gaulois ps-sans fi-ombre" src={ombre.image} width={ombre.largeur} height={ombre.hauteur} style={`--l:${ombre.largeur}`} alt="" decoding="async" />}
+        </div>
 
-    <section class={`stage stage-blue reveal${fond.classe}${refletDuBloc ? " stage-avec-effet" : ""}`} style={fond.style} data-banniere={fond.id} data-rarete={fond.rarete} aria-labelledby="member-stats-title" data-testid="member-stats">
-      {/* Le reflet de sa carte, décoratif, entre la bannière et l'écriture. */}
-      {refletDuBloc && (
-        <span class="bloc-effet" data-carte-bloc aria-hidden="true" data-testid="member-stats-effet">
-          <span class="podium-carte" data-finition={refletDuBloc} data-reflet="">
-            <span class="podium-carte-face">
-              <i class="podium-carte-holo"></i>
-              <i class="podium-carte-eclat"></i>
-            </span>
-          </span>
-        </span>
-      )}
-      <h2 id="member-stats-title" class="section-title">Ses parties sous le tag</h2>
-      {
-        !member.team ? (
-          <p class="mt-6 font-display text-lg font-bold">Pas de données</p>
-        ) : games === 0 ? (
-          <p class="mt-6 font-display text-lg font-bold" data-testid="member-no-game">Aucune partie sous le tag</p>
-        ) : (
-          <dl class="mt-6 grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-4">
-            {tiles.map((t) => (
-              <div data-testid="member-stat">
-                <dt class="text-sm font-semibold text-muted">{t.label}</dt>
-                <dd class="tnum mt-1 font-display text-3xl font-extrabold">{t.value}</dd>
+        <div class="fi-dit">
+          <div class="fi-nom">
+            <PageHeader title={username} lettrine={false}>
+              {ROLE[member.role] && <p class="fi-role" data-testid="member-role">{ROLE[member.role]}</p>}
+            </PageHeader>
+            {/* Vide pour un visiteur : sa photo Discord, s'il a choisi de se montrer, pour un membre validé connecté (src/scripts/visages.ts). */}
+            <span class="face-slot face-slot-lg" aria-hidden="true" data-face={face} hidden></span>
+            {member.account && <NiveauEmblem account={member.account} size="lg" />}
+          </div>
+          {/* Le décor ne se lit pas : son nom et sa rareté sont dits une fois, à qui ne voit pas l'image. */}
+          {banniere && <p class="sr-only" data-testid="member-banner">Sa fiche a pour fond la bannière de son Gaulois, « {banniere.nom} », {RARETE_DITE[banniere.rarete]}.</p>}
+          {/* La flamme de série (src/lib/serie-en-cours.ts) : à partir de 5 victoires d'affilée sous le tag, au dernier relevé. Elle
+              vient avant le niveau, qui est tout le jeu. Sous 5, ou sans données : rien. */}
+          {
+            serie && serieLigne && (
+              <div class="fi-flamme" data-testid="member-streak" data-record={record?.doree ? "" : undefined}>
+                <FlammeSerie doree={record?.doree ?? false} />
+                <p>
+                  <strong>
+                    {serieLigne}
+                    {record?.doree && ", son record"}
+                  </strong>
+                  <span>Victoires {datesDeLaSerie(serie)}, sans défaite sous le tag depuis, au dernier relevé du {fmtDateTime(serie.releve)}</span>
+                  {
+                    compagnons && (
+                      <span data-testid="member-streak-mates">
+                        {compagnons.intro}
+                        {compagnons.noms.map((c) => (
+                          <Fragment>
+                            {c.avant}
+                            <a class="pseudo pseudo-phrase" href={`${base}/membres/${encodeURIComponent(c.id)}`}>{c.username}</a>
+                          </Fragment>
+                        ))}
+                        {compagnons.fin}
+                      </span>
+                    )
+                  }
+                </p>
               </div>
-            ))}
-          </dl>
-        )
-      }
-      {
-        games !== null && games > 0 && (
-          <div class="mt-6 max-w-xl" data-testid="member-tier">
-            <p class="font-display text-xl font-bold">{tier === null ? "Pas encore de palier" : `Palier atteint : ${fmtCount(tier, "victoire")}`}</p>
-            {next ? (
-              <>
-                <p class="tnum mt-1 text-sm text-muted">Prochain palier : {fmtCount(next.wins, "victoire")}, encore {fmtInt(next.missing)}.</p>
-                <div class="meter mt-2" aria-hidden="true"><i style={{ "--v": `${((wins - next.from) / (next.wins - next.from)) * 100}%` }}></i></div>
-              </>
+            )
+          }
+
+          <h2 id="member-stats-title" class="fi-sous">Ses parties sous le tag</h2>
+          {
+            !member.team ? (
+              <p class="fi-vide">Pas de données</p>
+            ) : games === 0 ? (
+              <p class="fi-vide" data-testid="member-no-game">Aucune partie sous le tag</p>
             ) : (
-              <p class="mt-1 text-sm text-muted">C'est le dernier palier du site.</p>
+              <dl class="fi-chiffres tnum">
+                {tiles.map((t, i) => (
+                  <>
+                    <div data-testid="member-stat">
+                      <dt>{t.label}</dt>
+                      <dd>{t.value}</dd>
+                    </div>
+                    {i === 0 && place && (
+                      <div data-testid="member-place">
+                        <dt>Place sur {fmtInt(place.ranked)}</dt>
+                        <dd>{fmtRank(place.rank)}</dd>
+                      </div>
+                    )}
+                  </>
+                ))}
+              </dl>
+            )
+          }
+          {
+            games !== null && games > 0 && (
+              <div class="fi-palier" data-testid="member-tier">
+                <p class="fi-fort">{tier === null ? "Pas encore de palier" : `Palier atteint : ${fmtCount(tier, "victoire")}`}</p>
+                {next ? (
+                  <>
+                    <p class="tnum">Prochain palier : {fmtCount(next.wins, "victoire")}, encore {fmtInt(next.missing)}.</p>
+                    <div class="fi-jauge" aria-hidden="true"><i style={{ "--v": `${((wins - next.from) / (next.wins - next.from)) * 100}%` }}></i></div>
+                  </>
+                ) : (
+                  <p>C'est le dernier palier du site.</p>
+                )}
+              </div>
+            )
+          }
+          <dl class="fi-chiffres fi-petits tnum">
+            <div>
+              <dt>Dans le clan depuis</dt>
+              <dd>{fmtDate(member.joinedAt)}</dd>
+            </div>
+            {member.account && (
+              <div data-testid="member-level">
+                <dt>Compte OpenFront, tout le jeu</dt>
+                <dd>{accountLabel(member.account)}</dd>
+              </div>
             )}
-          </div>
-        )
-      }
-      {/* Les points rapportés au clan : tous ceux de chaque partie jouée sous le tag, sans partage. */}
+          </dl>
+          {/* Une seule date pour la fiche. Ses dernières parties ont leur propre relevé : une panne s'y signale ici, avec son nom. */}
+          <DataStatus sources={games !== null && games > 0 && meta.memberGames.lastError ? ["members", "memberGames"] : ["members"]} />
+        </div>
+      </div>
+
       {
-        points && games !== null && games > 0 && (
-          <div class="mt-6 max-w-xl" data-testid="member-points">
-            <p class="tnum font-display text-xl font-bold">Rapporté au clan : {pointsEnMots(points.points, fmtScore)}</p>
-            <p class="mt-1 text-sm text-muted">Chaque partie jouée sous le tag depuis le {fmtDate(points.luesDepuis)} compte tous ses points, sans partage entre les Gaulois.</p>
-          </div>
-        )
-      }
-      {/* Le record personnel : sa plus longue série sous le tag, la même qu'aux podiums de Records. Chacun se mesure à lui-même. */}
-      {
-        record && recordLigne && games !== null && games > 0 && (
-          <div class="mt-6 max-w-xl" data-testid="member-best-streak">
-            <p class="tnum font-display text-xl font-bold">Meilleure série : {serieEnMots(record)}</p>
-            <p class="mt-1 text-sm text-muted">{recordLigne}</p>
+        ((points && games) || (record && recordLigne && games) || utilite) && (
+          <div class="fi-faits">
+            {/* Les points rapportés au clan : tous ceux de chaque partie jouée sous le tag, sans partage. */}
+            {
+              points && games !== null && games > 0 && (
+                <div class="ps-verre" data-testid="member-points">
+                  <p class="fi-fort tnum">Rapporté au clan<span class="sr-only"> : </span><b>{pointsEnMots(points.points, fmtScore)}</b></p>
+                  <p>Chaque partie jouée sous le tag depuis le {fmtDate(points.luesDepuis)} compte tous ses points, sans partage entre les Gaulois.</p>
+                </div>
+              )
+            }
+            {/* Le record personnel : sa plus longue série sous le tag, la même qu'aux podiums de Records. Chacun se mesure à lui-même. */}
+            {
+              record && recordLigne && games !== null && games > 0 && (
+                <div class="ps-verre" data-testid="member-best-streak">
+                  <p class="fi-fort tnum">Meilleure série<span class="sr-only"> : </span><b>{serieEnMots(record)}</b></p>
+                  <p>{recordLigne}</p>
+                </div>
+              )
+            }
+            {/* Son utilité dans les parties à revoir : à part des stats du clan, avec le lien vers le classement qui l'explique. */}
+            {
+              utilite && (
+                <div class="ps-verre" data-testid="member-utilite">
+                  <p class="fi-fort tnum">Utilité, rang {fmtInt(utiles.rangs.get(username)!)} des plus utiles<span class="sr-only"> : </span><b>{fmtInt(utilite.utilite)}</b></p>
+                  <p>
+                    Moyenne sur ses {fmtInt(utilite.parties)} dernières parties qui ont leur bilan, 100 étant la part moyenne d'un Gaulois{utiliteTitres.length > 0 && ` ; ${utiliteTitres.join(", ")}`}{utiles.fait && `, à jour du ${fmtDateTime(utiles.fait)}`}.{" "}
+                    <a class="link" href={`${base}/utiles`}>Les plus utiles</a>
+                  </p>
+                </div>
+              )
+            }
           </div>
         )
       }
     </section>
 
+    <div class="fi-deux">
     {
       groupe && (
-        <section class={`stage stage-indigo reveal mt-section${fond.classe}`} style={fond.style} data-banniere={fond.id} data-rarete={fond.rarete} aria-labelledby="member-group-title" data-testid="member-group">
+        <section class={`stage fi-bloc reveal${fond.classe}`} style={fond.style} data-banniere={fond.id} data-rarete={fond.rarete} aria-labelledby="member-group-title" data-testid="member-group">
           <h2 id="member-group-title" class="section-title">Seul ou en groupe</h2>
           {groupLine && (
             <p class="mt-4 max-w-3xl text-lg" data-testid="member-group-line">
@@ -287,7 +316,7 @@ const tiles = member.team
             </p>
           )}
           <div class="mt-6 overflow-x-auto" tabindex="0" role="region" aria-label="Seul ou en groupe : victoires selon le nombre de Gaulois">
-            <table class="tnum w-full max-w-2xl text-left [overflow-wrap:normal]">
+            <table class="tnum w-full text-left [overflow-wrap:normal]">
               <thead>
                 <tr class="text-sm text-muted">
                   <th scope="col" class="py-2 pr-4 font-semibold">Gaulois dans la partie</th>
@@ -309,7 +338,7 @@ const tiles = member.team
             </table>
           </div>
           {groupe.byFormat.length > 0 && (
-            <details class="fold mt-4 max-w-2xl" data-testid="member-group-formats">
+            <details class="fold mt-4" data-testid="member-group-formats">
               <summary>Par format</summary>
               <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Victoires par format">
                 <table class="tnum mt-2 w-full text-left [overflow-wrap:normal]">
@@ -341,7 +370,7 @@ const tiles = member.team
 
     {
       games !== null && games > 0 && (
-        <section class={`stage stage-night reveal mt-section${fond.classe}`} style={fond.style} data-banniere={fond.id} data-rarete={fond.rarete} aria-labelledby="member-recent-title" data-testid="member-recent">
+        <section class={`stage fi-bloc reveal${fond.classe}`} style={fond.style} data-banniere={fond.id} data-rarete={fond.rarete} aria-labelledby="member-recent-title" data-testid="member-recent">
           <h2 id="member-recent-title" class="section-title">Ses dernières parties</h2>
           {recent && recentTitle ? (
             <>
@@ -385,6 +414,8 @@ const tiles = member.team
       )
     }
 
+    </div>
+
     {/* Les précisions des trois blocs, chacune sous le nom de son bloc, en un seul repli en bas de la fiche. */}
     <ReadingNote page>
       <ReadingNote bloc="Ses parties sous le tag">
@@ -413,12 +444,12 @@ const tiles = member.team
       }
     </ReadingNote>
 
-    <div class="reveal mt-section flex flex-col gap-3 sm:flex-row">
-      <button type="button" class="btn btn-secondary" data-copy-link data-testid="copy-link" hidden>Copier le lien de cette fiche</button>
-      <a href={`${base}/liste`} class="btn btn-ghost">Retour à la liste</a>
-      <a href={`https://openfront.io/#modal=profile&publicID=${encodeURIComponent(member.publicId ?? "")}`} class="btn btn-ghost" rel="noopener">Son profil sur OpenFront</a>
+    <div class="fi-actions reveal">
+      <button type="button" class="ps-bouton" data-copy-link data-testid="copy-link" hidden>Copier le lien de cette fiche</button>
+      <a href={`${base}/liste`} class="ps-bouton ps-bouton-sobre">Retour à la liste</a>
+      <a href={`https://openfront.io/#modal=profile&publicID=${encodeURIComponent(member.publicId ?? "")}`} class="ps-bouton ps-bouton-sobre" rel="noopener">Son profil sur OpenFront</a>
     </div>
-    <p class="mt-3 text-sm text-muted" role="status" data-copy-status data-testid="copy-status"></p>
+    <p class="fi-copie" role="status" data-copy-status data-testid="copy-status"></p>
   </div>
 </Base>
 

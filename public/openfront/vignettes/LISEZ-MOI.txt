@@ -1,0 +1,10 @@
+Vignettes des cartes du jeu OpenFront, reprises pour la page « Revoir une partie » du site du clan [GAL] (https://les-gaulois.github.io/revoir/).
+
+<carte>.webp : resources/maps/<carte>/thumbnail.webp
+
+Source : dépôt https://github.com/openfrontio/OpenFrontIO, branche main, relevé du 29 décembre 2026.
+© OpenFront and Contributors, sous licence Creative Commons Attribution - Partage dans les mêmes conditions 4.0 (CC BY-SA 4.0) :
+https://creativecommons.org/licenses/by-sa/4.0/deed.fr
+
+Modifiées le 29 décembre 2026 : recadrées en 8 sur 5, réduites à 240 × 150 pixels et compressées. Ces images restent sous la
+même licence.

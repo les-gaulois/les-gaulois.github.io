@@ -17,6 +17,44 @@
     "date": "2026-12-29",
     "kind": "nouveau",
     "rank": "top",
+    "title": "Tout le site change de visage",
+    "body": "Chaque page a son paysage du jeu : la course des rivaux, la montagne des victoires, l'escalier des paliers avec vos Gaulois, la semaine heure par heure.",
+    "link": {
+      "href": "/membres",
+      "label": "Voir les membres"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "ameliore",
+    "title": "Revoir une partie, en plus grand",
+    "body": "Le replay prend la place et passe en plein écran. Le bilan des Gaulois est à côté, et toutes les dernières parties sont sur la même page.",
+    "link": {
+      "href": "/revoir",
+      "label": "Revoir une partie"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "ameliore",
+    "title": "La liste avec vos Gaulois et vos prestiges",
+    "body": "Chaque membre a sa carte : la tête de son Gaulois, son prestige et ses chiffres. On peut n'afficher qu'un prestige.",
+    "link": {
+      "href": "/liste",
+      "label": "Ouvrir la liste"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "ameliore",
+    "rank": "minor",
+    "title": "Plus de Gaulois qui suit la souris",
+    "body": "Le petit Gaulois qui se promenait sur l'écran est parti, et le bas de page est refait."
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "nouveau",
+    "rank": "top",
     "title": "L'accueil a changé de visage",
     "body": "Une vraie victoire du clan se rejoue quand vous faites défiler. Ensuite : qui est en vocal, les jeux, toutes les cartes, le classement et les exploits du clan.",
     "link": {

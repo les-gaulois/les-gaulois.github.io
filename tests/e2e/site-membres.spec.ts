@@ -13,11 +13,11 @@ import { nextTier, tierOf, tierRows } from "../../src/lib/paliers";
 import { SITE_URL, ficheImageUrl, ficheUrl, parseCommandes, parseFiches } from "../../supabase/functions/code-discord/index";
 import { members, digits, hydrated, linkAt } from "./outils-site";
 
-test("la page Membres présente l'encadrement, et chacun mène à sa fiche", async ({ page }) => {
+test("la page Membres présente l'équipe gauloise, et chacun mène à sa fiche", async ({ page }) => {
   await page.goto("/membres");
   const block = page.getByTestId("command");
   const command = members.members.filter((m: { role: string }) => m.role !== "member");
-  await expect(block.getByRole("heading", { name: `L'encadrement · ${command.length}` })).toBeVisible();
+  await expect(block.getByRole("heading", { name: "L'équipe gauloise" })).toBeVisible();
   await expect(block.getByTestId("command-member")).toHaveCount(command.length);
   for (const m of command) {
     if (m.username) await expect(block.getByRole("link", { name: m.username, exact: true })).toHaveAttribute("href", new RegExp(`/membres/${m.publicId}$`));
@@ -80,25 +80,22 @@ test("les images des commandes du robot sont publiées, chacune à son adresse",
   }
 });
 
-// Le 12 novembre 2026, à la demande du pilote : la liste a son onglet, entre la page Membres et le QG, et n'est qu'à un endroit.
-// « Mon Gaulois » (13 novembre 2026, à l'adresse /village) se range après la liste (le QG est parti le 28 novembre 2026) ; « La boutique » est un de ses
-// onglets depuis le 15 novembre 2026, plus une entrée du menu.
-test("la liste des membres a son onglet, entre la page Membres et Mon Gaulois", async ({ page }) => {
+// Le 12 novembre 2026, à la demande du pilote : la liste a sa page, et n'est qu'à un endroit. La page Membres y mène par son
+// bouton (29 décembre 2026).
+test("la liste des membres a sa page, et la page Membres y mène", async ({ page }) => {
   await page.goto("/membres");
-  const tabs = page.getByTestId("section-nav").locator("a");
-  await expect(tabs).toHaveText(["Membres", "La liste", "Mon Gaulois"]);
   await expect(page.locator('astro-island[component-url*="MembersTable"]')).toHaveCount(0);
-  await tabs.filter({ hasText: "La liste" }).click();
+  await page.locator("main").getByRole("link", { name: "Chercher un membre" }).click();
   await expect(page).toHaveURL(/\/liste\/?$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Liste des membres");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("La liste");
   await expect(page.getByTestId("data-status").first()).toContainText("Dernière mise à jour");
   await expect(page.locator('astro-island[component-url*="MembersTable"]')).toHaveCount(1);
-  // Un ancien lien vers la liste, en bas de la page Membres, mène à son onglet.
+  // Un ancien lien vers la liste, en bas de la page Membres, mène à sa page.
   await page.goto("/membres#liste");
   await expect(page).toHaveURL(/\/liste\/?$/);
 });
 
-test("les pseudos de la page Membres se touchent du doigt", async ({ page }, testInfo) => {
+test("les pseudos de la page Membres se touchent du doigt", async ({ page }) => {
   await page.goto("/membres");
   await hydrated(page);
   // Les paliers : chaque pseudo fait au moins 24 pixels de haut, le minimum de WCAG 2.2.
@@ -111,15 +108,14 @@ test("les pseudos de la page Membres se touchent du doigt", async ({ page }, tes
     await expect(tierLink).toHaveCSS("color", "rgb(255, 200, 87)");
     await expect(tierLink).toHaveCSS("text-decoration-line", "underline");
   }
-  // L'encadrement : toute la ligne mène à la fiche, jusqu'au bord opposé au pseudo.
+  // L'équipe gauloise : toute la carte mène à la fiche, jusqu'au bord opposé au pseudo.
   const staff = page.getByTestId("command-member").filter({ has: page.locator("a") }).first();
   if ((await staff.count()) > 0) {
     await staff.scrollIntoViewIfNeeded();
     const box = (await staff.boundingBox())!;
     expect(await linkAt(page, box.x + box.width - 4, box.y + box.height - 4)).toMatch(/^\/membres\/./);
   }
-  if (testInfo.project.name !== "mobile") return;
-  // Sur téléphone, dans la liste des membres, toute la carte d'un membre avec pseudo mène à sa fiche, pas seulement ses 20 pixels de pseudo.
+  // Dans la liste des membres, toute la carte d'un membre avec pseudo mène à sa fiche, pas seulement ses 20 pixels de pseudo.
   await page.goto("/liste");
   await hydrated(page);
   const card = page.getByTestId("member-card").filter({ has: page.locator("a") }).first();
@@ -147,7 +143,7 @@ test("un pseudo qui mène à une fiche a la même allure sur toutes les pages", 
           trait: getComputedStyle(a).textDecorationLine,
           // Dans une scène colorée (îlot sombre), l'écriture est blanche ; sur la page, marine. De même sur la ligne d'un
           // membre qui porte sa bannière dans la liste (16 novembre 2026) : blanche et cernée, sur l'image.
-          ilot: a.closest(".stage-blue, .stage-indigo, .stage-wine, .card-accent, .ligne-banniere") !== null,
+          ilot: a.closest(".stage-blue, .stage-indigo, .stage-wine, .card-accent, .ligne-banniere, .sur-nuit") !== null,
         })),
     );
     for (const link of links) {

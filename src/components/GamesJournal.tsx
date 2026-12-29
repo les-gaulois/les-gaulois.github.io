@@ -19,8 +19,7 @@ const durationOf = (r: JournalRow) => (r.seconds === null ? NO_DATA : fmtMinutes
 
 function Result({ won }: { won: boolean }) {
   return (
-    <span class="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold">
-      <i class={`inline-block size-2.5 rounded-full ${won ? "bg-win" : "bg-loss"}`} aria-hidden="true" />
+    <span class="re-ruban" data-resultat={won ? "victoire" : "defaite"}>
       {won ? "Victoire" : "Défaite"}
     </span>
   );
@@ -127,21 +126,13 @@ interface Props {
 }
 
 /**
- * Le journal des parties. Les premières lignes viennent de la page, donc se lisent sans JavaScript.
- * Le reste, et avec lui les filtres, arrive d'un fichier statique : le navigateur n'appelle jamais l'API d'OpenFront.
+ * Le journal entier : les premières lignes viennent de la page, le reste d'un fichier statique. Partagé avec la liste jour par
+ * jour de « Revoir une partie » (PartiesParJour.tsx).
  */
-export default function GamesJournal({ src, initial, sides, base = "", films: avecFilm = [], gaulois }: Props) {
-  const films = useMemo(() => new Set(avecFilm), [avecFilm]);
+export function useJournal(src: string, initial: JournalRow[]) {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [all, setAll] = useState<JournalRow[]>(initial);
-  const [filter, setFilter] = useState<JournalFilter>(NO_FILTER);
-  const [limit, setLimit] = useState(PAGE);
   const [attempt, setAttempt] = useState(0);
-  const [focusRow, setFocusRow] = useState<number | null>(null);
-  const firstChip = useRef<HTMLButtonElement>(null);
-  const status = useRef<HTMLParagraphElement>(null);
-  const lines = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     let cancelled = false;
     setState("loading");
@@ -164,6 +155,22 @@ export default function GamesJournal({ src, initial, sides, base = "", films: av
       cancelled = true;
     };
   }, [src, attempt]);
+  return { state, all, retry: () => setAttempt((n) => n + 1) };
+}
+
+/**
+ * Le journal des parties. Les premières lignes viennent de la page, donc se lisent sans JavaScript.
+ * Le reste, et avec lui les filtres, arrive d'un fichier statique : le navigateur n'appelle jamais l'API d'OpenFront.
+ */
+export default function GamesJournal({ src, initial, sides, base = "", films: avecFilm = [], gaulois }: Props) {
+  const films = useMemo(() => new Set(avecFilm), [avecFilm]);
+  const { state, all, retry } = useJournal(src, initial);
+  const [filter, setFilter] = useState<JournalFilter>(NO_FILTER);
+  const [limit, setLimit] = useState(PAGE);
+  const [focusRow, setFocusRow] = useState<number | null>(null);
+  const firstChip = useRef<HTMLButtonElement>(null);
+  const status = useRef<HTMLParagraphElement>(null);
+  const lines = useRef<HTMLDivElement>(null);
 
   const choices = useMemo(() => journalChoices(all), [all]);
   const maps = useMemo(() => choices.maps.map((key) => ({ key, label: mapLabel(key) })).sort((a, b) => a.label.localeCompare(b.label, "fr")), [choices]);
@@ -185,7 +192,7 @@ export default function GamesJournal({ src, initial, sides, base = "", films: av
 
   return (
     <div>
-      <div class="flex flex-wrap items-end gap-3">
+      <div class="re-outils flex flex-wrap items-end gap-3">
         <div role="group" aria-label="Résultat" class="flex flex-wrap gap-2">
           {RESULTS.map((r, i) => (
             <button key={r.key} ref={i === 0 ? firstChip : undefined} type="button" class="chip" aria-pressed={filter.result === r.key} disabled={!ready} onClick={() => set({ result: r.key })}>
@@ -250,7 +257,7 @@ export default function GamesJournal({ src, initial, sides, base = "", films: av
             type="button"
             class="btn btn-ghost mt-3"
             onClick={() => {
-              setAttempt(attempt + 1);
+              retry();
               status.current?.focus();
             }}
           >
@@ -263,7 +270,7 @@ export default function GamesJournal({ src, initial, sides, base = "", films: av
         <p class="card mt-4 p-5 text-muted" data-testid="journal-empty">Aucune partie ne correspond à ces filtres sur cette période.</p>
       ) : (
         <div ref={lines}>
-          <div class="fx-block mt-4 hidden overflow-hidden lg:block">
+          <div class="re-tableau ps-verre fx-block mt-4 hidden overflow-hidden lg:block">
             <table class="data-table tnum w-full text-sm [overflow-wrap:break-word]">
               <caption class="sr-only">Les parties du clan, de la plus récente à la plus ancienne</caption>
               <thead>
@@ -300,7 +307,7 @@ export default function GamesJournal({ src, initial, sides, base = "", films: av
 
           <ul class="mt-4 space-y-2 lg:hidden">
             {visible.map((r) => (
-              <li key={r.id} class="card tnum p-3 text-sm" data-testid="journal-card">
+              <li key={r.id} class="re-ligne card tnum p-3 text-sm" data-resultat={r.won ? "victoire" : "defaite"} data-testid="journal-card">
                 <div class="flex flex-wrap items-baseline justify-between gap-x-3">
                   <span class="font-semibold">{fmtDayAndTime(r.at)}</span>
                   <Result won={r.won} />

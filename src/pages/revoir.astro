@@ -1,16 +1,24 @@
 ---
+import { readdirSync } from "node:fs";
 import Base from "../layouts/Base.astro";
+import DataStatus from "../components/DataStatus.astro";
 import Empty from "../components/Empty.astro";
 import MapNamesCredit from "../components/MapNamesCredit.astro";
 import PageHeader from "../components/PageHeader.astro";
 import ReadingNote from "../components/ReadingNote.astro";
+import PartiesParJour, { type PlusDeLaPartie } from "../components/PartiesParJour.tsx";
 import RejeuPartie from "../components/RejeuPartie.tsx";
+import { clan } from "../../config/clan";
 import { BANNIERES_MEMBRES_FILE, bannieresDuCache, fondsDesLignes } from "../lib/bannieres-joueurs";
-import { loadFilms, loadMembers, loadRecordsPersonnels, loadSeriesEnCours } from "../lib/data";
+import { loadBilan, loadFilms, loadGames, loadLeaderboard, loadMembers, loadMeta, loadRecordsPersonnels, loadSeriesEnCours, loadSessions } from "../lib/data";
 import { FLAMME, FLAMME_DOREE } from "../lib/flamme-serie";
 import { fmtDayAndTime, fmtInt } from "../lib/format";
+import { MIN_CLAN_PLAYERS } from "../lib/games";
+import { gauloisDeDepart } from "../lib/gaulois-montres";
 import { gauloisDuSite, portraitDuGaulois } from "../lib/gaulois-site";
 import { tenueOf } from "../lib/gaulois-sprite";
+import { clanJournal, JOURNAL_DAYS } from "../lib/journal";
+import { lePlusUtile, partiesParJour } from "../lib/parties-par-jour";
 import { JOURS_DE_FILMS } from "../lib/rejeu/films-index";
 import { insignesParPseudo, porteursDesPseudos, type Insignes } from "../lib/rejeu/insignes";
 import type { Decor } from "../lib/village/decor";
@@ -24,7 +32,18 @@ const liste = loadFilms();
 const parties = (liste?.films ?? []).filter((f) => f.jeu);
 // Ce que le lecteur reçoit, écrit dans la page au build : pas de fichier lu au chargement, que le cache de GitHub Pages pourrait
 // servir en retard. Les parties rejouées sans replay prêt sont seulement nommées, pour le dire.
-const pourLeLecteur = parties.map(({ partie, debut, carte, victoire, equipes, gaulois, joueurs, secondes, forme, jeu, faits, bilan }) => ({ partie, debut, carte, victoire, equipes, gaulois, joueurs, secondes, forme, jeu: jeu!, faits, bilan }));
+// La liste de toutes les parties du mois, la même que « Dernières parties ».
+const { rows, sides, coverage } = clanJournal({
+  sessions: loadSessions(),
+  games: loadGames(),
+  coveredUntil: loadMeta().sessions.coveredUntil,
+  tag: clan.tag,
+  officialTags: loadLeaderboard()?.clans.map((c) => c.clanTag) ?? [],
+});
+const lignes = new Map(rows.map((r) => [r.id, r]));
+const pourLeLecteur = parties.map(({ partie, debut, carte, victoire, equipes, gaulois, joueurs, secondes, forme, jeu, faits, bilan }) => ({ partie, debut, carte, victoire, equipes, gaulois, joueurs, secondes, forme, jeu: jeu!, faits, bilan, contre: lignes.get(partie)?.rivals ?? [], avec: lignes.get(partie)?.allies ?? [] }));
+const vignettes = readdirSync("public/openfront/vignettes").flatMap((f) => (f.endsWith(".webp") ? [f.slice(0, -5)] : []));
+const ombre = await gauloisDeDepart();
 // Le journal « Entre Gaulois » (src/lib/rejeu/journal.ts) nomme les membres par leur pseudo public : le Gaulois de chacun, par
 // pseudo, s'il a créé le sien. Un pseudo porté par deux membres ne désigne personne : pas de Gaulois.
 // Sa case prend la couleur de la rareté la plus haute de ce qu'il porte, comme sa carte de la vitrine (`rareteDuCadre`).
@@ -52,6 +71,19 @@ const flammeEnImage = ({ largeur, hauteur, cases }: Decor) => {
   for (let y = 0; y < hauteur; y++) for (let x = 0; x < largeur; x++) if (cases[y * largeur + x]) rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${cases[y * largeur + x]}"/>`;
   return { image: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${largeur} ${hauteur}" shape-rendering="crispEdges">${rects}</svg>`)}`, largeur, hauteur };
 };
+// Ce que le bilan de chaque partie dit de plus à sa carte de la liste : les membres au pseudo public qui y ont joué, ceux qui ont
+// créé leur Gaulois d'abord, et le plus utile. Un pseudo porté par deux membres n'a pas de lien.
+const porteurs = porteursDesPseudos(loadMembers()?.members ?? []);
+const plus: Record<string, PlusDeLaPartie> = {};
+const fiches: Record<string, string> = {};
+for (const f of parties) {
+  const bilan = f.bilan ? loadBilan(f.partie) : null;
+  if (!bilan) continue;
+  const noms = [...new Set(bilan.gaulois.flatMap((g) => (g.nom && !g.enPartie ? [g.nom] : [])))].sort((a, b) => Number(b in portraits) - Number(a in portraits));
+  plus[f.partie] = { noms, utile: lePlusUtile(bilan.gaulois) };
+  for (const nom of noms) if (porteurs.get(nom)?.length === 1) fiches[nom] = porteurs.get(nom)![0]!;
+}
+const portraitsDeLaListe = Object.fromEntries(Object.entries(portraits).flatMap(([nom, { image, largeur, hauteur }]) => (nom in fiches ? [[nom, { image, largeur, hauteur }]] : [])));
 const flammes = { normale: flammeEnImage(FLAMME), doree: flammeEnImage(FLAMME_DOREE) };
 const enAttente = (liste?.films ?? []).filter((f) => !f.jeu).map((f) => f.partie);
 const plusAncien = parties.at(-1)?.debut ?? null;
@@ -59,39 +91,74 @@ const siteDuLecteur = parties[0]?.jeu ? new URL(parties[0].jeu).origin : null;
 ---
 
 <Base title="Revoir une partie" description="Les dernières parties du clan GAL dans le lecteur de replay d'OpenFront : qui tenait chaque territoire, du début à la fin.">
-  <div class="wrap">
-    <PageHeader title="Revoir une partie" intro={plusAncien ? `${parties.length > 1 ? `${fmtInt(parties.length)} parties à revoir` : "1 partie à revoir"}, depuis le ${fmtDayAndTime(plusAncien)}.` : "Les parties du clan, dans le lecteur de replay du jeu."}>
-      {liste?.fait && <p class="info-discrete tnum mt-2" data-testid="revoir-date">À jour du {fmtDayAndTime(liste.fait)}.</p>}
-    </PageHeader>
+  <div class="wrap re-page">
+    <div class="re-haut">
+      <PageHeader title="Revoir une partie" intro={plusAncien ? `${parties.length > 1 ? `${fmtInt(parties.length)} replays prêts` : "1 replay prêt"}, depuis le ${fmtDayAndTime(plusAncien)}.` : "Les parties du clan, dans le lecteur de replay du jeu."}>
+        {liste?.fait && <p class="info-discrete tnum mt-2" data-testid="revoir-date">À jour du {fmtDayAndTime(liste.fait)}.</p>}
+      </PageHeader>
+      {rows.length > 0 && <a class="ps-bouton" href="#parties">Choisir une partie</a>}
+    </div>
 
     {
       parties.length === 0 ? (
         <Empty title="Pas de replay">Les parties paraissent ici environ une heure après leur fin.</Empty>
       ) : (
         <>
-          {/* Plus de liste des dernières parties sous le lecteur (revue du 18 novembre 2026) : elle recopiait « Dernières parties ».
-              Le lecteur passe à la partie d'avant ou d'après, et mène à la liste complète (RejeuPartie.tsx). */}
-          <RejeuPartie client:idle parties={pourLeLecteur} enAttente={enAttente} jours={JOURS_DE_FILMS} base={base} portraits={portraits} insignes={insignes} flammes={flammes} />
+          <RejeuPartie client:idle parties={pourLeLecteur} enAttente={enAttente} jours={JOURS_DE_FILMS} base={base} portraits={portraits} insignes={insignes} flammes={flammes} fiches={fiches} ombre={ombre} vignettes={vignettes} />
           <noscript>
             <p class="card mt-4 p-4 text-sm text-muted">JavaScript est nécessaire pour voir le replay.</p>
           </noscript>
-
-          <p class="mt-6">
-            <a class="link" href={`${base}/utiles`} data-testid="revoir-utiles">Les Gaulois les plus utiles, en moyenne sur ces parties</a>
-          </p>
         </>
       )
     }
 
-    <p class="mt-section max-w-3xl text-sm text-muted" data-testid="revoir-credit">
-      Lecteur de replay et moteur du jeu <a class="link" href="https://github.com/openfrontio/OpenFrontIO" rel="noopener">OpenFront</a> (AGPL-3.0), légèrement modifiés, avec ses cartes et ses images : © OpenFront and Contributors, <a class="link" href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" rel="noopener">CC BY-SA 4.0</a>{siteDuLecteur && <> (<a class="link" href={`${siteDuLecteur}/jeu/LISEZ-MOI.txt`} rel="noopener">notice</a>)</>}.
+    {
+      /* Toutes les parties du mois, sous le replay (demande du pilote, 28 décembre 2026 : « fait doublon ») : « Dernières parties »
+         reste en ligne, en tableau. */
+      rows.length > 0 && (
+        <section id="parties" class="re-toutes" aria-labelledby="parties-titre">
+          <div class="ps-tete">
+            <div>
+              <h2 id="parties-titre" class="section-title">Toutes les parties</h2>
+              <p>{rows.length > 1 ? `${fmtInt(rows.length)} parties` : "1 partie"} en {JOURNAL_DAYS} jours. Heure de Paris.</p>
+              <DataStatus sources={["sessions", "games"]} />
+            </div>
+            <div class="re-boutons">
+              <a class="ps-bouton ps-bouton-sobre" href={`${base}/utiles`} data-testid="revoir-utiles">Les plus utiles</a>
+              <a class="ps-bouton ps-bouton-sobre" href={`${base}/parties`} data-testid="rejeu-toutes">Voir en tableau</a>
+            </div>
+          </div>
+          <PartiesParJour client:idle src={`${base}/parties.json`} initial={partiesParJour(rows)[0]!.parties} sides={sides} base={base} films={parties.map((f) => f.partie)} plus={plus} portraits={portraitsDeLaListe} fiches={fiches} ombre={ombre} vignettes={vignettes} />
+          {!sides && (
+            <p class="mt-4 max-w-3xl font-semibold text-warn" role="status">
+              Les autres clans ne sont plus affichés : trop de parties récentes contredisent le calcul de leurs équipes. Les règles du jeu ont peut-être changé.
+            </p>
+          )}
+          <noscript>
+            <p class="card mt-4 p-4 text-sm text-muted">JavaScript est nécessaire pour les filtres et pour voir les autres jours.</p>
+          </noscript>
+        </section>
+      )
+    }
+
+    <p class="mt-8 max-w-3xl text-sm text-muted" data-testid="revoir-credit">
+      Lecteur de replay et moteur du jeu <a class="link" href="https://github.com/openfrontio/OpenFrontIO" rel="noopener">OpenFront</a> (AGPL-3.0), légèrement modifiés, avec ses cartes et ses images, dont les vignettes des cartes, recadrées : © OpenFront and Contributors, <a class="link" href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" rel="noopener">CC BY-SA 4.0</a>{siteDuLecteur && <> (<a class="link" href={`${siteDuLecteur}/jeu/LISEZ-MOI.txt`} rel="noopener">notice</a>)</>}.
     </p>
     <MapNamesCredit />
     <ReadingNote label="Comment lire ce replay">
       <p>C'est le lecteur de replay d'OpenFront lui-même, légèrement modifié et construit par le site à partir de son code libre, sur un site du clan à part : sans publicité ni mesure, non officiel, avec tous les pseudos de la partie comme dans le jeu.</p>
-      <p>Il part de lui-même en accéléré (× 8), sauf si vous avez demandé moins d'animations (bouton pause en haut de la page, ou réglage de l'appareil). « Ouvrir le replay en grand » l'ouvre dans un onglet ; « Ouvrir la partie sur OpenFront » mène à son propre site.</p>
-      <p>« Entre Gaulois » liste ce que le moteur du jeu a noté pendant ce rejeu : les dons réussis entre joueurs au tag du clan, aux montants de l'écran du jeu, puis les éliminations, bombes, cibles, émojis, messages rapides et alliances où un Gaulois est en jeu. Le joueur visé par une bombe est celui qui tenait la case visée au lancement. Un joueur sans pseudo public sur la liste du clan, Gaulois ou non, y porte le pseudo qu'il avait dans la partie, comme dans le replay ; le tag de son clan le précède s'il est au classement officiel. À côté du nom d'un membre au pseudo public : le niveau de son compte, tout le jeu, à la couleur de son prestige, et sa flamme à partir de 5 victoires d'affilée sous le tag, tels qu'ils sont aujourd'hui, pas le jour de la partie. « Bilan des Gaulois » compte, pour chaque joueur au tag du clan, ce que le jeu écrit à la fin de la partie (l'or produit par le travail, le commerce et les trains, les troupes envoyées à l'attaque, les unités et bâtiments ennemis détruits ou pris, les joueurs éliminés) et les dons relevés pendant ce rejeu, à tous ses alliés (le fil « Entre Gaulois » ne liste que ceux entre Gaulois : ses totaux peuvent être plus petits). Un Gaulois sans stats dans la fiche de la partie n'y est pas. Chaque barre est la part du joueur dans le total des Gaulois de la partie : Économie pour l'or produit, Combat pour la moyenne des troupes à l'attaque et des prises, Soutien pour la moyenne des troupes et de l'or donnés. L'utilité est la moyenne de ces parts, 100 étant la part moyenne d'un Gaulois de la partie. La place de départ, les dons reçus et une élimination précoce pèsent sur ce score : il compare les Gaulois d'une même partie, il ne mesure pas le niveau d'un joueur. « Les plus utiles », dans Résultats, en fait la moyenne par membre au pseudo public. Les messages rapides sont les phrases toutes faites du jeu (© OpenFront and Contributors, CC BY-SA 4.0). Le fil suit le replay ; l'heure d'une ligne y mène.</p>
+      <p>Il part de lui-même en accéléré (× 8), sauf si vous avez demandé moins d'animations (bouton pause en haut de la page, ou réglage de l'appareil). « Plein écran » l'agrandit sur place, avec le fil et le bilan à son côté ; « Dans un onglet » l'ouvre à part, en grand ; « Voir sur OpenFront » mène à son propre site, où une partie ancienne peut s'arrêter sur « Rejoindre un salon privé ».</p>
+      <p>« Entre Gaulois » liste ce que le moteur du jeu a noté pendant ce rejeu : les dons réussis entre joueurs au tag du clan, aux montants de l'écran du jeu, puis les éliminations, bombes, cibles, émojis, messages rapides et alliances où un Gaulois est en jeu. Le joueur visé par une bombe est celui qui tenait la case visée au lancement. Un joueur sans pseudo public sur la liste du clan, Gaulois ou non, y porte le pseudo qu'il avait dans la partie, comme dans le replay ; le tag de son clan le précède s'il est au classement officiel. À côté du nom d'un membre au pseudo public : le niveau de son compte, tout le jeu, à la couleur de son prestige, et sa flamme à partir de 5 victoires d'affilée sous le tag, tels qu'ils sont aujourd'hui, pas le jour de la partie. « Bilan des Gaulois » compte, pour chaque joueur au tag du clan, ce que le jeu écrit à la fin de la partie (l'or produit par le travail, le commerce et les trains, les troupes envoyées à l'attaque, les unités et bâtiments ennemis détruits ou pris, les joueurs éliminés) et les dons relevés pendant ce rejeu, à tous ses alliés (le fil « Entre Gaulois » ne liste que ceux entre Gaulois : ses totaux peuvent être plus petits). Un Gaulois sans stats dans la fiche de la partie n'y est pas. Chaque pourcentage est la part du joueur dans le total des Gaulois de la partie : Économie pour l'or produit, Combat pour la moyenne des troupes à l'attaque et des prises, Soutien pour la moyenne des troupes et de l'or donnés, Artillerie pour les cases ennemies détruites par ses bombes, quand le rejeu les a comptées. Un cadre de couleur signale le premier de la partie dans une colonne ; un clic sur un Gaulois ouvre ses nombres. L'utilité est la moyenne des trois premières parts, 100 étant la part moyenne d'un Gaulois de la partie. La place de départ, les dons reçus et une élimination précoce pèsent sur ce score : il compare les Gaulois d'une même partie, il ne mesure pas le niveau d'un joueur. « Les plus utiles », dans Résultats, en fait la moyenne par membre au pseudo public. Les messages rapides sont les phrases toutes faites du jeu (© OpenFront and Contributors, CC BY-SA 4.0). Le fil suit le replay ; l'heure d'une ligne y mène.</p>
       <p>Une partie arrive ici environ une heure après sa fin, rejouée d'abord par le robot du site avec le moteur du jeu, à la version qui l'a jouée. Seules les plus récentes restent, {JOURS_DE_FILMS} jours au plus.</p>
+      {
+        rows.length > 0 && (
+          <>
+            <p>« Toutes les parties » liste les parties publiques en équipe jouées avec le tag. Le résultat est celui qu'OpenFront compte pour le clan. Le nombre de Gaulois et de joueurs est celui d'OpenFront : un joueur parti très tôt peut ne pas y figurer. Les pseudos sont ceux des membres au pseudo public qui sont dans le bilan de la partie ; un Gaulois gris n'a pas encore été créé.</p>
+            {sides && <p>« Contre » et « Avec » ne citent que les clans de la liste officielle, avec au moins {MIN_CLAN_PLAYERS} joueurs dans la partie, et leur nombre. Le détail de ce calcul est sur <a class="link" href={`${base}/parties`}>Dernières parties</a>.</p>}
+            {coverage.read < coverage.total && <p class="tnum">Détail lu pour {fmtInt(coverage.read)} parties sur {fmtInt(coverage.total)}. C'est lui qui donne la carte, la durée et les autres clans.</p>}
+          </>
+        )
+      }
     </ReadingNote>
   </div>
 </Base>

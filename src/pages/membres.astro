@@ -98,7 +98,7 @@ const LIEUX = ["p6-oppidum", "p2-foret", "p8-lac", "p4-sommets", "p1-camp"];
                       {m.username && m.publicId ? <a class="pseudo mb-toute" href={fiche(m.publicId)}>{m.username}</a> : <i>Membre anonyme</i>}
                       <small class="tnum">{ROLE[m.role]}{m.team && `, ${fmtCount(m.team.wins, "victoire")}`}</small>
                     </div>
-                    <NiveauEmblem account={m.account} size="md" />
+                    <NiveauEmblem account={m.account ?? null} size="md" />
                   </div>
                 </li>
               );

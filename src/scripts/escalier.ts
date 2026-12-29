@@ -21,8 +21,10 @@ function poser(racine: HTMLElement): void {
       for (const g of gens) g.hidden = false;
       bouton.hidden = true;
       if (ouverts.has(palier)) continue;
-      const rangees = [...new Set(gens.map((g) => g.offsetTop))].slice(0, petit() ? 2 : 1);
-      const caches = gens.filter((g) => !rangees.includes(g.offsetTop));
+      // Le pied de chacun, pas sa tête : les Gaulois n'ont pas tous la même hauteur.
+      const pied = (g: HTMLElement): number => g.offsetTop + g.offsetHeight;
+      const rangees = [...new Set(gens.map(pied))].slice(0, petit() ? 2 : 1);
+      const caches = gens.filter((g) => !rangees.includes(pied(g)));
       for (const g of caches) g.hidden = true;
       bouton.hidden = caches.length === 0;
       bouton.textContent = caches.length > 1 ? `Voir les ${caches.length} autres` : "Voir le dernier";

@@ -1,14 +1,25 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { accountLabel, accountShort } from "../lib/niveau";
 import { artillerieComptee, AXES, bilanALEcran, NOM_DE_LA_COLONNE, NOM_DU_TITRE, rangsDesScores, scoresDuBilan, TITRES, type BilanALEcran, type GauloisDuBilan, type ScoreDuGaulois, type Titre } from "../lib/rejeu/bilan-ecran";
 import { montantDit } from "../lib/rejeu/journal-ecran";
-import type { PortraitDuJournal } from "./JournalDeLaPartie";
+import type { Insignes } from "../lib/rejeu/insignes";
+import { NiveauEmblem } from "./NiveauEmblem";
+import TeteDuReplay, { type PortraitDuJournal } from "./TeteDuReplay";
 
 interface Props {
   partie: string;
   /** L'adresse du bilan publié de la partie (`/films/<partie>.bilan.json`). */
   adresse: string;
-  /** Les Gaulois des membres au pseudo public, par pseudo. */
+  /** Les Gaulois de la partie d'après sa fiche : la place réservée pendant que le bilan arrive. */
+  attendus: number;
+  /** La base du site, pour les fiches des membres. */
+  base: string;
+  /** Les Gaulois, le niveau du compte et l'identifiant public des membres au pseudo public, par pseudo. */
   portraits: Record<string, PortraitDuJournal>;
+  insignes: Record<string, Insignes>;
+  fiches: Record<string, string>;
+  /** Un Gaulois en tenue de départ, montré en gris pour qui n'a pas créé le sien. */
+  ombre: { image: string; largeur: number; hauteur: number };
 }
 
 /** Un dessin en pixels, d'après ses cases (colonne, rangée) : un carré d'une case par case. */
@@ -100,161 +111,49 @@ export const IconeDAxe = ({ axe }: { axe: Titre }) => (
   </svg>
 );
 
-/**
- * La silhouette d'un Gaulois, en ombre (dessin du site, 20 cases sur 32) : pour un joueur sans Gaulois dessiné, à la place de
- * son initiale (demande du pilote, 17 novembre 2026). Le casque et la tête, les tresses, le torse, les bras, les jambes.
- */
-const SILHOUETTE = chemin([...bloc(7, 3, 12, 4), ...bloc(6, 5, 13, 12), ...bloc(5, 9, 5, 15), ...bloc(14, 9, 14, 15), ...bloc(8, 13, 11, 13), ...bloc(5, 14, 14, 22), ...bloc(3, 15, 4, 21), ...bloc(15, 15, 16, 21), ...bloc(6, 23, 9, 28), ...bloc(10, 23, 13, 28), ...bloc(5, 29, 9, 30), ...bloc(10, 29, 14, 30)]);
-/** La silhouette, en pied. */
-export const Silhouette = () => (
-  <svg class="bilan-silhouette" viewBox="0 0 20 32" aria-hidden="true" shape-rendering="crispEdges">
-    <path fill="currentColor" d={SILHOUETTE} />
-  </svg>
-);
-
 /** L'échelle de la jauge d'utilité : 100, la part moyenne, est au milieu ; au-delà de 200, la jauge est pleine. */
 const JAUGE_MAX = 200;
 
-/** Les nombres du jeu derrière chaque colonne : le premier en grand, le second dessous quand il y en a un. */
-function nombresDeLAxe(g: GauloisDuBilan, axe: Titre): { grand: string; petit: string | null } {
-  if (axe === "artillerie") {
-    const n = g.detruites ?? 0;
-    return { grand: n === 0 ? "Aucune case détruite" : `${montantDit(n)} ${n > 1 ? "cases détruites" : "case détruite"}`, petit: null };
-  }
-  if (axe === "economie") return { grand: `${montantDit(g.or)} d'or`, petit: null };
-  if (axe === "combat") return { grand: `${montantDit(g.attaque)} troupes`, petit: g.prises > 0 ? `${g.prises} ${g.prises > 1 ? "prises" : "prise"}` : null };
-  const troupes = g.troupesDonnees > 0 ? `${montantDit(g.troupesDonnees)} troupes` : null;
-  const or = g.orDonne > 0 ? `${montantDit(g.orDonne)} d'or` : null;
-  return { grand: troupes ?? or ?? "Aucun don", petit: troupes && or ? or : null };
+/** Les nombres du jeu derrière chaque colonne. */
+function nombresDeLAxe(g: GauloisDuBilan, axe: Titre): string {
+  if (axe === "economie") return `${montantDit(g.or)} d'or`;
+  if (axe === "combat") return `${montantDit(g.attaque)} troupes${g.prises > 0 ? `, ${g.prises} ${g.prises > 1 ? "prises" : "prise"}` : ""}`;
+  if (axe === "soutien") return [g.troupesDonnees > 0 && `${montantDit(g.troupesDonnees)} troupes`, g.orDonne > 0 && `${montantDit(g.orDonne)} d'or`].filter(Boolean).join(", ") || "aucun don";
+  const n = g.detruites ?? 0;
+  return n === 0 ? "aucune case détruite" : `${montantDit(n)} ${n > 1 ? "cases détruites" : "case détruite"}`;
 }
 
-/** Le Gaulois du joueur, en pied, sur le socle à la couleur de sa rareté ; sans dessin, une silhouette. */
-function Socle({ portrait }: { portrait: PortraitDuJournal | undefined }) {
-  if (portrait) {
-    return (
-      <span class="bilan-socle" data-rarete={portrait.rarete ?? undefined} aria-hidden="true">
-        <img src={portrait.image} width={portrait.largeur * 2} height={portrait.hauteur * 2} alt="" loading="lazy" decoding="async" />
-      </span>
-    );
-  }
-  return (
-    <span class="bilan-socle bilan-socle-sans" aria-hidden="true">
-      <Silhouette />
-    </span>
-  );
-}
-
-/** `origine` : sa place dans le bilan publié, stable d'un tri à l'autre (la clé de sa carte). `colonnes` : celles de la partie. */
-type Ligne = { g: GauloisDuBilan; score: ScoreDuGaulois; rang: number | null; portrait: PortraitDuJournal | undefined; origine: number; colonnes: readonly Titre[] };
-
-function Carte({ g, score, rang, portrait, colonnes }: Ligne) {
-  // La bannière que le membre a choisie pour son Gaulois ; sans elle, le haut de la carte est une case pâle semée de points
-  // d'interrogation (`.bilan-haut` d'une carte sans `data-banniere`).
-  const banniere = portrait?.banniere ?? null;
-  return (
-    <li
-      class="bilan-carte"
-      data-rang={rang !== null && rang <= 3 ? rang : undefined}
-      data-rarete={portrait?.rarete ?? undefined}
-      data-banniere={banniere ? "membre" : undefined}
-      style={banniere ? { "--banniere": `url("${banniere}")` } : undefined}
-      data-testid="rejeu-bilan-carte"
-    >
-      <div class="bilan-haut">
-        <Socle portrait={portrait} />
-        <div class="bilan-identite">
-          <p class="bilan-tete">
-            {rang !== null && <span class="bilan-rang tnum">{rang}</span>}
-            {g.nom ? <b class="bilan-nom">{g.nom}</b> : <span class="bilan-nom bilan-nom-sans">Un Gaulois</span>}
-          </p>
-          {score.utilite !== null && (
-            <>
-              <p class="bilan-utilite tnum">
-                <b>{score.utilite}</b> d'utilité
-              </p>
-              {/* La jauge : le repère du milieu est la part moyenne d'un Gaulois de la partie, 100. */}
-              <div class="bilan-jauge" aria-hidden="true">
-                <i style={{ width: `${Math.min(100, Math.round((score.utilite / JAUGE_MAX) * 100))}%` }} />
-                <span class="bilan-jauge-repere" />
-              </div>
-              <p class="bilan-jauge-mots" aria-hidden="true">
-                <span>0</span>
-                <span>moyenne</span>
-                <span>le double</span>
-              </p>
-            </>
-          )}
-        </div>
-      </div>
-      <dl class="bilan-axes tnum" data-colonnes={colonnes.length}>
-        {colonnes.map((a: Titre) => {
-          const part = score.parts[a];
-          const { grand, petit } = nombresDeLAxe(g, a);
-          return (
-            <div data-axe={a} data-titre={score.titres.includes(a) ? "" : undefined} data-testid={a === "artillerie" ? "rejeu-bilan-artillerie" : undefined}>
-              <dt>
-                <IconeDAxe axe={a} />
-                {NOM_DE_LA_COLONNE[a]}
-              </dt>
-              <dd>
-                {part === null ? (
-                  <span class="bilan-sans">Rien à partager</span>
-                ) : (
-                  <>
-                    <b class="bilan-part">{Math.round(part * 100)} %</b>
-                    <span class="bilan-barre" aria-hidden="true">
-                      <i style={{ width: `${Math.round(part * 100)}%` }} />
-                    </span>
-                  </>
-                )}
-                <span class="bilan-nombre">{grand}</span>
-                {petit && <span class="bilan-nombre">{petit}</span>}
-                {score.titres.includes(a) && (
-                  <span class="bilan-titre-axe">
-                    <IconeDeTitre axe={a} />
-                    {NOM_DU_TITRE[a]}
-                  </span>
-                )}
-              </dd>
-            </div>
-          );
-        })}
-      </dl>
-    </li>
-  );
-}
+/** `origine` : sa place dans le bilan publié, stable d'un tri à l'autre (la clé de sa ligne). */
+type Ligne = { g: GauloisDuBilan; score: ScoreDuGaulois; rang: number | null; membre: string | null; origine: number };
 
 /**
- * Le bilan des Gaulois, sous le replay (demandes du pilote, 17 novembre 2026 : le score de « celui qui a été le plus utile
- * dans la partie », « en thème avec les personnages gaulois des joueurs » ; puis la bannière du joueur sur toute sa carte et
- * une mécanique qui se comprend « sans expliquer à partir de texte » ; puis la silhouette, le cadre de rareté sur toute la
- * carte et une animation douce ; les barres d'équipe, essayées le même jour, ont été retirées : « ça fait doublon avec le
- * reste » ; puis des boutons pour retrier les cartes, un dessin par titre et la première carte en plus grand ; la bannière du
- * clan par défaut, essayée, a été refusée : sans bannière choisie, une case pâle à points d'interrogation). Une carte par joueur au
- * tag du clan, la plus utile d'abord, sur le fond de sa bannière : son Gaulois en pied, son rang, son nom, son utilité sur
- * une jauge dont le milieu est la part moyenne ; trois cases, une par axe, avec son dessin, sa part de l'équipe en grand, sa
- * barre et les nombres du jeu d'où elle vient (`src/lib/rejeu/bilan.ts`). Le premier d'un axe y porte son titre. Quand le
- * rejeu a compté les cases ennemies détruites par les bombes, une quatrième case, l'artillerie (demande du pilote,
- * 29 novembre 2026), avec l'Artilleur, qui en a détruit le plus ; elle ne compte pas dans l'utilité. Les barres
- * se remplissent une fois, doucement, quand le bilan arrive à l'écran (classe `bilan-vu`) : les nombres, eux, sont écrits
- * d'emblée. Rien n'est montré si le bilan ne se lit pas.
+ * Le bilan des Gaulois, à droite du replay (maquette validée par le pilote le 29 décembre 2026, d'après ses demandes du
+ * 17 novembre : le score de « celui qui a été le plus utile dans la partie », un dessin par titre, retrier les Gaulois). Une
+ * ligne par joueur au tag du clan, la plus utile d'abord : son Gaulois, son nom, son utilité, puis sa part de l'équipe dans
+ * chaque colonne ; un cadre de couleur signale le seul premier d'une colonne. Un clic ouvre ses nombres du jeu
+ * (`src/lib/rejeu/bilan.ts`), ses titres et sa bannière. L'artillerie n'a sa colonne que si le rejeu a compté les cases
+ * détruites ; elle ne compte pas dans l'utilité. Les barres se remplissent une fois (classe `re-vu`) : les nombres, eux, sont
+ * écrits d'emblée. Rien n'est montré si le bilan ne se lit pas.
  */
-export default function BilanDesGaulois({ partie, adresse, portraits }: Props) {
-  const [bilan, setBilan] = useState<BilanALEcran | null>(null);
-  // L'ordre des cartes : par utilité, ou par la part d'un axe (demande du pilote : « retrier les cartes »).
+export default function BilanDesGaulois({ partie, adresse, attendus, base, portraits, insignes, fiches, ombre }: Props) {
+  // `undefined` : en route ; `null` : illisible.
+  const [bilan, setBilan] = useState<BilanALEcran | null | undefined>(undefined);
+  // L'ordre des lignes : par utilité, ou par la part d'une colonne (demande du pilote : « retrier les cartes »).
   const [tri, setTri] = useState<Titre | null>(null);
+  const [ouverte, setOuverte] = useState<number | null>(null);
   const [vu, setVu] = useState(false);
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     let annule = false;
-    setBilan(null);
+    setBilan(undefined);
     fetch(adresse, { credentials: "omit" })
       .then((r) => (r.ok ? r.json() : null))
       .then((brut: unknown) => {
         if (!annule) setBilan(bilanALEcran(brut, partie));
       })
       .catch(() => {
-        /* Pas de bilan : le replay et le fil restent. */
+        // Pas de bilan : le replay et le fil restent.
+        if (!annule) setBilan(null);
       });
     return () => {
       annule = true;
@@ -263,7 +162,7 @@ export default function BilanDesGaulois({ partie, adresse, portraits }: Props) {
   // Le bilan arrive à l'écran : ses barres se remplissent, une fois. Sans observateur, elles sont pleines d'emblée.
   useEffect(() => {
     const cible = section.current;
-    if (!cible || vu) return;
+    if (!cible || !bilan || vu) return;
     if (typeof IntersectionObserver === "undefined") {
       setVu(true);
       return;
@@ -276,39 +175,135 @@ export default function BilanDesGaulois({ partie, adresse, portraits }: Props) {
   }, [bilan, vu]);
 
   if (bilan === null) return null;
+  const titre = (
+    <h3 id="rejeu-bilan-titre" class="re-bilan-titre">
+      Bilan des Gaulois
+    </h3>
+  );
+  if (bilan === undefined) {
+    return (
+      <section class="re-bilan ps-verre" aria-labelledby="rejeu-bilan-titre" aria-busy="true">
+        {titre}
+        <div style={{ height: `${3 + Math.min(12, Math.max(1, attendus)) * 3.375}rem` }} />
+      </section>
+    );
+  }
   const scores = scoresDuBilan(bilan.gaulois);
   const rangs = rangsDesScores(scores);
-  // Les trois axes, et l'artillerie quand le rejeu a compté les cases détruites par les bombes.
   const artillerie = artillerieComptee(bilan.gaulois);
   const colonnes: readonly Titre[] = artillerie ? TITRES : AXES;
   const lignes: Ligne[] = bilan.gaulois
-    .map((g, i) => ({ g, score: scores[i]!, rang: rangs[i]!, origine: i, colonnes, portrait: g.nom && !g.enPartie && Object.hasOwn(portraits, g.nom) ? portraits[g.nom] : undefined }))
+    .map((g, i) => ({ g, score: scores[i]!, rang: rangs[i]!, origine: i, membre: g.nom && !g.enPartie ? g.nom : null }))
     .sort((a, b) => (tri === null ? (b.score.utilite ?? -1) - (a.score.utilite ?? -1) : (b.score.parts[tri] ?? -1) - (a.score.parts[tri] ?? -1) || (b.score.utilite ?? -1) - (a.score.utilite ?? -1)));
   const classes = lignes.some((x) => x.score.utilite !== null);
+  /** Sa place : celle de l'utilité, ou dans la colonne du tri, à égalité la même. */
+  const place = (x: Ligne): number | null => {
+    if (tri === null) return x.rang;
+    const p = x.score.parts[tri];
+    return p === null ? null : 1 + scores.filter((s) => (s.parts[tri] ?? -1) > p).length;
+  };
   return (
-    <section ref={section} class={`bilan${vu ? " bilan-vu" : ""}`} aria-labelledby="rejeu-bilan-titre" data-testid="rejeu-bilan">
-      <h3 id="rejeu-bilan-titre" class="bilan-titre">
-        Bilan des Gaulois
-      </h3>
+    <section ref={section} class={`re-bilan ps-verre${vu ? " re-vu" : ""}`} aria-labelledby="rejeu-bilan-titre" data-testid="rejeu-bilan" data-colonnes={colonnes.length}>
+      {titre}
       {classes && (
-        <div class="bilan-tris" role="group" aria-label="Classer les cartes">
-          <button type="button" class="bilan-tri" aria-pressed={tri === null} onClick={() => setTri(null)} data-testid="rejeu-bilan-tri-utilite">
+        <div class="re-tris re-rang" role="group" aria-label="Classer les Gaulois">
+          <button type="button" aria-pressed={tri === null} onClick={() => setTri(null)} data-testid="rejeu-bilan-tri-utilite">
             Utilité
           </button>
           {colonnes.map((a) => (
-            <button type="button" class="bilan-tri" data-axe={a} aria-pressed={tri === a} onClick={() => setTri(a)} data-testid={`rejeu-bilan-tri-${a}`}>
+            <button key={a} type="button" data-axe={a} aria-pressed={tri === a} onClick={() => setTri(a)} data-testid={`rejeu-bilan-tri-${a}`}>
               <IconeDAxe axe={a} />
               {NOM_DE_LA_COLONNE[a]}
             </button>
           ))}
         </div>
       )}
-      <ol class="bilan-liste" data-tri={tri ?? "utilite"}>
-        {lignes.map((l) => (
-          <Carte key={l.origine} {...l} />
-        ))}
+      <ol class="re-lignes">
+        {lignes.map((x) => {
+          const { g, score, membre, origine } = x;
+          const portrait = membre !== null && Object.hasOwn(portraits, membre) ? portraits[membre] : undefined;
+          const compte = membre !== null && Object.hasOwn(insignes, membre) ? insignes[membre]!.compte : null;
+          const fiche = membre !== null && Object.hasOwn(fiches, membre) ? fiches[membre] : undefined;
+          const ouvert = ouverte === origine;
+          const rang = place(x);
+          return (
+            <li key={origine} data-ouvert={ouvert ? "" : undefined} data-banniere={portrait?.banniere ? "membre" : undefined} data-testid="rejeu-bilan-carte">
+              <button type="button" class="re-rang tnum" aria-expanded={ouvert} onClick={() => setOuverte(ouvert ? null : origine)}>
+                <em>{rang}</em>
+                <TeteDuReplay portrait={portrait} ombre={ombre} />
+                <span class="re-nom">
+                  <b>{g.nom ?? "Un Gaulois"}</b>
+                  <small>
+                    {compte && (
+                      <span class="re-niveau" title={`${accountLabel(compte)} (compte, tout le jeu, aujourd'hui)`}>
+                        <NiveauEmblem account={compte} size="xs" />
+                        <span aria-hidden="true">{accountShort(compte).level}</span>
+                        <span class="sr-only">{accountLabel(compte)} aujourd'hui, tout le jeu</span>
+                      </span>
+                    )}
+                    {g.eliminations > 0 && ` a éliminé ${g.eliminations}`}
+                  </small>
+                </span>
+                <strong class="re-utilite" data-tri={tri === null ? "" : undefined}>
+                  {score.utilite ?? "—"}
+                  <span class="sr-only">{score.utilite === null ? " pas de score d'utilité" : " d'utilité"}</span>
+                </strong>
+                {colonnes.map((a) => {
+                  const part = score.parts[a];
+                  const pour100 = part === null ? null : Math.round(part * 100);
+                  return (
+                    <span key={a} class="re-part" data-axe={a} data-tri={tri === a ? "" : undefined} data-titre={score.titres.includes(a) ? "" : undefined} title={score.titres.includes(a) ? NOM_DU_TITRE[a] : undefined} data-testid={a === "artillerie" ? "rejeu-bilan-artillerie" : undefined}>
+                      <span class="sr-only">{NOM_DE_LA_COLONNE[a]}</span>
+                      <b>{pour100 === null ? "—" : `${pour100} %`}</b>
+                      <i aria-hidden="true" style={{ "--w": `${pour100 ?? 0}%` }} />
+                    </span>
+                  );
+                })}
+              </button>
+              {ouvert && (
+                <div class="re-detail">
+                  <span class="re-scene ps-decor" data-rarete={portrait?.rarete ?? undefined} style={portrait?.banniere ? { "--im": `url("${portrait.banniere}")` } : undefined} aria-hidden="true">
+                    <img class={portrait ? "ps-gaulois" : "ps-gaulois ps-sans"} src={(portrait ?? ombre).image} style={{ "--l": (portrait ?? ombre).largeur }} alt="" />
+                  </span>
+                  <ul class="tnum">
+                    {colonnes.map((a) => (
+                      <li key={a} data-axe={a}>
+                        <IconeDAxe axe={a} />
+                        <span>
+                          {nombresDeLAxe(g, a)}
+                          {score.titres.includes(a) && (
+                            <b>
+                              <IconeDeTitre axe={a} />
+                              {NOM_DU_TITRE[a]}
+                            </b>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {score.utilite !== null && (
+                    /* Le repère du milieu est la part moyenne d'un Gaulois de la partie, 100. */
+                    <div class="re-moyenne" aria-hidden="true">
+                      <i style={{ width: `${Math.min(100, Math.round((score.utilite / JAUGE_MAX) * 100))}%` }} />
+                      <p>
+                        <span>0</span>
+                        <span>moyenne, 100</span>
+                        <span>le double</span>
+                      </p>
+                    </div>
+                  )}
+                  {fiche && (
+                    <a class="ps-bouton ps-bouton-sobre" href={`${base}/membres/${encodeURIComponent(fiche)}`}>
+                      Voir sa fiche
+                    </a>
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ol>
-      <p class="bilan-note">
+      <p class="re-bilan-note">
         {classes
           ? `Le pourcentage est la part du joueur dans le total des Gaulois. La place de départ, les dons reçus et une élimination précoce pèsent sur ce score.${artillerie ? " L'artillerie ne compte pas dans l'utilité." : ""}`
           : bilan.gaulois.length < 2

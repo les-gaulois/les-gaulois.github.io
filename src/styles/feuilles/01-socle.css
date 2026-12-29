@@ -708,12 +708,6 @@ main .card:hover::before {
   animation: frontier 2.4s linear infinite;
 }
 
-.hero-glow {
-  position: absolute;
-  inset: -12%;
-  background: radial-gradient(closest-side, rgb(11 95 255 / 0.1), transparent);
-}
-
 /* Scènes : chaque grande section a son propre décor. Profondeur par la couleur, sans ombre. */
 .stage {
   position: relative;
@@ -1123,9 +1117,6 @@ main .card:hover::before {
 }
 .reveal {
   animation: reveal 0.5s ease-out backwards;
-}
-.float {
-  animation: float 7s ease-in-out infinite;
 }
 .tribar {
   transform-origin: left;
@@ -2088,11 +2079,6 @@ main .fx-in,
     transform: translateY(14px);
   }
 }
-@keyframes float {
-  50% {
-    transform: translateY(-12px);
-  }
-}
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -2658,7 +2644,7 @@ main:has(.onglets-menu-bouton[aria-expanded="true"]) {
    prend le reste de la largeur, comme un panneau d'administration (pilote, 15 novembre 2026, d'après celui de MEE6). Ce
    sont les onglets eux-mêmes, en colonne, avec leur icône : le menu déroulant se cache. Plus étroit, rien ne change.
    Une partie masquée (hidden) n'a pas de place dans la grille : la partie ouverte est seule dans la colonne de droite.
-   Le chemin (« ~/direction ») est un vrai texte, caché aux lecteurs d'écran : le Gaulois compagnon ne se pose pas dessus. */
+   Le chemin (« ~/direction ») est décoratif, caché aux lecteurs d'écran. */
 .onglets-chemin {
   display: none;
 }
@@ -3445,10 +3431,8 @@ main:has(.onglets-menu-bouton[aria-expanded="true"]) {
 /* Le guerrier en relief sur la page blanche (choix du pilote sur planche, 14 novembre 2026, « Relief », parmi cinq essais ;
    un disque sombre derrière lui a été refusé : « je veux que ce soit fondu »). Son blanc reste blanc, sans aucun fond :
    une ombre serrée et une ombre douce, de la couleur de l'écriture, le détachent de la page comme un gaufrage. Avant,
-   son blanc s'écrivait avec la couleur de l'écriture, marine, et le guerrier se lisait bleu, noir, rouge. L'ombre est
-   dite une fois, ici, pour le dessin et pour la toile du guerrier de l'accueil. */
-.console-logo,
-.holo {
+   son blanc s'écrivait avec la couleur de l'écriture, marine, et le guerrier se lisait bleu, noir, rouge. */
+.console-logo {
   --logo-relief: drop-shadow(0 0 1px color-mix(in srgb, var(--ecriture) 90%, transparent)) drop-shadow(0 2px 3px color-mix(in srgb, var(--ecriture) 45%, transparent));
 }
 .console-logo {

@@ -78,7 +78,6 @@ export default function LaCourse({ course, porteurs, ombre }: Props) {
     id = requestAnimationFrame(pas);
     return () => cancelAnimationFrame(id);
     // `jour` n'est lu qu'au départ.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [joue]);
 
   const rejouer = (): void => {

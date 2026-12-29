@@ -268,8 +268,8 @@ export function Onglets({
       }}
     >
       {debut}
-      {/* En colonne, sur grand écran : le chemin des parties, comme en tête de la liste du menu (« ~/direction »). Un vrai
-          texte, pour que le Gaulois compagnon ne se pose pas dessus ; décoratif, caché aux lecteurs d'écran. Masqué ailleurs. */}
+      {/* En colonne, sur grand écran : le chemin des parties, comme en tête de la liste du menu (« ~/direction »). Décoratif,
+          caché aux lecteurs d'écran. Masqué ailleurs. */}
       {colonne && (
         <span class="onglets-chemin" aria-hidden="true">
           ~/{prefix}

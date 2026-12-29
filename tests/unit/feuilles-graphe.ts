@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { FEUILLES } from "../../src/lib/feuilles";
+import { sceneDeLaPage } from "../../src/lib/scenes-des-pages";
 
 // ---------- Les morceaux ----------
 
@@ -838,7 +839,7 @@ export type AttributsHtml = Record<string, string | undefined>;
 /**
  * Les attributs de <html> d'une page, d'après les propriétés écrites telles quelles sur sa balise <Base> et la règle de
  * Base.astro (voir le test qui la relit) : `theme` donne data-theme, `cadre` data-ecran, `ambiance` data-ambiance et, en console, data-console ;
- * data-lettres vaut « onciale » partout sauf au QG et à la Direction. Une propriété calculée (`theme={…}`) reste inconnue :
+ * data-grande-scene ne vaut que pour les pages de src/lib/scenes-des-pages.ts ; data-lettres vaut « onciale » partout sauf au QG et à la Direction. Une propriété calculée (`theme={…}`) reste inconnue :
  * la page est alors jugée sur ses mots, comme pour tout autre attribut.
  */
 export function attributsHtmlDe(route: string, page: string): AttributsHtml {
@@ -868,6 +869,7 @@ export function attributsHtmlDe(route: string, page: string): AttributsHtml {
     html["data-ambiance"] = ambiance;
     html["data-console"] = ambiance === "console" ? "terminal" : undefined;
   }
+  html["data-grande-scene"] = sceneDeLaPage(route) ? "" : undefined;
   html["data-lettres"] = ["/qg", "/direction"].includes(route) ? undefined : "onciale";
   return html;
 }

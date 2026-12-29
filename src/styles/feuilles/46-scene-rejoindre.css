@@ -1,0 +1,450 @@
+/* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
+@reference "./01-socle.css";
+/* ---------- Rejoindre : le Gaulois gris du milieu, c'est toi ---------- */
+.rj-page {
+  /* La taille d'une case des Gaulois de la ligne. */
+  --rj-k: 2.9px;
+}
+.rj-venir {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(22.5rem, 0.8fr);
+  align-items: center;
+  gap: 1.25rem 3.75rem;
+  min-height: min(calc(100svh - 7rem), 68rem);
+  padding-top: 1.25rem;
+  padding-bottom: calc(var(--rj-k) * 92);
+}
+.rj-appel .page-tete {
+  padding-block: 1rem 0;
+}
+[data-grande-scene] .rj-appel .page-tete .page-title {
+  /* Un mot par ligne, jamais coupé. */
+  width: min-content;
+  max-width: none;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+  font-size: clamp(2.875rem, 7.6vw, 8.25rem);
+  line-height: 0.95;
+}
+.rj-sous {
+  margin-top: 0.75rem;
+  font-size: clamp(1.1875rem, 1.6vw, 1.5rem);
+}
+.rj-actes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+  text-shadow: none;
+}
+.rj-guide {
+  margin-top: 1rem;
+  font-size: 1.0625rem;
+}
+.rj-guide a,
+.rj-note a {
+  color: inherit;
+  text-decoration-color: #ffffff99;
+}
+.rj-pas {
+  display: grid;
+  gap: 0.625rem;
+}
+.rj-pas li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.125rem;
+  padding: 0.875rem 1.125rem;
+  transition:
+    translate 0.2s,
+    background-color 0.2s;
+}
+.rj-pas li:hover {
+  translate: -6px 0;
+}
+.rj-pas li:has([aria-pressed="true"]) {
+  background-color: #1b2a66;
+  translate: -10px 0;
+}
+.rj-pas button {
+  flex: none;
+  width: 3.125rem;
+  height: 3.125rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: #26346e;
+  color: var(--sur-couleur);
+  font: 700 1.6875rem / 1 var(--ac-pixels);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+/* Toute la ligne se touche. */
+.rj-pas button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.rj-pas [data-fait] button {
+  background: #dc1c35;
+}
+.rj-pas h2 {
+  font: 700 clamp(1.1875rem, 1.6vw, 1.5625rem) / 1.15 var(--ac-pixels);
+}
+.rj-pas p {
+  margin-top: 0.1875rem;
+  color: #c0c9e2;
+}
+.rj-ligne {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  width: max-content;
+  translate: -50% 0;
+  pointer-events: none;
+}
+.rj-ligne > .ps-gaulois {
+  --k: var(--rj-k);
+  margin-inline: calc(var(--rj-k) * -4);
+}
+.rj-toi {
+  --n: 0;
+  --k: calc(var(--rj-k) * 1.24);
+  position: relative;
+  margin-inline: 0.5rem;
+}
+.rj-couleurs {
+  position: absolute;
+  inset: auto 0 0;
+  clip-path: inset(calc(100% - var(--n) * 25%) 0 0);
+  transition: clip-path 0.6s;
+}
+.rj-toi b {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 0.25rem);
+  left: 50%;
+  translate: -50% 0;
+  padding: 0.5625rem 1rem;
+  border-radius: 0.5625rem;
+  background: #f4f7ff;
+  color: #0a1230;
+  font: 700 1.375rem / 1 var(--ac-pixels);
+  white-space: nowrap;
+}
+.rj-toi b::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% 0;
+  border: 0.5rem solid transparent;
+  border-top-color: #f4f7ff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.fx-off) .rj-toi[data-pret] {
+    animation: rj-saut 0.7s cubic-bezier(0.3, 0, 0.4, 1);
+  }
+}
+@keyframes rj-saut {
+  40% {
+    translate: 0 -2.75rem;
+  }
+}
+.rj-part {
+  margin-top: clamp(3.5rem, 6vw, 6rem);
+}
+.rj-part > .section-title {
+  margin-bottom: 1.5rem;
+}
+.rj-ensemble {
+  display: grid;
+  grid-template-columns: minmax(16rem, 0.5fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 1.25rem 2.5rem;
+  padding: 1.875rem 2.125rem 0;
+}
+.rj-taux {
+  padding-bottom: 1.875rem;
+  font-size: 1.1875rem;
+}
+.rj-taux strong {
+  display: block;
+  font: 700 clamp(4rem, 6.6vw, 8.5rem) / 1 var(--ac-pixels);
+  white-space: nowrap;
+}
+.rj-taux small {
+  color: #c0c9e2;
+  font-size: 1rem;
+}
+.rj-huit {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+}
+.rj-huit button {
+  display: grid;
+  flex: 1 1 0;
+  justify-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 1.25rem 0 0;
+  border: 0;
+  background: none;
+  color: var(--sur-couleur);
+  cursor: pointer;
+}
+.rj-huit button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.rj-huit b {
+  font: 700 1.3125rem / 1.2 var(--ac-pixels);
+  white-space: nowrap;
+}
+.rj-huit .ps-gaulois {
+  --k: clamp(1.2px, 0.139vw, 2.8px);
+  margin-inline: -1.25rem;
+  filter: grayscale(1) brightness(0.45);
+  transition:
+    filter 0.25s,
+    translate 0.25s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.rj-huit [data-la] .ps-gaulois {
+  filter: none;
+}
+.rj-huit [aria-pressed="true"] .ps-gaulois {
+  translate: 0 -0.625rem;
+}
+.rj-huit [aria-pressed="true"] b {
+  color: #ffcb3a;
+}
+.rj-note {
+  margin-top: 0.875rem;
+  text-shadow: var(--ps-lire);
+}
+.rj-attend {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+.rj-attend a {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  color: var(--sur-couleur);
+  text-decoration: none;
+  transition: translate 0.2s;
+}
+.rj-attend a:hover {
+  translate: 0 -5px;
+}
+.rj-lieu {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  height: clamp(12rem, 16vw, 22rem);
+}
+.rj-lieu .ps-gaulois {
+  --k: clamp(1.7px, 0.146vw, 3.2px);
+  margin-inline: calc(var(--k) * -4);
+}
+.rj-attend b {
+  display: block;
+  padding: 1.125rem 1.375rem 0.125rem;
+  font: 700 1.75rem / 1.1 var(--ac-pixels);
+}
+.rj-attend small {
+  display: block;
+  padding: 0 1.375rem 1.375rem;
+  color: #c0c9e2;
+  font-size: 1.0625rem;
+}
+.rj-mots {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 52rem;
+  padding: 1.25rem 1.5rem;
+}
+@media (min-width: 120rem) {
+  .rj-page {
+    --rj-k: 3.8px;
+  }
+}
+@media (max-width: 53.75rem) {
+  .rj-page {
+    --rj-k: 1.5px;
+  }
+  .rj-venir {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    padding-bottom: 11.5rem;
+  }
+  .rj-actes > a {
+    flex: 1 1 auto;
+  }
+  .rj-ligne > .ps-gaulois:is(:first-child, :last-child) {
+    display: none;
+  }
+  .rj-toi b {
+    padding: 0.4375rem 0.6875rem;
+    font-size: 1.0625rem;
+  }
+  .rj-ensemble {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.25rem 1rem 0;
+  }
+  .rj-taux {
+    padding-bottom: 0;
+  }
+  .rj-attend {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Sur un téléphone, les huit passent en deux rangs de quatre : chacun se touche du doigt. */
+@media (max-width: 40rem) {
+  .rj-huit {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .rj-huit .ps-gaulois {
+    --k: 1.4px;
+  }
+}
+@media (scripting: none) {
+  .rj-taux > [hidden] {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rj-page :is(li, a, img, button) {
+    transition: none;
+  }
+}
+.fx-off .rj-page :is(li, a, img, button) {
+  transition: none;
+}
+
+/* ---------- Mon compte : la porte à deux battants, puis les écrans du compte ---------- */
+/* La garde et la phrase d'accueil ne sont là que devant la porte. Le temps de lire la session, la garde garde sa place sans
+   se montrer : un membre connecté ne la voit pas passer. */
+.co-garde,
+.co-accueil {
+  display: none;
+}
+.co-page:has([data-testid="signed-out"]) .co-accueil {
+  display: block;
+  font-size: clamp(1.1875rem, 1.6vw, 1.5rem);
+}
+.co-page:has(:is([data-testid="signed-out"], [data-testid="auth-not-open"])) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 1.5rem clamp(1.5rem, 4vw, 4.375rem);
+  min-height: min(calc(100svh - 7rem), 60rem);
+  padding-block: 1.25rem;
+}
+.co-page:has(:is([data-testid="signed-out"], [data-testid="auth-not-open"])) .co-garde {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+/* Devant la porte, le titre est à la place qu'il a une fois connecté : il ne bouge pas quand la session est lue. */
+.co-page:has([data-testid="signed-out"]) {
+  align-items: stretch;
+  min-height: 0;
+  padding-block: 0 1.25rem;
+}
+.co-page:has([data-testid="signed-out"]) > :first-child {
+  display: flex;
+  flex-direction: column;
+}
+.co-page:has([data-testid="signed-out"]) .co-garde {
+  margin-top: auto;
+}
+.co-page:has([data-testid="signed-out"]) .co-corps {
+  padding-top: clamp(1.75rem, 4vw, 3.25rem);
+}
+.co-page:has([inert] [data-testid="signed-out"]) :is(.co-garde, .co-accueil) {
+  visibility: hidden;
+}
+.co-garde .ps-gaulois {
+  --k: clamp(2.4px, 0.208vw, 4px);
+  margin-inline: calc(var(--k) * -5);
+}
+.co-corps {
+  min-width: 0;
+}
+.co-corps :is([data-testid="signed-out"], [data-testid="auth-not-open"]) {
+  max-width: none;
+  padding: clamp(1.25rem, 3vw, 2.875rem);
+}
+.co-corps [data-testid="signed-out"] > h2 {
+  font-size: clamp(1.625rem, 2.4vw, 2.25rem);
+}
+.co-corps [data-testid="signed-out"] :is(.btn, form > div) {
+  width: 100%;
+  max-width: none;
+}
+.co-corps [data-testid="signed-out"] > div > .btn {
+  min-height: 3.5rem;
+  font-size: 1.1875rem;
+}
+.co-corps #code-discord {
+  min-height: 3.5rem;
+  font-size: 1.375rem;
+  letter-spacing: 0.12em;
+}
+.co-corps [data-testid="code-login"] {
+  margin-top: 1.5rem;
+}
+/* Les boutons de la refonte, dans tous les écrans du compte. */
+.co-corps .btn {
+  border-radius: 0.625rem;
+  font-family: var(--ac-pixels);
+  font-variant-ligatures: none;
+}
+.co-corps .btn-primary {
+  background: #dc1c35;
+}
+.co-corps .btn-primary:hover {
+  background: #b9142a;
+}
+.co-corps .btn-ghost {
+  border-color: #ffffff66;
+  background: #0a1230e6;
+}
+.co-corps .btn-ghost:hover {
+  background: #22306a;
+}
+.co-corps [data-testid="account-name"] {
+  font: 700 clamp(1.5rem, 2.4vw, 2.125rem) / 1.15 var(--ac-pixels);
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+}
+/* Posés à même le paysage : les trois étapes, l'effacement du compte et une attente ou une panne prennent leur bloc. */
+.co-corps :is(.arrivee-etapes, [data-testid="delete-account"]),
+.co-corps > astro-island > :is(p, .form-problem) {
+  padding: 1.125rem 1.25rem;
+  border-radius: 1rem;
+  background: var(--ps-verre);
+  box-shadow: inset 0 0 0 1px var(--ps-filet);
+}
+@media (max-width: 53.75rem) {
+  .co-page:has(:is([data-testid="signed-out"], [data-testid="auth-not-open"])) {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .co-page:has([data-testid="signed-out"]) .co-corps {
+    padding-top: 0;
+  }
+  .co-garde .ps-gaulois {
+    --k: 1.6px;
+  }
+}

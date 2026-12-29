@@ -196,15 +196,16 @@ test("« Les plus utiles » montre le classement général des bilans publiés, 
   } else {
     const lignes = page.getByTestId("utiles-ligne");
     await expect(lignes).toHaveCount(classement.length);
-    // Douze cartes d'emblée, la suite dans un repli (revue du 18 novembre 2026) : 13 écrans sur téléphone sinon.
-    if (classement.length > 12) {
-      await expect(page.getByTestId("utiles-suite").locator("summary")).toHaveText(`Voir les ${classement.length - 12} suivants`);
-      await expect(lignes.nth(12)).toBeHidden();
-      await page.getByTestId("utiles-suite").locator("summary").click();
-      await expect(lignes.nth(12)).toBeVisible();
-    } else {
-      await expect(page.getByTestId("utiles-suite")).toHaveCount(0);
+    // Dix lignes d'emblée, la suite d'un bouton : treize écrans sur téléphone sinon.
+    await hydrated(page);
+    const suite = page.getByTestId("utiles-suite");
+    if (classement.length > 10) {
+      await expect(suite).toHaveText(`Voir les ${classement.length - 10} suivants`);
+      await expect(lignes.nth(10)).toBeHidden();
+      await suite.click();
+      await expect(lignes.nth(10)).toBeVisible();
     }
+    await expect(suite).toHaveCount(0);
     await expect(lignes.first()).toContainText(classement[0]!.nom);
     await expect(lignes.first()).toContainText("d'utilité");
     await expect(lignes.first().getByRole("link", { name: classement[0]!.nom })).toHaveAttribute("href", /\/membres\//);
@@ -314,7 +315,7 @@ test.describe("le vrai lecteur du jeu", () => {
     await expect.poll(() => recus(page)).toEqual([[new URL(page.url()).origin, { gal: "pause" }]]);
   });
 
-  test("une partie qui a le replay du jeu ne montre que lui, au cadre de la forme de sa carte", async ({ page }, testInfo) => {
+  test("une partie qui a le replay du jeu ne montre que lui, au cadre de la forme de sa carte", async ({ page }) => {
     await page.goto(`/revoir?partie=${avecJeu!.partie}`);
     await hydrated(page);
     const cadre = page.getByTestId("rejeu-jeu-cadre");
@@ -325,9 +326,11 @@ test.describe("le vrai lecteur du jeu", () => {
     expect(avecJeu!.forme).not.toBeNull();
     const forme = formeDuFilm(avecJeu!.partie);
     expect(avecJeu!.forme!).toBeCloseTo(forme, 3);
-    // Sur un téléphone, une carte très large garde 18 rem de haut (classement et frise du jeu) : le cadre est alors moins large
-    // que la carte, jamais plus (la carte le remplit en débordant sur les côtés, sans gris).
-    if (testInfo.project.name === "mobile" && boite.height <= 18 * 16 + 1 && forme > boite.width / boite.height) expect(boite.height).toBeCloseTo(18 * 16, 0);
+    // Une carte très large garde 18 rem de haut (classement et frise du jeu) : le cadre est alors moins large qu'elle. Une carte
+    // haute s'arrête à la hauteur de l'écran (29 décembre 2026) : le cadre est alors plus large. Entre les deux, sa forme exacte.
+    const voulue = boite.width / forme;
+    if (voulue < 18 * 16) expect(boite.height).toBeCloseTo(18 * 16, 0);
+    else if (boite.height < voulue - 2) expect(boite.height).toBeGreaterThanOrEqual(Math.min(voulue, page.viewportSize()!.height * 0.65));
     else expect(boite.width / boite.height).toBeCloseTo(forme, 1);
   });
 
