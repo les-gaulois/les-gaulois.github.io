@@ -36,6 +36,9 @@ export default function CourbesDesRivaux({ course: { dates, coureurs } }: { cour
     <div class="ps-verre ps-graphe" data-graphique>
       <div
         class="ps-graphe-defile"
+        tabIndex={0}
+        role="group"
+        aria-label="Les courbes, à faire défiler sur un petit écran"
         onPointerLeave={() => setVise(null)}
         onPointerMove={(e) => {
           const r = e.currentTarget.querySelector("svg")!.getBoundingClientRect();

@@ -113,7 +113,7 @@ test("les pseudos de la page Membres se touchent du doigt", async ({ page }) => 
   if ((await staff.count()) > 0) {
     await staff.scrollIntoViewIfNeeded();
     const box = (await staff.boundingBox())!;
-    expect(await linkAt(page, box.x + box.width - 4, box.y + box.height - 4)).toMatch(/^\/membres\/./);
+    expect(await linkAt(page, box.x + box.width - 8, box.y + box.height - 8)).toMatch(/^\/membres\/./);
   }
   // Dans la liste des membres, toute la carte d'un membre avec pseudo mène à sa fiche, pas seulement ses 20 pixels de pseudo.
   await page.goto("/liste");

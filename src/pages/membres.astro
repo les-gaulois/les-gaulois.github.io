@@ -10,6 +10,7 @@ import { loadMembers, loadMeta, loadRanked } from "../lib/data";
 import { fmtCount, fmtDay, fmtInt } from "../lib/format";
 import { gauloisDeDepart } from "../lib/gaulois-montres";
 import { portraitDuGaulois } from "../lib/gaulois-site";
+import { arrivesEnTrenteJours } from "../lib/members";
 import { parisParts } from "../lib/time";
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -26,9 +27,7 @@ const image = (id: string | null) => {
   return p ? { ...p, image: `${base}${p.image}`, sans: false } : { ...ombre, sans: true };
 };
 const nommes = list.filter((m) => m.username && m.publicId);
-// Trente jours avant le relevé de la liste, pas avant la construction du site.
-const depuis = new Date(new Date(stored?.fetchedAt ?? 0).getTime() - 30 * 86_400_000).toISOString();
-const arrives = list.filter((m) => m.joinedAt >= depuis).length;
+const arrives = stored ? arrivesEnTrenteJours(list, stored.fetchedAt) : 0;
 const derniers = [...nommes].sort((a, b) => b.joinedAt.localeCompare(a.joinedAt)).slice(0, 8);
 /** La troupe : ceux qui ont créé leur Gaulois, les plus victorieux devant, sur trois rangs. */
 const troupe = nommes.filter((m) => portraitDuGaulois(m.publicId)).sort((a, b) => (b.team?.wins ?? 0) - (a.team?.wins ?? 0)).slice(0, 51);

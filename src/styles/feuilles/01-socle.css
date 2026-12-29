@@ -2021,10 +2021,6 @@ header a:hover img {
   white-space: nowrap;
   pointer-events: none;
 }
-[data-fx-logo] {
-  cursor: pointer;
-  user-select: none;
-}
 .fx-toggle[aria-pressed="true"] .fx-icon-pause,
 .fx-toggle[aria-pressed="false"] .fx-icon-play {
   display: none;

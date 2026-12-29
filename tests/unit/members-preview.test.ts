@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { membersPreview } from "../../src/components/MembersTable";
 import { loadMembers } from "../../src/lib/data";
-import { sortMembers } from "../../src/lib/members";
+import { arrivesEnTrenteJours, sortMembers } from "../../src/lib/members";
 import type { StoredMember } from "../../src/lib/schemas";
 
 const member = (publicId: string | null, wins: number | null, username: string | null = publicId): StoredMember => ({
@@ -40,5 +40,12 @@ describe("membersPreview", () => {
     const preview = membersPreview(data);
     expect(preview.count).toBe(data.members.length);
     expect(preview.first).toEqual(sortMembers(data.members, "wins", "desc").slice(0, 30));
+  });
+});
+
+describe("arrivesEnTrenteJours", () => {
+  it("compte jusqu'à trente jours avant le relevé de la liste", () => {
+    const arrive = (joinedAt: string): StoredMember => ({ ...member("m", 1), joinedAt });
+    expect(arrivesEnTrenteJours([arrive("2026-12-29T08:00:00.000Z"), arrive("2026-11-29T10:00:00.000Z"), arrive("2026-11-29T09:59:59.000Z")], "2026-12-29T10:00:00.000Z")).toBe(2);
   });
 });

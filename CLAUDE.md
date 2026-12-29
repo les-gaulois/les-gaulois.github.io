@@ -128,7 +128,7 @@ Le détail de chaque règle et son histoire : `docs/CARTE-DU-PROJET.md`, « Le v
 - La loterie, « le podium d'abord » : les trois cases des lots où le gagnant paraît devant sa bannière, la ligne des parts en ruban, sans or pour les billets achetés, et les règles dans un pli, pas en étiquettes en haut de l'écran.
 - Le hall vivant, scènes à la place des tuiles (`docs/design/49-…`) ; ni « Graver » ni « Ce soir je joue ».
 - Les huit paysages animés derrière le jeu (15 minutes chacun) : pas de retour à la bannière et aux collines.
-- L'accueil et les pages en scènes (`docs/design/51-…`, `52-…`), sans Gaulois promeneur.
+- L'accueil et les pages en scènes (`docs/design/51-…`, `53-…`), sans guerrier ni promeneur.
 - /gaulois en GIF paysage avec niveau et flamme : ni image fixe seule, ni format en hauteur.
 - Le journal « Entre Gaulois » nomme les vrais pseudos (tag du clan seulement s'il est au classement officiel), jamais « Gaulois 1 » ni « un adversaire » ; pas les embargos.
 - Le calcul de l'utilité ne change pas sans refaire l'essai contre le hasard (`scripts/essai-utilite.ts`) ; le score envoyé après chaque victoire reprend le calcul du bilan, jamais refait à part.

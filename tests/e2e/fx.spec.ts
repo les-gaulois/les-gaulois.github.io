@@ -259,7 +259,8 @@ test.describe("à la souris", () => {
     await centerOnScreen(stage);
     await blocksSettled(page);
     const box = (await stage.boundingBox())!;
-    await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.2, { steps: 4 });
+    // La gazette est plus haute que l'écran : le curseur va dans sa partie visible, sous l'en-tête.
+    await page.mouse.move(box.x + box.width * 0.85, Math.max(box.y + box.height * 0.2, 140), { steps: 4 });
     await expect.poll(() => stage.evaluate((el: HTMLElement) => el.style.transform)).toContain("perspective");
     expect(await stage.evaluate((el: HTMLElement) => el.style.getPropertyValue("--spot"))).toBe("1");
     // Plus de surbrillance depuis le 13 novembre 2026 (remarque transmise par le pilote) : ni halo dessiné sous le curseur,
@@ -410,7 +411,7 @@ test.describe("à la souris", () => {
     expect(seen).toHaveLength(2);
     expect(Number(seen[1]!.replace(/\D/g, ""))).toBeLessThan(Number(seen[0]!.replace(/\D/g, "")));
     // Un seul texte : celui qu'on voit est celui que lisent les lecteurs d'écran.
-    await expect(page.locator("dd .sr-only")).toHaveCount(0);
+    await expect(value.locator(".sr-only")).toHaveCount(0);
   });
 
   test("la heatmap réagit : réticule, infobulle et onde au clic", async ({ page }) => {

@@ -107,7 +107,7 @@ const attend = [
               {suite(6, 8).map((p, i) => {
                 const n = i + 1;
                 return (
-                  <button type="button" data-n={n} data-la={n <= depart ? "" : undefined} aria-pressed={n === depart ? "true" : "false"} aria-label={n === 8 ? "8 Gaulois et plus" : `${n} Gaulois`} disabled={!tailles.some((t) => n >= t.de && n <= t.a)}>
+                  <button type="button" data-n={n} data-la={n <= depart ? "" : undefined} aria-pressed={n === depart ? "true" : "false"} aria-label={n === 8 ? "8 et plus, Gaulois" : `${n} Gaulois`} disabled={!tailles.some((t) => n >= t.de && n <= t.a)}>
                     <b>{n === 8 ? "8 et plus" : n}</b>
                     <img class="ps-gaulois" src={p.image} width={p.largeur} height={p.hauteur} style={`--l:${p.largeur}`} alt="" loading="lazy" decoding="async" />
                   </button>

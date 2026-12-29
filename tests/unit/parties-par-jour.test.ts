@@ -31,4 +31,11 @@ describe("le plus utile d'une partie", () => {
     expect(lePlusUtile([gaulois(null, 30), gaulois("Nocxs", 10)])).toBeNull();
     expect(lePlusUtile([gaulois("Athos", 0), gaulois("Nocxs", 0)])).toBeNull();
   });
+
+  it("ne publie jamais le nom porté dans la partie par un membre sans pseudo public", () => {
+    const anonyme = (or: number): GauloisDuBilan => ({ ...gaulois("NomDePartie", or), enPartie: true });
+    expect(lePlusUtile([anonyme(30), gaulois("Nocxs", 10)])).toBeNull();
+    expect(lePlusUtile([anonyme(10), gaulois("Nocxs", 10)])).toBeNull();
+    expect(lePlusUtile([gaulois("Nocxs", 30), anonyme(10)])).toEqual({ noms: ["Nocxs"], utilite: 150 });
+  });
 });

@@ -48,7 +48,7 @@ function Barres({ liste, parMois }: { liste: Barre[]; parMois: boolean }) {
         <span class="ps-graphe-cle" style={{ "--c": "#3987e5" }}>Victoires</span>
         <span class="ps-graphe-cle" style={{ "--c": "#e8415a" }}>Défaites</span>
       </figcaption>
-      <div class="ps-graphe-defile" onPointerLeave={() => setVise(null)}>
+      <div class="ps-graphe-defile" tabIndex={0} role="group" aria-label="Le graphique, à faire défiler sur un petit écran" onPointerLeave={() => setVise(null)}>
         <svg viewBox={`0 0 ${L} ${H}`} role="img" aria-label={`Victoires et défaites ${parMois ? "par mois" : "par jour"}`}>
           <path d={`M20 ${sol}H${L - 20}`} stroke="#33437f" />
           {liste.map((b, i) => {

@@ -70,8 +70,8 @@ const nouveautesMarker = newsMarker(loadNouveautes());
 // taillée (sans marches d'escalier) pour les petits textes. Le QG et la Direction gardent Outfit, dans leur style Terminal.
 // Voir « Typographie » dans docs/DESIGN.md.
 const lettresOnciale = !["/qg", "/direction"].includes(path);
-// La barre du navigateur en thème clair : le fond de la page (blanc, à peine bleuté au QG, à peine rosé à la Direction).
-const themeColorClair = theme === "rouge" ? (ambiance === "console" ? "#FFF9F9" : "#FFFFFF") : ambiance === "console" && !lettresOnciale ? "#F6F8FD" : "#FFFFFF";
+// La barre du navigateur en thème clair : le fond de la page (le marine d'une page en scène, blanc, à peine bleuté au QG, à peine rosé à la Direction).
+const themeColorClair = scene ? "#16254F" : theme === "rouge" ? (ambiance === "console" ? "#FFF9F9" : "#FFFFFF") : ambiance === "console" && !lettresOnciale ? "#F6F8FD" : "#FFFFFF";
 // Une page en scène écrit tout en « GAL Pixels » : elle ne charge pas l'onciale.
 const onciale = lettresOnciale && !scene
   ? [

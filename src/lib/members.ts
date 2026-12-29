@@ -167,3 +167,9 @@ export function placeOf(members: readonly StoredMember[], member: StoredMember):
     lead: behind ? wins - (behind.team?.wins ?? 0) : null,
   };
 }
+
+/** Ceux de la liste arrivés dans les trente jours avant son relevé (pas avant la construction du site). */
+export function arrivesEnTrenteJours(membres: readonly StoredMember[], releve: string): number {
+  const depuis = new Date(new Date(releve).getTime() - 30 * 86_400_000).toISOString();
+  return membres.filter((m) => m.joinedAt >= depuis).length;
+}

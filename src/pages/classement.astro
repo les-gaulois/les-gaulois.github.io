@@ -20,6 +20,7 @@ const me = findClan(clans, clan.tag);
 const near = neighbours(clans, clan.tag);
 const points = (ecart: number) => {
   const p = Math.round(ecart);
+  if (p === 0 && ecart > 0) return "moins d'un point";
   return `${fmtInt(p)} ${p > 1 ? "points" : "point"}`;
 };
 ---

@@ -1,6 +1,5 @@
 /**
- * Les visages Discord à côté des pseudos, sur les pages du site : podiums de l'accueil et de la gazette, records des joueurs,
- * encadrement de la page Membres, fiche d'un membre. Et, sur la porte du QG de l'accueil, ce qui attend les membres.
+ * Les visages Discord à côté des pseudos, sur les pages du site : podiums de la gazette (sans Gaulois), fiche d'un membre. Et, sur la porte du QG de l'accueil, ce qui attend les membres.
  *
  * Rien de tout cela n'est écrit dans les pages publiées : elles ne portent que des emplacements vides, `[data-face="pseudo"]`
  * et `[data-qg-waiting]`. Un pseudo porté par plusieurs membres n'a pas d'emplacement (`singlePseudos`). Le navigateur d'un

@@ -205,6 +205,9 @@ export default function RejeuPartie({ parties, enAttente, jours, base, portraits
     };
   }, [plein]);
 
+  // Une autre partie choisie pendant le plein écran (retour arrière du navigateur) : la page revient, avec ses boutons.
+  useEffect(() => sortir, [partie]);
+
   if (partie === null) return null;
 
   /** Un message à la place du replay, avec le lien vers OpenFront quand l'écran ne le donne pas déjà. */
@@ -321,7 +324,7 @@ export default function RejeuPartie({ parties, enAttente, jours, base, portraits
             {jeuEtat === "absent" && probleme("Le replay de cette partie n'est pas disponible pour l'instant", null)}
             {jeuEtat === "erreur" && probleme("Le replay n'a pas pu être chargé", null, true)}
           </div>
-          {!enPanne && (
+          {(!enPanne || plein) && (
             <div class="re-barre">
               {!plein && (
                 <>
@@ -343,7 +346,7 @@ export default function RejeuPartie({ parties, enAttente, jours, base, portraits
                   {infos.bilan && choixDuCote("bilan", "Bilan")}
                 </div>
               )}
-              <button ref={boutonPlein} type="button" class="ps-bouton" disabled={!pret} onClick={() => (plein ? sortir() : void entrer())} data-testid="rejeu-plein-ecran">
+              <button ref={boutonPlein} type="button" class="ps-bouton" disabled={!pret && !plein} onClick={() => (plein ? sortir() : void entrer())} data-testid="rejeu-plein-ecran">
                 {plein ? "Quitter" : "Plein écran"}
                 {plein && <span class="sr-only"> le plein écran</span>}
               </button>

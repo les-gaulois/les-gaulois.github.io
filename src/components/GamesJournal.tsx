@@ -180,7 +180,7 @@ export default function GamesJournal({ src, initial, sides, base = "", films: av
   // Le bouton qui vient de servir peut disparaître : le clavier reprend à la première ligne ajoutée. Le tableau et les cartes coexistent, seul l'un des deux est visible.
   useEffect(() => {
     if (focusRow === null) return;
-    const links = [...(lines.current?.querySelectorAll<HTMLElement>('[data-testid="journal-replay"]') ?? [])].filter((a) => a.offsetParent !== null);
+    const links = [...(lines.current?.querySelectorAll<HTMLElement>('[data-testid="journal-replay"], [data-testid="journal-film"]') ?? [])].filter((a) => a.offsetParent !== null);
     links[focusRow]?.focus();
     setFocusRow(null);
   }, [focusRow]);

@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { clan } from "../../config/clan";
-import { loadMeta } from "../../src/lib/data";
+import { loadMemberResults, loadMeta } from "../../src/lib/data";
 import { fmtDate, fmtDateTime, fmtInt } from "../../src/lib/format";
 import { PORTES } from "../../src/lib/menu";
 import { SECTIONS } from "../../src/lib/nav";
@@ -80,7 +80,8 @@ test("seules les pages de l'encadrement passent au rouge", async ({ page }, test
       theme: document.documentElement.dataset.theme ?? null,
       ambiance: document.documentElement.dataset.ambiance ?? null,
       style: document.documentElement.dataset.console ?? null,
-      background: getComputedStyle(document.body).backgroundColor,
+      // Une page en scène met son fond sur <html>, sous son paysage.
+      background: getComputedStyle(document.documentElement.hasAttribute("data-grande-scene") ? document.documentElement : document.body).backgroundColor,
       bar: document.querySelector('meta[name="theme-color"]')?.getAttribute("content") ?? "",
     }));
   };
@@ -107,7 +108,9 @@ test("seules les pages de l'encadrement passent au rouge", async ({ page }, test
   // carte ») : ni ambiance ni style Terminal, le bleu des autres pages (« mieux fondre avec les codes couleur »).
   expect(await look("/carte")).toEqual(blue);
   for (const path of [...PAGES.filter((path) => path !== "/carte" && path !== "/debuter"), "/compte", "/confidentialite"]) {
-    expect(await look(path), path).toEqual(blue);
+    // Les pages en grandes scènes (29 décembre 2026) : le marine de la nuit, que la barre du navigateur reprend.
+    const enScene = await page.goto(path).then(() => page.evaluate(() => document.documentElement.hasAttribute("data-grande-scene")));
+    expect(await look(path), path).toEqual(enScene ? { ...blue, background: "rgb(22, 37, 79)", bar: "#16254F" } : blue);
   }
 });
 
@@ -527,7 +530,8 @@ test("un pseudo de podium ou un tag de clan tient dans sa pierre et sur sa piste
     await page.setViewportSize({ width, height: 900 });
     await ouvrir("/records");
     const pierres = await depassements('[data-testid="podium-row"]');
-    expect(pierres.length, `/records à ${width} px`).toBeGreaterThan(0);
+    // Les podiums viennent des parties de chaque membre (.cache/member-games/), que la collecte seule possède.
+    if (Object.keys(loadMemberResults()).length > 0) expect(pierres.length, `/records à ${width} px`).toBeGreaterThan(0);
     for (const m of pierres) expect(m.pire, `« ${m.texte} », /records à ${width} px`).toBeLessThanOrEqual(0.5);
     await ouvrir("/rivaux");
     const noms = page.getByTestId("couloir").locator(".rv-nom b");
@@ -606,7 +610,7 @@ test("parcours principal", async ({ page }, testInfo) => {
   const arrivees = [...members.members].map((m: { joinedAt: string }) => m.joinedAt).sort();
   await expect(memberRows.first()).toContainText(fmtDate(arrivees.at(-1)!));
   // Un emblème de la clé des prestiges ne garde que ses membres, et le menu le dit.
-  await page.getByTestId("prestige-colors").getByRole("button", { name: /Prestige 1\s*\d/ }).click();
+  await page.getByTestId("prestige-colors").getByRole("button", { name: /Prestige 1\s\d/ }).click();
   const prestige1 = members.members.filter((m: { account?: { prestige: number; legend: boolean } | null }) => m.account?.prestige === 1 && !m.account.legend).length;
   await expect(page.getByTestId("member-count")).toContainText(`${fmtInt(prestige1)} résultat`);
   await expect(page.getByRole("combobox", { name: "Prestige" })).toHaveValue("1");
@@ -702,6 +706,8 @@ test("en thème sombre, chaque page passe les contrôles d'accessibilité", asyn
   test.skip(testInfo.project.name !== "desktop", "Mêmes couleurs sur mobile.");
   test.slow();
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+  // Le site du vrai lecteur n'est jamais joint pendant les tests (comme dans revoir.spec.ts) : son contenu est celui du jeu.
+  await page.route(/^https:\/\/[a-z0-9-]+\.github\.io\/jeu\//, (r) => r.fulfill({ status: 200, contentType: "text/html", body: '<!doctype html><html lang="fr"><title>Replay du jeu</title></html>' }));
   for (const path of [...PAGES, "/direction", "/compte", "/confidentialite"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");

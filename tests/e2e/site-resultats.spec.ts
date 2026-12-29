@@ -55,7 +55,7 @@ test("le classé ne publie que des décomptes, à part du classement des clans",
   }
   const ranked = JSON.parse(readFileSync("data/ranked.json", "utf8"));
   // Ses précisions sont dans le repli unique de la page, sous son nom.
-  const note = page.getByTestId("reading-note").locator('[data-note-bloc="Membres présents au classé"]');
+  const note = page.getByTestId("reading-note").locator('[data-note-bloc="Dans les 100 premiers du classé"]');
   await expect(note).toContainText("ne compte pas dans le score du clan");
   await expect(note).toContainText("ces nombres sont donc des minimums");
   await expect(panels).toHaveCount(3);
@@ -81,12 +81,14 @@ test("la course avec les voisins part du premier relevé", async ({ page }) => {
     await expect(race).toHaveCount(0);
     return;
   }
-  await expect(page.getByTestId("reading-note").locator('[data-note-bloc="La course avec nos voisins"]')).toContainText("L'API ne donne pas le passé du classement");
+  await expect(page.getByTestId("reading-note").locator('[data-note-bloc="Nos voisins au classement"]')).toContainText("L'API ne donne pas le passé du classement");
   const gaps = race.getByTestId("voisin");
   // Le clan au-dessus et les deux en dessous, s'ils existent.
   await expect(gaps).toHaveCount(lb.clans.filter((_: unknown, i: number) => i !== me && i >= me - 1 && i <= me + 2).length);
-  await race.getByText("Voir le tableau des écarts").click();
-  await expect(race.getByRole("table").locator("tbody tr")).toHaveCount(readdirSync("data/rivals").length);
+  // Le tableau est un repli en bas de la page.
+  const tableau = page.locator("details").filter({ has: page.locator("summary", { hasText: "Voir le tableau des écarts" }) });
+  await tableau.locator("summary").click();
+  await expect(tableau.getByRole("table").locator("tbody tr")).toHaveCount(readdirSync("data/rivals").length);
 });
 
 // Le 10 novembre 2026, à la demande du pilote : la page Records ne garde que les joueurs et les records ; Nos rivaux perd le bloc des face-à-face.
@@ -194,7 +196,7 @@ test("le comparateur met côte à côte deux clans de la liste officielle, sans 
     if (inRace.includes(rival.clanTag.toUpperCase())) {
       await expect(block.getByTestId("compare-gap")).toHaveCount(0);
       await expect(block.getByTestId("compare-gap-race")).toContainText(`[${rival.clanTag}]`);
-      await expect(block.getByTestId("compare-gap-race").getByRole("link", { name: "la course avec nos voisins" })).toHaveAttribute("href", "#race-title");
+      await expect(block.getByTestId("compare-gap-race").getByRole("link", { name: "nos voisins au classement" })).toHaveAttribute("href", "#race-title");
       await expect(page.locator("#race-title")).toHaveCount(1);
       await expect(block.getByRole("heading", { name: /^Écart de score avec/ })).toHaveCount(0);
       await expect(block.getByTestId("compare-gap-table")).toHaveCount(0);
@@ -397,7 +399,7 @@ test("le journal montre les dernières parties, avec leur replay et des filtres"
     await more.focus();
     await more.press("Enter");
     await expect(line).toHaveCount(Math.min(rows.length, shown * 2));
-    await expect(page.locator(":focus")).toHaveAttribute("href", replayUrl(rows[shown]?.id ?? ""));
+    await expect(page.locator(":focus")).toHaveAttribute("href", new RegExp(`(?:/game/|partie=)${rows[shown]!.id}$`));
   }
   await expect(page.getByTestId("map-names-credit")).toBeVisible();
   await expect(page.locator("footer").getByRole("link", { name: "Dernières parties" })).toHaveAttribute("href", /\/parties$/);
@@ -475,9 +477,9 @@ test("un record qui vient de tomber est marqué sur la page Records et dans la g
 test("la page Records cite les joueurs qui détiennent un record, avec leurs chiffres, et aucune photo pour un visiteur", async ({ page }) => {
   const records = playerRecords(loadMemberWeeks(), loadMembers());
   const shown = [
-    records.bestWeek && { value: fmtCount(records.bestWeek.value, "victoire"), holders: records.bestWeek.holders },
-    records.busiestWeek && { value: fmtCount(records.busiestWeek.value, "partie"), holders: records.busiestWeek.holders },
-    records.mostWins && { value: fmtCount(records.mostWins.value, "victoire"), holders: records.mostWins.holders },
+    records.mostWins && { value: records.mostWins.value, quoi: /^victoires? en tout$/, holders: records.mostWins.holders },
+    records.bestWeek && { value: records.bestWeek.value, quoi: /^victoires? en une semaine$/, holders: records.bestWeek.holders },
+    records.busiestWeek && { value: records.busiestWeek.value, quoi: /^parties? en une semaine$/, holders: records.busiestWeek.holders },
   ].filter((r) => r !== null);
   await page.goto("/records");
   // La couverture des semaines reste écrite ; le périmètre et la réserve sur le niveau sont dans le repli.
@@ -487,7 +489,8 @@ test("la page Records cite les joueurs qui détiennent un record, avec leurs chi
   await expect(tiles).toHaveCount(shown.length);
   for (const [i, record] of shown.entries()) {
     const tile = tiles.nth(i);
-    await expect(tile).toContainText(record.value);
+    await expect(tile.locator("strong")).toHaveText(fmtInt(record.value));
+    await expect(tile.getByRole("heading")).toHaveText(record.quoi);
     for (const holder of record.holders) {
       if (holder.username) await expect(tile.getByRole("link", { name: holder.username, exact: true })).toHaveAttribute("href", `/membres/${encodeURIComponent(holder.id)}`);
       else await expect(tile).toContainText("un membre sans pseudo public");
