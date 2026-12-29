@@ -96,7 +96,7 @@
 :root[data-lettres="onciale"][data-ambiance="console"] .page-title {
   text-shadow: none;
 }
-:root[data-lettres="onciale"][data-ambiance="console"][data-console="terminal"] :is(.icone-partie, .guide-icone, .guide-plan-icone, .guide-pion-vif) {
+:root[data-lettres="onciale"][data-ambiance="console"][data-console="terminal"] .icone-partie {
   filter: none;
 }
 :root[data-lettres="onciale"] .console-curseur {

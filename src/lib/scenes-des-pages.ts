@@ -26,7 +26,6 @@ export const SCENES_DES_PAGES: Readonly<Record<string, SceneDePage>> = {
   "/revoir": nuit("p8-lac"),
   "/parties": nuit("p8-lac"),
   "/activite": nuit("p1-camp"),
-  "/gazette": nuit("p3-falaises"),
   "/nouveautes": nuit("p7-nuages"),
   "/rejoindre": jour("p1-camp"),
   "/compte": nuit("p1-camp"),

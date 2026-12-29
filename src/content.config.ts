@@ -8,7 +8,7 @@ const groupes = GROUPES.map((g) => g.id) as [GroupeId, ...GroupeId[]];
 const icones = Object.keys(ICONES_PARTIES) as [IconePartieNom, ...IconePartieNom[]];
 
 /**
- * Les chapitres du guide du clan, sur /debuter : un chapitre par fichier de content/guide-clan/. L'en-tête porte ce
+ * Les chapitres du guide du clan, pour la commande Discord /guide : un chapitre par fichier de content/guide-clan/. L'en-tête porte ce
  * qu'un débutant lit d'abord (le nom court, l'essentiel, le bloc à essayer, l'encadré) ; le texte sous l'en-tête, ce
  * qui se déplie ensuite, « Détails et formules ». Tout vient du Guide Gaulois : rien ne s'écrit à la place du clan.
  */

@@ -1117,7 +1117,7 @@ test.describe("film de la carte", () => {
     while (moments.some((frame) => frame > seen && frame <= seen + 30)) seen++;
     const lastSeen = film.frames[seen - 1];
     const expected = filmResume(film.frames, lastSeen.at, "2026-10-01T10:05:00.000Z")!;
-    const old = { at: "2026-10-01T10:00:00.000Z", rank: null, score: null, games: 0, wins: 0, pixels: lastSeen.gal, mapRank: null, mapAt: lastSeen.at, members: null, gazette: null };
+    const old = { at: "2026-10-01T10:00:00.000Z", rank: null, score: null, games: 0, wins: 0, pixels: lastSeen.gal, mapRank: null, mapAt: lastSeen.at, members: null };
     await page.addInitScript((state) => localStorage.setItem("gal-visite", state), JSON.stringify({ baseline: old, latest: old, since: "2026-10-01T10:05:00.000Z", seenAt: "2026-10-01T10:05:00.000Z" }));
     await page.goto("/carte");
     await expect(playButton(page)).toContainText("Pause", { timeout: 8000 });

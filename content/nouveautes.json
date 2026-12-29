@@ -1,6 +1,16 @@
 [
   {
     "date": "2026-12-29",
+    "kind": "ameliore",
+    "title": "Un site plus simple, sans la gazette ni le guide",
+    "body": "La gazette et le guide du clan quittent le site. Sur Discord, le bilan du lundi et la commande /guide restent. Le Gaulois de la semaine est maintenant sur la page Membres.",
+    "link": {
+      "label": "Voir les membres",
+      "href": "/membres"
+    }
+  },
+  {
+    "date": "2026-12-29",
     "kind": "nouveau",
     "rank": "top",
     "title": "L'armée des Gaulois charge sur l'accueil",
@@ -1502,11 +1512,7 @@
     "date": "2026-11-22",
     "kind": "ameliore",
     "title": "Le Gaulois de la semaine dans la gazette",
-    "body": "Le Gaulois que l'équipe gauloise met à l'honneur pour la semaine paraît maintenant en haut de la gazette, avec son mot.",
-    "link": {
-      "href": "/gazette",
-      "label": "La gazette"
-    }
+    "body": "Le Gaulois que l'équipe gauloise met à l'honneur pour la semaine paraît maintenant en haut de la gazette, avec son mot."
   },
   {
     "date": "2026-11-22",
@@ -2423,11 +2429,7 @@
     "date": "2026-11-16",
     "kind": "nouveau",
     "title": "Les Gaulois à côté des pseudos",
-    "body": "Le Gaulois d'un membre qui a créé le sien paraît à côté de son pseudo : dans la gazette, qui gagne un podium, sur les records, sur Membres et sur les dernières parties à revoir.",
-    "link": {
-      "href": "/gazette",
-      "label": "Lire la gazette"
-    }
+    "body": "Le Gaulois d'un membre qui a créé le sien paraît à côté de son pseudo : dans la gazette, qui gagne un podium, sur les records, sur Membres et sur les dernières parties à revoir."
   },
   {
     "date": "2026-11-16",
@@ -2950,11 +2952,7 @@
     "kind": "ameliore",
     "rank": "minor",
     "title": "Des icônes en couleurs",
-    "body": "Dans le guide du clan et les menus du QG et de la Direction, chaque icône a sa couleur, du rouge au rose, sur une petite case de la même couleur.",
-    "link": {
-      "href": "/debuter",
-      "label": "Ouvrir le guide"
-    }
+    "body": "Dans le guide du clan et les menus du QG et de la Direction, chaque icône a sa couleur, du rouge au rose, sur une petite case de la même couleur."
   },
   {
     "date": "2026-11-14",
@@ -3666,11 +3664,7 @@
     "kind": "ameliore",
     "rank": "minor",
     "title": "Les blocs à déplier, tous pareils",
-    "body": "Sauf à la Direction, tout ce qui se déplie a l'allure de « Détails et formules » du guide : une ligne, et un « + » au bout. « Précédent » et « Suivant » du guide ont aussi le même dessin.",
-    "link": {
-      "href": "/debuter",
-      "label": "Voir le guide"
-    }
+    "body": "Sauf à la Direction, tout ce qui se déplie a l'allure de « Détails et formules » du guide : une ligne, et un « + » au bout. « Précédent » et « Suivant » du guide ont aussi le même dessin."
   },
   {
     "date": "2026-11-13",
@@ -3723,11 +3717,7 @@
     "kind": "ameliore",
     "rank": "minor",
     "title": "Le guide du clan en console, comme la Carte",
-    "body": "Le guide du clan prend le style console de la Carte et du QG : écran de terminal, fenêtres en traits doubles, une ligne de commande par chapitre. Textes et chiffres restent en blanc et en gris.",
-    "link": {
-      "href": "/debuter",
-      "label": "Ouvrir le guide"
-    }
+    "body": "Le guide du clan prend le style console de la Carte et du QG : écran de terminal, fenêtres en traits doubles, une ligne de commande par chapitre. Textes et chiffres restent en blanc et en gris."
   },
   {
     "date": "2026-11-12",
@@ -3817,11 +3807,7 @@
     "kind": "ameliore",
     "rank": "top",
     "title": "Le guide du clan, chapitre par chapitre, avec des essais",
-    "body": "Le guide du clan se lit un chapitre à la fois : l'essentiel en quelques phrases, puis un essai à manipuler (attaque, croissance, bâtiments, bateaux, trains). Les fiches par mode sont retirées.",
-    "link": {
-      "href": "/debuter",
-      "label": "Ouvrir le guide"
-    }
+    "body": "Le guide du clan se lit un chapitre à la fois : l'essentiel en quelques phrases, puis un essai à manipuler (attaque, croissance, bâtiments, bateaux, trains). Les fiches par mode sont retirées."
   },
   {
     "date": "2026-11-12",
@@ -4277,11 +4263,7 @@
     "date": "2026-11-09",
     "kind": "nouveau",
     "title": "Les Gaulois de la semaine sur l'accueil",
-    "body": "L'accueil nomme les joueurs : le podium des victoires de la semaine, les records et les arrivées. Les plus actifs et les paliers franchis s'y ajoutent dès que le robot les a relevés.",
-    "link": {
-      "href": "/gazette",
-      "label": "Lire la gazette"
-    }
+    "body": "L'accueil nomme les joueurs : le podium des victoires de la semaine, les records et les arrivées. Les plus actifs et les paliers franchis s'y ajoutent dès que le robot les a relevés."
   },
   {
     "date": "2026-11-09",
@@ -4341,11 +4323,7 @@
     "date": "2026-11-08",
     "kind": "nouveau",
     "title": "La semaine en cours et la belle partie d'hier",
-    "body": "La gazette montre la semaine qui n'est pas finie, arrêtée à la dernière collecte et comparée à la semaine d'avant à la même heure. L'accueil donne la partie d'hier avec le plus de Gaulois.",
-    "link": {
-      "href": "/gazette",
-      "label": "Lire la gazette"
-    }
+    "body": "La gazette montre la semaine qui n'est pas finie, arrêtée à la dernière collecte et comparée à la semaine d'avant à la même heure. L'accueil donne la partie d'hier avec le plus de Gaulois."
   },
   {
     "date": "2026-11-08",
@@ -4444,11 +4422,7 @@
     "kind": "ameliore",
     "rank": "minor",
     "title": "La gazette ne compte que les victoires de la semaine",
-    "body": "Le bloc « Le plus de victoires » de la gazette, sur le site comme dans son image pour Discord, ne retient que les victoires de la semaine, jamais celles de tous les temps.",
-    "link": {
-      "href": "/gazette",
-      "label": "Lire la gazette"
-    }
+    "body": "Le bloc « Le plus de victoires » de la gazette, sur le site comme dans son image pour Discord, ne retient que les victoires de la semaine, jamais celles de tous les temps."
   },
   {
     "date": "2026-11-07",
@@ -4461,11 +4435,7 @@
     "date": "2026-11-07",
     "kind": "nouveau",
     "title": "La gazette sur Discord",
-    "body": "Le site peut poster la gazette sur Discord le lundi matin, en image aux couleurs du clan : chiffres de la semaine, carte, classement, arrivées et podium, avec un bouton vers le site.",
-    "link": {
-      "href": "/gazette",
-      "label": "Lire la gazette"
-    }
+    "body": "Le site peut poster la gazette sur Discord le lundi matin, en image aux couleurs du clan : chiffres de la semaine, carte, classement, arrivées et podium, avec un bouton vers le site."
   },
   {
     "date": "2026-11-07",
@@ -4531,11 +4501,7 @@
     "kind": "nouveau",
     "rank": "top",
     "title": "La gazette du clan",
-    "body": "Chaque semaine complète, du lundi au dimanche, a son édition : parties, victoires, temps forts, classement, territoire et arrivées. Ce qui n'a pas été relevé s'écrit « Pas de données ».",
-    "link": {
-      "href": "/gazette",
-      "label": "Lire la gazette"
-    }
+    "body": "Chaque semaine complète, du lundi au dimanche, a son édition : parties, victoires, temps forts, classement, territoire et arrivées. Ce qui n'a pas été relevé s'écrit « Pas de données »."
   },
   {
     "date": "2026-11-07",
@@ -4584,11 +4550,7 @@
     "kind": "nouveau",
     "rank": "top",
     "title": "Les guides",
-    "body": "La page Guides donne les stratégies de chaque mode, adaptées du wiki d'OpenFront, et le guide du clan en 11 chapitres, tiré de ses PDF.",
-    "link": {
-      "href": "/debuter",
-      "label": "Lire les guides"
-    }
+    "body": "La page Guides donne les stratégies de chaque mode, adaptées du wiki d'OpenFront, et le guide du clan en 11 chapitres, tiré de ses PDF."
   },
   {
     "date": "2026-11-06",

@@ -129,7 +129,7 @@ test("un pseudo qui mène à une fiche a la même allure sur toutes les pages", 
   // en gras). Tous portent la classe `pseudo` : de la couleur de l'écriture (marine sur la page, blancs dans une scène
   // colorée), ambrés et soulignés au survol.
   let seen = 0;
-  for (const path of ["/", "/gazette", "/records", "/membres", "/liste"]) {
+  for (const path of ["/", "/records", "/membres", "/liste"]) {
     await page.goto(path);
     await hydrated(page);
     if (path === "/liste") await expect(page.locator("main a.pseudo").first()).toBeAttached();
@@ -327,7 +327,7 @@ test("le Gaulois d'un membre ne paraît qu'à côté de qui a créé le sien, ja
   const command = (loadMembers()?.members ?? []).filter((m) => m.role !== "member");
   await page.goto("/membres");
   await expect(page.getByTestId("command").locator(".gaulois-portrait")).toHaveCount(command.filter((m) => m.username && portraitDuGaulois(m.publicId)).length);
-  for (const path of ["/", "/gazette", "/records", "/membres", "/revoir", "/parties"]) {
+  for (const path of ["/", "/records", "/membres", "/revoir", "/parties"]) {
     await page.goto(path);
     const portraits = page.locator(".gaulois-portrait");
     if (avec.size === 0) await expect(portraits).toHaveCount(0);

@@ -2,7 +2,7 @@
  * La gazette : le bilan de chaque semaine complète, du lundi au dimanche à Paris, écrit à partir des seules données collectées.
  * Aucun commentaire ni jugement : les phrases ne font que dire les chiffres et leur date, et ce qui n'a pas été relevé reste absent, jamais à zéro.
  */
-import { fmtCount, fmtDate, fmtDay, fmtInt, fmtPct, fmtPoints, fmtRank, fmtScore } from "./format";
+import { fmtCount, fmtDay, fmtPct, fmtPoints, fmtRank } from "./format";
 import { clanRecords, type ClanRecords } from "./results";
 import type { TerritoryReading } from "./clanmap/days";
 import { namedWeekActive, namedWeekMilestones, namedWeekPlayers, type WeekActivePlayer, type WeekMilestonePlayer, type WeekPlayer, type WeekTop } from "./week-players";
@@ -152,30 +152,9 @@ export function playersPeriod({ from, to, players, playersSince }: Pick<GazetteE
   return start <= from ? "de la semaine" : `du ${fmtDay(start)} au ${fmtDay(to)}`;
 }
 
-/**
- * Les précisions d'une édition (« Comment lire ces chiffres »), un paragraphe par partie présente. Sur la page de la gazette,
- * celles de toutes les éditions se réunissent dans un seul repli, en bas : `gazetteNotes`.
- */
-export function editionNotes({ highlights, players, active, milestones, territory }: Pick<GazetteEdition, "highlights" | "players" | "active" | "milestones" | "territory">): string[] {
-  const notes = ["Parties publiques en équipe jouées avec le tag, du lundi au dimanche, heure de Paris."];
-  if (highlights) notes.push("Temps forts : tous joueurs du clan confondus, une série mêle donc plusieurs groupes et s'arrête au dimanche. Le nombre de Gaulois compte aussi ceux partis avant la fin. Une partie jouée seul contre des robots n'est pas comptée.");
-  if (players) {
-    const tiers = milestones && milestones.length > 0 ? " Les paliers sont ceux de la page Membres, à partir de 100 victoires." : "";
-    notes.push(`Le plus de victoires${active ? " et de parties" : ""} : en équipe sous le tag, entre deux relevés de la liste des membres, parmi les membres avec pseudo présents aux deux et encore dans le clan. Cela compte d'abord le temps de jeu : ce n'est pas un classement de niveau.${tiers}`);
-  }
-  if (territory) notes.push("La carte des clans compte des pixels peints : ce n'est pas le classement des clans.");
-  return notes;
-}
-
-/** Les précisions de plusieurs éditions : chaque paragraphe une seule fois, dans l'ordre où il apparaît d'abord. */
-export const gazetteNotes = (editions: Parameters<typeof editionNotes>[0][]): string[] => [...new Set(editions.flatMap(editionNotes))];
-
 /** Ce que compte le podium, puis d'où viennent les chiffres : pour le message Discord, dans la description de son image et dans son texte de secours. */
 export const PODIUM_METHOD = "Victoires en équipe sous le tag entre deux relevés, membres avec pseudo présents aux deux.";
 export const DATA_SOURCE = "Données publiques d'OpenFront.";
-
-/** Les éditions précédentes montrées d'abord sur la page de la gazette : les plus anciennes restent dans la page, repliées ensemble. */
-export const GAZETTE_RECENT_EDITIONS = 6;
 
 export const weekLabel = ({ from, to }: Pick<GazetteEdition, "from" | "to">) => `du ${fmtDay(from)} au ${fmtDay(to)} ${to.slice(0, 4)}`;
 
@@ -196,44 +175,6 @@ export function standingSentence(standing: GazetteEdition["standing"], tag: stri
   const { start, end } = standing;
   if (!start) return end.rank === null ? `[${tag}] est hors de la liste officielle le ${endingOn(end.date)}` : `[${tag}] est ${fmtRank(end.rank)} au classement officiel le ${endingOn(end.date)}`;
   return `Au classement officiel, [${tag}] est ${rankWords(start.rank)} le ${fmtDay(start.date)} et ${rankWords(end.rank)} le ${endingOn(end.date)}`;
-}
-
-/** Les lignes du panneau du classement. */
-export function standingDetails({ start, end }: Evolution<HistorySnapshot>): string[] {
-  // Le rang de fin est écrit en grand juste au-dessus : la ligne en donne la date, puis le rang du début, sans le redire.
-  // Même rang au début : « comme le … », sans le répéter. Hors de la liste au début : dit à part, « contre hors de la liste »
-  // ne se lit pas.
-  const before = !start ? null : start.rank === end.rank ? `, comme le ${endingOn(start.date)}` : start.rank === null ? ` ; hors de la liste le ${endingOn(start.date)}` : `, contre ${rankWords(start.rank)} le ${endingOn(start.date)}`;
-  const ranks = before !== null ? `le ${fmtDay(end.date)}${before}` : `Seul relevé de la semaine : le ${endingOn(end.date)}`;
-  if (end.score === null) return [ranks];
-  return [ranks, start && start.score !== null ? `Score : ${fmtScore(start.score)}, puis ${fmtScore(end.score)}.` : `Score : ${fmtScore(end.score)}.`];
-}
-
-/** Les lignes du panneau de la carte des clans. */
-export function territoryDetails({ start, end }: Evolution<TerritoryReading>): string[] {
-  const now = end.rank === null ? `pixels le ${endingOn(end.date)}` : `pixels le ${fmtDay(end.date)}, ${fmtRank(end.rank)} sur la carte.`;
-  if (!start) return [now];
-  const diff = end.pixels - start.pixels;
-  return [now, `${fmtInt(start.pixels)} pixels le ${fmtDay(start.date)}, soit ${diff < 0 ? "−" : "+"}${fmtInt(Math.abs(diff))}.`];
-}
-
-/** Pourquoi le classement manque : `first` est la date de son tout premier relevé. */
-export function standingGap(first: string | null, to: string): string {
-  if (first !== null && first <= to) return "Aucun relevé du classement cette semaine-là.";
-  return first ? `L'API ne donne pas le passé du classement : il est relevé depuis le ${endingOn(first)}` : "L'API ne donne pas le passé du classement.";
-}
-
-/** Pourquoi le territoire manque : `first` est la date de son tout premier relevé. */
-export function territoryGap(first: string | null, to: string): string {
-  if (first !== null && first <= to) return "Aucun relevé du territoire cette semaine-là.";
-  return first ? `Le territoire est relevé depuis le ${endingOn(first)}` : "Le territoire n'est pas encore relevé.";
-}
-
-/** Pourquoi les arrivées manquent : `membersAt` est l'heure de relevé de la liste des membres. */
-export function arrivalsGap(membersAt: string | null, to: string): string {
-  if (!membersAt) return "La liste des membres n'a pas encore été relevée.";
-  if (parisParts(membersAt).date <= to) return `La liste des membres date du ${fmtDate(membersAt)} : elle ne couvre pas encore toute cette semaine.`;
-  return "La liste officielle ne connaît pas d'arrivée aussi ancienne.";
 }
 
 /** Ce qui change par rapport à la semaine d'avant. `null` : rien à comparer. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recentRecordKeys, recordDate, weekRecordKeys } from "../../src/lib/records-battus";
+import { recentRecordKeys, recordDate } from "../../src/lib/records-battus";
 import type { ClanRecords } from "../../src/lib/results";
 
 const records: ClanRecords = {
@@ -26,17 +26,5 @@ describe("recentRecordKeys", () => {
   it("ne dit rien sans records ni collecte", () => {
     expect(recentRecordKeys(null, "2026-11-08T08:53:00.000Z").size).toBe(0);
     expect(recentRecordKeys(records, null).size).toBe(0);
-  });
-});
-
-describe("weekRecordKeys", () => {
-  it("reconnaît un record de la semaine qui est aussi celui de tout l'historique", () => {
-    const week: ClanRecords = { ...records, bestDay: { date: "2026-11-05", wins: 12, games: 30 }, mostTeams: { teams: 8, players: 50, at: "2026-11-04T18:00:00.000Z" } };
-    expect([...weekRecordKeys(week, records)]).toEqual(["streak", "biggestGroup"]);
-  });
-  it("n'en fait pas un record quand la semaine ne fait qu'égaler un ancien", () => {
-    const week: ClanRecords = { ...records, streak: { wins: 7, endedAt: "2026-11-07T10:00:00.000Z" } };
-    expect(weekRecordKeys(week, records).has("streak")).toBe(false);
-    expect(weekRecordKeys(null, records).size).toBe(0);
   });
 });

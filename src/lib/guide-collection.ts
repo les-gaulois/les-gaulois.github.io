@@ -1,7 +1,7 @@
 import { getCollection } from "astro:content";
 import type { GuideChapter } from "./commandes-image";
 
-/** Les chapitres du guide du clan, dans l'ordre de la page /debuter, pour les images de la commande /guide. */
+/** Les chapitres du guide du clan, dans l'ordre de leur numéro, pour les images de la commande /guide. */
 export async function guideChapters(): Promise<GuideChapter[]> {
   return (await getCollection("guideClan"))
     .sort((a, b) => a.data.order - b.data.order)

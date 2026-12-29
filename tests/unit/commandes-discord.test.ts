@@ -129,12 +129,12 @@ describe("les images des commandes", () => {
     const words = card.texts.map((t) => t.text).join(" ");
     for (const phrase of [...CHAPTER.essentiel, CHAPTER.retenir!.texte]) for (const word of plainPhrase(phrase).split(/\s+/)) expect(words).toContain(word);
     expect(card.texts.find((t) => t.text === "Ratio :")?.font).toBe("strong");
-    expect(textsOf(card)).toContain("les-gaulois.github.io/debuter");
+    expect(textsOf(card)).toContain("les-gaulois.github.io/rejoindre");
     expect(guideImageAlt(CHAPTER)).not.toContain("**");
     expect(guideImageAlt(CHAPTER)).toContain("Ratio : les troupes du défenseur");
   });
 
-  it("/guide : les repères du bloc, comme sur la page, ou l'essai à faire sur le site", () => {
+  it("/guide : les repères du bloc, et plus aucun essai à faire sur le site, dont la page est retirée", () => {
     const text = textsOf(guideCard(CHAPTER, SITE, measure));
     expect(text).toContain("Valeurs de terrain à connaître");
     expect(text).toContain("Plaine :");
@@ -142,8 +142,8 @@ describe("les images des commandes", () => {
     expect(text).toContain("(Lent)");
     expect(guideImageAlt(CHAPTER)).toContain("Montagne : Encore plus coûteux (Lent).");
     const essai = textsOf(guideCard(ESSAI, SITE, measure));
-    expect(essai).toContain("À essayer sur le site :");
-    expect(essai).toContain("Repères de paiement, avant multiplicateur");
+    expect(essai).not.toContain("sur le site");
+    expect(guideImageAlt(ESSAI)).not.toContain("sur le site");
     // Sans phrase d'entrée, le titre n'est écrit qu'une fois, en haut.
     expect(essai.split("Les bateaux de trade").length - 1).toBe(1);
   });
@@ -228,7 +228,7 @@ describe("l'index des commandes", () => {
   it("se relit tel quel par la fonction code-discord", () => {
     const clanEntry = { image: "/generated/accueil.png?v=abcdef012345", alt: "[GAL] Les Gaulois. 2e au classement officiel.", page: "/classement" };
     const index = commandIndex(commandImages(INPUT, measure), clanEntry, "2026-11-12T20:00:00.000Z");
-    expect(index.guide).toEqual([expect.objectContaining({ id: "03-attaque", court: "L'attaque", page: "/debuter#chapitre-03-attaque" })]);
+    expect(index.guide).toEqual([expect.objectContaining({ id: "03-attaque", court: "L'attaque", page: "/rejoindre" })]);
     expect(index.rivaux.map((r) => [r.tag, r.rank, r.page])).toEqual([
       ["UN", 1, "/rivaux"],
       ["LUX", 3, "/rivaux"],

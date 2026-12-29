@@ -1,18 +1,17 @@
 import { useEffect, useState } from "preact/hooks";
 import { fmtDate } from "../lib/format";
-import { hasNewGazette, nextVisitState, readVisitState, VISIT_KEY, visitLines, type VisitSnapshot } from "../lib/visite";
+import { nextVisitState, readVisitState, VISIT_KEY, visitLines, type VisitSnapshot } from "../lib/visite";
 
 interface View {
   since: string;
   lines: string[];
-  gazette: boolean;
 }
 
 /**
  * Le résumé de l'accueil pour celui qui revient. À la première visite, ou si rien n'a changé, il n'affiche rien.
  * Sans stockage dans le navigateur, il n'affiche rien non plus : le reste de la page ne dépend pas de lui.
  */
-export default function SinceLastVisit({ snapshot, gazetteHref }: { snapshot: VisitSnapshot; gazetteHref: string }) {
+export default function SinceLastVisit({ snapshot }: { snapshot: VisitSnapshot }) {
   const [view, setView] = useState<View | null>(null);
 
   useEffect(() => {
@@ -20,8 +19,7 @@ export default function SinceLastVisit({ snapshot, gazetteHref }: { snapshot: Vi
       const state = nextVisitState(readVisitState(localStorage.getItem(VISIT_KEY)), snapshot, new Date());
       localStorage.setItem(VISIT_KEY, JSON.stringify(state));
       const lines = visitLines(state.baseline, snapshot);
-      const gazette = hasNewGazette(state.baseline, snapshot);
-      if (lines.length > 0 || gazette) setView({ since: fmtDate(state.since), lines, gazette });
+      if (lines.length > 0) setView({ since: fmtDate(state.since), lines });
     } catch {
       // Stockage indisponible : pas de résumé, sans gêner le reste de la page.
     }
@@ -35,11 +33,6 @@ export default function SinceLastVisit({ snapshot, gazetteHref }: { snapshot: Vi
         {view.lines.map((line) => (
           <li key={line} data-testid="since-line">{line}</li>
         ))}
-        {view.gazette && (
-          <li data-testid="since-gazette">
-            <a href={gazetteHref}>Une nouvelle gazette est parue.</a>
-          </li>
-        )}
       </ul>
     </section>
   );

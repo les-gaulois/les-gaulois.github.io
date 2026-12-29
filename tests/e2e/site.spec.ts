@@ -100,14 +100,10 @@ test("seules les pages de l'encadrement passent au rouge", async ({ page }, test
   expect(red.style).toBe("terminal");
   expect(red.background).not.toBe(blue.background);
   expect(red.background).toBe(rgbOf(red.bar));
-  // Le guide du clan est une console depuis le 12 novembre 2026 (« comme la Carte »), sans le rouge de l'encadrement. Depuis
-  // le 13 novembre, son fond est celui du site, et non plus celui du Terminal (« garder la même DA […] sur TOUT le
-  // site ») : blanc depuis le thème clair du 14 novembre, et la barre du navigateur le reprend.
-  expect(await look("/debuter")).toEqual({ theme: null, ambiance: "console", style: "terminal", background: blue.background, bar: blue.bar });
   // La page Carte n'est plus une console depuis le 13 novembre 2026 au soir (« j'aime pas trop le design hacker sur la
   // carte ») : ni ambiance ni style Terminal, le bleu des autres pages (« mieux fondre avec les codes couleur »).
   expect(await look("/carte")).toEqual(blue);
-  for (const path of [...PAGES.filter((path) => path !== "/carte" && path !== "/debuter"), "/compte", "/confidentialite"]) {
+  for (const path of [...PAGES.filter((path) => path !== "/carte"), "/compte", "/confidentialite"]) {
     // Les pages en grandes scènes (29 décembre 2026) : le marine de la nuit, que la barre du navigateur reprend.
     const enScene = await page.goto(path).then(() => page.evaluate(() => document.documentElement.hasAttribute("data-grande-scene")));
     expect(await look(path), path).toEqual(enScene ? { ...blue, background: "rgb(22, 37, 79)", bar: "#16254F" } : blue);
@@ -254,7 +250,7 @@ test("les pages en scène écrivent leurs titres en pixels, la Carte en onciale 
   expect(publique.chargees).toContain("GAL Onciale Cases");
   expect(polices.some((p) => p.endsWith("/onciale-cases.woff2"))).toBe(true);
   // Les petits titres d'une page en scène, dans la même écriture que les grands.
-  await page.goto("/gazette");
+  await page.goto("/records");
   await page.waitForLoadState("networkidle");
   expect((await familles()).petit).toBe("GAL Pixels");
   polices.length = 0;
@@ -345,8 +341,8 @@ test("les titres ont de vraies minuscules, avec une lettrine à la Carte et sans
   expect(largeurs.minuscules).toBeCloseTo(largeurTexte("classement"), 2);
   expect(largeurs.capitales).toBeCloseTo(largeurTexte("CLASSEMENT"), 2);
   expect(largeurs.minuscules).toBeLessThan(largeurs.capitales);
-  // Le guide du clan, le QG et la Direction : des capitales, pas de lettrine.
-  for (const path of ["/debuter", "/direction"]) {
+  // La Direction : des capitales, pas de lettrine.
+  for (const path of ["/direction"]) {
     await ouvrir(path);
     const enConsole = await titre("main h1");
     expect(enConsole, path).toMatchObject({ casse: "uppercase", rouge: false });
@@ -396,7 +392,6 @@ test("d'une page à l'autre d'une rubrique, le titre ne bouge pas", async ({ pag
     await page.setViewportSize({ width, height: 900 });
     const rubriques: [string, ...string[]][] = [
       ["/membres", "/liste"],
-      ["/activite", "/debuter"],
     ];
     for (const [repere, ...autres] of rubriques) {
       const attendu = await bords(repere);
@@ -406,10 +401,6 @@ test("d'une page à l'autre d'une rubrique, le titre ne bouge pas", async ({ pag
         const ici = await bords(path);
         const ou = `${path} à ${width} px`;
         expect(ici.titre, ou).toBeCloseTo(attendu.titre!, 0);
-        if (path === "/debuter") {
-          expect(ici.onglet, ou).toBeCloseTo(attendu.titre!, 0);
-          expect(ici.filet, ou).toBeCloseTo(attendu.titre!, 0);
-        }
         expect(ici.deborde, ou).toBeLessThanOrEqual(0);
       }
     }
@@ -471,7 +462,7 @@ test("le titre de la page est plus fort que les titres de ses blocs", async ({ p
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const largeur of [1440, 390]) {
     await page.setViewportSize({ width: largeur, height: 900 });
-    for (const path of ["/records", "/membres", "/rivaux", "/activite", "/gazette", "/progression"]) {
+    for (const path of ["/records", "/membres", "/rivaux", "/activite", "/progression"]) {
       await page.goto(path);
       await page.evaluate(() => document.fonts.ready);
       // Les courbes de Progression s'affichent après le chargement de la page.
@@ -620,19 +611,6 @@ test("parcours principal", async ({ page }, testInfo) => {
   await expect(page.getByText("Parties enregistrées, heure de Paris.")).toBeVisible();
   await expect(page.getByTestId("best-slot").first()).toBeVisible();
 
-  // Guide du clan : tous les chapitres sont dans la page, un seul se montre, et le sommaire ouvre le chapitre visé.
-  await page.goto("/debuter");
-  await hydrated(page);
-  await expect(page.getByTestId("guide-chapter")).toHaveCount(11);
-  await expect(page.getByTestId("guide-chapter").filter({ visible: true })).toHaveCount(1);
-  if (mobile) await page.getByRole("button", { name: /Chapitres/ }).click();
-  await page.getByRole("navigation", { name: "Chapitres du guide du clan" }).getByRole("link", { name: /Croissance/ }).click();
-  await expect(page.getByTestId("growth-chart").locator("svg")).toBeVisible();
-  // Les fiches par mode, adaptées du wiki, sont retirées depuis le 12 novembre 2026 : il ne reste que le guide du clan,
-  // et la mention de sa source sous lui.
-  await expect(page.getByTestId("guide-card")).toHaveCount(0);
-  await expect(page.getByTestId("guide-source")).toContainText("Texte réservé au clan");
-
   // Rejoindre.
   await page.goto("/rejoindre");
   await expect(page.getByTestId("join-steps").locator("li")).toHaveCount(4);
@@ -675,7 +653,7 @@ test("le bouton de l'en-tête passe du thème clair au thème sombre, et le choi
   expect(sombre.schema).toBe("dark");
 
   // Retenu : une autre page s'ouvre en sombre, à la Direction (rouge) comme ailleurs.
-  for (const [chemin, fond] of [["/debuter", "rgb(10, 18, 48)"], ["/carte", "rgb(10, 18, 48)"], ["/direction", "rgb(48, 10, 16)"]] as const) {
+  for (const [chemin, fond] of [["/carte", "rgb(10, 18, 48)"], ["/direction", "rgb(48, 10, 16)"]] as const) {
     await page.goto(chemin);
     const vu = await etat();
     expect(vu.mode, chemin).toBe("sombre");
@@ -813,27 +791,6 @@ test.describe("le plan du site", () => {
     await bouton.click();
     await menu.getByRole("link", { name: "Nos rivaux", exact: true }).click();
     await expect(page).toHaveURL(/rivaux/);
-  });
-  test("sur téléphone, les onglets tiennent sur une ligne et l'onglet ouvert y est visible", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "mobile", "La ligne qui glisse est celle du téléphone.");
-  for (const path of ["/debuter"]) {
-    await page.goto(path);
-    const ligne = page.getByTestId("section-nav");
-    const boites = await ligne.locator("a").evaluateAll((liens) => liens.map((a) => a.getBoundingClientRect().top));
-    // Une seule ligne : tous les onglets à la même hauteur.
-    expect(new Set(boites.map(Math.round)).size, path).toBe(1);
-    const nav = (await ligne.boundingBox())!;
-    const ouvert = (await ligne.locator('a[aria-current="page"]').boundingBox())!;
-    expect(ouvert.x, path).toBeGreaterThanOrEqual(nav.x - 1);
-    expect(ouvert.x + ouvert.width, path).toBeLessThanOrEqual(nav.x + nav.width + 1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBeLessThanOrEqual(0);
-  }
-});
-test("passer d'un onglet à l'autre change de page sans repasser par le menu", async ({ page }) => {
-    await page.goto("/debuter");
-    await page.getByTestId("section-nav").getByRole("link", { name: "Quand jouer" }).click();
-    await expect(page).toHaveURL(/activite/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quand jouer");
   });
   test("le pied de page donne le plan complet", async ({ page }) => {
     await page.goto("/");

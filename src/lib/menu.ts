@@ -1,8 +1,8 @@
 /**
  * Le menu du site (refonte « grandes scènes », maquette validée par le pilote le 29 décembre 2026) : les liens écrits dans
  * l'en-tête, et les trois portes illustrées du menu plein écran. Le plan complet du site (`nav.ts`) reste dans le pied de page
- * et les onglets : le menu ne montre que ce que le pilote a gardé. La gazette, le guide du clan, « Dernières parties » et la
- * carte des clans n'y sont plus, à sa demande : ne pas les y remettre sans lui demander.
+ * et les onglets : le menu ne montre que ce que le pilote a gardé. « Dernières parties » et la carte des clans n'y sont plus,
+ * à sa demande : ne pas les y remettre sans lui demander.
  */
 import type { NavPage } from "./nav";
 

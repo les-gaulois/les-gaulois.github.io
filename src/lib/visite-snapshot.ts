@@ -3,8 +3,7 @@
  * L'accueil et la page Carte écrivent le même relevé : l'un ne doit jamais faire mentir l'autre.
  */
 import { clan } from "../../config/clan";
-import { loadClanMapFilm, loadHistory, loadLeaderboard, loadMembers, loadMemberWeeks, loadMeta, loadSessions, loadTerritoryReadings } from "./data";
-import { gazetteEditions } from "./gazette";
+import { loadClanMapFilm, loadLeaderboard, loadMembers, loadMeta, loadSessions } from "./data";
 import { findClan, withOfficialRanks } from "./stats";
 import type { VisitSnapshot } from "./visite";
 
@@ -18,16 +17,6 @@ export function loadVisitSnapshot(): VisitSnapshot | null {
   const members = loadMembers();
   const film = loadClanMapFilm();
   const onMap = film?.galSummary ?? null;
-  const gazette =
-    gazetteEditions({
-      sessions,
-      history: loadHistory(),
-      territory: loadTerritoryReadings(),
-      weekTops: loadMemberWeeks().tops,
-      members,
-      archiveStart: clan.archiveStart,
-      completeThrough: meta.sessions.completeThrough,
-    })[0] ?? null;
   return {
     at: meta.lastRunAt,
     rank: me?.rank ?? null,
@@ -38,6 +27,5 @@ export function loadVisitSnapshot(): VisitSnapshot | null {
     mapRank: onMap?.rank ?? null,
     mapAt: film?.frames.at(-1)?.at ?? null,
     members: members?.total ?? null,
-    gazette: gazette?.from ?? null,
   };
 }

@@ -16,9 +16,9 @@ describe("les paysages des pages en scène", () => {
       expect(existsSync(`public/paysages/${scene.paysage}.js`), scene.paysage).toBe(true);
     }
   });
-  it("habille chaque page du plan, sauf le jeu, la Carte et le guide, qui ont leur propre écran", () => {
+  it("habille chaque page du plan, sauf le jeu et la Carte, qui ont leur propre écran", () => {
     const sans = SECTIONS.flatMap((s) => s.pages.map((p) => p.href)).filter((h) => sceneDeLaPage(h) === null);
-    expect(sans.sort()).toEqual(["/carte", "/debuter", "/village"]);
+    expect(sans.sort()).toEqual(["/carte", "/village"]);
   });
 });
 

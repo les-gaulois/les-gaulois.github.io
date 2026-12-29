@@ -1,22 +1,20 @@
-// Les résultats : classement, classé, rivaux et comparateur, records, gazette, journal des parties, progression, carte World.
+// Les résultats : classement, classé, rivaux et comparateur, records, journal des parties, progression, carte World.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { clan } from "../../config/clan";
 import { worldTerritory } from "../../src/lib/carte-monde";
-import { loadClanMapFilm, loadTerritoryReadings, loadGames, loadHistory, loadMemberResults, loadMembers, loadMemberWeeks, loadMeta, loadRivals, loadSessions } from "../../src/lib/data";
+import { loadClanMapFilm, loadGames, loadHistory, loadMemberResults, loadMembers, loadMemberWeeks, loadMeta, loadRivals, loadSessions } from "../../src/lib/data";
 import { fmtCount, fmtDateTime, fmtGap, fmtInt, fmtRank, fmtScore } from "../../src/lib/format";
 import type { LeaderboardEntry } from "../../src/lib/schemas";
 import { withOfficialRanks } from "../../src/lib/stats";
 import { firstRival } from "../../src/lib/compare";
 import { rivalSeries } from "../../src/lib/rivals";
 import { faceOffs } from "../../src/lib/games";
-import { GAZETTE_RECENT_EDITIONS, gazetteEditions, rankWords, standingDetails, territoryDetails, weekLabel } from "../../src/lib/gazette";
 import { clanJournal, JOURNAL_FIRST_ROWS, journalChoices, journalCount, NO_FILTER, replayUrl } from "../../src/lib/journal";
-import { recentRecordKeys, weekRecordKeys } from "../../src/lib/records-battus";
+import { recentRecordKeys } from "../../src/lib/records-battus";
 import { playerPodiums, podiumDates } from "../../src/lib/podiums";
 import { playerRecords } from "../../src/lib/records-joueurs";
 import { clanRecords } from "../../src/lib/results";
-import { currentWeek, currentWeekComparison, currentWeekLead } from "../../src/lib/semaine";
 import { mapLabel } from "../../src/lib/map-names";
 import { lb, gal, digits, hydrated, raceTags, occurrences } from "./outils-site";
 
@@ -424,54 +422,12 @@ test("sans son fichier, le journal garde ses premières lignes et le signale", a
   await expect(page.getByRole("button", { name: "Défaites", exact: true })).toBeDisabled();
 });
 
-test("la gazette montre la semaine en cours, datée et comparée au même moment de la semaine d'avant", async ({ page }) => {
-  const meta = loadMeta();
-  const week = currentWeek(loadSessions(), meta.sessions.coveredUntil, clan.archiveStart);
-  await page.goto("/gazette");
-  const block = page.getByTestId("gazette-now");
-  if (!week) {
-    await expect(block).toHaveCount(0);
-    return;
-  }
-  await expect(block.getByRole("heading")).toHaveText(`Semaine en cours, ${weekLabel(week)}`);
-  await expect(block.getByTestId("gazette-now-lead")).toHaveText(currentWeekLead(week));
-  const comparison = currentWeekComparison(week);
-  if (comparison) await expect(block.getByTestId("gazette-now-comparison")).toHaveText(comparison);
-  else await expect(block.getByTestId("gazette-now-comparison")).toHaveCount(0);
-  // Jamais donnée pour la semaine entière : la phrase est datée de la collecte.
-  await expect(block.getByTestId("gazette-now-lead")).toContainText("Jusqu'au");
-});
-
-test("la gazette donne les plus actifs et les paliers franchis quand la semaine les a relevés, et rien sinon", async ({ page }) => {
-  const meta = loadMeta();
-  const latest = gazetteEditions({ sessions: loadSessions(), history: loadHistory(), territory: loadTerritoryReadings(), weekTops: loadMemberWeeks().tops, members: loadMembers(), archiveStart: clan.archiveStart, completeThrough: meta.sessions.completeThrough })[0];
-  if (!latest) return;
-  await page.goto("/gazette");
-  const players = page.getByTestId("gazette-latest").getByTestId("gazette-players");
-  await expect(players.getByTestId("gazette-active")).toHaveCount(latest.active?.length ?? 0);
-  if (latest.active) await expect(players).toContainText("Les plus actifs");
-  else await expect(players).not.toContainText("Les plus actifs");
-  // Sans palier relevé, ou sans palier franchi, rien ne s'affiche : pas de liste vide.
-  if (latest.milestones === null || latest.milestones.length === 0) {
-    await expect(players).not.toContainText("Paliers franchis");
-  } else {
-    await expect(players.getByTestId("gazette-milestone")).toHaveCount(latest.milestones.length);
-    await expect(players).toContainText(latest.milestones[0]!.username);
-  }
-});
-
-test("un record qui vient de tomber est marqué sur la page Records et dans la gazette, jamais inventé", async ({ page }) => {
+test("un record qui vient de tomber est marqué sur la page Records, jamais inventé", async ({ page }) => {
   const sessions = loadSessions();
   const meta = loadMeta();
   const records = clanRecords(sessions);
   await page.goto("/records");
   await expect(page.getByTestId("clan-record-new")).toHaveCount(recentRecordKeys(records, meta.sessions.coveredUntil).size);
-  const history = loadHistory();
-  const editions = gazetteEditions({ sessions, history, territory: loadTerritoryReadings(), weekTops: loadMemberWeeks().tops, members: loadMembers(), archiveStart: clan.archiveStart, completeThrough: meta.sessions.completeThrough });
-  const latest = editions[0];
-  if (!latest) return;
-  await page.goto("/gazette");
-  await expect(page.getByTestId("gazette-latest").getByTestId("gazette-record")).toHaveCount(weekRecordKeys(latest.highlights, records).size);
 });
 
 test("la page Records cite les joueurs qui détiennent un record, avec leurs chiffres, et aucune photo pour un visiteur", async ({ page }) => {
@@ -497,81 +453,10 @@ test("la page Records cite les joueurs qui détiennent un record, avec leurs chi
     }
   }
   // Les photos Discord ne sont jamais écrites dans une page publiée : un visiteur ne voit que des emplacements vides et masqués.
-  for (const path of ["/records", "/", "/membres", "/gazette"]) {
+  for (const path of ["/records", "/", "/membres"]) {
     await page.goto(path);
     await expect(page.locator("[data-face] img")).toHaveCount(0);
     await expect(page.locator(".face-slot[data-face]").filter({ visible: true })).toHaveCount(0);
   }
 });
 
-test("la gazette donne le bilan de la dernière semaine complète, et n'invente pas ce qui manque", async ({ page }) => {
-  const history = loadHistory();
-  const editions = gazetteEditions({ sessions: loadSessions(), history, territory: loadTerritoryReadings(), weekTops: loadMemberWeeks().tops, members: loadMembers(), archiveStart: clan.archiveStart, completeThrough: loadMeta().sessions.completeThrough });
-  const latest = editions[0];
-  if (!latest) throw new Error("La gazette devrait avoir au moins une semaine complète.");
-
-  await page.goto("/gazette");
-  const block = page.getByTestId("gazette-latest");
-  await expect(block.getByRole("heading", { level: 2 })).toHaveText(`Semaine ${weekLabel(latest)}`);
-  // Chaque chiffre n'est dit qu'une fois : plus de phrase d'introduction qui redisait les panneaux (l'accueil garde la sienne).
-  await expect(block.getByTestId("gazette-lead")).toHaveCount(0);
-  expect(digits(await block.getByTestId("gazette-totals").locator("p").first().textContent())).toBe(String(latest.totals.games));
-  await expect(block.getByTestId("gazette-totals")).toContainText(fmtCount(latest.totals.wins, "victoire"));
-  await expect(page.getByTestId("gazette-older")).toHaveCount(editions.length - 1);
-  // Les dernières éditions d'abord ; les plus anciennes restent dans la page, repliées ensemble, et s'ouvrent d'un geste.
-  const olderCount = editions.length - 1;
-  const ancient = page.getByTestId("gazette-ancient");
-  if (olderCount > GAZETTE_RECENT_EDITIONS) {
-    await expect(ancient.getByTestId("gazette-older")).toHaveCount(olderCount - GAZETTE_RECENT_EDITIONS);
-    await expect(page.getByTestId("gazette-older").nth(GAZETTE_RECENT_EDITIONS - 1)).toBeVisible();
-    await expect(page.getByTestId("gazette-older").nth(olderCount - 1)).toBeHidden();
-    await ancient.locator("summary").first().click();
-    await expect(page.getByTestId("gazette-older").nth(olderCount - 1)).toBeVisible();
-  } else {
-    await expect(ancient).toHaveCount(0);
-  }
-  await expect(page.getByTestId("data-status").first()).toContainText("Dernière mise à jour");
-  // Les mois abrégés finissent déjà par un point : aucune phrase ne doit en avoir deux. Les pseudos, eux, sont libres.
-  for (const part of ["gazette-totals", "gazette-standing", "gazette-territory", "gazette-highlights"]) {
-    expect(await block.getByTestId(part).textContent()).not.toMatch(/\.\./);
-  }
-
-  // Un relevé qui n'existe pas s'écrit « Pas de données », jamais zéro.
-  const standing = block.getByTestId("gazette-standing");
-  if (latest.standing) {
-    await expect(standing).toContainText(rankWords(latest.standing.end.rank));
-    for (const line of standingDetails(latest.standing)) await expect(standing).toContainText(line);
-    await expect(standing).toContainText("90 jours glissants");
-  } else {
-    await expect(standing).toContainText("Pas de données");
-  }
-  const territory = block.getByTestId("gazette-territory");
-  if (latest.territory) {
-    expect(digits(await territory.locator("p").first().textContent())).toBe(String(latest.territory.end.pixels));
-    for (const line of territoryDetails(latest.territory)) await expect(territory).toContainText(line);
-  } else {
-    await expect(territory).toContainText("Pas de données");
-  }
-  // Les joueurs de la semaine, ou « Pas de données » : jamais un classement inventé.
-  const players = block.getByTestId("gazette-players");
-  if (latest.players) {
-    await expect(players.getByTestId("gazette-player")).toHaveCount(latest.players.length);
-    await expect(players).toContainText(latest.players[0]!.username);
-    // La réserve sur le niveau reste dans la page, dans le seul repli de précisions, en bas, qui réunit celles de toutes les éditions.
-    await expect(block.getByTestId("reading-note")).toHaveCount(0);
-    await expect(page.getByTestId("reading-note")).toHaveCount(1);
-    await expect(page.getByTestId("reading-note")).toContainText("d'abord le temps de jeu");
-  } else {
-    await expect(players).toContainText("Pas de données");
-  }
-  const arrivals = block.getByTestId("gazette-arrivals");
-  if (latest.arrivals) {
-    expect(digits(await arrivals.locator("p").first().textContent())).toBe(String(latest.arrivals.count));
-    await expect(arrivals).toContainText("Encore dans le clan");
-  } else {
-    await expect(arrivals).toContainText("Pas de données");
-  }
-
-  // On y arrive par le menu et le pied de page.
-  await expect(page.locator("footer").getByRole("link", { name: "La gazette", exact: true })).toHaveAttribute("href", /\/gazette$/);
-});

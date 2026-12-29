@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasNewGazette, nextVisitState, readVisitState, VISIT_GAP_MS, visitLines, type VisitSnapshot } from "../../src/lib/visite";
+import { nextVisitState, readVisitState, VISIT_GAP_MS, visitLines, type VisitSnapshot } from "../../src/lib/visite";
 
 const snap = (over: Partial<VisitSnapshot> = {}): VisitSnapshot => ({
   at: "2026-11-05T10:00:00.000Z",
@@ -10,7 +10,6 @@ const snap = (over: Partial<VisitSnapshot> = {}): VisitSnapshot => ({
   pixels: 96176,
   mapRank: 5,
   members: 760,
-  gazette: "2026-10-26",
   ...over,
 });
 const later = (over: Partial<VisitSnapshot> = {}) => snap({ at: "2026-11-07T18:00:00.000Z", ...over });
@@ -113,18 +112,5 @@ describe("mapAt", () => {
   it("refuse une date d'image qui n'est pas un nombre", () => {
     const state = nextVisitState(null, snap(), new Date("2026-11-05T10:00:00.000Z"));
     expect(readVisitState(JSON.stringify({ ...state, latest: { ...state.latest, mapAt: "hier" } }))).toBeNull();
-  });
-});
-
-describe("hasNewGazette", () => {
-  it("repère une nouvelle édition", () => {
-    expect(hasNewGazette(snap(), later({ gazette: "2026-11-02" }))).toBe(true);
-    expect(hasNewGazette(snap(), later())).toBe(false);
-    expect(hasNewGazette(snap(), later({ gazette: null }))).toBe(false);
-    expect(hasNewGazette(snap({ gazette: null }), later())).toBe(true);
-  });
-  it("ne prend pas pour nouvelle une édition plus ancienne, ni celle d'une page plus ancienne", () => {
-    expect(hasNewGazette(snap({ gazette: "2026-11-02" }), later({ gazette: "2026-10-26" }))).toBe(false);
-    expect(hasNewGazette(later(), snap({ gazette: "2026-11-02" }))).toBe(false);
   });
 });

@@ -30,7 +30,6 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   { fichier: "03-direction.css", pages: ["/direction"] },
   // Le poste de commandement et l'onciale de cases.
   { fichier: "04-poste.css", pages: TOUTES },
-  { fichier: "05-guide.css", pages: ["/debuter", "/direction"] },
   // La carte en console.
   { fichier: "06-carte.css", pages: ["/carte", "/direction"] },
   // « Plus calme », le second lot des remarques du 12 novembre 2026.

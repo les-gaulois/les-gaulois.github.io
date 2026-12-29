@@ -3,7 +3,7 @@
  * village gaulois, dessinés en pixels comme sur un vieil écran. Demande du pilote, le 12 novembre 2026 : « des petites
  * icônes dans le thème gaulois et hacker pour chaque section ». Décoratives : le nom de la partie est écrit à côté.
  * Aucune ne reprend un personnage ni un objet d'une œuvre protégée : casque ailé du logo du clan, cor, bannière, coq…
- * Les chapitres du guide du clan (/debuter) ont aussi la leur, dessinée dans la même grille, à la suite ; puis viennent
+ * Les chapitres du guide du clan (content/guide-clan/) ont aussi la leur, dessinée dans la même grille, à la suite ; puis viennent
  * celles des fenêtres de la console de la page Carte, depuis le même jour (`src/lib/carte-console.ts`), et le cadeau du
  * panneau des rôles sur Discord, qui reprend aussi le cor, les deux épées et le bouclier (`src/lib/roles-discord.ts`).
  *
@@ -325,7 +325,7 @@ export const ICONES_PARTIES = {
     "......#......",
   ],
 
-  // Le guide du clan (/debuter), depuis le 12 novembre 2026 : une icône par chapitre, dans le sommaire et en tête du
+  // Le guide du clan (sa page est retirée depuis le 29 décembre 2026), depuis le 12 novembre 2026 : une icône par chapitre, dans le sommaire et en tête du
   // chapitre. Les bases reprennent le casque, le poste de défense la tour, les deux aide-mémoire le bouclier et l'abaque.
 
   /** Guide, croissance de la population : l'épi de blé. */

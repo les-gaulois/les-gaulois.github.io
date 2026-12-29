@@ -42,7 +42,7 @@ const tiles: { cle: string; holders: RecordHolder[]; valeur: number; quoi: strin
             records.firstDay && (
               <>
                 {" "}
-                Les semaines sont celles de <a href={`${base}/gazette`}>la gazette</a>, relevées depuis le {fmtDay(records.firstDay)}{records.gamesFirstDay ? `, leurs parties depuis le ${fmtDay(records.gamesFirstDay)}` : ", sans leurs parties pour l'instant"} : une semaine plus ancienne n'est pas connue.
+                Les semaines vont du lundi au dimanche, relevées depuis le {fmtDay(records.firstDay)}{records.gamesFirstDay ? `, leurs parties depuis le ${fmtDay(records.gamesFirstDay)}` : ", sans leurs parties pour l'instant"} : une semaine plus ancienne n'est pas connue.
               </>
             )
           }

@@ -21,8 +21,6 @@ export interface VisitSnapshot {
   /** La dernière image du film de la carte, en secondes Unix : le film reprend après elle. Absente des anciens relevés. */
   mapAt?: number | null;
   members: number | null;
-  /** Le lundi de la dernière gazette. */
-  gazette: string | null;
 }
 
 export interface VisitState {
@@ -50,8 +48,7 @@ function isSnapshot(value: unknown): value is VisitSnapshot {
     isNumberOrNull(v["pixels"]) &&
     isNumberOrNull(v["mapRank"]) &&
     (v["mapAt"] === undefined || isNumberOrNull(v["mapAt"])) &&
-    isNumberOrNull(v["members"]) &&
-    (v["gazette"] === null || typeof v["gazette"] === "string")
+    isNumberOrNull(v["members"])
   );
 }
 
@@ -105,6 +102,3 @@ export function visitLines(baseline: VisitSnapshot, current: VisitSnapshot): str
   }
   return lines;
 }
-
-/** Une gazette parue depuis : le résumé y renvoie. */
-export const hasNewGazette = (baseline: VisitSnapshot, current: VisitSnapshot) => current.at >= baseline.at && current.gazette !== null && (baseline.gazette === null || current.gazette > baseline.gazette);

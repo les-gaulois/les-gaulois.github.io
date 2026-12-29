@@ -42,7 +42,7 @@ describe("gazettePayload", () => {
     const payload = gazettePayload(edition(), "GAL", "https://les-gaulois.github.io/");
     expect(payload).not.toHaveProperty("content");
     expect(payload.embeds).toHaveLength(1);
-    expect(payload.embeds[0]).toMatchObject({ title: "La gazette de [GAL]", url: "https://les-gaulois.github.io/gazette" });
+    expect(payload.embeds[0]).toMatchObject({ title: "La gazette de [GAL]", url: "https://les-gaulois.github.io/classement" });
     expect(plain(payload.embeds[0]?.description)).toBe("Semaine du 2 nov. au 8 nov. 2026");
     expect(payload.avatar_url).toBe("https://les-gaulois.github.io/generated/icon-192.png");
   });
@@ -149,7 +149,7 @@ describe("imagePayload", () => {
       avatar_url: "https://les-gaulois.github.io/generated/icon-192.png",
       allowed_mentions: { parse: [] },
       attachments: [{ id: 0, filename: "gazette.png", description: "Description." }],
-      components: [{ type: 1, components: [{ type: 2, style: 5, label: "Voir toute la semaine", url: "https://les-gaulois.github.io/gazette" }] }],
+      components: [{ type: 1, components: [{ type: 2, style: 5, label: "Voir le classement", url: "https://les-gaulois.github.io/classement" }] }],
     });
     expect(payload).not.toHaveProperty("content");
     expect(payload).not.toHaveProperty("embeds");
@@ -292,7 +292,7 @@ describe("sendLatestGazette", () => {
     expect(payload).toMatchObject({
       allowed_mentions: { parse: [] },
       attachments: [{ id: 0, filename: "gazette-2026-11-02.png", description: "Description de l'image." }],
-      components: [{ type: 1, components: [{ type: 2, style: 5, url: "https://x.test/gazette" }] }],
+      components: [{ type: 1, components: [{ type: 2, style: 5, url: "https://x.test/classement" }] }],
     });
     // Le message est l'image seule : ni texte ni bloc ne l'accompagne.
     expect(payload).not.toHaveProperty("content");

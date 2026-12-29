@@ -26,7 +26,6 @@ import { emojiEntries, vignetteEntries } from "./emojis-discord";
 import { faceOffs, type FaceOff } from "./games";
 import { gazetteEditions } from "./gazette";
 import { GazetteFonts, renderGazetteCard, type GazetteCard, type Measure } from "./gazette-image";
-import { ancreDuChapitre } from "./guide";
 import { guichetCard, guichetImageAlt } from "./guichet-image";
 import { clanRecords, type ClanRecords } from "./results";
 import { rolesCard, rolesImageAlt } from "./roles-discord";
@@ -196,7 +195,7 @@ export function commandIndex(images: readonly CommandImage[], clanEntry: Command
     records: records ? entry(records, "/records") : null,
     carte: carte ? entry(carte, "/carte") : null,
     guichet: guichet ? entry(guichet, "/rejoindre") : null,
-    guide: images.flatMap((i) => (i.kind === "guide" ? [{ id: i.id, court: i.court, ...entry(i, `/debuter#${ancreDuChapitre(i.id)}`) }] : [])),
+    guide: images.flatMap((i) => (i.kind === "guide" ? [{ id: i.id, court: i.court, ...entry(i, "/rejoindre") }] : [])),
     rivaux: images.flatMap((i) => (i.kind === "rival" ? [{ tag: i.tag, rank: i.rank, ...entry(i, "/rivaux") }] : [])),
     roles: roles ? { image: commandImagePath(roles, extraOf(roles)), alt: roles.alt } : null,
     boosters: boosters ? { image: commandImagePath(boosters, extraOf(boosters)), alt: boosters.alt } : null,

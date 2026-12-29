@@ -3,9 +3,11 @@ import Base from "../layouts/Base.astro";
 import DataStatus from "../components/DataStatus.astro";
 import { NiveauEmblem } from "../components/NiveauEmblem";
 import PageHeader from "../components/PageHeader.astro";
+import WeeklyPickCard from "../components/WeeklyPickCard";
 import RankedPlayers from "../components/RankedPlayers.astro";
 import ReadingNote from "../components/ReadingNote.astro";
 import WinTiers from "../components/WinTiers.astro";
+import { AUTH_ENABLED } from "../lib/compte/api";
 import { loadMembers, loadMeta, loadRanked } from "../lib/data";
 import { fmtCount, fmtDay, fmtInt } from "../lib/format";
 import { gauloisDeDepart } from "../lib/gaulois-montres";
@@ -77,6 +79,10 @@ const LIEUX = ["p6-oppidum", "p2-foret", "p8-lac", "p4-sommets", "p1-camp"];
         </div>
       )
     }
+
+    {/* Le Gaulois de la semaine, choisi par l'équipe gauloise dans la Direction (dans la gazette jusqu'au 29 décembre 2026) : il
+        vient du serveur au chargement, et n'existe pas sans choix ni sans serveur. */}
+    {AUTH_ENABLED && <WeeklyPickCard client:idle membersSrc={`${base}/data/members.json`} fichesBase={`${base}/membres`} cadre="card card-accent mt-section p-5 md:p-6" niveau={2} />}
 
     <WinTiers rendu="bloc" />
 

@@ -7,7 +7,7 @@
  *
  * Les images ont l'allure du site, « le poste de commandement » de docs/DESIGN.md : la table des cartes la nuit (l'encre,
  * une croix toutes les quatre cases, des coins assombris), l'invite de la machine au-dessus du titre, celle de la page où
- * mène le bouton (`gal@clan:~/actu$ ./gazette`), le titre dans l'onciale de cases avec sa lettrine rouge, les chiffres clés
+ * mène le bouton (`gal@clan:~/resultats$ ./classement`), le titre dans l'onciale de cases avec sa lettrine rouge, les chiffres clés
  * comme des instruments, et des coins nets. Le pilote l'a demandé le 12 novembre 2026, le soir où le site a pris ce style :
  * « remettre les alertes etc. webhooks au design du jour du site ».
  */
@@ -249,7 +249,7 @@ function tribar(x: number, y: number): CardRect[] {
 }
 
 /**
- * L'invite du poste de commandement, comme au-dessus du titre de la page `path` : `gal@clan:~/actu$ ./gazette`, puis le
+ * L'invite du poste de commandement, comme au-dessus du titre de la page `path` : `gal@clan:~/resultats$ ./classement`, puis le
  * curseur rouge, qui ne clignote pas. Décorative : elle ne dit que la page où mène le bouton du message.
  */
 export function promptParts(path: string, x: number, y: number, size: number, measure: Measure): CardParts {
@@ -489,7 +489,7 @@ export function podiumParts(
 
 /** Quoi écrire et où. Le titre du podium dit sa période : voir `playersPeriod`. */
 export function gazetteCard(edition: GazetteEdition, tag: string, siteUrl: string, measure: Measure, gaulois: GauloisParJoueur = AUCUN_GAULOIS): GazetteCard {
-  const head = pageHead({ path: "/gazette", title: `La gazette de [${tag}]`, period: `Semaine ${weekLabel(edition)}` }, measure);
+  const head = pageHead({ path: "/classement", title: `La gazette de [${tag}]`, period: `Semaine ${weekLabel(edition)}` }, measure);
   const rects: CardRect[] = [...head.rects];
   const texts: CardText[] = [...head.texts];
   const sprites: SpritePlacement[] = [];
@@ -535,7 +535,7 @@ export function gazetteCard(edition: GazetteEdition, tag: string, siteUrl: strin
     texts.push(...podium.texts);
     sprites.push(...(podium.gaulois ?? []));
   }
-  const foot = pageFoot(`${siteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}/gazette`, hasPlayers ? PODIUM_NOTE : "", HEIGHT - 20, measure);
+  const foot = pageFoot(`${siteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}/classement`, hasPlayers ? PODIUM_NOTE : "", HEIGHT - 20, measure);
   texts.push(...foot.texts);
   return { width: WIDTH, height: HEIGHT, rects, texts, logo: LOGO, ...(sprites.length > 0 ? { gaulois: sprites } : {}) };
 }

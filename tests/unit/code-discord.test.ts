@@ -121,9 +121,9 @@ const COMMANDES: CommandIndex = {
   carte: entry("/commandes/carte.png?v=cccccccccccc", "/carte"),
   guichet: entry("/commandes/guichet.png?v=999999999999", "/rejoindre"),
   guide: [
-    { id: "01-bases", court: "Les bases", ...entry("/commandes/guide-01-bases.png?v=dddddddddddd", "/debuter#chapitre-01-bases") },
-    { id: "03-attaque", court: "L'attaque", ...entry("/commandes/guide-03-attaque.png?v=eeeeeeeeeeee", "/debuter#chapitre-03-attaque") },
-    { id: "07-bateaux", court: "Bateaux", ...entry("/commandes/guide-07-bateaux.png?v=ffffffffffff", "/debuter#chapitre-07-bateaux") },
+    { id: "01-bases", court: "Les bases", ...entry("/commandes/guide-01-bases.png?v=dddddddddddd", "/rejoindre") },
+    { id: "03-attaque", court: "L'attaque", ...entry("/commandes/guide-03-attaque.png?v=eeeeeeeeeeee", "/rejoindre") },
+    { id: "07-bateaux", court: "Bateaux", ...entry("/commandes/guide-07-bateaux.png?v=ffffffffffff", "/rejoindre") },
   ],
   rivaux: [
     { tag: "UN", rank: 1, ...entry("/commandes/rival-UN.png?v=111111111111", "/rivaux") },
@@ -607,9 +607,9 @@ describe("les commandes du robot, envoyées par Discord", () => {
     expect((await choices(await handle(await fromDiscord(typingFor("guide", "chapitre", "ATTA")), deps))).map((c) => c.value)).toEqual(["03-attaque"]);
     const body = await shown(await handle(await fromDiscord(run("guide", opt("chapitre", "03-attaque"))), deps));
     expect(body.data.components[0]?.items?.[0]?.media.url).toBe(`${SITE_URL}/commandes/guide-03-attaque.png?v=eeeeeeeeeeee`);
-    expect(body.data.components[1]?.components?.[0]).toMatchObject({ label: "Lire « L'attaque »", url: `${SITE_URL}/debuter#chapitre-03-attaque` });
+    expect(body.data.components[1]?.components?.[0]).toMatchObject({ label: "Rejoindre le clan", url: `${SITE_URL}/rejoindre` });
     // Un nom tapé en entier, ou un morceau qui ne désigne qu'un chapitre, marche aussi.
-    expect((await shown(await handle(await fromDiscord(run("guide", opt("chapitre", "bateaux"))), deps))).data.components[1]?.components?.[0]?.url).toBe(`${SITE_URL}/debuter#chapitre-07-bateaux`);
+    expect((await shown(await handle(await fromDiscord(run("guide", opt("chapitre", "bateaux"))), deps))).data.components[0]?.items?.[0]?.media.url).toBe(`${SITE_URL}/commandes/guide-07-bateaux.png?v=ffffffffffff`);
     const none = await content(await handle(await fromDiscord(run("guide", opt("chapitre", "**rien**"))), deps));
     expect(none.data.flags).toBe(64);
     expect(none.data.content).toBe(COMMAND_MESSAGES.guideNone("**rien**"));

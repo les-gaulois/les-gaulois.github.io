@@ -178,7 +178,7 @@ test("au retour, l'accueil dit ce qui a changé, et rien à la première visite"
   // Comme si la visite précédente datait d'il y a longtemps, avec moins de parties.
   await page.evaluate(() => {
     const state = JSON.parse(localStorage.getItem("gal-visite") ?? "null");
-    const old = { ...state.latest, at: "2026-01-01T10:00:00.000Z", games: state.latest.games - 10, wins: state.latest.wins - 4, gazette: "2020-01-06" };
+    const old = { ...state.latest, at: "2026-01-01T10:00:00.000Z", games: state.latest.games - 10, wins: state.latest.wins - 4 };
     localStorage.setItem("gal-visite", JSON.stringify({ baseline: old, latest: old, since: "2026-01-01T10:05:00.000Z", seenAt: "2026-01-01T10:05:00.000Z" }));
   });
   await page.reload();
@@ -186,7 +186,6 @@ test("au retour, l'accueil dit ce qui a changé, et rien à la première visite"
   const block = page.getByTestId("since-visit");
   await expect(block.getByRole("heading")).toContainText("Depuis votre dernière visite, le 1 janv. 2026");
   await expect(block.getByTestId("since-line").first()).toHaveText("10 parties de plus, dont 4 victoires.");
-  await expect(block.getByRole("link", { name: "Une nouvelle gazette est parue." })).toHaveAttribute("href", /\/gazette$/);
   // Recharger la page ne fait pas perdre le résumé.
   await page.reload();
   await hydrated(page);

@@ -281,7 +281,7 @@ export function guideCard(chapter: GuideChapter, siteUrl: string, measure: Measu
   const inner = CONTENT_WIDTH - 2 * t.pad;
   const rects: CardRect[] = [];
   const texts: CardText[] = [];
-  const address = shownAddress(siteUrl, "/debuter");
+  const address = shownAddress(siteUrl, "/rejoindre");
   const head = headParts({ kicker: `${GUIDE_KICKER}, chapitre ${chapter.order}`, title: chapter.court, period: chapter.chapeau ?? chapter.title }, measure, address);
   let top = head.bottom;
   /** Une case de texte sur toute la largeur ; `accent` : celle de l'encadré, plus claire, avec un trait bleu à gauche. */
@@ -305,12 +305,9 @@ export function guideCard(chapter: GuideChapter, siteUrl: string, measure: Measu
     if (chapter.blocTitre) line([{ text: chapter.blocTitre, font: "strong", color: C.BLUE_TEXT }]);
     if (chapter.blocTexte) box(segmentsOf(chapter.blocTexte, C.WHITE));
     chapter.points.forEach((_, index) => box(pointSegments(chapter, index)));
-  } else if (chapter.blocTitre) {
-    line([
-      { text: "À essayer sur le site : ", font: "strong", color: C.BLUE_TEXT },
-      { text: chapter.blocTitre, font: "body", color: C.MUTED },
-    ]);
-    if (chapter.blocTexte) box(segmentsOf(chapter.blocTexte, C.WHITE));
+  } else if (chapter.blocTitre && chapter.blocTexte) {
+    line([{ text: chapter.blocTitre, font: "strong", color: C.BLUE_TEXT }]);
+    box(segmentsOf(chapter.blocTexte, C.WHITE));
   }
   if (chapter.retenir) box([{ text: `${chapter.retenir.titre} : `, font: "strong", color: C.BLUE_TEXT }, ...segmentsOf(chapter.retenir.texte, C.WHITE)], true);
   const height = top - t.gap + FOOTER_HEIGHT;
@@ -330,9 +327,8 @@ export function guideImageAlt(chapter: GuideChapter): string {
     if (chapter.blocTitre) parts.push(`${chapter.blocTitre} :`);
     if (chapter.blocTexte) parts.push(withPeriod(plainPhrase(chapter.blocTexte)));
     parts.push(...chapter.points.map((p, index) => (p.marque ? `${pointHead(chapter, index)}${withPeriod(`${plainPhrase(p.texte)} (${p.marque})`)}` : `${pointHead(chapter, index)}${withPeriod(plainPhrase(p.texte))}`)));
-  } else if (chapter.blocTitre) {
-    parts.push(`À essayer sur le site : ${withPeriod(chapter.blocTitre)}`);
-    if (chapter.blocTexte) parts.push(withPeriod(plainPhrase(chapter.blocTexte)));
+  } else if (chapter.blocTitre && chapter.blocTexte) {
+    parts.push(withPeriod(chapter.blocTitre), withPeriod(plainPhrase(chapter.blocTexte)));
   }
   if (chapter.retenir) parts.push(`${chapter.retenir.titre} : ${withPeriod(plainPhrase(chapter.retenir.texte))}`);
   return parts.join(" ").slice(0, 1024);

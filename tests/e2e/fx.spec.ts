@@ -1,7 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-const PAGES = ["/", "/gazette", "/parties", "/classement", "/rivaux", "/progression", "/records", "/utiles", "/membres", "/liste", "/village", "/carte", "/activite", "/debuter", "/rejoindre"];
+const PAGES = ["/", "/parties", "/classement", "/rivaux", "/progression", "/records", "/utiles", "/membres", "/liste", "/village", "/carte", "/activite", "/rejoindre"];
+
+/** La page d'essai (GAL_ESSAI=1 à la construction) porte un bloc coloré : depuis le retrait de la gazette, le 29 décembre 2026, aucune page publiée n'en a qui soit toujours là. */
+async function ouvrirLeBloc(page: Page, waitUntil: "load" | "commit" = "load") {
+  const reponse = await page.goto("/essai/cartes", { waitUntil });
+  test.skip(reponse === null || reponse.status() === 404, "La page d'essai n'est pas construite : GAL_ESSAI=1 npm run build.");
+}
 
 /** Couleur franche de la case sous un point. Les vagues ambiantes, plus pâles, ne comptent pas. */
 const tileAt = (page: Page, x: number, y: number) =>
@@ -254,13 +260,13 @@ test.describe("à la souris", () => {
   });
 
   test("les blocs s'inclinent sans s'allumer, puis tout revient", async ({ page }) => {
-    await page.goto("/gazette");
+    await ouvrirLeBloc(page);
     await page.waitForLoadState("networkidle");
     const stage = page.locator(".stage-blue");
     await centerOnScreen(stage);
     await blocksSettled(page);
     const box = (await stage.boundingBox())!;
-    // La gazette est plus haute que l'écran : le curseur va dans sa partie visible, sous l'en-tête.
+    // Le curseur va dans la partie visible du bloc, sous l'en-tête.
     await page.mouse.move(box.x + box.width * 0.85, Math.max(box.y + box.height * 0.2, 140), { steps: 4 });
     await expect.poll(() => stage.evaluate((el: HTMLElement) => el.style.transform)).toContain("perspective");
     expect(await stage.evaluate((el: HTMLElement) => el.style.getPropertyValue("--spot"))).toBe("1");
@@ -276,7 +282,7 @@ test.describe("à la souris", () => {
   });
 
   test("une onde traverse le bloc cliqué", async ({ page }) => {
-    await page.goto("/gazette");
+    await ouvrirLeBloc(page);
     await page.waitForLoadState("networkidle");
     const stage = page.locator(".stage-blue");
     await centerOnScreen(stage);
@@ -544,11 +550,10 @@ for (const path of PAGES) {
 test("si le script échoue, les blocs s'affichent quand même", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Testé une seule fois.");
   await page.route("**/_astro/*script*", (route) => route.abort());
-  await page.goto("/gazette");
+  await ouvrirLeBloc(page);
   await expect(page.locator("html")).toHaveClass(/fx-entree/);
-  await expect(page.locator(".stage-blue")).toHaveCSS("opacity", "1", { timeout: 1000 });
   // Un bloc sans entrée à lui entre par le fondu de la page, sans script.
-  const bloc = page.getByTestId("gazette-now");
+  const bloc = page.locator(".stage-blue");
   await expect(bloc).toHaveCSS("animation-name", "fx-entree");
   await expect(bloc).toHaveCSS("opacity", "1", { timeout: 1000 });
 });
@@ -584,8 +589,8 @@ test("les blocs n'attendent pas un script lent, et ne disparaissent pas à son a
     await new Promise((fin) => setTimeout(fin, 3000));
     await route.continue().catch(() => undefined);
   });
-  await page.goto("/gazette", { waitUntil: "commit" });
-  const bloc = page.getByTestId("gazette-now");
+  await ouvrirLeBloc(page, "commit");
+  const bloc = page.locator(".stage-blue");
   await expect(bloc).toHaveCSS("opacity", "1", { timeout: 1500 });
   await expect(page.locator("html")).not.toHaveClass(/fx-ready/);
   await expect(page.locator("html")).toHaveClass(/fx-ready/, { timeout: 15_000 });

@@ -5,13 +5,12 @@ import { fetchLiveNewsOnce, pickWeekEnding, type WeeklyPick } from "../lib/compt
 type Place = { kind: "link"; href: string } | { kind: "plain" } | { kind: "gone" };
 
 /**
- * Le Gaulois de la semaine, en haut de la gazette depuis le 22 novembre 2026 (sur l'accueil avant, dans « Les Gaulois de la
- * semaine », retiré ce jour-là ; le pilote l'a voulu dans la gazette) : un membre choisi par l'encadrement depuis l'espace
+ * Le Gaulois de la semaine, sur la page Membres depuis le 29 décembre 2026 (dans la gazette avant, retirée ce jour-là) : un membre choisi par l'encadrement depuis l'espace
  * Direction, avec son mot.
  * Il vient du serveur au chargement de la page, dans la même lecture que les annonces (`fetchLiveNewsOnce`) : rien n'est
  * écrit dans la page publiée. Le nom de qui l'a choisi n'est jamais donné. Le bloc n'existe pas sans choix, si le serveur
- * ne répond pas, ou si le joueur n'est plus dans la liste publique du clan (parti, ou pseudo retiré) : comme le reste de la
- * gazette, le site ne nomme plus un joueur qu'il ne trouve plus. Il n'apparaît qu'une fois la liste lue, pour ne pas clignoter.
+ * ne répond pas, ou si le joueur n'est plus dans la liste publique du clan (parti, ou pseudo retiré) : comme ailleurs,
+ * le site ne nomme plus un joueur qu'il ne trouve plus. Il n'apparaît qu'une fois la liste lue, pour ne pas clignoter.
  * Son titre, « À l'honneur », ne dit pas « cette semaine », car le serveur montre encore le choix de la semaine passée tant
  * qu'aucun autre n'est fait : la ligne du dessous donne sa semaine. `class` : sa place dans la page ; `cadre` : les classes
  * du bloc (un filet en haut par défaut) ; `niveau` : son titre, `h3` par défaut, `h2` en tête d'une page.

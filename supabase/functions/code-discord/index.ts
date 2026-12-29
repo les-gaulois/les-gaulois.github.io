@@ -806,7 +806,7 @@ export const COMMAND_MESSAGES = {
   wrongPlace: "Tapez cette commande dans le serveur Discord du clan.",
   down: "Le site ne répond pas pour l'instant. Réessayez dans un moment.",
   missing: "Pas de données pour l'instant : le site n'a pas encore cette image.",
-  guideNone: (typed: string): string => `Aucun chapitre du guide à ce nom : « ${escapeDiscord(typed)} ». Choisissez dans la liste qui s'ouvre pendant que vous tapez, ou lisez le guide : <${SITE_URL}/debuter>`,
+  guideNone: (typed: string): string => `Aucun chapitre du guide à ce nom : « ${escapeDiscord(typed)} ». Choisissez dans la liste qui s'ouvre pendant que vous tapez.`,
   rivalNone: (typed: string): string => `Aucun clan de la liste officielle, en dehors du nôtre, n'a ce tag : « ${escapeDiscord(typed)} ». Le classement : <${SITE_URL}/classement>`,
   notMember: `Le site ne sait pas encore qui vous êtes dans le clan. Connectez-vous sur <${SITE_URL}/compte> et faites-vous reconnaître : un officier confirme ensuite que c'est bien vous. En attendant, /fiche montre la fiche de n'importe quel membre.`,
   noPseudo: `Votre compte OpenFront n'a pas de pseudo public, donc pas de fiche. Pour en choisir un, avec le compte qui est dans le clan : <${CHOOSE_NAME_URL}>`,
@@ -1034,7 +1034,7 @@ async function robotRoute(name: string, interaction: Record<string, unknown>, da
     case GUIDE_COMMAND: {
       const typed = optionValue(data, GUIDE_OPTION);
       const chapter = findChapter(index, typed);
-      return chapter ? entryReply(chapter, `Lire « ${chapter.court} »`) : ephemeral(COMMAND_MESSAGES.guideNone(typed));
+      return chapter ? entryReply(chapter, "Rejoindre le clan") : ephemeral(COMMAND_MESSAGES.guideNone(typed));
     }
     case RIVAL_COMMAND: {
       const typed = optionValue(data, RIVAL_OPTION);

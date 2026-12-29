@@ -119,7 +119,7 @@ export function gazettePayload(edition: GazetteEdition, tag: string, siteUrl: st
     embeds: [
       {
         title: `La gazette de [${tag}]`,
-        url: `${site}/gazette`,
+        url: `${site}/classement`,
         description: `Semaine ${weekLabel(edition)}`,
         color: COLOR,
         fields,
@@ -160,7 +160,7 @@ export function imagePayload(siteUrl: string, alt: string, filename: string): Re
     avatar_url: `${site}/generated/icon-192.png`,
     allowed_mentions: { parse: [] },
     attachments: [{ id: 0, filename, description: alt }],
-    components: [{ type: 1, components: [{ type: 2, style: 5, label: "Voir toute la semaine", url: `${site}/gazette` }] }],
+    components: [{ type: 1, components: [{ type: 2, style: 5, label: "Voir le classement", url: `${site}/classement` }] }],
   };
 }
 

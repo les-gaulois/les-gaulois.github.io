@@ -2,6 +2,8 @@
 
 ### Le guide du clan
 
+**Page retirée le 29 décembre 2026, à la demande du pilote (« Supprime les deux »), avec celle de la gazette : ne pas les remettre sans sa demande.** `/debuter` mène à Rejoindre, `/gazette` au classement. Les chapitres (`content/guide-clan/`) servent encore aux images de la commande Discord /guide. La suite décrit la page telle qu'elle était.
+
 Le 12 novembre 2026, le pilote a demandé, pour la page Guides : « tu supprimes tout sauf le Guide du clan », puis « je veux que tu l'améliores, que tu le rendes interactif, très intuitif et facile à comprendre pour les joueurs débutants », « il ne faut pas que ce soit surchargé d'informations », « avec un design de hacker gaulois ». Les fiches par mode sont retirées, et `/debuter` ne porte plus que le guide du clan, lu **un chapitre à la fois**. L'idée : **un terminal où l'on essaie avant de lire les formules.** Le soir même, après avoir vu la Carte en console, il a répondu « Oui, comme la Carte » à la question « Je mets le guide du clan dans le style hacker très prononcé de la Carte ? » : `/debuter` passe `ambiance="console"` à `Base.astro`, sans le thème rouge, le Terminal de la Carte (« Ambiance console », plus bas) ; depuis le 13 novembre 2026, sur le bleu du site plutôt que sur le noir du QG (« Plus calme »). La première version, mise en ligne l'après-midi, était dans le style calme des pages ouvertes à tous. Le hacker : l'écran du Terminal, la commande de chaque chapitre, le dossier du sommaire, la chasse fixe. Le gaulois : une icône en pixels par chapitre, celles du menu du QG, et l'onciale de cases du grand titre et des gros chiffres. Tout est dans `src/styles/feuilles/05-guide.css`, section « Le guide du clan ».
 
 | Élément | Rendu |

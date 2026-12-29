@@ -154,7 +154,7 @@ export async function fetchLiveNews(fetcher: typeof fetch = fetch): Promise<Live
 let firstRead: Promise<LiveNews | null> | null = null;
 
 /**
- * La première lecture de la page, partagée : les annonces de l'accueil et le Gaulois de la semaine, en haut de la gazette,
+ * La première lecture de la page, partagée : les annonces de l'accueil et le Gaulois de la semaine, sur la page Membres,
  * viennent du même appel ; une page qui montre les deux ne le fait qu'une fois.
  * Après une action, relire avec `fetchLiveNews`.
  */

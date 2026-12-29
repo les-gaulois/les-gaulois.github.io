@@ -28,8 +28,8 @@ const fonts = new GazetteFonts(root);
 
 describe("l'en-tête des images, comme le haut d'une page du site", () => {
   it("écrit l'invite de la page où mène l'image, puis son curseur rouge", () => {
-    const head = pageHead({ path: "/gazette", title: "La gazette de [GAL]" }, measure);
-    expect(head.texts.slice(0, 3).map((t) => t.text)).toEqual(["gal@clan", ":~/actu$ ", "./gazette"]);
+    const head = pageHead({ path: "/classement", title: "La gazette de [GAL]" }, measure);
+    expect(head.texts.slice(0, 3).map((t) => t.text)).toEqual(["gal@clan", ":~/resultats$ ", "./classement"]);
     expect(head.texts.slice(0, 3).map((t) => t.font)).toEqual(["monoStrong", "mono", "mono"]);
     expect(head.texts[0]?.color).toBe(CARD_COLORS.BLUE_TEXT);
     // Le curseur est un pavé rouge juste après la commande, comme sur le site.

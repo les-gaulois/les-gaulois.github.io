@@ -5,7 +5,7 @@ import { ICONE_COTE, traceIcone, type IconePartieNom } from "../../lib/icones-pa
  * (`src/lib/icones-parties.ts`). Elle prend la couleur du texte qui la porte ; dans les menus et le guide,
  * celle de sa pastille (`.pastille-icone`, src/lib/teintes.ts ; « Les icônes des parties », docs/DESIGN.md). Les cases en demi-teinte sont à moitié transparentes.
  * Décorative : le nom de la partie est écrit à côté, et les lecteurs d'écran ne la lisent pas.
- * `classe` : une autre taille ou une autre couleur que celle du menu (le guide du clan, /debuter, où elle prend la couleur
+ * `classe` : une autre taille ou une autre couleur que celle du menu (dans le guide du clan, jusqu'à son retrait le 29 décembre 2026, elle prenait la couleur
  * de sa pastille), à la place de `.icone-partie`.
  */
 export default function IconePartie({ nom, classe = "icone-partie" }: { nom: IconePartieNom; classe?: string }) {

@@ -18,7 +18,7 @@ const section = (label: string, first: NavPage, ...others: NavPage[]): NavSectio
 
 export const SECTIONS: NavSection[] = [
   // « Revoir une partie » (15 novembre 2026, demande du pilote) : les films des dernières parties, rejouées par le moteur du jeu.
-  section("Actu", { href: "/gazette", label: "La gazette" }, { href: "/parties", label: "Dernières parties" }, { href: "/revoir", label: "Revoir une partie" }, { href: "/nouveautes", label: "Nouveautés du site" }),
+  section("Actu", { href: "/parties", label: "Dernières parties" }, { href: "/revoir", label: "Revoir une partie" }, { href: "/nouveautes", label: "Nouveautés du site" }),
   section(
     "Résultats",
     { href: "/classement", label: "Classement" },
@@ -37,8 +37,9 @@ export const SECTIONS: NavSection[] = [
   section("Membres", { href: "/membres", label: "Membres" }, { href: "/liste", label: "La liste" }, { href: "/village", label: "Mon Gaulois" }),
   section("Carte", { href: "/carte", label: "Carte" }),
   // « Calculateur et outils » a été retiré le 12 novembre 2026, à la demande du pilote : ne pas le remettre sans sa demande.
-  // Le même jour, les guides par mode aussi : il ne reste que le guide du clan, qui donne son nom à l'onglet.
-  section("Guides", { href: "/debuter", label: "Guide du clan" }, { href: "/activite", label: "Quand jouer" }),
+  // La gazette et le guide du clan ont été retirés le 29 décembre 2026, à sa demande : leurs adresses mènent au classement et
+  // à Rejoindre.
+  section("Quand jouer", { href: "/activite", label: "Quand jouer" }),
   section("Rejoindre", { href: "/rejoindre", label: "Rejoindre" }),
 ];
 
