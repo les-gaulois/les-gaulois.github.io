@@ -2,8 +2,9 @@ import type { ComponentChildren } from "preact";
 import { useMemo, useRef } from "preact/hooks";
 import type { GauloisEnVocal } from "../../../lib/vocaux";
 import { TENUE_DE_DEPART, type Tenue } from "../../../lib/gaulois";
+import { village } from "../../../lib/jeu/scenes/monde-de-l-accueil";
 import { toileDe } from "../../jeu/HallVivant";
-import { Theatre, collines, crete, degrade, etoiles, feu, milieu, poussieres } from "../Theatre";
+import { Theatre, collines, degrade, etoiles, feu, milieu, poussieres } from "../Theatre";
 import { fondDesParis, placeDuSanglier, tresorDesParis, vieDesParis } from "./decor-des-paris";
 import { tenueDe, type GauloisDuClan } from "./gaulois";
 
@@ -18,7 +19,7 @@ export const toileDuNom = (gaulois: GauloisDuClan, nom: string): HTMLCanvasEleme
   return t ? toileDe(t) : null;
 };
 
-/* ---------- L'appel : le cor sonne, les feux s'allument de colline en colline, le clan accourt ---------- */
+/* ---------- L'appel : le cor sonne dans la clairière, le clan accourt ---------- */
 /** Un membre sans Gaulois : son ombre, comme sur l'accueil. */
 let ombreToile: HTMLCanvasElement | null = null;
 function ombreDe(): HTMLCanvasElement {
@@ -35,11 +36,14 @@ function ombreDe(): HTMLCanvasElement {
   ombreToile = c;
   return c;
 }
+/** Le village de l'accueil a quatre écrans ; l'appel se tient dans le dernier, la clairière. */
+const ECRANS = 4;
 /** La place de chacun devant le rocher, en cases depuis le milieu. */
 const placeEnVocal = (i: number, n: number): number => (i - (Math.min(n, 4) - 1) / 2) * 45;
 
 export function SceneDeLAppel({ gaulois, moi, sonne, enVocal: releve, panneau, children }: { gaulois: GauloisDuClan; moi: Tenue | null; sonne: boolean; enVocal: readonly GauloisEnVocal[] | null; panneau: ComponentChildren; children?: ComponentChildren }) {
   const enVocal = releve ?? [];
+  const lieu = useRef<{ cle: string; peindre: ReturnType<typeof village> } | null>(null);
   const attendent = enVocal.map((m) => m.nom);
   const clan = useToiles(gaulois, attendent, moi);
   const cle = JSON.stringify(moi);
@@ -58,36 +62,10 @@ export function SceneDeLAppel({ gaulois, moi, sonne, enVocal: releve, panneau, c
         const sol = H - 14;
         const P = sonne ? 3.2 : 6;
         const s = t % P;
-        degrade(x, W, 0, H * 0.72, "#0b0a2c", "#54123c", "#d8432b", "#ffab3a");
-        etoiles(o, x, W, H * 0.36, t, 70);
-        // La lune, et les collines qui se répondent par leurs feux
-        x.fillStyle = "#ffe9c2";
-        x.beginPath();
-        x.arc(cx + 84, 26, 11, 0, 7);
-        x.fill();
-        o.lueur(x, cx + 84, 26, 40, "#ffe9c2", 0.4);
-        collines(x, W, H, H * 0.55, "#7c1c2e", 1, 14);
-        const feux = Math.max(5, Math.floor(W / 52));
-        for (let i = 0; i < feux; i++) {
-          const X = Math.round(((i + 0.5) * W) / feux);
-          const loin = Math.abs(X - cx) / W;
-          const depuis = s - 0.9 - loin * 2.6;
-          const vif = depuis > 0 ? Math.max(sonne ? 0.7 : 0.25, 1 - depuis / 3) : sonne ? 0.7 : 0.18;
-          feu(o, x, X, crete(W, X, H * 0.55, 1, 14) + 1, t + i, 0.55, vif);
-        }
-        collines(x, W, H, H * 0.72, "#3d0c1c", 3, 9);
-        // La palissade du village
-        for (let X = 0; X < W; X += 9) {
-          const y = crete(W, X, H * 0.8, 5, 4);
-          x.fillStyle = X % 18 ? "#2a1018" : "#341520";
-          x.fillRect(X, y - 13, 8, 30);
-          x.beginPath();
-          x.moveTo(X, y - 13);
-          x.lineTo(X + 4, y - 19);
-          x.lineTo(X + 8, y - 13);
-          x.fill();
-        }
-        degrade(x, W, sol - 13, H, "#4a1c18", "#1a080c");
+        // La clairière du village de l'accueil, son grand feu et ses pierres levées ; personne n'y marche, le clan vient de l'appel
+        const cle = `${W}x${H}`;
+        if (lieu.current?.cle !== cle) lieu.current = { cle, peindre: village(W, H, ECRANS) };
+        lieu.current.peindre(x, t, ECRANS - 1, 0);
         // Les ondes du cor
         const [bx, by] = [cx + 38, sol - 92];
         for (let i = 0; i < 5; i++) {

@@ -1,11 +1,17 @@
 import { useMemo, useRef } from "preact/hooks";
 import type { ComponentChildren } from "preact";
+import { OBJETS } from "../../lib/gaulois";
+import { salleDuTresor } from "../../lib/jeu/scenes/salle-du-tresor";
 import type { GauloisVitrine } from "../../lib/village/vitrine";
 import { toileDe } from "../jeu/HallVivant";
-import { Theatre, degrade, poussieres } from "./Theatre";
+import { Theatre, poussieres } from "./Theatre";
 import { FOND, fondDe, useLibDesBannieres } from "./Vitrine";
 
 /** Validé le 29 décembre 2026 : la galerie. Les trois premiers sur leur socle, chacun devant sa vraie bannière ; les autres défilent devant eux. */
+/** Ce qui repose dans les niches : les objets divins et légendaires du jeu. */
+const PIECES = (["tete", "haut", "bas", "pieds", "arme"] as const).flatMap((emplacement) =>
+  Object.entries(OBJETS[emplacement]).flatMap(([id, p]) => (p.rarete === "divin" || p.rarete === "legendaire" ? [{ emplacement, id }] : [])),
+);
 const HAUTS = [44, 32, 24];
 const PLACES = [0, -1, 1];
 const METAUX = ["#ffd23f", "#dfe8fa", "#e79a5a"];
@@ -44,39 +50,11 @@ export function VitrineEnScene({ gaulois, voir, children }: { gaulois: readonly 
         const cx = Math.round(W / 2);
         const pas = Math.min(92, Math.floor(W / 3) - 2);
         const sol = H - 42;
-        degrade(x, W, 0, sol, "#03150f", "#0d5a45", "#0a3328");
-        for (let i = 0; i < W / 13 + 1; i++) {
-          x.fillStyle = i % 2 ? "#ffffff08" : "#00000022";
-          x.fillRect(i * 13, 0, 6, sol);
-        }
-        o.rayons(x, cx, 70, W * 0.55, t * 0.35, "#ffd23f", 0.24, 20);
-        // Les colonnes de marbre et la corniche
-        for (let i = -4; i <= 4; i++) {
-          const X = Math.round(cx + (i + (i < 0 ? 0.5 : -0.5)) * pas + (i < 0 ? -pas : i > 0 ? pas : 9999));
-          if (i === 0 || X < -20 || X > W + 20) continue;
-          const z = x.createLinearGradient(X - 9, 0, X + 9, 0);
-          z.addColorStop(0, "#5f7f78");
-          z.addColorStop(0.35, "#f1f6f2");
-          z.addColorStop(1, "#3d5a53");
-          x.fillStyle = z;
-          x.fillRect(X - 8, 16, 16, sol - 16);
-          x.fillStyle = "#c98f12";
-          x.fillRect(X - 12, 16, 24, 5);
-          x.fillRect(X - 12, sol - 8, 24, 8);
-          x.fillStyle = "#ffe27a";
-          x.fillRect(X - 12, 16, 24, 1);
-          x.fillRect(X - 12, sol - 8, 24, 1);
-        }
-        degrade(x, W, sol, H, "#157058", "#04120d");
-        x.strokeStyle = "#ffffff14";
-        for (let i = -16; i < 17; i++) {
-          x.beginPath();
-          x.moveTo(cx + i * 20, sol);
-          x.lineTo(cx + i * 66, H);
-          x.stroke();
-        }
-        x.fillStyle = "#ffd23f";
-        x.fillRect(0, sol, W, 1);
+        // La même salle du trésor que la case du hall : de vrais objets du jeu dans les niches
+        salleDuTresor(x, W, H, t, sol, (n) => {
+          const p = PIECES[(n * 11 + 4) % PIECES.length]!;
+          return o.vetement(p.emplacement, p.id);
+        });
         [2, 1, 0].forEach((i) => {
           const g = podium[i];
           const s = toiles[i];

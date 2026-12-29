@@ -2,6 +2,16 @@
   {
     "date": "2026-12-29",
     "kind": "ameliore",
+    "title": "La loterie, la vitrine et l'appel changent de décor",
+    "body": "La loterie se joue dans son théâtre, la vitrine s'ouvre dans la salle du trésor, et l'appel du clan sonne dans la clairière du village, comme sur l'accueil.",
+    "link": {
+      "href": "/village",
+      "label": "Ouvrir Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "ameliore",
     "title": "Le pass, une seule route",
     "body": "La semaine du guerrier et les premiers pas ont maintenant la même scène que la route du pass, à la même taille, avec les missions du jour toujours en dessous.",
     "link": {

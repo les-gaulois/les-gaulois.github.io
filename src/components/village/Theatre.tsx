@@ -59,7 +59,7 @@ export const etoiles = (o: Outils, x: Pinceau, W: number, bas: number, t: number
   x.globalAlpha = 1;
 };
 /** Une crête de collines, sans répétition visible. */
-export const crete = (W: number, X: number, y: number, k: number, a = 12): number => Math.round(y - Math.sin(X * 0.013 + k) * a - Math.sin(X * 0.041 + k * 2.1) * a * 0.35 + (W > 0 ? 0 : 1));
+const crete = (W: number, X: number, y: number, k: number, a = 12): number => Math.round(y - Math.sin(X * 0.013 + k) * a - Math.sin(X * 0.041 + k * 2.1) * a * 0.35 + (W > 0 ? 0 : 1));
 export const collines = (x: Pinceau, W: number, H: number, y: number, col: string, k: number, a = 12): void => {
   x.fillStyle = col;
   for (let i = 0; i < W; i++) {

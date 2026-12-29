@@ -22,3 +22,7 @@ Validé sur maquette par le pilote (« Oui, vas-y »).
 - **La forge** : un atelier de pierre peint (`decor-de-la-forge.ts`). **La loterie** : une page, les règles en quatre scènes ; la part de tous reste montrée.
 - **Les paris** : la salle du trésor (`decor-des-paris.ts`), une alcôve par parieur, le coffre et le sanglier d'or, qui laisse sa place quand la file est longue ; jetons en or au cheval du statère (`jetons-d-or.ts`) ; les cotes affichées sur le billet.
 - **Les suggestions** : « Ton idée » s'écrit sur une carte comme celles du tableau, dans un panneau de nuit et d'or ; une icône en cases par bouton (`icones-du-conseil.ts`), toujours à côté de son mot. Pas de messages tout prêts (retirés à sa demande).
+
+## Les fonds de l'accueil à l'intérieur des parties, le même soir
+
+Le pilote : « pourquoi j'ai encore les anciens décors », puis « les décors sont déjà faits, ne refait pas ce qui a été validé ». Les écrans appellent donc les mêmes fonctions que l'accueil et les cases du hall, sans dessin nouveau : la loterie `theatre` (`theatre-de-la-loterie.js`), la vitrine `salleDuTresor` (`salle-du-tresor.js`), l'appel la clairière de `village` (`monde-de-l-accueil.js`, quatrième écran, sans la troupe). Un décor retouché dans `src/lib/jeu/scenes/` change donc aux deux endroits.
