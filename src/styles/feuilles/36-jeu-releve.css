@@ -1,106 +1,220 @@
 /* Un morceau de la feuille du site (src/lib/feuilles.ts). Tailwind le lit avec le socle : mêmes jetons, mêmes replis. */
 @reference "./01-socle.css";
-/* ---------- « Mes statères » de « Mon Gaulois » (maquette du 20 décembre 2026) ---------- */
-/* Le relevé de sa bourse, sous les panneaux du clan (`clan-jeu`, `clan-panneau`) : le solde, les familles, le jour par jour.
-   Composant : src/components/village/MesStateres.tsx. */
-
-.releve-tete {
-  justify-items: center;
-  text-align: center;
+/* ---------- « Mes statères » de « Mon Gaulois » (29 décembre 2026) ---------- */
+/* La salle du trésor (TresorEnScene.tsx) dans le cadre des grandes scènes (`.theatre` de 40-jeu-hall-vivant.css), puis le jour
+   par jour en cartes. Composant : src/components/village/MesStateres.tsx. De nuit dans les deux thèmes, comme les scènes. */
+.tr-jeu {
+  color: #eef2ff;
 }
-.releve-solde {
+.tr-jeu > .theatre .th-scene {
+  min-height: clamp(30rem, 72vh, 46rem);
+}
+.tr-dessus {
+  position: absolute;
+  z-index: 2;
+  top: 74px;
+  right: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+.tr-solde {
   display: flex;
   align-items: center;
-  gap: calc(4 * var(--jeu-p));
+  gap: 14px;
+  margin: 0;
+  --jeu-p: 5px;
 }
-.releve-bilan {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: calc(4 * var(--jeu-p));
-  width: 100%;
+.tr-bilan {
+  display: flex;
+  gap: 12px;
   margin: 0;
 }
-.releve-case {
-  padding: calc(3 * var(--jeu-p)) calc(4 * var(--jeu-p));
-  border: 2px solid var(--color-line);
-  border-radius: 4px;
+.tr-bilan > div {
+  min-width: 8.5rem;
+  padding: 8px 14px;
+  text-align: center;
+  background: rgb(10 18 48 / 0.86);
+  box-shadow: inset 0 0 0 2px #c98f12;
 }
-.releve-case dt {
+.tr-bilan dt {
   font-size: 0.75rem;
-  color: var(--color-muted);
+  color: #c0c9e2;
 }
-.releve-case dd {
+.tr-bilan dd {
   margin: 0;
   font-size: 1.25rem;
-  font-weight: 700;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-.releve-case-gain dd,
-.releve-plus {
-  color: var(--color-ok);
+.tr-plus {
+  color: #6fe39a;
 }
-.releve-case-depense dd,
-.releve-moins {
-  color: var(--color-danger);
+.tr-moins {
+  color: #ff9aa2;
 }
-.releve-choix {
+.tr-choix {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: calc(3 * var(--jeu-p));
+  gap: 10px;
 }
-.releve-liste-familles,
-.releve-lignes {
+.tr-periodes {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 16px;
+  left: 0;
+}
+.tr-titre {
+  margin: 0;
+  --jeu-p: 3px;
+}
+.tr-rien {
+  margin: 0;
+  color: #c0c9e2;
+}
+.tr-panneau {
   display: grid;
-  gap: calc(3 * var(--jeu-p));
+  gap: 16px;
+  padding: 20px;
+  background: rgb(10 18 48 / 0.92);
+  box-shadow: inset 0 0 0 2px #c98f12;
+}
+.tr-familles {
+  display: grid;
+  gap: 14px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.releve-famille {
+.tr-familles > li {
   display: grid;
-  grid-template-columns: minmax(6rem, auto) minmax(0, 1fr) minmax(4.5rem, auto);
-  align-items: center;
-  gap: calc(4 * var(--jeu-p));
-  font-size: 0.875rem;
+  gap: 4px;
 }
-.releve-famille-gain {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-ok);
-}
-.releve-jeu {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-}
-.releve-tete {
-  grid-column: 1 / -1;
-}
-@media (max-width: 767px) {
-  .releve-jeu {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.releve-jour {
-  padding-top: calc(3 * var(--jeu-p));
-  border-top: 1px solid var(--color-line);
-}
-.releve-jour-titre {
-  display: flex;
-  justify-content: space-between;
-  margin: 0 0 calc(2 * var(--jeu-p));
-  font-size: 0.875rem;
+.tr-famille-nom {
   font-weight: 700;
 }
-.releve-ligne {
+.tr-mesure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.tr-barre {
+  height: 12px;
+  padding: 2px;
+  background: #060b22;
+  box-shadow: 0 0 0 1px #2c3a6b;
+}
+.tr-barre i {
+  display: block;
+  width: max(3px, calc(var(--part) * 100%));
+  height: 100%;
+  background: linear-gradient(#8ff0b0 40%, #2f9e5c 40%);
+}
+.tr-mesure[data-sens="moins"] .tr-barre i {
+  background: linear-gradient(#ff9aa2 40%, #c92a3c 40%);
+}
+.tr-carnet {
+  display: grid;
+  gap: 18px;
+  margin-top: 26px;
+  padding: 20px;
+  background: #0a1238;
+  box-shadow: var(--hv-filet);
+}
+.tr-carnet-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 28px;
+}
+.tr-jours {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.5rem), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tr-jour {
+  padding: 14px 16px;
+  background: linear-gradient(#1a2a6a, #121c48);
+  box-shadow: inset 0 4px 0 #5d6c9e;
+}
+.tr-jour[data-sens="plus"] {
+  box-shadow: inset 0 4px 0 #3fce6a;
+}
+.tr-jour[data-sens="moins"] {
+  box-shadow: inset 0 4px 0 #ff5a64;
+}
+.tr-jour h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 10px;
+  color: #eef2ff;
+  font-size: 1rem;
+  font-weight: 800;
+}
+.tr-jour h4 b {
+  white-space: nowrap;
+}
+.tr-jour ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  font-size: 0.875rem;
+  list-style: none;
+}
+.tr-jour ul li {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
-.releve-fois {
-  color: var(--color-muted);
+.tr-jour ul li > span:last-child {
+  white-space: nowrap;
 }
+.tr-jour small {
+  color: #c0c9e2;
+}
+@media (min-width: 64rem) {
+  /* La scène laisse sa droite au panneau : ce qui se lit reste au-dessus du coffre, à 32 % de la largeur (`milieu`). */
+  .tr-dessus,
+  .tr-periodes {
+    right: 36%;
+  }
+}
+@media (max-width: 479px) {
+  .tr-periodes {
+    gap: 6px;
+  }
+  .tr-periodes .clan-btn.jeu-btn {
+    --jeu-p: 1.5px;
+    min-width: 0;
+    padding-inline: 2px;
+  }
+  .tr-solde {
+    --jeu-p: 4px;
+  }
+  .tr-jeu .theatre .lt-nom.jeu-px {
+    --jeu-p: 3px;
+  }
+  .tr-bilan > div {
+    min-width: 7.5rem;
+    padding: 8px;
+  }
+}
+
 /* La bourse de la barre du jeu, enveloppée dans un bouton comme le pass (`.jeu-capsule-lien` de 16-jeu.css, son contour au
    clavier compris) ; sans le pas du palier à sa gauche, elle garde sa place. */
 .jeu-capsule-lien-bourse {

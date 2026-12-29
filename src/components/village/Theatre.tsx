@@ -90,3 +90,41 @@ export const poussieres = (o: Outils, x: Pinceau, W: number, H: number, t: numbe
   }
   x.globalAlpha = 1;
 };
+/** Le coffre ouvert et son tas de pièces, rangée par rangée ; rend le nombre de rangées. */
+export const coffreDOr = (o: Outils, x: Pinceau, cx: number, sol: number, t: number, pieces: number): number => {
+  // Le tas, rangée par rangée, dans son coffre ouvert
+  const p = o.piece();
+  const pw = p.width;
+  const base = 13;
+  x.fillStyle = "#3a1c08";
+  x.fillRect(cx - 58, sol - 16, 116, 18);
+  let reste = pieces;
+  let y = sol - 12;
+  let rang = 0;
+  while (reste > 0 && rang < 26) {
+    const large2 = Math.max(1, base - Math.floor(rang * 0.55));
+    for (let k = 0; k < large2 && reste > 0; k++, reste--) {
+      const X = cx + (k - (large2 - 1) / 2) * 8 + (o.rn(rang * 17 + k) - 0.5) * 4;
+      const brille = Math.sin(t * 2.2 + k * 1.7 + rang * 2.3) > 0.96;
+      o.spr(x, p, X, y + 4, { k: Math.min(1, 12 / pw), sy: 0.85 });
+      if (brille) {
+        x.fillStyle = "#ffffff";
+        x.fillRect(Math.round(X) - 2, y - 2, 5, 1);
+        x.fillRect(Math.round(X), y - 4, 1, 5);
+      }
+    }
+    y -= 4;
+    rang++;
+  }
+  x.fillStyle = "#6b3a14";
+  x.fillRect(cx - 62, sol - 14, 124, 20);
+  x.fillStyle = "#8f5522";
+  for (let i = 0; i < 3; i++) x.fillRect(cx - 62, sol - 12 + i * 6, 124, 4);
+  x.fillStyle = "#e0ac22";
+  for (const k of [-60, -24, 20, 54]) x.fillRect(cx + k, sol - 15, 6, 21);
+  x.fillRect(cx - 63, sol - 16, 126, 3);
+  x.fillRect(cx - 7, sol - 12, 14, 12);
+  x.fillStyle = "#3a1c08";
+  x.fillRect(cx - 2, sol - 9, 4, 6);
+  return rang;
+};

@@ -3,7 +3,7 @@ import { useMemo, useRef } from "preact/hooks";
 import type { GauloisEnVocal } from "../../../lib/vocaux";
 import { TENUE_DE_DEPART, type Tenue } from "../../../lib/gaulois";
 import { toileDe } from "../../jeu/HallVivant";
-import { Theatre, collines, crete, degrade, etoiles, feu, milieu, poussieres } from "../Theatre";
+import { Theatre, coffreDOr, collines, crete, degrade, etoiles, feu, milieu, poussieres } from "../Theatre";
 import { tenueDe, type GauloisDuClan } from "./gaulois";
 
 /** Validé le 29 décembre 2026 : l'appel, le pari et les suggestions en grandes scènes. */
@@ -254,40 +254,9 @@ export function SceneDuPari({ gaulois, pot, parieurs, pose, panneau, children }:
           x.fillRect(X - 2, sol - 50, 4, 50);
           feu(o, x, X, sol - 48, t + k, 0.6);
         }
-        // Le tas, rangée par rangée, dans son coffre ouvert
         const p = o.piece();
         const pw = p.width;
-        const base = 13;
-        x.fillStyle = "#3a1c08";
-        x.fillRect(cx - 58, sol - 16, 116, 18);
-        let reste = pieces;
-        let y = sol - 12;
-        let rang = 0;
-        while (reste > 0 && rang < 26) {
-          const large2 = Math.max(1, base - Math.floor(rang * 0.55));
-          for (let k = 0; k < large2 && reste > 0; k++, reste--) {
-            const X = cx + (k - (large2 - 1) / 2) * 8 + (o.rn(rang * 17 + k) - 0.5) * 4;
-            const brille = Math.sin(t * 2.2 + k * 1.7 + rang * 2.3) > 0.96;
-            o.spr(x, p, X, y + 4, { k: Math.min(1, 12 / pw), sy: 0.85 });
-            if (brille) {
-              x.fillStyle = "#ffffff";
-              x.fillRect(Math.round(X) - 2, y - 2, 5, 1);
-              x.fillRect(Math.round(X), y - 4, 1, 5);
-            }
-          }
-          y -= 4;
-          rang++;
-        }
-        x.fillStyle = "#6b3a14";
-        x.fillRect(cx - 62, sol - 14, 124, 20);
-        x.fillStyle = "#8f5522";
-        for (let i = 0; i < 3; i++) x.fillRect(cx - 62, sol - 12 + i * 6, 124, 4);
-        x.fillStyle = "#e0ac22";
-        for (const k of [-60, -24, 20, 54]) x.fillRect(cx + k, sol - 15, 6, 21);
-        x.fillRect(cx - 63, sol - 16, 126, 3);
-        x.fillRect(cx - 7, sol - 12, 14, 12);
-        x.fillStyle = "#3a1c08";
-        x.fillRect(cx - 2, sol - 9, 4, 6);
+        const rang = coffreDOr(o, x, cx, sol, t, pieces);
         // Les parieurs, chacun jette sa pièce à son tour
         const n = eux.length;
         eux.slice(0, large ? 4 : 2).forEach((g, i) => {

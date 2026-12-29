@@ -23,9 +23,6 @@
 .hv-scenes {
   display: contents;
 }
-.hv-hall > .jeu-replay {
-  grid-column: 1 / -1;
-}
 .hv-tuile {
   position: relative;
   min-width: 0;
@@ -441,9 +438,6 @@
     grid-auto-rows: auto;
     min-height: max(calc(100dvh - var(--jeu-barre-h) - 48px), 38rem);
   }
-  .hv-hall:has(> .jeu-replay) {
-    grid-template-rows: repeat(3, calc((max(100dvh - var(--jeu-barre-h) - 48px, 38rem) - 2 * var(--hv-ecart)) / 3));
-  }
   .hv-moi {
     grid-column: 3;
     grid-row: 1 / span 2;
@@ -643,6 +637,26 @@
   }
 }
 
+/* Petite tablette, un appel en cours : le palier garde sa jauge et laisse son compte de points. */
+@media (min-width: 48rem) and (max-width: 55.99rem) {
+  .jeu-barre:has(.jeu-appel:not(:empty)) .hv-palier {
+    grid-template-columns: auto;
+    min-width: 0;
+  }
+  .jeu-barre:has(.jeu-appel:not(:empty)) .hv-palier small {
+    display: none;
+  }
+}
+/* Un appel en cours partage la seconde rangée du téléphone : le palier n'y garde que son écu, sa valeur lue au clavier. */
+@media (max-width: 29.99rem) {
+  .jeu-barre:has(.jeu-appel:not(:empty)) .hv-palier {
+    display: none;
+  }
+  .jeu-barre:has(.jeu-appel:not(:empty)) .jeu-capsule-lien {
+    flex: 0 1 auto;
+    padding-right: 6px;
+  }
+}
 @media (max-width: 25.99rem) {
   .jeu-capsule-lien {
     min-width: 0;
@@ -1784,7 +1798,7 @@
 }
 
 /* Sur un fond toujours de nuit, l'écriture en pixels garde ses couleurs du thème sombre, dans les deux thèmes. */
-:is(.rp-cadre, .lt-theatre, .th-scene, .sp .gt-tete, .cu-salle, .pj-mission, .vj-tete, .hv-tuile, .hv-entete, .jeu-parties .vj-mention) .jeu-px > i,
+:is(.rp-cadre, .lt-theatre, .th-scene, .tr-titre, .sp .gt-tete, .cu-salle, .pj-mission, .vj-tete, .hv-tuile, .hv-entete, .jeu-parties .vj-mention) .jeu-px > i,
 .jeu-parties .vj-mention > i {
   background-image: var(--i-sombre);
 }

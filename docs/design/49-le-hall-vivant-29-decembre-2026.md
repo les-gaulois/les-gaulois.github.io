@@ -9,5 +9,6 @@ Maquette en cinq séries, validée par le pilote le 29 décembre 2026 (« Oui, m
 - **L'appel** : les vocaux du clan (`get_vocaux`, relevé toutes les deux minutes environ, l'heure du relevé est écrite), présentés en liste de salons, sans logo ni marque de Discord. Toucher un salon le choisit pour son appel ; sans relevé récent, l'écran ne dit pas « personne ». « Ce soir je joue » est retiré de l'écran.
 - **Le casino** : une seule salle que la molette parcourt (`CasinoUnique.tsx`), collée dès le haut de la page ; la grande table se joue dans cette salle (`SalleDePoker.tsx`).
 - **La forge** : la fusion seule. « Graver » est retiré de l'écran ; le serveur garde ses fonctions et les plaques déjà gravées restent sur leurs objets.
+- **Mes statères** : la salle du trésor (`TresorEnScene.tsx`, feuille `36-jeu-releve.css`), refaite le même jour à la demande du pilote. Le tas du coffre grandit avec le vrai solde ; à droite, chaque famille ; dessous, un jour par carte.
 
 La feuille `40-jeu-hall-vivant.css` porte tout cela. Les scènes sont de nuit dans les deux thèmes ; le bouton pause et « réduire les animations » les arrêtent sur une image.

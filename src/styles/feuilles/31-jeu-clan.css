@@ -422,15 +422,18 @@ button.clan-option:focus-visible {
   right: calc(-6 * var(--jeu-p));
   top: calc(-6 * var(--jeu-p));
 }
-@media (min-width: 48rem) {
+/* Les mots de l'appel, seulement là où la barre leur laisse la place entre le retour et le palier ; sinon les visages seuls. */
+@media (min-width: 88rem) {
   .clan-barre-nombre {
     display: none;
   }
 }
-@media (max-width: 47.99rem) {
+@media (max-width: 87.99rem) {
   .clan-barre-mot {
     display: none;
   }
+}
+@media (max-width: 47.99rem) {
   /* Sur téléphone, l'appel passe sur la seconde rangée de la barre, à gauche de la bourse : la première garde ses boutons. */
   .jeu-appel {
     order: 3;

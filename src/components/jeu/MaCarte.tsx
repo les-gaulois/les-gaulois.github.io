@@ -212,7 +212,6 @@ export default function MaCarte({
   insignesDeSaison = [],
   versLeVestiaire,
   scenes,
-  ecran,
 }: {
   carte: CarteDuJoueur | null;
   pseudo: string | null | undefined;
@@ -223,8 +222,6 @@ export default function MaCarte({
   versLeVestiaire: () => void;
   /** Le hall : les scènes des parties (HallVivant.tsx), à côté de la carte et des chiffres. */
   scenes?: preact.ComponentChildren;
-  /** Le hall : l'écran des temps forts (29 novembre 2026, EcranDesTempsForts.tsx). */
-  ecran?: preact.ComponentChildren;
 }) {
   const { lu, relire } = useChiffres(pseudo);
   const fond = carte?.banniere ? `--banniere:url("${basePath()}/bannieres/${carte.banniere}.png")` : undefined;
@@ -273,7 +270,6 @@ export default function MaCarte({
         )}
       </section>
       {scenes}
-      {ecran}
     </div>
   );
 }

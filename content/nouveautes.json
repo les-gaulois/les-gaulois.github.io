@@ -1,6 +1,38 @@
 [
   {
     "date": "2026-12-29",
+    "kind": "ameliore",
+    "title": "Votre salle du trésor",
+    "body": "« Mes statères » devient une scène : votre Gaulois devant son coffre, où partent vos statères, et chaque jour sur sa carte.",
+    "link": {
+      "href": "/village#stateres",
+      "label": "Ouvrir Mes statères"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "ameliore",
+    "rank": "minor",
+    "title": "Plus de replay à l'accueil du jeu",
+    "body": "L'écran des temps forts quitte l'accueil de Mon Gaulois. Les parties se revoient toujours dans « Revoir une partie ».",
+    "link": {
+      "href": "/revoir",
+      "label": "Revoir une partie"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "corrige",
+    "rank": "minor",
+    "title": "La barre du jeu ne se chevauche plus",
+    "body": "Quand un Gaulois appelle, l'appel, le palier et la bourse gardent chacun leur place, sur ordinateur comme sur téléphone.",
+    "link": {
+      "href": "/village",
+      "label": "Ouvrir Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-12-29",
     "kind": "nouveau",
     "rank": "top",
     "title": "Mon Gaulois devient vivant",
