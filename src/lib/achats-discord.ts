@@ -13,7 +13,8 @@
  *   `20261116000100_pochette_des_bannieres`), puis un Gaulois unique acheté à la boutique ou sorti de sa pochette
  *   (« modele/<identifiant> », migration `20261115001000_gaulois_uniques`), par un compte encore validé. C'est le serveur qui le lit, au journal des statères (migration `20261114001700_village_achats_sur_discord`,
  *   `achats_du_village`, réservée à la clé de service). La forge grave une plaque, elle ne donne pas d'objet : rien à annoncer.
- *   Depuis le 27 décembre 2026, aussi l'objet d'un booster des « premiers pas », offert, que le serveur lit hors du journal.
+ *   Depuis le 27 décembre 2026, aussi l'objet d'un booster des « premiers pas », offert, que le serveur lit hors du journal,
+ *   et depuis le 29 décembre 2026 celui d'un palier du pass, sauf le dernier, qui a son affiche.
  * - **Ce qui ne l'est jamais** : un montant, un prix payé, un solde, un vendeur.
  * - **Le nom** : le nom d'utilisateur Discord de l'acheteur, précédé de « @ » (demande du pilote, 15 novembre 2026), tel que
  *   le serveur l'a relu chez Discord à sa dernière vraie connexion, qui peut dater (migration
@@ -101,9 +102,10 @@ export function mergeAchatsStates(...states: readonly (AchatsSendState | null)[]
 export const NATURES = ["achat", "pochette", "marche_achat"] as const;
 /**
  * Celles qu'une annonce connaît : un booster des « premiers pas » est offert, sans ligne au journal. Le serveur le lit à part et
- * lui donne un numéro de la même suite (migration `20261227000600_premiers_pas_sur_discord`), comme la créature de la semaine du guerrier (`20261227000800_semaine_du_guerrier`).
+ * lui donne un numéro de la même suite (migration `20261227000600_premiers_pas_sur_discord`), comme la créature de la semaine du guerrier (`20261227000800_semaine_du_guerrier`)
+ * et le booster d'un palier du pass (`20261229000100_boosters_du_pass_sur_discord`).
  */
-export const NATURES_ANNONCEES = [...NATURES, "premiers_pas", "semaine"] as const;
+export const NATURES_ANNONCEES = [...NATURES, "premiers_pas", "semaine", "pass"] as const;
 export type NatureDAchat = (typeof NATURES_ANNONCEES)[number];
 export type EmplacementDObjet = (typeof EMPLACEMENTS_OBJETS)[number];
 /** Ce que le journal peut donner : un objet, à l'un de ses cinq emplacements, un familier, une bannière, un Gaulois unique ou une finition de carte. */
@@ -120,7 +122,7 @@ export type EmplacementDAchat = EmplacementDObjet | typeof FAMILIER | typeof BAN
 
 /** Un objet reçu par un Gaulois, tel que le robot l'annonce. */
 export interface AchatDuVillage {
-  /** Le numéro de la ligne du journal des statères, ou celui de l'ouverture d'un booster des premiers pas, pris dans la même suite. */
+  /** Le numéro de la ligne du journal des statères, ou celui de l'ouverture d'un booster des premiers pas ou du pass, pris dans la même suite. */
   id: number;
   nature: NatureDAchat;
   emplacement: EmplacementDAchat;
@@ -238,6 +240,7 @@ export const ORIGINES: Readonly<Record<NatureDAchat, { phrase: string; court: st
   marche_achat: { phrase: "au marché", court: "Marché" },
   premiers_pas: { phrase: "dans un booster des premiers pas", court: "Premiers pas" },
   semaine: { phrase: "au bout de la semaine du guerrier", court: "Semaine du guerrier" },
+  pass: { phrase: "dans un booster du pass", court: "Le pass" },
 };
 
 /**
@@ -278,9 +281,10 @@ export const TOUT_OFFERT = "Offert par le pass, sans dépenser de statères.";
 export function reserveDe(achats: readonly Pick<AchatDuVillage, "nature">[]): string {
   const pas = achats.filter((a) => a.nature === "premiers_pas").length;
   const semaine = achats.filter((a) => a.nature === "semaine").length;
-  if (pas + semaine === 0) return PAYE_EN_STATERES;
-  if (pas + semaine < achats.length) return PAYE_OU_OFFERT;
-  return semaine === 0 ? OFFERT_AUX_PREMIERS_PAS : pas === 0 ? OFFERT_PAR_LA_SEMAINE : TOUT_OFFERT;
+  const pass = achats.filter((a) => a.nature === "pass").length;
+  if (pas + semaine + pass === 0) return PAYE_EN_STATERES;
+  if (pas + semaine + pass < achats.length) return PAYE_OU_OFFERT;
+  return pas === achats.length ? OFFERT_AUX_PREMIERS_PAS : semaine === achats.length ? OFFERT_PAR_LA_SEMAINE : TOUT_OFFERT;
 }
 
 /** « Baguette (arme, rareté commune) », « Phénix (familier, rareté légendaire) ». */

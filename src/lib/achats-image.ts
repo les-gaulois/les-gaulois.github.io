@@ -17,7 +17,7 @@
  */
 import sharp, { type OverlayOptions } from "sharp";
 import type { Decor } from "./village/decor";
-import { annonceEnMots, BANNIERE, CARTE, choseDe, dateLongue, FAMILIER, heureEnMots, MODELE, nouveautes, origineDe, reserveDe, type AchatDuVillage, type AnnonceDesAchats, type ChoseRecue } from "./achats-discord";
+import { annonceEnMots, BANNIERE, CARTE, choseDe, dateLongue, FAMILIER, heureEnMots, MODELE, nouveautes, origineDe, reserveDe, type AchatDuVillage, type AnnonceDesAchats, type ChoseRecue, type NatureDAchat } from "./achats-discord";
 import { RARETES_DES_OBJETS as RARETES, type RareteDObjet as Rarete, type Vignette } from "./gaulois";
 import { CARTE_ROBOT, peindreLaCarte, placerSurLaCarte, type CarteDuRobot } from "./cartes-robot";
 import { ECRITURE_DU_MARCHE, FONDS_DU_MARCHE, peindreLaCarte as peindreLaCarteDuJeu, tailleDeLaCarte, type CartePosee } from "./carte-image";
@@ -166,7 +166,7 @@ export const vitrine = (boite: Boite, rarete: Rarete): CardRect => ({ ...boite, 
 const rareteEtPlace = (chose: ChoseRecue) => `${RARETES[chose.rarete].nom}, ${chose.place}`;
 
 /** Ce que dit l'origine, sous le chiffre clé d'un objet seul. */
-const DETAIL_ORIGINE = { achat: "au prix de sa rareté", pochette: "un objet tiré au sort", marche_achat: "auprès d'un autre Gaulois", premiers_pas: "un booster offert", semaine: "une créature choisie" } as const;
+const DETAIL_ORIGINE: Readonly<Record<NatureDAchat, string>> = { achat: "au prix de sa rareté", pochette: "un objet tiré au sort", marche_achat: "auprès d'un autre Gaulois", premiers_pas: "un booster offert", semaine: "une créature choisie", pass: "un booster offert" };
 function detailDeLOrigine(achat: AchatDuVillage): string {
   if (achat.emplacement === FAMILIER) return "un familier tiré au sort";
   if (achat.emplacement === BANNIERE) return "le fond de son image /gaulois";

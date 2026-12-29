@@ -1,6 +1,13 @@
 [
   {
     "date": "2026-12-29",
+    "kind": "corrige",
+    "rank": "minor",
+    "title": "Les boosters du pass annoncés sur Discord",
+    "body": "L'objet d'un booster du pass paraît maintenant dans le salon du village, qu'il soit ouvert sur le site ou en privé sur Discord."
+  },
+  {
+    "date": "2026-12-29",
     "kind": "ameliore",
     "title": "Votre salle du trésor",
     "body": "« Mes statères » devient une scène : votre Gaulois devant son coffre, où partent vos statères, et chaque jour sur sa carte.",

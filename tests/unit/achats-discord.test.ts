@@ -417,6 +417,8 @@ describe("la réserve de l'annonce", () => {
     expect(reserveDe([{ nature: "semaine" }])).toBe(OFFERT_PAR_LA_SEMAINE);
     expect(reserveDe([{ nature: "semaine" }, { nature: "premiers_pas" }])).toBe(TOUT_OFFERT);
     expect(reserveDe([{ nature: "semaine" }, { nature: "achat" }])).toBe(PAYE_OU_OFFERT);
+    expect(reserveDe([{ nature: "pass" }])).toBe(TOUT_OFFERT);
+    expect(reserveDe([{ nature: "pass" }, { nature: "pochette" }])).toBe(PAYE_OU_OFFERT);
   });
 });
 
@@ -443,6 +445,7 @@ describe("l'image des achats", () => {
     ...plusLarges("cases").map((p): [string, AnnonceDesAchats] => [`seul, nom d'objet le plus large : ${p.objet}`, annonceDe([p])]),
     ["quatre noms d'objets les plus larges", annonceDe(plusLarges("strong"))],
     ["un booster des premiers pas, objet le plus large", { ...annonceDe([PLUS_LARGE]), achats: annonceDe([PLUS_LARGE]).achats.map((a) => ({ ...a, nature: "premiers_pas" as const })) }],
+    ["un booster du pass, objet le plus large", { ...annonceDe([PLUS_LARGE]), achats: annonceDe([PLUS_LARGE]).achats.map((a) => ({ ...a, nature: "pass" as const })) }],
     ["un achat et un booster offert", { ...annonceDe([PLUS_HAUT, PLUS_LARGE]), achats: annonceDe([PLUS_HAUT, PLUS_LARGE]).achats.map((a, i) => (i === 0 ? a : { ...a, nature: "premiers_pas" as const })) }],
     ["quatre sur quatre jours", annonceDe(PAR_RARETE.slice(0, 4), "Brennos", true)],
     ["une bannière", annonceDe([{ emplacement: "banniere", objet: BANNIERES[0]!.id }])],
@@ -461,6 +464,11 @@ describe("l'image des achats", () => {
     const left = t.anchor === "end" ? t.x - width : t.anchor === "middle" ? t.x - width / 2 : t.x;
     return { left, right: left + width };
   };
+
+  it("dit qu'un booster du pass est offert", () => {
+    const pass = cards.find((c) => c.id.startsWith("un booster du pass"))!;
+    expect(tout(pass.card).map(plainText)).toContain("un booster offert");
+  });
 
   it("est assez large pour que Discord la montre en grand", () => {
     for (const { id, card } of cards) expect(card.width / card.height, id).toBeGreaterThanOrEqual(1.55);
