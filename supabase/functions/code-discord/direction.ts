@@ -8,7 +8,7 @@
  *
  * Le robot fait quatre choses : relire les salons, les vocaux et les rôles ; dire où mène chaque webhook déjà réglé ; ouvrir un
  * webhook à lui dans le salon choisi (il lui faut « Gérer les webhooks ») ; corriger un message (PATCH, que pg_net ne sait pas
- * envoyer). Il ne lit aucun message. Migration `20261229000400_direction_messages_et_salons.sql`. N'importe d'`index.ts` que des
+ * envoyer). Il ne lit aucun message. Migration `20261229000500_direction_messages_et_salons.sql`. N'importe d'`index.ts` que des
  * types.
  */
 import type { Deps } from "./index.ts";

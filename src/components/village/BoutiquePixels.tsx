@@ -2,23 +2,11 @@ import { useEffect, useRef } from "preact/hooks";
 import { casesDuStatere, type TailleStatere } from "../../../supabase/functions/code-discord/statere";
 import { RARETES_DES_OBJETS as RARETES, type RareteDObjet as Rarete } from "../../lib/gaulois";
 import { nombre } from "../../lib/village/ecran-boutique";
+import { peindre } from "../../lib/village/peindre";
 import { PLAQUE } from "../../lib/village/plaque";
 import { IconeDeRarete } from "./IconeDeRarete";
 
-/** Des cases de couleur peintes telles quelles dans une toile, que la feuille de style agrandit sans flou. */
-export function peindre(toile: HTMLCanvasElement | null, largeur: number, hauteur: number, cases: readonly (string | null)[]): void {
-  const contexte = toile?.getContext("2d");
-  if (!contexte) return;
-  const image = contexte.createImageData(largeur, hauteur);
-  cases.forEach((couleur, i) => {
-    if (!couleur) return;
-    image.data[i * 4] = parseInt(couleur.slice(1, 3), 16);
-    image.data[i * 4 + 1] = parseInt(couleur.slice(3, 5), 16);
-    image.data[i * 4 + 2] = parseInt(couleur.slice(5, 7), 16);
-    image.data[i * 4 + 3] = 255;
-  });
-  contexte.putImageData(image, 0, 0);
-}
+export { peindre };
 
 /**
  * Un dessin en pixels, décoratif : chaque case vaut `echelle` pixels, un nombre entier, pour des bords nets. Ce qu'il

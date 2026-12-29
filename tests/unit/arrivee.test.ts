@@ -86,7 +86,7 @@ describe("les écrans de l'inscription", () => {
     expect(lire("src/components/village/VillageApp.tsx")).toMatch(/useArrivee\(me\)/);
     expect(lire("src/components/carte/alliance/AllianceApp.tsx")).toMatch(/useGauloisCree\(/);
     expect(lire("src/components/AuthMenu.tsx")).toMatch(/useArrivee\(me\)/);
-    expect(lire("src/components/compte/DirectionApp.tsx")).not.toMatch(/useArrivee|useGauloisCree/);
+    expect(lire("src/components/direction/Direction.tsx")).not.toMatch(/useArrivee|useGauloisCree/);
   });
 
   it("l'en-tête n'emporte pas le vestiaire : le fichier des portes reste léger", () => {

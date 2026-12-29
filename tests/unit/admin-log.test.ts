@@ -116,6 +116,8 @@ describe("le journal en clair", () => {
     expect(sentence(row("discord_message_sent", { salon: "message:3", name: "#annonces" }, "Chef", null))).toBe("Chef a envoyé un message dans le salon Discord « #annonces ».");
     expect(sentence(row("discord_message_sent", { salon: "robot:toString" }, "Chef", null))).toBe("Chef a envoyé un message dans un salon Discord du robot.");
     expect(sentence(row("discord_message_sent", { salon: "appels", unsent: true }, "Chef", null))).toBe("Chef a voulu envoyer un message dans le salon Discord des appels, qui n'a pas pu partir du serveur.");
+    expect(sentence(row("discord_message_sent", { salon: "canal", name: "💬〃général" }, "Chef", null))).toBe("Chef a envoyé un message dans le salon Discord « 💬〃général ».");
+    expect(sentence(row("discord_message_edited", { name: "💬〃général" }, "Chef", null))).toBe("Chef a corrigé un message du salon Discord « 💬〃général ».");
     expect(sentence(row("discord_message_removed", { salon: "message:3", name: "#annonces" }, "Chef", null))).toBe("Chef a retiré un message du salon Discord « #annonces ».");
     expect(sentence(row("discord_message_removed", { salon: "message:3" }, "Chef", null))).toBe("Chef a retiré un message d'un salon Discord.");
     expect(sentence(row("discord_message_salon_added", { name: "#annonces" }, "Chef", null))).toBe("Chef a ajouté le salon Discord « #annonces » pour les messages.");
@@ -266,6 +268,7 @@ describe("l'écran du journal", () => {
     village_god_off: "muted",
     stateres_don: "muted",
     discord_message_sent: "muted",
+    discord_message_edited: "muted",
     discord_message_removed: "muted",
     discord_message_salon_added: "muted",
     discord_message_salon_removed: "muted",

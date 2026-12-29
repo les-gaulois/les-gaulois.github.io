@@ -38,7 +38,14 @@ const rel = (f: string) => relative(RACINE, f).replace(/\\/g, "/");
  * test croirait que la page peut porter ces classes et demanderait le morceau qui les dessine. Un mot ajouté ici se relit
  * dans le fichier, à la main ; le test refuse une ligne dont le mot a disparu du fichier.
  */
+const DIRECTION = "les écrans de la Direction, dont toutes les classes commencent par « d- » : ici le nom d'une page, d'une icône, d'une porte ou d'un filtre";
 const PAS_DES_CLASSES: PasUneClasse[] = [
+  { fichier: "src/components/direction/kit.tsx", mots: ["carte", "forge", "bourse", "loterie"], raison: DIRECTION },
+  { fichier: "src/components/direction/TableauDeBord.tsx", mots: ["carte", "village", "forge", "bourse", "loterie"], raison: DIRECTION },
+  { fichier: "src/components/direction/LeSite.tsx", mots: ["carte"], raison: DIRECTION },
+  { fichier: "src/components/direction/AFaire.tsx", mots: ["village", "filtre"], raison: DIRECTION },
+  { fichier: "src/components/direction/Membres.tsx", mots: ["filtre"], raison: DIRECTION },
+  { fichier: "src/components/direction/PrixEtDons.tsx", mots: ["prix", "dons"], raison: DIRECTION },
   {
     fichier: "src/lib/gazette-image.ts",
     mots: ["cases", "pixels"],
@@ -157,8 +164,8 @@ describe("les morceaux de la feuille de style", () => {
       const indices = liste.map((f) => MORCEAUX.indexOf(f));
       expect(indices, `${route} : hors de l'ordre de la cascade`).toEqual([...indices].sort((a, b) => a - b));
     }
-    // La Direction montre aussi, en aperçu, les écrans des autres pages : elle charge tout.
-    expect(feuillesDeLaPage("/direction")).toEqual(MORCEAUX);
+    // La Direction (refonte du 29 décembre 2026) a tout son dessin dans son morceau : elle ne traîne plus ceux des autres pages.
+    expect(feuillesDeLaPage("/direction").filter((f) => !communs.includes(f))).toEqual(["43-pages-scenes.css", "49-scene-direction.css"]);
   });
 
   it("aucune règle d'un morceau qu'une page ne charge pas ne peut toucher ce qu'elle affiche", () => {

@@ -4,6 +4,8 @@
  * bannière…). Rien n'est inventé ici : la page relit la réponse du serveur, range les images par nom et retrouve
  * celle qu'une adresse montre. Le serveur refait chaque contrôle.
  */
+import { fmtInt } from "../format";
+import { frNumber } from "../nombre";
 import { errorMessage } from "./errors";
 
 /**
@@ -121,4 +123,10 @@ export const usableImages = (images: readonly SavedImage[] | null): SavedImage[]
 export function savedImageAt(images: readonly SavedImage[] | null, base: string, url: string): SavedImage | null {
   const path = imagePathOf(base, url);
   return path === null ? null : (usableImages(images).find((image) => image.path === path) ?? null);
+}
+
+/** « 1,2 Mo », « 340 Ko ». */
+export function fileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${frNumber({ maximumFractionDigits: 1 }).format(bytes / (1024 * 1024))} Mo`;
+  return `${fmtInt(Math.max(1, Math.round(bytes / 1024)))} Ko`;
 }

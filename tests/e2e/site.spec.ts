@@ -71,8 +71,8 @@ test("la Direction n'est pas indexée, et sa page ne contient rien de privé", a
 });
 
 // L'encadrement sait d'un coup d'œil où il est. Le compte d'un membre reste bleu, comme le reste du site, et le QG aussi,
-// dans l'ambiance console de la Direction.
-test("seules les pages de l'encadrement passent au rouge", async ({ page }, testInfo) => {
+// La Direction était rouge et en console jusqu'au 29 décembre 2026 : elle est une page en grande scène comme les autres.
+test("aucune page ne passe au rouge ni en console, pas même la Direction", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Même thème sur mobile.");
   const look = async (path: string) => {
     await page.goto(path);
@@ -92,67 +92,19 @@ test("seules les pages de l'encadrement passent au rouge", async ({ page }, test
   expect(blue.ambiance).toBeNull();
   expect(blue.style).toBeNull();
   expect(blue.background).toBe(rgbOf(blue.bar));
-  const red = await look("/direction");
-  expect(red.theme).toBe("rouge");
-  // La Direction a en plus l'ambiance console (docs/DESIGN.md), dans son seul style, Terminal : son fond est le jeton
-  // navy de ce style, que la barre du navigateur reprend.
-  expect(red.ambiance).toBe("console");
-  expect(red.style).toBe("terminal");
-  expect(red.background).not.toBe(blue.background);
-  expect(red.background).toBe(rgbOf(red.bar));
   // La page Carte n'est plus une console depuis le 13 novembre 2026 au soir (« j'aime pas trop le design hacker sur la
   // carte ») : ni ambiance ni style Terminal, le bleu des autres pages (« mieux fondre avec les codes couleur »).
   expect(await look("/carte")).toEqual(blue);
-  for (const path of [...PAGES.filter((path) => path !== "/carte"), "/compte", "/confidentialite"]) {
+  for (const path of [...PAGES.filter((path) => path !== "/carte"), "/compte", "/confidentialite", "/direction"]) {
     // Les pages en grandes scènes (29 décembre 2026) : le marine de la nuit, que la barre du navigateur reprend.
     const enScene = await page.goto(path).then(() => page.evaluate(() => document.documentElement.hasAttribute("data-grande-scene")));
     expect(await look(path), path).toEqual(enScene ? { ...blue, background: "rgb(22, 37, 79)", bar: "#16254F" } : blue);
   }
 });
 
-// Au QG et à la Direction, les phrases, les dates et les tableaux portent des chiffres (.tnum) : le 12 novembre 2026, une
-// règle les mettait tous en vert ; le pilote a trouvé « un peu trop de vert dans les écritures » au QG, et la Direction a
-// suivi avec son accord. Comme sur la page Carte, le vert n'y est plus que la voix de la machine (invite, ligne de
-// commande d'une partie, « ~/qg », « > » ; les icônes sont en pastilles de couleur depuis le 14 novembre 2026). Les tests
-// construisent le site sans serveur de connexion : ces pages n'y montrent que leur porte. Le contrôle pose donc dans chacune le balisage des écrans connectés (une phrase, un texte,
-// un tableau, un grand chiffre).
-test("au QG et à la Direction, aucun texte ni chiffre n'est vert", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop", "Même rendu sur mobile.");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const SONDES = ["phrase", "texte", "tableau", "grand"];
-  const couleurs = async (path: string) => {
-    await page.goto(path);
-    return page.evaluate(() => {
-      const sonde = document.createElement("div");
-      sonde.innerHTML = `
-        <p data-sonde="phrase" class="tnum text-sm text-muted">Mis à jour le 11 nov. 2026</p>
-        <p data-sonde="texte" class="tnum">3 sur 12 membres reconnus se montrent.</p>
-        <table class="tnum"><tbody><tr><td data-sonde="tableau">2 311</td></tr></tbody></table>
-        <p data-sonde="grand" class="console-valeur tnum font-display text-4xl font-extrabold">40e</p>
-        <span data-sonde="vert" style="color: var(--console-vert)">vert</span>`;
-      document.querySelector(".espace")!.append(sonde);
-      const lu: Record<string, string> = {};
-      for (const el of sonde.querySelectorAll<HTMLElement>("[data-sonde]")) lu[el.dataset.sonde ?? ""] = getComputedStyle(el).color;
-      const hote = document.querySelector(".console-hote");
-      lu.hote = hote ? getComputedStyle(hote).color : "";
-      lu.espace = getComputedStyle(document.querySelector(".espace")!).color;
-      sonde.remove();
-      return lu;
-    });
-  };
-  for (const [nom, path] of [["Direction", "/direction"]] as const) {
-    const lu = await couleurs(path);
-    // Une vraie couleur, et pas celle du texte de la page : sans quoi le contrôle ne prouverait rien.
-    expect(lu.vert, nom).toBeTruthy();
-    expect(lu.vert, nom).not.toBe(lu.espace);
-    expect(lu.hote, `l'invite, voix de la machine, reste verte (${nom})`).toBe(lu.vert);
-    for (const sonde of SONDES) expect(lu[sonde], `${nom}, ${sonde}`).not.toBe(lu.vert);
-  }
-});
-
 // Le poste de commandement (docs/DESIGN.md) : depuis le 12 novembre 2026, la chasse fixe de la console est préchargée sur
 // toutes les pages, et les pages hors des grandes scènes (la Carte) ont leur invite décorative (la lumière qui passait sur le titre est retirée le 13 novembre
-// 2026). La Direction et le QG gardent leur console. La pause comme « réduire les animations » arrêtent l'invite, la chute
+// 2026). La pause comme « réduire les animations » arrêtent l'invite, la chute
 // du guerrier de l'accueil et la bande de la console, portée par <html> lui-même, que `.fx-off *` ne vise pas.
 test("l'invite et la console sont décoratives, et la pause arrête leurs animations", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Même rendu sur mobile.");
@@ -194,32 +146,16 @@ test("l'invite et la console sont décoratives, et la pause arrête leurs animat
   await page.reload();
   expect(await reading()).toEqual({ light: "none", prompt: "none", cursor: "none" });
   await page.evaluate(() => localStorage.removeItem("gal-fx"));
+  // La Direction n'est plus une console depuis le 29 décembre 2026 : ni invite, ni bande qui passe.
   await page.goto("/direction");
   await page.waitForLoadState("networkidle");
-  // La console a sa propre invite : celle du site ne s'y ajoute pas.
-  await expect(page.locator(".invite")).toHaveCount(0);
-  await expect(page.locator(".console-invite")).toHaveAttribute("aria-hidden", "true");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Direction");
-  const moving = () =>
-    page.evaluate(() => ({
-      band: getComputedStyle(document.documentElement, "::after").animationName,
-      prompt: getComputedStyle(document.querySelector(".console-invite")!).animationName,
-      cursor: getComputedStyle(document.querySelector(".console-invite .console-curseur")!).animationName,
-    }));
-  expect(await moving()).toEqual({ band: "console-balayage", prompt: "console-frappe", cursor: "console-clignote" });
-  // « Réduire les animations » du système : la règle globale vise aussi <html>.
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.reload();
-  expect(await moving()).toEqual({ band: "none", prompt: "none", cursor: "none" });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.evaluate(() => localStorage.setItem("gal-fx", "off"));
-  await page.reload();
-  expect(await moving()).toEqual({ band: "none", prompt: "none", cursor: "none" });
+  await expect(page.locator(".invite, .console-invite")).toHaveCount(0);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement, "::after").animationName)).toBe("none");
 });
 
 // L'écriture des titres : « GAL Pixels » sur les pages en grande scène et dans le pied de page (29 décembre 2026), l'onciale
-// de cases sur la Carte (12 novembre 2026), Outfit à la Direction, qui ne charge pas l'onciale.
-test("les pages en scène écrivent leurs titres en pixels, la Carte en onciale de cases, la Direction en Outfit", async ({ page }, testInfo) => {
+// de cases sur la Carte (12 novembre 2026).
+test("les pages en scène écrivent leurs titres en pixels, la Direction aussi, la Carte en onciale de cases", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Même rendu sur mobile.");
   const polices: string[] = [];
   page.on("request", (r) => {
@@ -253,19 +189,16 @@ test("les pages en scène écrivent leurs titres en pixels, la Carte en onciale 
   await page.goto("/nouveautes");
   await page.waitForLoadState("networkidle");
   expect((await familles()).petit).toBe("GAL Pixels");
-  polices.length = 0;
-  for (const path of ["/direction"]) {
-    await page.goto(path);
-    await page.waitForLoadState("networkidle");
-    await expect(page.locator("html"), path).not.toHaveAttribute("data-lettres", /.*/);
-    expect((await familles()).titre, path).toBe("Outfit Variable");
-  }
-  expect(polices).toEqual([]);
+  // La Direction, en scène depuis le 29 décembre 2026 : les mêmes titres que les autres pages.
+  await page.goto("/direction");
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => document.fonts.ready);
+  expect((await familles()).titre).toBe("GAL Pixels");
 });
 
 // Les vraies minuscules (12 novembre 2026, choisies par le pilote sur captures) : les titres des pages ouvertes à tous ne
 // sont plus en capitales. La lettrine rouge de l'onciale reste à la Carte ; une page en grande scène n'en a pas (29 décembre
-// 2026), ni le guide du clan et la Direction, en capitales.
+// 2026).
 // Le pseudo d'une fiche de membre n'a pas de lettrine non plus : un nom s'écrit tel quel.
 // Deux cas à tenir : avec les effets, fx.ts pose chaque mot du titre dans un bloc (.fx-word) et la lettrine est la première
 // lettre de ce bloc ; en mouvement réduit, c'est celle du titre lui-même. Une règle écrite pour un seul des deux cas ne
@@ -341,13 +274,11 @@ test("les titres ont de vraies minuscules, avec une lettrine à la Carte et sans
   expect(largeurs.minuscules).toBeCloseTo(largeurTexte("classement"), 2);
   expect(largeurs.capitales).toBeCloseTo(largeurTexte("CLASSEMENT"), 2);
   expect(largeurs.minuscules).toBeLessThan(largeurs.capitales);
-  // La Direction : des capitales, pas de lettrine.
-  for (const path of ["/direction"]) {
-    await ouvrir(path);
-    const enConsole = await titre("main h1");
-    expect(enConsole, path).toMatchObject({ casse: "uppercase", rouge: false });
-    expect(enConsole?.lettrine, path).toBeCloseTo(1, 1);
-  }
+  // La Direction, en scène : des minuscules, pas de lettrine.
+  await ouvrir("/direction");
+  const direction = await titre("main h1");
+  expect(direction).toMatchObject({ casse: "none", rouge: false });
+  expect(direction?.lettrine).toBeCloseTo(1, 1);
   // Une fiche de membre : son titre est un pseudo, qui s'écrit tel quel, sans lettrine. Agrandie, la minuscule de « nico »
   // se lisait comme une capitale.
   const nomme = members.members.find((m: { username: string | null; publicId: string | null }) => m.publicId && /^[A-Za-z0-9]{2}/.test(m.username ?? ""));
@@ -359,8 +290,7 @@ test("les titres ont de vraies minuscules, avec une lettrine à la Carte et sans
 
 // En passant d'une page à l'autre, le titre part du même bord, même vers le guide, qui est en console et garde sa rangée
 // d'onglets et sa ligne tricolore (01-socle.css, « --page-max »).
-// Depuis le 15 novembre 2026, le QG prend toute la largeur du site, sous ses onglets ; la Direction, sans rubrique, prend
-// tout l'écran (data-largeur="ecran"), avec les marges du site.
+// Depuis le 15 novembre 2026, le QG prend toute la largeur du site, sous ses onglets.
 test("d'une page à l'autre d'une rubrique, le titre ne bouge pas", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Largeurs testées une seule fois.");
   test.slow();
@@ -369,8 +299,6 @@ test("d'une page à l'autre d'une rubrique, le titre ne bouge pas", async ({ pag
     return page.evaluate(() => {
       const gauche = (sel: string) => document.querySelector(sel)?.getBoundingClientRect().left ?? null;
       const tete = document.querySelector("main .console-tete")?.getBoundingClientRect();
-      const wrap = document.querySelector<HTMLElement>("main > .wrap");
-      const style = wrap ? getComputedStyle(wrap) : null;
       // Le début de la ligne d'onglets, à l'intérieur de ses marges : sur téléphone, la ligne glisse jusqu'à l'onglet ouvert
       // (18 novembre 2026), son contenu peut donc être décalé, mais la ligne elle-même ne bouge pas.
       const rubrique = document.querySelector<HTMLElement>("main .rubrique");
@@ -379,11 +307,6 @@ test("d'une page à l'autre d'une rubrique, le titre ne bouge pas", async ({ pag
         filet: gauche("main .tribar"),
         titre: gauche("main h1"),
         tete: tete ? { gauche: tete.left, largeur: tete.width } : null,
-        // La largeur utile du contenu de la page : son .wrap, moins ses deux marges.
-        contenu: wrap && style ? wrap.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) : null,
-        // Le bord droit du grand guerrier de l'en-tête (QG, Direction).
-        logo: document.querySelector("main .console-logo-tete")?.getBoundingClientRect().right ?? null,
-        fenetre: document.documentElement.clientWidth,
         deborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     });
@@ -404,17 +327,10 @@ test("d'une page à l'autre d'une rubrique, le titre ne bouge pas", async ({ pag
         expect(ici.deborde, ou).toBeLessThanOrEqual(0);
       }
     }
-    // La Direction n'a pas d'onglets de rubrique : elle prend tout l'écran, avec les marges du site (16 px sur téléphone,
-    // 4 % de la largeur, 80 px au plus), au-delà des 120 rem des autres pages.
+    // La Direction a son propre cadre (docs/design/54-…) : ici, seulement qu'elle ne déborde pas.
     const direction = await bords("/direction");
-    const marge = Math.min(80, Math.max(16, width * 0.04));
     const ou = `/direction à ${width} px`;
-    expect(direction.titre, ou).toBeCloseTo(marge, 0);
-    expect(direction.contenu, ou).toBeCloseTo(direction.fenetre - 2 * marge, 0);
-    // Sur grand écran, le guerrier se place à droite du titre et s'arrête au bord droit du contenu.
-    if (width >= 1024) {
-      expect(direction.logo, ou).toBeCloseTo(direction.fenetre - marge, 0);
-    }
+    expect(direction.titre, ou).not.toBeNull();
     expect(direction.deborde, ou).toBeLessThanOrEqual(0);
   }
 });

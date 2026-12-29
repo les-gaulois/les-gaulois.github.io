@@ -67,6 +67,7 @@ const CATEGORIES: Record<string, LogCategory> = {
   village_god_off: "settings",
   stateres_don: "settings",
   discord_message_sent: "news",
+  discord_message_edited: "news",
   discord_message_removed: "news",
   discord_message_salon_added: "settings",
   discord_message_salon_removed: "settings",
@@ -261,7 +262,7 @@ export function describe(row: LogRow, when: (iso: string) => string): LogLine {
     case "village_prix_saved":
       return { who, what: "a changé les prix de la boutique du village." };
     case "village_pochette_saved":
-      return { who, what: "a changé le prix ou les chances de la pochette surprise du village." };
+      return { who, what: "a changé le prix ou les chances du booster surprise." };
     // Les bulles des Gaulois, écrites par Claude : la coupure et le plafond de dépense du mois, en dollars.
     case "village_bubbles_set":
       return { who, what: details["actives"] === false ? "a coupé les bulles du village." : "a remis les bulles du village." };
@@ -300,6 +301,8 @@ export function describe(row: LogRow, when: (iso: string) => string): LogLine {
       return details["unsent"] === true
         ? { who, what: `a voulu envoyer un message dans ${messageSalon(details)}, qui n'a pas pu partir du serveur.` }
         : { who, what: `a envoyé un message dans ${messageSalon(details)}.` };
+    case "discord_message_edited":
+      return { who, what: `a corrigé un message ${messageSalon(details).replace(/^le /, "du ").replace(/^un /, "d'un ")}.` };
     case "discord_message_removed":
       return { who, what: `a retiré un message ${messageSalon(details).replace(/^le /, "du ").replace(/^un /, "d'un ")}.` };
     case "discord_message_salon_added":

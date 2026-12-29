@@ -249,7 +249,7 @@ describe("le contrôle des réglages avant l'envoi", () => {
   it("garde les réglages du pilote identiques au contrat", () => {
     expect(REGLAGES_DU_PILOTE).toEqual({ prix: PRIX_PAR_RARETE, pochette: { prix: PRIX_POCHETTE, chances: CHANCES_POCHETTE } });
     expect(reglagesDuPiloteEnMots()).toBe(
-      `Prix de ${ORDRE_RARETES.slice(0, -1).map((r) => fmtInt(PRIX_PAR_RARETE[r])).join(", ")} et ${fmtInt(PRIX_PAR_RARETE.legendaire)} statères, du commun au légendaire ; pochette à ${fmtInt(PRIX_POCHETTE)} statères ; chances de ${ORDRE_RARETES.slice(0, -1).map((r) => fmtInt(CHANCES_POCHETTE[r])).join(", ")} et ${fmtInt(CHANCES_POCHETTE.legendaire)} pour cent.`,
+      `Prix de ${ORDRE_RARETES.slice(0, -1).map((r) => fmtInt(PRIX_PAR_RARETE[r])).join(", ")} et ${fmtInt(PRIX_PAR_RARETE.legendaire)} statères, du commun au légendaire ; booster surprise à ${fmtInt(PRIX_POCHETTE)} statères ; chances de ${ORDRE_RARETES.slice(0, -1).map((r) => fmtInt(CHANCES_POCHETTE[r])).join(", ")} et ${fmtInt(CHANCES_POCHETTE.legendaire)} pour cent.`,
     );
   });
 
@@ -312,7 +312,7 @@ describe("le contrôle des réglages avant l'envoi", () => {
     const c = controlerSaisie(saisie({ prixPochette: "500" }));
     expect(c.problemes).toEqual([]);
     expect(c.reglages?.pochette.prix).toBe(500);
-    expect(c.avertissements).toEqual([`La pochette coûterait plus que ce qu'elle vaut en moyenne, ${fmtInt(290)} statères au prix de la boutique : l'ouvrir ferait perdre des statères.`]);
+    expect(c.avertissements).toEqual([`Le booster surprise coûterait plus que ce qu'elle vaut en moyenne, ${fmtInt(290)} statères au prix de la boutique : l'ouvrir ferait perdre des statères.`]);
     expect(controlerSaisie(saisie({ prixPochette: "290" })).avertissements).toEqual([]);
   });
 
@@ -364,7 +364,7 @@ describe("les changements à confirmer", () => {
   it("envoient la pochette entière, prix et chances, dès qu'une de ses valeurs change", () => {
     const chances = { ...vigueur.pochette.chances, commun: 45, "peu-commun": 35 };
     const c = changements(vigueur, { prix: vigueur.prix, pochette: { prix: 250, chances } });
-    expect(c.lignes).toEqual(["Pochette : de 200 à 250 statères.", "Chance du commun : de 50 à 45 pour cent.", "Chance du peu commun : de 30 à 35 pour cent."]);
+    expect(c.lignes).toEqual(["Booster surprise : de 200 à 250 statères.", "Chance du commun : de 50 à 45 pour cent.", "Chance du peu commun : de 30 à 35 pour cent."]);
     expect(c.prix).toBeNull();
     expect(c.pochette).toEqual({ p_prix: 250, p_chances: chances });
     for (const l of c.lignes) expect(l).not.toMatch(/[<>=÷%→]/);

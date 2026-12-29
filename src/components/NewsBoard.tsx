@@ -22,6 +22,8 @@ function Items({ items, date, testId, extra }: { items: NewsItem[]; date: (iso: 
       {items.map((item) => (
         <li key={item.key} class="card p-5">
           <p class="tnum text-sm text-muted">{date(item.at)}</p>
+          {/* Le titre et le texte disent tout : l'image n'ajoute rien à lire. Absente du stockage, elle s'efface. */}
+          {item.image && <img src={item.image} alt="" loading="lazy" decoding="async" class="mt-3 max-h-72 w-full rounded-lg object-cover" onError={(e) => e.currentTarget.remove()} />}
           <h3 class="mt-1 text-lg [overflow-wrap:anywhere]">{item.title}</h3>
           {item.body && <p class="mt-2 whitespace-pre-line text-muted">{item.body}</p>}
           {item.url && (

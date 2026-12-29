@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentPickWeek, fetchLiveNews, goingLabel, mergeAnnouncements, mergeEvents, pickWeekEnding, pickWeekLabel, safeUrl, seriesNote, toLocalInput, weeklyPickOf } from "../../src/lib/compte/news";
+import { currentPickWeek, fetchLiveNews, goingLabel, mergeAnnouncements, mergeEvents, newsImage, pickWeekEnding, pickWeekLabel, safeUrl, seriesNote, toLocalInput, weeklyPickOf } from "../../src/lib/compte/news";
 
 const NOW = Date.parse("2026-11-06T12:00:00Z");
 
@@ -12,6 +12,19 @@ describe("les annonces", () => {
   it("écarte un lien dangereux reçu du serveur", () => {
     const [item] = mergeAnnouncements([], [{ id: 1, title: "T", body: "b", url: "javascript:alert(1)", created_at: "2026-11-05T10:00:00Z" }]);
     expect(item?.url).toBeNull();
+  });
+});
+
+describe("l'image d'une annonce", () => {
+  const FICHIER = "0b1c2d3e-0000-4000-8000-123456789abc.png";
+  it("vient de l'inventaire du clan, au nom que le serveur donne", () => {
+    expect(newsImage(FICHIER)).toMatch(new RegExp(`/storage/v1/object/public/discord-images/${FICHIER}$`));
+    const [item] = mergeAnnouncements([], [{ id: 1, title: "T", body: "b", url: null, image: FICHIER, created_at: "2026-11-05T10:00:00Z" }]);
+    expect(item?.image).toBe(newsImage(FICHIER));
+  });
+  it("refuse tout autre chemin, et manque sans erreur sur un serveur plus ancien", () => {
+    for (const mauvais of ["../secret.png", `https://a.fr/${FICHIER}`, "photo.svg", "", null, undefined, 3]) expect(newsImage(mauvais), String(mauvais)).toBeNull();
+    expect(mergeAnnouncements([], [{ id: 1, title: "T", body: "b", url: null, created_at: "2026-11-05T10:00:00Z" }])[0]?.image).toBeNull();
   });
 });
 

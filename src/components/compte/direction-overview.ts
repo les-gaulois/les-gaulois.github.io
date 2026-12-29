@@ -1,6 +1,6 @@
 /**
  * Ce que lit `get_direction_overview` : les cases de la vue d'ensemble, les annonces et les événements de la Direction.
- * Partagé par `DirectionApp.tsx`, `DirectionEnsemble.tsx`, `DirectionAnnonces.tsx` et `DirectionEvenements.tsx`.
+ * Partagé par `direction/lectures.ts` et `direction/Publier.tsx`.
  */
 export interface NewsRow {
   id: number;

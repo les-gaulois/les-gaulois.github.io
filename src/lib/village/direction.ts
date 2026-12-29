@@ -209,7 +209,7 @@ export function sommeEnMots(somme: number): string {
 export function reglagesDuPiloteEnMots(): string {
   const liste = (valeurs: number[]) => `${valeurs.slice(0, -1).map(fmtInt).join(", ")} et ${fmtInt(valeurs.at(-1) ?? 0)}`;
   const p = REGLAGES_DU_PILOTE;
-  return `Prix de ${liste(ORDRE_RARETES.map((r) => p.prix[r]))} statères, du commun au légendaire ; pochette à ${stateres(p.pochette.prix)} ; chances de ${liste(ORDRE_RARETES.map((r) => p.pochette.chances[r]))} pour cent.`;
+  return `Prix de ${liste(ORDRE_RARETES.map((r) => p.prix[r]))} statères, du commun au légendaire ; booster surprise à ${stateres(p.pochette.prix)} ; chances de ${liste(ORDRE_RARETES.map((r) => p.pochette.chances[r]))} pour cent.`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -290,7 +290,7 @@ export function controlerSaisie(saisie: Saisie, catalogue: Catalogue = OBJETS): 
 
   const prixPochette = lireNombreTape(saisie.prixPochette);
   if (prixPochette === null || prixPochette < 1 || prixPochette > PRIX_MAX) {
-    problemes.push({ champ: CHAMP_PRIX_POCHETTE, texte: `Pochette : un nombre entier de statères, de 1 à ${fmtInt(PRIX_MAX)}.` });
+    problemes.push({ champ: CHAMP_PRIX_POCHETTE, texte: `Booster surprise : un nombre entier de statères, de 1 à ${fmtInt(PRIX_MAX)}.` });
   }
 
   let lisibles = true;
@@ -317,7 +317,7 @@ export function controlerSaisie(saisie: Saisie, catalogue: Catalogue = OBJETS): 
   for (const texte of controlerReglages({ prix, prixPochette, chances, catalogue })) {
     if (texte.startsWith("La pochette (")) {
       const valeur = Math.round(valeurMoyennePochette(chances, prix));
-      avertissements.push(`La pochette coûterait plus que ce qu'elle vaut en moyenne, ${stateres(valeur)} au prix de la boutique : l'ouvrir ferait perdre des statères.`);
+      avertissements.push(`Le booster surprise coûterait plus que ce qu'elle vaut en moyenne, ${stateres(valeur)} au prix de la boutique : l'ouvrir ferait perdre des statères.`);
     } else {
       // Un cas que les contrôles ci-dessus n'ont pas vu : on bloque plutôt que d'envoyer un réglage absurde.
       problemes.push({ champ: CHAMP_SOMME, texte });
@@ -342,7 +342,7 @@ export function changements(avant: Reglages, apres: Reglages): Changements {
   }
   const prixChange = lignes.length > 0;
   const lignesPochette: string[] = [];
-  if (avant.pochette.prix !== apres.pochette.prix) lignesPochette.push(`Pochette : de ${fmtInt(avant.pochette.prix)} à ${stateres(apres.pochette.prix)}.`);
+  if (avant.pochette.prix !== apres.pochette.prix) lignesPochette.push(`Booster surprise : de ${fmtInt(avant.pochette.prix)} à ${stateres(apres.pochette.prix)}.`);
   for (const r of ORDRE_RARETES) {
     const a = avant.pochette.chances[r];
     const b = apres.pochette.chances[r];

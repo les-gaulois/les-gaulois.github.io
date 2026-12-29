@@ -25,6 +25,8 @@ export interface LiveAnnouncement {
   title: string;
   body: string;
   url: string | null;
+  /** Le chemin de son image dans l'inventaire du clan. Absent d'un serveur plus ancien. */
+  image?: string | null;
   created_at: string;
 }
 /** Une série d'événements : rendez-vous encore à venir, et date du dernier. */
@@ -86,6 +88,8 @@ export interface NewsItem {
   title: string;
   body: string | null;
   url: string | null;
+  /** L'adresse de l'image d'une annonce de la Direction. */
+  image?: string | null;
   /** Un événement publié depuis la Direction : on peut y répondre. */
   eventId?: number;
   going?: number;
@@ -115,10 +119,14 @@ export function seriesNote(series: EventSeries | null | undefined): string | nul
 /** Le serveur filtre déjà les liens : on revérifie, car celui-ci finit dans un href. */
 export const safeUrl = (url: string | null | undefined): string | null => (url && /^https:\/\/[^\s<>"'`]+$/.test(url) ? url : null);
 
+/** L'adresse de l'image d'une annonce : seulement un fichier de l'inventaire du clan, au nom que le serveur lui donne. */
+export const newsImage = (path: unknown): string | null =>
+  typeof path === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(png|jpg|gif|webp)$/.test(path) ? `${SUPABASE_URL}/storage/v1/object/public/discord-images/${path}` : null;
+
 /** Les plus récentes d'abord. Les annonces du dépôt n'ont qu'une date : elles comptent pour midi. */
 export function mergeAnnouncements(fixed: readonly StaticAnnouncement[], live: readonly LiveAnnouncement[]): NewsItem[] {
   return [
-    ...live.map((a) => ({ key: `live-${a.id}`, at: a.created_at, title: a.title, body: a.body, url: safeUrl(a.url) })),
+    ...live.map((a) => ({ key: `live-${a.id}`, at: a.created_at, title: a.title, body: a.body, url: safeUrl(a.url), image: newsImage(a.image) })),
     ...fixed.map((a, i) => ({ key: `depot-${i}`, at: `${a.date}T12:00:00Z`, title: a.title, body: a.body, url: a.url ?? null })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }

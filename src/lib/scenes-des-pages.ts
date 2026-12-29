@@ -9,6 +9,8 @@ export interface SceneDePage {
   paysage: IdDeFond;
   /** Toujours de nuit, dans les deux thèmes ; sinon le paysage suit le thème. */
   nuit: boolean;
+  /** La page dessine son paysage elle-même : la Direction en change à chaque partie (src/components/direction/Paysage.tsx). */
+  propre?: true;
 }
 
 const nuit = (paysage: IdDeFond): SceneDePage => ({ paysage, nuit: true });
@@ -29,6 +31,7 @@ export const SCENES_DES_PAGES: Readonly<Record<string, SceneDePage>> = {
   "/nouveautes": nuit("p7-nuages"),
   "/rejoindre": jour("p1-camp"),
   "/compte": nuit("p1-camp"),
+  "/direction": { ...jour("p4-sommets"), propre: true },
   "/confidentialite": nuit("p7-nuages"),
   "/mentions-legales": nuit("p7-nuages"),
 };

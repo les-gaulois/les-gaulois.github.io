@@ -198,7 +198,7 @@ const feuilles = feuillesDeLaPage(Astro.routePattern).map((fichier) => {
     <EnTete path={path} marqueur={nouveautesMarker} />
     )}
 
-    {scene && <FondDeScene {...scene} />}
+    {scene && !scene.propre && <FondDeScene paysage={scene.paysage} nuit={scene.nuit} />}
     <main id="contenu" class:list={["flex-1", scene && "sur-nuit"]}>
       {/* La vue joueur de l'encadrement : une bande en haut de chaque page pour ne pas l'oublier et en sortir. Hors de l'en-tête collant, qui garde sa hauteur. */}
       {AUTH_ENABLED && <PlayerViewBar client:idle />}
