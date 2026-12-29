@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { arrete } from "../jeu/HallVivant";
 import { ServerError, call } from "../../lib/compte/api";
 import { enCapitales, largeurFrappee, signesInconnus } from "../../lib/jeu/ecriture";
 import { chercherDansLaVitrine, lireVitrine, type GauloisVitrine } from "../../lib/village/vitrine";
@@ -102,7 +103,7 @@ export default function VitrineDuJeu({ actif }: { actif: boolean }) {
       </div>
     );
   }
-  const defiler = (sens: number): void => bande.current?.querySelector(".vitrine-cartes")?.scrollBy({ left: sens * bande.current.clientWidth * 0.7, behavior: "smooth" });
+  const defiler = (sens: number): void => bande.current?.querySelector(".vitrine-cartes")?.scrollBy({ left: sens * bande.current.clientWidth * 0.7, behavior: arrete() ? "auto" : "smooth" });
   const compte = `${trouves.length} sur ${tous.length}`;
   const classee = tous.some((g) => g.rang !== undefined);
   return (

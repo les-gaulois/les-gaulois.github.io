@@ -2116,45 +2116,6 @@
   gap: 4px 12px;
   --jeu-p: 2px;
 }
-.paris-pas {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.7fr 1fr 1fr;
-  gap: 6px;
-  & > button {
-    min-height: 52px;
-    font-size: 1.15rem;
-    font-weight: 800;
-    color: #fff6da;
-    background: #26369a;
-    box-shadow: inset 0 -4px 0 #131d5c;
-    cursor: pointer;
-    &:hover {
-      background: #3a4fc4;
-    }
-    &:active {
-      translate: 0 2px;
-    }
-  }
-  & > input {
-    min-width: 0;
-    text-align: center;
-    font-size: 1.9rem;
-    font-weight: 800;
-    color: #1c1408;
-    background: #fffdf3;
-    border: 3px solid #b48a3a;
-  }
-  & > :focus-visible {
-    outline: 3px solid #2148b8;
-    outline-offset: 1px;
-  }
-}
-.paris-rappel {
-  margin: 0;
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: #5c481f;
-}
 .paris-jetons {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));

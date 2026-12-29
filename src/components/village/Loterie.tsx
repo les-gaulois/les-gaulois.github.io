@@ -77,7 +77,7 @@ function LesParts({ parts, sauf = [] }: { parts: readonly PartDeLoterie[]; sauf?
             <span class="lot-or tnum">
               <Piece cle="ticket-d-or" planche={ticketDOr} />
               {nombre(part.tickets_or ?? 0)}
-              <span class="sr-only"> ticket d'or</span>
+              <span class="sr-only">{part.tickets_or === 1 ? " ticket d'or" : " tickets d'or"}</span>
             </span>
           )}
           <strong class="tnum">{pourcent(partEnPourcent(part, parts))}</strong>
@@ -107,7 +107,7 @@ function CarteDuLot({ lot, gagnant }: { lot: LotDeLoterie; gagnant?: PartDeLoter
         {POCHETTES_GAGNEES.filter((s) => lot.pochettes[s]).map((s) => (
           <li key={s} title={nomDuBooster(lot, s)}>
             <ImageEnCases cle={`lt-petit|${s}`} dessin={() => petitBooster(s)} echelle={2} />
-            {!gagnant && <span>{nomDuBooster(lot, s)}</span>}
+            <span class={gagnant ? "sr-only" : undefined}>{nomDuBooster(lot, s)}</span>
           </li>
         ))}
       </ul>

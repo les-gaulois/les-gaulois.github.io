@@ -178,7 +178,7 @@ function Objectif({ goal, semaine }: { goal: WeeklyGoal; semaine: ClanWeekFile |
 }
 
 /**
- * Le billet du membre : le nombre de victoires (au clavier, ou de -5 à +5), sa mise en pièces, et c'est parti. Posé, il ne
+ * Le billet du membre : le nombre de victoires (au clavier, ou de -10 à +10), sa mise en pièces, et c'est parti. Posé, il ne
  * change plus et le billet le montre en grand. Le résultat de la semaine passée est rappelé, sans être proposé d'office.
  */
 function Billet({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: ClosedWeek | null }) {
@@ -233,10 +233,10 @@ function Billet({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: Clo
               )}
             </span>
           </span>
-          <p>Posé : il ne change plus.</p>
+          <p>Posé : il ne change plus. Cagnotte : <span class="tnum">{fmtInt(p.pot)}</span>.</p>
         </div>
       ) : clos ? (
-        <p class="sug-plein">{PREDICTION_CLOSED}</p>
+        <p class="sug-plein">{PREDICTION_CLOSED} Cagnotte : <span class="tnum">{fmtInt(p.pot)}</span>.</p>
       ) : (
         <>
           <div class="paris-score">
@@ -244,7 +244,7 @@ function Billet({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: Clo
             <button type="button" aria-label="Une de moins" onClick={() => pas(-1)}>-1</button>
             <span class="paris-chiffre">
               <Px t={nombre === null ? "?" : fmtInt(nombre)} couleur="or" relief="cerne" muet />
-              <input id="clan-victoires" class="tnum" inputMode="numeric" autoComplete="off" maxLength={5} value={victoires} onInput={(e) => setVictoires(e.currentTarget.value)} data-testid="clan-pronostic-victoires" />
+              <input id="clan-victoires" class="tnum" inputMode="numeric" autoComplete="off" maxLength={5} value={victoires} onInput={(e) => setVictoires((e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "")))} data-testid="clan-pronostic-victoires" />
             </span>
             <button type="button" aria-label="Une de plus" onClick={() => pas(1)}>+1</button>
             <button type="button" aria-label="Dix de plus" onClick={() => pas(10)}>+10</button>
@@ -270,7 +270,7 @@ function Billet({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: Clo
               </button>
             ))}
           </fieldset>
-          <ul class="paris-cotes" aria-label="Les cotes, si tu es le plus près" data-testid="clan-cotes">
+          <ul class="paris-cotes" aria-label="Les cotes, si tu es seul au plus près" data-testid="clan-cotes">
             {COTES.map((c) => (
               <li key={c.fois} data-fois={c.fois}>
                 <b>{c.mot}</b>
@@ -284,7 +284,7 @@ function Billet({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: Clo
               </li>
             ))}
           </ul>
-          <p class="paris-dit">{mise > 0 ? `Si tu es le plus près. Cagnotte avec ta mise : ${fmtInt(p.pot + mise)}. Le reste est rendu aux autres.` : `Le plus près gagne sa mise, multipliée par sa cote. Cagnotte : ${fmtInt(p.pot)}. Le reste est rendu aux autres.`}</p>
+          <p class="paris-dit">{mise > 0 ? `Si tu es seul au plus près. Cagnotte avec ta mise : ${fmtInt(p.pot + mise)}. Le reste est rendu aux autres.` : `Le plus près gagne sa mise, multipliée par sa cote. Cagnotte : ${fmtInt(p.pot)}. Le reste est rendu aux autres.`}</p>
           <div class="sug-envoi">
             <button type="submit" class="jeu-btn jeu-n9" disabled={clan.occupe === "pronostic"} data-testid="clan-pronostic-poser">
               <Px t={mise > 0 ? `Parier ${fmtInt(mise)}` : "Parier"} couleur="encre" dit={mise > 0 ? `Poser mon pronostic avec ${fmtCount(mise, "statère")}` : "Poser mon pronostic pour l'honneur"} />

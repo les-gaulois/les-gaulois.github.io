@@ -325,7 +325,7 @@ export function CasinoUnique({ etat, ouvrir, direct, revenir }: { etat: EtatDuCa
           </div>
           <nav class="cu-lieux" aria-label="Les jeux de la salle">
             {SALLE.map((l, i) => (
-              <button key={l} type="button" aria-current={i === ici ? "true" : undefined} aria-label={`Jouer : ${nomDe(l)}`} onClick={() => entrerDans(l)} data-testid={`casino-aller-${l}`}>
+              <button key={l} type="button" aria-current={i === ici ? "true" : undefined} aria-label={`Jouer : ${nomDe(l)}${l === "direct" ? ", en direct" : ""}`} onClick={() => entrerDans(l)} data-testid={`casino-aller-${l}`}>
                 <i class="cu-logo" aria-hidden="true" style={`--i:${urlDeLaPlanche(`casino-logo|${l}`, () => logoDuCasino(l))}`} />
                 <span>{COURT[l]}</span>
                 {l === "direct" && <b>En direct</b>}
