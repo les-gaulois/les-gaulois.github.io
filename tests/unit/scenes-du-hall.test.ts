@@ -26,8 +26,8 @@ describe("les scènes du hall", () => {
 
   it("chaque paysage d'une scène est publié", () => {
     const noms = [...SCENES.matchAll(/(?:decor\(x, W, H, |fond\()"([\w-]+)"/g)].map((m) => m[1]!);
-    // Le camp (le duel depuis qu'il se joue sur la terre ferme) et la plaine.
-    expect(new Set(noms).size).toBe(2);
+    // Le camp (le duel depuis qu'il se joue sur la terre ferme), la plaine, et le village derrière le théâtre de la loterie.
+    expect(new Set(noms).size).toBe(3);
     for (const nom of noms) expect(existsSync(`public/paysages/scenes/${nom}.webp`), nom).toBe(true);
   });
 });

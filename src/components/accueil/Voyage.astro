@@ -28,7 +28,7 @@ const scenes = [
   { id: "quand", nom: "Quand jouer", dit: "Les heures où tu trouveras un groupe.", href: `${base}/activite`, la: donnees.heures.length > 0 },
   { id: "rivaux", nom: "Nos rivaux", dit: "L'écart avec les clans voisins, jour après jour.", href: `${base}/rivaux`, la: donnees.ecarts.length > 0 },
   { id: "records", nom: "Records", dit: "Les exploits du clan.", href: `${base}/records`, la: donnees.records.length > 0 },
-  { id: "utiles", nom: "Les plus utiles", dit: "Leur part dans l'effort du clan. 100, c'est la moyenne.", href: `${base}/utiles`, la: donnees.utiles.length > 0 },
+  { id: "utiles", nom: "Les plus utiles", dit: "Leur part dans l'effort du clan. 100, c'est la moyenne. L'artillerie ne compte pas dans ce score.", href: `${base}/utiles`, la: donnees.utiles.length > 0 },
 ].filter((s) => s.la);
 // La hauteur du voyage est connue d'avance : la page ne s'allonge pas quand le script arrive.
 const ecrans = scenes.slice(0, -1).reduce((n, s) => n + (s.id === "quand" ? GRIMPE : RESTE) + PASSE, 0) + 1.3;

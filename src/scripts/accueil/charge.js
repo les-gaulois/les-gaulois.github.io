@@ -132,10 +132,10 @@ const tex=(w,h,lin,hdr)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2
 const cible=(w,h,lin=true)=>{w=Math.max(1,w|0);h=Math.max(1,h|0);const t=tex(w,h,lin,true),f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return{t,f,w,h}};
 const jeter=c=>{if(c){gl.deleteTexture(c.t);gl.deleteFramebuffer(c.f)}};
 // Le trajet : `dec` est le chemin fait par le monde, `avance` va de 0 (la bataille) à 1 (les vocaux)
-const ouverture=section.closest('.ac-ouverture'),chemin=ouverture?.querySelector('.ac-chemin');let suite=!!(chemin&&document.getElementById('vocaux'))&&!matchMedia('(prefers-reduced-motion: reduce)').matches,dec=0,avance=0,allure=0;
+const ouverture=section.closest('.ac-ouverture'),chemin=ouverture?.querySelector('.ac-chemin');const vocaux=document.getElementById('vocaux'),possible=!!(chemin&&vocaux);let suite=possible&&!fige(),dec=0,avance=0,allure=0;
 const trajet=()=>1.16*950*asp/cam.F;
 const voulu=()=>{if(!suite)return 0;const h=chemin.offsetHeight||1;return bo((-ouverture.getBoundingClientRect().top/h-.05)/.85)*trajet()};
-const poserLaPage=()=>{if(!suite)return;const k=cam.F/950/asp*100;ouverture.style.setProperty('--parti',(-dec*k).toFixed(2)+'vw');ouverture.style.setProperty('--arrive',((trajet()-dec)*k).toFixed(2)+'vw');ouverture.style.setProperty('--avance',avance.toFixed(3))};
+const poserLaPage=()=>{if(!suite)return;const k=cam.F/950/asp*100;ouverture.style.setProperty('--parti',(-dec*k).toFixed(2)+'vw');ouverture.style.setProperty('--arrive',((trajet()-dec)*k).toFixed(2)+'vw');ouverture.style.setProperty('--avance',avance.toFixed(3));ouverture.toggleAttribute('data-la',avance>.75)};
 let L=0,H=0,asp=1,ms=null,net=null,fond=null,bl=[],ray=null,etroit=false,qualite=1;const cam={F:.94,hor:.4,y:95,z:420,dx:0};
 let boss={x:255,z:-100,e:5};
 const taille=()=>{const dpr=Math.min(devicePixelRatio||1,2),w=toile.clientWidth,h=toile.clientHeight;if(!w||!h)return;let k=dpr;const max=2.7e6*qualite;if(w*h*k*k>max)k=Math.sqrt(max/(w*h));const nl=Math.round(w*k),nh=Math.round(h*k);if(nl===L&&nh===H)return;L=nl;H=nh;toile.width=L;toile.height=H;asp=L/H;etroit=asp<.95;
@@ -370,7 +370,7 @@ let sx=-1,sy=-1,survol=null;const etiq=$('nom');
 const sous=(x,y)=>{let m=null,md=1e9;for(const g of gens){if(g.e==='loin')continue;const e=ecran(g.x,g.y,g.z),k=cam.F/e[2];const dx=Math.abs(x-e[0])*asp/k,dy=(y-e[1])/k;if(dx<g.w+4&&dy>-4&&dy<g.hh+8){const s=e[2]+dx;if(s<md){md=s;m=g}}}return m};
 const pt=e=>{const r=toile.getBoundingClientRect();return[(e.clientX-r.left)/r.width,1-(e.clientY-r.top)/r.height]};
 // En image arrêtée, on redessine pour montrer le pseudo survolé
-let relu=0;const relire=()=>{if(marche||relu||gl.isContextLost())return;relu=requestAnimationFrame(()=>{relu=0;if(marche)return;if(suite){dec=voulu();allure=0;avance=dec/trajet();if(avance>.45)T2.entree=9;poserLaPage()}dessiner()})};
+let relu=0;const relire=()=>{if(marche||relu||!vu||perdu||gl.isContextLost())return;relu=requestAnimationFrame(()=>{relu=0;if(marche)return;if(suite){dec=voulu();allure=0;avance=dec/trajet();if(avance>.45)T2.entree=9;poserLaPage()}dessiner()})};
 toile.addEventListener('pointermove',e=>{[sx,sy]=pt(e);const b=ecran(boss.x,250,boss.z);regardVoulu=bo((sx-b[0])*1.5,-.55,.55);relire()});toile.addEventListener('pointerleave',()=>{sx=-1;regardVoulu=-.25;relire()});
 // Un clic ou une tape, pas le début d'un défilement
 toile.addEventListener('click',e=>{[sx,sy]=pt(e);if(arret||perdu||avance>.4)return relire();tapeT=2.6;const g=sous(sx,sy);if(g){survol=g;if(partir(g,true))return}const d=cam.F*cam.y/Math.max(.05,cam.hor-sy),k=ecran(boss.x,0,boss.z);if(sx>k[0]-.2/asp&&!g)donner(boss.x-200,boss.z+100,5);else donner((sx-.5)*asp*d/cam.F,cam.z-Math.min(d,800),4)});
@@ -459,14 +459,16 @@ const boucle=n=>{if(!marche)return;const d=(n-avant)/1000||.016,dt=Math.min(.045
  if(d>.25&&++bloque>7){perdu=true;marche=false;section.classList.remove('prete');section.classList.add('sans3d');replier();return}
  if(vus++>60){lent=lent*.96+(d>.026?.04:0);rame=rame*.94+(d>.09?.06:0);if(lent>.6&&qualite>.35){qualite*=.62;lent=rame=0;vus=0;taille()}else if(rame>.7){perdu=true;marche=false;replier();return}}
  tour=requestAnimationFrame(boucle)};
-const regler=()=>{arret=fige();const v=!arret&&vu&&!document.hidden&&!perdu;if(v===marche)return;marche=v;cancelAnimationFrame(tour);if(v){avant=performance.now();tour=requestAnimationFrame(boucle)}};
+const regler=()=>{arret=fige();if(arret)replier();else derouler();const v=!arret&&vu&&!document.hidden&&!perdu;if(v===marche)return;marche=v;cancelAnimationFrame(tour);if(v){avant=performance.now();tour=requestAnimationFrame(boucle)}};
 // En image arrêtée, l'armée est en place et personne ne frappe : rien devant le titre
 if(arret)for(let i=0;i<420;i++)vivre(1/60);
 // Les deux parties n'en font qu'une : la page qu'on lisait plus bas ne bouge pas
 const garderLaPage=f=>{const r=document.documentElement,bas=ouverture.nextElementSibling,passe=ouverture.getBoundingClientRect().bottom<=0,y=bas?.getBoundingClientRect().top;r.style.overflowAnchor='none';f();if(passe&&bas)scrollBy({top:bas.getBoundingClientRect().top-y,behavior:'instant'});requestAnimationFrame(()=>r.style.overflowAnchor='')};
-const replier=()=>{if(!suite)return;suite=false;dec=avance=0;garderLaPage(()=>ouverture.classList.remove('suite'));L=0;taille();if(!gl.isContextLost())dessiner()};
-if(suite){garderLaPage(()=>ouverture.classList.add('suite'));
- const vocaux=document.getElementById('vocaux'),aller=la=>scrollTo({top:scrollY+ouverture.getBoundingClientRect().top+(la?chemin.offsetHeight:0),behavior:'instant'});
+const aller=la=>scrollTo({top:scrollY+ouverture.getBoundingClientRect().top+(la?chemin.offsetHeight:0),behavior:'instant'});
+// En pause, les deux parties se lisent l'une sous l'autre ; on garde celle que l'on lisait
+const replier=()=>{if(!suite)return;const la=avance>.5&&ouverture.getBoundingClientRect().bottom>0;suite=false;dec=avance=0;garderLaPage(()=>ouverture.classList.remove('suite'));if(la)vocaux.scrollIntoView({behavior:'instant'});L=0;taille();if(!gl.isContextLost())dessiner()};
+const derouler=()=>{if(!possible||perdu||suite)return;const v=vocaux.getBoundingClientRect(),la=v.top<innerHeight/2&&v.bottom>0;suite=true;garderLaPage(()=>ouverture.classList.add('suite'));if(la)aller(true);L=0;taille();poserLaPage()};
+if(possible){if(suite)garderLaPage(()=>ouverture.classList.add('suite'));
  // Au clavier ou par un lien, la partie choisie vient à l'écran
  vocaux.addEventListener('focusin',()=>{if(suite&&avance<.9&&vocaux.querySelector(':focus-visible'))aller(true)});section.addEventListener('focusin',()=>{if(suite&&avance>.1&&section.querySelector(':focus-visible'))aller(false)});
  const parLien=()=>{if(suite&&location.hash==='#vocaux')aller(true)};addEventListener('hashchange',parLien);parLien();
@@ -474,7 +476,7 @@ if(suite){garderLaPage(()=>ouverture.classList.add('suite'));
  let mots=T2.mots().join();new MutationObserver(()=>{const m=T2.mots().join();if(!suite||m===mots)return;mots=m;L=0;taille();relire()}).observe(vocaux,{childList:true,subtree:true,characterData:true});
  L=0;taille();poserLaPage()}
 dessiner();section.classList.add('prete');
-new IntersectionObserver(e=>{vu=e.at(-1).isIntersecting;regler()}).observe(section);
+new IntersectionObserver(e=>{vu=e.at(-1).isIntersecting;regler();relire()}).observe(section);
 new MutationObserver(regler).observe(document.documentElement,{attributes:true,attributeFilter:['class']});matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',regler);document.addEventListener('visibilitychange',regler);
 toile.addEventListener('webglcontextlost',()=>{perdu=true;regler();section.classList.remove('prete');section.classList.add('sans3d');replier()});
 regler();return true}

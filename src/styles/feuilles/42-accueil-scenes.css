@@ -62,7 +62,8 @@
   transform: translateX(var(--arrive, 100vw));
   opacity: calc(var(--avance, 0) * 4 - 2.6);
 }
-.ac-ouverture.suite .ac-voc-grille :is(a, ul) {
+/* On ne clique que ce que l'on voit. */
+.ac-ouverture.suite[data-la] .ac-voc-grille :is(a, ul) {
   pointer-events: auto;
 }
 /* L'étendard de la scène porte le titre : l'écrit reste pour qui l'écoute. */
@@ -1033,7 +1034,7 @@ picture.ac-fond img {
     transform: translateY(-4px);
   }
 }
-.ac-tableau tr[data-nous] :is(td, th) {
+.ac-tableau tr[data-nous]:has(.ac-piste img) :is(td, th) {
   height: 4.75rem;
 }
 @media (max-width: 47.49rem) {

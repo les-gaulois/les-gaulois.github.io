@@ -121,3 +121,27 @@ test("« Tes grands moments » se dessinent en cases entières, et se disent des
   const echelle = await flamme.locator("canvas").evaluate((c: HTMLCanvasElement) => (parseFloat(c.style.width) * devicePixelRatio) / c.width);
   expect(Math.abs(echelle - Math.round(echelle))).toBeLessThan(0.001);
 });
+
+test("la bataille mène aux vocaux ; en pause, les deux se lisent l'une sous l'autre", async ({ page }) => {
+  const erreurs = sansErreur(page);
+  await page.goto("/");
+  await expect(page.locator("#charge.prete, #charge.sans3d")).toBeVisible();
+  const ouverture = page.locator(".ac-ouverture");
+  test.skip((await ouverture.locator("#vocaux").count()) === 0, "les vocaux demandent la connexion");
+  await page.getByRole("button", { name: "Mettre les animations en pause" }).click();
+  await expect(ouverture).not.toHaveClass(/suite/);
+  await aller(page, "vocaux");
+  await expect(page.locator("#vocaux-titre")).toBeInViewport();
+  expect(erreurs).toEqual([]);
+});
+
+test("chaque clan a sa barre de points, sur l'accueil et au classement", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "les barres ne paraissent que sur un grand écran");
+  for (const [adresse, cadre] of [["/", "#course"], ["/classement", ".cl-tableau"]] as const) {
+    await page.goto(adresse);
+    const pistes = page.locator(`${cadre} tbody .ac-piste > i`);
+    expect(await pistes.count(), adresse).toBeGreaterThan(2);
+    const [premier, dernier] = [await pistes.first().boundingBox(), await pistes.last().boundingBox()];
+    expect(premier!.width, adresse).toBeGreaterThan(dernier!.width);
+  }
+});

@@ -360,7 +360,7 @@
   .cl-tableau [data-nous] .cl-petit {
     color: var(--sur-couleur);
   }
-  .cl-tableau .ac-points span::before {
+  .cl-tableau .ac-piste {
     display: none;
   }
 }

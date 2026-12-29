@@ -53,7 +53,10 @@ function Rows({ clans, tag, best, caption, tri, onTri }: { clans: RankedClan[]; 
               <td class="ac-large-seul">{fmtInt(c.losses)}</td>
               <td class="ac-large-seul">{fmtPct(winRate(c.wins, c.games))}</td>
               <td class="ac-points" style={{ "--w": `${Math.max(0, (c.weightedWins / best) * 100).toFixed(1)}%` }}>
-                <span>{fmtScore(c.weightedWins)}</span>
+                <span>
+                  <i class="ac-piste" aria-hidden="true"><i /></i>
+                  {fmtScore(c.weightedWins)}
+                </span>
               </td>
               <td class="ac-large-seul">{fmtScore(c.weightedLosses)}</td>
               <td>{fmtScore(c.weightedWLRatio)}</td>
