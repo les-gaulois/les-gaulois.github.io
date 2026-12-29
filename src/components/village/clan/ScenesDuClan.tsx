@@ -3,7 +3,8 @@ import { useMemo, useRef } from "preact/hooks";
 import type { GauloisEnVocal } from "../../../lib/vocaux";
 import { TENUE_DE_DEPART, type Tenue } from "../../../lib/gaulois";
 import { toileDe } from "../../jeu/HallVivant";
-import { Theatre, coffreDOr, collines, crete, degrade, etoiles, feu, milieu, poussieres } from "../Theatre";
+import { Theatre, collines, crete, degrade, etoiles, feu, milieu, poussieres } from "../Theatre";
+import { fondDesParis, placeDuSanglier, tresorDesParis, vieDesParis } from "./decor-des-paris";
 import { tenueDe, type GauloisDuClan } from "./gaulois";
 
 /** Validé le 29 décembre 2026 : l'appel, le pari et les suggestions en grandes scènes. */
@@ -215,47 +216,13 @@ export function SceneDuPari({ gaulois, pot, parieurs, pose, children }: { gauloi
         }
         const cx = large ? Math.round(W * COFFRE_DU_PARI) : Math.round(W / 2);
         const sol = H - 16;
-        degrade(x, W, 0, sol, "#04182c", "#0e5566", "#1f8a8c");
-        // La grande tente : ses pans rayés, ses fanions
-        for (let i = -12; i < 12; i++) {
-          x.fillStyle = i % 2 ? "#0c3f58" : "#125e78";
-          x.beginPath();
-          x.moveTo(cx, -34);
-          x.lineTo(cx + i * 50, 62);
-          x.lineTo(cx + (i + 1) * 50, 62);
-          x.fill();
-        }
-        x.fillStyle = "#ffd23f";
-        for (let i = -12; i < 12; i++) {
-          const y = 62 + Math.round(Math.sin(t * 1.6 + i) * 1.5);
-          x.beginPath();
-          x.moveTo(cx + i * 50, 60);
-          x.lineTo(cx + i * 50 + 25, y + 13);
-          x.lineTo(cx + (i + 1) * 50, 60);
-          x.fill();
-        }
-        x.fillStyle = "#e0263a";
-        for (let i = -12; i < 12; i++) {
-          x.beginPath();
-          x.moveTo(cx + i * 50 + 5, 59);
-          x.lineTo(cx + i * 50 + 25, 69);
-          x.lineTo(cx + (i + 1) * 50 - 5, 59);
-          x.fill();
-        }
-        o.rayons(x, cx, sol - 30, W * 0.62, t * 0.5, "#ffd23f", 0.34, 18);
-        o.lueur(x, cx, sol - 24, 110, "#ffb42e", 0.6 + 0.1 * Math.sin(t * 2));
-        degrade(x, W, sol - 4, H, "#0a3a44", "#031820");
-        x.fillStyle = "#ffd23f";
-        x.fillRect(0, sol - 4, W, 1);
-        for (const k of [-1, 1]) {
-          const X = cx + k * 58;
-          x.fillStyle = "#4a2c12";
-          x.fillRect(X - 2, sol - 50, 4, 50);
-          feu(o, x, X, sol - 48, t + k, 0.6);
-        }
+        x.drawImage(fondDesParis(o, W, H, cx, sol, large), 0, 0);
+        o.lueur(x, cx, sol - 30, 96, "#ffb42e", 0.5 + 0.06 * Math.sin(t * 1.4));
+        // Le sanglier laisse sa place quand la file des parieurs arrive jusqu'à lui.
+        vieDesParis(o, x, W, cx, sol, t, large && cx + placeDuParieur(eux.length - 1) < placeDuSanglier(W) - 10);
         const p = o.piece();
         const pw = p.width;
-        const rang = coffreDOr(o, x, cx, sol, t, pieces);
+        const rang = tresorDesParis(o, x, cx, sol, t, pieces);
         // Les parieurs, chacun jette sa pièce à son tour
         eux.slice(0, large ? eux.length : 2).forEach((g, i) => {
           const X = cx + (large ? placeDuParieur(i) : (i % 2 ? 44 : -44));
@@ -275,7 +242,7 @@ export function SceneDuPari({ gaulois, pot, parieurs, pose, children }: { gauloi
             const v = f * (90 + o.rn(i) * 70) - o.rn(i + 4) * 90;
             if (v > 0 && v < sol) o.spr(x, p, cx + (o.rn(i + 8) - 0.5) * 200, v, { ay: 0.5, k: Math.min(1, 12 / pw), sx: Math.max(0.15, Math.abs(Math.cos(f * 9 + i))) });
           }
-        poussieres(o, x, W, H, t, 46, "#ffd23f", "#9ff0ff");
+        poussieres(o, x, W, H, t, 22, "#ffd23f", "#ffe9a8");
       }}
     >
       {children}

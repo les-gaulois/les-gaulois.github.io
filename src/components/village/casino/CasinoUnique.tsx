@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { familierQuiCourt } from "../../../lib/jeu/casino-course";
 import { peindreDe, type Matrice } from "../../../lib/jeu/casino-des";
-import { medaillon } from "../../../lib/jeu/casino-dessins";
-import { SONS } from "../../../lib/jeu/casino-sons";
+import { urlDeLaPlanche } from "../../../lib/jeu/dans-la-page";
+import { logoDuCasino } from "../../../lib/jeu/logos-du-casino";
 import type { EtatDuCasino, JeuDuCasino } from "../../../lib/village/contrat-casino";
 import { jeuDuHall } from "../../../lib/village/ecran-casino";
 import { arrete, chargerLesScenes, type Pinceau, type StationDuCasino } from "../../jeu/HallVivant";
 import { Etiquette, Px } from "../../jeu/Pixels";
 import { useCollerEnHaut } from "./SalleDePoker";
 import { Bilan, JeuJuste, Parties, ReglesDuCasino, type AccesALaGrandeTable } from "./Hall";
-import { Peinture } from "./Pieces";
 
 /**
  * Validé le 29 décembre 2026 : un seul casino, comme sur le nouveau site. La salle entière est d'un tenant ; la molette de la
@@ -238,7 +237,8 @@ type Lieu = JeuDuCasino | "direct";
 /** L'ordre de la salle : les quatre stations de `casino-vue.js`, puis celles d'ici. */
 const SALLE: readonly Lieu[] = ["roue", "machine", "vingt-et-un", "direct", "course", "palissade", "des", "poker"];
 const nomDe = (l: Lieu): string => (l === "direct" ? "La grande table" : jeuDuHall(l).nom);
-const croupierDe = (l: Lieu) => (l === "direct" ? "barde" : jeuDuHall(l).croupier);
+/** Le nom court, sous le logo de la barre des jeux. */
+const COURT: Readonly<Record<Lieu, string>> = { roue: "Roue", machine: "Machine", "vingt-et-un": "Vingt-et-un", direct: "Grande table", course: "Course", palissade: "Palissade", des: "Dés", poker: "Poker" };
 
 export function CasinoUnique({ etat, ouvrir, direct, revenir }: { etat: EtatDuCasino; ouvrir: (id: JeuDuCasino) => void; direct: AccesALaGrandeTable; revenir: JeuDuCasino | null }) {
   const piste = useRef<HTMLDivElement>(null);
@@ -306,7 +306,8 @@ export function CasinoUnique({ etat, ouvrir, direct, revenir }: { etat: EtatDuCa
     };
   }, []);
   const lieu = SALLE[ici]!;
-  const entrer = (): void => (lieu === "direct" ? direct.ouvrir() : ouvrir(lieu));
+  const entrerDans = (l: Lieu): void => (l === "direct" ? direct.ouvrir() : ouvrir(l));
+  const entrer = (): void => entrerDans(lieu);
   return (
     <div class="cu" ref={racine} data-testid="casino-unique">
       <div class="cu-piste" ref={piste} style={`--n:${SALLE.length}`}>
@@ -324,8 +325,10 @@ export function CasinoUnique({ etat, ouvrir, direct, revenir }: { etat: EtatDuCa
           </div>
           <nav class="cu-lieux" aria-label="Les jeux de la salle">
             {SALLE.map((l, i) => (
-              <button key={l} type="button" aria-current={i === ici ? "true" : undefined} aria-label={nomDe(l)} title={nomDe(l)} onClick={() => (SONS.survol(), aller(i))}>
-                <Peinture toile={medaillon(croupierDe(l), 15, false)} />
+              <button key={l} type="button" aria-current={i === ici ? "true" : undefined} aria-label={`Jouer : ${nomDe(l)}`} onClick={() => entrerDans(l)} data-testid={`casino-aller-${l}`}>
+                <i class="cu-logo" aria-hidden="true" style={`--i:${urlDeLaPlanche(`casino-logo|${l}`, () => logoDuCasino(l))}`} />
+                <span>{COURT[l]}</span>
+                {l === "direct" && <b>En direct</b>}
               </button>
             ))}
           </nav>

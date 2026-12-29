@@ -10,3 +10,13 @@ Maquette validée par le pilote le 29 décembre 2026 (« Mets en ligne »). Sur 
 - **Les suggestions** : le parchemin toujours ouvert, le tableau en quatre colonnes, tri et recherche. L'équipe gauloise déplace une idée et pose, modifie ou retire son message à tout moment (migration `20261229000200`).
 - **Les paris** : le billet et le coffre à gauche, la file des parieurs en bas, trois colonnes. Un pronostic ne se montre qu'après la clôture.
 - **Le casino** : chaque jeu dans la vraie salle (`SalleDePoker.tsx`) ; en grand écran, la grande table emporte la salle (`ToileDeLaSalle`).
+
+## Le deuxième tour, le même jour
+
+Validé sur maquette par le pilote (« Oui, vas-y »).
+
+- **La semaine du guerrier** : la même taille que la route, avec les missions, la présence, le défi du clan et l'étal au pied.
+- **Le marché** : un petit logo devant chaque salon. **Le casino** : chaque jeu se choisit par son logo et son nom. **La vitrine** : une page.
+- **La forge** : un atelier de pierre peint (`decor-de-la-forge.ts`). **La loterie** : une page, les règles en quatre scènes ; la part de tous reste montrée.
+- **Les paris** : la salle du trésor (`decor-des-paris.ts`), une alcôve par parieur, le coffre et le sanglier d'or, qui laisse sa place quand la file est longue ; jetons en or au cheval du statère (`jetons-d-or.ts`) ; les cotes affichées sur le billet.
+- **Les suggestions** : « Ton idée » s'écrit sur une carte comme celles du tableau, dans un panneau de nuit et d'or ; une icône en cases par bouton (`icones-du-conseil.ts`), toujours à côté de son mot. Pas de messages tout prêts (retirés à sa demande).

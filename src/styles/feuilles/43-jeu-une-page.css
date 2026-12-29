@@ -331,27 +331,6 @@
   outline: 3px solid #2148b8;
   outline-offset: 0;
 }
-.sug-amorces {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.sug-amorces button {
-  min-height: 30px;
-  padding: 3px 9px;
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: #26369a;
-  background: #e6ebff;
-  cursor: pointer;
-}
-.sug-amorces button:hover {
-  color: #fff6da;
-  background: #26369a;
-}
 .sug-envoi {
   display: flex;
   align-items: center;
@@ -1890,7 +1869,7 @@
 .pp-cadre .sem-scene .rp-etape {
   justify-content: flex-end;
   padding: 0 0 calc(20% + 58px * var(--e));
-  padding-bottom: calc((38 + 58) * var(--e) * 1px);
+  padding-bottom: calc((38 + 52) * var(--e) * 1px);
 }
 .sem-scene .rp-booster {
   --e: 3;
@@ -1906,13 +1885,9 @@
   filter: brightness(0.35) saturate(0.4) drop-shadow(0 4px 0 #0a123070);
 }
 .sem-mot {
-  position: absolute;
-  z-index: 2;
-  top: 22px;
-  left: 22px;
-  max-width: min(34rem, calc(100% - 44px));
-  margin: 0;
-  padding: 14px 20px;
+  max-width: 34rem;
+  margin: 0 0 0 auto;
+  padding: 12px 18px;
   background: #fff6da;
   box-shadow: 0 0 0 3px #1c1408, 0 0 0 6px #ffd84a;
   pointer-events: none;
@@ -1981,8 +1956,7 @@
 }
 @media (max-width: 47.99rem) {
   .sem-mot {
-    top: 10px;
-    left: 10px;
+    margin: 0;
     padding: 10px 12px;
     --jeu-p: 1.5px;
   }
@@ -2337,5 +2311,1102 @@
   }
   .paris-jetons > button > span {
     white-space: nowrap;
+  }
+}
+
+/* ---------- Retouches du 29 décembre 2026 : marché, casino, vitrine, loterie, paris, idées ---------- */
+/* Le marché : un petit logo par salon, à la place du dièse */
+.mds-ic {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+.mds-entete .mds-ic {
+  display: inline-block;
+  vertical-align: -7px;
+  margin-right: 4px;
+}
+.th-donne {
+  flex-direction: column;
+  gap: 4px;
+}
+.th-donne .case-rarete {
+  color: #eef2ff;
+  text-shadow: 0 2px 0 #0a1230;
+  font-size: 1rem;
+}
+
+/* Le casino : un logo et un nom par jeu ; un clic y entre */
+.cu-lieux {
+  gap: 0;
+  padding: 6px;
+  background: rgb(10 18 48 / 0.92);
+  box-shadow: 0 0 0 2px var(--hv-nuit), 0 0 0 4px var(--hv-or);
+}
+.cu-lieux button {
+  position: relative;
+  grid-template-rows: auto auto;
+  gap: 2px;
+  width: 116px;
+  height: auto;
+  padding: 10px 4px 7px;
+  overflow: visible;
+  color: #eef2ff;
+  background: none;
+  box-shadow: none;
+  & > span {
+    font-size: 0.9rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  & > b {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    padding: 0 5px;
+    font-size: 0.6875rem;
+    color: var(--sur-couleur);
+    background: #c01f38;
+  }
+  &:hover {
+    background: #26369a;
+  }
+  &[aria-current] {
+    color: #1c1408;
+    background: #ffd84a;
+    box-shadow: 0 0 0 3px #1c1408;
+    translate: 0 -5px;
+  }
+}
+.cu-logo {
+  width: 60px;
+  height: 60px;
+  background: var(--i) center / contain no-repeat;
+  image-rendering: pixelated;
+}
+@media (max-width: 63.99rem) {
+  .cu-lieux {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: calc(100% - 20px);
+    max-width: 36rem;
+    bottom: 10px;
+    padding: 4px;
+  }
+  .cu-lieux button {
+    width: auto;
+    height: auto;
+    padding: 5px 0 4px;
+    & > span {
+      font-size: 0.75rem;
+    }
+  }
+  .cu-logo {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* La vitrine : le podium, puis tout le clan en une bande */
+.vitrine-bande {
+  position: relative;
+  min-width: 0;
+}
+.vitrine-fleche {
+  display: none;
+}
+@media (min-width: 64rem) and (min-height: 40rem) {
+  :root[data-ecran="jeu"] .vitrine-jeu:has(> .theatre) {
+    position: relative;
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    gap: 0;
+    height: var(--une-page);
+    box-shadow: var(--hv-filet);
+  }
+  .vitrine-jeu > .theatre {
+    min-height: 0;
+    box-shadow: none;
+    & .th-corps,
+    & .th-scene {
+      height: 100%;
+      min-height: 0;
+    }
+  }
+  .vitrine-jeu .vitrine-jeu-barre {
+    position: absolute;
+    z-index: 4;
+    top: 18px;
+    right: 22px;
+    flex-flow: column;
+    align-items: flex-end;
+    gap: 8px;
+    max-width: 27rem;
+  }
+  .vitrine-jeu .vitrine-jeu-regle {
+    padding: 4px 14px;
+    background: #0a1230ee;
+    border: 0;
+    box-shadow: inset 0 0 0 2px #46558f;
+  }
+  .vitrine-bande {
+    padding: 22px 58px 10px;
+    background: linear-gradient(#0d4a39, #04160f);
+    border-top: 3px solid var(--hv-or);
+  }
+  .vitrine-jeu .vitrine-bande .vitrine-cartes {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 18px;
+    margin: 0;
+    padding: 12px 4px 8px;
+    overflow: auto hidden;
+    scrollbar-color: #ffd84a #0a1230;
+    & > li {
+      flex: none;
+    }
+    & > li:first-child {
+      margin-left: auto;
+    }
+    & > li:last-child {
+      margin-right: auto;
+    }
+  }
+  .vitrine-fleche {
+    position: absolute;
+    z-index: 2;
+    top: 50%;
+    left: 8px;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 58px;
+    background: #0a1230;
+    box-shadow: inset 0 0 0 2px var(--hv-or);
+    translate: 0 -50%;
+    cursor: pointer;
+    &:hover {
+      background: #26369a;
+    }
+    &:last-child {
+      right: 8px;
+      left: auto;
+      scale: -1 1;
+    }
+  }
+}
+
+/* La loterie : le théâtre à gauche, quatre volets à droite */
+.lot-volets {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  color: #eef2ff;
+  background: linear-gradient(#5b1026, #24060f);
+  box-shadow: var(--hv-filet);
+}
+.lot-volets .pp-onglets {
+  padding-inline: 10px;
+}
+.lot-volets .jeu-px > i {
+  background-image: var(--i-sombre, var(--i));
+}
+.lot-volets :is(.jeu-btn, [aria-pressed="true"]) .jeu-px > i {
+  background-image: var(--i);
+}
+.lot-volet {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+}
+.lot-volet :is(.loterie-jeu-billets, .loterie-jeu-boosters).jeu-panneau.jeu-n9 {
+  padding: 14px;
+  border: 0;
+  background: #0a1230b8;
+  box-shadow: inset 0 0 0 2px #a4364f;
+}
+.lot-volet .loterie-jeu-ruban {
+  position: static;
+  margin: 0 0 10px;
+  translate: none;
+}
+.lot-volet :is(.loterie-jeu-mot, .loterie-jeu-notes) {
+  color: #ffe3e8;
+}
+.lot-avis {
+  margin: 0;
+  padding: 10px 14px;
+  font-weight: 700;
+  background: #0a1230;
+  box-shadow: inset 0 0 0 2px var(--hv-or);
+  & a {
+    color: #ffd84a;
+    text-decoration: underline;
+  }
+}
+.lot-date {
+  margin: 0;
+  text-align: center;
+  --jeu-p: 2.5px;
+}
+.lot-parts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  & > li {
+    --m: #4f8bff;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 60px;
+    padding: 6px 14px 6px 10px;
+    overflow: hidden;
+    background: #0a1230;
+    box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--m) 70%, #0a1230);
+    &:nth-child(4n + 2) {
+      --m: #ff5a6e;
+    }
+    &:nth-child(4n + 3) {
+      --m: #b46bff;
+    }
+    &:nth-child(4n) {
+      --m: #2fbf73;
+    }
+    &[data-moi] {
+      --m: #ffc93a;
+    }
+    & > :not(i) {
+      position: relative;
+      z-index: 1;
+      text-shadow: 0 2px 0 #0a1230;
+    }
+    & > strong {
+      min-width: 4.6rem;
+      font-size: 1.35rem;
+      font-weight: 900;
+      text-align: right;
+      color: #ffe9a8;
+    }
+    /* La part remplit la rangée de sa couleur. */
+    & > i {
+      position: absolute;
+      inset: 2px auto 2px 2px;
+      width: calc(var(--part) * (100% - 4px));
+      background: linear-gradient(90deg, color-mix(in oklab, var(--m) 30%, #0a1230), color-mix(in oklab, var(--m) 52%, #0a1230));
+      border-right: 4px solid var(--m);
+    }
+  }
+}
+.lot-tete {
+  flex: none;
+}
+.lot-qui {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+  & > b {
+    overflow: hidden;
+    font-size: 1.05rem;
+    font-weight: 800;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & > small {
+    font-size: 0.875rem;
+    color: #dbe4ff;
+  }
+}
+.lot-or {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 800;
+  --jeu-p: 1.5px;
+}
+.lot-cartes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lot-carte {
+  --m: #ffd23f;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 10px;
+  padding: 12px 8px;
+  text-align: center;
+  background: radial-gradient(circle at 50% 0, color-mix(in oklab, var(--m) 45%, #0a1230), #0a1230 72%);
+  box-shadow: inset 0 0 0 3px var(--m);
+  &[data-rang="2"] {
+    --m: #dfe8fa;
+  }
+  &[data-rang="3"] {
+    --m: #e79a5a;
+  }
+  & > ul {
+    display: grid;
+    gap: 5px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    text-align: left;
+    & > li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.875rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+  }
+  &:has(.lot-gagnant) > ul {
+    display: flex;
+    justify-content: center;
+  }
+}
+.lot-gagnant {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 1.1rem;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  color: #ffe9a8;
+}
+.lot-regles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  & > li {
+    --m: #ff5a6e;
+    position: relative;
+    display: grid;
+    align-content: end;
+    justify-items: center;
+    gap: 5px;
+    min-height: 164px;
+    padding: 8px 10px 12px;
+    overflow: hidden;
+    text-align: center;
+    background:
+      radial-gradient(circle at 50% 36%, color-mix(in oklab, var(--m) 75%, #0a1230), transparent 58%),
+      repeating-conic-gradient(from 0deg at 50% 36%, color-mix(in oklab, var(--m) 26%, #0a1230) 0 15deg, #0a1230 0 30deg);
+    box-shadow: inset 0 0 0 3px var(--m);
+    --jeu-p: 2px;
+    &[data-regle="billets"] {
+      --m: #4f8bff;
+    }
+    &[data-regle="or"] {
+      --m: #ffc93a;
+    }
+    &[data-regle="tirage"] {
+      --m: #b46bff;
+    }
+  }
+}
+.lot-image {
+  display: grid;
+  place-items: center;
+  height: 84px;
+  --jeu-p: 3.5px;
+}
+.lot-mot {
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+  text-shadow: 0 2px 0 #0a1230;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.fx-off) .lot-image {
+    animation: lot-flotte 2.8s steps(8) infinite alternate;
+  }
+}
+@keyframes lot-flotte {
+  to {
+    translate: 0 -5px;
+  }
+}
+@media (max-width: 47.99rem) {
+  .lot-cartes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lot-volet {
+    padding: 12px 8px;
+  }
+}
+@media (min-width: 64rem) {
+  .loterie-jeu:has(> .lot-volets) {
+    grid-template-columns: minmax(0, 1fr) clamp(27rem, 34vw, 40rem);
+    & > .lt-theatre,
+    & > .lot-volets {
+      grid-column: auto;
+    }
+  }
+  .lt-theatre .lt-gestes {
+    position: static;
+    flex-flow: row wrap;
+    justify-content: center;
+    padding: 9px;
+    background: #4c0a1a;
+    border-top: 2px solid var(--hv-or);
+  }
+}
+@media (min-width: 64rem) and (min-height: 40rem) {
+  :root[data-ecran="jeu"] .loterie-jeu:has(> .lot-volets) {
+    align-items: stretch;
+    height: var(--une-page);
+    grid-template-rows: minmax(0, 1fr);
+    & > .lt-theatre {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
+      min-width: 0;
+      min-height: 0;
+    }
+    & .lt-scene {
+      height: 100%;
+      min-height: 0;
+    }
+    & .lt-fronton {
+      gap: 8px 20px;
+      padding: 18px 20px;
+    }
+    & .lot-volets {
+      min-height: 0;
+    }
+    & .lot-volet {
+      overflow: hidden auto;
+      scrollbar-color: #ffd84a #24060f;
+    }
+  }
+}
+
+/* Le billet des paris : un tableau d'affichage, des jetons, et les cotes */
+.paris-score {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2.1fr 1fr 1fr;
+  gap: 6px;
+  padding: 10px;
+  background: linear-gradient(#1b2a78, #0a1230);
+  box-shadow: 0 0 0 3px #1c1408, inset 0 0 0 3px #ffd84a;
+  & > button {
+    min-width: 0;
+    font-size: 1.15rem;
+    font-weight: 900;
+    color: #1c1408;
+    background: linear-gradient(#ffe98a, #f0b41e);
+    box-shadow: inset 0 -5px 0 #b9780c, 0 0 0 2px #1c1408;
+    cursor: pointer;
+    &:hover {
+      filter: brightness(1.12);
+    }
+    &:active {
+      translate: 0 2px;
+      box-shadow: inset 0 -2px 0 #b9780c, 0 0 0 2px #1c1408;
+    }
+    &:focus-visible {
+      outline: 3px solid #eef2ff;
+      outline-offset: 2px;
+    }
+  }
+}
+.paris-chiffre {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 78px;
+  background: #050a22;
+  box-shadow: inset 0 0 0 2px #46558f, inset 0 0 26px #ffb42e40;
+  --jeu-p: 5px;
+  & input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    font-size: 2.6rem;
+    text-align: center;
+    color: transparent;
+    caret-color: #ffd84a;
+    background: none;
+    border: 0;
+    cursor: text;
+    &:focus-visible {
+      outline: 3px solid #ffd84a;
+      outline-offset: 0;
+    }
+    &::selection {
+      color: transparent;
+      background: #ffd84a33;
+    }
+  }
+}
+.paris-regle {
+  position: relative;
+  grid-column: 1 / -1;
+  padding-bottom: 20px;
+  & input {
+    display: block;
+    width: 100%;
+    height: 30px;
+    margin: 0;
+    appearance: none;
+    background: linear-gradient(90deg, #ffd84a calc(var(--part) * 100%), #2b3a86 0) center / 100% 10px no-repeat;
+    cursor: pointer;
+    &::-webkit-slider-thumb {
+      width: 20px;
+      height: 28px;
+      appearance: none;
+      background: #fff6da;
+      border: 3px solid #1c1408;
+    }
+    &::-moz-range-thumb {
+      width: 16px;
+      height: 24px;
+      background: #fff6da;
+      border: 3px solid #1c1408;
+      border-radius: 0;
+    }
+    &:focus-visible {
+      outline: 3px solid #ffd84a;
+    }
+  }
+  & button {
+    position: absolute;
+    bottom: 0;
+    left: calc(10px + var(--avant) * (100% - 20px));
+    padding: 0 4px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    white-space: nowrap;
+    color: #cfe0ff;
+    translate: -50% 0;
+    cursor: pointer;
+    &::before {
+      content: "";
+      position: absolute;
+      bottom: 100%;
+      left: 50%;
+      width: 2px;
+      height: 9px;
+      background: #7fb0ff;
+    }
+    &:hover {
+      color: #ffd84a;
+    }
+  }
+}
+.paris-billet .paris-jetons {
+  --k: 2px;
+  display: flex;
+  justify-content: space-between;
+  gap: 0;
+  padding-bottom: 6px;
+  & > legend {
+    --jeu-p: 2px;
+  }
+  & > button {
+    position: relative;
+    flex: none;
+    width: calc(34 * var(--k));
+    height: calc(50 * var(--k));
+    min-height: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    cursor: pointer;
+    transition: translate 0.12s steps(3);
+    & > i {
+      position: absolute;
+      inset: 0 0 auto;
+      height: calc(44 * var(--k));
+      background: var(--i) 0 0 / 100% 100% no-repeat;
+      image-rendering: pixelated;
+      filter: drop-shadow(0 3px 0 #00000045);
+    }
+    /* La valeur, sur sa plaque, au pied de la pile */
+    & > span {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      display: grid;
+      place-items: center;
+      min-width: 74%;
+      padding: 3px 5px 1px;
+      background: #0a1230;
+      box-shadow: 0 0 0 2px #b9780c;
+      translate: -50% 0;
+      --jeu-p: 1.5px;
+    }
+    &:hover {
+      translate: 0 -3px;
+    }
+    &[aria-pressed="true"] {
+      translate: 0 -7px;
+      & > i {
+        filter: drop-shadow(0 0 1px #1c1408) drop-shadow(0 0 7px #ff9d00) drop-shadow(0 6px 0 #00000045);
+      }
+      & > span {
+        background: #a3152c;
+        box-shadow: 0 0 0 2px #ffd84a;
+      }
+    }
+    &:focus-visible {
+      outline: 3px solid #2148b8;
+      outline-offset: 3px;
+    }
+  }
+}
+.paris-cotes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  & > li {
+    --c: #2f6bff;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 1px;
+    padding: 6px 2px 7px;
+    line-height: 1.2;
+    color: var(--sur-couleur);
+    background: color-mix(in oklab, var(--c), #0a1230 48%);
+    box-shadow: inset 0 4px 0 var(--c);
+    & > b {
+      font-size: 0.8125rem;
+    }
+    & > span {
+      font-size: 1.05rem;
+      font-weight: 900;
+    }
+    & > strong {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 800;
+      color: #ffe27a;
+    }
+    &[data-fois="10"] {
+      --c: #f0b41e;
+    }
+    &[data-fois="5"] {
+      --c: #e0263a;
+    }
+    &[data-fois="3"] {
+      --c: #a24bff;
+    }
+  }
+}
+.paris-dit {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.vitrine-fleche > i {
+  width: 16px;
+  height: 16px;
+  margin-left: 6px;
+  border: solid #fff1a8;
+  border-width: 0 0 5px 5px;
+  rotate: 45deg;
+}
+@media (min-width: 64rem) {
+  .lot-volets .pp-onglets {
+    flex-wrap: nowrap;
+    padding-inline: 8px;
+    & > button {
+      flex: 1 1 auto;
+      padding-inline: 4px;
+      --jeu-p: 1.5px;
+    }
+  }
+}
+@media (min-width: 64rem) and (min-height: 40rem) {
+  /* « Ma semaine » d'un seul coup d'œil */
+  .lot-volet:has(> .loterie-jeu-billets) {
+    gap: 10px;
+    padding: 10px 14px;
+    & > .jeu-panneau.jeu-n9 {
+      margin: 0;
+      padding: 8px 12px 10px;
+    }
+  }
+}
+@media (min-width: 64rem) {
+  /* Le total se lit sur le coffre, sous le billet */
+  .paris .th-pot {
+    top: auto;
+    bottom: 14px;
+  }
+}
+@media (min-width: 64rem) and (min-height: 40rem) {
+  .lot-volet > :is(.loterie-jeu-billets, .loterie-jeu-boosters).jeu-panneau.jeu-n9 {
+    gap: 12px;
+  }
+}
+/* Petits écrans et téléphones */
+@media (max-width: 63.99rem), (max-height: 56rem) {
+  /* Le total est écrit dans le billet : il ne passe pas dessus. */
+  .paris .th-pot {
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+}
+@media (max-width: 99.99rem) {
+  .paris-billet .paris-jetons {
+    --k: 1.5px;
+    & > button > span {
+      padding-inline: 3px;
+      --jeu-p: 1px;
+    }
+  }
+  .lot-volets .loterie-jeu-boosters .loterie-jeu-nom {
+    --jeu-p: 1px;
+  }
+}
+.lot-parts > li > strong {
+  white-space: nowrap;
+}
+@media (max-width: 47.99rem) {
+  .lot-parts > li {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    & > .lot-qui {
+      flex: 1 1 5rem;
+    }
+    & > .lot-or {
+      order: 3;
+      margin-left: 70px;
+    }
+    & > strong {
+      min-width: 0;
+      font-size: 1.15rem;
+    }
+  }
+  .lot-regles > li {
+    padding-inline: 6px;
+    --jeu-p: 1.4px;
+    & .lot-image {
+      --jeu-p: 2.6px;
+    }
+  }
+  .paris-score > button {
+    font-size: 0.95rem;
+  }
+}
+@media (min-width: 64rem) and (min-height: 40rem) and (max-height: 56rem) {
+  /* Écran bas : le fronton de la loterie sur une ligne, les cartes de la vitrine plus basses */
+  .loterie-jeu .lt-fronton {
+    padding-block: 18px;
+    & .loterie-jeu-compte {
+      --jeu-p: 1.4px;
+    }
+    & .loterie-jeu-compte-corps {
+      flex-wrap: nowrap;
+      gap: 12px;
+    }
+  }
+  .vitrine-jeu .vitrine-bande {
+    padding-block: 10px 2px;
+    & .vitrine-cartes {
+      zoom: 0.78;
+    }
+  }
+}
+@media (max-width: 47.99rem) {
+  .paris-cotes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .paris-billet .sug-envoi {
+    flex-wrap: wrap;
+  }
+  .th-donne {
+    flex-direction: row;
+  }
+}
+
+/* La semaine du guerrier : la même taille que la route, et le jour au pied */
+.pp-cadre > .rp-haut,
+.pp-cadre .sem-haut {
+  min-height: 92px;
+}
+@media (min-width: 64rem) and (min-height: 40rem) {
+  .sem-scene {
+    min-height: 0;
+  }
+}
+
+/* Les suggestions : icônes, boutons en couleur, et la carte qu'on écrit */
+.sug-ico {
+  display: inline-block;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  background: var(--i) center / contain no-repeat;
+  image-rendering: pixelated;
+}
+:is(.sug-tri button, .sug-idee-pied button, .sug-gerer button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.sug-tri .sug-ico {
+  width: 20px;
+  height: 20px;
+}
+.sug-colonne > h3 > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sug .sug-idee :is(.sug-idee-pied, .sug-gerer) button {
+  min-height: 42px;
+  padding: 5px 12px 7px 9px;
+  color: #eef2ff;
+  background: linear-gradient(#2b3b8c, #17225c);
+  box-shadow: 0 0 0 2px #0a1230, inset 0 2px 0 #6d80d8, inset 0 -4px 0 #0c1440;
+  &:hover:not(:disabled) {
+    background: linear-gradient(#3a4eb0, #22307a);
+  }
+  &:active:not(:disabled) {
+    translate: 0 2px;
+  }
+  &:focus-visible {
+    outline: 3px solid #2148b8;
+    outline-offset: 4px;
+  }
+  &.sug-supprimer {
+    background: linear-gradient(#a3213a, #5f0f20);
+    box-shadow: 0 0 0 2px #1c1408, inset 0 2px 0 #ff8a9a, inset 0 -4px 0 #3c0812;
+    &:hover:not(:disabled),
+    &[data-sur] {
+      background: linear-gradient(#d8263c, #8a142a);
+    }
+  }
+  &.sug-ok:not(:disabled) {
+    background: linear-gradient(#2a9a54, #145c30);
+    box-shadow: 0 0 0 2px #0a1230, inset 0 2px 0 #8df0ae, inset 0 -4px 0 #0c3a1e;
+  }
+  /* Les quatre réponses, à la couleur de leur colonne ; celle de l'idée est allumée. */
+  &[data-statut] {
+    --c: #4f8bff;
+    justify-content: flex-start;
+    min-height: 50px;
+    background: linear-gradient(color-mix(in oklab, var(--c) 42%, #0a1230), color-mix(in oklab, var(--c) 22%, #0a1230));
+    box-shadow: 0 0 0 2px #0a1230, inset 0 0 0 2px color-mix(in oklab, var(--c) 75%, #0a1230);
+    &:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--c) 58%, #0a1230);
+    }
+    &[aria-pressed="true"] {
+      color: #0a1230;
+      background: linear-gradient(color-mix(in oklab, var(--c) 72%, var(--sur-couleur)), var(--c));
+      box-shadow: 0 0 0 2px #0a1230, 0 0 0 5px #ffd84a;
+      &:hover:not(:disabled) {
+        background: color-mix(in oklab, var(--c) 72%, var(--sur-couleur));
+      }
+    }
+  }
+  &[data-statut="kept"] {
+    --c: #ffb42e;
+  }
+  &[data-statut="done"] {
+    --c: #3ecf72;
+  }
+  &[data-statut="declined"] {
+    --c: #ff5a6e;
+  }
+}
+.sug .sug-gerer {
+  gap: 12px;
+  padding: 12px 4px 4px;
+  & > div:first-child {
+    gap: 10px;
+  }
+}
+:is(.sug-idee-pied, .sug-gerer-pied) {
+  gap: 10px;
+  padding: 2px;
+}
+.sug-bulle.idee-panneau {
+  gap: 14px;
+  padding: 16px 18px 20px;
+  color: #eef2ff;
+  background: linear-gradient(#1b2766f2, #0a1230f2);
+  box-shadow: var(--hv-filet), inset 0 4px 0 #ffd84a;
+  &::after {
+    display: none;
+  }
+  & label .jeu-px > i {
+    background-image: var(--i-sombre, var(--i));
+  }
+  & .hv-jauge {
+    margin-top: -4px;
+  }
+}
+.idee-places {
+  display: flex;
+  gap: 7px;
+  & > i {
+    width: 20px;
+    height: 26px;
+    border: 2px dashed #7f90d8;
+    &[data-pris] {
+      background: linear-gradient(#1c1408, #1c1408) 3px 7px / 10px 2px no-repeat, linear-gradient(#1c1408, #1c1408) 3px 12px / 7px 2px no-repeat, linear-gradient(#fff3b0, #ffdf73);
+      border: 2px solid #ffd84a;
+    }
+  }
+}
+.sug-idee.idee-carte {
+  --t: #ffd84a;
+  gap: 6px;
+  background: linear-gradient(#fff3b0, #ffdf73);
+  & textarea {
+    min-height: 9rem;
+    padding: 4px 2px;
+    font-size: 1.1rem;
+    background: none;
+    border: 0;
+  }
+  &:focus-within {
+    box-shadow: 0 0 0 3px #1c1408, 0 0 0 6px #7fb0ff;
+  }
+  & textarea:focus-visible {
+    outline: none;
+  }
+}
+.sug .idee-envoi {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  --jeu-p: 2.5px;
+  & .jeu-px > i {
+    background-image: var(--i);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.fx-off) .idee-panneau[data-part] .idee-carte {
+    animation: idee-part 0.6s steps(10) both;
+  }
+}
+@keyframes idee-part {
+  to {
+    translate: 60px -10px;
+    rotate: 3deg;
+  }
+}
+.sug .sug-gerer > div:first-child {
+  grid-template-columns: repeat(auto-fit, minmax(7.4rem, 1fr));
+}
+:is(.sug-idee-pied, .sug-gerer) button,
+.sug-idee-tete b {
+  white-space: nowrap;
+}
+@media (max-width: 47.99rem) {
+  .paris-billet .paris-jetons {
+    --k: 2px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    justify-items: center;
+    gap: 10px 0;
+  }
+}
+@media (min-width: 64rem) and (min-height: 40rem) and (max-height: 56rem) {
+  /* Écran bas : le jour se serre pour laisser sa hauteur à la route */
+  .pp-cadre > .rp-haut,
+  .pp-cadre .sem-haut {
+    min-height: 72px;
+    padding-block: 4px;
+  }
+  .pp-bloc {
+    gap: 6px;
+    padding-block: 10px 4px;
+  }
+  .pp-missions {
+    gap: 4px;
+    & > li {
+      grid-template-columns: 30px minmax(0, 1fr) auto auto;
+      gap: 8px;
+      min-height: 38px;
+      padding-block: 1px;
+      font-size: 0.84rem;
+      line-height: 1.2;
+    }
+    & .pp-mission-image {
+      width: 30px;
+      height: 32px;
+      zoom: 0.8;
+    }
+  }
+  .pp-etal {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 12px;
+    --jeu-p: 1.6px;
+  }
+  .pp-cadre .sem-scene .rp-objet {
+    height: 78px;
+  }
+  .sem-scene .rp-booster {
+    --e: 2;
+  }
+  .sem-victoire {
+    width: 56px;
+    height: 56px;
+  }
+  .sem-place-tete {
+    top: 8px;
+    gap: 4px;
+    --jeu-p: 2px;
+    & .rp-jauge {
+      padding: 4px 10px;
+    }
+  }
+  .sem-creatures {
+    --jeu-p: 1.2px;
+  }
+}
+@media (min-width: 64rem) and (max-width: 99.99rem) {
+  .sug-idee-tete {
+    gap: 6px;
+  }
+  .sug-soutien {
+    gap: 5px;
+    min-width: 0;
+    padding-inline: 7px;
+  }
+}
+/* Les paris : la salle est riche, les colonnes se ferment pour que tout s'y lise */
+.paris .sug-colonne {
+  background: #0a1230;
+}
+.paris .paris-file > li {
+  padding: 1px 10px 3px;
+  background: #0a1230;
+  box-shadow: 0 0 0 2px #b9780c;
+}
+@media (max-width: 47.99rem) {
+  .paris .th-scene > .rp-toile {
+    height: 66rem;
+  }
+  .paris .sug-droite {
+    margin-top: 14.5rem;
   }
 }

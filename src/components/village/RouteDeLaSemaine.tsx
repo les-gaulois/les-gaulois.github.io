@@ -165,13 +165,13 @@ export function RouteDeLaSemaine({
           </span>
           <Etiquette t={`${s.jokers} ${s.jokers > 1 ? "jokers" : "joker"}`} ton={s.jokers > 0 ? "bleu" : "rouge"} dit={`${s.jokers} ${s.jokers > 1 ? "jokers" : "joker"} sur ${JOKERS}`} />
         </div>
+        <p class="sem-mot" data-testid="semaine-mot">
+          <Px t={mot} couleur="encre" plie dit={mot} />
+        </p>
         {avant && <BoutonDuJeu t="Ouvrir le booster d'avant" dit="Ouvrir le booster gagné dans une série d'avant" disabled={occupe} onClick={() => onOuvrir(avant)} testid="semaine-ouvrir-avant" />}
       </div>
       <section class="rp-scene sem-scene" style={`--e:${e};--pas:${pas};--depart:${DEPART};--place:${PLACE}`} aria-labelledby="semaine-titre" data-testid="semaine">
         <canvas ref={toile} class="rp-toile" aria-hidden="true" />
-        <p class="sem-mot" data-testid="semaine-mot">
-          <Px t={mot} couleur="encre" plie dit={mot} />
-        </p>
         <div ref={defile} class="rp-defile" tabIndex={0} role="group" aria-label="Les jours gagnants">
           <ol class="rp-paliers">
             {JOURS_DE_MARCHE.map((n) => {

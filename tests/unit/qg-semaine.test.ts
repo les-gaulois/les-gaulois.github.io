@@ -387,6 +387,16 @@ describe("la cagnotte d'une semaine close", () => {
     const words = Object.fromEntries(summary.guesses.map((g) => [g.name, plain(moneyWords(g, summary.settled))]));
     expect(words).toEqual({ Epona: "100 misés, 333 reçus", Moi: "200 misés, 667 reçus", Belenos: "700 misés, perdus", Honneur: "pour l'honneur" });
   });
+  it("aux cotes : une part rendue n'est pas un gain", () => {
+    const cotes = closed([
+      { name: "Epona", wins: 298, mine: false, stake: 50, gain: 250 },
+      { name: "Moi", wins: 200, mine: true, stake: 1000, gain: 800 },
+      { name: "Honneur", wins: 300, mine: false },
+    ], { pot: 1050, result: { outcome: "regle", wins: 300, pot: 1050, at: "2027-01-11T06:23:00.000Z" } });
+    const summary = closedSummary(cotes, null);
+    expect(summary.winners.map((g) => g.name)).toEqual(["Epona"]);
+    expect(plain(moneyWords(summary.mine!, summary.settled))).toBe("1 000 misés, 800 rendus");
+  });
   it("avant le règlement : les mises seules, la cagnotte à partager", () => {
     const attente = closed(guesses.map((g) => ({ ...g, gain: null })), { pot: 1000 });
     const summary = closedSummary(attente, week(300, true));

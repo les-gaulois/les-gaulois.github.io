@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { call } from "../../../lib/compte/api";
 import { fmtVotes, pollRows } from "../../../lib/compte/polls";
 import { IDEA_MAX, IDEA_MIN, IDEA_NOTE_MAX, IDEA_OPEN_MAX, ideaProblem, openIdeas, type IdeaStatus, type QgIdea, type QgPoll } from "../../../lib/compte/qg";
 import { choixEnTete, egaliteEnTete, rangerSondages, tempsRestant } from "../../../lib/compte/qg-decisions";
 import { fmtDate, fmtInt } from "../../../lib/format";
+import { urlDeLaPlanche } from "../../../lib/jeu/dans-la-page";
+import { iconeDuConseil, type IconeDuConseil } from "../../../lib/jeu/icones-du-conseil";
 import { Etiquette, Px } from "../../jeu/Pixels";
 import type { Aussitot, LeClan } from "./donnees";
 import { SceneDesSuggestions } from "./ScenesDuClan";
@@ -37,7 +39,7 @@ export default function LeConseil({ clan, equipe, gaulois }: { clan: LeClan; equ
     <div class="clan-jeu clan-conseil sug" data-testid="clan-conseil">
       <SceneDesSuggestions gaulois={gaulois} lanternes={openIdeas(clan.qg.ideas).map((i) => i.supports)} aGauche>
         <div class="sug-page">
-          <Proposer clan={clan} miennes={openIdeas(clan.qg.ideas).filter((i) => i.mine).length} />
+          <Proposer clan={clan} gaulois={gaulois} miennes={openIdeas(clan.qg.ideas).filter((i) => i.mine).length} />
           <div class="sug-droite">
             {ouverts.map((s) => (
               <Vote key={s.id} s={s} clan={clan} />
@@ -49,6 +51,9 @@ export default function LeConseil({ clan, equipe, gaulois }: { clan: LeClan; equ
     </div>
   );
 }
+
+/** Une petite icône des suggestions, toujours à côté de son mot. */
+const Ico = ({ nom }: { nom: IconeDuConseil }) => <i class="sug-ico" aria-hidden="true" style={`--i:${urlDeLaPlanche(`conseil|${nom}`, () => iconeDuConseil(nom))}`} />;
 
 /** Un vote ouvert : le temps qui reste, la question en grand, les choix en grandes cases. */
 function Vote({ s, clan }: { s: QgPoll; clan: LeClan }) {
@@ -93,14 +98,11 @@ function Vote({ s, clan }: { s: QgPoll; clan: LeClan }) {
   );
 }
 
-/** Des débuts de phrase : un clic lance l'idée, le curseur attend la suite. */
-const AMORCES = ["J'aimerais pouvoir ", "Et si le clan ", "Sur le site, il manque ", "Un jeu où ", "Le soir, on pourrait "];
-
 /** La bulle toujours ouverte : on écrit tout de suite, sans bouton à trouver ni fenêtre à ouvrir. */
-function Proposer({ clan, miennes }: { clan: LeClan; miennes: number }) {
+function Proposer({ clan, gaulois, miennes }: { clan: LeClan; gaulois: GauloisDuClan; miennes: number }) {
+  const moi = clan.outils?.me;
   const [texte, setTexte] = useState("");
   const [probleme, setProbleme] = useState<string | null>(null);
-  const champ = useRef<HTMLTextAreaElement>(null);
   const plein = miennes >= IDEA_OPEN_MAX;
   const n = texte.trim().length;
   const proposer = (): void => {
@@ -112,17 +114,10 @@ function Proposer({ clan, miennes }: { clan: LeClan; miennes: number }) {
       if (ok) setTexte("");
     });
   };
-  const amorcer = (mot: string): void => {
-    setTexte(mot);
-    setProbleme(null);
-    window.setTimeout(() => {
-      champ.current?.focus();
-      champ.current?.setSelectionRange(mot.length, mot.length);
-    }, 0);
-  };
   return (
     <form
-      class="sug-bulle"
+      class="sug-bulle idee-panneau"
+      data-part={clan.occupe === "idee-nouvelle" ? "" : undefined}
       onSubmit={(e) => {
         e.preventDefault();
         if (clan.occupe !== "idee-nouvelle") proposer();
@@ -130,43 +125,50 @@ function Proposer({ clan, miennes }: { clan: LeClan; miennes: number }) {
       data-testid="clan-idee-form"
     >
       <label for="clan-idee">
-        <Px t="Ton idée" couleur="encre" dit="Ton idée pour le clan ou le site" />
-        <span class="tnum" title="Tes idées à l'étude">
-          {miennes} sur {IDEA_OPEN_MAX}
+        <Px t="Ton idée" couleur="creme" relief="cerne" dit="Ton idée pour le clan ou le site" />
+        {/* Une petite carte par idée à l'étude : les places libres restent en pointillés. */}
+        <span class="idee-places" title="Tes idées à l'étude">
+          {Array.from({ length: IDEA_OPEN_MAX }, (_, i) => (
+            <i key={i} data-pris={i < miennes ? "" : undefined} aria-hidden="true" />
+          ))}
+          <span class="sr-only">
+            , {miennes} sur {IDEA_OPEN_MAX} à l'étude
+          </span>
         </span>
       </label>
       {plein ? (
         <p class="sug-plein">Tes {IDEA_OPEN_MAX} idées sont à l'étude. Une place se libère dès que l'équipe gauloise répond à l'une d'elles.</p>
       ) : (
         <>
-          <textarea
-            ref={champ}
-            id="clan-idee"
-            rows={4}
-            maxLength={IDEA_MAX}
-            value={texte}
-            placeholder="Écris-la comme elle vient…"
-            onInput={(e) => setTexte(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) proposer();
-            }}
-            data-testid="clan-idee-texte"
-          />
-          <ul class="sug-amorces" aria-label="Commencer par">
-            {AMORCES.map((a) => (
-              <li key={a}>
-                <button type="button" onClick={() => amorcer(a)}>
-                  {a.trim()}…
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div class="sug-envoi">
-            <button type="submit" class="jeu-btn jeu-n9" disabled={clan.occupe === "idee-nouvelle"} data-testid="clan-idee-proposer">
-              <Px t="Proposer" couleur="encre" dit="Proposer mon idée" />
-            </button>
-            <span class="tnum">{n < IDEA_MIN ? `encore ${IDEA_MIN - n} ${IDEA_MIN - n > 1 ? "caractères" : "caractère"}` : `${n} / ${IDEA_MAX}`}</span>
+          {/* On écrit sur la carte même qui sera clouée au tableau. */}
+          <div class="sug-idee idee-carte">
+            <div class="sug-idee-tete">
+              <Buste tenue={tenueDe(gaulois, moi?.nom ?? moi?.pseudo ?? "")} echelle={1} classe="clan-buste-tete" />
+              <span>
+                <b>Toi</b>
+                <small class="tnum">{n < IDEA_MIN ? `encore ${IDEA_MIN - n} ${IDEA_MIN - n > 1 ? "caractères" : "caractère"}` : `${n} sur ${IDEA_MAX}`}</small>
+              </span>
+            </div>
+            <textarea
+              id="clan-idee"
+              rows={5}
+              maxLength={IDEA_MAX}
+              value={texte}
+              placeholder="Écris-la comme elle vient…"
+              onInput={(e) => setTexte(e.currentTarget.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) proposer();
+              }}
+              data-testid="clan-idee-texte"
+            />
           </div>
+          <span class="hv-jauge" data-ton="or" style={`--part:${Math.min(1, n / IDEA_MAX)}`} aria-hidden="true">
+            <i />
+          </span>
+          <button type="submit" class="jeu-btn jeu-n9 idee-envoi" disabled={clan.occupe === "idee-nouvelle"} data-testid="clan-idee-proposer">
+            <Ico nom="message" />
+            <Px t="Proposer" couleur="encre" dit="Proposer mon idée" />
+          </button>
         </>
       )}
       {probleme && <p class="clan-retour clan-retour-probleme">{probleme}</p>}
@@ -205,9 +207,11 @@ function Tableau({ clan, idees, equipe, gaulois, fermes }: { clan: LeClan; idees
       <div class="sug-outils">
         <div role="group" aria-label="Ranger les idées" class="sug-tri">
           <button type="button" aria-pressed={tri === "soutiens"} onClick={() => setTri("soutiens")}>
+            <Ico nom="coeur" />
             Les plus soutenues
           </button>
           <button type="button" aria-pressed={tri === "date"} onClick={() => setTri("date")}>
+            <Ico nom="recent" />
             Les plus récentes
           </button>
         </div>
@@ -241,7 +245,10 @@ function Tableau({ clan, idees, equipe, gaulois, fermes }: { clan: LeClan; idees
               }}
             >
               <h3>
-                <Px t={mot} couleur="creme" relief="cerne" />
+                <span>
+                  <Ico nom={statut} />
+                  <Px t={mot} couleur="creme" relief="cerne" />
+                </span>
                 <b class="tnum">{ici.length}</b>
               </h3>
               <ul>
@@ -323,6 +330,7 @@ function Idee({ i, clan, equipe, gaulois, onTirer, tiree }: { i: QgIdea; clan: L
           <div role="group" aria-label="Où ranger cette idée">
             {REPONSES.map(({ statut, mot }) => (
               <button key={statut} type="button" data-statut={statut} aria-pressed={i.status === statut} disabled={occupe} onClick={() => i.status !== statut && trancher(clan, i, statut, note)} data-testid={`clan-idee-${statut}`}>
+                <Ico nom={statut} />
                 {mot}
               </button>
             ))}
@@ -330,10 +338,12 @@ function Idee({ i, clan, equipe, gaulois, onTirer, tiree }: { i: QgIdea; clan: L
           <textarea rows={3} maxLength={IDEA_NOTE_MAX} value={note} aria-label="Le message de l'équipe gauloise" placeholder="Un message de l'équipe gauloise" onInput={(e) => setNote(e.currentTarget.value)} />
           <div class="sug-gerer-pied">
             <button type="button" class="sug-ok" disabled={occupe || note.trim() === (i.staff_note ?? "")} onClick={() => trancher(clan, i, i.status, note)} data-testid="clan-idee-message">
+              <Ico nom="message" />
               {i.staff_note ? "Modifier le message" : "Ajouter le message"}
             </button>
             {i.staff_note && (
               <button type="button" disabled={occupe} onClick={() => trancher(clan, i, i.status, null)}>
+                <Ico nom="declined" />
                 Retirer le message
               </button>
             )}
@@ -344,12 +354,14 @@ function Idee({ i, clan, equipe, gaulois, onTirer, tiree }: { i: QgIdea; clan: L
         <div class="sug-idee-pied">
           {equipe && (
             <button type="button" aria-expanded={gerer} onClick={() => (setGerer(!gerer), setSur(false))} data-testid="clan-idee-gerer">
+              <Ico nom="gerer" />
               {gerer ? "Fermer" : "Gérer"}
             </button>
           )}
           {(gerer || !equipe) && (
             <button type="button" class="sug-supprimer" data-sur={sur ? "" : undefined} disabled={occupe} onClick={() => (sur ? supprimer() : setSur(true))} onBlur={() => setSur(false)} data-testid="clan-idee-retirer">
-              {sur ? "Oui, pour toujours" : i.mine ? "Retirer mon idée" : "Supprimer l'idée"}
+              <Ico nom="retirer" />
+              {sur ? "Oui, pour toujours" : i.mine ? (equipe ? "Retirer" : "Retirer mon idée") : "Supprimer"}
             </button>
           )}
         </div>

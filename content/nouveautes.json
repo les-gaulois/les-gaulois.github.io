@@ -2,6 +2,38 @@
   {
     "date": "2026-12-29",
     "kind": "nouveau",
+    "rank": "top",
+    "title": "Des cotes pour les paris",
+    "body": "Dès la semaine du 4 janvier, plus vous misez, plus vous pouvez gagner. Le plus près gagne jusqu'à 10 fois sa mise, dans la limite de la cagnotte. Le reste est rendu aux autres.",
+    "link": {
+      "href": "/village#pari",
+      "label": "Ouvrir les paris"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "ameliore",
+    "title": "De nouveaux décors dans Mon Gaulois",
+    "body": "Les paris se jouent dans une salle du trésor, avec des jetons en or. La forge a son atelier, la loterie et la vitrine tiennent sur une page, et chaque jeu du casino a son logo.",
+    "link": {
+      "href": "/village",
+      "label": "Ouvrir Mon Gaulois"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "ameliore",
+    "rank": "minor",
+    "title": "Le pass et les suggestions, plus clairs",
+    "body": "Les missions, la présence, le défi du clan et l'étal restent visibles sur la semaine du guerrier. Une idée s'écrit directement sur sa carte.",
+    "link": {
+      "href": "/village#conseil",
+      "label": "Proposer une idée"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "nouveau",
     "rank": "staff",
     "title": "La commande /bilan sur Discord",
     "body": "Pour les admins et le fondateur : le robot dit en privé ce qui peut être amélioré sur le serveur, côté sécurité, salons, rôles et arrivée. Il ne lit aucune conversation."
