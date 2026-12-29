@@ -363,7 +363,7 @@ describe("deux membres en salle misée", () => {
     const verdictA = G.fini!.gagnant === 0 ? 1 : G.fini!.gagnant === 1 ? -1 : 0;
     const da = (await etat(a)).dernier!, db_ = (await etat(b)).dernier!;
     expect(da).toMatchObject({ fini: true, fin: "combat", verdict: verdictA });
-    expect(db_).toMatchObject({ fini: true, fin: "combat", verdict: -verdictA });
+    expect(db_).toMatchObject({ fini: true, fin: "combat", verdict: 0 - verdictA });
     // le gagnant au combat gagne un jeton, qui attend : aucun des deux n'a joué avec le clan aujourd'hui
     if (verdictA !== 0) {
       expect((verdictA === 1 ? da : db_).jeton).toEqual({ stateres: JETON_EN_STATERES, verse: false });
