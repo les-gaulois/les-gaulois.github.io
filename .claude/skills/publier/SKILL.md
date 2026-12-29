@@ -50,6 +50,12 @@ git push origin main
 
 Jamais de `--force`. Si le push est refusé parce qu'`origin` a avancé : revenir à l'étape 4.
 
+Si le commit touche `.claude/` (réglages, verrou graphify, skills, sous-agents), mettre aussi à jour le dossier principal : l'application y lit les réglages de toutes les conversations, pas dans leur worktree. Resté au 8 novembre jusqu'au 29 décembre 2026, il a privé les conversations du verrou et fait tourner le relecteur sur Opus.
+
+```bash
+git -C C:/Users/Kraken/Desktop/gal merge --ff-only origin/main
+```
+
 ## 7. Suivre l'Action
 
 ```bash

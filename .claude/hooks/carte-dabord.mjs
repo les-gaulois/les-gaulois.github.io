@@ -38,7 +38,8 @@ const consigne =
 const repondre = (sortie) =>
   console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: evenement, ...sortie } }));
 
-const INTERROGE = /graphify(\.exe)?["']?\s+(explain|query|path)\s/;
+// L'exécutable est souvent rangé dans une variable : « G=…/graphify.exe; $G explain … » compte aussi.
+const INTERROGE = /(?:graphify(?:\.exe)?|\$\{?\w+\}?)["']?\s+(?:explain|query|path)\s/;
 const CHERCHE =
   /^(?:(?:(?:if|while|until|do|then|else|elif|time|command|\w+=\S*)\s+|[({!]\s*))*(?:(?:e|f)?grep|rg|ag|find|git(?:\s+-C\s+\S+)?\s+grep|select-string|sls|findstr)(?:\.exe)?\s/i;
 const CHERCHE_PLUS_LOIN = /\bxargs\b[^|;&]*\b(?:grep|rg)\s|\$\(\s*(?:grep|rg|find)\s|get-childitem[^;]*\|\s*select-string/i;
