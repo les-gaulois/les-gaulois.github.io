@@ -355,7 +355,7 @@ describe("le GIF de la conquête", () => {
     expect(textes()).not.toContain("[UN] Rival");
     ecrits.length = 0;
     const { meta, film } = filmBrut();
-    const gif = await affiche.conquete(ouvrirFilmBrut(meta, film, "abc123"), 400);
+    const gif = await affiche.conquete(ouvrirFilmBrut(meta, film, "abc123"), 120);
     expect(textes()).toContain("[UN] Rival");
     expect(textes()).not.toContain("Fantôme");
     // La fin du GIF y est : une dernière affiche plus courte, puis le plus utile en grand.
