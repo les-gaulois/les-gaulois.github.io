@@ -15,6 +15,7 @@ import Voyage from "../components/accueil/Voyage.astro";
 import NewsBoard from "../components/NewsBoard";
 import { AUTH_ENABLED } from "../lib/compte/api";
 import { gauloisDeLArene } from "../lib/accueil-scenes";
+import { gauloisEnVedette } from "../lib/accueil-jeu";
 import { tenueOf } from "../lib/gaulois-sprite";
 import { feuilleDuKit } from "../lib/jeu/kit-css";
 import { clan } from "../../config/clan";
@@ -51,6 +52,8 @@ const gauloisDuJeu = gauloisMontres();
 // Les six Gaulois en vedette des scènes, avec leur familier.
 const familiersDesGaulois = familiersDuCache(FAMILIERS_MEMBRES_FILE, gauloisDuJeu.map((g) => g.id));
 const arene = gauloisDeLArene(gauloisDuJeu, (id) => tenueOf(tenues, id), (id) => familiersDesGaulois.get(id) ?? null);
+// Ceux qui portent les cartes à collectionner : les mieux habillés d'abord, tirés au sort à chaque visite.
+const gensDuDefile = gauloisEnVedette(gauloisDuJeu, 36).map((g) => tenueOf(tenues, g.id)).filter((t) => t !== null);
 // Les dernières scènes : les mêmes calculs que les pages qu'elles ouvrent (src/lib/accueil-voyage.ts).
 const tenueDe = (id: string) => tenueOf(tenues, id);
 const utilite = classementDuSite();
@@ -86,7 +89,7 @@ const imageAlt = hasImage && imageFacts ? accueilImageAlt(imageFacts, clan.tag, 
     {AUTH_ENABLED && <div class="ac-chemin" aria-hidden="true"></div>}
   </div>
   {AUTH_ENABLED && <Jeux gaulois={arene} />}
-  {AUTH_ENABLED && <Cartes />}
+  {AUTH_ENABLED && <Cartes gens={gensDuDefile} />}
   <script>
     import "../scripts/accueil/accueil";
   </script>

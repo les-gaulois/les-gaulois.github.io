@@ -32,7 +32,7 @@ Le pilote voulait que l'accueil se suive, « dans le même délire que Mon Gaulo
 
 - **De la bataille aux vocaux** : la page fait défiler le monde vers la droite. Le boss et l'armée restent derrière ; on arrive au village, le soir, devant le grand feu, où ne paraissent que les Gaulois en vocal. Ne pas y faire suivre l'armée : il n'en veut pas.
 - **Revoir une partie, Chaque victoire, Ta carte, Tes grands moments** : un seul village (`village` dans `src/lib/jeu/scenes/monde-de-l-accueil.js`), peint une fois et parcouru vers la droite. Les Gaulois du bas marchent quand la page avance. Les deux Gaulois qui poussent ne servent qu'ensuite, à partir de « Quand jouer ».
-- **Les cartes** : des Gaulois du jeu les portent au bout d'une hampe, sur le rempart et sur la route (`src/lib/jeu/porteurs.ts`). Jamais de bras étirés : « c'est dégueulasse ».
+- **Les cartes** : « Toutes » et chaque rareté défilent pareil, sur deux rangs qui se tirent à la souris ou au doigt. Les Gaulois des membres (pseudo public) et, une place sur cinq, un familier les portent au bout d'une hampe, sur le rempart et sur la route (`src/lib/jeu/porteurs.ts`). Jamais de bras étirés : « c'est dégueulasse ».
 - **Le classement** : des gradins pleins, un podium de pierre, des étendards, et un fanion au bout de chaque barre.
 - **Les plus utiles** : la cour du rempart, une plaque de bronze par joueur, et quatre jauges avec l'artillerie, qui ne compte pas dans l'utilité. Une statistique jamais comptée montre un tiret.
 - **La loterie et la vitrine** : un théâtre (`theatre-de-la-loterie.js`) et une salle du trésor (`salle-du-tresor.js`), aussi dans le hall du jeu.

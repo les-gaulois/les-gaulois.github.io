@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { familierDeLArene, gauloisDeLArene } from "../../src/lib/accueil-scenes";
 import { courseAvecLeVoisin, groupesDuMat, heuresDuVoyage, partieDuReplay, recordsDuVoyage, utilesDuVoyage } from "../../src/lib/accueil-voyage";
-import { cartesACollectionner, dessinDeLaCarte, melanger } from "../../src/lib/cartes-de-l-accueil";
+import { PAR_RANG, cartesACollectionner, dessinDeLaCarte, melanger, rangsDuDefile } from "../../src/lib/cartes-de-l-accueil";
 import { loadMembers } from "../../src/lib/data";
 import { TENUE_DE_DEPART } from "../../src/lib/gaulois";
+import { saitPorter } from "../../src/lib/jeu/porteurs";
 import { photoDeGroupe } from "../../src/lib/photo-de-groupe";
 import type { LigneDuClassement } from "../../src/lib/rejeu/bilan";
 import { FAMILIERS } from "../../supabase/functions/code-discord/familiers/index";
@@ -35,6 +36,21 @@ describe("les cartes à collectionner", () => {
     const l = Array.from({ length: 50 }, (_, i) => i);
     expect([...melanger(l)].sort((a, b) => a - b)).toEqual(l);
     expect(melanger(l)).toEqual(melanger(l));
+  });
+  it("fait défiler toutes les cartes d'une rareté, chacune dite une seule fois, sur deux rangs assez longs", () => {
+    expect(rangsDuDefile([])).toEqual([]);
+    for (const n of [1, 2, 11, 12, 20, 25, 106]) {
+      const l = Array.from({ length: n }, (_, i) => i);
+      const rangs = rangsDuDefile(l);
+      expect(rangs).toHaveLength(2);
+      for (const rang of rangs) expect(rang.length).toBeGreaterThanOrEqual(PAR_RANG);
+      expect(rangs.flat().filter((x) => !x.copie).map((x) => x.c).sort((a, b) => a - b)).toEqual(l);
+    }
+  });
+  it("a de quoi faire porter les cartes par des familiers de toutes sortes", () => {
+    const l = FAMILIERS.filter(saitPorter);
+    expect(l.length).toBeGreaterThan(20);
+    expect(new Set(l.map((f) => f.famille)).size).toBeGreaterThan(3);
   });
 });
 

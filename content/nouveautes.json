@@ -2,6 +2,16 @@
   {
     "date": "2026-12-29",
     "kind": "ameliore",
+    "title": "Vos Gaulois portent les cartes",
+    "body": "Sur l'accueil, chaque rareté défile comme « Toutes », portée par les Gaulois des membres et parfois par un familier. Le défilé se tire à la souris ou au doigt.",
+    "link": {
+      "href": "/#cartes",
+      "label": "Voir le défilé"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "ameliore",
     "title": "La loterie, la vitrine et l'appel changent de décor",
     "body": "La loterie se joue dans son théâtre, la vitrine s'ouvre dans la salle du trésor, et l'appel du clan sonne dans la clairière du village, comme sur l'accueil.",
     "link": {

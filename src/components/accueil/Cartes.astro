@@ -1,9 +1,13 @@
 ---
 /** Toutes les cartes à collectionner, sur l'accueil (29 décembre 2026). */
 import LesCartes from "./LesCartes";
+import type { Tenue } from "../../lib/gaulois";
+
+/** Les Gaulois des membres qui portent les cartes. */
+const { gens } = Astro.props as { gens: Tenue[] };
 ---
 
 <section id="cartes" class="ac-bloc ac-cartes" aria-labelledby="cartes-titre">
   <div class="ac-fond"><canvas data-monde="parade" aria-hidden="true"></canvas></div>
-  <LesCartes client:visible={{ rootMargin: "600px" }} />
+  <LesCartes gens={gens} client:visible={{ rootMargin: "600px" }} />
 </section>

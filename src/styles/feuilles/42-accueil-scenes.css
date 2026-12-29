@@ -709,13 +709,15 @@ picture.ac-fond img {
 .ac-mur {
   --entre: clamp(1.5rem, 3vw, 3rem);
   padding-top: 0.75rem;
-  overflow: hidden;
+  overflow: clip;
 }
 .ac-rang {
   display: flex;
   gap: var(--entre);
   width: max-content;
-  animation: ac-file 110s linear infinite;
+  animation: ac-file 108s linear infinite;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
 }
 .ac-rang + .ac-rang {
   margin-top: 1.75rem;
@@ -723,7 +725,22 @@ picture.ac-fond img {
 .ac-rang:nth-child(even) {
   animation-direction: reverse;
 }
-/* Le Gaulois et sa hampe, sous la carte : huit dessins de marche, à l'envers quand il va vers la gauche. */
+/* Sans animation, le défilé ne se tire plus : il se fait défiler. */
+.fx-off .ac-mur {
+  overflow: auto hidden;
+}
+.fx-off .ac-rang {
+  touch-action: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-mur {
+    overflow: auto hidden;
+  }
+  .ac-rang {
+    touch-action: auto;
+  }
+}
+/* Le porteur et sa hampe, sous la carte : huit dessins de marche, à l'envers quand il va vers la gauche. */
 .ac-portee {
   flex: none;
 }
@@ -736,6 +753,8 @@ picture.ac-fond img {
   position: relative;
   background-size: calc(var(--k) * 736) 100%;
   image-rendering: pixelated;
+}
+.ac-porteur[data-marche] {
   animation: ac-marche 1.2s steps(8) var(--pas, 0s) infinite;
 }
 .ac-rang:nth-child(odd) .ac-porteur {
@@ -772,17 +791,6 @@ picture.ac-fond img {
 .ac-carte:focus-visible {
   z-index: 3;
   transform: translateY(-10px) scale(1.06);
-}
-.ac-triees {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, var(--large));
-  justify-content: center;
-  gap: clamp(0.875rem, 1.5vw, 1.25rem);
-  padding-inline: max(2vw, 0.75rem);
-}
-.ac-triees p {
-  grid-column: 1 / -1;
-  text-align: center;
 }
 .ac-tirage {
   position: fixed;
