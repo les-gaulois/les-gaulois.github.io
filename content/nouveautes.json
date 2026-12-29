@@ -1,6 +1,13 @@
 [
   {
     "date": "2026-12-29",
+    "kind": "nouveau",
+    "rank": "staff",
+    "title": "La commande /bilan sur Discord",
+    "body": "Pour les admins et le fondateur : le robot dit en privé ce qui peut être amélioré sur le serveur, côté sécurité, salons, rôles et arrivée. Il ne lit aucune conversation."
+  },
+  {
+    "date": "2026-12-29",
     "kind": "ameliore",
     "title": "L'accueil devient un seul village",
     "body": "De la bataille aux vocaux, puis des parties à ta carte, tout l'accueil se parcourt comme un village. Des Gaulois portent les cartes à collectionner et le clan remplit les gradins du classement.",
