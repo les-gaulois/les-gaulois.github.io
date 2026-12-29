@@ -296,6 +296,13 @@ begin
       select * into v_a from public.site_announcements where id = substr(p_cle, 2)::bigint for update;
       if not found then perform internal.fail('message_not_found'); end if;
     end if;
+    -- Le robot ouvre encore le salon : on annule, sinon il partirait après coup. En route vers Discord : on attend sa réponse.
+    if v_d.attend then
+      v_actor := internal.require_rank(3);
+      update internal.discord_messages set attend = false, send_error = 'annule' where id = v_d.id;
+    elsif v_d.request_id is not null and v_d.status is null and not coalesce(v_d.timed_out, false) and v_d.sent_at > now() - interval '1 minute' then
+      perform internal.fail('message_busy');
+    end if;
     if v_pose or p_message is not null then v_actor := internal.require_rank(3); end if;
     perform internal.require_news_author(coalesce(v_a.author_id, v_d.sent_by), v_actor);
 
@@ -353,6 +360,13 @@ begin
     else
       select * into v_a from public.site_announcements where id = substr(p_cle, 2)::bigint for update;
       if not found then perform internal.fail('message_not_found'); end if;
+    end if;
+    -- Le robot ouvre encore le salon : on annule, sinon il partirait après coup. En route vers Discord : on attend sa réponse.
+    if v_d.attend then
+      v_actor := internal.require_rank(3);
+      update internal.discord_messages set attend = false, send_error = 'annule' where id = v_d.id;
+    elsif v_d.request_id is not null and v_d.status is null and not coalesce(v_d.timed_out, false) and v_d.sent_at > now() - interval '1 minute' then
+      perform internal.fail('message_busy');
     end if;
     if v_d.id is not null and internal.discord_message_pose(v_d) then
       v_actor := internal.require_rank(3);
@@ -568,7 +582,9 @@ begin
       select v.vocal ->> 'id', left(v.vocal ->> 'nom', 60), v.rang from jsonb_array_elements(p_serveur -> 'vocaux') with ordinality v (vocal, rang)
       where btrim(coalesce(v.vocal ->> 'nom', '')) <> '' and v.vocal ->> 'nom' !~* 'cr[ée]er'
       on conflict (salon_id) do update set nom = excluded.nom, rang = excluded.rang;
-      delete from internal.appel_vocaux a where not exists (select 1 from jsonb_array_elements(p_serveur -> 'vocaux') v (vocal) where v.vocal ->> 'id' = a.salon_id);
+      delete from internal.appel_vocaux a where not exists (select 1 from jsonb_array_elements(p_serveur -> 'vocaux') v (vocal) where v.vocal ->> 'id' = a.salon_id)
+        -- Un appel en cours garde son vocal : il partira au relevé suivant.
+        and not exists (select 1 from internal.lobby_calls k where k.vocal_id = a.salon_id and k.expires_at > now());
     end if;
   end if;
   for x in select value from jsonb_array_elements(p_liens) loop

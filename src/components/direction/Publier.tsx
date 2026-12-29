@@ -681,7 +681,7 @@ export function Images() {
   const retirer = (x: SavedImage) =>
     demander({
       titre: "Retirer cette image ?",
-      texte: "Vous ne pourrez plus la choisir. Les messages déjà envoyés la gardent.",
+      texte: "Vous ne pourrez plus la choisir. Les messages déjà envoyés sur Discord la gardent, ceux de l'accueil la perdent.",
       oui: "Retirer",
       faire: async () => {
         await inv.remove(x.id);

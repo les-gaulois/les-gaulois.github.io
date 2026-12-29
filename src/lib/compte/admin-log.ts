@@ -422,7 +422,7 @@ export function describe(row: LogRow, when: (iso: string) => string): LogLine {
 
 /* ---------- L'écran du journal : couleur, recherche, nombres et jours ---------- */
 
-/** La couleur d'une ligne. Mêmes noms que `DirTon` de `direction-kit.tsx` et que l'attribut `data-dir-ton`. */
+/** La couleur d'une ligne. */
 export type LogTone = "ok" | "warn" | "danger" | "ally" | "muted";
 
 /** Vert : une demande, un allié ou une zone acceptés, un compte rétabli. */

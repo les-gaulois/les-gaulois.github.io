@@ -198,6 +198,26 @@ describe("le serveur", () => {
     await noter(null, [], [{ canal: STAFF, erreur: "droit" }]);
     expect((await comme(admin, "public.get_direction_salons()"))["branchements"]).toEqual({ suivi: { canal: STAFF, erreur: "droit", attend: false } });
   });
+  it("un message en attente s'annule quand on le retire ou le reprend : il ne part pas après coup", async () => {
+    await db.exec("delete from internal.discord_liens where true");
+    const a = { titre: "Ce soir", texte: "x", lien: "", image: "" };
+    const partis = async () => (await db.query<{ n: number }>("select count(*)::int as n from internal.discord_messages where request_id is not null")).rows[0]!.n;
+    const avant = await partis();
+    await vieillir();
+    const un = (await publier(admin, GENERAL, { content: "Un" }, a))["cle"] as string;
+    expect(await comme(admin, "public.retirer_message($1)", [un])).toEqual({ ok: true });
+    await vieillir();
+    const deux = (await publier(admin, GENERAL, { content: "Deux" }, { ...a, titre: "Demain" }))["cle"] as string;
+    await vieillir();
+    const trois = await corriger(admin, deux, GENERAL, { content: "Trois" }, { ...a, titre: "Demain" });
+    expect(trois).toMatchObject({ ok: true });
+    await noter(null, [], [{ canal: GENERAL, url: lien("500000000000000003", "b") }]);
+    expect(await partis()).toBe(avant + 1);
+    const l = await lignes(admin);
+    expect([un, deux].map((c) => l.find((x) => x.cle === c)!.discord!["erreur_envoi"])).toEqual(["annule", "annule"]);
+    // Parti, mais Discord n'a pas encore répondu : on ne peut pas encore le retirer.
+    expect(await comme(admin, "public.retirer_message($1)", [trois["cle"]])).toMatchObject({ ok: false, error: "message_busy" });
+  });
   it("branche un réglage du robot, et les appels avec leur rôle, sur un salon choisi", async () => {
     expect(await comme(officier, "public.choisir_salon('duels', $1)", [GENERAL])).toMatchObject({ ok: false, error: "forbidden" });
     expect(await comme(admin, "public.choisir_salon('inconnu', $1)", [GENERAL])).toMatchObject({ ok: false, error: "invalid_salon" });

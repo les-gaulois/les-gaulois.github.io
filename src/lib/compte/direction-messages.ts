@@ -206,6 +206,7 @@ export function etatSurDiscord(m: MessageParti, now: number): { ton: "ok" | "war
   const d = m.discord;
   if (!d) return null;
   if (d.attend) return recent(m.le, now, 10) ? { ton: "info", mot: "Le robot ouvre le salon" } : { ton: "bad", mot: "Pas parti", pourquoi: "Le robot n'a pas ouvert le salon à temps. Reprenez-le et envoyez-le de nouveau." };
+  if (d.erreurEnvoi === "annule") return { ton: "", mot: "Annulé" };
   if (!d.envoye) return { ton: "bad", mot: "Pas parti", pourquoi: d.erreurEnvoi && /^[a-z]+$/.test(d.erreurEnvoi) ? pourquoiPasOuvert(d.erreurEnvoi) : "Le serveur n'a pas pu joindre Discord." };
   if (bon(d.retireStatus)) return { ton: "", mot: "Retiré" };
   if (d.pose) {
@@ -213,7 +214,8 @@ export function etatSurDiscord(m: MessageParti, now: number): { ton: "ok" | "war
     if (d.retireStatus === 404) return { ton: "", mot: "Déjà effacé dans Discord" };
     if (d.retireLe) return { ton: "warn", mot: "Pas retiré", pourquoi: "Discord n'a pas retiré le message. Recommencez, ou effacez-le dans Discord." };
     if (d.corrige && d.corrigeStatus === null && recent(d.corrigeLe, now, 2)) return { ton: "info", mot: "Correction en cours" };
-    if (d.corrige && !bon(d.corrigeStatus)) return { ton: "warn", mot: "Pas corrigé", pourquoi: "Discord n'a pas pris la correction : l'ancien message y est encore." };
+    // Refusée : le serveur a déjà remis l'ancien texte (`corrige` est faux), seul le code de Discord le dit.
+    if (d.corrigeStatus !== null ? !bon(d.corrigeStatus) : d.corrige) return { ton: "warn", mot: "Pas corrigé", pourquoi: "Discord n'a pas pris la correction : l'ancien message y est encore." };
     return { ton: "ok", mot: "Sur Discord" };
   }
   if (d.sansReponse) return { ton: "warn", mot: "Sans réponse", pourquoi: "Discord n'a pas répondu à temps. Regardez dans le salon s'il y est." };

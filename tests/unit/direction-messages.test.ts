@@ -22,7 +22,8 @@ describe("les messages envoyés, relus du serveur", () => {
     expect(etat({ retireStatus: 1, retire_status: 204 })).toEqual({ ton: "", mot: "Retiré" });
     expect(etat({ retire_le: ilYA(1) })?.mot).toBe("Retrait en cours");
     expect(etat({ retire_le: ilYA(5) })).toMatchObject({ ton: "warn", mot: "Pas retiré" });
-    expect(etat({ corrige: true, corrige_le: ilYA(5), corrige_status: 500 })).toMatchObject({ ton: "warn", mot: "Pas corrigé" });
+    expect(etat({ corrige: false, corrige_le: ilYA(5), corrige_status: 200 })).toMatchObject({ mot: "Sur Discord" });
+    expect(etat({ corrige: false, corrige_le: ilYA(5), corrige_status: 500 })).toMatchObject({ ton: "warn", mot: "Pas corrigé" });
     expect(etat({ pose: false, status: 404 })).toMatchObject({ ton: "bad", mot: "Refusé" });
     expect(etat({ pose: false, status: null, timed_out: true })).toMatchObject({ ton: "warn", mot: "Sans réponse" });
     expect(etat({ pose: false, status: null }, ilYA(5))).toEqual({ ton: "", mot: "Envoyé, sans nouvelle de Discord" });

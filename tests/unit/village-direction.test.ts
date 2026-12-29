@@ -312,7 +312,7 @@ describe("le contrôle des réglages avant l'envoi", () => {
     const c = controlerSaisie(saisie({ prixPochette: "500" }));
     expect(c.problemes).toEqual([]);
     expect(c.reglages?.pochette.prix).toBe(500);
-    expect(c.avertissements).toEqual([`Le booster surprise coûterait plus que ce qu'elle vaut en moyenne, ${fmtInt(290)} statères au prix de la boutique : l'ouvrir ferait perdre des statères.`]);
+    expect(c.avertissements).toEqual([`Le booster surprise coûterait plus que ce qu'il vaut en moyenne, ${fmtInt(290)} statères au prix de la boutique : l'ouvrir ferait perdre des statères.`]);
     expect(controlerSaisie(saisie({ prixPochette: "290" })).avertissements).toEqual([]);
   });
 

@@ -16,7 +16,7 @@ import { useCadre } from "./cadre";
 import { useLu } from "./donnees";
 import { B, c, Chiffres, contient, Gau, Ic, pl, simple, type Chiffre, type Icone } from "./kit";
 import { ouvertes, useDemandes, useMembres, useSalons, useVenues, useVivant, useVue } from "./lectures";
-import Page, { Lue } from "./Page";
+import Page, { Lue, Panne } from "./Page";
 import { FAMILLES, PAGES, permise, type PageId } from "./pages";
 
 const GESTES: readonly { icone: Icone; nom: string; page: PageId; ouvrir?: string; min?: number }[] = [
@@ -105,6 +105,7 @@ export default function AFaire({ onVisite }: { onVisite: () => void }) {
         </B>
       )}
     >
+      <Panne e={demandes.e ?? membres.e} relire={() => Promise.all([demandes.relire(), membres.relire()])} garde={demandes.d !== undefined && membres.d !== undefined} />
       <Lue lu={vue}>
         {() => (
           <section class="d-bloc" data-testid="direction-taches">
@@ -123,6 +124,11 @@ export default function AFaire({ onVisite }: { onVisite: () => void }) {
                   </li>
                 ))}
               </ul>
+            ) : !demandes.d || !membres.d ? (
+              // « Tout est fait » ne se dit qu'après avoir lu les demandes et les membres.
+              <p class="d-doux" role="status">
+                {(demandes.e ?? membres.e) ? "Les demandes n'ont pas pu être lues." : "Un instant…"}
+              </p>
             ) : (
               <>
                 <h2>Tout est fait</h2>

@@ -7,7 +7,7 @@
  * qu'elle ne vive pas plus de 13 mois. Il n'envoie que des réponses par oui ou non qu'il en tire : première page du jour, de la semaine, du mois, première visite tout court. À la première page du jour
  * s'ajoutent une famille de provenance (jamais l'adresse d'où il arrive), l'écran tactile ou non, et une session du site
  * gardée ou non. Le serveur n'en fait que des totaux par jour (migration `20261113001500_activite_du_site.sql`).
- * Le script qui envoie : `src/scripts/visite.ts`. L'écran : `src/components/compte/DirectionActivite.tsx`.
+ * Le script qui envoie : `src/scripts/visite.ts`. L'écran : `src/components/direction/LeSite.tsx`.
  */
 import { SECTIONS } from "./nav";
 

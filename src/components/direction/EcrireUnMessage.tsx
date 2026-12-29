@@ -98,8 +98,7 @@ export default function EcrireUnMessage() {
   const problemes = empeche(v, SUPABASE_URL, canaux.map((x) => x.id), deja);
   // Sur une page encore vide, rien n'est à corriger : le bouton attend, et dit pourquoi.
   const vide = estVide(v) || (!v.discord && !carte?.title && !carte?.description && !carte?.image);
-  const envoyer = async () => {
-    if (problemes.length > 0) return;
+  const partir = async () => {
     const message = v.discord ? { ...messageBody(d, () => null), ...(v.vocal ? { vocal: v.vocal } : {}) } : null;
     const annonce = v.site ? annonceDe(v, SUPABASE_URL) : null;
     const args = { p_canal: v.discord ? d.salon || null : null, p_message: message, p_annonce: annonce };
@@ -109,6 +108,13 @@ export default function EcrireUnMessage() {
     if (modif) atelier.laisser();
     else atelier.changer((o) => ({ ...pageBlanche(o.draft.salon), discord: o.discord, site: o.site }));
     aller("envoyes");
+  };
+  // Décocher un endroit en corrigeant y retire le message : on le demande d'abord, comme pour « Retirer ».
+  const quitte = modif ? [(deja || modif.discord?.attend) && !v.discord && "de Discord", modif.annonce?.visible && !v.site && "de l'accueil du site"].filter(Boolean).join(" et ") : "";
+  const envoyer = async () => {
+    if (problemes.length > 0) return;
+    if (!quitte) return partir();
+    demander({ titre: `Retirer le message ${quitte} ?`, texte: "Vous avez décoché cet endroit : le message n'y sera plus.", oui: "Retirer et enregistrer", faire: partir });
   };
   const nomDuVocal = vocalVise(v.vocal, salons.d?.vocaux ?? [], vocaux.d?.v ?? null);
   const gens = nomDuVocal ? (vocaux.d?.v?.find((s) => s.id === nomDuVocal.id)?.membres.length ?? 0) : 0;

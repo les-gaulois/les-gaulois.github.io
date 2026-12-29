@@ -1,7 +1,7 @@
 /**
  * L'onglet « Village » de la Direction (docs/DIRECTION.md, « Le village des Gaulois ») : l'économie du village en totaux,
  * et le réglage des prix et des chances. Des calculs purs, sans rien de Node ; l'écran est
- * `src/components/compte/DirectionVillage.tsx`, le serveur la migration `20261113002100_village_direction.sql`.
+ * `src/components/direction/PrixEtDons.tsx`, le serveur la migration `20261113002100_village_direction.sql`.
  *
  * Le serveur décide de tout : il ne donne que des totaux, cache un chiffre qui viendrait de moins de `seuil` comptes (`null`)
  * et revérifie chaque réglage. Le seuil était de 5 comptes ; depuis le 14 novembre 2026, il est de 1 (migration
@@ -317,7 +317,7 @@ export function controlerSaisie(saisie: Saisie, catalogue: Catalogue = OBJETS): 
   for (const texte of controlerReglages({ prix, prixPochette, chances, catalogue })) {
     if (texte.startsWith("La pochette (")) {
       const valeur = Math.round(valeurMoyennePochette(chances, prix));
-      avertissements.push(`Le booster surprise coûterait plus que ce qu'elle vaut en moyenne, ${stateres(valeur)} au prix de la boutique : l'ouvrir ferait perdre des statères.`);
+      avertissements.push(`Le booster surprise coûterait plus que ce qu'il vaut en moyenne, ${stateres(valeur)} au prix de la boutique : l'ouvrir ferait perdre des statères.`);
     } else {
       // Un cas que les contrôles ci-dessus n'ont pas vu : on bloque plutôt que d'envoyer un réglage absurde.
       problemes.push({ champ: CHAMP_SOMME, texte });
@@ -367,7 +367,7 @@ export function memeSaisie(a: Saisie, b: Saisie): boolean {
   );
 }
 
-/** Les couleurs d'état de la Direction dont l'onglet se sert (`DirTon` de `direction-kit.tsx`). */
+/** Les couleurs d'état de la Direction dont l'onglet se sert. */
 export type TonDuVillage = "ok" | "warn" | "danger";
 
 /**

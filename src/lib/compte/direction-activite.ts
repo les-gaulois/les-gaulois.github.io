@@ -1,5 +1,5 @@
 /**
- * Les règles de l'onglet « Activité du site » de la Direction (`src/components/compte/DirectionActivite.tsx`), en plus de
+ * Les règles de l'onglet « Activité du site » de la Direction (`src/components/direction/LeSite.tsx`), en plus de
  * celles de `src/lib/activite-site.ts` : la tendance sur sept jours et ses mots, les repères des semaines, les parts des
  * visites, la période des listes et les phrases calculées de l'écran.
  * Rien n'est inventé : tout sort de ce que rend `get_site_activity`, et un jour sans donnée n'est jamais un zéro.

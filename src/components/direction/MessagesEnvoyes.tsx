@@ -138,15 +138,16 @@ function Parti({ m, now, relire, onVoir }: { m: MessageParti; now: number; relir
     return () => o.disconnect();
   }, [m]);
   const etat = etatSurDiscord(m, now);
-  const vu = m.discord?.pose === true || m.annonce?.visible === true;
+  const attend = m.discord?.attend === true;
+  const vu = m.discord?.pose === true || attend || m.annonce?.visible === true;
   // Un officier ne touche qu'à ses messages de l'accueil : ce qui est sur Discord est l'affaire des admins.
-  const peut = rang > 2 || (m.aMoi && !m.discord?.pose);
+  const peut = rang > 2 || (m.aMoi && !m.discord?.pose && !attend);
   const quel = `${titreDe(m)}, ${fmtDateTime(m.le)}`;
   const brouillon = () => reprendre(m, adresseImage, salons.d?.canaux.map((x) => x.id) ?? []);
   const retirer = () =>
     demander({
       titre: "Retirer ce message ?",
-      texte: `Il disparaît ${[m.discord?.pose && "du salon Discord", m.annonce?.visible && "de l'accueil du site"].filter(Boolean).join(" et ")}. Il reste ici, pour mémoire.`,
+      texte: `${attend ? "Il ne partira pas sur Discord. " : ""}${m.discord?.pose || m.annonce?.visible ? `Il disparaît ${[m.discord?.pose && "du salon Discord", m.annonce?.visible && "de l'accueil du site"].filter(Boolean).join(" et ")}. ` : ""}Il reste ici, pour mémoire.`,
       oui: "Retirer",
       faire: async () => {
         await call("retirer_message", { p_cle: m.cle });
