@@ -3,6 +3,13 @@
     "date": "2026-12-29",
     "kind": "ameliore",
     "rank": "minor",
+    "title": "Les objets reçus, à la même taille sur Discord",
+    "body": "Les images à deux ou trois objets, et celle d'une bannière, s'affichent maintenant aussi larges que les autres. La première victoire d'un nouveau est annoncée dans le salon gal-rapport."
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "ameliore",
+    "rank": "minor",
     "title": "Les victoires ne montrent que les points gagnés",
     "body": "Sur l'image du salon des victoires, chaque Gaulois a ses points gagnés sur 30 jours, sans les points perdus ni la soustraction : une défaite n'enlève rien au classement du clan."
   },

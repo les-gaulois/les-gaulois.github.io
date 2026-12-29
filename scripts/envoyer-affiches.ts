@@ -2,7 +2,8 @@
  * Annonce sur Discord le podium de la loterie du mardi (en GIF : les gagnants arrivent un par un) et chaque membre arrivé au
  * bout du pass (en image), et la première victoire d'un nouveau avec le clan (en image, 27 décembre 2026), toutes les 5 minutes, avec les victoires (workflow victoires.yml).
  *   npm run affiches:envoyer
- * Le salon des achats du village, réglé dans Direction > Discord ; sans lui, celui des nouvelles. Tout se lit au serveur avec
+ * La loterie et le pass : le salon des achats du village, réglé dans Direction > Discord ; sans lui, celui des nouvelles.
+ * La première victoire : le salon des nouvelles, #gal-rapport (29 décembre 2026, demande du pilote) ; sans lui, celui des achats. Tout se lit au serveur avec
  * SUPABASE_URL et SUPABASE_SECRET_KEY (affiches_a_envoyer), qui note chaque envoi (noter_affiches). Le robot garde aussi
  * chaque envoi accepté dans .cache/affiches-envoi.json, gardé par le cache du workflow et jamais dans data/. Sans lien, sans
  * serveur ou tant que la migration n'est pas collée, ne fait rien. Voir src/lib/affiches-discord.ts.
@@ -18,7 +19,9 @@ import { salonLink } from "../src/lib/salon-lien";
 const CACHED_STATE_FILE = ".cache/affiches-envoi.json";
 const readText = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : null);
 
-const { link, warning: linkWarning } = await salonLink("achats");
+const { link, warning: achatsWarning } = await salonLink("achats");
+const { link: lienDesNouvelles, warning: nouvellesWarning } = await salonLink("nouvelles");
+const linkWarning = achatsWarning ?? nouvellesWarning;
 if (linkWarning) {
   console.log(`::notice::Affiches : ${linkWarning} ; le salon choisi n'est pas connu, rien n'est envoyé ce passage-ci.`);
   process.exit(0);
@@ -27,7 +30,8 @@ if (!link) {
   console.log("Pas de lien pour le salon des achats ni pour celui des nouvelles : aucune affiche envoyée.");
   process.exit(0);
 }
-if (!isWebhookUrl(link)) {
+const lienDesPremieres = lienDesNouvelles ?? link;
+if (!isWebhookUrl(link) || !isWebhookUrl(lienDesPremieres)) {
   console.log("::warning::Affiches : le lien Discord n'a pas la forme attendue, rien n'est envoyé.");
   process.exit(1);
 }
@@ -70,7 +74,7 @@ try {
         return { png: await image.renderAffiche(afficheDuPass(p, nom(p.nom)), site, fonts, root), alt: passImageAlt(p), format: "png" as const };
       }),
     sendPremiere: (premiere) =>
-      sendPremiere({ ...envoi, mentions: mentionsDe("affiches", [premiere.ref]) }, premiere, async (v) => {
+      sendPremiere({ ...envoi, link: lienDesPremieres, mentions: mentionsDe("affiches", [premiere.ref]) }, premiere, async (v) => {
         const { image, fonts, nom } = await outils();
         return { png: await image.renderAffiche(afficheDeLaPremiere(v, nom(v.nom)), site, fonts, root), alt: premiereImageAlt(v), format: "png" as const };
       }),

@@ -6,12 +6,12 @@
  *
  * Un objet seul (27 décembre 2026, demande du pilote : « la version détaillée et grande », comme au marché) : la carte du jeu
  * (`carte-image.ts`) sur toute la hauteur, à droite, sur la table du marché ; son nom, sa rareté et son origine à gauche. Une
- * finition ou une bannière, que ce peintre ne connaît pas, garde la carte de `cartes-robot.ts`, agrandie. Plusieurs : les
- * cartes côte à côte, tout est écrit dessus, à la plus grande case qui tienne (cinq pixels pour deux ou trois, quatre pour
- * quatre, ou pour garder à une bannière sa largeur). Une bannière a une carte plus large, tant que la rangée le permet. L'objet vient de `vignetteDeLAchat`, chaque
+ * finition ou une bannière, que ce peintre ne connaît pas, garde la carte de `cartes-robot.ts`. Plusieurs : les
+ * cartes côte à côte, tout est écrit dessus, à quatre pixels par case. Une bannière a une carte plus large, tant que la rangée le permet. L'objet vient de `vignetteDeLAchat`, chaque
  * case un carré d'un nombre entier de pixels, sans lissage.
  *
- * 1 200 de large, 660 à 770 de haut : au moins 1,55 fois plus large que haut, ce qu'il faut pour que Discord la montre en grand.
+ * Toujours 1 200 × 660, quel que soit le nombre d'objets (29 décembre 2026, demande du pilote : « que tout soit de la même
+ * taille ») : Discord borne la hauteur d'une image, et une plus haute (770, avant, pour deux ou trois objets) y paraît plus petite.
  * Les vitrines, le rang en carrés et l'ombre (`vitrine`, `carresDuRang`, `ombreDuDessin`) servent encore aux images du marché,
  * du duel et du casino.
  */
@@ -62,10 +62,13 @@ export function pixelsDuDessin({ decor, echelle }: DessinPose): { data: Buffer; 
 }
 
 const WIDTH = 1200;
-/** La hauteur de l'image : une carte seule sur toute la hauteur ; des cartes de cinq pixels par case sous l'en-tête ; de quatre. */
-const HAUTEURS = { seule: 660, grandes: 770, petites: 680 } as const;
-/** Le haut des cartes, sous l'en-tête. */
-const TOP = 232;
+/** La même hauteur pour toutes : à largeur égale, Discord les montre toutes à la même taille. */
+const HEIGHT = 660;
+/** Le haut des cartes, sous l'en-tête, et leurs pixels par case : elles finissent au-dessus du pied. */
+const TOP = 214;
+const CASE_EN_RANGEE = 4;
+/** Le haut des mots d'un objet seul. */
+const TOP_DES_MOTS = 232;
 /** La vitrine d'un objet seul, à droite. */
 export const SEULE = { width: 420, gap: 32, maxScale: 10 } as const;
 /** Les vitrines côte à côte : l'écart, leur hauteur, la plus grande case. */
@@ -210,14 +213,12 @@ const ECART = 13;
 /** Ce que les écritures d'une carte grandissent avec elle. */
 const agrandi = (echelle: number): number => echelle / 4;
 
-/** La largeur de chaque carte, en cases, et leurs pixels par case : la plus grande rangée qui tienne, une bannière à sa largeur si possible. */
-function rangeeDesCartes(achats: readonly AchatDuVillage[]): { largeurs: number[]; echelle: number } {
+/** La largeur de chaque carte, en cases : une bannière garde la sienne si la rangée tient. */
+function largeursDesCartes(achats: readonly AchatDuVillage[]): number[] {
   const { largeur, large } = CARTE_ROBOT;
   const voulues = achats.map((a) => (a.emplacement === BANNIERE ? large : largeur));
-  const debout = achats.map(() => largeur);
-  const plusGrande = (largeurs: number[]) => [5, 4].find((e) => largeurs.reduce((somme, l) => somme + l * e, (achats.length + 1) * ECART) <= WIDTH);
-  const echelle = plusGrande(voulues);
-  return echelle ? { largeurs: voulues, echelle } : { largeurs: debout, echelle: plusGrande(debout) ?? 4 };
+  const tient = voulues.reduce((somme, l) => somme + l * CASE_EN_RANGEE, (achats.length + 1) * ECART) <= WIDTH;
+  return tient ? voulues : achats.map(() => largeur);
 }
 
 const enCapitale = (mot: string) => mot.charAt(0).toLocaleUpperCase("fr") + mot.slice(1);
@@ -255,13 +256,13 @@ const auSol = ({ emplacement }: AchatDuVillage): boolean => emplacement === FAMI
 
 /** La carte d'un objet seul, à droite : sa place, sa taille, et la chose que le peintre du jeu sait montrer, s'il la connaît. */
 function carteSeule(achat: AchatDuVillage, vignette: Vignette | null): { x: number; y: number; largeur: number; echelle: number; duJeu: CartePosee["objet"] | null } {
-  // Une bannière est presque deux fois plus large : elle passe sous l'en-tête, à cinq pixels par case.
+  // Une bannière est presque deux fois plus large : elle passe sous l'en-tête, à la taille des rangées.
   const couchee = achat.emplacement === BANNIERE;
   const largeur = couchee ? CARTE_ROBOT.large : CARTE_ROBOT.largeur;
-  const echelle = couchee ? 5 : 6;
+  const echelle = couchee ? CASE_EN_RANGEE : 6;
   const { nom, rarete } = choseDe(achat)!;
   const duJeu: CartePosee["objet"] | null = vignette && !couchee && achat.emplacement !== CARTE ? { cle: cleDeLAchat(achat), dessin: vignette, nom, rarete, pose: auSol(achat) ? ("sol" as const) : ("centre" as const) } : null;
-  return { x: WIDTH - MARGIN - largeur * echelle, y: couchee ? TOP : (HAUTEURS.seule - CARTE_ROBOT.hauteur * echelle) / 2, largeur, echelle, duJeu };
+  return { x: WIDTH - MARGIN - largeur * echelle, y: couchee ? TOP : (HEIGHT - CARTE_ROBOT.hauteur * echelle) / 2, largeur, echelle, duJeu };
 }
 
 /**
@@ -284,10 +285,9 @@ export function achatsCard(annonce: AnnonceDesAchats, vignettes: readonly (Vigne
   const ecrits: CardText[] = [];
   const dessins: DessinPose[] = [];
   const cartes: CarteDuRobot[] = [];
-  const rangee = unique ? { largeurs: [unique.largeur], echelle: unique.echelle } : rangeeDesCartes(achats);
-  const { largeurs, echelle } = rangee;
+  const largeurs = unique ? [unique.largeur] : largeursDesCartes(achats);
+  const echelle = unique?.echelle ?? CASE_EN_RANGEE;
   const height = CARTE_ROBOT.hauteur * echelle;
-  const HEIGHT = unique && unique.y < TOP ? HAUTEURS.seule : echelle >= 5 ? HAUTEURS.grandes : HAUTEURS.petites;
   const total = largeurs.reduce((somme, l) => somme + l * echelle, 0);
   const unJour = memeJour(achats);
   const jour = (WIDTH - total) / (n + 1);
@@ -311,7 +311,7 @@ export function achatsCard(annonce: AnnonceDesAchats, vignettes: readonly (Vigne
     const achat = achats[0]!;
     const objet = choseDe(achat)!;
     const width = unique.x - SEULE.gap - MARGIN;
-    const haut = Math.max(TOP, head.bottom + 8);
+    const haut = Math.max(TOP_DES_MOTS, head.bottom + 8);
     // Les deux chiffres clés vont jusqu'au bas de la carte : ce qui reste sous eux passe entre les deux, et au-dessus.
     const blocs = (y: number, ecart: number) => {
       const nom = kpiParts([{ label: sorteDeLAchat(achat), value: objet.nom, hint: { text: rareteEtPlace(objet), strong: true } }], { x: MARGIN, y, width, valueSize: 64, minValueSize: 26, wrapSize: NOM_SUR_DEUX_LIGNES }, measure);

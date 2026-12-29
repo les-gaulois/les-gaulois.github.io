@@ -353,7 +353,8 @@ jobs:
           key: main-envoi-${{ hashFiles('.cache/main-envoi.json') }}
       # Les affiches du village (20 décembre 2026) : le podium de la loterie du mardi, en GIF, et chaque membre arrivé au bout
       # du pass, en image, lus au serveur (affiches_a_envoyer), qui note chaque envoi. Le robot garde aussi chaque envoi accepté
-      # dans le cache du workflow (.cache/affiches-envoi.json). Dans le salon des achats du village. Rien tant que la migration
+      # dans le cache du workflow (.cache/affiches-envoi.json). Dans le salon des achats du village ; la première victoire
+      # d'un nouveau, dans celui des nouvelles. Rien tant que la migration
       # n'est pas collée. Les images se dessinent ici, sans navigateur.
       - name: Restaurer l'état des affiches du village annoncées
         if: ${{ !cancelled() }}

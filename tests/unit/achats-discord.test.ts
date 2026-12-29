@@ -470,8 +470,8 @@ describe("l'image des achats", () => {
     expect(tout(pass.card).map(plainText)).toContain("un booster offert");
   });
 
-  it("est assez large pour que Discord la montre en grand", () => {
-    for (const { id, card } of cards) expect(card.width / card.height, id).toBeGreaterThanOrEqual(1.55);
+  it("a toujours la même taille, pour que Discord les montre toutes aussi grandes", () => {
+    for (const { id, card } of cards) expect([card.width, card.height], id).toEqual([1200, 660]);
   });
 
   it("aucun texte n'est coupé ni ne sort de l'image", () => {
@@ -575,17 +575,17 @@ describe("l'image des achats", () => {
     }
   });
 
-  it("la carte est la plus grande que l'image peut porter : six pixels par case seule, cinq à deux ou trois, quatre à quatre", () => {
+  it("six pixels par case pour un objet seul, quatre pour une bannière et pour une rangée, quel que soit le nombre d'objets", () => {
     const cases = (id: string) => {
       const { card } = cards.find((c) => c.id === id)!;
       return [...(card.carte ? [card.carte.case] : []), ...card.cartes!.map((c) => c.echelle)];
     };
     expect(cases(cas[0]![0])).toEqual([6]);
-    expect(cases("une bannière")).toEqual([5]);
-    expect(cases("deux")).toEqual([5, 5]);
+    expect(cases("une bannière")).toEqual([4]);
+    expect(cases("deux")).toEqual([4, 4]);
     const trois = (objets: { emplacement: string; objet: string }[]) => { const a = annonceDe(objets as Parameters<typeof annonceDe>[0]); return achatsCard(a, a.achats.map((x) => vignetteDeLAchat(x)), SITE, fonts.width).cartes!.map((c) => c.echelle); };
-    expect(trois(PAR_RARETE.slice(0, 3))).toEqual([5, 5, 5]);
-    expect(trois([...BANNIERES.slice(1, 3).map((b) => ({ emplacement: "banniere", objet: b.id })), PAR_RARETE[0]!])).toEqual([5, 5, 5]);
+    expect(trois(PAR_RARETE.slice(0, 3))).toEqual([4, 4, 4]);
+    expect(trois([...BANNIERES.slice(1, 3).map((b) => ({ emplacement: "banniere", objet: b.id })), PAR_RARETE[0]!])).toEqual([4, 4, 4]);
     expect(cases("quatre")).toEqual([4, 4, 4, 4]);
   });
 
