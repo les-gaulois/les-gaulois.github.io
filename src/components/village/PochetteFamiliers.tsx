@@ -36,6 +36,7 @@ export function PochetteFamiliers({ mes, solde, gagnees = 0, onOuvrir }: { mes: 
         prix={mes.pochette.prix}
         compte={`${possedes.size} sur ${FAMILIERS.length} familiers à vous`}
         gagnees={gagnees}
+        solde={solde}
         raison={raison}
         onOuvrir={onOuvrir}
         lignes={lignes ? lignes.map(({ rarete, chance, reste }) => ({ kind: "rarete" as const, rarete, chance: reste > 0 ? pourcent(chance) : null, touteA: "tous à vous" })) : null}

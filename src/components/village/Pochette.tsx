@@ -34,6 +34,7 @@ export function Pochette({ boutique, solde, fermee, gagnees = 0, onOuvrir }: { b
       contenu={`${nombre} objets`}
       prix={prix}
       gagnees={gagnees}
+      solde={solde}
       raison={raison}
       onOuvrir={onOuvrir}
       lignes={chancesDeLaPochette(chances).map(({ rarete, chance }) => ({ kind: "rarete" as const, rarete, chance: pourcent(chance) }))}

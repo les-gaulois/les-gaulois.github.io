@@ -105,6 +105,7 @@ export function PochetteStateres({ ma, solde, gagnees = 0, onOuvrir }: { ma: MaP
         prix={ma.prix}
         compte={`${ma.plafond} par jour au plus${ma.peut_ouvrir && reste > 0 ? `, encore ${reste} aujourd'hui` : ""}`}
         gagnees={gagnees}
+        solde={solde}
         raison={raison}
         onOuvrir={onOuvrir}
         lignes={ma.lots.map((lot) => ({ kind: "lot" as const, rang: lot.rang, gain: lot.gain, chance: pourcent(lot.chance) }))}

@@ -177,6 +177,7 @@ export function SectionDesModeles({ partie = "modeles", etat, solde, pochetteGag
       prix={mes.pochette.prix}
       compte={reste > 0 ? `${reste} à découvrir` : null}
       gagnees={boostersGagnes}
+      solde={soldeConnu}
       raison={raison}
       onOuvrir={onOuvrir}
       lignes={

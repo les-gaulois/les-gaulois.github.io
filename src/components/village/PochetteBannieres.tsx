@@ -112,7 +112,7 @@ function CarteDeLaBanniereRecue({ lib, banniere }: { lib: typeof import("../../l
  * écrites avant d'ouvrir (la part des boosters qui rendent des statères, puis chaque rareté, 100 en tout). Le paquet ouvre
  * l'album de ses trésors (`AlbumPochette.tsx`), chacun avec sa chance.
  */
-export function FicheDesBannieres({ lib, mes, possedees, raison, gagnees, onOuvrir }: ProprietesDeLaFicheDesBannieres) {
+export function FicheDesBannieres({ lib, mes, possedees, solde, raison, gagnees, onOuvrir }: ProprietesDeLaFicheDesBannieres) {
   const pochette = mes.pochette;
   // Les chances à chaque booster : celles du serveur, ramenées à la part des boosters qui donnent un trésor.
   const chances = useMemo(() => lib.chancesDUnTresor(pochette), [lib, pochette]);
@@ -141,6 +141,7 @@ export function FicheDesBannieres({ lib, mes, possedees, raison, gagnees, onOuvr
       prix={pochette.prix}
       compte={`${aMoi} sur ${lib.TRESORS.length} trésors à vous`}
       gagnees={gagnees}
+      solde={solde}
       raison={raison}
       onOuvrir={onOuvrir}
       lignes={lignesDuKit}

@@ -5,6 +5,7 @@ import { useArrivee } from "../compte/arrivee";
 import { DemandeLienOpenFront } from "../compte/LienOpenFront";
 import { Partie, useTabs } from "../compte/Onglets";
 import { Loading, useMe } from "../compte/common";
+import { AttenteDeLEcran, useEcranALaDemande } from "./EcranALaDemande";
 import Vestiaire from "../compte/Vestiaire";
 import MaCarte, { useCarteDuJoueur } from "../jeu/MaCarte";
 import { VersLeHall, type PartieDuJeu } from "../jeu/HallDuJeu";
@@ -205,22 +206,8 @@ export default function VillageApp() {
   const nouveauDuel = !!main.etat;
   const ancienDuel = main.etat === null && acces.kind === "ouvert";
   const duelVisible = nouveauDuel || ancienDuel;
-  const [LeDuel, setLeDuel] = useState<typeof import("./duel/LeDuel").default | null>(null);
-  useEffect(() => {
-    if (!surLeDuel || !ancienDuel || LeDuel) return;
-    void import("./duel/LeDuel").then(
-      (mod) => setLeDuel(() => mod.default),
-      () => undefined,
-    );
-  }, [surLeDuel, ancienDuel, LeDuel]);
-  const [LaMain, setLaMain] = useState<typeof import("./main/LaMain").default | null>(null);
-  useEffect(() => {
-    if (!surLeDuel || !nouveauDuel || LaMain) return;
-    void import("./main/LaMain").then(
-      (mod) => setLaMain(() => mod.default),
-      () => undefined,
-    );
-  }, [surLeDuel, nouveauDuel, LaMain]);
+  const { Ecran: LeDuel, panne: panneDuDuel } = useEcranALaDemande(surLeDuel && ancienDuel, () => import("./duel/LeDuel"));
+  const { Ecran: LaMain, panne: panneDeLaMain } = useEcranALaDemande(surLeDuel && nouveauDuel, () => import("./main/LaMain"));
   useEffect(() => {
     if (surLeDuel && main.etat === null && acces.kind === "ferme") select(ANCRE_MA_CARTE);
   }, [surLeDuel, main.etat, acces.kind, select]);
@@ -232,14 +219,7 @@ export default function VillageApp() {
   const casinoServeur = useCasinoDuServeur(gauloisCree);
   // Comme le duel : seulement un compte qui peut jouer (validé, avec son Gaulois) ; un compte en attente ou un allié invité ne le voit pas.
   const casinoVisible = !!casinoServeur.etat && casinoServeur.etat.peut_jouer;
-  const [LeCasino, setLeCasino] = useState<typeof import("./casino/LeCasino").default | null>(null);
-  useEffect(() => {
-    if (!surLeCasino || !casinoVisible || LeCasino) return;
-    void import("./casino/LeCasino").then(
-      (mod) => setLeCasino(() => mod.default),
-      () => undefined,
-    );
-  }, [surLeCasino, casinoVisible, LeCasino]);
+  const { Ecran: LeCasino, panne: panneDuCasino } = useEcranALaDemande(surLeCasino && casinoVisible, () => import("./casino/LeCasino"));
   useEffect(() => {
     if (surLeCasino && casinoServeur.etat !== undefined && !casinoVisible) select(ANCRE_MA_CARTE);
   }, [surLeCasino, casinoServeur.etat, casinoVisible, select]);
@@ -411,12 +391,12 @@ export default function VillageApp() {
                     <LaMain etat={main.etat} relire={main.relire} carte={carte} />
                   </GardeDuDuel>
                 ) : (
-                  <Loading label="Préparation du duel…" />
+                  <AttenteDeLEcran label="Préparation du duel…" panne={panneDeLaMain} />
                 )
               ) : LeDuel ? (
                 <LeDuel serveur={acces.kind === "ouvert" ? acces.serveur : null} />
               ) : (
-                <Loading label="Préparation du duel…" />
+                <AttenteDeLEcran label="Préparation du duel…" panne={panneDuDuel} />
               ))}
           </Partie>
         )}
@@ -500,7 +480,7 @@ export default function VillageApp() {
             <h2 id={`${PREFIXE}-onglet-${ANCRE_CASINO}`} class="sr-only">
               Le casino
             </h2>
-            {surLeCasino && (LeCasino ? <LeCasino etatDuServeur={casinoServeur.etat} relire={casinoServeur.relire} /> : <Loading label="Ouverture du casino…" />)}
+            {surLeCasino && (LeCasino ? <LeCasino etatDuServeur={casinoServeur.etat} relire={casinoServeur.relire} /> : <AttenteDeLEcran label="Ouverture du casino…" panne={panneDuCasino} />)}
           </Partie>
         )}
         {!aCreer && (clanVisible || surLeClan) && (

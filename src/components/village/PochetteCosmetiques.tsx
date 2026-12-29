@@ -86,6 +86,7 @@ export function FicheDesCosmetiques({ genre, mes, solde, onOuvrir }: { genre: Ge
       contenu={`${total} ${noms.des}`}
       prix={mes.prix}
       compte={compte}
+      solde={solde}
       raison={raisonFermee(mes, solde)}
       onOuvrir={onOuvrir}
       lignes={RARETES_COSMETIQUES.map((rarete) => ({ kind: "rarete" as const, rarete, chance: pourcent(mes.chances[rarete]) }))}

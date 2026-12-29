@@ -5,11 +5,12 @@ Maquette validée par le pilote le 29 décembre 2026 (« Mets en ligne »). Sur 
 - **Le pass** : la route traverse cinq pays (`paysages-de-la-route.ts`), une torche s'allume à chaque palier ; missions, calendrier, défi et étal dans un bandeau au pied de la route ; la route et ses chemins en onglets.
 - **La semaine du guerrier** (`RouteDeLaSemaine.tsx`) : la même route, sept bornes ; le pays change à chaque jour gagné, les cinq créatures attendent devant la porte et sortent de l'ombre.
 - **Le marché** : des salons à gauche, un fil de ventes au milieu, les vendeurs à droite ; ni logo, ni marque, ni couleurs de Discord.
-- **Les boosters** : le contenu et les chances au survol du booster, au clavier ou d'un appui. Pas de bouton « Chances » (retiré à sa demande).
+- **Les boosters** : le contenu et les chances au survol du booster, au clavier ou d'un appui. Pas de bouton « Chances » (retiré à sa demande). La fiche est marine dans les deux thèmes : ses mots prennent les couleurs du thème sombre. Ce qui manque pour ouvrir se montre en jauge (`RaisonDuBooster`). L'album est un « popover » : la fiche, décalée, l'emportait hors de l'écran.
 - **La forge** : un clic sur une carte la pose, même de côté ; pas de bouton « Poser dans le creuset » (retiré à sa demande). Les raretés en plaques de couleur.
 - **Les suggestions** : le parchemin toujours ouvert, le tableau en quatre colonnes, tri et recherche. L'équipe gauloise déplace une idée et pose, modifie ou retire son message à tout moment (migration `20261229000200`).
 - **Les paris** : le billet et le coffre à gauche, la file des parieurs en bas, trois colonnes. Un pronostic ne se montre qu'après la clôture.
 - **Le casino** : chaque jeu dans la vraie salle (`SalleDePoker.tsx`) ; en grand écran, la grande table emporte la salle (`ToileDeLaSalle`).
+- **Une page restée ouverte pendant une mise en ligne** ne trouve plus les fichiers de ses écrans : `EcranALaDemande.tsx` la recharge une fois à la même adresse, sinon dit la panne avec un bouton. Le casino et les deux duels passent par lui ; les salles et le tableau du duel, s'ils ne viennent pas, ramènent encore à l'accueil du duel.
 
 ## Le deuxième tour, le même jour
 
