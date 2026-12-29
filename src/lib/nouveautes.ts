@@ -10,7 +10,7 @@ import type { Nouveaute } from "./schemas";
 
 export const NOUVEAUTES_KEY = "gal-nouveautes";
 /** Le panneau de l'en-tête : les dernières mises à jour, la page donne les autres. */
-export const NOUVEAUTES_IN_PANEL = 3;
+export const NOUVEAUTES_EN_TETE = 3;
 /** La page montre des journées entières jusqu'à ce nombre d'entrées à lire au moins, et replie les plus anciennes. */
 export const NOUVEAUTES_FIRST = 20;
 
@@ -74,7 +74,7 @@ export function splitDays(days: NewsDay[], first = NOUVEAUTES_FIRST): { shown: N
 }
 
 /** Les dernières entrées à lire, du jour le plus récent au plus ancien, celles à retenir d'abord : ni retouche, ni entrée de l'équipe. */
-export const latestNews = (entries: Nouveaute[], count = NOUVEAUTES_IN_PANEL): Nouveaute[] =>
+export const latestNews = (entries: Nouveaute[], count = NOUVEAUTES_EN_TETE): Nouveaute[] =>
   newsDays(entries)
     .flatMap((d) => [...d.top, ...d.usual])
     .slice(0, count);

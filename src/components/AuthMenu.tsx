@@ -8,10 +8,9 @@ import { fmtInt } from "../lib/format";
 import { useArrivee } from "./compte/arrivee";
 import { usePendingCount, usePlayerView } from "./compte/common";
 
-const LINK = "btn btn-ghost !min-h-10 !py-1.5 !text-sm whitespace-nowrap";
-
 /**
- * L'entrée du compte dans l'en-tête, sur toutes les pages.
+ * L'entrée du compte dans l'en-tête (EnTete.astro), sur toutes les pages. Ses liens sont habillés par 41-menu.css, et
+ * l'en-tête porte lui-même le bouton « Mon Gaulois », pour tout le monde.
  * Sans session enregistrée, rien n'est chargé : un simple visiteur ne télécharge pas Supabase.
  * Masquer un lien ne protège rien : le serveur revérifie chaque action.
  */
@@ -63,8 +62,8 @@ export default function AuthMenu() {
   const base = basePath();
   if (!me) {
     return (
-      <a href={`${base}/compte`} class={LINK} data-testid="auth-sign-in">
-        Se connecter
+      <a href={`${base}/compte`} data-testid="auth-sign-in">
+        Connexion
       </a>
     );
   }
@@ -76,14 +75,14 @@ export default function AuthMenu() {
     <>
       {/* Un joueur allié invité : sa place est la carte de l'alliance, jamais le QG. Sur téléphone, seul ce lien reste. */}
       {ally && (
-        <a href={`${base}/carte#alliance`} class={LINK} data-testid="auth-alliance">
+        <a href={`${base}/carte#alliance`} data-testid="auth-alliance">
           Alliance
         </a>
       )}
       {/* L'administration est à la Direction (au QG du 10 au 12 novembre 2026) : quand des demandes attendent, la pastille les
           compte et le lien ouvre leur partie. Les lecteurs d'écran entendent « Direction 2 demandes à traiter ». */}
       {canDirect && (
-        <a href={waiting ? `${base}/direction#demandes` : `${base}/direction`} class={LINK} data-testid="auth-direction" data-direction-link>
+        <a href={waiting ? `${base}/direction#demandes` : `${base}/direction`} data-testid="auth-direction" data-direction-link>
           Direction
           {waiting && pending !== null && (
             <span class="count-pill tnum" data-testid="auth-pending">
@@ -97,25 +96,16 @@ export default function AuthMenu() {
           y garde « Direction ». */}
       {aFinir && (
         <span class={canDirect ? "hidden sm:inline-flex" : "inline-flex"}>
-          <a href={`${base}/compte`} class={LINK} data-testid="auth-arrivee">
+          <a href={`${base}/compte`} data-testid="auth-arrivee">
             <span class="sm:hidden">Inscription</span>
             <span class="hidden sm:inline">Finir mon inscription</span>
-          </a>
-        </span>
-      )}
-      {/* « Mon Gaulois », à un clic de toutes les pages pour un membre validé : le QG y est entré le 28 novembre 2026 (l'appel,
-          le pari, le conseil). Sur téléphone, la place manque : l'encadrement garde « Direction », qui y mène aussi. */}
-      {validated && !aFinir && (
-        <span class={canDirect ? "hidden sm:inline-flex" : "inline-flex"}>
-          <a href={`${base}/village`} class={LINK} data-jeu-link data-testid="auth-jeu">
-            Mon Gaulois
           </a>
         </span>
       )}
       {/* Le nom mène au compte. L'encadrement, qui a déjà deux liens, ouvre le sien depuis « Mon Gaulois » ou la Direction ; sur téléphone, un membre validé aussi. */}
       {!canDirect && !aFinir && (
         <span class={validated || ally ? "hidden sm:inline-flex" : "inline-flex"}>
-          <a href={`${base}/compte`} class={LINK} data-testid="auth-account" title={ally ?? me.name}>
+          <a href={`${base}/compte`} data-testid="auth-account" title={ally ?? me.name}>
             <span class="block max-w-24 truncate sm:max-w-32">{ally ?? me.name ?? "Mon compte"}</span>
           </a>
         </span>

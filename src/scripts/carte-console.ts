@@ -75,7 +75,7 @@ function init(): void {
     "keydown",
     (event) => {
       if (event.key !== "Escape" || event.defaultPrevented || ouverte !== "alliance") return;
-      if (document.querySelector("details[data-menu][open], [data-testid='appels-popup']")) return;
+      if (document.querySelector("[data-menu][open], [data-testid='appels-popup']")) return;
       fermer();
     },
     true,

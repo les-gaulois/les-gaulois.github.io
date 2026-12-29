@@ -1,0 +1,117 @@
+---
+/**
+ * L'en-tête de toutes les pages et son menu plein écran (refonte « grandes scènes », maquette validée le 29 décembre 2026) :
+ * une barre marine posée sur la page, le bouton rouge « Mon Gaulois », et trois portes illustrées derrière « Menu ».
+ *
+ * Le menu est un vrai `<dialog>` : le navigateur garde le clavier dedans, l'éteint avec Échap et rend le focus au bouton.
+ * La classe `barre` de l'en-tête sert aux écrans qui se calent dessous (Direction, sommaires) : ne pas la renommer.
+ * Le menu fermé ne charge ni ses décors ni ses Gaulois.
+ */
+import { clan } from "../../config/clan";
+import AuthMenu from "./AuthMenu";
+import { AUTH_ENABLED } from "../lib/compte/api";
+import { loadMembers } from "../lib/data";
+import { brandFile } from "../lib/brand";
+import { portraitDuGaulois } from "../lib/gaulois-site";
+import { gardesDesPortes, LIENS_DE_L_EN_TETE, LIEN_DISCORD, PORTES } from "../lib/menu";
+import { sectionOf } from "../lib/nav";
+
+interface Props {
+  path: string;
+  /** La marque de la dernière mise à jour du site, ou `null` : sans elle, aucun point. */
+  marqueur: string | null;
+}
+const { path, marqueur } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const badge = brandFile("badge");
+const portes = PORTES.map((p) => ({ ...p, pages: p.pages.filter((l) => l.href !== "/compte" || AUTH_ENABLED) }));
+// Les membres au pseudo public qui ont créé leur Gaulois, les plus victorieux d'abord.
+const gardes = gardesDesPortes(
+  (loadMembers()?.members ?? [])
+    .filter((m) => m.username)
+    .sort((a, b) => (b.team?.wins ?? 0) - (a.team?.wins ?? 0))
+    .flatMap((m) => portraitDuGaulois(m.publicId) ?? [])
+    .slice(0, 9),
+);
+const section = sectionOf(path);
+/** La page ouverte, ou une page rangée sous elle (la fiche d'un membre sous « Membres »). */
+const courante = (href: string) => (path === href ? "page" : href !== "/" && (path.startsWith(`${href}/`) || section?.href === href) ? "true" : undefined);
+const adresse = (href: string) => (href === LIEN_DISCORD ? clan.links.discord : `${base}${href}`);
+---
+
+<header class="barre sticky top-0 z-40">
+  <div class="ent">
+    <a href={`${base}/`} class="ent-logo">
+      {badge ? <img src={`${base}/generated/badge-96.webp`} alt={`[${clan.tag}], accueil`} width="46" height="46" /> : <span>[{clan.tag}]</span>}
+      <span class="ent-nom" aria-hidden={badge ? "true" : undefined}>{clan.name}</span>
+    </a>
+    <nav aria-label="Navigation principale" class="ent-liens">
+      <ul>
+        {LIENS_DE_L_EN_TETE.map((l) => <li><a class="ent-lien" href={adresse(l.href)} aria-current={courante(l.href)}>{l.label}</a></li>)}
+        <li><a class="ent-lien" href={clan.links.discord} rel="noopener">Discord</a></li>
+      </ul>
+    </nav>
+    {AUTH_ENABLED && <div class="ent-compte"><AuthMenu client:idle /></div>}
+    <button type="button" class="ent-lien ent-icone fx-toggle" data-fx-toggle aria-pressed="false" aria-label="Mettre les animations en pause" title="Mettre les animations en pause" hidden>
+      <svg class="fx-icon-pause" viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="3" y="2" width="4" height="12"></rect><rect x="9" y="2" width="4" height="12"></rect></svg>
+      <svg class="fx-icon-play" viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M4 2.500v11l9-5.500z"></path></svg>
+    </button>
+    {/* Clair ou sombre : le choix du visiteur, retenu dans son navigateur (src/scripts/mode.ts). Sur téléphone, il est dans le menu. */}
+    <button type="button" class="ent-lien ent-icone ent-theme mode-toggle" data-mode-toggle aria-pressed="false" aria-label="Thème sombre" title="Passer au thème sombre" hidden>
+      <svg class="mode-icone-lune" viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M6.200 1.300a6.800 6.800 0 1 0 8.500 8.500 5.600 5.600 0 0 1-8.500-8.500z"></path></svg>
+      <svg class="mode-icone-soleil" viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+        <circle cx="8" cy="8" r="2.900" fill="currentColor" stroke="none"></circle>
+        <path d="M8 1.200v1.600M8 13.200v1.600M1.200 8h1.600M13.200 8h1.600M3.200 3.200l1.100 1.100M11.700 11.700l1.100 1.100M3.200 12.800l1.100-1.100M11.700 4.300l1.100-1.100"></path>
+      </svg>
+    </button>
+    {AUTH_ENABLED && (
+      <a class="ent-gaulois" href={`${base}/village`} data-jeu-link data-testid="entete-gaulois">
+        {gardes[0]?.[0] && <span class="ent-tete" aria-hidden="true"><img src={`${base}${gardes[0][0].image}`} width={gardes[0][0].largeur} height={gardes[0][0].hauteur} alt="" /></span>}
+        <span class="ent-mot">Mon Gaulois</span>
+      </a>
+    )}
+    <button type="button" class="ent-lien ent-ouvrir" aria-haspopup="dialog" aria-controls="menu-du-site" aria-label="Ouvrir le menu" data-menu-ouvrir data-nouveautes-described>
+      <svg viewBox="0 0 18 18" width="18" height="18" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M1 4h16M1 9h16M1 14h16"></path></svg>
+      <span>Menu</span>
+      {/* Une nouveauté du site attend dans le menu : les lecteurs d'écran l'entendent dans la description du bouton. */}
+      {marqueur && <span class="nouveautes-dot" data-nouveautes-dot aria-hidden="true" hidden />}
+    </button>
+    {marqueur && <span id="nouveautes-menu-note" hidden>Du nouveau sur le site depuis votre dernier passage</span>}
+  </div>
+  <noscript><style>.ent-ouvrir{display:none}</style><a class="ent-plan" href="#plan-du-site">Plan du site</a></noscript>
+</header>
+
+<dialog id="menu-du-site" class="mn" aria-label="Menu" data-menu>
+  <button type="button" class="mn-bouton mn-fermer" data-menu-fermer>Fermer</button>
+  <nav aria-label="Menu du site" class="mn-portes">
+    {
+      portes.map((p, i) => (
+        <section class="mn-porte" style={`--i:${i};--decor:url(${base}/menu/${p.decor})`} aria-labelledby={`porte-${i}`}>
+          <h2 id={`porte-${i}`}>{p.titre}</h2>
+          <ul>
+            {p.pages.map((l) => (
+              <li>
+                <a href={adresse(l.href)} rel={l.href === LIEN_DISCORD ? "noopener" : undefined} aria-current={path === l.href ? "page" : undefined} data-testid={l.href === "/nouveautes" ? "nouveautes-menu-link" : undefined}>
+                  {l.label}
+                  {l.href === "/nouveautes" && marqueur && <span class="nouveautes-dot" data-nouveautes-dot hidden><span class="sr-only"> : du nouveau depuis votre dernier passage</span></span>}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <div class="mn-gardes" aria-hidden="true">
+            {(gardes[i] ?? []).map((g) => <img src={`${base}${g.image}`} width={g.largeur} height={g.hauteur} style={`--l:${g.largeur}`} loading="lazy" decoding="async" alt="" draggable="false" />)}
+          </div>
+        </section>
+      ))
+    }
+  </nav>
+  <div class="mn-bas">
+    <button type="button" class="mn-bouton" data-mode-toggle data-testid="mode-menu" hidden><span data-mode-texte>Passer au thème sombre</span></button>
+    {/* La mention que demande la licence de l'image de la porte « OpenFront » (NOTICE.md) : elle doit rester visible. */}
+    <p class="mn-credit">Image de la partie : <a href={`${base}/mentions-legales#credits`}>© OpenFront and Contributors, CC BY-SA 4.0</a></p>
+  </div>
+</dialog>
+
+<script>
+  import "../scripts/menu";
+</script>

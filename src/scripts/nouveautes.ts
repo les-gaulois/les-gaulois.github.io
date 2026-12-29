@@ -8,13 +8,11 @@ import { NOUVEAUTES_KEY, newsDot } from "../lib/nouveautes";
 const marker = document.body.dataset.nouveautesMarker ?? null;
 const dots = document.querySelectorAll<HTMLElement>("[data-nouveautes-dot]");
 // Le bouton Menu a déjà un nom, « Ouvrir le menu » : un point allumé y devient sa description pour les lecteurs d'écran.
-// Sur grand écran, les nouveautés ne sont pas dans le menu, et le bouton « Nouveautés » le dit lui-même.
 const described = document.querySelector<HTMLElement>("[data-nouveautes-described]");
-const LARGE = "(min-width: 64rem)";
 
 function light(on: boolean) {
   for (const dot of dots) dot.hidden = !on;
-  if (on && !matchMedia(LARGE).matches) described?.setAttribute("aria-describedby", "nouveautes-menu-note");
+  if (on) described?.setAttribute("aria-describedby", "nouveautes-menu-note");
   else described?.removeAttribute("aria-describedby");
 }
 
@@ -44,8 +42,3 @@ if (document.querySelector("[data-nouveautes-page]")) {
   if (remember) seen();
   light(dot);
 }
-
-const panel = document.querySelector<HTMLDetailsElement>("[data-nouveautes-menu]");
-panel?.addEventListener("toggle", () => {
-  if (panel.open) seen();
-});

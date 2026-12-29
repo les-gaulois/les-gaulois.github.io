@@ -8,6 +8,23 @@
 @import "@fontsource/jersey-10";
 @import "tailwindcss";
 
+/* « GAL Pixels » (29 décembre 2026, choisie par le pilote pour la refonte) : Pixelify Sans (OFL-1.1). Ses chiffres et ses C,
+   G, [ et ] se confondent en petit : ils viennent de Jersey 10. Chargée seulement où elle sert (41-menu.css). */
+@font-face {
+  font-family: "GAL Pixels";
+  src: url("@fontsource-variable/pixelify-sans/files/pixelify-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "GAL Pixels";
+  src: url("@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  size-adjust: 118%;
+  unicode-range: U+25, U+2C, U+30-39, U+43, U+47, U+5B, U+5D;
+}
+
 @theme {
   /* Jusqu'au 14 novembre 2026, un seul bleu de fond, #0A1230 (remarques transmises par le pilote le 12 novembre : « garder
      la même DA du bleu en bg sur TOUT le site, arrêter le noir et le bleu foncé »). Ce bleu est désormais l'écriture. */
@@ -2235,19 +2252,6 @@ main .fx-in,
     forced-color-adjust: none;
     background: CanvasText;
   }
-}
-.nouveautes-menu > summary::-webkit-details-marker {
-  display: none;
-}
-.nouveautes-menu[open] > summary {
-  color: var(--ecriture);
-  border-color: var(--ecriture);
-}
-/* Le panneau tient dans la fenêtre : sur un écran bas, il défile au lieu d'en sortir. */
-.nouveautes-panel {
-  width: min(24rem, calc(100vw - 2rem));
-  max-height: calc(100dvh - 6rem);
-  overflow-y: auto;
 }
 
 /* ---------- Les écrans du compte et de l'administration ---------- */

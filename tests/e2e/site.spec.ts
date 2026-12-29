@@ -8,6 +8,7 @@ import { fmtDateTime, fmtInt } from "../../src/lib/format";
 import type { LeaderboardEntry } from "../../src/lib/schemas";
 import { neighbours, withOfficialRanks } from "../../src/lib/stats";
 import { playerPodiums } from "../../src/lib/podiums";
+import { PORTES } from "../../src/lib/menu";
 import { SECTIONS } from "../../src/lib/nav";
 import { LETTRINE_TITRE, largeurTexte } from "../../src/lib/police/largeur";
 import { CHOOSE_NAME_URL } from "../../src/lib/pseudo-openfront";
@@ -609,8 +610,8 @@ test("parcours principal", async ({ page }, testInfo) => {
   await expect(page.getByText("Site communautaire non officiel, sans lien avec les éditeurs d'OpenFront.")).toBeVisible();
 
   // Classement : navigation, ligne mise en évidence, recherche.
-  if (mobile) await page.getByText("Menu", { exact: true }).click();
-  await page.getByRole("link", { name: "Résultats", exact: true }).filter({ visible: true }).first().click();
+  if (mobile) await page.getByRole("button", { name: "Ouvrir le menu" }).click();
+  await page.getByRole("link", { name: "Classement", exact: true }).filter({ visible: true }).first().click();
   await expect(page).toHaveURL(/classement/);
   await hydrated(page);
   await expect(page.locator(".row-highlight").filter({ visible: true })).toContainText("[GAL]");
@@ -697,6 +698,8 @@ test("le bouton de l'en-tête passe du thème clair au thème sombre, et le choi
       schema: document.querySelector('meta[name="color-scheme"]')?.getAttribute("content") ?? "",
     }));
   await page.goto("/classement");
+  // Sur téléphone, le choix est dans le menu, écrit en toutes lettres (test « le menu ouvre ses trois portes ») : ici, l'icône.
+  await page.setViewportSize({ width: 1280, height: 800 });
   const bouton = page.getByRole("button", { name: "Thème sombre" });
   await expect(bouton).toBeVisible();
   await expect(bouton).toHaveAttribute("aria-pressed", "false");
@@ -733,6 +736,8 @@ test("un appareil réglé en sombre ouvre le site en sombre, sauf si le visiteur
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-mode", "sombre");
+  // Sur téléphone, le choix est dans le menu, écrit en toutes lettres (test « le menu ouvre ses trois portes ») : ici, l'icône.
+  await page.setViewportSize({ width: 1280, height: 800 });
   const bouton = page.getByRole("button", { name: "Thème sombre" });
   await expect(bouton).toHaveAttribute("aria-pressed", "true");
   await bouton.click();
@@ -819,6 +824,32 @@ test.describe("le plan du site", () => {
     const member = members.members.find((m: { publicId: string | null }) => m.publicId);
     await page.goto(`/membres/${member.publicId}`);
     await expect(page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Membres", exact: true })).toHaveAttribute("aria-current", "true");
+  });
+  // Le menu plein écran en trois portes (29 décembre 2026) : le clavier y reste, Échap le ferme et rend le focus au bouton.
+  test("le menu ouvre ses trois portes, garde le clavier, se ferme avec Échap et change le thème", async ({ page }) => {
+    await page.goto("/membres");
+    const bouton = page.getByRole("button", { name: "Ouvrir le menu" });
+    const menu = page.getByRole("dialog", { name: "Menu" });
+    await expect(menu).toBeHidden();
+    await bouton.click();
+    await expect(menu).toBeVisible();
+    for (const porte of PORTES) await expect(menu.getByRole("heading", { level: 2, name: porte.titre, exact: true })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Membres", exact: true })).toHaveAttribute("aria-current", "page");
+    // La mention que demande la licence de l'image de la porte « OpenFront ».
+    await expect(menu.getByRole("link", { name: "© OpenFront and Contributors, CC BY-SA 4.0" })).toBeVisible();
+    await page.waitForTimeout(800);
+    expect((await new AxeBuilder({ page }).include("#menu-du-site").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
+    expect(await menu.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    for (let i = 0; i < 24; i++) await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement?.closest("#menu-du-site"))).toBe(true);
+    await menu.getByRole("button", { name: "Passer au thème sombre" }).click();
+    expect(await page.evaluate(() => document.documentElement.dataset.mode)).toBe("sombre");
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(bouton).toBeFocused();
+    await bouton.click();
+    await menu.getByRole("link", { name: "Nos rivaux", exact: true }).click();
+    await expect(page).toHaveURL(/rivaux/);
   });
   test("sur téléphone, les onglets tiennent sur une ligne et l'onglet ouvert y est visible", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "La ligne qui glisse est celle du téléphone.");

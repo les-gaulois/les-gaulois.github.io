@@ -35,6 +35,13 @@
     "date": "2026-12-29",
     "kind": "nouveau",
     "rank": "top",
+    "title": "Un nouveau menu en trois portes",
+    "body": "Le bouton Menu ouvre tout l'écran : le clan, OpenFront et nous rejoindre, gardés par des Gaulois du clan. « Mon Gaulois » est à un clic, en rouge, sur toutes les pages."
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "nouveau",
+    "rank": "top",
     "title": "Mon Gaulois devient vivant",
     "body": "Chaque partie du jeu est maintenant une scène animée : boosters en manège, route du pass, théâtre de la loterie, forge, vitrine, pari et suggestions. Passez le curseur dessus : elles jouent.",
     "link": {

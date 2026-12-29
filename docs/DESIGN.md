@@ -53,3 +53,4 @@ Ce document est découpé en parties depuis le 26 novembre 2026, pour qu'une ses
 - [États des données](design/47-etats-des-donnees.md)
 - [Évolutions prévues](design/48-evolutions-prevues.md)
 - [Le hall vivant de « Mon Gaulois » (29 décembre 2026)](design/49-le-hall-vivant-29-decembre-2026.md)
+- [L'en-tête et le menu en trois portes (29 décembre 2026)](design/50-l-en-tete-et-le-menu-29-decembre-2026.md)

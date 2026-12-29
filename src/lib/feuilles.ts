@@ -120,6 +120,8 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   { fichier: "39-jeu-semaine.css", pages: ["/village", "/direction"] },
   // Le hall vivant de « Mon Gaulois » (maquette validée le 29 décembre 2026).
   { fichier: "40-jeu-hall-vivant.css", pages: ["/village", "/direction"] },
+  // L'en-tête et le menu en trois portes (refonte « grandes scènes », 29 décembre 2026).
+  { fichier: "41-menu.css", pages: TOUTES },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */

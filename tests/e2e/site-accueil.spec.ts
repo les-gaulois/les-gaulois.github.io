@@ -13,7 +13,7 @@ import { withOfficialRanks } from "../../src/lib/stats";
 import { gazetteEditions, playersPeriod, weekLabel } from "../../src/lib/gazette";
 import { placeOf } from "../../src/lib/members";
 import { meVisitLines } from "../../src/lib/moi-visite";
-import { headlineCount, isForPlayers, latestNews, newsDays, newsMarker, NOUVEAUTES_KEY, splitDays } from "../../src/lib/nouveautes";
+import { headlineCount, isForPlayers, newsDays, newsMarker, NOUVEAUTES_KEY, splitDays } from "../../src/lib/nouveautes";
 import { CHOOSE_NAME_URL } from "../../src/lib/pseudo-openfront";
 import { lb, members, hydrated } from "./outils-site";
 
@@ -94,7 +94,7 @@ test("un lien vers l'accueil montre le rang du clan et le podium de la semaine, 
 test.describe("les nouveautés du site", () => {
   const entries = loadNouveautes();
   const marker = newsMarker(entries);
-  /** Les points allumés : sur le bouton de l'en-tête, sur le menu du téléphone, ou dans le menu ouvert. */
+  /** Les points allumés : sur le bouton Menu, ou dans le menu ouvert. */
   const litDots = (page: Page) => page.locator("[data-nouveautes-dot]").filter({ visible: true });
 
   test("la page trie les mises à jour pour les joueurs, replie les retouches et les jours anciens, et tait celles de l'équipe", async ({ page }) => {
@@ -126,28 +126,7 @@ test.describe("les nouveautés du site", () => {
     }
   });
 
-  test("le bouton de l'en-tête résume les dernières, se referme avec Échap et mène à toutes", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "Sur téléphone, les nouveautés passent par le menu.");
-    await page.goto("/classement");
-    const summary = page.getByTestId("nouveautes-menu").locator("summary");
-    const panel = page.getByTestId("nouveautes-panel");
-    await expect(panel).toBeHidden();
-    await summary.click();
-    await expect(panel).toBeVisible();
-    const latest = latestNews(entries);
-    await expect(panel.getByTestId("nouveautes-panel-entry")).toHaveCount(latest.length);
-    for (const [i, e] of latest.entries()) await expect(panel.getByTestId("nouveautes-panel-entry").nth(i)).toContainText(e.body);
-    await page.keyboard.press("Escape");
-    await expect(panel).toBeHidden();
-    await expect(summary).toBeFocused();
-    await summary.click();
-    await panel.getByRole("link", { name: "Toutes les nouveautés" }).click();
-    await expect(page).toHaveURL(/\/nouveautes$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nouveautés du site");
-  });
-
-  test("un point signale une mise à jour parue depuis le dernier passage, et s'éteint une fois vue", async ({ page }, testInfo) => {
-    const mobile = testInfo.project.name === "mobile";
+  test("un point signale une mise à jour parue depuis le dernier passage, et s'éteint une fois vue", async ({ page }) => {
     // Première visite : rien n'est nouveau pour le visiteur. La marque est retenue, sans point.
     await page.goto("/");
     await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), NOUVEAUTES_KEY)).toBe(marker);
@@ -156,20 +135,14 @@ test.describe("les nouveautés du site", () => {
     await page.evaluate((key) => localStorage.setItem(key, "2026-01-01/1"), NOUVEAUTES_KEY);
     await page.reload();
     await expect(litDots(page)).toHaveCount(1);
-    if (mobile) {
-      // Le bouton Menu garde son nom ; le point allumé lui donne une description.
-      await expect(page.getByLabel("Ouvrir le menu")).toHaveAccessibleDescription("Du nouveau sur le site depuis votre dernier passage");
-      await page.getByText("Menu", { exact: true }).click();
-      const link = page.getByTestId("nouveautes-menu-link");
-      await expect(link).toHaveAccessibleName("Nouveautés du site : du nouveau depuis votre dernier passage");
-      await link.click();
-      await expect(page).toHaveURL(/\/nouveautes$/);
-    } else {
-      const summary = page.getByTestId("nouveautes-menu").locator("summary");
-      await expect(summary).toHaveAccessibleName("Nouveautés : du nouveau depuis votre dernier passage");
-      await summary.click();
-      await expect(page.getByTestId("nouveautes-panel")).toBeVisible();
-    }
+    // Le bouton Menu garde son nom ; le point allumé lui donne une description.
+    const bouton = page.getByRole("button", { name: "Ouvrir le menu" });
+    await expect(bouton).toHaveAccessibleDescription("Du nouveau sur le site depuis votre dernier passage");
+    await bouton.click();
+    const link = page.getByTestId("nouveautes-menu-link");
+    await expect(link).toHaveAccessibleName("Nouveautés : du nouveau depuis votre dernier passage");
+    await link.click();
+    await expect(page).toHaveURL(/\/nouveautes$/);
     await expect(litDots(page)).toHaveCount(0);
     await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), NOUVEAUTES_KEY)).toBe(marker);
     // Vues une fois, elles ne rallument plus le point.

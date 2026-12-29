@@ -44,56 +44,6 @@ html {
   scrollbar-color: var(--color-line-strong) var(--color-night);
 }
 
-/* La barre de commande : une vitre claire sur la carte, et l'horizon tricolore dessous, plus vif au centre. */
-.barre {
-  background: color-mix(in srgb, var(--color-navy) 74%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(1.25);
-  backdrop-filter: blur(14px) saturate(1.25);
-}
-.barre::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1px;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--color-flag-blue) 75%, transparent) 25%,
-    color-mix(in srgb, var(--ecriture) 55%, transparent) 50%,
-    color-mix(in srgb, var(--color-red) 75%, transparent) 75%,
-    transparent
-  );
-  opacity: 0.55;
-}
-/* Le menu des rubriques, en chasse fixe : la rubrique ouverte en blanc, avec le filet rouge du marqueur de page. */
-.barre-lien {
-  display: block;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.25rem;
-  font-family: var(--font-console);
-  font-size: 0.875rem;
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--color-muted);
-  transition:
-    color 0.15s,
-    background-color 0.15s;
-}
-.barre-lien:hover {
-  color: var(--ecriture);
-  background: color-mix(in srgb, var(--ecriture) 6%, transparent);
-}
-.barre-lien[aria-current] {
-  color: var(--ecriture);
-  text-decoration: underline;
-  text-decoration-color: var(--color-red);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 8px;
-}
-
 /* L'invite au-dessus du titre (Invite.astro), décorative (aria-hidden) : « gal@clan:~/resultats$ ./classement ». Elle
    s'écrit une fois, lettre à lettre, puis reste ; le curseur rouge clignote (.console-curseur). Sur téléphone, plus
    petite : la plus longue tient dans 328 px. */

@@ -141,7 +141,7 @@ export default function AppelsGaulois() {
     const shown = popups[0];
     if (!shown) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("details[data-menu][open]")) return;
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("[data-menu][open]")) return;
       close(shown);
     };
     document.addEventListener("keydown", onKey, true);
