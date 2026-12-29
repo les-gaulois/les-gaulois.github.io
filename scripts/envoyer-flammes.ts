@@ -2,8 +2,8 @@
  * Annonce sur Discord, en GIF, la flamme de série d'un membre : quand il atteint 5 victoires d'affilée en équipe sous le tag,
  * puis chaque dizaine. Lancé par la GitHub Action après la collecte (site.yml).
  *   npm run flammes:envoyer
- * Le salon des achats du village, réglé dans Direction > Discord, comme la loterie et le pass (celui des victoires jusqu'au 28
- * décembre 2026) ; sans lui, celui des nouvelles. Sans lien, ne fait rien, et ne note rien.
+ * Le salon des nouvelles, #gal-rapport, réglé dans Direction > Discord, comme la première victoire (29 décembre 2026, demande
+ * du pilote ; celui des achats du village la veille, celui des victoires avant). Sans lien, ne fait rien, et ne note rien.
  * Les séries viennent des données de l'API (src/lib/serie-en-cours.ts) ; le Gaulois et la bannière du
  * membre se lisent au serveur avec SUPABASE_URL et SUPABASE_SECRET_KEY : sans eux, l'affiche part avec le décor seul.
  * Le premier passage note où en est chacun, sans rien annoncer. L'état est dans data/flammes-envoi.json : voir
@@ -23,13 +23,13 @@ const STATE_FILE = "data/flammes-envoi.json";
 const readText = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : null);
 
 // Sans lecture de la Direction, rien ne part dans un autre salon que celui choisi : le passage suivant réessaie.
-const { link, warning: linkWarning } = await salonLink("achats");
+const { link, warning: linkWarning } = await salonLink("nouvelles");
 if (linkWarning) {
   console.log(`::notice::Flammes : ${linkWarning} ; le salon choisi n'est pas connu, rien n'est envoyé ce passage-ci.`);
   process.exit(0);
 }
 if (!link) {
-  console.log("Pas de lien pour le salon des achats ni pour celui des nouvelles, ni dans la Direction ni dans DISCORD_WEBHOOK_GAZETTE : aucune flamme annoncée.");
+  console.log("Pas de lien pour le salon des nouvelles, ni dans la Direction ni dans DISCORD_WEBHOOK_GAZETTE : aucune flamme annoncée.");
   process.exit(0);
 }
 if (!isWebhookUrl(link)) {

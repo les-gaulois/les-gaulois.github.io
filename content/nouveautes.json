@@ -2,6 +2,13 @@
   {
     "date": "2026-12-29",
     "kind": "ameliore",
+    "rank": "minor",
+    "title": "Les victoires d'affilée dans gal-rapport",
+    "body": "Sur Discord, la flamme d'un membre à 5 victoires d'affilée, puis à chaque dizaine, est maintenant annoncée dans le salon gal-rapport."
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "ameliore",
     "title": "Un site plus simple, sans la gazette ni le guide",
     "body": "La gazette et le guide du clan quittent le site. Sur Discord, le bilan du lundi et la commande /guide restent. Le Gaulois de la semaine est maintenant sur la page Membres.",
     "link": {

@@ -147,7 +147,7 @@ jobs:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           DISCORD_WEBHOOK_GAZETTE: ${{ secrets.DISCORD_WEBHOOK_GAZETTE }}
-      # La flamme de série (20 décembre 2026) : une affiche en GIF dans le salon des achats du village quand un membre au pseudo public
+      # La flamme de série (20 décembre 2026) : une affiche en GIF dans le salon des nouvelles quand un membre au pseudo public
       # atteint 5 victoires d'affilée en équipe sous le tag, puis chaque dizaine. Le premier passage note où en est chacun, sans
       # rien annoncer. Trois affiches au plus par passage. Le GIF se dessine ici, sans navigateur.
       - name: Annoncer les flammes de série sur Discord
