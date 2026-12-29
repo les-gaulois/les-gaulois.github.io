@@ -1,7 +1,7 @@
 /**
  * Les cotes des paris de la semaine (29 décembre 2026, demande du pilote : « un joueur qui mise 1000 ne gagne pas plus que
  * quelqu'un qui mise 50 »). Le plus près gagne sa mise multipliée par sa cote, d'autant plus haute qu'il est près, sans
- * jamais dépasser la cagnotte (`settle_predictions`, migration 20261229000300, dès la semaine du 4 janvier 2027) ; ce qu'il ne prend pas est rendu aux autres au prorata de leur mise. Rien n'est créé.
+ * jamais dépasser la cagnotte (`settle_predictions`, migration 20261229000400, dès la semaine du 4 janvier 2027) ; ce qu'il ne prend pas est rendu aux autres au prorata de leur mise. Rien n'est créé.
  */
 export const COTES = [
   { ecart: 0, fois: 10, mot: "Pile" },

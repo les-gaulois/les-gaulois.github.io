@@ -1,5 +1,5 @@
 /**
- * Les cotes des paris (migration 20261229000300_cotes_des_paris, demande du pilote du 29 décembre 2026) : le calcul de
+ * Les cotes des paris (migration 20261229000400_cotes_des_paris, demande du pilote du 29 décembre 2026) : le calcul de
  * l'écran, puis le même au serveur, sur le banc PGlite de toutes les migrations du dépôt.
  */
 import { describe, expect, it } from "vitest";
