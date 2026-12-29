@@ -79,7 +79,7 @@ export function salonsFermes(canaux: readonly Pick<Canal, "ouvre">[]): string | 
   const n = canaux.filter((x) => !x.ouvre).length;
   if (n === 0) return null;
   const quoi = n === canaux.length ? "Le robot voit ces salons, mais n'a pas le droit d'y écrire." : "Salons grisés : le robot n'a pas le droit d'y écrire.";
-  return `${quoi} Dans Discord, ouvrez « Paramètres du serveur », « Rôles », « Le Gaulois », et cochez « Gérer les webhooks ». Rouvrez cette page deux minutes après.`;
+  return `${quoi} Dans Discord, ouvrez « Paramètres du serveur », « Rôles », « Le Gaulois », et cochez « Gérer les webhooks ». Rouvrez cette page deux minutes après.`.replace(/« /g, "«\u00a0").replace(/ »/g, "\u00a0»");
 }
 
 /** La réponse de `get_direction_salons`. `null` : illisible. */
