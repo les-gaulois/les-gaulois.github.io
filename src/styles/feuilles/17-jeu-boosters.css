@@ -1186,3 +1186,37 @@
 .bst-cosmetique .dc-membre {
   --px: min(100cqw / 48, 100cqh / 80);
 }
+
+/* Ce que contient un booster : ses plus beaux objets, en petites cases à la couleur de leur rareté. */
+.bst-dedans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.bst-dedans li {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--c, #46558f) 55%, #16204a);
+  box-shadow: inset 0 0 0 2px var(--c, #46558f);
+  &[data-rarete="legendaire"] {
+    --c: #ffb42e;
+  }
+  &[data-rarete="divin"] {
+    --c: #52e5b0;
+  }
+  &[data-rarete="mystique"] {
+    --c: #ff5a6e;
+  }
+  &[data-rarete="epique"] {
+    --c: #a56bff;
+  }
+  &[data-rarete="peu-commun"] {
+    --c: #4f8bff;
+  }
+}

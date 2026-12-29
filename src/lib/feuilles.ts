@@ -122,6 +122,9 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   { fichier: "41-menu.css", pages: TOUTES },
   // L'accueil en grandes scènes (maquette validée le 29 décembre 2026). Classes `ac-…`.
   { fichier: "42-accueil-scenes.css", pages: ["/", "/direction"] },
+  // « Mon Gaulois », chaque partie sur un seul écran (maquette validée le 29 décembre 2026) : pass, semaine, marché, boosters,
+  // forge, suggestions, paris et jeux du casino.
+  { fichier: "43-jeu-une-page.css", pages: ["/village", "/direction"] },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */

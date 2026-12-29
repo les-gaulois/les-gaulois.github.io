@@ -10,7 +10,7 @@ export function useCollerEnHaut(ref: MutableRef<HTMLElement | null>): void {
       if (!el) return;
       el.style.marginTop = "0px";
       let y = 0;
-      for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null) y += n.offsetTop;
+      for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null) y += n.offsetTop + (n === el ? 0 : n.clientTop);
       el.style.marginTop = `${-y}px`;
     };
     coller();
@@ -19,11 +19,9 @@ export function useCollerEnHaut(ref: MutableRef<HTMLElement | null>): void {
   }, []);
 }
 
-/** Validé le 29 décembre 2026 : la grande table se joue dans la vraie salle du casino, tentures et lustres, avec ses curieux. */
-export function SalleDePoker({ children }: { children: ComponentChildren }) {
-  const salle = useRef<HTMLDivElement>(null);
+/** La salle du casino peinte sur toute sa boîte : tentures, lustres, curieux. */
+export function ToileDeLaSalle() {
   const toile = useRef<HTMLCanvasElement>(null);
-  useCollerEnHaut(salle);
   useEffect(() => {
     const c = toile.current;
     if (!c) return;
@@ -59,9 +57,19 @@ export function SalleDePoker({ children }: { children: ComponentChildren }) {
       cancelAnimationFrame(image);
     };
   }, []);
+  return <canvas ref={toile} class="sp-toile" aria-hidden="true" />;
+}
+
+/**
+ * Validé le 29 décembre 2026 : la grande table se joue dans la vraie salle du casino. `jeu` : un des sept autres jeux du hall,
+ * posé dans la même salle, sur un seul écran (`43-jeu-une-page.css`).
+ */
+export function SalleDePoker({ jeu, children }: { jeu?: string; children: ComponentChildren }) {
+  const salle = useRef<HTMLDivElement>(null);
+  useCollerEnHaut(salle);
   return (
-    <div class="cas-table sp" ref={salle} data-testid="casino-salle-de-poker">
-      <canvas ref={toile} class="sp-toile" aria-hidden="true" />
+    <div class={`cas-table sp ${jeu ? "sj" : ""}`} data-jeu={jeu} ref={salle} data-testid={jeu ? "casino-salle-de-jeu" : "casino-salle-de-poker"}>
+      <ToileDeLaSalle />
       {children}
     </div>
   );

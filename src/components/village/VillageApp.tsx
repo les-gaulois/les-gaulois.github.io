@@ -122,7 +122,7 @@ const CLAN: readonly string[] = [ANCRE_ENSEMBLE, ANCRE_PARI, ANCRE_CONSEIL];
 
 /** Le hall vivant : les scènes, dans leur ordre, et les parties qui portent la leur en en-tête (les autres sont déjà une scène). */
 const SCENES: readonly string[] = [ANCRE_DUEL, RAYON_POCHETTES, ANCRE_CASINO, ANCRE_SENTIER, ANCRE_MARCHE, "forge", ANCRE_LOTERIE, "vitrine", ANCRE_ENSEMBLE, ANCRE_PARI, ANCRE_CONSEIL];
-const AVEC_EN_TETE: readonly string[] = ["gaulois", ANCRE_MARCHE];
+const AVEC_EN_TETE: readonly string[] = ["gaulois"];
 
 /** Un écran du jeu : un cadre en cases autour des parties d'avant, qui gardent leurs couleurs et toutes leurs fonctions. */
 function Ecran({ children }: { children: ComponentChildren }) {
@@ -436,7 +436,10 @@ export default function VillageApp() {
               Le pass
             </h2>
             {/* Le pass et la forge sont habillés en écran de jeu (21 novembre 2026) : leurs propres panneaux, sans le cadre des parties d'avant. */}
-            {active === ANCRE_SENTIER && <LeSentier sentier={sentier} enTete={(tenue) => (<><LaSemaineDuGuerrier semaine={semaine} tenue={tenue} /><LesPremiersPas pas={premiersPas} tenue={tenue} /></>)} />}
+            {active === ANCRE_SENTIER && <LeSentier sentier={sentier} enTete={(tenue) => [
+              ...(semaine.semaine ? [{ id: "semaine", mot: "La semaine du guerrier", attend: gainsDeLaSemaine(semaine.semaine), contenu: <LaSemaineDuGuerrier semaine={semaine} tenue={tenue} /> }] : []),
+              ...(premiersPas.route ? [{ id: "pas", mot: "Les premiers pas", attend: boostersAOuvrir(premiersPas.route), contenu: <LesPremiersPas pas={premiersPas} tenue={tenue} /> }] : []),
+            ]} />}
           </Partie>
         )}
         {!aCreer && (

@@ -55,3 +55,4 @@ Ce document est découpé en parties depuis le 26 novembre 2026, pour qu'une ses
 - [Le hall vivant de « Mon Gaulois » (29 décembre 2026)](design/49-le-hall-vivant-29-decembre-2026.md)
 - [L'en-tête et le menu en trois portes (29 décembre 2026)](design/50-l-en-tete-et-le-menu-29-decembre-2026.md)
 - [L'accueil en grandes scènes (29 décembre 2026)](design/51-l-accueil-en-grandes-scenes-29-decembre-2026.md)
+- [Le jeu sur une page (29 décembre 2026)](design/52-le-jeu-sur-une-page-29-decembre-2026.md)

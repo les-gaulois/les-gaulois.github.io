@@ -192,11 +192,11 @@ export function SceneDeLAppel({ gaulois, moi, sonne, enVocal: releve, panneau, c
 }
 
 /* ---------- Le pari : le trésor du clan, chaque parieur y jette ses statères ---------- */
-export const placeDuParieur = (i: number, n: number): number => {
-  const cote = i % 2 ? 1 : -1;
-  return cote * (80 + Math.floor(i / 2) * 36) * (n === 1 ? -1 : 1);
-};
-export function SceneDuPari({ gaulois, pot, parieurs, pose, panneau, children }: { gaulois: GauloisDuClan; pot: number; parieurs: readonly string[]; pose: boolean; panneau: ComponentChildren; children?: ComponentChildren }) {
+/** La file des parieurs, à droite du coffre : leur place en cases, depuis le milieu du coffre. */
+export const placeDuParieur = (i: number): number => 84 + i * 40;
+/** Où se tient le coffre sur un grand écran : la même part de largeur que le chêne des suggestions. */
+export const COFFRE_DU_PARI = 0.155;
+export function SceneDuPari({ gaulois, pot, parieurs, pose, children }: { gaulois: GauloisDuClan; pot: number; parieurs: readonly string[]; pose: boolean; children?: ComponentChildren }) {
   const eux = useMemo(() => parieurs.map((n) => toileDuNom(gaulois, n)), [parieurs.join(), gaulois]);
   const avant = useRef(pose);
   const fete = useRef(-99);
@@ -205,16 +205,15 @@ export function SceneDuPari({ gaulois, pot, parieurs, pose, panneau, children }:
   return (
     <Theatre
       id="pari"
-      titre="Pari"
+      titre="Paris"
       haut={180}
       testid="clan-pari-scene"
-      panneau={panneau}
       peindre={(o, x, W, H, t, large) => {
         if (pose !== avant.current) {
           avant.current = pose;
           fete.current = t;
         }
-        const cx = milieu(W, large);
+        const cx = large ? Math.round(W * COFFRE_DU_PARI) : Math.round(W / 2);
         const sol = H - 16;
         degrade(x, W, 0, sol, "#04182c", "#0e5566", "#1f8a8c");
         // La grande tente : ses pans rayés, ses fanions
@@ -243,7 +242,7 @@ export function SceneDuPari({ gaulois, pot, parieurs, pose, panneau, children }:
           x.lineTo(cx + (i + 1) * 50 - 5, 59);
           x.fill();
         }
-        o.rayons(x, cx, sol - 30, W * 0.42, t * 0.5, "#ffd23f", 0.34, 18);
+        o.rayons(x, cx, sol - 30, W * 0.62, t * 0.5, "#ffd23f", 0.34, 18);
         o.lueur(x, cx, sol - 24, 110, "#ffb42e", 0.6 + 0.1 * Math.sin(t * 2));
         degrade(x, W, sol - 4, H, "#0a3a44", "#031820");
         x.fillStyle = "#ffd23f";
@@ -258,16 +257,16 @@ export function SceneDuPari({ gaulois, pot, parieurs, pose, panneau, children }:
         const pw = p.width;
         const rang = coffreDOr(o, x, cx, sol, t, pieces);
         // Les parieurs, chacun jette sa pièce à son tour
-        const n = eux.length;
-        eux.slice(0, large ? 4 : 2).forEach((g, i) => {
-          const X = cx + (large ? placeDuParieur(i, n) : (i % 2 ? 44 : -44));
+        eux.slice(0, large ? eux.length : 2).forEach((g, i) => {
+          const X = cx + (large ? placeDuParieur(i) : (i % 2 ? 44 : -44));
+          if (X > W + 20) return;
           const cycle = (t + i * 0.9) % 3.6;
           const jette = cycle < 0.35 ? Math.sin((cycle / 0.35) * Math.PI) : 0;
           const joie = t - fete.current < 3 ? Math.abs(Math.sin(t * 7 + i)) * 10 : jette * 5;
           o.ombre(x, X, sol + 6, 13, 0.45);
           o.spr(x, g ?? o.passant(430 + i), X, sol + 6 - joie, { miroir: X > cx });
           const u = (cycle - 0.2) / 0.9;
-          if (u > 0 && u < 1) o.spr(x, p, X + (cx - X) * u, sol - 36 + (18 - Math.min(rang * 4, 60) * 0.4) * u - Math.sin(u * Math.PI) * 44, { ay: 0.5, k: Math.min(1, 12 / pw), sx: Math.max(0.2, Math.abs(Math.cos(u * 12))) });
+          if (u > 0 && u < 1) o.spr(x, p, X + (cx - X) * u, sol - 36 + (18 - Math.min(rang * 4, 60) * 0.4) * u - Math.sin(u * Math.PI) * (44 + i * 4), { ay: 0.5, k: Math.min(1, 12 / pw), sx: Math.max(0.2, Math.abs(Math.cos(u * 12))) });
         });
         // Le pari posé : une pluie d'or
         const f = t - fete.current;
@@ -285,7 +284,7 @@ export function SceneDuPari({ gaulois, pot, parieurs, pose, panneau, children }:
 }
 
 /* ---------- Les suggestions : l'assemblée sous le grand chêne, une lanterne par idée ---------- */
-export function SceneDesSuggestions({ gaulois, lanternes, panneau, children }: { gaulois: GauloisDuClan; lanternes: readonly number[]; panneau?: ComponentChildren; children?: ComponentChildren }) {
+export function SceneDesSuggestions({ gaulois, lanternes, panneau, aGauche = false, children }: { gaulois: GauloisDuClan; lanternes: readonly number[]; /** L'assemblée se serre à gauche : le tableau des idées prend le reste. */ aGauche?: boolean; panneau?: ComponentChildren; children?: ComponentChildren }) {
   const clan = useToiles(gaulois);
   const plus = Math.max(1, ...lanternes);
   return (
@@ -296,7 +295,8 @@ export function SceneDesSuggestions({ gaulois, lanternes, panneau, children }: {
       testid="clan-conseil-scene"
       panneau={panneau}
       peindre={(o, x, W, H, t, large) => {
-        const cx = panneau ? milieu(W, large) : Math.round(W / 2);
+        const serre = aGauche && large;
+        const cx = serre ? Math.round(W * 0.155) : panneau ? milieu(W, large) : Math.round(W / 2);
         const sol = H - 24;
         degrade(x, W, 0, H * 0.78, "#070b2e", "#1c2a86", "#4a58c8");
         etoiles(o, x, W, H * 0.6, t, 90);
@@ -328,7 +328,7 @@ export function SceneDesSuggestions({ gaulois, lanternes, panneau, children }: {
           x.fillRect(Math.round(X - r * 0.6), Math.round(y - r * 0.8), Math.round(r * 1.2), Math.round(r * 1.6));
         }
         // Une lanterne par idée à l'étude, plus vive quand elle est plus soutenue
-        const nl = Math.min(lanternes.length, large ? 12 : 6);
+        const nl = serre ? 0 : Math.min(lanternes.length, large ? 12 : 6);
         for (let i = 0; i < nl; i++) {
           const part = 0.35 + 0.65 * (lanternes[i]! / plus);
           const cote = i % 2 ? 1 : -1;
@@ -356,11 +356,11 @@ export function SceneDesSuggestions({ gaulois, lanternes, panneau, children }: {
         }
         degrade(x, W, sol - 5, H, "#26305e", "#0a0f2e");
         // L'assemblée en cercle ; la parole passe de l'un à l'autre
-        const n = Math.min(clan.length, large ? 10 : 6);
+        const n = Math.min(clan.length, serre ? 2 : large ? 10 : 6);
         const parle = Math.floor(t / 3.4) % Math.max(1, n);
         for (let i = 0; i < n; i++) {
           const g = i % 2 ? 1 : -1;
-          const X = cx + g * (46 + Math.floor(i / 2) * 38);
+          const X = cx + g * ((serre ? 36 : 46) + Math.floor(i / 2) * 38);
           const y = sol + 4 + Math.floor(i / 2) * 3;
           const u = (t % 3.4) / 3.4;
           x.fillStyle = "#3a2212";

@@ -1,5 +1,6 @@
 import type { Tenue } from "../../lib/gaulois";
 import { ForgeEnScene } from "./ForgeEnScene";
+import { Vignette } from "./Sentier";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ServerError, basePath, call } from "../../lib/compte/api";
 import { errorMessage } from "../../lib/compte/errors";
@@ -197,7 +198,7 @@ function carteAFondre(objet: ObjetAFondre, creuset: Creuset): ObjetDuDefile {
  * L'atelier de fusion : le creuset, puis tous les objets qui se fondent, en cartes qui défilent de gauche à droite (29
  * novembre 2026, demande du pilote : « je veux que les cosmétiques ressemblent à des cartes et qu'il y ait un défilement
  * de gauche à droite », sans les onglets des raretés). La rareté fondue est celle du creuset, ou, creuset vide, celle de la
- * carte du milieu ; poser un objet d'une autre rareté recommence le creuset, et le bouton le dit avant l'appui.
+ * carte du milieu ; poser un objet d'une autre rareté recommence le creuset, et l'écran le dit avant l'appui.
  */
 export function Fusion({ fusion, tenue, onForge, onRelire }: { tenue: Tenue | null; fusion: FusionDeLaForge; onForge: (forge: MaForge) => void; onRelire: () => Promise<void> }) {
   const [milieu, setMilieu] = useState<string | null>(null);
@@ -319,6 +320,7 @@ export function Fusion({ fusion, tenue, onForge, onRelire }: { tenue: Tenue | nu
           objets={tous.map((o) => carteAFondre(o, creuset))}
           choisie={cleDeLObjet(auMilieu)}
           onChoisir={setMilieu}
+          activerAuClic
           onActiver={(id) => {
             const objet = tous.find((o) => cleDeLObjet(o) === id);
             if (objet) poserDansLeCreuset(objet);
@@ -326,16 +328,31 @@ export function Fusion({ fusion, tenue, onForge, onRelire }: { tenue: Tenue | nu
           label="Vos objets à fondre"
           testid="fusion-objets"
         >
-          <div class="forge-action fj-poser">
-            <button type="button" class="jeu-btn jeu-btn-bleu jeu-n9" disabled={refus !== null} aria-describedby={refus || recommence ? "fusion-refus" : undefined} onClick={() => poserDansLeCreuset(auMilieu)} data-testid="fusion-poser">
-              <Px t={recommence ? "Recommencer le creuset" : "Poser dans le creuset"} couleur="creme" relief="cerne" dit={recommence ? "Recommencer le creuset avec cet objet" : "Poser dans le creuset"} />
-            </button>
-            {(refus ?? recommence) && (
-              <p id="fusion-refus" class="forge-raison fj-raison" data-testid="fusion-refus">
-                {refus ?? `Les objets «${String.fromCharCode(0xa0)}${RARETES[rarete].nom}${String.fromCharCode(0xa0)}» posés sont repris : celui-ci commence un nouveau creuset.`}
-              </p>
-            )}
-          </div>
+          {/* Combien d'objets restent à fondre dans chaque rareté, et celle du creuset : d'un coup d'œil, sans tout faire défiler. */}
+          <ul class="fj-regles" aria-label="Vos objets à fondre, par rareté">
+            {RARETES_A_FONDRE.filter((r) => libres[r] > 0).map((r) => {
+              const premier = tous.find((o) => o.rarete === r)!;
+              return (
+                <li key={r}>
+                  <button type="button" data-rarete={r} data-prete={libres[r] >= fusion.nombre ? "" : undefined} aria-pressed={r === auMilieu.rarete} onClick={() => setMilieu(cleDeLObjet(premier))} data-testid={`fusion-rarete-${r}`}>
+                    <span class="fj-gemme" aria-hidden="true">
+                      <Vignette refObjet={premier} place={48} />
+                    </span>
+                    <Px t={RARETES[r].nom} couleur="creme" relief="cerne" />
+                    <b class="tnum">
+                      {libres[r]}
+                      <span class="sr-only"> {libres[r] > 1 ? "objets" : "objet"} à fondre</span>
+                    </b>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {(refus ?? recommence) && (
+            <p id="fusion-refus" class="forge-raison fj-raison fj-poser" data-testid="fusion-refus">
+              {refus ?? `Poser celui-ci reprend les objets «${String.fromCharCode(0xa0)}${RARETES[rarete].nom}${String.fromCharCode(0xa0)}» du creuset.`}
+            </p>
+          )}
         </DefileDesObjets>
       )}
 

@@ -1,4 +1,4 @@
-import { useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { paquetDuBooster } from "../../lib/jeu/boosters-dessins";
 import { NOMS_ENTIERS, NOMS_SUR_L_ETAL, POCHETTES_DE_L_ETAL, motsDesGagnees, type PochetteDeLEtal } from "../../lib/village/etal";
 import { Px } from "../jeu/Pixels";
@@ -35,18 +35,30 @@ export function BoostersEnScene({ choisie, prix, gagnees, onChoisir }: { choisie
   const place = POCHETTES_DE_L_ETAL.indexOf(choisie);
   const vue = useRef({ pos: place, t: 0, choix: choisie, depuis: -9 });
   const aller = (pas: number): void => onChoisir(POCHETTES_DE_L_ETAL[(place + pas + n) % n]!);
+  // La fiche du booster (contenu et chances) paraît au survol, à côté de lui ; un appui sur le booster la garde ouverte.
+  const [garde, setGarde] = useState(false);
+  const attente = useRef(0);
+  useEffect(() => () => clearTimeout(attente.current), []);
+  /** Un booster survolé vient devant après un court arrêt : traverser la bande ne fait pas tourner tout le manège. */
+  const survoler = (faire: () => void): void => {
+    clearTimeout(attente.current);
+    attente.current = window.setTimeout(faire, 140);
+  };
+  const quitter = (): void => clearTimeout(attente.current);
   const offerts = motsDesGagnees(gagnees[choisie]);
   /** « Ouvrir » passe par la fiche du booster, dessous : c'est elle qui sait si le membre le peut, et pourquoi sinon. */
   const ouvrir = (): void => {
-    const bouton = [...document.querySelectorAll<HTMLButtonElement>('#boutique-panneau [data-testid$="-ouvrir"]')].find((b) => b.offsetParent !== null && !b.disabled);
-    if (bouton) bouton.click();
-    else document.querySelector("#boutique-panneau .bst-fiche")?.scrollIntoView({ block: "center" });
+    const bouton = [...document.querySelectorAll<HTMLButtonElement>('#boutique-panneau [data-testid$="-ouvrir"]')].find((b) => !b.closest("[hidden]") && !b.disabled);
+    if (bouton) return bouton.click();
+    // Pas d'ouverture possible : la fiche s'ouvre et dit pourquoi.
+    setGarde(true);
+    document.querySelector("#boutique-panneau .bst-fiche")?.scrollIntoView({ block: "center" });
   };
   return (
     <Theatre
       id="boosters"
       titre="Boosters"
-      haut={158}
+      haut={168}
       testid="boosters-scene"
       peindre={(o, x, W, H, t, large) => {
         const v = vue.current;
@@ -163,6 +175,7 @@ export function BoostersEnScene({ choisie, prix, gagnees, onChoisir }: { choisie
       <button type="button" class="bo-cote" data-cote="droite" aria-label="Le booster d'après" onClick={() => aller(1)}>
         <span aria-hidden="true" />
       </button>
+      <button type="button" class="bo-devant" aria-label={`Le contenu et les chances : ${NOMS_ENTIERS[choisie]}`} aria-pressed={garde} onClick={() => setGarde(!garde)} data-testid="boosters-devant" />
       <div class="bo-choix" aria-live="polite">
         <Px t={NOMS_SUR_L_ETAL[choisie]} couleur="creme" relief="cerne" classe="bo-nom" dit={NOMS_ENTIERS[choisie]} />
         {offerts ? <Px t={offerts} couleur="or" relief="cerne" /> : prix[choisie] !== null && <StateresEnPixels n={prix[choisie]} couleur="creme" relief="cerne" />}
@@ -173,7 +186,7 @@ export function BoostersEnScene({ choisie, prix, gagnees, onChoisir }: { choisie
       <ul class="bo-bande" aria-label="Choisir un booster" data-testid="boosters-bande">
         {POCHETTES_DE_L_ETAL.map((id) => (
           <li key={id}>
-            <button type="button" aria-pressed={id === choisie} aria-label={[NOMS_ENTIERS[id], motsDesGagnees(gagnees[id])].filter(Boolean).join(", ")} title={NOMS_SUR_L_ETAL[id]} onClick={() => onChoisir(id)}>
+            <button type="button" aria-pressed={id === choisie} aria-label={[NOMS_ENTIERS[id], motsDesGagnees(gagnees[id])].filter(Boolean).join(", ")} onPointerEnter={(e) => e.pointerType === "mouse" && survoler(() => onChoisir(id))} onPointerLeave={quitter} onClick={() => onChoisir(id)}>
               <PaquetEnImage sorte={id} classe="bo-mini" />
               {(gagnees[id] ?? 0) > 0 && <b class="tnum">{gagnees[id]}</b>}
             </button>

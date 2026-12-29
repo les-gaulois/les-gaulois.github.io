@@ -17,6 +17,7 @@ import { motsDuRefus } from "../../../lib/village/ecran-casino";
 import { Etiquette } from "../../jeu/Pixels";
 import { peindre } from "../BoutiquePixels";
 import { attendre, sansMouvement, useJour } from "./commun";
+import { ToileDeLaSalle } from "./SalleDePoker";
 import { useCasino } from "./contexte";
 import { PanneauDuCroupier, useCroupier } from "./Croupier";
 import { Bouton, JetonPose, Mots, Peinture, Pic, pluie } from "./Pieces";
@@ -1118,6 +1119,8 @@ export default function LaGrandeTable({ vitrine = false, ouvrir }: { vitrine?: b
     <Sonore.Provider value={sonore}>
       <div class={`cas-jeu gt-jeu ${vitrine ? "gt-vitrine" : ""}`}>
         <div class={`gt-scene ${grand ? "gt-grand" : ""} ${compacte ? "gt-compacte" : ""} ${etroit ? "gt-etroite" : ""} ${vitrine ? "gt-en-vitrine" : ""}`} ref={scene}>
+          {/* En grand écran, seule la table est montrée par le navigateur : elle emporte sa salle avec elle. */}
+          {grand && <ToileDeLaSalle />}
           <div class="gt-tete">
             <Etiquette t="En direct" ton="rouge" dit="En direct" />
             {vitrine && <h4 class="cas-titre gt-titre">La grande table</h4>}

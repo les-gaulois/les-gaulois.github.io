@@ -26,7 +26,7 @@ const PLACE_CASE = 38;
 const PLACE_LOUPE = 148;
 
 /** Un dessin de l'album : un nombre entier de pixels par case quand il tient ; réduit en douceur sinon (un grand familier). */
-function DessinDeLAlbum({ dessin, place, maximum, silhouette, class: classe }: { dessin: DessinEnCases | null; place: number; maximum: number; silhouette: boolean; class: string }) {
+export function DessinDeLAlbum({ dessin, place, maximum, silhouette, class: classe }: { dessin: DessinEnCases | null; place: number; maximum: number; silhouette: boolean; class: string }) {
   if (!dessin) return null;
   const reduit = Math.max(dessin.largeur, dessin.hauteur) > place;
   return <Pixels largeur={dessin.largeur} hauteur={dessin.hauteur} cases={dessin.cases} echelle={echelleDuDessin(dessin, place, maximum)} class={`${classe}${reduit ? " album-reduit" : ""}${silhouette ? " album-silhouette" : ""}`} />;

@@ -27,7 +27,7 @@ export function ForgeEnScene({ tenue, objets, places, suivante, seul = false, ch
     <Theatre
       id="forge"
       titre="Forge"
-      haut={164}
+      haut={178}
       etroit={214}
       peindre={(o, x, W, H, t, large) => {
         if (forgeron.current?.cle !== cle) forgeron.current = { cle, f: o.forgeronDe(habit) };

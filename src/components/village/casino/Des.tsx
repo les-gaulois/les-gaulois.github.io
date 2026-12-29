@@ -28,7 +28,7 @@ import { foisEcrit } from "../../../lib/village/casino/commun";
 import { PARIS_DES, PARIS_DES_PAR_ID, type PariDesFaces } from "../../../lib/village/casino/des";
 import type { CoupDesDes, MisesDesDes } from "../../../lib/village/contrat-casino";
 import { Etiquette } from "../../jeu/Pixels";
-import { anime, montrer, sansMouvement, useJour, useLargeurDuJeu } from "./commun";
+import { anime, montrer, sansMouvement, useJour, useHauteurDuJeu, useLargeurDuJeu } from "./commun";
 import { useCasino } from "./contexte";
 import { PanneauDuCroupier, useCroupier } from "./Croupier";
 import { JetonPose, Mots, Peinture, Pic } from "./Pieces";
@@ -118,6 +118,7 @@ export default function LesDes() {
   const toile = useRef<HTMLCanvasElement>(null);
   const feutre = useRef<HTMLDivElement>(null);
   const W = useLargeurDuJeu(racine);
+  const place = useHauteurDuJeu();
   const j = useJour();
   const wRef = useRef(W);
   wRef.current = W;
@@ -337,7 +338,7 @@ export default function LesDes() {
     setLt(f.clientWidth);
     return () => obs.disconnect();
   }, []);
-  const lp = W >= 1240 ? borne(W * 0.4, 480, 640) : W >= 760 ? borne(W * 0.42, 320, 470) : Math.min(ls || W, 480);
+  const lp = W >= 1240 ? borne(Math.min(W * 0.46, (place - 44) / 0.76), 480, 860) : W >= 760 ? borne(W * 0.42, 320, 470) : Math.min(ls || W, 480);
   const Wp = Math.floor(lp / 2);
   const Hp = Math.round(Wp * (W >= 1240 ? 0.76 : W >= 760 ? 0.8 : 0.96));
   useLayoutEffect(() => {

@@ -45,6 +45,7 @@ export function DefileDesObjets({
   onChoisir,
   onGeste,
   onActiver,
+  activerAuClic,
   label,
   testid,
   children,
@@ -54,6 +55,8 @@ export function DefileDesObjets({
   onChoisir: (id: string) => void;
   onGeste?: (id: string) => void;
   onActiver?: (id: string) => void;
+  /** Un appui sur une carte de côté l'active aussitôt, sans attendre qu'elle soit au milieu. */
+  activerAuClic?: boolean;
   label: string;
   testid: string;
   children?: ComponentChildren;
@@ -87,7 +90,7 @@ export function DefileDesObjets({
   const milieu = (choisie !== null ? parId.get(choisie) : undefined) ?? objets[0];
   return (
     <div class="dc-vitrine dc-objets">
-      <DefileDeCartes cartes={cartes} choisie={choisie} onChoisir={onChoisir} onGeste={onGeste} onActiver={onActiver} forme="objet" label={label} carte={carte} testid={testid}>
+      <DefileDeCartes cartes={cartes} choisie={choisie} onChoisir={onChoisir} onGeste={onGeste} onActiver={onActiver} activerAuClic={activerAuClic} forme="objet" label={label} carte={carte} testid={testid}>
         {milieu && <FicheDuMilieu o={milieu} />}
         {children}
       </DefileDeCartes>

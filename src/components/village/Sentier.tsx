@@ -4,7 +4,7 @@ import { ServerError, basePath, call } from "../../lib/compte/api";
 import { Loading, Problem } from "../compte/common";
 import { OBJETS, changerObjet, tenueDuServeur, vignetteDeLObjet, type RareteDObjet, type Tenue } from "../../lib/gaulois";
 import { carteDeRarete, type CarteDeScene } from "../../lib/jeu/boosters";
-import { boosterDuPass, cocheDeMission, etendardDuDefi, jourDuCalendrier, paveDeLaRoute, type RareteDuPass } from "../../lib/jeu/pass-forge";
+import { boosterDuPass, jourDuCalendrier, paveDeLaRoute, type RareteDuPass } from "../../lib/jeu/pass-forge";
 import { reveillerLeSon } from "../../lib/jeu/sons-des-boosters";
 import { objetsDeLaPochette } from "../../lib/village/boutique";
 import type { MonSentier, ObjetPossede, PalierDuSentier, PalierReponse, PassDAvant, RareteDePalier, RefObjet } from "../../lib/village/contrat";
@@ -33,8 +33,8 @@ import { sansCadre } from "../../lib/village/decor-banniere";
 import { cleDeLObjet as fondDeLObjet } from "../../lib/village/fonds-objets";
 import { Etiquette, Px } from "../jeu/Pixels";
 import { useBannieres } from "./Bannieres";
-import { CaseMontree, DialogueAchat, type Issue } from "./BoutiqueDialogue";
-import { BoutonDuJeu, PrixDuJeu, Ruban } from "./BoutiqueDuJeu";
+import { DialogueAchat, type Issue } from "./BoutiqueDialogue";
+import { BoutonDuJeu, PrixDuJeu } from "./BoutiqueDuJeu";
 import { Pixels, peindre } from "./BoutiquePixels";
 import { feterLObjet, useJoie } from "./Cases";
 import { DessinSurFond } from "./DessinSurFond";
@@ -116,20 +116,6 @@ export function objetsQuiAttendent(sentier: Sentier): number {
   return sentier.etat.kind === "pret" ? paliersAPrendre(sentier.etat.sentier) + (sentier.avant?.a_prendre.length ?? 0) : 0;
 }
 
-/**
- * Une barre du kit : le tube sombre, son plein de `part` (0 à 1), ses crans, et ce qu'elle dit écrit dedans en pixels.
- * Décorative pour les lecteurs d'écran : ce qu'elle montre est toujours dit à côté (`muet`).
- */
-function Tube({ part, plein, mots, classe = "" }: { part: number; plein: "or" | "bleu" | "vert" | "violet"; mots?: string; classe?: string }) {
-  return (
-    <span class={`jeu-tube jeu-n9 pj-tube ${classe}`} aria-hidden="true">
-      <span class={`jeu-plein jeu-n9 jeu-plein-${plein} ${part <= 0 ? "jeu-plein-vide" : ""}`} style={`--part:${part}`} />
-      <span class="jeu-crans" />
-      {mots && <Px t={mots} couleur="creme" relief="cerne" taille="petite" muet />}
-    </span>
-  );
-}
-
 /** Un dessin du sentier, à un nombre entier de pixels par case. */
 function Dessin({ dessin, echelle, class: classe = "" }: { dessin: DessinDuSentier; echelle: number; class?: string }) {
   return <Pixels largeur={dessin.largeur} hauteur={dessin.hauteur} cases={dessin.cases} echelle={echelle} class={classe} />;
@@ -179,43 +165,31 @@ export function teinteDuVoile(cases: readonly (string | null)[]): string {
   return `${Math.round((r / n) * 0.22)}, ${Math.round((g / n) * 0.22)}, ${Math.round((b / n) * 0.3 + 14)}`;
 }
 
-/** Les missions du jour : une carte par mission, son image en pixels, ses mots, où elle en est, ses XP et sa coche. */
+/** Les missions du jour : une ligne par mission, son image, ses mots, où elle en est, ses XP. */
 function Missions({ sentier }: { sentier: MonSentier }) {
   const faites = sentier.missions.filter((m) => m.gagnee).length;
   return (
-    <section class="pj-bloc pj-missions jeu-panneau jeu-n9" aria-labelledby="sentier-missions-titre" data-testid="sentier-missions">
-      <Ruban t="Missions du jour" bleu id="sentier-missions-titre" />
-      <p class="pj-bloc-tete">
-        <Px t={`${faites} ${faites > 1 ? "faites" : "faite"} sur ${sentier.missions.length}`} couleur="doux" />
-        {!sentier.missions.some((m) => m.code === "nouveau") && <Etiquette t={`${motPas(sentier.regles.mission)} chacune`} ton="bleu" dit={`${motPas(sentier.regles.mission)} chacune`} />}
-      </p>
-      <ul class="pj-missions-liste">
+    <section class="pp-bloc" aria-labelledby="sentier-missions-titre" data-testid="sentier-missions">
+      <h4 id="sentier-missions-titre">
+        <Px t="Missions du jour" couleur="creme" relief="cerne" />
+        <span class="tnum">
+          {faites} sur {sentier.missions.length}
+        </span>
+      </h4>
+      <ul class="pp-missions">
         {sentier.missions.map((mission) => {
           const ou = avancee(mission);
           const gain = motPas(pasDeLaMission(mission.code, sentier.regles.mission));
           const image = DESSINS_DES_MISSIONS[mission.code];
+          const part = mission.gagnee ? 1 : partDeLaBarre(mission.fait, mission.cible);
           return (
-            <li key={mission.code} class="pj-mission" data-faite={mission.gagnee ? "" : undefined} data-testid={`mission-${mission.code}`}>
-              <span class="pj-mission-image" aria-hidden="true">
-                <Dessin dessin={image} echelle={image.largeur > 20 ? 2 : image.largeur > 12 ? 4 : 5} />
+            <li key={mission.code} data-faite={mission.gagnee ? "" : undefined} style={`--part:${part}`} data-testid={`mission-${mission.code}`}>
+              <span class="pp-mission-image" aria-hidden="true">
+                <Dessin dessin={image} echelle={image.largeur > 20 ? 1 : 2} />
               </span>
-              <span class="pj-mission-nom">
-                <Px t={NOMS_DES_MISSIONS[mission.code]} couleur="creme" relief="ombre" plie dit={NOMS_DES_MISSIONS[mission.code]} />
-              </span>
-              <span class="pj-mission-suite">
-                {mission.gagnee ? (
-                  <Etiquette t="Faite" ton="or" dit="Faite" />
-                ) : ou ? (
-                  <>
-                    <Tube part={partDeLaBarre(mission.fait, mission.cible)} plein="vert" classe="pj-tube-petit" />
-                    <Px t={ou} couleur="creme" dit={ou} />
-                  </>
-                ) : (
-                  <Etiquette t="À faire" ton="bleu" dit="À faire" />
-                )}
-              </span>
-              <Etiquette t={`+${gain}`} ton="rouge" dit={gain} classe="pj-mission-xp" />
-              <ImageEnCases cle={`pass-coche|${mission.gagnee}`} dessin={() => cocheDeMission(mission.gagnee)} echelle={2} classe="pj-coche" />
+              <b>{NOMS_DES_MISSIONS[mission.code]}</b>
+              <span class="tnum">{mission.gagnee ? "Faite" : (ou ?? "À faire")}</span>
+              <em>+{gain}</em>
             </li>
           );
         })}
@@ -224,49 +198,35 @@ function Missions({ sentier }: { sentier: MonSentier }) {
   );
 }
 
-/** Le défi du clan : l'étendard qui se remplit d'or à mesure que le clan rapporte des points aujourd'hui. */
+/** Le défi du clan : la carte de France et l'étendard qui se remplissent d'or avec les points d'aujourd'hui. */
 function Defi({ sentier }: { sentier: MonSentier }) {
   const defi = sentier.defi;
   if (!defi) return null;
   const rempli = defi.points >= defi.cible;
   const fait = partDuDefi(defi.points, defi.cible);
   const gain = motPas(sentier.regles.defi);
-  const chiffre = `${points(defi.points)} sur ${defi.cible}`;
   const carte = `${basePath()}/openfront/france.webp`;
   return (
-    <section class="pj-bloc pj-defi jeu-panneau jeu-n9" aria-labelledby="sentier-defi-titre" data-testid="sentier-defi" data-rempli={rempli ? "" : undefined}>
-      <Ruban t="Défi du clan" bleu id="sentier-defi-titre" />
-      <div class="pj-defi-corps">
-        <ImageEnCases cle={`pass-etendard|${fait}|${rempli}`} dessin={() => etendardDuDefi(fait / 100, rempli)} echelle={2} classe="pj-etendard" />
-        <div class="pj-defi-chiffres">
-          <Px t="À nous tous, aujourd'hui" couleur="doux" plie />
-          <p class="pj-defi-nombre">
-            <Px t={chiffre} couleur="texte" relief="ombre" dit={`${chiffre} points rapportés au clan aujourd'hui`} />
-          </p>
-          <Px t="points rapportés au clan" couleur="doux" plie muet />
-          <Tube part={fait / 100} plein="or" mots={`${fait} %`} classe="pj-tube-defi" />
-          {/* Ce que dit l'étiquette est l'état du défi : gagné, rempli, ou ce qu'il donnera une fois rempli. */}
-          {defi.gagne ? (
-            <Etiquette t={`Gagné : +${gain}`} ton="or" dit={`Gagné : ${gain}`} />
-          ) : rempli ? (
-            <Etiquette t={`Rempli : +${gain}`} ton="bleu" dit={`Rempli : ${gain} à qui a joué une partie du clan aujourd'hui`} />
-          ) : (
-            <Etiquette t={`Si rempli : +${gain}`} ton="rouge" dit={`Une fois rempli : ${gain}`} />
-          )}
-        </div>
-        {/* La carte de France du jeu (OpenFront, CC BY-SA 4.0) se colore à la part faite du défi : décorative, le chiffre est écrit à côté. */}
-        <div class="pj-gaule sentier-gaule" style={`--part:${fait}%;--carte:url(${carte})`} aria-hidden="true">
+    <section class="pp-bloc pp-defi" aria-labelledby="sentier-defi-titre" data-testid="sentier-defi" data-rempli={rempli ? "" : undefined}>
+      <h4 id="sentier-defi-titre">
+        <Px t="Défi du clan" couleur="creme" relief="cerne" />
+        <em>+{gain}</em>
+      </h4>
+      <div class="pp-defi-corps">
+        {/* La carte de France du jeu (OpenFront, CC BY-SA 4.0) se colore à la part faite du défi : décorative. */}
+        <div class="sentier-gaule pp-gaule" style={`--part:${fait}%;--carte:url(${carte})`} aria-hidden="true">
           <img src={carte} alt="" width="606" height="606" loading="lazy" decoding="async" />
           <span class="sentier-gaule-prise" />
         </div>
+        <div>
+          <p class="pp-chiffre">
+            <Px t={points(defi.points)} couleur="or" relief="cerne" dit={`${points(defi.points)} sur ${defi.cible} points rapportés au clan aujourd'hui`} />
+            <span aria-hidden="true">sur {defi.cible} points</span>
+          </p>
+          <span class="pp-barre" style={`--part:${fait / 100}`} aria-hidden="true" />
+          <p data-testid="sentier-defi-regle">{defi.gagne ? "Gagné, bravo à tous." : rempli ? "Rempli. Joue une partie du clan pour le recevoir." : defi.joue ? "Tu en es : chaque point compte." : "Joue une partie du clan pour en être."}</p>
+        </div>
       </div>
-      <p class="pj-note" data-testid="sentier-defi-regle">
-        {defi.gagne
-          ? `Rempli : vous avez reçu ${gain}.`
-          : rempli
-            ? `Rempli. Jouez une partie du clan aujourd'hui pour recevoir ${gain}.`
-            : `Rempli, il donne ${gain} à chaque membre qui a joué une partie du clan aujourd'hui${defi.joue ? " : vous en êtes" : ""}.`}
-      </p>
     </section>
   );
 }
@@ -279,13 +239,12 @@ function Calendrier({ sentier }: { sentier: MonSentier }) {
   const etats = etatsDuCalendrier(cochees, cases);
   const resume = `${cochees} ${cochees > 1 ? "jours" : "jour"} de visite sur ${cases}`;
   return (
-    <section class="pj-bloc pj-presence jeu-panneau jeu-n9" aria-labelledby="sentier-calendrier-titre" data-testid="sentier-calendrier">
-      <Ruban t="Présence" bleu id="sentier-calendrier-titre" />
-      <p class="pj-bloc-tete">
-        <Px t={resume} couleur="doux" muet />
-        <Etiquette t={`+${motPas(sentier.regles.visite)} par jour`} ton="bleu" dit={`${motPas(sentier.regles.visite)} par jour de visite`} />
-      </p>
-      <ol class="pj-jours" aria-label={resume}>
+    <section class="pp-bloc" aria-labelledby="sentier-calendrier-titre" data-testid="sentier-calendrier">
+      <h4 id="sentier-calendrier-titre">
+        <Px t="Présence" couleur="creme" relief="cerne" />
+        <em>+{motPas(sentier.regles.visite)} par jour</em>
+      </h4>
+      <ol class="pp-jours" aria-label={resume}>
         {etats.map((etat, i) => (
           <li key={i} data-etat={etat}>
             <ImageEnCases cle={`pass-jour|${i + 1}|${etat}`} dessin={() => jourDuCalendrier(i + 1, etat)} echelle={2} classe="pj-jour" />
@@ -293,49 +252,31 @@ function Calendrier({ sentier }: { sentier: MonSentier }) {
           </li>
         ))}
       </ol>
-      <p class="pj-bloc-tete">
-        <Etiquette t={`Le ${cases}e jour : +${cadeau}`} ton="or" dit={`Le ${cases}e jour de visite : ${cadeau} de plus`} />
-      </p>
-      <p class="pj-note pj-prochain" data-testid="sentier-prochain">
-        {avant > 0 ? `Encore ${avant} ${avant > 1 ? "jours" : "jour"} de visite avant le cadeau de ${cadeau}.` : `La rangée est pleine : le cadeau de ${cadeau} est gagné.`}
-      </p>
-      <p class="pj-note">Chaque jour de visite donne {motPas(sentier.regles.visite)}. Un jour manqué ne retire rien.</p>
+      <p data-testid="sentier-prochain">{avant > 0 ? `Encore ${avant} ${avant > 1 ? "jours" : "jour"} avant le cadeau : ${cadeau}. Un jour manqué ne retire rien.` : `Le cadeau de ${cadeau} est gagné.`}</p>
     </section>
   );
 }
 
-/** L'étal du jour : un objet de la boutique, moins cher aujourd'hui, à la carte claire de sa rareté. */
+/** L'étal du jour : un objet moins cher aujourd'hui, sur sa vraie carte. */
 function Etal({ sentier, onAcheter }: { sentier: MonSentier; onAcheter: () => void }) {
   const etal = sentier.etal;
   const ref = etal ? objetPayant(etal.emplacement, etal.objet) : null;
   if (!etal || !ref) return null;
   const raison = raisonEtalFerme(sentier, etal);
   return (
-    <section class="pj-bloc pj-etal jeu-panneau jeu-n9" aria-labelledby="sentier-etal-titre" data-testid="sentier-etal">
-      <Ruban t="Étal du jour" bleu id="sentier-etal-titre" />
-      <p class="pj-bloc-tete">
-        <Px t="Il change à minuit" couleur="doux" />
-      </p>
-      <div class="pj-etal-corps">
-        <div class="pj-etal-case">
-          <CaseMontree objet={ref.fiche} rarete={ref.fiche.rarete} vignette={vignetteDeLObjet(ref.emplacement, ref.objet)} fond={fondDeLObjet(ref.emplacement, ref.objet)} />
-          <Etiquette t={`-${sentier.regles.remise} %`} ton="rouge" dit={`${sentier.regles.remise} % moins cher`} classe="pj-remise" />
-        </div>
-        <div class="pj-etal-prix">
-          <PrixDuJeu valeur={etal.prix} classe="pj-prix" />
-          {/* Le prix de référence de la rareté : la remise se compte sur lui. */}
-          <span class="pj-ancien-prix">
-            Référence <span class="tnum">{etal.prix_boutique}</span>
-            <span class="sr-only"> statères</span>
-          </span>
-          {raison ? (
-            <p class="pj-raison" data-testid="sentier-etal-raison">
-              {raison}
-            </p>
-          ) : (
-            <BoutonDuJeu t="Acheter" dit={`Acheter ${ref.fiche.nom}`} onClick={onAcheter} testid="sentier-etal-acheter" />
-          )}
-        </div>
+    <section class="pp-bloc pp-etal" aria-labelledby="sentier-etal-titre" data-testid="sentier-etal">
+      <CarteDeCosmetique nom={ref.fiche.nom} rarete={ref.fiche.rarete} cle={fondDeLObjet(ref.emplacement, ref.objet)} dessin={vignetteDeLObjet(ref.emplacement, ref.objet)} sansBoite />
+      <div>
+        <h4 id="sentier-etal-titre">
+          <Px t="Étal du jour" couleur="creme" relief="cerne" />
+        </h4>
+        <Etiquette t={`-${sentier.regles.remise} %`} ton="rouge" dit={`${sentier.regles.remise} % moins cher`} />
+        <PrixDuJeu valeur={etal.prix} classe="pj-prix" />
+        {raison ? (
+          <p data-testid="sentier-etal-raison">{raison}</p>
+        ) : (
+          <BoutonDuJeu t="Acheter" dit={`Acheter ${ref.fiche.nom}`} onClick={onAcheter} testid="sentier-etal-acheter" />
+        )}
       </div>
     </section>
   );
@@ -392,8 +333,10 @@ type Ouverture = { recu: PalierReponse; carte: CarteDeScene; revele: boolean };
  * se remplit, l'étal du jour. Tout vient du serveur : l'écran ne compte aucun XP. Rien n'est du temps réel : l'heure du
  * dernier relevé des parties est écrite.
  */
-export default function LeSentier({ sentier: s, enTete }: { sentier: Sentier; enTete?: (tenue: Tenue | null) => ComponentChildren }) {
+export default function LeSentier({ sentier: s, enTete }: { sentier: Sentier; enTete?: (tenue: Tenue | null) => readonly { id: string; mot: string; /** Les gains qui attendent là. */ attend: number; contenu: ComponentChildren }[] }) {
   const [etal, setEtal] = useState(false);
+  // La route, ou un des chemins d'à côté (la semaine du guerrier, les premiers pas) : un seul à l'écran.
+  const [vue, setVue] = useState("route");
   const [ouverture, setOuverture] = useState<Ouverture | null>(null);
   const [occupe, setOccupe] = useState(false);
   const [probleme, setProbleme] = useState<string | null>(null);
@@ -486,6 +429,47 @@ export default function LeSentier({ sentier: s, enTete }: { sentier: Sentier; en
   const objetDeLEtal = sentier.etal ? objetPayant(sentier.etal.emplacement, sentier.etal.objet) : null;
   const rareteRecue = ouverture?.recu.objet.rarete;
 
+  const chemins = enTete?.(tenue) ?? [];
+  const ouvertAuSentier = chemins.find((c) => c.id === vue);
+  const onglets = chemins.length > 0 && (
+    <nav class="pp-onglets" aria-label="Le pass">
+      {[{ id: "route", mot: "La route", attend: 0 }, ...chemins].map((c) => (
+        <button key={c.id} type="button" aria-pressed={c.id === (ouvertAuSentier?.id ?? "route")} onClick={() => setVue(c.id)} data-testid={`pass-onglet-${c.id}`}>
+          <Px t={c.mot} couleur={c.id === (ouvertAuSentier?.id ?? "route") ? "encre" : "creme"} />
+          {c.attend > 0 && (
+            <b class="tnum">
+              {c.attend}
+              <span class="sr-only"> à prendre</span>
+            </b>
+          )}
+        </button>
+      ))}
+    </nav>
+  );
+  const pied = (
+    <>
+      <div class="pp-dock">
+        {saison && sentier.missions.length > 0 && <Missions sentier={sentier} />}
+        {saison && !saison.finie && <Calendrier sentier={sentier} />}
+        {saison && <Defi sentier={sentier} />}
+        <Etal sentier={sentier} onAcheter={() => setEtal(true)} />
+      </div>
+      <p class="pp-credit">
+        {saison && !saison.finie && (
+          <span data-testid="sentier-releve">Parties relevées toutes les 5 minutes environ{sentier.releve ? `, la dernière fois le ${instant(sentier.releve)}` : ""}.</span>
+        )}
+        {saison && sentier.defi && (
+          <span>
+            Carte de France : © OpenFront and Contributors,{" "}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" rel="license noopener">
+              CC BY-SA 4.0
+            </a>{" "}
+            (<a href={`${basePath()}/openfront/LISEZ-MOI.txt`}>source</a>).
+          </span>
+        )}
+      </p>
+    </>
+  );
   return (
     <div class="pass-jeu" style={route} data-testid="sentier">
       {probleme && (
@@ -496,9 +480,6 @@ export default function LeSentier({ sentier: s, enTete }: { sentier: Sentier; en
       <p class="form-success pj-message" role="status" data-testid="sentier-reussite">
         {reussite}
       </p>
-
-      {/* « Les premiers pas » d'un nouveau (27 décembre 2026, le pilote : « je veux qu'il soit dans le pass »). */}
-      {enTete?.(tenue)}
 
       {s.avant && (
         <section class="pj-avant jeu-panneau jeu-n9" aria-label={`Les boosters de la ${s.avant.nom.toLowerCase()}`} data-testid="pass-d-avant">
@@ -516,41 +497,23 @@ export default function LeSentier({ sentier: s, enTete }: { sentier: Sentier; en
         </section>
       )}
 
-      {saison ? (
-        <>
-          <RouteDuPass sentier={sentier} tenue={tenue} decor={decor} banniere={banniere?.nom ?? null} occupe={occupe} inventaire={inventaire} insigne={!!insigneObtenu} onPrendre={(p) => void prendre(p)} />
-        </>
+      {ouvertAuSentier ? (
+        <section class="rp-cadre pp-cadre pp-autre" aria-label={ouvertAuSentier.mot} data-chemin={ouvertAuSentier.id}>
+          {onglets}
+          <div class="pp-chemin">{ouvertAuSentier.contenu}</div>
+        </section>
+      ) : saison ? (
+        <RouteDuPass onglets={onglets} sentier={sentier} tenue={tenue} decor={decor} banniere={banniere?.nom ?? null} occupe={occupe} inventaire={inventaire} insigne={!!insigneObtenu} onPrendre={(p) => void prendre(p)}>
+          {pied}
+        </RouteDuPass>
       ) : (
-        <p class="pj-note pj-hors-saison jeu-bulle jeu-n9" data-testid="sentier-hors-saison">
-          Entre deux saisons : la prochaine n'a pas encore de date.
-        </p>
-      )}
-
-      <section class="pj-jour" aria-labelledby="sentier-aujourdhui">
-        <h3 id="sentier-aujourdhui" class="sr-only">
-          Aujourd'hui
-        </h3>
-        <div class="pj-grille">
-          {saison && sentier.missions.length > 0 && <Missions sentier={sentier} />}
-          {saison && !saison.finie && <Calendrier sentier={sentier} />}
-          {saison && <Defi sentier={sentier} />}
-          <Etal sentier={sentier} onAcheter={() => setEtal(true)} />
-        </div>
-        {saison && sentier.defi && (
-          <p class="pj-note pj-credit">
-            Carte de France : © OpenFront and Contributors, sous licence{" "}
-            <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" rel="license noopener">
-              CC BY-SA 4.0
-            </a>{" "}
-            (<a href={`${basePath()}/openfront/LISEZ-MOI.txt`}>source</a>).
+        <>
+          {onglets}
+          <p class="pj-note pj-hors-saison jeu-bulle jeu-n9" data-testid="sentier-hors-saison">
+            Entre deux saisons : la prochaine n'a pas encore de date.
           </p>
-        )}
-      </section>
-
-      {saison && !saison.finie && (
-        <p class="pj-note pj-releve" data-testid="sentier-releve">
-          Les parties sont relevées toutes les 5 minutes environ{sentier.releve ? `, la dernière fois le ${instant(sentier.releve)}` : ""}. Une journée se valide encore pendant 7 jours.
-        </p>
+          {pied}
+        </>
       )}
 
       {ouverture && recu && rareteRecue && (

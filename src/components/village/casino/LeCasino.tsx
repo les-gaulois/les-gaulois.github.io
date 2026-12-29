@@ -174,14 +174,15 @@ export default function LeCasino({ etatDuServeur, relire }: { etatDuServeur: Eta
           </SalleDePoker>
         )}
         {jeu && (
-          <div class="cas-table">
+          <SalleDePoker jeu={jeu.id}>
             <div class="cas-table-tete">
               <Bouton icone="retour" nom="Retour au hall du casino" classe="cas-retour" onClick={fermer} />
+              <Mots t={jeu.nom} couleur="creme" relief="ombre" p={3} dit={jeu.nom} />
               <Etiquette t={jeu.rend} ton="or" dit={jeu.rend} />
               {etat.god && <Etiquette t="Essai" ton="rouge" dit="Essai : rien n'est misé ni rendu" />}
             </div>
             {Jeu ? <Jeu key={`${ouvert}-${reprise}`} /> : <Bientot id={jeu.id} retour={fermer} />}
-          </div>
+          </SalleDePoker>
         )}
       </section>
     </ContexteDuCasino.Provider>

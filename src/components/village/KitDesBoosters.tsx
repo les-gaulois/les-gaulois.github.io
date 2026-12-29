@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useContext, useEffect, useRef } from "preact/hooks";
+import { useContext, useEffect, useMemo, useRef } from "preact/hooks";
 import { NOMS_DES_RARETES, paquet, rareteDeCarte, type SorteDeBooster } from "../../lib/jeu/boosters";
 import { urlDeLaPlanche, type CouleurDEcriture } from "../../lib/jeu/dans-la-page";
 import { nombreEcrit } from "../../lib/jeu/ecriture";
@@ -7,7 +7,7 @@ import { grille } from "../../lib/jeu/planche";
 import { stateres } from "../../lib/village/ecran-boutique";
 import { Etiquette, Px } from "../jeu/Pixels";
 import type { Album } from "../../lib/village/album-pochette";
-import { AlbumDePochette } from "./AlbumPochette";
+import { AlbumDePochette, DessinDeLAlbum } from "./AlbumPochette";
 import { IconeDeRarete, rareteDuRang } from "./IconeDeRarete";
 import { PochetteGagneeIci } from "./BoutiqueDialogue";
 
@@ -262,6 +262,9 @@ export function FicheDuBooster({
   lignes: readonly LigneDeChance[] | null;
   regle: ComponentChildren;
 }) {
+  // Les pièces les plus rares du booster, en vrais dessins : ce qu'on espère y trouver.
+  const pieces = useMemo(() => (album ? [...album.lireAlbum().elements].filter((e) => e.dessin && e.chance > 0).sort((a, b) => a.chance - b.chance) : []), [sorte]);
+  const dedans = pieces.filter((_, i) => i % Math.max(1, Math.floor(Math.min(pieces.length, 40) / 10)) === 0).slice(0, 10);
   const dessin = (
     <span class="bst-fiche-dessin">
       <Etiquette t={contenu} ton="bleu" dit={contenu} />
@@ -337,6 +340,16 @@ export function FicheDuBooster({
                       <Px t={l.chance} dit={l.chance} />
                     </>
                   )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {dedans.length > 0 && (
+            <ul class="bst-dedans" aria-label="Dans ce booster, parmi les plus rares">
+              {dedans.map((e) => (
+                <li key={e.id} data-rarete={e.rarete} title={e.nom}>
+                  <DessinDeLAlbum dessin={e.dessin} place={38} maximum={3} silhouette={false} class="" />
+                  <span class="sr-only">{e.nom}</span>
                 </li>
               ))}
             </ul>

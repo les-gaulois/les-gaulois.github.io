@@ -96,6 +96,7 @@ export function DefileDeCartes({
   onChoisir,
   onGeste,
   onActiver,
+  activerAuClic = false,
   forme,
   label,
   carte,
@@ -111,6 +112,8 @@ export function DefileDeCartes({
   onGeste?: (id: string) => void;
   /** Un appui sur la carte du milieu, ou Entrée et Espace sur la bande. */
   onActiver?: (id: string) => void;
+  /** Un appui sur une carte de côté l'active aussitôt. */
+  activerAuClic?: boolean;
   forme: FormeDuDefile;
   /** Le nom de la liste, pour les lecteurs d'écran (« Les bannières »). */
   label: string;
@@ -306,7 +309,10 @@ export function DefileDeCartes({
       if (e.type !== "pointerup") return;
       const carte = (e.target as Element | null)?.closest?.("[data-dc-index]");
       const i = carte ? Number(carte.getAttribute("data-dc-index")) : -1;
-      if (i >= 0 && i !== cibleVue.current) aller(i, true);
+      if (i >= 0 && i !== cibleVue.current) {
+        aller(i, true);
+        if (activerAuClic && cartes[i]) onActiver?.(cartes[i]!.id);
+      }
       else if (i >= 0 && onActiver && cartes[i]) onActiver(cartes[i]!.id);
       return;
     }

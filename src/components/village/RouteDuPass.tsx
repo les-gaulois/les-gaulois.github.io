@@ -16,6 +16,7 @@ import { ImageEnCases } from "./ImageEnCases";
 import InsigneDeSaison from "./InsigneDeSaison";
 import { BoosterDuPalier, Vignette, nombreDObjets } from "./Sentier";
 import type { DessinDuSentier } from "./SentierDessins";
+import { colonne, peindreLePays, portail, tempsQuIlFait, torche } from "./paysages-de-la-route";
 
 /**
  * Validé le 29 décembre 2026 : le pass est la route de la scène de l'accueil, qu'on parcourt. La plaine défile en trois
@@ -37,6 +38,7 @@ export function RouteDuPass({
   inventaire,
   insigne,
   onPrendre,
+  onglets,
   children,
 }: {
   sentier: MonSentier;
@@ -47,6 +49,7 @@ export function RouteDuPass({
   inventaire: readonly ObjetPossede[] | null;
   insigne: boolean;
   onPrendre: (p: PalierDuSentier) => void;
+  onglets?: ComponentChildren;
   children?: ComponentChildren;
 }) {
   const saison = sentier.saison!;
@@ -97,68 +100,32 @@ export function RouteDuPass({
   useToileDeScene(toile, HAUT, (o, x, W, H, t, ech) => {
     debut.current ??= t;
     const cam = (defile.current?.scrollLeft ?? 0) / ech;
-    const sol = H - Math.round(H * 0.2);
-    // Le ciel et la plaine, qui glissent moins vite que la route.
-    const f = o.fond("p5-plaine");
-    if (f.complete && f.naturalWidth) {
-      const k = Math.max(1, Math.ceil(H / 360));
-      const w = 640 * k;
-      const glisse = cam * 0.25 + t * 0.6;
-      for (let i = 0; i <= W / w + 1; i++) x.drawImage(f, Math.round(i * w - (glisse % w)), H - 360 * k, w, 360 * k);
-    }
-    // Les ombres des nuages passent sur les blés.
-    for (let i = 0; i < 3; i++) {
-      const X = ((((o.rn(i) * (W + 300) + t * (5 + i * 2) - cam * 0.4) % (W + 300)) + W + 300) % (W + 300)) - 150;
-      x.fillStyle = "#6b470c24";
-      x.beginPath();
-      x.ellipse(X, sol - 30 - i * 26, 90 + i * 20, 11, 0, 0, 7);
-      x.fill();
-    }
-    const terre = x.createLinearGradient(0, sol - 4, 0, H);
-    terre.addColorStop(0, "#d9ab63");
-    terre.addColorStop(0.5, "#b98244");
-    terre.addColorStop(1, "#8a5a2c");
-    x.fillStyle = terre;
-    x.fillRect(0, sol - 4, W, H - sol + 4);
-    // La part faite de la route : un tapis d'or jusqu'à lui.
-    const ici = Math.round(moi - cam);
-    x.fillStyle = "#ffcb3a";
-    x.fillRect(Math.round(-cam), sol, Math.max(0, ici + Math.round(cam)), 9);
-    x.fillStyle = "#fff1a8";
-    x.fillRect(Math.round(-cam), sol, Math.max(0, ici + Math.round(cam)), 1);
-    x.fillStyle = "#c98f12";
-    x.fillRect(Math.round(-cam), sol + 8, Math.max(0, ici + Math.round(cam)), 1);
-    const eclat = ((t * 60) % (moi + 60)) - 30;
-    x.fillStyle = "#ffffffb0";
-    if (eclat < moi) x.fillRect(Math.round(eclat - cam), sol + 1, 14, 7);
-    // Les pierres et les herbes du bord, qui se couchent au vent.
-    for (let i = 0; i < W / 46 + 2; i++) {
-      const q = Math.floor(cam / 46) + i;
-      x.fillStyle = "#7a4f27";
-      const X = Math.round(q * 46 - cam + o.rn(q) * 30);
-      const Y = Math.round(sol + 14 + o.rn(q + 3) * (H - sol - 20));
-      x.fillRect(X, Y + 1, 5, 2);
-      x.fillStyle = "#e6c79a";
-      x.fillRect(X, Y, 4, 2);
-    }
-    for (let i = 0; i < W / 4 + 2; i++) {
-      const q = Math.floor(cam / 4) + i;
-      const X = Math.round(q * 4 - cam);
-      const z = 4 + Math.round(o.rn(q) * 7);
-      const vent = Math.round(Math.sin(t * 1.6 + q * 0.12) * 1.4);
-      x.fillStyle = o.rn(q + 7) < 0.4 ? "#c98f2c" : o.rn(q + 7) < 0.75 ? "#e8b84a" : "#8fa83c";
-      x.fillRect(X, sol - 4 - z, 1, z);
-      x.fillRect(X + vent, sol - 6 - z, 2, 3);
-    }
-    // Une borne par palier ; derrière le booster à prendre, sa lumière tourne.
+    const route = { cam, moi, depart: DEPART, pas: PAS, paliers: saison.paliers, fin: Math.max(1, (defile.current?.scrollWidth ?? 0) / ech - W) };
+    const sol = peindreLePays(o, x, W, H, t, route);
+    const venu = arrete() ? 1 : Math.min(1, (t - debut.current) / VENUE);
+    const lui = moi - 110 * (1 - venu);
+    // Les colonnes de lumière d'abord, puis les bornes et leurs torches : elles s'allument quand il passe.
     sentier.paliers.forEach((p, i) => {
       const X = Math.round(DEPART + p.palier * PAS - cam);
-      if (X < -60 || X > W + 60) return;
+      if (X < -170 || X > W + 170) return;
       const col = o.COUL[raretes[i]!] ?? "#ffffff";
       const Y = sol - 82;
-      if (etats[i] === "a-prendre") o.rayons(x, X, Y, 58, t * 1.6, col, 0.7, 14);
-      o.lueur(x, X, Y, etats[i] === "a-prendre" ? 46 : 34, col, etats[i] === "pris" ? 0.2 : 0.5 + 0.12 * Math.sin(t * 2 + i));
-      if (p.palier === saison.paliers) o.rayons(x, X, Y, 72, t, "#ffd23f", 0.55, 16);
+      if (p.palier === saison.paliers) portail(o, x, X, sol, t);
+      else if (etats[i] === "a-prendre") {
+        o.rayons(x, X, Y, 60, t * 1.2, col, 0.5, 14);
+        colonne(o, x, X, sol, t, col);
+      } else if (etats[i] === "ferme") {
+        // Plus l'objet est rare, plus il brille au loin.
+        const rang = ["commun", "peu-commun", "epique", "mystique", "legendaire"].indexOf(raretes[i]!);
+        if (rang >= 2) colonne(o, x, X, sol, t, col, 0.12 + rang * 0.09);
+        for (let k = 0; k < 2 + rang * 2; k++) {
+          const an = t * 0.9 + (k / (2 + rang * 2)) * Math.PI * 2;
+          x.fillStyle = k % 2 ? col : "#ffffff";
+          x.fillRect(Math.round(X + Math.cos(an) * 22), Math.round(Y - 4 + Math.sin(an) * 26), 2, 2);
+        }
+      }
+      const X0 = DEPART + p.palier * PAS;
+      torche(o, x, X - 17, sol + 3, t, p.palier <= atteint ? Math.max(0, Math.min(1, (lui - X0 + 30) / 24)) : 0);
       o.borne(x, X, sol + 1, p.palier, p.palier <= atteint, 9);
     });
     // Le Gaulois : il arrive en marchant, puis attend, et saute de temps en temps.
@@ -186,14 +153,7 @@ export function RouteDuPass({
       if (u < 1) o.marcher(x, gaulois, X, Y, t * 3.2, {});
       else o.spr(x, gaulois, X, Y - saut - (Math.sin(t * 2.2) > 0.3 ? 1 : 0));
     }
-    // Le pollen dans la lumière.
-    for (let i = 0; i < 26; i++) {
-      const u = (t * 0.05 + o.rn(i)) % 1;
-      x.globalAlpha = Math.sin(u * Math.PI) * 0.9;
-      x.fillStyle = "#fff6da";
-      x.fillRect(Math.round((((o.rn(i + 4) * W + t * 9 - cam * 0.6) % W) + W) % W), Math.round(sol - 6 - u * (sol - 20) + Math.sin(t + i) * 4), 1 + (i % 2), 1);
-    }
-    x.globalAlpha = 1;
+    tempsQuIlFait(o, x, W, H, sol, t, route);
   });
 
   // On tire la route à la souris, comme on la fait défiler au doigt.
@@ -202,7 +162,7 @@ export function RouteDuPass({
   const objet = saison.objet ? objetPayant(saison.objet.emplacement, saison.objet.objet) : null;
   const pousser = (sens: number): void => defile.current?.scrollBy({ left: sens * PAS * e * 3, behavior: arrete() ? "auto" : "smooth" });
   return (
-    <section class="rp-cadre" aria-label={`La route de la ${saison.nom.toLowerCase()}`} data-testid="sentier-tete">
+    <section class="rp-cadre pp-cadre" aria-label={`La route de la ${saison.nom.toLowerCase()}`} data-testid="sentier-tete">
       <div class="rp-haut">
         <div class="rp-titre">
           <Px t="Pass" couleur="creme" relief="cerne" classe="rp-nom" muet />
@@ -255,6 +215,7 @@ export function RouteDuPass({
           </button>
         )}
       </div>
+      {onglets}
       {!sentier.peut_avancer && (
         <p class="pj-raison" data-testid="sentier-raison">
           {messageDuRefusDuSentier("not_validated")}

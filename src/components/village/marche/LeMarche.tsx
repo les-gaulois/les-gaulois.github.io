@@ -58,7 +58,7 @@ import { Pixels } from "../BoutiquePixels";
 import { BoutonDuJeu, PrixDuJeu, Ruban, SousTitre } from "../BoutiqueDuJeu";
 import { messageOf } from "../../compte/common";
 import { CarteDeCosmetique } from "../CarteDeCosmetique";
-import { Buste, Nom, tenueDe, useGauloisDuClan } from "../clan/gaulois";
+import { Buste, Nom, TeteDuGaulois, tenueDe, useGauloisDuClan } from "../clan/gaulois";
 import { DefileDeCartes, piedDuDefile, type CarteDuDefile } from "../DefileDeCartes";
 import { IconeDeRarete } from "../IconeDeRarete";
 import { CaseObjet, ImageDuCosmetique } from "../MarcheCase";
@@ -363,7 +363,6 @@ function LesObjets({ cours, une, vendeurs, doubles, montre, onMontrer, onOuvrir 
       .filter((o) => o.offres === 0)
       .sort((p, q) => activite(q) - activite(p) || combien(q.objet) - combien(p.objet));
   }, [enVente, rayon, lisibles, cours, doubles, une]);
-  const nombreEnVente = lisibles.filter((o) => o.offres > 0).length;
   // « En vente » ne montre que les rayons qui ont une offre ; celui qu'on regarde reste, même vidé par un achat.
   const rayons = [...EMPLACEMENTS_OBJETS, ...GENRES_DU_MARCHE].filter((e) => !enVente || e === rayon || lisibles.some((o) => o.offres > 0 && o.emplacement === e));
   const parId = new Map<string, Lisible>(montres.map((o) => [`${o.emplacement}/${o.objet}`, o]));
@@ -400,10 +399,6 @@ function LesObjets({ cours, une, vendeurs, doubles, montre, onMontrer, onOuvrir 
   const nomDuRayon = (e: EmplacementDuMarche): string => (estCosmetique({ emplacement: e }) ? NOMS_DES_GENRES[e as GenreDuMarche].des : NOMS_EMPLACEMENTS[e as Emplacement]);
   return (
     <section class="marche-objets jeu-panneau jeu-n9" aria-label="Les objets du marché" data-testid="marche-objets">
-      <div class="marche-filtre" role="group" aria-label="En vente ou non">
-        <BoutonDuJeu t={nombreEnVente > 0 ? `En vente ${fmtInt(nombreEnVente)}` : "En vente"} bleu={!enVente} presse={enVente} icone="action-marche" testid="marche-en-vente" onClick={() => onMontrer({ enVente: true, rayon: lisibles.some((o) => o.offres > 0 && o.emplacement === rayon) ? rayon : null })} />
-        <BoutonDuJeu t="Pas en vente" bleu={enVente} presse={!enVente} testid="marche-pas-en-vente" onClick={() => onMontrer({ enVente: false, rayon })} />
-      </div>
       <div class="marche-filtre" role="group" aria-label="Montrer un rayon">
         <BoutonDuJeu t="Tout" bleu={rayon !== null} presse={rayon === null} onClick={() => onMontrer({ enVente, rayon: null })} />
         {rayons.map((e) => (
@@ -779,6 +774,127 @@ function Miens({ miens, aujourdhui, occupe, onRetirer, onVendre }: { miens: MesE
   );
 }
 
+const TRIS = [
+  ["recent", "Les dernières"],
+  ["prix", "Les moins chères"],
+  ["rarete", "Les plus rares"],
+] as const;
+type Tri = (typeof TRIS)[number][0];
+const RANG: Readonly<Record<Rarete, number>> = { base: 0, commun: 1, "peu-commun": 2, epique: 3, mystique: 4, legendaire: 5, divin: 6, saison: 7 } as Record<Rarete, number>;
+
+/**
+ * Le fil des ventes : chaque vendeur parle une fois, ses objets sous son nom, la vraie carte dans un encart à la couleur de sa
+ * rareté. Acheter se confirme sur place ; « Son cours » ouvre la fiche.
+ */
+function LeFil({ cours, une, vendeurs, rayon, vendeur, tri, occupe, onOuvrir, onAcheter, onRetirer }: { cours: CoursDuMarche; une: readonly string[]; vendeurs: readonly Vendeur[]; rayon: EmplacementDuMarche | null; vendeur: string | null; tri: Tri; occupe: boolean; onOuvrir: (o: Lisible) => void; onAcheter: (v: Vendeur, nom: string) => void; onRetirer: (v: Vendeur) => void }) {
+  const [confirme, setConfirme] = useState<number | null>(null);
+  const maintenant = Date.now();
+  const enUne = (v: Vendeur): number => (une.includes(`${v.emplacement}/${v.objet}`) ? 1 : 0);
+  const triees = vendeurs
+    .filter((v) => (!rayon || v.emplacement === rayon) && (!vendeur || v.vendeur === vendeur))
+    .sort((a, b) => (tri === "prix" ? a.prix - b.prix : tri === "rarete" ? RANG[b.rarete] - RANG[a.rarete] : enUne(b) - enUne(a)) || b.expire_le.localeCompare(a.expire_le));
+  const messages = new Map<string, Vendeur[]>();
+  for (const v of triees) messages.set(v.vendeur, [...(messages.get(v.vendeur) ?? []), v]);
+  if (triees.length === 0) return <p class="mds-rien">{rayon ? "Rien en vente à ce rayon." : "Rien en vente pour l'instant."}</p>;
+  return (
+    <ol class="mds-fil" data-testid="marche-fil">
+      {[...messages].map(([nom, siennes]) => (
+        <li key={nom} class="mds-message">
+          <span class="mds-tete">
+            <TeteDuGaulois tenue={siennes[0]!.tenue} />
+          </span>
+          <div class="mds-corps">
+            <p class="mds-qui">
+              <b>{nom}</b> {siennes[0]!.a_moi && <span class="mds-toi">Toi</span>}
+              <span>{siennes.length > 1 ? `vend ${siennes.length} objets` : "vend un objet"}</span>
+            </p>
+            <ul class="mds-encarts">
+              {siennes.map((v) => {
+                const o = lisibleDe(cours, v);
+                const part = partDuPrixBoutique(v.prix, o.prixBoutique);
+                const autres = vendeurs.filter((x) => x.emplacement === v.emplacement && x.objet === v.objet).length - 1;
+                const pied = [RARETES[v.rarete].nom, "", placeDe(v)] as const;
+                return (
+                  <li key={v.id} class="mds-encart" data-rarete={v.rarete} style={`--c:${couleurDe(v.rarete)}`} data-testid="marche-offre">
+                    <button type="button" class="mds-carte" aria-label={`Voir le cours de « ${v.nom} »`} onClick={() => onOuvrir(o)}>
+                      {estCosmetique(v) ? (
+                        <CarteDeCosmetique nom={v.nom} rarete={v.rarete} cle={cleDuCosmetique(v)} dessin={null} effets={null} type={placeDe(v)} imagePleine image={<ImageDuCosmetique chose={v} />} pied={pied} sansBoite />
+                      ) : (
+                        <CarteDeCosmetique nom={v.nom} rarete={v.rarete} cle={cleDeLObjet(v.emplacement as Emplacement, v.objet)} dessin={vignetteDeLObjet(v.emplacement as Emplacement, v.objet)} pied={pied} sansBoite />
+                      )}
+                    </button>
+                    <div class="mds-infos">
+                      {enUne(v) > 0 && <Etiquette t="À la une" ton="or" />}
+                      <PrixDuJeu valeur={v.prix} classe="mds-prix" />
+                      <dl>
+                        {part !== null && (
+                          <div>
+                            <dt>Référence</dt>
+                            <dd class="tnum">{fmtInt(o.prixBoutique!)}</dd>
+                          </div>
+                        )}
+                        {derniereVente(o) && (
+                          <div>
+                            <dt>Dernière vente</dt>
+                            <dd class="tnum">{fmtInt(derniereVente(o)!.prix)}</dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt>Encore</dt>
+                          <dd>{finDeLOrdre(v.expire_le, maintenant).toLowerCase()}</dd>
+                        </div>
+                      </dl>
+                      <p class="mds-reactions">
+                        {o.demandes > 0 && (
+                          <button type="button" onClick={() => onOuvrir(o)}>
+                            <svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true">
+                              <path fill="currentColor" d="M2 0h3v1h1v1h1v3H6v1h1v1h1v1h1v1H8V8H7V7H6V6H5v1H2V6H1V5H0V2h1V1h1zM2 2v3h3V2z" />
+                            </svg>
+                            {o.demandes > 1 ? `${o.demandes} le cherchent` : "1 le cherche"}
+                          </button>
+                        )}
+                        {autres > 0 && <span>{autres > 1 ? `${autres} autres vendeurs` : "1 autre vendeur"}</span>}
+                      </p>
+                      <div class="mds-gestes">
+                        {v.a_moi ? (
+                          <BoutonDuJeu t="Retirer" bleu disabled={occupe} onClick={() => onRetirer(v)} />
+                        ) : confirme === v.id ? (
+                          <>
+                            <BoutonDuJeu t={`Payer ${fmtInt(v.prix)}`} disabled={occupe} dit={`Confirmer : acheter « ${v.nom} » pour ${stateres(v.prix)}`} onClick={() => (setConfirme(null), onAcheter(v, v.nom))} testid="marche-fil-payer" />
+                            <BoutonDuJeu t="Non" bleu onClick={() => setConfirme(null)} />
+                          </>
+                        ) : (
+                          <>
+                            <BoutonDuJeu t="Acheter" disabled={occupe} dit={`Acheter « ${v.nom} », ${stateres(v.prix)}`} onClick={() => setConfirme(v.id)} testid="marche-fil-acheter" />
+                            <BoutonDuJeu t="Son cours" bleu dit={`Voir le cours de « ${v.nom} »`} onClick={() => onOuvrir(o)} testid="marche-carte" />
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Un salon de la colonne de gauche. */
+function Salon({ nom, compte, ouvert, onClick, testid }: { nom: string; compte?: number; ouvert: boolean; onClick: () => void; testid?: string }) {
+  return (
+    <li>
+      <button type="button" class="mds-salon" aria-current={ouvert ? "page" : undefined} onClick={onClick} data-testid={testid}>
+        <i aria-hidden="true">#</i>
+        <span>{nom}</span>
+        {compte !== undefined && compte > 0 && <b class="tnum">{compte}</b>}
+      </button>
+    </li>
+  );
+}
+
 type EtatDuMarche = { kind: "lecture" } | { kind: "ferme"; message: string } | { kind: "pret"; cours: CoursDuMarche };
 
 /** L'écran du marché : la tête (bourse et volets), puis le volet ouvert ou la fiche de l'objet choisi. */
@@ -791,6 +907,9 @@ export function LeMarche() {
   const [ouvert, setOuvert] = useState<Lisible | null>(null);
   const [fiche, setFiche] = useState<FicheDuCours | null>(null);
   const [dit, setDit] = useState<Dit>(null);
+  const [tri, setTri] = useState<Tri>("recent");
+  // Un vendeur touché à droite : le fil ne montre que lui ; un second clic les remontre tous.
+  const [chez, setChez] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
   // La fenêtre « Vendre un objet » : l'inventaire relu à son ouverture (`null` : il n'a pas répondu, la fenêtre le dit).
   const [vente, setVente] = useState<{ boutique: BoutiqueLue | null; probleme: string | null } | null>(null);
@@ -965,73 +1084,166 @@ export function LeMarche() {
       titre?.focus({ preventScroll: true });
     });
   };
+  const aller = (v: Volet, vue: VueDuMarche = montre): void => {
+    setVolet(v);
+    setMontre(vue);
+    setOuvert(null);
+    setDit(null);
+    setChez(null);
+  };
+  const ouvertes = vendeurs ?? [];
+  const nomDuRayon = (e: EmplacementDuMarche): string => (estCosmetique({ emplacement: e }) ? NOMS_DES_GENRES[e as GenreDuMarche].des : NOMS_EMPLACEMENTS[e as Emplacement]).toLowerCase();
+  const rayons = [...EMPLACEMENTS_OBJETS, ...GENRES_DU_MARCHE].filter((e) => ouvertes.some((v) => v.emplacement === e));
+  const surLeFil = volet === "objets" && montre.enVente;
+  const titre = volet === "prix" ? "les-prix" : volet === "miens" ? "mes-échanges" : !montre.enVente ? "pas-en-vente" : montre.rayon ? nomDuRayon(montre.rayon) : "en-vente";
+  const parVendeur = new Map<string, Vendeur[]>();
+  for (const v of ouvertes) parVendeur.set(v.vendeur, [...(parVendeur.get(v.vendeur) ?? []), v]);
+  const cherches = cours.objets
+    .flatMap((o): Lisible[] => {
+      const chose = choseDuMarche(o.emplacement, o.objet);
+      return chose && o.demandes > 0 ? [{ ...o, ...chose, connu: true }] : [];
+    })
+    .sort((x, y) => y.demandes - x.demandes)
+    .slice(0, 5);
   return (
-    <div class="marche-jeu boutique-jeu" data-testid="marche-jeu">
-      <section class="marche-tete jeu-panneau jeu-n9" aria-labelledby="marche-titre">
-        <Ruban t="Le marché" niveau={3} id="marche-titre" icone="action-marche" />
+    <div class="marche-jeu mds" data-testid="marche-jeu">
+      <nav class="mds-salons" aria-label="Le marché">
+        <h3 id="marche-titre">
+          <Px t="Marché" couleur="creme" relief="cerne" />
+        </h3>
+        <div class="mds-liste">
+          <h4>En vente</h4>
+          <ul>
+            <Salon nom="en-vente" compte={ouvertes.length} ouvert={surLeFil && !montre.rayon} onClick={() => aller("objets", { enVente: true, rayon: null })} testid="marche-en-vente" />
+            {rayons.map((e) => (
+              <Salon key={e} nom={nomDuRayon(e)} compte={ouvertes.filter((v) => v.emplacement === e).length} ouvert={surLeFil && montre.rayon === e} onClick={() => aller("objets", { enVente: true, rayon: e })} />
+            ))}
+          </ul>
+          <h4>Le marché</h4>
+          <ul>
+            <Salon nom="pas-en-vente" ouvert={volet === "objets" && !montre.enVente} onClick={() => aller("objets", { enVente: false, rayon: null })} testid="marche-pas-en-vente" />
+            <Salon nom="les-prix" ouvert={volet === "prix"} onClick={() => aller("prix")} testid="marche-volet-prix" />
+          </ul>
+          <h4>Toi</h4>
+          <ul>
+            <Salon nom="mes-échanges" compte={(miens?.offres.length ?? 0) + (miens?.demandes.length ?? 0)} ouvert={volet === "miens"} onClick={() => aller("miens")} testid="marche-volet-miens" />
+          </ul>
+        </div>
         {miens && (
-          <p class="marche-bourse">
-            <PrixDuJeu valeur={miens.solde} classe="marche-bourse-solde" />
-            {miens.misDeCote > 0 && <Px t={`dont ${fmtInt(miens.misDeCote)} mis de côté`} couleur="doux" />}
+          <p class="mds-bourse">
+            <PrixDuJeu valeur={miens.solde} />
+            {miens.misDeCote > 0 && <small class="tnum">dont {fmtInt(miens.misDeCote)} mis de côté</small>}
           </p>
         )}
-        <nav class="marche-volets" aria-label="Le marché">
-          {(
-            [
-              ["objets", "Les objets", "action-marche"],
-              ["prix", "Les prix", "action-selection"],
-              ["miens", "Mes échanges", "action-vendre"],
-            ] as const
-          ).map(([v, t, icone]) => (
-            <BoutonDuJeu
-              key={v}
-              t={t}
-              bleu={volet !== v}
-              presse={volet === v}
-              icone={icone}
-              testid={`marche-volet-${v}`}
-              onClick={() => {
-                setVolet(v);
-                setOuvert(null);
-                setDit(null);
-              }}
-            />
-          ))}
-        </nav>
-        <BoutonDuJeu t="Vendre un objet" icone="action-vendre" disabled={occupe || !miens} testid="marche-vendre" onClick={() => void ouvrirLaVente()} />
-        {/* Ce que le dernier geste a fait, ou son refus, dans le panneau : jamais posé sur le paysage. */}
-        <p class="marche-dit" role="status" data-testid="marche-dit">
-          {dit?.probleme && <Etiquette t="Refusé" ton="rouge" dit="Refusé :" />}
-          {dit && <Px t={dit.texte} plie dit={dit.texte} />}
+      </nav>
+      <section class="mds-centre" aria-label={titre}>
+        <header class="mds-entete">
+          <h4>
+            <i aria-hidden="true">#</i> {titre}
+          </h4>
+          {surLeFil && !ouvert && (
+            <div role="group" aria-label="Ranger les ventes" class="sug-tri">
+              {TRIS.map(([id, mot]) => (
+                <button key={id} type="button" aria-pressed={tri === id} onClick={() => setTri(id)}>
+                  {mot}
+                </button>
+              ))}
+            </div>
+          )}
+          <small>Relu à {heureEnMots(cours.luLe)}</small>
+        </header>
+        <p class="mds-dit" role="status" data-probleme={dit?.probleme ? "" : undefined} data-testid="marche-dit">
+          {dit?.texte}
         </p>
-        <Px t={`Relu à ${heureEnMots(cours.luLe)}`} couleur="doux" classe="marche-lu" />
+        <div class="mds-defile">
+          {volet === "objets" &&
+            (ouvert ? (
+              <FicheDeLObjet key={`${ouvert.emplacement}/${ouvert.objet}`} cours={ouvert} fiche={fiche} vendeurs={vendeurs} depuis={cours.depuis} aujourdhui={cours.aujourdhui} occupe={occupe} onFermer={() => setOuvert(null)} onPrendre={prendre} onProposer={proposer} />
+            ) : montre.enVente && vendeurs ? (
+              <LeFil
+                cours={cours}
+                une={une}
+                vendeurs={vendeurs}
+                rayon={montre.rayon}
+                vendeur={chez}
+                tri={tri}
+                occupe={occupe}
+                onOuvrir={ouvrir}
+                onAcheter={(v, nom) => void agir("acheter_offre", { p_id: v.id }, () => `« ${nom} » est à toi, pour ${stateres(v.prix)}. ${ouIlAttend(v)}`)}
+                onRetirer={(v) => void agir("retirer_offre", { p_id: v.id }, () => `« ${v.nom} » te revient.`)}
+              />
+            ) : (
+              <LesObjets cours={cours} une={une} vendeurs={vendeurs} doubles={miens?.doubles ?? []} montre={montre} onMontrer={setMontre} onOuvrir={ouvrir} />
+            ))}
+          {volet === "prix" && <LesPrix cours={cours} />}
+          {volet === "miens" &&
+            (miens ? (
+              <Miens
+                miens={miens}
+                aujourdhui={cours.aujourdhui}
+                occupe={occupe}
+                onRetirer={retirer}
+                onVendre={(d) => {
+                  setVolet("objets");
+                  // Le prix d'aujourd'hui du double, que le serveur a dit avec lui : la fiche l'écrit avant d'avoir lu son cours.
+                  const lisible = lisibleDe(cours, { emplacement: d.emplacement, objet: d.objet, nom: d.nom, rarete: d.rarete });
+                  ouvrir({ ...lisible, prixBoutique: lisible.prixBoutique ?? d.prixReference });
+                }}
+              />
+            ) : (
+              <p class="mds-rien">{miensEnPanne ?? "Lecture de tes échanges"}</p>
+            ))}
+        </div>
+        <button type="button" class="mds-ecrire" disabled={occupe || !miens} onClick={() => void ouvrirLaVente()} data-testid="marche-vendre">
+          <i aria-hidden="true">+</i> Vendre un objet dans <b>#en-vente</b>
+        </button>
       </section>
-      {volet === "objets" &&
-        (ouvert ? (
-          <FicheDeLObjet key={`${ouvert.emplacement}/${ouvert.objet}`} cours={ouvert} fiche={fiche} vendeurs={vendeurs} depuis={cours.depuis} aujourdhui={cours.aujourdhui} occupe={occupe} onFermer={() => setOuvert(null)} onPrendre={prendre} onProposer={proposer} />
-        ) : (
-          <LesObjets cours={cours} une={une} vendeurs={vendeurs} doubles={miens?.doubles ?? []} montre={montre} onMontrer={setMontre} onOuvrir={ouvrir} />
-        ))}
-      {volet === "prix" && <LesPrix cours={cours} />}
-      {volet === "miens" &&
-        (miens ? (
-          <Miens
-            miens={miens}
-            aujourdhui={cours.aujourdhui}
-            occupe={occupe}
-            onRetirer={retirer}
-            onVendre={(d) => {
-              setVolet("objets");
-              // Le prix d'aujourd'hui du double, que le serveur a dit avec lui : la fiche l'écrit avant d'avoir lu son cours.
-              const lisible = lisibleDe(cours, { emplacement: d.emplacement, objet: d.objet, nom: d.nom, rarete: d.rarete });
-              ouvrir({ ...lisible, prixBoutique: lisible.prixBoutique ?? d.prixReference });
-            }}
-          />
-        ) : (
-          <section class="marche-miens jeu-panneau jeu-n9" aria-label="Mes échanges">
-            <Px t={miensEnPanne ?? "Lecture de vos échanges"} couleur={miensEnPanne ? "texte" : "doux"} plie classe="marche-vide" />
-          </section>
-        ))}
+      <aside class="mds-gens" aria-label="Les vendeurs et les objets cherchés">
+        <h4>Vendeurs · {parVendeur.size}</h4>
+        <ul>
+          {[...parVendeur].map(([nom, siennes]) => (
+            <li key={nom}>
+              <button
+                type="button"
+                aria-pressed={chez === nom}
+                onClick={() => {
+                  const deja = chez === nom;
+                  aller("objets", { enVente: true, rayon: null });
+                  setChez(deja ? null : nom);
+                }}
+              >
+                <span class="mds-tete">
+                  <TeteDuGaulois tenue={siennes[0]!.tenue} />
+                </span>
+                <span>
+                  <b>{nom}</b>
+                  <small>{siennes.length > 1 ? `${siennes.length} objets` : "1 objet"}</small>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {cherches.length > 0 && (
+          <>
+            <h4>Cherchés · {cherches.length}</h4>
+            <ul>
+              {cherches.map((o) => (
+                <li key={`${o.emplacement}/${o.objet}`}>
+                  <button type="button" onClick={() => (aller("objets", { enVente: true, rayon: null }), ouvrir(o))}>
+                    <span class="mds-objet" style={`--c:${couleurDe(o.rarete)}`}>
+                      <Vignette objet={o} place={34} />
+                    </span>
+                    <span>
+                      <b>{o.nom}</b>
+                      {o.meilleureDemande !== null && <small class="tnum">jusqu'à {fmtInt(o.meilleureDemande)}</small>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </aside>
       {vente && miens && (
         <DialogueVente boutique={vente.boutique} doubles={miens.doubles} offresOuvertes={miens.offres.length} offresMax={MARCHE_OFFRES_MAX} occupe={occupe} probleme={vente.probleme} onVendre={(chose, prix) => void mettreEnVente(chose, prix)} onFermer={() => setVente(null)} />
       )}

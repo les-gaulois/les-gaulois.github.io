@@ -20,6 +20,27 @@
   {
     "date": "2026-12-29",
     "kind": "ameliore",
+    "rank": "top",
+    "title": "Mon Gaulois tient sur un écran",
+    "body": "Le pass, le marché, les boosters, la forge et les jeux du casino s'ouvrent chacun sur une seule page, sur ordinateur. La semaine du guerrier devient une route qui change de pays à chaque jour gagné.",
+    "link": {
+      "href": "/village#sentier",
+      "label": "Ouvrir le pass"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "ameliore",
+    "title": "Des suggestions et des paris plus simples",
+    "body": "Écrivez votre idée ou posez votre pari dès l'arrivée, et voyez tout le reste en colonnes. L'équipe gauloise peut répondre à une idée, et changer sa réponse, à tout moment.",
+    "link": {
+      "href": "/village#conseil",
+      "label": "Proposer une idée"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "ameliore",
     "title": "Votre salle du trésor",
     "body": "« Mes statères » devient une scène : votre Gaulois devant son coffre, où partent vos statères, et chaque jour sur sa carte.",
     "link": {

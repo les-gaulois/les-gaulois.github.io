@@ -28,7 +28,7 @@ import { JETONS, caseGemme, jeton, type ValeurDeJeton } from "../../../lib/jeu/c
 import { nombreEcrit } from "../../../lib/jeu/ecriture";
 import type { CoupDeLaPalissade, TableDeLaPalissade } from "../../../lib/village/contrat-casino";
 import { etatDuPlafond, motsDuRefus, refusDuJeton, secondesAvantLaMinute } from "../../../lib/village/ecran-casino";
-import { anime, annoncerLeSolde, montrer, sansMouvement, useJour, useLargeurDuJeu } from "./commun";
+import { anime, annoncerLeSolde, montrer, sansMouvement, useJour, useHauteurDuJeu, useLargeurDuJeu } from "./commun";
 import { useCasino } from "./contexte";
 import { PanneauDuCroupier, useCroupier, type TonDeLaPlaque } from "./Croupier";
 import { FABRIQUE_DE_LA_PAGE, urlDeLaToile } from "./images";
@@ -75,7 +75,9 @@ export default function LaPalissade() {
   const sceneEl = useRef<HTMLDivElement>(null);
   const toile = useRef<HTMLCanvasElement>(null);
   const pupitre = useRef<HTMLDivElement>(null);
-  const W = useLargeurDuJeu(racine);
+  const place = useHauteurDuJeu();
+  // Le panneau tient dans la hauteur de la salle : il est à peine plus haut que large, et prend la moitié de la table.
+  const W = Math.min(useLargeurDuJeu(racine), Math.max(760, Math.floor(place / 0.56)));
   const jour = useJour();
   const { limites } = casino;
 

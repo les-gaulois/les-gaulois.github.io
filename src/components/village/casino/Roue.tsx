@@ -8,7 +8,7 @@ import { nombreEcrit } from "../../../lib/jeu/ecriture";
 import { PARIS_ROUE, chanceDeLaTable, voisinsSurLaRoue } from "../../../lib/village/casino/roue";
 import type { CoupDeLaRoue, MisesDeLaRoue } from "../../../lib/village/contrat-casino";
 import { couleurDuNumero, motsDuRefus, refusDuJeton } from "../../../lib/village/ecran-casino";
-import { anime, montrer, sansMouvement, useLargeurDuJeu } from "./commun";
+import { anime, montrer, sansMouvement, useHauteurDuJeu, useLargeurDuJeu } from "./commun";
 import { useCasino } from "./contexte";
 import { PanneauDuCroupier, useCroupier } from "./Croupier";
 import { Bouton, JetonPose, Mots, Pic, pluie } from "./Pieces";
@@ -159,6 +159,7 @@ export default function LaRoue() {
   const loupe = useRef<HTMLCanvasElement>(null);
   const tapis = useRef<HTMLDivElement>(null);
   const W = useLargeurDuJeu(racine);
+  const place = useHauteurDuJeu();
 
   const [enCours, setEnCours] = useState(false);
   const [gagne, setGagne] = useState(false);
@@ -232,7 +233,7 @@ export default function LaRoue() {
   };
 
   // La taille de la roue suit la largeur de la table (celle de la maquette : un tiers de la table, entre 360 et 620 pixels).
-  const dr = W >= 1240 ? pair(borne(Math.min(W * 0.34, 620), 360, 620)) : W >= 760 ? pair(borne(W * 0.38, 300, 440)) : pair(Math.min(W - 24, 330));
+  const dr = W >= 1240 ? pair(borne(Math.min(W * 0.36, place, 660), 360, 660)) : W >= 760 ? pair(borne(W * 0.38, 300, 440)) : pair(Math.min(W - 24, 330));
   // Rien n'est peint tant que la table n'a pas une vraie largeur.
   const R = W >= 120 ? Math.floor(dr / 4) - 2 : 0;
   useLayoutEffect(() => {
@@ -269,7 +270,7 @@ export default function LaRoue() {
     const wt = lt - 28;
     if (!vertical) {
       const cw = pair((wt - 24 - lw) / 12);
-      const ch = pair(borne(cw * 0.94, 44, 64));
+      const ch = pair(borne(cw * 0.94, 44, place > 600 && place < Infinity ? 84 : 64));
       return { cols: `repeat(12, ${cw}px) ${lw}px`, rows: `repeat(3, ${ch}px) 44px 44px`, petit: cw < 56 };
     }
     const lat = 62;

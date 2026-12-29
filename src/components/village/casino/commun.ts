@@ -163,6 +163,21 @@ export function useLargeurDuJeu(ref: RefObject<HTMLElement>): number {
   return w;
 }
 
+/**
+ * La hauteur qu'un jeu peut prendre sur un écran large, où il tient d'un seul tenant : la fenêtre moins la barre, la tête de
+ * la table et le comptoir. `Infinity` ailleurs : la page défile, seule la largeur compte.
+ */
+export function useHauteurDuJeu(): number {
+  const lire = (): number => (matchMedia("(min-width: 80rem) and (min-height: 40rem)").matches ? innerHeight - 290 : Infinity);
+  const [h, setH] = useState(lire);
+  useEffect(() => {
+    const change = (): void => setH(lire());
+    addEventListener("resize", change);
+    return () => removeEventListener("resize", change);
+  }, []);
+  return h;
+}
+
 /** Amène un élément en haut de l'écran, sous la barre du jeu (au lancer, quand la table est plus étroite que la scène). */
 export function montrer(el: HTMLElement | null): void {
   if (!el) return;
