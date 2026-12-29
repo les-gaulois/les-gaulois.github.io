@@ -1,16 +1,14 @@
 ---
 import Base from "../layouts/Base.astro";
-import CarteUtile from "../components/CarteUtile.astro";
 import Empty from "../components/Empty.astro";
 import PageHeader from "../components/PageHeader.astro";
 import ReadingNote from "../components/ReadingNote.astro";
-import { BANNIERES_MEMBRES_FILE, bannieresDuCache, fondsDesLignes } from "../lib/bannieres-joueurs";
+import LesPlusUtiles from "../components/utiles/LesPlusUtiles.tsx";
 import { fmtDayAndTime, fmtInt } from "../lib/format";
-import { gauloisDuSite, portraitDuGaulois } from "../lib/gaulois-site";
-import { tenueOf } from "../lib/gaulois-sprite";
+import { gauloisDeDepart } from "../lib/gaulois-montres";
+import { portraitDuGaulois } from "../lib/gaulois-site";
 import { PARTIES_MIN_DU_CLASSEMENT } from "../lib/rejeu/bilan";
 import { classementDuSite } from "../lib/rejeu/utiles-site";
-import { rareteDuCadre } from "../lib/village/vitrine";
 
 /**
  * « Les plus utiles » (demande du pilote, 17 novembre 2026 : un classement général du score d'utilité, « uniquement pour les
@@ -21,31 +19,29 @@ import { rareteDuCadre } from "../lib/village/vitrine";
  */
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const { lignes: classement, rangs, ids, mouvements, parties, depuis, fait } = classementDuSite();
-// La bannière que chaque membre a choisie pour son Gaulois, le fond de sa carte comme sur la liste des membres ; sans elle,
-// le haut de sa carte est une case pâle à points d'interrogation.
-const bannieres = fondsDesLignes(bannieresDuCache(BANNIERES_MEMBRES_FILE, ids.values()));
 const lignes = classement.map((l) => {
   const id = ids.get(l.nom)!;
   const portrait = portraitDuGaulois(id);
-  const tenue = portrait ? tenueOf(gauloisDuSite(), id) : null;
-  const mouvement = mouvements.get(l.nom) ?? null;
   return {
-    ...l,
+    nom: l.nom,
+    parties: l.parties,
     rang: rangs.get(l.nom)!,
-    // « Monte », « descend », « nouveau » au classement, ou rien à dire (même rang).
-    mouvement: mouvement === null ? { sens: "nouveau" as const, places: 0 } : mouvement > 0 ? { sens: "monte" as const, places: mouvement } : mouvement < 0 ? { sens: "descend" as const, places: -mouvement } : null,
+    valeurs: { utilite: l.utilite, ...l.axes, artillerie: l.artillerie },
+    titres: l.titres,
+    mouvement: mouvements.get(l.nom) ?? null,
     fiche: `${base}/membres/${encodeURIComponent(id)}`,
-    banniere: Object.hasOwn(bannieres, id) ? `${base}${bannieres[id]!.image}` : null,
-    portrait: portrait ? { ...portrait, image: `${base}${portrait.image}`, rarete: tenue ? rareteDuCadre(tenue) : null } : null,
+    portrait: portrait ? { image: `${base}${portrait.image}`, largeur: portrait.largeur, hauteur: portrait.hauteur } : null,
   };
 });
-/** Les cartes montrées d'emblée ; les suivantes dans un repli. */
-const PREMIERES = 12;
+const ombre = await gauloisDeDepart();
 ---
 
 <Base title="Les plus utiles" description="Les Gaulois les plus utiles du clan GAL dans les dernières parties : or produit, combat et dons, en parts de l'équipe.">
   <div class="wrap">
-    <PageHeader title="Les plus utiles" intro="Qui pèse le plus dans l'effort des Gaulois, en moyenne sur les dernières parties du clan.">
+    <PageHeader
+      title="Les plus utiles"
+      intro={lignes.length > 0 ? `Sur ${parties > 1 ? `les ${fmtInt(parties)} dernières parties` : "la dernière partie"}${depuis ? `, depuis le ${fmtDayAndTime(depuis)}` : ""}. 100, c'est la part moyenne d'un Gaulois.` : undefined}
+    >
       {fait && <p class="info-discrete tnum mt-2" data-testid="utiles-date">À jour du {fmtDayAndTime(fait)}.</p>}
     </PageHeader>
 
@@ -55,34 +51,12 @@ const PREMIERES = 12;
           Le classement paraît quand un membre au pseudo public a joué {PARTIES_MIN_DU_CLASSEMENT} parties récentes qui ont leur bilan.
         </Empty>
       ) : (
-        <section class="bilan bilan-vu" aria-labelledby="utiles-titre" data-testid="utiles-classement">
-          <h2 id="utiles-titre" class="sr-only">Le classement</h2>
-          <p class="info-discrete tnum">
-            Sur {parties > 1 ? `les ${fmtInt(parties)} dernières parties qui ont leur bilan` : "la dernière partie qui a son bilan"}
-            {depuis && `, depuis le ${fmtDayAndTime(depuis)}`}, pour les membres au pseudo public qui en ont joué {PARTIES_MIN_DU_CLASSEMENT} au moins. 100 : la part moyenne d'un Gaulois de la partie. La flèche : les places gagnées ou perdues avec les parties du jour.
-          </p>
-          <ol class="bilan-liste">
-            {lignes.slice(0, PREMIERES).map((l) => (
-              <CarteUtile l={l} />
-            ))}
-          </ol>
-          {/* La suite repliée (revue du 18 novembre 2026) : sur téléphone, le classement entier faisait treize écrans. */}
-          {lignes.length > PREMIERES && (
-            <details class="fold mt-4" data-testid="utiles-suite">
-              <summary>Voir les {fmtInt(lignes.length - PREMIERES)} suivants</summary>
-              <ol class="bilan-liste" start={PREMIERES + 1}>
-                {lignes.slice(PREMIERES).map((l) => (
-                  <CarteUtile l={l} />
-                ))}
-              </ol>
-            </details>
-          )}
-        </section>
+        <LesPlusUtiles client:load lignes={lignes} ombre={ombre} />
       )
     }
 
     <p class="mt-6">
-      <a class="link" href={`${base}/revoir`} data-testid="utiles-revoir">Quand une partie a son replay, son bilan est dessous, dans « Revoir une partie »</a>
+      <a class="ps-bouton" href={`${base}/revoir`} data-testid="utiles-revoir">Voir le bilan de chaque partie</a>
     </p>
 
     <ReadingNote page>

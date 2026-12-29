@@ -134,9 +134,16 @@ describe("le classement général", () => {
   const bilans = Array.from({ length: 5 }, (_, k) => bilan(k, [gaulois({ nom: "Fort", or: 300 }), gaulois({ nom: "Faible", or: 100 }), gaulois({ nom: "Passant", enPartie: true, or: 100 })]));
   it("fait la moyenne de l'utilité des membres au pseudo public qui ont assez de parties", () => {
     expect(classementGeneral(bilans)).toEqual([
-      { nom: "Fort", parties: 5, utilite: 180, axes: { economie: 180, combat: null, soutien: null }, titres: { economie: 5, combat: 0, soutien: 0 } },
-      { nom: "Faible", parties: 5, utilite: 60, axes: { economie: 60, combat: null, soutien: null }, titres: { economie: 0, combat: 0, soutien: 0 } },
+      { nom: "Fort", parties: 5, utilite: 180, axes: { economie: 180, combat: null, soutien: null }, titres: { economie: 5, combat: 0, soutien: 0, artillerie: 0 }, artillerie: null },
+      { nom: "Faible", parties: 5, utilite: 60, axes: { economie: 60, combat: null, soutien: null }, titres: { economie: 0, combat: 0, soutien: 0, artillerie: 0 }, artillerie: null },
     ]);
+  });
+  it("donne la moyenne de l'artillerie à part, sans toucher à l'utilité", () => {
+    const avec = bilans.map((b) => ({ ...b, gaulois: b.gaulois.map((g, i) => ({ ...g, detruites: [100, 300, 200][i]! })) }));
+    const [fort, faible] = classementGeneral(avec);
+    expect([fort!.artillerie, faible!.artillerie]).toEqual([50, 150]);
+    expect([fort!.titres.artillerie, faible!.titres.artillerie]).toEqual([0, 5]);
+    expect([fort!.utilite, faible!.utilite]).toEqual([180, 60]);
   });
   it("laisse de côté un pseudo de partie, un joueur sans nom, trop peu de parties et un pseudo écrit deux fois", () => {
     expect(classementGeneral(bilans.slice(0, 4))).toEqual([]);
@@ -149,7 +156,7 @@ describe("le classement général", () => {
 });
 
 describe("monte ou descend au classement", () => {
-  const ligne = (nom: string, utilite: number) => ({ nom, parties: 5, utilite, axes: { economie: utilite, combat: null, soutien: null }, titres: { economie: 0, combat: 0, soutien: 0 } });
+  const ligne = (nom: string, utilite: number) => ({ nom, parties: 5, utilite, axes: { economie: utilite, combat: null, soutien: null }, titres: { economie: 0, combat: 0, soutien: 0, artillerie: 0 }, artillerie: null });
   it("donne le même rang à utilité égale, et compte les places gagnées ou perdues", () => {
     const actuel = [ligne("A", 150), ligne("B", 120), ligne("C", 120), ligne("D", 90), ligne("E", 80)];
     const avant = [ligne("B", 140), ligne("A", 130), ligne("D", 100), ligne("C", 95)];

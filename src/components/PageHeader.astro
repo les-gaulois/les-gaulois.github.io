@@ -1,5 +1,6 @@
 ---
 import Invite from "./Invite.astro";
+import { sceneDeLaPage } from "../lib/scenes-des-pages";
 import { LETTRINE_TITRE, motLePlusLong } from "../lib/police/largeur";
 
 interface Props {
@@ -21,6 +22,8 @@ const hasLongWord = title.split(" ").some((word) => word.length >= 14);
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const path = Astro.url.pathname.replace(base, "").replace(/\/$/, "") || "/";
 const ownPrompt = Astro.slots.has("avant-titre");
+// Une page en grande scène commence par son titre : ni filet, ni invite de la machine (demande du pilote, 28 décembre 2026).
+const scene = sceneDeLaPage(Astro.routePattern) !== null;
 const hasInfos = Boolean(intro) || Astro.slots.has("default");
 // L'onciale de cases est plus large qu'Outfit : sur les pages ouvertes à tous, le titre se réduit juste assez pour que son
 // plus long mot tienne sur une ligne (« Confidentialité » sur un téléphone de 360 px), lettrine du premier mot comprise.
@@ -48,10 +51,12 @@ const titleClass = ["page-title", { "page-title-long": hasLongWord, "page-title-
      * grand, et à sa droite, quand la place le permet, l'introduction et la date ; sinon, elles passent dessous.
      */
     <header class="page-tete reveal pb-6 pt-6 md:pb-8 md:pt-8">
-      <div class="page-tete-ligne">
-        <span class="tribar" />
-        {ownPrompt ? <slot name="avant-titre" /> : <Invite path={path} />}
-      </div>
+      {!scene && (
+        <div class="page-tete-ligne">
+          <span class="tribar" />
+          {ownPrompt ? <slot name="avant-titre" /> : <Invite path={path} />}
+        </div>
+      )}
       <div class="page-tete-corps">
         <h1 class:list={titleClass} style={motEm}>
           {title}

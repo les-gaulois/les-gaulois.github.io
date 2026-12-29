@@ -5,15 +5,16 @@ import { fmtCount, fmtDay, fmtDec1, fmtGap, fmtInt, fmtPct, fmtRank, fmtScore, N
 import type { FaceOff } from "../lib/games";
 import { findClan, type RankedClan } from "../lib/stats";
 
-const ROWS: { label: string; value: (f: ClanFigures) => string }[] = [
-  { label: "Rang", value: (f) => fmtRank(f.rank) },
-  { label: "Score", value: (f) => fmtScore(f.score) },
-  { label: "Parties", value: (f) => fmtInt(f.games) },
-  { label: "Victoires", value: (f) => fmtInt(f.wins) },
-  { label: "Défaites", value: (f) => fmtInt(f.losses) },
-  { label: "Taux de victoire", value: (f) => fmtPct(f.rate) },
-  { label: "Victoires par défaite, pondérées", value: (f) => fmtScore(f.wlRatio) },
-  { label: "Joueurs du clan par partie", value: (f) => (f.playersPerGame === null ? NO_DATA : fmtDec1(f.playersPerGame)) },
+/** `poids` : ce que mesure la barre ; plus elle est longue, mieux c'est, sauf les défaites, qui ne disent que leur nombre. */
+const ROWS: { label: string; value: (f: ClanFigures) => string; poids: (f: ClanFigures) => number | null; neutre?: boolean }[] = [
+  { label: "Rang", value: (f) => fmtRank(f.rank), poids: (f) => 1 / f.rank },
+  { label: "Score", value: (f) => fmtScore(f.score), poids: (f) => f.score },
+  { label: "Parties", value: (f) => fmtInt(f.games), poids: (f) => f.games },
+  { label: "Victoires", value: (f) => fmtInt(f.wins), poids: (f) => f.wins },
+  { label: "Défaites", value: (f) => fmtInt(f.losses), poids: (f) => f.losses, neutre: true },
+  { label: "Taux de victoire", value: (f) => fmtPct(f.rate), poids: (f) => f.rate },
+  { label: "Victoires par défaite, pondérées", value: (f) => fmtScore(f.wlRatio), poids: (f) => f.wlRatio },
+  { label: "Joueurs du clan par partie", value: (f) => (f.playersPerGame === null ? NO_DATA : fmtDec1(f.playersPerGame)), poids: (f) => f.playersPerGame },
 ];
 
 
@@ -28,10 +29,12 @@ interface Props {
   inRace?: string[];
   /** L'ancre de la course dans la page. */
   raceHref?: string;
+  /** Le titre du bloc, à côté du choix du clan. */
+  titre: string;
 }
 
 /** Deux clans de la liste officielle, côte à côte. Rien n'est noté : le rang et le score sont ceux de la liste, et le reste se calcule à partir de ses chiffres. */
-export default function ClanCompare({ clans, tag, faceOffs, src, inRace = [], raceHref }: Props) {
+export default function ClanCompare({ clans, tag, faceOffs, src, inRace = [], raceHref, titre }: Props) {
   const me = useMemo(() => findClan(clans, tag), [clans, tag]);
   const [selected, setSelected] = useState(firstRival(clans, tag)?.clanTag ?? "");
   const [history, setHistory] = useState<ScoreHistory | null>(null);
@@ -66,45 +69,52 @@ export default function ClanCompare({ clans, tag, faceOffs, src, inRace = [], ra
 
   return (
     <div>
-      <label class="block max-w-sm" htmlFor="compare-clan">
-        <span class="mb-1 block text-sm font-semibold">Clan à comparer</span>
-        <select id="compare-clan" class="field" value={selected} onChange={(e) => setSelected(e.currentTarget.value)}>
-          {clans
-            .filter((c) => c.clanTag !== me.clanTag)
-            .map((c) => (
-              <option key={c.clanTag} value={c.clanTag}>{fmtRank(c.rank)} · [{c.clanTag}]</option>
-            ))}
-        </select>
-      </label>
-
-      <div class="mt-4 grid gap-4 lg:grid-cols-2">
-        <div class="panel !p-0">
-          <table class="data-table tnum w-full text-sm [overflow-wrap:break-word]" data-testid="compare-table">
-            <caption class="sr-only">Les chiffres de [{mine.tag}] et de [{theirs.tag}] dans la liste officielle</caption>
-            <thead>
-              <tr>
-                <th scope="col">Sur 90 jours</th>
-                <th scope="col" class="num">[{mine.tag}]</th>
-                <th scope="col" class="num">[{theirs.tag}]</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ROWS.map((row) => (
-                <tr key={row.label} data-testid="compare-row">
-                  <th scope="row" class="!text-sm !font-normal !normal-case !tracking-normal">{row.label}</th>
-                  <td class="num whitespace-nowrap font-semibold">{row.value(mine)}</td>
-                  <td class="num whitespace-nowrap font-semibold">{row.value(theirs)}</td>
-                </tr>
+      <div class="ps-tete">
+        <h2 id="compare-title" class="section-title scroll-mt-24">{titre}</h2>
+        <label htmlFor="compare-clan">
+          <span class="sr-only">Clan à comparer</span>
+          <select id="compare-clan" class="field" value={selected} onChange={(e) => setSelected(e.currentTarget.value)}>
+            {clans
+              .filter((c) => c.clanTag !== me.clanTag)
+              .map((c) => (
+                <option key={c.clanTag} value={c.clanTag}>{fmtRank(c.rank)}, [{c.clanTag}]</option>
               ))}
-            </tbody>
-          </table>
-        </div>
-        <div class="space-y-4">
+          </select>
+        </label>
+      </div>
+
+      <div class="ps-verre rv-compa">
+        <table class="tnum" data-testid="compare-table">
+          <caption class="sr-only">Les chiffres de [{mine.tag}] et de [{theirs.tag}] dans la liste officielle, sur 90 jours</caption>
+          <thead>
+            <tr>
+              <th scope="col">[{mine.tag}]</th>
+              <th scope="col"><span class="sr-only">Mesure</span></th>
+              <th scope="col">[{theirs.tag}]</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ROWS.map((row) => {
+              const a = row.poids(mine);
+              const b = row.poids(theirs);
+              const plus = Math.max(a ?? 0, b ?? 0) || 1;
+              const mieux = row.neutre || a === null || b === null || a === b ? null : a > b ? "nous" : "eux";
+              return (
+                <tr key={row.label} data-testid="compare-row" data-mieux={mieux}>
+                  <td style={{ "--w": `${((a ?? 0) / plus) * 100}%` }}><div><strong>{row.value(mine)}</strong><i aria-hidden="true" /></div></td>
+                  <th scope="row">{row.label}</th>
+                  <td style={{ "--w": `${((b ?? 0) / plus) * 100}%` }}><div><i aria-hidden="true" /><strong>{row.value(theirs)}</strong></div></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <div class="space-y-4 pt-5">
           {/* Une seule annonce, qui reste en place quand on change de clan : l'écart, ou le renvoi à la course qui l'écrit déjà. */}
           <div role="status">
             {raced ? (
               <p class="text-muted" data-testid="compare-gap-race">
-                L'écart avec [{theirs.tag}] est plus haut, dans <a href={raceHref}>la course avec nos voisins</a>.
+                L'écart avec [{theirs.tag}] est plus haut, dans <a href={raceHref}>nos voisins au classement</a>.
               </p>
             ) : (
               <p class="tnum font-display text-xl font-bold" data-testid="compare-gap">

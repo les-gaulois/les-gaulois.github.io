@@ -1,77 +1,93 @@
 ---
-import GauloisPortrait from "./GauloisPortrait.astro";
+import { NiveauEmblem } from "./NiveauEmblem";
 import ReadingNote from "./ReadingNote.astro";
 import { clan } from "../../config/clan";
 import { loadMembers } from "../lib/data";
-import { fmtCount } from "../lib/format";
+import { fmtCount, fmtInt } from "../lib/format";
+import { gauloisDeDepart } from "../lib/gaulois-montres";
 import { portraitDuGaulois } from "../lib/gaulois-site";
-import { tierRows, WIN_TIERS } from "../lib/paliers";
+import { accountLabel } from "../lib/niveau";
+import { tierOf, tierRows, WIN_TIERS, type TierRow } from "../lib/paliers";
+import type { StoredMember } from "../lib/schemas";
 
 interface Props {
-  /**
-   * « complet » (par défaut) : le bloc et ses précisions repliées, pour une page où il est seul. « bloc » : sans elles,
-   * quand la page les réunit dans son repli unique, en bas (Membres). « note » : ses seules précisions, sous son nom.
-   */
-  rendu?: "complet" | "bloc" | "note";
+  /** « bloc » : la scène. « note » : ses seules précisions, sous son nom, pour le repli unique de la page. */
+  rendu: "bloc" | "note";
 }
-const { rendu = "complet" } = Astro.props;
-const TITLE = "Les paliers du clan";
-// Les précisions ne s'écrivent qu'une fois : dans le bloc, ou seules (« note ») pour le repli unique de la page.
-const Wrapper = rendu === "note" ? Fragment : "section";
-// Le Gaulois de qui a créé le sien paraît devant son pseudo (`portraitDuGaulois`, src/lib/gaulois-site.ts).
+const { rendu } = Astro.props;
+const TITLE = "Les paliers de victoires";
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-const rows = tierRows(loadMembers()?.members ?? []);
-/** Au-delà, les pseudos d'un palier se replient : ils prendraient toute la page. */
-const OPEN_NAMES = 12;
+const list = loadMembers()?.members ?? [];
+const rows = tierRows(list);
+const ombre = await gauloisDeDepart();
 const profile = (publicId: string | null) => `${base}/membres/${encodeURIComponent(publicId ?? "")}`;
+const image = (id: string | null) => {
+  const p = portraitDuGaulois(id);
+  return p ? { ...p, image: `${base}${p.image}`, sans: false } : { ...ombre, sans: true };
+};
+/** À partir de ce palier, les marches du haut : peu de monde, tout le monde en grand, anonymes compris. */
+const EN_GRAND = 350;
+const grandes = rows.filter((r) => r.wins >= EN_GRAND);
+// Une pyramide : un palier au sommet, puis deux, puis trois par marche.
+const etages: { grande: boolean; paliers: TierRow[] }[] = [];
+for (let n = 1, i = 0; i < grandes.length; i += n, n = Math.min(3, n + 1)) etages.push({ grande: true, paliers: grandes.slice(i, i + n) });
+etages.push(...rows.filter((r) => r.wins < EN_GRAND).map((r) => ({ grande: false, paliers: [r] })));
+// Les plus victorieux d'abord : ce sont eux qu'on voit avant d'ouvrir le reste du palier.
+const gens = (row: TierRow, grande: boolean) =>
+  [...row.named, ...(grande ? list.filter((m) => !m.username && m.team && tierOf(m.team.wins) === row.wins) : [])].sort((a, b) => (b.team?.wins ?? 0) - (a.team?.wins ?? 0));
+const niveau = (m: StoredMember) => (m.account ? accountLabel(m.account) : "Niveau non visible");
 ---
 
 {
-  rows.length > 0 && (
-    <Wrapper class="stage stage-indigo reveal mb-section scroll-mt-24" id="paliers" aria-labelledby="tiers-title" data-testid="win-tiers">
-      {rendu !== "note" && (
-      <>
-      <h2 id="tiers-title" class="section-title">{TITLE}</h2>
-      <ul class="mt-6 space-y-3">
-        {rows.map((row) => (
-          <li class="panel grid gap-2 md:grid-cols-[13rem_1fr] md:gap-6" data-testid="win-tier">
-            <div>
-              <h3 class="tnum text-2xl" data-testid="win-tier-title">{fmtCount(row.wins, "victoire")}</h3>
-              <p class="tnum text-sm text-muted" data-testid="win-tier-count">{fmtCount(row.count, "membre")}</p>
-            </div>
-            <div class="min-w-0 text-sm">
-              {/* Des pseudos assez hauts pour le doigt : 32 px de haut au lieu de 17, l'écart entre les lignes est dans le lien. `.pseudo` leur donne l'allure des pseudos du site. */}
-              {row.named.length > 0 && row.named.length <= OPEN_NAMES && (
-                <ul class="-my-1.5 flex flex-wrap items-center gap-x-4">
-                  {row.named.map((m) => (
-                    <li class="min-w-0 [overflow-wrap:anywhere]"><a class="pseudo inline-flex items-center gap-1.5 py-1.5" href={profile(m.publicId)}><GauloisPortrait portrait={portraitDuGaulois(m.publicId)} />{m.username}</a></li>
-                  ))}
-                </ul>
-              )}
-              {row.named.length > OPEN_NAMES && (
-                <details class="fold">
-                  <summary>Voir les {row.named.length} pseudos</summary>
-                  <ul class="mt-0.5 flex flex-wrap items-center gap-x-4">
-                    {row.named.map((m) => (
-                      <li class="min-w-0 [overflow-wrap:anywhere]"><a class="pseudo inline-flex items-center gap-1.5 py-1.5" href={profile(m.publicId)}><GauloisPortrait portrait={portraitDuGaulois(m.publicId)} />{m.username}</a></li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-              {row.anonymous > 0 && <p class:list={["text-muted", row.named.length > 0 && "mt-1"]}>{row.named.length > 0 ? "Et " : ""}{fmtCount(row.anonymous, "membre")} sans pseudo public.</p>}
-            </div>
-          </li>
-        ))}
-      </ul>
-      </>
-      )}
-      {rendu !== "bloc" && (
-      <ReadingNote bloc={rendu === "note" ? TITLE : undefined}>
+  rows.length > 0 && (rendu === "note" ? (
+      <ReadingNote bloc={TITLE}>
         <p>
         Chaque membre figure une seule fois, à son plus haut palier de victoires en équipe sous le tag. Un palier compte des victoires, donc d'abord des parties jouées : il ne dit pas qui joue le mieux. Seuils choisis par le site, de {WIN_TIERS[0]} à {fmtCount(WIN_TIERS[WIN_TIERS.length - 1] ?? 0, "victoire")} : ils ne viennent pas du jeu. Parties publiques en équipe jouées avec le tag {clan.tag}, sans le classé, le FFA ni Humains contre Nations. Un membre sous le premier seuil n'apparaît pas ici.
       </p>
       </ReadingNote>
-      )}
-    </Wrapper>
-  )
+  ) : (
+    <section class="mt-section scroll-mt-24" id="paliers" aria-labelledby="tiers-title" data-testid="win-tiers">
+      <h2 id="tiers-title" class="section-title">{TITLE}</h2>
+      <p class="mb-sous">Sous chacun, le prestige de son compte OpenFront et son niveau.</p>
+      <div class="mb-escalier" data-escalier>
+        <canvas aria-hidden="true"></canvas>
+        {etages.map((etage) => (
+          <div class="mb-etage" data-grande={etage.grande ? "" : undefined}>
+            {etage.paliers.map((row) => (
+              <section class="mb-palier" data-testid="win-tier" data-replie={etage.grande ? undefined : ""}>
+                <ul>
+                  <li class="mb-fanion">
+                    <h3 data-testid="win-tier-title"><strong>{fmtInt(row.wins)}</strong> <span>{row.wins > 1 ? "victoires" : "victoire"}</span></h3>
+                    <p class="sr-only" data-testid="win-tier-count">{fmtCount(row.count, "membre")}</p>
+                  </li>
+                  {gens(row, etage.grande).map((m) => {
+                    const p = image(m.publicId);
+                    return (
+                      <li class="mb-marcheur" title={niveau(m)}>
+                        <img class:list={["ps-gaulois", { "ps-sans": p.sans }]} src={p.image} width={p.largeur} height={p.hauteur} style={`--l:${p.largeur}`} alt="" loading="lazy" decoding="async" />
+                        <span class="mb-plaque">
+                          <NiveauEmblem account={m.account} size="md" />
+                          {m.username ? <a class="pseudo" href={profile(m.publicId)}>{m.username}</a> : <i>Anonyme</i>}
+                          {etage.grande && <small class="tnum">{fmtInt(m.team?.wins ?? 0)} victoires</small>}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {!etage.grande && (
+                  <p class="mb-pied">
+                    <button type="button" hidden></button>
+                    {row.anonymous > 0 && <span>{row.named.length > 0 ? "et " : ""}{fmtInt(row.anonymous)} sans pseudo public</span>}
+                  </p>
+                )}
+              </section>
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
+  ))
 }
+<script>
+  import "../scripts/escalier";
+</script>

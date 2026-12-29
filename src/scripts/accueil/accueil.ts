@@ -41,14 +41,3 @@ if (voyage && chiffres) {
   );
   approche.observe(voyage);
 }
-
-// Les pierres du podium poussent quand on y arrive.
-const marches = document.querySelector(".ac-marches");
-if (marches && !fige()) {
-  marches.setAttribute("data-attend", "");
-  new IntersectionObserver((e, o) => {
-    if (!e.at(-1)!.isIntersecting) return;
-    o.disconnect();
-    marches.setAttribute("data-attend", "vu");
-  }).observe(marches);
-}

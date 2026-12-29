@@ -159,7 +159,9 @@ export interface LigneDuClassement {
   /** La moyenne de chaque axe, à la même échelle que l'utilité (100 : la part moyenne) ; `null` : jamais compté. */
   axes: Record<Axe, number | null>;
   /** Le nombre de parties où il a porté chaque titre. */
-  titres: Record<Axe, number>;
+  titres: Record<Titre, number>;
+  /** La moyenne de sa part d'artillerie, à la même échelle ; elle ne compte pas dans l'utilité. `null` : jamais comptée. */
+  artillerie: number | null;
 }
 
 /** Les parties qu'il faut, au moins, pour entrer au classement général : une seule bonne partie n'y suffit pas. */
@@ -172,16 +174,16 @@ export const PARTIES_MIN_DU_CLASSEMENT = 5;
  * égalité : le plus de parties, puis l'ordre des noms.
  */
 export function classementGeneral(bilans: readonly BilanALEcran[], partiesMin = PARTIES_MIN_DU_CLASSEMENT, unSeulMembre: (nom: string) => boolean = () => true): LigneDuClassement[] {
-  const cumul = new Map<string, { utilites: number[]; axes: Record<Axe, number[]>; titres: Record<Axe, number> }>();
+  const cumul = new Map<string, { utilites: number[]; axes: Record<Titre, number[]>; titres: Record<Titre, number> }>();
   for (const bilan of bilans) {
     const scores = scoresDuBilan(bilan.gaulois);
     bilan.gaulois.forEach((g, i) => {
       const s = scores[i]!;
       // Un pseudo écrit deux fois dans la même partie ne désigne personne.
       if (g.nom === null || g.enPartie || s.utilite === null || !unSeulMembre(g.nom) || bilan.gaulois.filter((x) => x.nom === g.nom && !x.enPartie).length !== 1) return;
-      const c = cumul.get(g.nom) ?? { utilites: [], axes: { economie: [], combat: [], soutien: [] }, titres: { economie: 0, combat: 0, soutien: 0 } };
+      const c = cumul.get(g.nom) ?? { utilites: [], axes: { economie: [], combat: [], soutien: [], artillerie: [] }, titres: { economie: 0, combat: 0, soutien: 0, artillerie: 0 } };
       c.utilites.push(s.utilite);
-      for (const a of AXES) {
+      for (const a of TITRES) {
         const p = s.parts[a];
         if (p !== null) c.axes[a].push(p * bilan.gaulois.length * 100);
         if (s.titres.includes(a)) c.titres[a]++;
@@ -193,7 +195,7 @@ export function classementGeneral(bilans: readonly BilanALEcran[], partiesMin = 
   for (const [nom, c] of cumul) {
     if (c.utilites.length < partiesMin) continue;
     const moy = (v: number[]) => (v.length > 0 ? Math.round(v.reduce((t, x) => t + x, 0) / v.length) : null);
-    lignes.push({ nom, parties: c.utilites.length, utilite: moy(c.utilites)!, axes: { economie: moy(c.axes.economie), combat: moy(c.axes.combat), soutien: moy(c.axes.soutien) }, titres: c.titres });
+    lignes.push({ nom, parties: c.utilites.length, utilite: moy(c.utilites)!, axes: { economie: moy(c.axes.economie), combat: moy(c.axes.combat), soutien: moy(c.axes.soutien) }, titres: c.titres, artillerie: moy(c.axes.artillerie) });
   }
   return lignes.sort((a, b) => b.utilite - a.utilite || b.parties - a.parties || a.nom.localeCompare(b.nom, "fr"));
 }

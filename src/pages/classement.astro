@@ -4,10 +4,12 @@ import DataStatus from "../components/DataStatus.astro";
 import Empty from "../components/Empty.astro";
 import PageHeader from "../components/PageHeader.astro";
 import ReadingNote from "../components/ReadingNote.astro";
+import Marches from "../components/scene/Marches.astro";
 import LeaderboardTable from "../components/LeaderboardTable.tsx";
 import { clan } from "../../config/clan";
 import { loadLeaderboard, loadMeta } from "../lib/data";
-import { fmtDate, fmtScore } from "../lib/format";
+import { fmtDate, fmtInt } from "../lib/format";
+import { gauloisDeTete } from "../lib/gaulois-montres";
 import { MAX_AGE_HOURS } from "../lib/freshness";
 import { findClan, neighbours, withOfficialRanks } from "../lib/stats";
 
@@ -16,10 +18,14 @@ const leaderboard = loadLeaderboard();
 const clans = leaderboard ? withOfficialRanks(leaderboard.clans) : [];
 const me = findClan(clans, clan.tag);
 const near = neighbours(clans, clan.tag);
+const points = (ecart: number) => {
+  const p = Math.round(ecart);
+  return `${fmtInt(p)} ${p > 1 ? "points" : "point"}`;
+};
 ---
 
 <Base title="Classement" description="Classement officiel des clans OpenFront et position du clan GAL.">
-  <div class="wrap">
+  <div class="wrap cl-page">
     <PageHeader title="Classement">
       <div class="mt-4">
         <DataStatus state={meta.leaderboard} maxAgeHours={MAX_AGE_HOURS.leaderboard} asOf={leaderboard?.end} asOfLabel="Classement arrêté au" />
@@ -33,36 +39,11 @@ const near = neighbours(clans, clan.tag);
       ) : (
         <>
           {me && near ? (
-            <section class="kpi-row reveal mb-section" aria-label={`Position de ${clan.tag}`}>
-              {/* Les trois chiffres en très grand, sans case : un filet à gauche de chacun, blanc pour la place du clan. */}
-              <div class="kpi kpi-accent">
-                <p class="kpi-label">Position de [{clan.tag}]</p>
-                <p class="kpi-value kpi-value-xl">{me.rank}{me.rank === 1 ? "er" : "e"}</p>
-                <p class="kpi-hint tnum">Score {fmtScore(me.weightedWins)}</p>
-              </div>
-              <div class="kpi" data-testid="gap-above">
-                <p class="kpi-label">Écart avec le clan au-dessus</p>
-                {near.above ? (
-                  <>
-                    <p class="kpi-value kpi-value-xl">{fmtScore(near.above.gap)}</p>
-                    <p class="kpi-hint">derrière [{near.above.clan.clanTag}]</p>
-                  </>
-                ) : (
-                  <p class="mt-2 font-display text-lg font-bold">Aucun : {clan.tag} est premier</p>
-                )}
-              </div>
-              <div class="kpi" data-testid="gap-below">
-                <p class="kpi-label">Écart avec le clan en dessous</p>
-                {near.below ? (
-                  <>
-                    <p class="kpi-value kpi-value-xl">{fmtScore(near.below.gap)}</p>
-                    <p class="kpi-hint">devant [{near.below.clan.clanTag}]</p>
-                  </>
-                ) : (
-                  <p class="mt-2 font-display text-lg font-bold">Aucun : {clan.tag} est dernier de la liste</p>
-                )}
-              </div>
-            </section>
+            <>
+              <p class="cl-ecart" data-testid="gap-above">{near.above ? <><strong>{points(near.above.gap)}</strong> à prendre à [{near.above.clan.clanTag}] pour être {me.rank - 1 === 1 ? "1er" : `${me.rank - 1}e`}</> : <>[{clan.tag}] est premier</>}</p>
+              <p class="cl-ecart cl-ecart-bas" data-testid="gap-below">{near.below ? <><strong>{points(near.below.gap)}</strong> d'avance sur [{near.below.clan.clanTag}]</> : <>Aucun clan derrière dans la liste</>}</p>
+              <Marches clans={clans} porteurs={gauloisDeTete(3)} />
+            </>
           ) : (
             <p class="mb-6 font-semibold text-warn">
               [{clan.tag}] ne figure pas dans la liste officielle : le clan est hors classement.

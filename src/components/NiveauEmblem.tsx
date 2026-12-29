@@ -8,20 +8,21 @@ import type { AccountLevel } from "../lib/schemas";
  * Rendu au build sur les fiches, dans le navigateur pour la liste des membres.
  */
 
-export function NiveauEmblem({ account, size = "sm" }: { account: AccountLevel; size?: "xs" | "sm" | "lg" }) {
-  const lit = segmentColors(account);
-  const color = prestigeColor(account);
+export function NiveauEmblem({ account, size = "sm" }: { account: AccountLevel | null; size?: "xs" | "sm" | "md" | "lg" }) {
+  const lit = account ? segmentColors(account) : [];
+  const color = account ? prestigeColor(account) : "var(--color-line)";
   // « xs » : à côté d'un nom, dans une ligne du fil « Entre Gaulois » de « Revoir une partie ».
-  const px = size === "lg" ? 96 : size === "xs" ? 18 : 28;
+  // « md » : dans une carte de membre, le niveau au milieu ; « ? » quand la liste officielle ne le donne pas.
+  const px = size === "lg" ? 96 : size === "md" ? 54 : size === "xs" ? 18 : 28;
   return (
     <svg viewBox="0 0 100 100" width={px} height={px} aria-hidden="true" focusable="false" class="shrink-0 text-white">
       <polygon points={EMBLEME_HEXAGONE} fill="var(--color-surface-2)" stroke={color} stroke-width="4" stroke-linejoin="round" />
       {EMBLEME_CRANS.map((d, i) => (
         <path key={i} d={d} fill="none" stroke={lit[i] ?? "var(--color-line)"} stroke-width="8" />
       ))}
-      {size === "lg" && (
-        <text x="50" y="52" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-size={account.level >= 100 ? 26 : 32} font-weight="800" class="font-display">
-          {account.level}
+      {(size === "lg" || size === "md") && (
+        <text x="50" y="52" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-size={account && account.level >= 100 ? 26 : 32} font-weight="800" class="font-display">
+          {account ? account.level : "?"}
         </text>
       )}
     </svg>

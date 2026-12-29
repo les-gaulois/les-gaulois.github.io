@@ -1,73 +1,57 @@
 ---
-import DataStatus from "./DataStatus.astro";
 import ReadingNote from "./ReadingNote.astro";
 import { clan } from "../../config/clan";
 import { loadMeta, loadRanked } from "../lib/data";
 import { fmtInt } from "../lib/format";
-import { MAX_AGE_HOURS } from "../lib/freshness";
+import { gauloisDeDepart } from "../lib/gaulois-montres";
 import { RANKED_MODES, RANKED_TOP } from "../lib/ranked";
 
 interface Props {
-  /**
-   * « complet » (par défaut) : le bloc, ses précisions repliées et sa date, pour une page où il est seul. « bloc » : sans
-   * elles, quand la page les réunit (la date dans son en-tête, les précisions dans son repli unique, en bas : Membres).
-   * « note » : ses seules précisions, sous son nom, pour ce repli.
-   */
-  rendu?: "complet" | "bloc" | "note";
+  /** « bloc » : la scène. « note » : ses seules précisions, sous son nom, pour le repli unique de la page. */
+  rendu: "bloc" | "note";
 }
-const { rendu = "complet" } = Astro.props;
-const TITLE = "Membres présents au classé";
-// Les précisions ne s'écrivent qu'une fois : dans le bloc, ou seules (« note ») pour le repli unique de la page.
-const Wrapper = rendu === "note" ? Fragment : "section";
+const { rendu } = Astro.props;
+const TITLE = "Dans les 100 premiers du classé";
 const meta = loadMeta();
 const ranked = loadRanked();
+const ombre = await gauloisDeDepart();
+const NOMS = { "1v1": "1 contre 1", "2v2": "2 contre 2", ffa: "Seul contre tous" } as const;
 ---
 
 {
-  (ranked || meta.ranked.lastError) && (
-    <Wrapper class="stage stage-wine reveal mt-6 scroll-mt-24" id="classe" aria-labelledby="ranked-title" data-testid="ranked-block">
-      {rendu !== "note" && (
-      <>
-      <h2 id="ranked-title" class="section-title">{TITLE}</h2>
-      {/* Le classé est à part : une ligne le dit, le reste est replié. */}
-      <p class="mt-4 max-w-3xl text-lg text-muted">Classement individuel, hors score du clan.</p>
-      {
-        ranked ? (
-          <ul class="mt-6 grid grid-cols-3 gap-x-4 gap-y-2 md:gap-x-8">
-            {RANKED_MODES.map(({ key, label }) => {
-              const mode = ranked.modes[key];
-              return (
-                <li class="panel max-md:!pt-3" data-testid="ranked-mode">
-                  <h3 class="text-xl md:text-2xl">{label}</h3>
-                  {mode.listed === 0 ? (
-                    <p class="mt-2 font-display text-base font-bold md:text-lg">Pas de données</p>
-                  ) : (
-                    <>
-                      <p class="tnum mt-2 font-display text-3xl font-extrabold md:text-4xl" data-testid="ranked-members">{fmtInt(mode.members)}</p>
-                      <p class="tnum mt-1 text-xs text-muted md:text-sm">{mode.members > 1 ? "membres" : "membre"} au moins, sur les {fmtInt(mode.listed)} premières places</p>
-                      <p class="tnum mt-1 text-xs text-muted md:text-sm" data-testid="ranked-top">dont {fmtInt(mode.top)} sur les {RANKED_TOP} premières</p>
-                    </>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p class="mt-6 font-display text-lg font-bold">Pas de données</p>
-        )
-      }
-      </>
-      )}
-      {rendu !== "bloc" && (
-      <ReadingNote bloc={rendu === "note" ? TITLE : undefined}>
+  (ranked || meta.ranked.lastError) && (rendu === "note" ? (
+      <ReadingNote bloc={TITLE}>
         <p>Combien de membres de [{clan.tag}] figurent au classement officiel de chaque mode classé d'OpenFront. Ce classement est individuel et à part : il ne compte pas dans le score du clan, et il ne dit pas sous quel tag ces parties ont été jouées. Seuls les membres avec un pseudo public sont reconnus : ces nombres sont donc des minimums.</p>
       </ReadingNote>
+  ) : (
+    <section class="reveal mt-section scroll-mt-24" id="classe" aria-labelledby="ranked-title" data-testid="ranked-block">
+      <h2 id="ranked-title" class="section-title">{TITLE}</h2>
+      {/* Le classé est à part : une ligne le dit, le reste est replié. */}
+      <p class="mb-sous">Classement individuel, hors score du clan.</p>
+      {ranked ? (
+        <ul class="mb-classe">
+          {RANKED_MODES.map(({ key }) => {
+            const mode = ranked.modes[key];
+            return (
+              <li class="ps-verre" data-testid="ranked-mode">
+                <h3>{NOMS[key]}</h3>
+                {mode.listed === 0 ? (
+                  <p>Pas de données</p>
+                ) : (
+                  <>
+                    <strong class="tnum" data-testid="ranked-members">{fmtInt(mode.members)}</strong>
+                    <p class="tnum">Gaulois au moins, sur les {fmtInt(mode.listed)} premières places</p>
+                    <p class="tnum" data-testid="ranked-top">dont {fmtInt(mode.top)} sur les {RANKED_TOP} premières</p>
+                    <div aria-hidden="true">{Array.from({ length: mode.members }, (_, i) => <i data-or={i < mode.top ? "" : undefined} style={`--im: url("${ombre.image}")`} />)}</div>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p class="card p-5 font-display text-lg font-bold">Pas de données</p>
       )}
-      {rendu === "complet" && (
-        <div class="mt-4">
-          <DataStatus state={meta.ranked} maxAgeHours={MAX_AGE_HOURS.ranked} />
-        </div>
-      )}
-    </Wrapper>
-  )
+    </section>
+  ))
 }

@@ -13,9 +13,11 @@ import EnTete from "../components/EnTete.astro";
 import AppelsGaulois from "../components/compte/AppelsGaulois";
 import GauloisCompagnon from "../components/GauloisCompagnon.astro";
 import PlayerViewBar from "../components/PlayerViewBar";
+import FondDeScene from "../components/FondDeScene.astro";
 import SectionNav from "../components/SectionNav.astro";
 import { SECTIONS } from "../lib/nav";
 import { feuillesDeLaPage } from "../lib/feuilles";
+import { sceneDeLaPage } from "../lib/scenes-des-pages";
 import { loadMeta, loadNouveautes } from "../lib/data";
 import { fmtDateTime } from "../lib/format";
 import { newsMarker } from "../lib/nouveautes";
@@ -55,6 +57,8 @@ interface Props {
 }
 const { title, description = `${clan.tagline} Classement, progression, membres et activité du clan.`, noindex = false, theme, ambiance, largeur, image, imageAlt, cadre } = Astro.props;
 const jeu = cadre === "jeu";
+// Une page en grande scène (29 décembre 2026) : un paysage du jeu derrière elle, blocs marine et titres en « GAL Pixels ».
+const scene = sceneDeLaPage(Astro.routePattern);
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const fullTitle = title ? `${title} · [${clan.tag}] ${clan.name}` : `[${clan.tag}] ${clan.name} · Clan OpenFront`;
@@ -71,7 +75,8 @@ const nouveautesMarker = newsMarker(loadNouveautes());
 const lettresOnciale = !["/qg", "/direction"].includes(path);
 // La barre du navigateur en thème clair : le fond de la page (blanc, à peine bleuté au QG, à peine rosé à la Direction).
 const themeColorClair = theme === "rouge" ? (ambiance === "console" ? "#FFF9F9" : "#FFFFFF") : ambiance === "console" && !lettresOnciale ? "#F6F8FD" : "#FFFFFF";
-const onciale = lettresOnciale
+// Une page en scène écrit tout en « GAL Pixels » : elle ne charge pas l'onciale.
+const onciale = lettresOnciale && !scene
   ? [
       { famille: "GAL Onciale", url: `${base}/generated/polices/onciale.woff2` },
       { famille: "GAL Onciale Cases", url: `${base}/generated/polices/onciale-cases.woff2` },
@@ -96,6 +101,7 @@ const feuilles = feuillesDeLaPage(Astro.routePattern).map((fichier) => {
   data-largeur={largeur}
   data-lettres={lettresOnciale ? "onciale" : undefined}
   data-ecran={cadre}
+  data-scene={scene ? "" : undefined}
 >
   <head>
     <meta charset="utf-8" />
@@ -195,10 +201,12 @@ const feuilles = feuillesDeLaPage(Astro.routePattern).map((fichier) => {
     <EnTete path={path} marqueur={nouveautesMarker} />
     )}
 
-    <main id="contenu" class="flex-1">
+    {scene && <FondDeScene {...scene} />}
+    <main id="contenu" class:list={["flex-1", scene && "sur-nuit"]}>
       {/* La vue joueur de l'encadrement : une bande en haut de chaque page pour ne pas l'oublier et en sortir. Hors de l'en-tête collant, qui garde sa hauteur. */}
       {AUTH_ENABLED && <PlayerViewBar client:idle />}
-      {!jeu && <SectionNav />}
+      {/* Sur une page en scène, le menu en trois portes suffit : pas de seconde rangée de liens au-dessus du titre. */}
+      {!jeu && !scene && <SectionNav />}
       <slot />
       {/* Les appels des Gaulois au QG, sur toutes les pages : rien pour un visiteur sans session, le serveur ne répond qu'aux membres validés. */}
       {AUTH_ENABLED && <AppelsGaulois client:idle />}
@@ -207,7 +215,7 @@ const feuilles = feuillesDeLaPage(Astro.routePattern).map((fichier) => {
     {jeu ? (
     <slot name="pied-jeu" />
     ) : (
-    <footer class="mt-20 bg-night">
+    <footer class:list={["mt-20 bg-night", scene && "sur-nuit"]}>
       <div class="wrap grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-[3fr_3fr_2fr_3fr]">
         <div>
           <p class="font-display text-lg font-extrabold">[{clan.tag}] {clan.name}</p>

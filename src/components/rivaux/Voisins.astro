@@ -1,0 +1,65 @@
+---
+/** Nos trois voisins au classement : l'écart d'aujourd'hui, ce qu'il a bougé en sept jours, sa courbe et le face-à-face. */
+import { COULEUR_DU_CLAN, ecartDuVoisin, type CourseDesRivaux } from "../../lib/course-rivaux";
+import { fmtCount, fmtDay, fmtInt, fmtRank } from "../../lib/format";
+import type { FaceOff } from "../../lib/games";
+import { RESULTS_DAYS } from "../../lib/results";
+import type { RivalSeries } from "../../lib/rivals";
+
+const { series, course, faces } = Astro.props as { series: RivalSeries[]; course: CourseDesRivaux | null; faces: FaceOff[] };
+const L = 300;
+const H = 90;
+
+const voisins = series.map((s) => {
+  const e = ecartDuVoisin(s);
+  const valeurs = s.points.flatMap((p) => (p.value === null ? [] : [p.value]));
+  const haut = Math.max(0, ...valeurs);
+  const bas = Math.min(0, ...valeurs);
+  const x = (i: number) => ((i / Math.max(1, s.points.length - 1)) * L).toFixed(1);
+  const y = (v: number) => (6 + ((haut - v) / (haut - bas || 1)) * (H - 12)).toFixed(1);
+  // Un jour hors de la liste coupe la courbe : chaque morceau a son trait et son aire.
+  const morceaux: [number, number][][] = [[]];
+  s.points.forEach((p, i) => (p.value === null ? morceaux.push([]) : morceaux.at(-1)!.push([i, p.value])));
+  const traits = morceaux.filter((m) => m.length > 1).map((m) => m.map(([i, v]) => `${x(i)} ${y(v)}`).join("L"));
+  const aires = morceaux.filter((m) => m.length > 1).map((m) => `M${x(m[0]![0])} ${y(0)}L${m.map(([i, v]) => `${x(i)} ${y(v)}`).join("L")}L${x(m.at(-1)![0])} ${y(0)}Z`);
+  return { s, e, zero: y(0), traits, aires, couleur: course?.coureurs.find((c) => c.tag === s.clanTag)?.couleur ?? COULEUR_DU_CLAN, face: faces.find((f) => f.tag === s.clanTag) ?? null };
+});
+const bouge = (n: number) => {
+  const p = Math.round(Math.abs(n));
+  if (p === 0) return "L'écart n'a pas bougé en 7 jours.";
+  return n > 0 ? `Nous avons gagné ${fmtCount(p, "point")} sur eux en 7 jours.` : `Nous avons perdu ${fmtCount(p, "point")} sur eux en 7 jours.`;
+};
+---
+
+<div class="rv-voisins">
+  {
+    voisins.map(({ s, e, zero, traits, aires, couleur, face }) => (
+      <article class="ps-verre" style={`--c:${couleur}`} data-testid="voisin">
+        <header><h3>[{s.clanTag}]</h3><span>{fmtRank(s.rank)} au classement</span></header>
+        {e ? (
+          <>
+            <p class="rv-ecart"><strong>{fmtInt(Math.round(Math.abs(e.ecart)))}</strong> {Math.abs(Math.round(e.ecart)) > 1 ? "points" : "point"} {e.ecart < 0 ? "de retard" : "d'avance"}</p>
+            {traits.length > 0 && (
+              <svg viewBox={`0 0 ${L} ${H}`} preserveAspectRatio="none" role="img" aria-label={`L'écart avec [${s.clanTag}] depuis le ${fmtDay(s.points[0]!.date)}`} style={`color:${e.ecart < 0 ? "#ff7176" : "#5c94ff"}`}>
+                {aires.map((d) => <path d={d} fill="currentColor" opacity="0.28" />)}
+                {traits.map((d) => <path d={`M${d}`} fill="none" stroke="currentColor" stroke-width="3" vector-effect="non-scaling-stroke" />)}
+                <path d={`M0 ${zero}H${L}`} stroke="#ffffff" stroke-dasharray="4 5" vector-effect="non-scaling-stroke" />
+              </svg>
+            )}
+            {e.bouge !== null && <p class="rv-bouge">{bouge(e.bouge)}</p>}
+          </>
+        ) : (
+          <p class="rv-bouge">Pas de relevé aujourd'hui.</p>
+        )}
+        {face && (
+          <div class="rv-face">
+            <p><b>{fmtInt(face.ours)}</b> gagnées par nous</p>
+            <p><b>{fmtInt(face.theirs)}</b> par eux</p>
+            <p><b>{fmtInt(face.others)}</b> par d'autres</p>
+            <small>{fmtCount(face.meetings, "partie")} l'un contre l'autre en {RESULTS_DAYS} jours</small>
+          </div>
+        )}
+      </article>
+    ))
+  }
+</div>

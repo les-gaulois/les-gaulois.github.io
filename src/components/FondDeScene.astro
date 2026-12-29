@@ -1,0 +1,11 @@
+---
+/** Le paysage du jeu derrière une page en grande scène (src/lib/scenes-des-pages.ts). Décoratif, figé par la pause. */
+import type { SceneDePage } from "../lib/scenes-des-pages";
+
+const { paysage, nuit } = Astro.props as SceneDePage;
+---
+
+<div class="ps-fond" aria-hidden="true"><canvas data-accueil-paysage={paysage} data-nuit={nuit ? "" : undefined}></canvas></div>
+<script>
+  import "../scripts/accueil-jeu";
+</script>

@@ -1,113 +1,82 @@
 import { useMemo, useState } from "preact/hooks";
 import AnimatedNumber from "./AnimatedNumber";
-import LineChart from "./LineChart";
-import { fmtDay, fmtInt, fmtPct, fmtScore } from "../lib/format";
+import Montagne, { type Marcheur, type Sommet } from "./progression/Montagne";
+import { fmtDate, fmtDay, fmtDec1, fmtInt, fmtPct, fmtRank, fmtScore, NO_DATA } from "../lib/format";
+import { barres, bilanDeLaPeriode, type Barre } from "../lib/progression";
 import type { HistorySnapshot } from "../lib/schemas";
-import { bucketize, filterRange, type Bucket, type DayStat, type RangeKey } from "../lib/sessions";
-import { addDays } from "../lib/time";
-import { winRate } from "../lib/stats";
+import { bucketize, type Bucket, type DayStat, type RangeKey } from "../lib/sessions";
 
-const RANGES: { key: RangeKey; label: string }[] = [
-  { key: "7", label: "7 jours" },
-  { key: "30", label: "30 jours" },
-  { key: "all", label: "Tout" },
-];
+type Mesure = "score" | "rang" | "membres";
+const MESURES: Readonly<Record<Mesure, { nom: string; lire: (h: HistorySnapshot) => number | null; ecrire: (n: number) => string; unite: string; mot: (n: number) => string }>> = {
+  score: { nom: "Score", lire: (h) => h.score, ecrire: (n) => fmtInt(Math.round(n)), unite: " points", mot: (n) => (n > 1 ? "points" : "point") },
+  rang: { nom: "Rang", lire: (h) => h.rank, ecrire: fmtRank, unite: " au classement", mot: (n) => (n > 1 ? "places" : "place") },
+  membres: { nom: "Membres", lire: (h) => h.membersTotal, ecrire: fmtInt, unite: " membres", mot: (n) => (n > 1 ? "membres" : "membre") },
+};
+const CLES = ["score", "rang", "membres"] as const;
 
-function niceMax(v: number): number {
-  if (v <= 5) return Math.max(v, 1);
-  const pow = 10 ** Math.floor(Math.log10(v));
-  for (const m of [1, 2, 2.5, 5, 10]) if (v <= m * pow) return m * pow;
-  return v;
+const jourComplet = (jour: string): string => fmtDate(`${jour}T12:00:00Z`);
+const bucketLabel = (b: Bucket) => (b.date === b.endDate ? fmtDay(b.date) : `${fmtDay(b.date)} au ${fmtDay(b.endDate)}`);
+const nomDuMois = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", month: "short" });
+
+/** Ce qui a bougé : une flèche, le nombre et le mot. La couleur ne dit rien seule. */
+function Ecart({ d, mot, suite = "" }: { d: number; mot: string; suite?: string }) {
+  if (d === 0) return <small>inchangé{suite}</small>;
+  return (
+    <small class={d > 0 ? "pr-plus" : "pr-moins"}>
+      <span aria-hidden="true">{d > 0 ? "▲" : "▼"}</span>
+      <span class="sr-only">{d > 0 ? "plus" : "moins"}</span> {mot}
+      {suite}
+    </small>
+  );
 }
 
-const bucketLabel = (b: Bucket) => (b.date === b.endDate ? fmtDay(b.date) : `${fmtDay(b.date)} au ${fmtDay(b.endDate)}`);
-
-function GamesChart({ buckets, weekly }: { buckets: Bucket[]; weekly: boolean }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const max = niceMax(Math.max(1, ...buckets.map((b) => b.games)));
-  const shown = hover === null ? null : buckets[hover];
-  const labelIdx = new Set([0, Math.floor((buckets.length - 1) / 2), buckets.length - 1]);
-
+const L = 1200;
+const H = 320;
+function Barres({ liste, parMois }: { liste: Barre[]; parMois: boolean }) {
+  const [vise, setVise] = useState<number | null>(null);
+  const max = Math.max(1, ...liste.map((b) => Math.max(b.wins, b.losses)));
+  const pas = (L - 40) / Math.max(1, liste.length);
+  const large = Math.min(46, pas * 0.38);
+  const sol = H - 28;
+  const haut = (n: number): number => Math.max(4, (n * (sol - 26)) / max);
+  const nom = (b: Barre): string => (parMois ? nomDuMois.format(new Date(`${b.date}T00:00:00Z`)) : fmtDay(b.date));
+  const barre = (x: number, n: number, couleur: string) => (n > 0 ? <path d={`M${x} ${sol}v${4 - haut(n)}q0-4 4-4h${large - 8}q4 0 4 4V${sol}z`} fill={couleur} /> : null);
+  const lue = vise === null ? null : liste[vise];
   return (
-    <figure class="m-0">
-      <figcaption class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <span class="font-semibold">Parties {weekly ? "par semaine" : "par jour"}</span>
-        <span class="flex items-center gap-1.5 text-muted"><i class="inline-block size-3 rounded-sm bg-win" aria-hidden="true" />Victoires</span>
-        <span class="flex items-center gap-1.5 text-muted"><i class="inline-block size-3 rounded-sm bg-loss" aria-hidden="true" />Défaites</span>
+    <figure class="ps-verre ps-graphe" data-graphique>
+      <figcaption>
+        <span class="ps-graphe-cle" style={{ "--c": "#3987e5" }}>Victoires</span>
+        <span class="ps-graphe-cle" style={{ "--c": "#e8415a" }}>Défaites</span>
       </figcaption>
-      <p class="tnum mt-2 min-h-5 text-sm text-muted" aria-hidden="true">
-        {shown
-          ? `${bucketLabel(shown)} : ${fmtInt(shown.games)} parties, ${fmtInt(shown.wins)} victoires, ${fmtInt(shown.losses)} défaites, ${fmtPct(shown.winRate)}${shown.partial ? " (en cours)" : ""}`
-          : ""}
-      </p>
-      <div class="relative mt-2 h-56 pl-12 sm:h-72" aria-hidden="true" data-graphique onPointerLeave={() => setHover(null)}>
-        {/* Repères à peine visibles : les valeurs sont écrites à gauche, hors des barres. */}
-        {[1, 0.5, 0].map((f) => (
-          <div key={f} class="absolute left-12 right-0" style={{ top: `${(1 - f) * 100}%` }}>
-            <div class="chart-gridline" />
-            <span class="tnum absolute -top-2.5 right-full whitespace-nowrap pr-3 text-xs text-muted">{fmtInt(Math.round(max * f))}</span>
-          </div>
-        ))}
-        <div class="absolute inset-y-0 left-12 right-0" data-ripple-group>
-          <div class="chart-sweep" />
-          {hover !== null && shown && (
-            <>
-              <div class="chart-cursor" style={{ left: `${(hover / buckets.length) * 100}%`, width: `${100 / buckets.length}%` }} />
-              <div class="chart-guide" style={{ bottom: `${(shown.games / max) * 100}%` }} />
-              <div
-                class="chart-label tnum"
-                data-testid="chart-label"
-                style={{ left: `${((hover + 0.5) / buckets.length) * 100}%`, bottom: `${(shown.games / max) * 100}%` }}
-              >
-                {fmtInt(shown.games)}
-              </div>
-            </>
-          )}
-          <div class="absolute inset-0 flex items-end">
-            {buckets.map((b, i) => (
-              <div
-                key={b.date}
-                class="flex h-full flex-1 flex-col justify-end px-px"
-                onPointerEnter={() => setHover(i)}
-                onPointerDown={() => setHover(i)}
-              >
-                <div
-                  class="fx-grow flex flex-col gap-0.5"
-                  data-ripple="glow"
-                  style={{
-                    height: `${(b.games / max) * 100}%`,
-                    opacity: b.partial ? 0.55 : 1,
-                    "--i": i,
-                    // Les barres voisines s'éclairent : leur hauteur, elle, ne change jamais.
-                    filter: hover === null ? undefined : `brightness(${1 + 0.35 * Math.max(0, 1 - Math.abs(i - hover) / 3)})`,
-                  }}
-                >
-                  {b.losses > 0 && <div class="min-h-px rounded-t bg-loss" style={{ flexGrow: b.losses, flexBasis: 0 }} />}
-                  {b.wins > 0 && (
-                    <div class={`min-h-px bg-win ${b.losses === 0 ? "rounded-t" : ""}`} style={{ flexGrow: b.wins, flexBasis: 0 }} />
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+      <div class="ps-graphe-defile" onPointerLeave={() => setVise(null)}>
+        <svg viewBox={`0 0 ${L} ${H}`} role="img" aria-label={`Victoires et défaites ${parMois ? "par mois" : "par jour"}`}>
+          <path d={`M20 ${sol}H${L - 20}`} stroke="#33437f" />
+          {liste.map((b, i) => {
+            const x = 20 + pas * (i + 0.5);
+            return (
+              <g key={b.cle} data-testid="barre" class="pr-barre" style={{ "--i": i }} onPointerEnter={() => setVise(i)} onPointerDown={() => setVise(i)}>
+                <rect x={x - pas / 2} y={0} width={pas} height={H} fill={vise === i ? "#ffffff14" : "transparent"} />
+                {barre(x - large - 1, b.wins, "#3987e5")}
+                {barre(x + 1, b.losses, "#e8415a")}
+                {liste.length < 13 && (
+                  <>
+                    <text x={x - large / 2 - 1} y={sol - haut(b.wins) - 7} text-anchor="middle">{fmtInt(b.wins)}</text>
+                    <text x={x + large / 2 + 1} y={sol - haut(b.losses) - 7} text-anchor="middle">{fmtInt(b.losses)}</text>
+                  </>
+                )}
+                {i % Math.ceil(liste.length / 10) === 0 && <text x={x} y={H - 6} text-anchor="middle">{nom(b)}</text>}
+              </g>
+            );
+          })}
+        </svg>
+        {lue && vise !== null && (
+          <p class="ps-bulle" data-testid="chart-label" style={{ left: `${((20 + pas * (vise + 0.5)) / L) * 100}%` }} aria-hidden="true">
+            <b>{nom(lue)}</b>
+            <span>{fmtInt(lue.wins)} {lue.wins > 1 ? "victoires" : "victoire"}</span>
+            <span>{fmtInt(lue.losses)} {lue.losses > 1 ? "défaites" : "défaite"}</span>
+          </p>
+        )}
       </div>
-      <div class="relative mt-2 h-5 pl-12 text-xs text-muted" aria-hidden="true">
-        <div class="flex">
-          {buckets.map((b, i) => (
-            <div key={b.date} class="relative flex-1">
-              {labelIdx.has(i) && (
-                <span
-                  class={`tnum absolute top-0 whitespace-nowrap ${i === 0 ? "left-0" : i === buckets.length - 1 ? "right-0" : "left-1/2 -translate-x-1/2"}`}
-                >
-                  {fmtDay(b.date)}
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-      {buckets.some((b) => b.partial) && <p class="mt-2 text-xs text-muted">Barre plus pâle : période encore en cours.</p>}
     </figure>
   );
 }
@@ -115,66 +84,113 @@ function GamesChart({ buckets, weekly }: { buckets: Bucket[]; weekly: boolean })
 interface Props {
   days: DayStat[];
   history: HistorySnapshot[];
+  /** « Depuis avril » : le mois de création du clan. */
+  depuis: string;
+  marcheur: Marcheur;
 }
 
-export default function ProgressCharts({ days, history }: Props) {
+export default function ProgressCharts({ days, history, depuis, marcheur }: Props) {
   const [range, setRange] = useState<RangeKey>("30");
-  const visibleDays = useMemo(() => filterRange(days, range), [days, range]);
-  const weekly = range === "all";
-  const buckets = useMemo(() => bucketize(visibleDays, weekly ? 7 : 1), [visibleDays, weekly]);
-  const lastDay = days[days.length - 1]?.date;
-  const snaps = useMemo(() => {
-    if (range === "all" || !lastDay) return history;
-    const from = addDays(lastDay, -(Number(range) - 1));
-    return history.filter((h) => h.date >= from);
-  }, [history, range, lastDay]);
-
-  const games = visibleDays.reduce((n, d) => n + d.games, 0);
-  const wins = visibleDays.reduce((n, d) => n + d.wins, 0);
-  const rate = winRate(wins, games);
+  const [mesure, setMesure] = useState<Mesure>("score");
+  const toute = range === "all";
+  const bilan = useMemo(() => bilanDeLaPeriode(days, range), [days, range]);
+  const liste = useMemo(() => barres(bilan.jours, range), [bilan, range]);
+  const buckets = useMemo(() => bucketize(bilan.jours, toute ? 7 : 1), [bilan, toute]);
+  const snaps = useMemo(() => (toute ? history : history.slice(-Number(range))), [history, range, toute]);
+  const { lire, ecrire, unite } = MESURES[mesure];
+  // Le premier au classement est en haut de la montagne.
+  const sommets = useMemo<Sommet[]>(() => snaps.map((h) => ({ date: h.date, altitude: lire(h) === null ? null : mesure === "rang" ? -lire(h)! : lire(h) })), [snaps, lire, mesure]);
 
   if (days.length === 0) {
     return <p class="card p-6 text-center text-muted">Pas de données : aucune session n'a encore été collectée.</p>;
   }
+  const premier = snaps[0];
+  const dernier = snaps.at(-1);
+  const dit = (i: number) => {
+    const h = snaps[i];
+    const v = h ? lire(h) : null;
+    return { jour: h ? jourComplet(h.date) : "", valeur: v === null ? (mesure === "rang" ? "Hors classement" : NO_DATA) : `${ecrire(v)}${unite}` };
+  };
+  const { avant } = bilan;
+  const suite = ` sur les ${range} jours d'avant`;
+  const debut = bilan.jours[0];
+  const bout = bilan.jours.at(-1);
 
   return (
     <div>
-      <div class="flex flex-wrap gap-2" role="group" aria-label="Période affichée">
-        {RANGES.map((r) => (
-          <button key={r.key} type="button" class="chip" aria-pressed={range === r.key} onClick={() => setRange(r.key)}>
-            {r.label}
-          </button>
+      <div class="ps-choix pr-periode" role="group" aria-label="Période affichée">
+        {([["7", "7 jours"], ["30", "30 jours"], ["all", `Depuis ${depuis}`]] as const).map(([cle, nom]) => (
+          <button key={cle} type="button" aria-pressed={range === cle} onClick={() => setRange(cle)}>{nom}</button>
         ))}
       </div>
 
-      {/* Les trois chiffres de la période, en très grand, sans cadre : un filet à gauche les sépare. */}
-      <dl class="kpi-row mt-8" aria-live="polite">
-        {[
-          { label: "Parties", value: games, format: fmtInt },
-          { label: "Victoires", value: wins, format: fmtInt },
-          { label: "Taux de victoire", value: rate, format: fmtPct },
-        ].map(({ label, value, format }) => (
-          <div key={label} class="kpi">
-            <dt class="kpi-label">{label}</dt>
-            <dd class="kpi-value kpi-value-xl">
-              <AnimatedNumber value={value} format={format} testId={`summary-${label}`} />
-              {label === "Taux de victoire" && rate !== null && (
-                <div class="meter mt-4" aria-hidden="true">
-                  <i style={{ "--v": `${rate}%` }} />
-                </div>
-              )}
-            </dd>
+      {snaps.length > 1 && premier && dernier ? (
+        <>
+          <Montagne sommets={sommets} dit={dit} etiquette={`${MESURES[mesure].nom} du clan, jour après jour`} marcheur={marcheur} />
+          <div class="pr-bornes" aria-hidden="true">
+            <span>{fmtDay(premier.date)}{toute ? ", premier relevé" : ""}</span>
+            <span>{fmtDay(dernier.date)}</span>
           </div>
-        ))}
-      </dl>
+        </>
+      ) : (
+        <p class="card p-5 text-muted">La montagne se dessine à partir de deux relevés.</p>
+      )}
+      {premier && dernier && (
+        <div class="pr-mesures" role="group" aria-label="Mesure de la montagne">
+          {CLES.map((cle) => {
+            const m = MESURES[cle];
+            const a = m.lire(premier);
+            const b = m.lire(dernier);
+            // Un rang qui baisse est une place gagnée.
+            const d = a === null || b === null ? null : cle === "rang" ? a - b : Math.round(b) - Math.round(a);
+            return (
+              <button key={cle} type="button" class="ps-verre" aria-pressed={mesure === cle} onClick={() => setMesure(cle)}>
+                <span>{m.nom}</span>
+                <strong>{b === null ? (cle === "rang" ? "Hors classement" : NO_DATA) : m.ecrire(b)}</strong>
+                {d !== null && <Ecart d={d} mot={`${fmtInt(Math.abs(d))} ${m.mot(Math.abs(d))}`} />}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-      {/* Le graphique se pose sur le fond de la page : ni cadre ni carte. */}
-      <section class="fx-block mt-10">
-        {/* La clé relance la pousse des barres et le balayage à chaque changement de période. */}
-        <GamesChart key={range} buckets={buckets} weekly={weekly} />
-        <details class="fold mt-4">
+      <section class="mt-section" aria-labelledby="parties-titre">
+        <div class="ps-tete">
+          <h2 id="parties-titre" class="section-title">Les parties du clan</h2>
+          {debut && bout && <p>Du {jourComplet(debut.date)} au {jourComplet(bout.date)}</p>}
+        </div>
+        <dl class="ps-verre pr-chiffres" aria-live="polite">
+          <div>
+            <dt>Parties</dt>
+            <dd><AnimatedNumber value={bilan.parties} format={fmtInt} testId="summary-Parties" /></dd>
+            {avant && <dd><Ecart d={bilan.parties - avant.parties} mot={fmtInt(Math.abs(bilan.parties - avant.parties))} suite={suite} /></dd>}
+          </div>
+          <div>
+            <dt>Victoires</dt>
+            <dd><AnimatedNumber value={bilan.victoires} format={fmtInt} testId="summary-Victoires" /></dd>
+            {avant && <dd><Ecart d={bilan.victoires - avant.victoires} mot={fmtInt(Math.abs(bilan.victoires - avant.victoires))} suite={suite} /></dd>}
+          </div>
+          <div>
+            <dt>Taux de victoire</dt>
+            <dd><AnimatedNumber value={bilan.taux} format={fmtPct} testId="summary-Taux de victoire" /></dd>
+            {avant && avant.taux !== null && bilan.taux !== null && <dd><Ecart d={Math.round((bilan.taux - avant.taux) * 10) / 10} mot={`${fmtDec1(Math.abs(bilan.taux - avant.taux))} ${Math.abs(bilan.taux - avant.taux) >= 2 ? "points" : "point"}`} suite={suite} /></dd>}
+          </div>
+          {bilan.meilleur && (
+            <div>
+              <dt>Le meilleur jour, le {fmtDay(bilan.meilleur.date)}</dt>
+              <dd><AnimatedNumber value={bilan.meilleur.wins} format={fmtInt} /></dd>
+              <dd><small>{bilan.meilleur.wins > 1 ? "victoires" : "victoire"}</small></dd>
+            </div>
+          )}
+        </dl>
+        {/* La clé relance la pousse des barres à chaque changement de période. */}
+        <Barres key={range} liste={liste} parMois={toute} />
+      </section>
+
+      <div class="mt-section">
+        <details class="fold">
           <summary>Voir le tableau des parties</summary>
-          <div class="mt-3 max-h-96 overflow-auto" tabIndex={0} aria-label="Tableau des parties, zone défilante">
+          <div class="mt-3 max-h-96 overflow-auto" tabIndex={0} role="region" aria-label="Tableau des parties, zone défilante">
             <table class="data-table tnum w-full text-sm">
               <caption class="sr-only">Parties, victoires, défaites et taux par période</caption>
               <thead>
@@ -189,7 +205,7 @@ export default function ProgressCharts({ days, history }: Props) {
               <tbody>
                 {[...buckets].reverse().map((b) => (
                   <tr key={b.date}>
-                    <td>{bucketLabel(b)}{b.partial ? " (en cours)" : ""}</td>
+                    <td>{bucketLabel(b)}</td>
                     <td class="num">{fmtInt(b.games)}</td>
                     <td class="num">{fmtInt(b.wins)}</td>
                     <td class="num">{fmtInt(b.losses)}</td>
@@ -200,50 +216,35 @@ export default function ProgressCharts({ days, history }: Props) {
             </table>
           </div>
         </details>
-      </section>
-
-      <h2 class="section-title mt-section">Relevés de chaque jour</h2>
-      <p class="mt-3 max-w-3xl text-sm text-muted">
-        Rang et score du classement officiel, sur 90 jours glissants. Chaque courbe a sa propre échelle.
-      </p>
-      <div class="mt-6 grid gap-x-10 gap-y-8 md:grid-cols-2 lg:grid-cols-3">
-        <LineChart
-          title="Rang"
-          invert
-          points={snaps.map((h) => ({ date: h.date, value: h.rank }))}
-          format={(n) => `${n}${n === 1 ? "er" : "e"}`}
-        />
-        <LineChart title="Score" points={snaps.map((h) => ({ date: h.date, value: h.score }))} format={fmtScore} />
-        <LineChart title="Membres" points={snaps.map((h) => ({ date: h.date, value: h.membersTotal }))} format={fmtInt} />
-      </div>
-      {snaps.length > 0 && (
-        <details class="fold mt-4">
-          <summary>Voir le tableau des relevés</summary>
-          <div class="mt-3 max-h-96 overflow-auto" tabIndex={0} aria-label="Tableau des relevés, zone défilante">
-            <table class="data-table tnum w-full text-sm">
-              <caption class="sr-only">Rang, score et nombre de membres relevés chaque jour</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col" class="num">Rang</th>
-                  <th scope="col" class="num">Score</th>
-                  <th scope="col" class="num">Membres</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...snaps].reverse().map((h) => (
-                  <tr key={h.date}>
-                    <td>{fmtDay(h.date)}</td>
-                    <td class="num">{h.rank === null ? "Hors classement" : h.rank}</td>
-                    <td class="num">{fmtScore(h.score)}</td>
-                    <td class="num">{fmtInt(h.membersTotal)}</td>
+        {snaps.length > 0 && (
+          <details class="fold">
+            <summary>Voir le tableau des relevés</summary>
+            <div class="mt-3 max-h-96 overflow-auto" tabIndex={0} role="region" aria-label="Tableau des relevés, zone défilante">
+              <table class="data-table tnum w-full text-sm">
+                <caption class="sr-only">Rang, score et nombre de membres relevés chaque jour</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col" class="num">Rang</th>
+                    <th scope="col" class="num">Score</th>
+                    <th scope="col" class="num">Membres</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
-      )}
+                </thead>
+                <tbody>
+                  {[...snaps].reverse().map((h) => (
+                    <tr key={h.date}>
+                      <td>{fmtDay(h.date)}</td>
+                      <td class="num">{h.rank === null ? "Hors classement" : h.rank}</td>
+                      <td class="num">{fmtScore(h.score)}</td>
+                      <td class="num">{fmtInt(h.membersTotal)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        )}
+      </div>
     </div>
   );
 }

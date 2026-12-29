@@ -12,6 +12,8 @@
  * qu'aucune règle d'un morceau qu'une page ne charge pas ne peut toucher ce qu'elle affiche, connexion comprise.
  */
 
+import { SCENES_DES_PAGES } from "./scenes-des-pages";
+
 /** Toutes les pages. */
 const TOUTES = "toutes";
 
@@ -121,10 +123,14 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   // L'en-tête et le menu en trois portes (refonte « grandes scènes », 29 décembre 2026).
   { fichier: "41-menu.css", pages: TOUTES },
   // L'accueil en grandes scènes (maquette validée le 29 décembre 2026). Classes `ac-…`.
-  { fichier: "42-accueil-scenes.css", pages: ["/", "/direction"] },
+  // Le classement reprend ses pierres et son tableau.
+  { fichier: "42-accueil-scenes.css", pages: ["/", "/classement", "/direction"] },
   // « Mon Gaulois », chaque partie sur un seul écran (maquette validée le 29 décembre 2026) : pass, semaine, marché, boosters,
   // forge, suggestions, paris et jeux du casino.
   { fichier: "43-jeu-une-page.css", pages: ["/village", "/direction"] },
+  // Les autres pages en grandes scènes (29 décembre 2026) : le paysage derrière, les blocs marine, les titres en pixels.
+  // Classes `ps-…`, puis un préfixe par page (`cl-`, `rv-`, `pr-`).
+  { fichier: "43-pages-scenes.css", pages: [...Object.keys(SCENES_DES_PAGES), "/direction"] },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */

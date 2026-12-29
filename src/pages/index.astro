@@ -15,15 +15,11 @@ import MyPlace from "../components/MyPlace.tsx";
 import NewsBoard from "../components/NewsBoard";
 import SinceLastVisit from "../components/SinceLastVisit.tsx";
 import { AUTH_ENABLED } from "../lib/compte/api";
-import type { GauloisMontre } from "../lib/accueil-jeu";
 import { gauloisDeLArene } from "../lib/accueil-scenes";
 import { tenueOf } from "../lib/gaulois-sprite";
 import { feuilleDuKit } from "../lib/jeu/kit-css";
-import { rareteDuCadre } from "../lib/village/vitrine";
-import { vitrinePublique } from "../lib/village/vitrine-publique";
 import { clan } from "../../config/clan";
 import { ACCUEIL_IMAGE, accueilFacts, accueilImageAlt, accueilRanking } from "../lib/accueil-image";
-import { BANNIERES_MEMBRES_FILE, bannieresDuCache, fondsDesLignes } from "../lib/bannieres-joueurs";
 import { loadAnnouncements, loadEvents, loadHistory, loadLeaderboard, loadMembers, loadMemberResults, loadMemberWeeks, loadMeta, loadRivals, loadSeriesEnCours, loadSessions, loadTerritoryReadings, unreadableSessionFiles } from "../lib/data";
 import { MAX_AGE_HOURS } from "../lib/freshness";
 import { buildHeatmap, groupStats } from "../lib/sessions";
@@ -33,7 +29,8 @@ import { classementDuSite } from "../lib/rejeu/utiles-site";
 import { courseAvecLeVoisin, groupesDuMat, heuresDuVoyage, recordsDuVoyage, utilesDuVoyage, type DonneesDuVoyage } from "../lib/accueil-voyage";
 import { gazetteEditions } from "../lib/gazette";
 import { FAMILIERS_MEMBRES_FILE, familiersDuCache } from "../lib/familiers-joueurs";
-import { gauloisDuSite, portraitDuGaulois } from "../lib/gaulois-site";
+import { gauloisDuSite } from "../lib/gaulois-site";
+import { gauloisMontres } from "../lib/gaulois-montres";
 import { ME_KEY } from "../lib/moi";
 import { withOfficialRanks } from "../lib/stats";
 import { loadVisitSnapshot } from "../lib/visite-snapshot";
@@ -54,13 +51,7 @@ const gazette = gazetteEditions({ sessions, history: loadHistory(), territory: l
 // Les Gaulois déjà créés par les membres au pseudo public, relevés avant la construction comme la vitrine des visiteurs de
 // « Mon Gaulois », avec la rareté la plus haute qu'ils portent et leur bannière.
 const tenues = gauloisDuSite();
-const vitrine = vitrinePublique(members?.members ?? [], (id) => portraitDuGaulois(id) !== null);
-const fondsDeLaVitrine = fondsDesLignes(bannieresDuCache(BANNIERES_MEMBRES_FILE, vitrine.map((g) => g.id)));
-const gauloisDuJeu: GauloisMontre[] = vitrine.flatMap((g) => {
-  const portrait = portraitDuGaulois(g.id);
-  const tenue = tenueOf(tenues, g.id);
-  return portrait ? [{ ...g, portrait, rarete: tenue ? rareteDuCadre(tenue) : null, banniere: fondsDeLaVitrine[g.id]?.image ?? null }] : [];
-});
+const gauloisDuJeu = gauloisMontres();
 // Les six Gaulois du haut de la page, avec leur familier.
 const familiersDesGaulois = familiersDuCache(FAMILIERS_MEMBRES_FILE, gauloisDuJeu.map((g) => g.id));
 const arene = gauloisDeLArene(gauloisDuJeu, (id) => tenueOf(tenues, id), (id) => familiersDesGaulois.get(id) ?? null);
@@ -74,7 +65,7 @@ const voyage: DonneesDuVoyage = {
   equipe: arene.map((g) => g.tenue),
   heures: heuresDuVoyage(buildHeatmap(sessions, meta.sessions.coveredUntil)),
   ...courseAvecLeVoisin(leaderboard ? rivalSeries(leaderboard.clans, loadRivals(), clan.tag) : null),
-  records: recordsDuVoyage(unreadableSessionFiles().length === 0 ? playerPodiums(loadMemberResults(), sessions, members, meta.sessions.coveredUntil) : null, vitrine, tenueDe),
+  records: recordsDuVoyage(unreadableSessionFiles().length === 0 ? playerPodiums(loadMemberResults(), sessions, members, meta.sessions.coveredUntil) : null, gauloisDuJeu, tenueDe),
   utiles: utilesDuVoyage(utilite.lignes, utilite.rangs, utilite.ids, tenueDe),
   groupes: groupesDuMat(groupStats(sessions)),
 };

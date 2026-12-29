@@ -1,34 +1,43 @@
 ---
 import Base from "../layouts/Base.astro";
 import DataStatus from "../components/DataStatus.astro";
-import GauloisPortrait from "../components/GauloisPortrait.astro";
+import { NiveauEmblem } from "../components/NiveauEmblem";
 import PageHeader from "../components/PageHeader.astro";
-import PageJumps from "../components/PageJumps.astro";
 import RankedPlayers from "../components/RankedPlayers.astro";
 import ReadingNote from "../components/ReadingNote.astro";
 import WinTiers from "../components/WinTiers.astro";
 import { loadMembers, loadMeta, loadRanked } from "../lib/data";
+import { fmtCount, fmtDay, fmtInt } from "../lib/format";
+import { gauloisDeDepart } from "../lib/gaulois-montres";
 import { portraitDuGaulois } from "../lib/gaulois-site";
-import { singlePseudos } from "../lib/members";
-import { tierRows } from "../lib/paliers";
+import { parisParts } from "../lib/time";
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const meta = loadMeta();
 const ROLE = { leader: "Chef", officer: "Officier", member: "Membre" } as const;
-const list = loadMembers()?.members ?? [];
-// Une photo Discord ne va qu'à côté d'un pseudo porté par un seul membre : jamais à côté d'un homonyme (src/scripts/visages.ts).
-const faces = singlePseudos(list);
+const stored = loadMembers();
+const list = stored?.members ?? [];
 const command = list.filter((m) => m.role !== "member").sort((a, b) => (a.role === "leader" ? -1 : b.role === "leader" ? 1 : 0));
 const showRanked = loadRanked() !== null || meta.ranked.lastError !== null;
-const jumps = [
-  { href: "#paliers", label: "Les paliers", show: tierRows(list).length > 0 },
-  { href: "#encadrement", label: "L'encadrement", show: command.length > 0 },
-  { href: "#classe", label: "Au classé", show: showRanked },
-].filter((jump) => jump.show);
+const ombre = await gauloisDeDepart();
+const fiche = (id: string | null) => `${base}/membres/${encodeURIComponent(id ?? "")}`;
+const image = (id: string | null) => {
+  const p = portraitDuGaulois(id);
+  return p ? { ...p, image: `${base}${p.image}`, sans: false } : { ...ombre, sans: true };
+};
+const nommes = list.filter((m) => m.username && m.publicId);
+// Trente jours avant le relevé de la liste, pas avant la construction du site.
+const depuis = new Date(new Date(stored?.fetchedAt ?? 0).getTime() - 30 * 86_400_000).toISOString();
+const arrives = list.filter((m) => m.joinedAt >= depuis).length;
+const derniers = [...nommes].sort((a, b) => b.joinedAt.localeCompare(a.joinedAt)).slice(0, 8);
+/** La troupe : ceux qui ont créé leur Gaulois, les plus victorieux devant, sur trois rangs. */
+const troupe = nommes.filter((m) => portraitDuGaulois(m.publicId)).sort((a, b) => (b.team?.wins ?? 0) - (a.team?.wins ?? 0)).slice(0, 51);
+const rangs = [2, 1, 0].map((r) => troupe.filter((_, i) => i % 3 === r));
+const LIEUX = ["p6-oppidum", "p2-foret", "p8-lac", "p4-sommets", "p1-camp"];
 // La liste officielle a son onglet, « La liste » (src/pages/liste.astro), depuis le 12 novembre 2026.
 ---
 
-<Base title="Membres" description="Les membres du clan GAL sur OpenFront : les paliers de victoires, l'encadrement et la présence au classé.">
+<Base title="Membres" description="Les membres du clan GAL sur OpenFront : les paliers de victoires, l'équipe gauloise et la présence au classé.">
   {/* Un ancien lien vers la liste, en bas de cette page jusqu'au 12 novembre 2026 (un favori, un lien copié), mène à son onglet. */}
   <script is:inline define:vars={{ liste: `${base}/liste` }}>
     if (location.hash === "#liste") location.replace(liste);
@@ -39,37 +48,84 @@ const jumps = [
       <div class="mt-4">
         <DataStatus sources={showRanked ? ["members", "ranked"] : ["members"]} />
       </div>
-      <PageJumps links={jumps} />
+      <p class="mt-5"><a class="ps-bouton" href={`${base}/liste`}>Chercher un membre</a></p>
     </PageHeader>
+
+    {
+      stored && (
+        <dl class="mb-bandeau" data-testid="membres-chiffres">
+          <div><dt>Gaulois</dt><dd>{fmtInt(stored.total)}</dd></div>
+          <div><dt>avec un pseudo public</dt><dd>{fmtInt(nommes.length)}</dd></div>
+          <div><dt>{arrives > 1 ? "arrivés" : "arrivé"} en 30 jours</dt><dd>{fmtInt(arrives)}</dd></div>
+        </dl>
+      )
+    }
+    {
+      troupe.length > 0 && (
+        <div class="mb-troupe" role="group" aria-label="Des Gaulois du clan">
+          {rangs.map((rang, r) => (
+            <ul data-rang={r}>
+              {rang.map((m, i) => {
+                const p = image(m.publicId);
+                return (
+                  <li style={`--i:${(i * 5 + r * 3) % 11}`}>
+                    <a class="pseudo" href={fiche(m.publicId)}><img class="ps-gaulois" src={p.image} width={p.largeur} height={p.hauteur} style={`--l:${p.largeur}`} alt="" decoding="async" /><b>{m.username}</b></a>
+                  </li>
+                );
+              })}
+            </ul>
+          ))}
+        </div>
+      )
+    }
 
     <WinTiers rendu="bloc" />
 
     {
       command.length > 0 && (
-        <section class="card reveal mb-section scroll-mt-24 p-5" id="encadrement" aria-labelledby="command-title" data-testid="command">
-          <h2 id="command-title" class="text-xl">L'encadrement · {command.length}</h2>
-          <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {
-              command.map((m) => (
-                <li class="relative flex min-w-0 items-center gap-3" data-testid="command-member">
-                  {/* La photo Discord d'un membre de l'encadrement qui a choisi de se montrer remplace son initiale, pour un membre validé connecté (src/scripts/visages.ts). Toute la ligne mène à la fiche : une cible pour le doigt, pas un mot de 17 pixels. */}
-                  {/* Le Gaulois de qui a créé le sien prend la place de l'initiale (src/lib/gaulois-site.ts). */}
-                  {m.username && portraitDuGaulois(m.publicId) ? (
-                    <GauloisPortrait portrait={portraitDuGaulois(m.publicId)} />
-                  ) : (
-                    <span class="avatar overflow-hidden" aria-hidden="true" data-face={m.username && faces.has(m.username) ? m.username : undefined}>{m.username?.charAt(0) ?? "?"}</span>
-                  )}
-                  <span class="min-w-0">
-                    {m.username && m.publicId ? (
-                      <a class="pseudo block truncate after:absolute after:inset-0 after:content-['']" href={`${base}/membres/${encodeURIComponent(m.publicId)}`}>{m.username}</a>
-                    ) : (
-                      <span class="block truncate italic text-muted">Membre anonyme</span>
-                    )}
-                    <span class="block text-xs text-muted">{ROLE[m.role]}</span>
-                  </span>
+        <section class="reveal mt-section scroll-mt-24" id="encadrement" aria-labelledby="command-title" data-testid="command">
+          <h2 id="command-title" class="section-title">L'équipe gauloise</h2>
+          <ul class="mb-equipe">
+            {command.map((m, i) => {
+              const p = image(m.publicId);
+              return (
+                <li class="ps-verre" data-chef={m.role === "leader" ? "" : undefined} data-testid="command-member">
+                  <div class="ps-decor" style={`--im: url("${base}/paysages/scenes/${LIEUX[i % LIEUX.length]}.webp")`} aria-hidden="true">
+                    <img class:list={["ps-gaulois", { "ps-sans": p.sans }]} src={p.image} width={p.largeur} height={p.hauteur} style={`--l:${p.largeur}`} alt="" loading="lazy" decoding="async" />
+                  </div>
+                  <div class="mb-carte">
+                    <div>
+                      {m.username && m.publicId ? <a class="pseudo mb-toute" href={fiche(m.publicId)}>{m.username}</a> : <i>Membre anonyme</i>}
+                      <small class="tnum">{ROLE[m.role]}{m.team && `, ${fmtCount(m.team.wins, "victoire")}`}</small>
+                    </div>
+                    <NiveauEmblem account={m.account} size="md" />
+                  </div>
                 </li>
-              ))
-            }
+              );
+            })}
+          </ul>
+        </section>
+      )
+    }
+
+    {
+      derniers.length > 0 && (
+        <section class="reveal mt-section" aria-labelledby="derniers-title" data-testid="derniers-arrives">
+          <h2 id="derniers-title" class="section-title">Les derniers arrivés</h2>
+          <ul class="mb-derniers">
+            {derniers.map((m) => {
+              const p = image(m.publicId);
+              return (
+                <li class="ps-verre">
+                  <span class="ps-tete-g" aria-hidden="true"><img class={p.sans ? "ps-sans" : undefined} src={p.image} width={p.largeur} height={p.hauteur} alt="" loading="lazy" decoding="async" /></span>
+                  <span>
+                    <a class="pseudo mb-toute" href={fiche(m.publicId)}>{m.username}</a>
+                    <small class="tnum">{m.team === null ? "Pas de données" : m.team.wins > 0 ? fmtCount(m.team.wins, "victoire") : "pas encore de victoire"}</small>
+                  </span>
+                  <strong class="tnum">{fmtDay(parisParts(m.joinedAt).date)}</strong>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )

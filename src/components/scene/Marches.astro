@@ -1,0 +1,39 @@
+---
+/**
+ * Les trois premiers clans sur leurs pierres (accueil et classement, maquette du 29 décembre 2026) : le rang et les points de
+ * l'API, jamais recalculés. Lus 1, 2, 3 ; à l'écran, le premier est au milieu (ordre posé en CSS).
+ */
+import { clan } from "../../../config/clan";
+import type { GauloisMontre } from "../../lib/accueil-jeu";
+import { fmtInt, fmtRank } from "../../lib/format";
+import type { RankedClan } from "../../lib/stats";
+
+const { clans, porteurs } = Astro.props as { clans: RankedClan[]; porteurs: GauloisMontre[] };
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const nous = (c: RankedClan) => c.clanTag.toUpperCase() === clan.tag.toUpperCase();
+---
+
+<ol class="ac-marches" aria-label="Les trois premiers clans">
+  {
+    clans.slice(0, 3).map((c) => (
+      <li data-marche={c.rank} data-nous={nous(c) ? "" : undefined}>
+        {nous(c) && porteurs.length > 0 && (
+          <span class="ac-porteurs" aria-hidden="true">
+            {porteurs.slice(0, 3).map((g) => (
+              <img src={`${base}${g.portrait.image}`} alt="" width={g.portrait.largeur} height={g.portrait.hauteur} style={`--l:${g.portrait.largeur}`} loading="lazy" />
+            ))}
+          </span>
+        )}
+        <b>[{c.clanTag}]</b>
+        <div>
+          <em>{fmtRank(c.rank)}</em>
+          <strong data-count={Math.round(c.weightedWins)} data-decimals="0">{fmtInt(Math.round(c.weightedWins))}</strong>
+          <span>points</span>
+        </div>
+      </li>
+    ))
+  }
+</ol>
+<script>
+  import "../../scripts/marches";
+</script>

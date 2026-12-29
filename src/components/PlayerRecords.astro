@@ -1,13 +1,10 @@
 ---
-import DataStatus from "./DataStatus.astro";
-import GauloisPortrait from "./GauloisPortrait.astro";
 import ReadingNote from "./ReadingNote.astro";
 import { clan } from "../../config/clan";
-import { loadMembers, loadMemberWeeks, loadMeta } from "../lib/data";
-import { fmtCount, fmtDate, fmtDay } from "../lib/format";
+import { loadMembers, loadMemberWeeks } from "../lib/data";
+import { fmtDate, fmtDay, fmtInt } from "../lib/format";
+import { gauloisDeDepart } from "../lib/gaulois-montres";
 import { portraitDuGaulois } from "../lib/gaulois-site";
-import { MAX_AGE_HOURS } from "../lib/freshness";
-import { singlePseudos } from "../lib/members";
 import { playerRecords, type RecordHolder, type WeekRecord } from "../lib/records-joueurs";
 
 /**
@@ -15,76 +12,30 @@ import { playerRecords, type RecordHolder, type WeekRecord } from "../lib/record
  * Calculs et limites dans src/lib/records-joueurs.ts. Un détenteur sans pseudo public n'est jamais nommé.
  */
 interface Props {
-  /**
-   * « complet » (par défaut) : le bloc, ses précisions repliées et sa date, pour une page où il est seul. « bloc » : sans
-   * elles, quand la page les réunit (la date dans son en-tête, les précisions dans son repli unique, en bas : Records).
-   * « note » : ses seules précisions, sous son nom, pour ce repli.
-   */
-  rendu?: "complet" | "bloc" | "note";
+  /** « bloc » : la scène. « note » : ses seules précisions, sous son nom, pour le repli unique de la page. */
+  rendu: "bloc" | "note";
 }
-const { rendu = "complet" } = Astro.props;
-const TITLE = "Les records des joueurs";
+const { rendu } = Astro.props;
+const TITLE = "Les records d'un seul Gaulois";
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const members = loadMembers();
 const records = playerRecords(loadMemberWeeks(), members);
 const fiche = (id: string) => `${base}/membres/${encodeURIComponent(id)}`;
-// Une photo Discord ne va qu'à côté d'un pseudo porté par un seul membre : jamais à côté d'un homonyme (src/scripts/visages.ts).
-const faces = singlePseudos(members?.members ?? []);
-const period = (r: WeekRecord) => (r.from === r.week ? `la semaine du ${fmtDay(r.week)} au ${fmtDay(r.to)}` : `du ${fmtDay(r.from)} au ${fmtDay(r.to)}`);
-const tiles: { label: string; holders: RecordHolder[]; value: string; hint: string }[] = [
-  records.bestWeek && { label: "Le plus de victoires en une semaine", holders: records.bestWeek.holders, value: fmtCount(records.bestWeek.value, "victoire"), hint: period(records.bestWeek) },
-  records.busiestWeek && { label: "Le plus de parties en une semaine", holders: records.busiestWeek.holders, value: fmtCount(records.busiestWeek.value, "partie"), hint: period(records.busiestWeek) },
-  records.mostWins && { label: "Le plus de victoires sous le tag", holders: records.mostWins.holders, value: fmtCount(records.mostWins.value, "victoire"), hint: "au total, d'après la liste officielle" },
+const capitale = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const period = (r: WeekRecord) => (r.from === r.week ? `semaine du ${fmtDay(r.week)} au ${fmtDay(r.to)}` : `du ${fmtDay(r.from)} au ${fmtDay(r.to)}`);
+const ombre = await gauloisDeDepart();
+const lieu = (p: string) => `--im: url("${base}/paysages/scenes/${p}.webp")`;
+const tiles: { cle: string; holders: RecordHolder[]; valeur: number; quoi: string; hint: string; fond: string }[] = [
+  records.mostWins && { cle: "total", holders: records.mostWins.holders, valeur: records.mostWins.value, quoi: records.mostWins.value > 1 ? "victoires en tout" : "victoire en tout", hint: "D'après la liste officielle", fond: "p6-oppidum" },
+  records.bestWeek && { cle: "semaine", holders: records.bestWeek.holders, valeur: records.bestWeek.value, quoi: records.bestWeek.value > 1 ? "victoires en une semaine" : "victoire en une semaine", hint: capitale(period(records.bestWeek)), fond: "p8-lac" },
+  records.busiestWeek && { cle: "parties", holders: records.busiestWeek.holders, valeur: records.busiestWeek.value, quoi: records.busiestWeek.value > 1 ? "parties en une semaine" : "partie en une semaine", hint: capitale(period(records.busiestWeek)), fond: "p1-camp" },
 ].filter((tile) => tile !== null);
 // Les précisions ne s'écrivent qu'une fois : dans le bloc, ou seules (« note ») pour le repli unique de la page.
-const Wrapper = rendu === "note" ? Fragment : "section";
 ---
 
 {
-  tiles.length > 0 && (
-    <Wrapper class="stage stage-blue reveal mt-section" aria-labelledby="player-records-title" data-testid="player-records">
-      {rendu !== "note" && (
-      <>
-      <h2 id="player-records-title" class="section-title">{TITLE}</h2>
-      <dl class="mt-8 grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-        {
-          tiles.map((t) => (
-            <div data-testid="player-record">
-              <dt class="text-sm font-semibold text-muted">{t.label}</dt>
-              <dd class="mt-1">
-                <span class="block font-display text-2xl font-extrabold [overflow-wrap:anywhere]" data-testid="player-record-holders">
-                  {t.holders.map((h, i) => (
-                    <>
-                      {i > 0 && (i === t.holders.length - 1 ? " et " : ", ")}
-                      {h.username ? (
-                        <span class="inline-flex items-center gap-2">
-                          {/* Le Gaulois de qui a créé le sien prend la place de la photo (src/lib/gaulois-site.ts). */}
-                          <GauloisPortrait portrait={portraitDuGaulois(h.id)} taille={2} />
-                          {!portraitDuGaulois(h.id) && <span class="face-slot" aria-hidden="true" data-face={faces.has(h.username) ? h.username : undefined} hidden />}
-                          {/* À plusieurs, les pseudos forment une phrase (« A, B et C ») : chacun garde un trait pâle. */}
-                          <a class:list={["pseudo", { "pseudo-phrase": t.holders.length > 1 }]} href={fiche(h.id)}>
-                            {h.username}
-                          </a>
-                        </span>
-                      ) : (
-                        "un membre sans pseudo public"
-                      )}
-                    </>
-                  ))}
-                </span>
-                <span class="tnum mt-1 block text-lg font-semibold">{t.value}</span>
-                <span class="tnum mt-1 block text-xs text-muted">{t.hint}</span>
-              </dd>
-            </div>
-          ))
-        }
-      </dl>
-      {/* La couverture des semaines change la lecture d'un record : elle reste écrite. Le périmètre et la réserve sur le niveau sont repliés. */}
-      {records.firstDay && <p class="mt-6 max-w-3xl text-sm text-muted" data-testid="player-records-weeks">Semaines relevées depuis le {fmtDate(`${records.firstDay}T12:00:00Z`)}.</p>}
-      </>
-      )}
-      {rendu !== "bloc" && (
-      <ReadingNote bloc={rendu === "note" ? TITLE : undefined}>
+  tiles.length > 0 && (rendu === "note" ? (
+      <ReadingNote bloc={TITLE}>
         <p data-testid="player-records-scope">
           Parties publiques en équipe jouées avec le tag {clan.tag}, sans le classé, le FFA ni Humains contre Nations, parmi les membres encore dans le clan. Cela compte d'abord le temps de jeu : ce n'est pas un classement de niveau.
           {
@@ -101,12 +52,40 @@ const Wrapper = rendu === "note" ? Fragment : "section";
         </p>
         <p>Le total sous le tag vient de la liste officielle d'OpenFront : il peut compter des parties jouées sous le tag avant l'arrivée du joueur dans la liste. Un membre sans pseudo public n'est jamais nommé.</p>
       </ReadingNote>
-      )}
-      {rendu === "complet" && (
-        <div class="mt-4">
-          <DataStatus state={loadMeta().members} maxAgeHours={MAX_AGE_HOURS.members} />
-        </div>
-      )}
-    </Wrapper>
-  )
+    ) : (
+    <section class="reveal mt-section" aria-labelledby="player-records-title" data-testid="player-records">
+      <h2 id="player-records-title" class="section-title">{TITLE}</h2>
+      <div class="rc-solos">
+        {tiles.map((t) => {
+          const premier = t.holders[0];
+          const portrait = premier ? portraitDuGaulois(premier.id) : null;
+          const p = portrait ? { ...portrait, image: `${base}${portrait.image}` } : ombre;
+          return (
+            <article class="ps-verre" data-testid="player-record">
+              <div class="ps-decor" style={lieu(t.fond)} aria-hidden="true">
+                <img class:list={["ps-gaulois", { "ps-sans": !portrait }]} src={p.image} width={p.largeur} height={p.hauteur} style={`--l:${p.largeur}`} alt="" loading="lazy" decoding="async" />
+              </div>
+              <div class="rc-texte">
+                <strong class="tnum">{fmtInt(t.valeur)}</strong>
+                <h3>{t.quoi}</h3>
+                <p>
+                  <span data-testid="player-record-holders">
+                    {t.holders.map((h, i) => (
+                      <>
+                        {i > 0 && (i === t.holders.length - 1 ? " et " : ", ")}
+                        {h.username ? <a class="pseudo pseudo-phrase" href={fiche(h.id)}>{h.username}</a> : "Un membre sans pseudo public"}
+                      </>
+                    ))}
+                  </span>
+                </p>
+                <small class="tnum">{t.hint}</small>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      {/* La couverture des semaines change la lecture d'un record : elle reste écrite. */}
+      {records.firstDay && <p class="rc-note" data-testid="player-records-weeks">Semaines relevées depuis le {fmtDate(`${records.firstDay}T12:00:00Z`)}.</p>}
+    </section>
+  ))
 }

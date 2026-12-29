@@ -1,13 +1,10 @@
 ---
-import DataStatus from "./DataStatus.astro";
-import GauloisPortrait from "./GauloisPortrait.astro";
 import ReadingNote from "./ReadingNote.astro";
 import { clan } from "../../config/clan";
 import { loadMemberResults, loadMembers, loadMeta, loadSessions, unreadableSessionFiles } from "../lib/data";
 import { fmtCount, fmtDate, fmtInt, fmtRank } from "../lib/format";
+import { gauloisDeDepart } from "../lib/gaulois-montres";
 import { portraitDuGaulois } from "../lib/gaulois-site";
-import { MAX_AGE_HOURS } from "../lib/freshness";
-import { singlePseudos } from "../lib/members";
 import { playerPodiums, podiumDates, PODIUM_SIZE, type PodiumPlace } from "../lib/podiums";
 
 /**
@@ -15,14 +12,10 @@ import { playerPodiums, podiumDates, PODIUM_SIZE, type PodiumPlace } from "../li
  * Calculs et limites dans src/lib/podiums.ts. Un membre sans pseudo public n'y figure jamais.
  */
 interface Props {
-  /**
-   * « complet » (par défaut) : le bloc, ses précisions repliées et sa date, pour une page où il est seul. « bloc » : sans
-   * elles, quand la page les réunit (la date dans son en-tête, les précisions dans son repli unique, en bas : Records).
-   * « note » : ses seules précisions, sous son nom, pour ce repli.
-   */
-  rendu?: "complet" | "bloc" | "note";
+  /** « bloc » : la scène. « note » : ses seules précisions, sous son nom, pour le repli unique de la page. */
+  rendu: "bloc" | "note";
 }
-const { rendu = "complet" } = Astro.props;
+const { rendu } = Astro.props;
 const TITLE = "Les podiums des Gaulois";
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const meta = loadMeta();
@@ -30,75 +23,26 @@ const members = loadMembers();
 // Sans un mois de sessions, une victoire de ce mois ne serait pas reconnue : pas de podium plutôt qu'un podium faux.
 const podiums = unreadableSessionFiles().length === 0 ? playerPodiums(loadMemberResults(), loadSessions(), members, meta.sessions.coveredUntil) : null;
 const fiche = (id: string) => `${base}/membres/${encodeURIComponent(id)}`;
-// Une photo Discord ne va qu'à côté d'un pseudo porté par un seul membre : jamais à côté d'un homonyme (src/scripts/visages.ts).
-const faces = singlePseudos(members?.members ?? []);
 // La série d'un joueur ne compte que ses parties à lui : elle peut dépasser celle du clan, qui les prend toutes à la suite
 // (« Les records du clan »). La ligne sous le titre le dit (revue du 18 novembre 2026).
-const boards: { title: string; note?: string; rows: PodiumPlace[]; testId: string }[] = podiums
+const boards: { choix: string; title: string; note?: string; rows: PodiumPlace[]; testId: string }[] = podiums
   ? [
-      { title: "Les plus longues séries de victoires", note: "Sur les parties de chacun, à la suite.", rows: podiums.streaks, testId: "podium-streaks" },
-      { title: "Le plus de victoires en une journée", rows: podiums.days, testId: "podium-days" },
+      { choix: "Plus longue série", title: "Les plus longues séries de victoires", note: "Sur les parties de chacun, à la suite.", rows: podiums.streaks, testId: "podium-streaks" },
+      { choix: "Meilleure journée", title: "Le plus de victoires en une journée", rows: podiums.days, testId: "podium-days" },
     ]
   : [];
 // Deux places différentes pour un même chiffre : la règle de l'égalité se dit sous les podiums, pas seulement dans le repli.
 const egalite = boards.some((b) => b.rows.some((row, i) => i > 0 && row.value === b.rows[i - 1]!.value && row.place !== b.rows[i - 1]!.place));
 // Les précisions ne s'écrivent qu'une fois : dans le bloc, ou seules (« note ») pour le repli unique de la page.
-const Wrapper = rendu === "note" ? Fragment : "section";
+const ombre = rendu === "bloc" ? await gauloisDeDepart() : null;
+/** La hauteur d'une pierre : la part du premier, puis un cran de moins par place. */
+const haut = (row: PodiumPlace, i: number, premier: number) => Math.max(150, Math.round(190 + (row.value / premier - 0.6) * 460 - i * 14));
 ---
 
-<Wrapper class="stage stage-indigo reveal" aria-labelledby="podiums-title" data-testid="player-podiums">
-  {rendu !== "note" && <h2 id="podiums-title" class="section-title">{TITLE}</h2>}
-  {
-    !podiums || podiums.since === null ? (
-      rendu !== "note" && <p class="mt-6 font-display text-lg font-bold">Pas de données</p>
-    ) : (
-      <>
-        {rendu !== "note" && (
-        <>
-        <div class="mt-8 grid gap-x-10 gap-y-8 lg:grid-cols-2">
-          {boards.map((board) => (
-            <div class="panel" data-testid={board.testId}>
-              <h3 class="text-xl">{board.title}</h3>
-              {board.note && <p class="mt-1 text-sm text-muted" data-testid="podium-note">{board.note}</p>}
-              {board.rows.length === 0 ? (
-                <p class="mt-4 font-display text-lg font-bold">Pas de données</p>
-              ) : (
-                <ol class="mt-4 space-y-4">
-                  {/* La colonne du rang tient « 1er », le plus large des rangs : 2 em dans l'onciale, 41 px en text-xl. À 2,25 rem, il passait sur deux lignes. */}
-                  {board.rows.map((row) => (
-                    <li class="grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-2 sm:gap-x-3" data-testid="podium-row">
-                      <span class="font-display text-xl font-extrabold">{fmtRank(row.place)}</span>
-                      {/* Le Gaulois de qui a créé le sien, debout à côté de son pseudo (src/lib/gaulois-site.ts). */}
-                      <span class="flex min-w-0 items-center gap-3">
-                        <GauloisPortrait portrait={portraitDuGaulois(row.id)} pose="pied" />
-                        <span class="min-w-0 [overflow-wrap:anywhere]">
-                          <span class="text-lg">
-                            {/* Vide pour un visiteur : la photo Discord d'un membre qui se montre, pour un membre validé connecté (src/scripts/visages.ts). */}
-                            {!portraitDuGaulois(row.id) && <span class="face-slot mr-2" aria-hidden="true" data-face={faces.has(row.username) ? row.username : undefined} hidden />}
-                            <a class="pseudo" href={fiche(row.id)}>{row.username}</a>
-                          </span>
-                          <span class="tnum block text-xs text-muted" data-testid="podium-dates">{podiumDates(row)}</span>
-                        </span>
-                      </span>
-                      {/* Le chiffre en grand, l'unité dessous : sur téléphone, la place reste au pseudo. */}
-                      <span class="text-right leading-tight" data-testid="podium-value">
-                        <span class="tnum block font-display text-2xl font-extrabold">{fmtInt(row.value)}</span>{" "}
-                        <span class="block text-xs text-muted">{row.value > 1 ? "victoires" : "victoire"}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
-          ))}
-        </div>
-        <p class="info-discrete tnum mt-6 max-w-3xl" data-testid="podiums-period">
-          Parties depuis le {fmtDate(`${podiums.since}T12:00:00Z`)}.{egalite && " À égalité, le premier à atteindre le chiffre passe devant."}{podiums.pending > 0 && ` L'historique de ${fmtCount(podiums.pending, "joueur")} se lit encore : ces podiums vont changer.`}
-        </p>
-        </>
-        )}
-        {rendu !== "bloc" && (
-        <ReadingNote bloc={rendu === "note" ? TITLE : undefined}>
+{
+  rendu === "note" ? (
+    podiums && podiums.since !== null && (
+        <ReadingNote bloc={TITLE}>
           <p>
             Les parties publiques en équipe jouées avec le tag {clan.tag}, celles du bilan officiel de chaque joueur, parmi les membres avec pseudo encore dans le clan. Une partie quittée avant d'apparaître sur la carte compte comme une défaite, comme dans ce bilan. Une victoire seul contre des robots ne compte pas. Les podiums se mettent à jour environ une fois par jour, quand la liste des membres est relue.
           </p>
@@ -107,15 +51,54 @@ const Wrapper = rendu === "note" ? Fragment : "section";
           </p>
           <p>Une série se gagne en équipe, et une grosse journée demande d'abord beaucoup de parties : ce n'est pas un classement de niveau.</p>
         </ReadingNote>
-        )}
-      </>
     )
-  }
-  {
-    rendu === "complet" && (
-      <div class="mt-4">
-        <DataStatus state={meta.memberResults} maxAgeHours={MAX_AGE_HOURS.memberResults} />
-      </div>
-    )
-  }
-</Wrapper>
+  ) : (
+    <section aria-labelledby="podiums-title" data-testid="player-podiums">
+      <h2 id="podiums-title" class="sr-only">{TITLE}</h2>
+      {!podiums || podiums.since === null ? (
+        <p class="card p-5 font-display text-lg font-bold">Pas de données</p>
+      ) : (
+        <>
+          <div class="ps-choix" role="group" aria-label="Podium affiché" data-choix-podium>
+            {boards.map((board, i) => <button type="button" aria-pressed={i === 0 ? "true" : "false"} data-podium={board.testId}>{board.choix}</button>)}
+          </div>
+          {boards.map((board, b) => (
+            <div id={board.testId} data-testid={board.testId} hidden={b > 0}>
+              <h3 class="sr-only">{board.title}</h3>
+              {board.note && <p class="sr-only" data-testid="podium-note">{board.note}</p>}
+              {board.rows.length === 0 ? (
+                <p class="card p-5 font-display text-lg font-bold">Pas de données</p>
+              ) : (
+                <ol class="rc-estrade">
+                  {board.rows.map((row, i) => {
+                    const portrait = portraitDuGaulois(row.id);
+                    const p = portrait ? { ...portrait, image: `${base}${portrait.image}` } : ombre!;
+                    return (
+                      <li data-testid="podium-row" data-place={row.place} style={`--h:${haut(row, i, board.rows[0]!.value)}px`}>
+                        <span class="rc-porte" aria-hidden="true">
+                          <img class:list={["ps-gaulois", { "ps-sans": !portrait }]} src={p.image} width={p.largeur} height={p.hauteur} style={`--l:${p.largeur}`} alt="" decoding="async" />
+                        </span>
+                        <span class="rc-pierre">
+                          <em>{fmtRank(row.place)}</em>
+                          <a class="pseudo" href={fiche(row.id)}>{row.username}</a>
+                          <span class="tnum" data-testid="podium-value"><strong>{fmtInt(row.value)}</strong> <span>{row.value > 1 ? "victoires" : "victoire"}</span></span>
+                          <small class="tnum" data-testid="podium-dates">{podiumDates(row)}</small>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </div>
+          ))}
+        <p class="info-discrete tnum mt-4" data-testid="podiums-period">
+          Parties depuis le {fmtDate(`${podiums.since}T12:00:00Z`)}.{egalite && " À égalité, le premier à atteindre le chiffre passe devant."}{podiums.pending > 0 && ` L'historique de ${fmtCount(podiums.pending, "joueur")} se lit encore : ces podiums vont changer.`}
+        </p>
+        </>
+      )}
+    </section>
+  )
+}
+<script>
+  import "../scripts/records";
+</script>

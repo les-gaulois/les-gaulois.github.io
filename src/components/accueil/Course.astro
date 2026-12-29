@@ -5,6 +5,7 @@
  */
 import { clan } from "../../../config/clan";
 import type { GauloisMontre } from "../../lib/accueil-jeu";
+import Marches from "../scene/Marches.astro";
 import { frNumber } from "../../lib/nombre";
 import { fmtDateTime, fmtInt, fmtRank } from "../../lib/format";
 import type { LeaderboardEntry } from "../../lib/schemas";
@@ -17,35 +18,13 @@ const moi = clans.find(nous) ?? null;
 const premiers = clans.slice(0, 8);
 const lignes = moi && !premiers.includes(moi) ? [...premiers, moi] : premiers;
 const haut = Math.max(1, ...lignes.map((c) => c.weightedWins));
-// Lus 1, 2, 3 ; à l'écran, le premier est au milieu (ordre posé en CSS).
-const marches = clans.slice(0, 3);
 const ratio = frNumber({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
 ---
 
 <section id="course" class="ac-bloc" aria-labelledby="course-titre">
   <div class="ac-fond"><canvas data-accueil-paysage="p5-plaine" data-nuit aria-hidden="true"></canvas></div>
   <h2 id="course-titre" class="ac-h2 ac-milieu">{moi ? `${fmtRank(moi.rank)} clan d'OpenFront` : "Les clans d'OpenFront"}</h2>
-  <ol class="ac-marches" aria-label="Les trois premiers clans">
-    {
-      marches.map((c) => (
-        <li data-marche={c.rank} data-nous={nous(c) ? "" : undefined}>
-          {nous(c) && porteurs.length > 0 && (
-            <span class="ac-porteurs" aria-hidden="true">
-              {porteurs.slice(0, 3).map((g) => (
-                <img src={`${base}${g.portrait.image}`} alt="" width={g.portrait.largeur} height={g.portrait.hauteur} style={`--l:${g.portrait.largeur}`} loading="lazy" />
-              ))}
-            </span>
-          )}
-          <b>[{c.clanTag}]</b>
-          <div>
-            <em>{fmtRank(c.rank)}</em>
-            <strong data-count={Math.round(c.weightedWins)} data-decimals="0">{fmtInt(Math.round(c.weightedWins))}</strong>
-            <span>points</span>
-          </div>
-        </li>
-      ))
-    }
-  </ol>
+  <Marches clans={clans} porteurs={porteurs} />
   <div class="ac-tableau">
     <table>
       <thead>

@@ -2,69 +2,63 @@
 import ReadingNote from "./ReadingNote.astro";
 import { clan } from "../../config/clan";
 import { loadMeta, loadSessions } from "../lib/data";
-import { fmtCount, fmtDate } from "../lib/format";
+import { fmtCount, fmtDate, fmtInt } from "../lib/format";
+import { plancheDesGaulois } from "../lib/planche-des-gaulois";
 import { recentRecordKeys, type RecordKey } from "../lib/records-battus";
 import { clanRecords } from "../lib/results";
 
 interface Props {
-  /**
-   * « complet » (par défaut) : le bloc et ses précisions repliées, pour une page où il est seul. « bloc » : sans elles,
-   * quand la page les réunit dans son repli unique, en bas (Records). « note » : ses seules précisions, sous son nom.
-   */
-  rendu?: "complet" | "bloc" | "note";
+  /** « bloc » : la scène. « note » : ses seules précisions, sous son nom, pour le repli unique de la page. */
+  rendu: "bloc" | "note";
 }
-const { rendu = "complet" } = Astro.props;
-const TITLE = "Les records du clan";
-// Les précisions ne s'écrivent qu'une fois : dans le bloc, ou seules (« note ») pour le repli unique de la page.
-const Wrapper = rendu === "note" ? Fragment : "section";
+const { rendu } = Astro.props;
+const TITLE = "Tout le clan";
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const sessions = loadSessions();
 const records = clanRecords(sessions);
 // Un record des sept derniers jours couverts se signale : le clan vient de le battre.
 const recent = recentRecordKeys(records, loadMeta().sessions.coveredUntil);
 const start = fmtDate(`${clan.archiveStart}T12:00:00Z`);
-const tiles: { key: RecordKey; label: string; value: string; hint: string }[] = records
+const jour = (iso: string) => fmtDate(iso);
+const pluriel = (n: number, un: string, plusieurs: string) => (n > 1 ? plusieurs : un);
+// Des duos : la partie n'a que des équipes de deux.
+const duos = records !== null && records.mostTeams.players === 2 * records.mostTeams.teams;
+const tiles: { key: RecordKey; nombre: number; taille?: number; quoi: string; hint: string; fond: string; image: string }[] = records
   ? [
-      // Toutes les parties du clan, à la suite : plus courte que la série d'un joueur, qui ne compte que ses parties à lui (podiums
-      // des Gaulois). Les deux se lisaient comme une contradiction (revue du 18 novembre 2026).
-      { key: "streak", label: "Plus longue série", value: fmtCount(records.streak.wins, "victoire"), hint: `toutes les parties du clan d'affilée, terminée le ${fmtDate(records.streak.endedAt)}` },
-      { key: "bestDay", label: "Meilleure journée", value: fmtCount(records.bestDay.wins, "victoire"), hint: `sur ${fmtCount(records.bestDay.games, "partie")}, le ${fmtDate(`${records.bestDay.date}T12:00:00Z`)}` },
-      { key: "biggestGroup", label: "Le plus de Gaulois dans une partie gagnée", value: fmtCount(records.biggestGroup.players, "joueur"), hint: `le ${fmtDate(records.biggestGroup.at)}` },
-      { key: "mostTeams", label: "Victoire avec le plus d'équipes en jeu", value: fmtCount(records.mostTeams.teams, "équipe"), hint: `${fmtCount(records.mostTeams.players, "joueur")} dans la partie, le ${fmtDate(records.mostTeams.at)}` },
+      { key: "bestDay", nombre: records.bestDay.wins, quoi: pluriel(records.bestDay.wins, "victoire en une journée", "victoires en une journée"), hint: `Le ${jour(`${records.bestDay.date}T12:00:00Z`)}, sur ${fmtCount(records.bestDay.games, "partie")}.`, fond: "p5-plaine", image: `Une pyramide de ${fmtCount(records.bestDay.wins, "bouclier")}` },
+      // Toutes les parties du clan, à la suite : plus courte que la série d'un joueur, qui ne compte que ses parties à lui.
+      { key: "streak", nombre: records.streak.wins, quoi: pluriel(records.streak.wins, "victoire d'affilée", "victoires d'affilée"), hint: `Toutes les parties du clan, jusqu'au ${jour(records.streak.endedAt)}.`, fond: "p4-sommets", image: `Un Gaulois monte ${fmtCount(records.streak.wins, "marche")}` },
+      { key: "biggestGroup", nombre: records.biggestGroup.players, quoi: "Gaulois dans la même victoire", hint: `Le ${jour(records.biggestGroup.at)}.`, fond: "p1-camp", image: `${fmtInt(records.biggestGroup.players)} Gaulois fêtent la victoire` },
+      { key: "mostTeams", nombre: records.mostTeams.teams, taille: Math.round(records.mostTeams.players / records.mostTeams.teams), quoi: pluriel(records.mostTeams.teams, "équipe dans une partie gagnée", "équipes dans une partie gagnée"), hint: `Le ${jour(records.mostTeams.at)}, avec ${fmtCount(records.mostTeams.players, "joueur")}.${duos ? " Des duos : il n'en reste qu'un, le nôtre." : ""}`, fond: "p6-oppidum", image: `${fmtCount(records.mostTeams.teams, "équipe")}, une seule reste` },
     ]
   : [];
+const planche = rendu === "bloc" && tiles.length > 0 ? await plancheDesGaulois() : null;
 ---
 
 {
-  tiles.length > 0 && (
-    <Wrapper class="stage stage-night reveal mt-section" aria-labelledby="records-title" data-testid="clan-records">
-      {rendu !== "note" && (
-      <>
-      <h2 id="records-title" class="section-title">{TITLE}</h2>
-      <dl class="mt-8 grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-        {
-          tiles.map((t) => (
-            <div data-testid="clan-record">
-              <dt class="text-sm font-semibold text-muted">
-                {t.label}
-                {recent.has(t.key) && <span class="ml-2 rounded border border-warn px-1.5 py-0.5 text-xs font-semibold text-warn" data-testid="clan-record-new">Nouveau record</span>}
-              </dt>
-              <dd class="mt-1">
-                <span class="tnum block font-display text-3xl font-extrabold">{t.value}</span>
-                <span class="tnum mt-1 block text-xs text-muted">{t.hint}</span>
-              </dd>
-            </div>
-          ))
-        }
-      </dl>
-      </>
-      )}
-      {rendu !== "bloc" && (
-      <ReadingNote bloc={rendu === "note" ? TITLE : undefined}>
+  tiles.length > 0 && (rendu === "note" ? (
+      <ReadingNote bloc={TITLE}>
         <p>
         Depuis le {start}, parties publiques en équipe jouées avec le tag, tous joueurs du clan confondus : une série mêle donc plusieurs groupes. Le jeu place tout un clan dans une seule équipe : le nombre de Gaulois d'une partie gagnée compte aussi ceux partis avant la fin. Une partie jouée seul contre des robots n'est pas comptée.
       </p>
       </ReadingNote>
-      )}
-    </Wrapper>
-  )
+  ) : (
+    <section class="reveal mt-section" aria-labelledby="records-title" data-testid="clan-records">
+      <h2 id="records-title" class="section-title">{TITLE}</h2>
+      <img src={planche} alt="" hidden data-planche />
+      <div class="rc-clan">
+        {tiles.map((t) => (
+          <article data-testid="clan-record" style={`--im: url("${base}/paysages/scenes/${t.fond}.webp")`}>
+            <div>
+              <strong class="tnum">{fmtInt(t.nombre)}</strong>
+              <h3>{t.quoi}</h3>
+              <p class="tnum">{t.hint}</p>
+              {recent.has(t.key) && <p class="rc-nouveau" data-testid="clan-record-new">Nouveau record</p>}
+            </div>
+            <canvas role="img" aria-label={t.image} data-record={t.key} data-nombre={t.nombre} data-taille={t.taille}></canvas>
+          </article>
+        ))}
+      </div>
+    </section>
+  ))
 }
