@@ -18,6 +18,8 @@ import MesCartes from "./MesCartes";
 const { donnees, arene, commande } = Astro.props as { donnees: DonneesDuVoyage; arene: GauloisDeLArene[]; commande: GauloisDeLaCommande | null };
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const jeu = AUTH_ENABLED ? `${base}/village` : `${base}/rejoindre`;
+// Les premières scènes se suivent dans un seul village, que la page parcourt vers la droite.
+const VILLAGE = new Set(["replay", "victoire", "cartes", "moments"]);
 const scenes = [
   { id: "replay", nom: "Revoir une partie", dit: "Le vrai replay, et ce que fait chaque joueur.", href: `${base}/revoir`, la: true },
   { id: "victoire", nom: "Chaque victoire", dit: "Postée sur le Discord, comme dans le jeu.", href: clan.links.discord, la: true },
@@ -49,7 +51,7 @@ const ENTIER: Record<string, string> = {
   quand: heures.length > 0 ? `L'heure la plus jouée : ${pointe} h, ${fmtInt(heures[pointe] ?? 0)} parties.` : "",
   rivaux: rival ? `Le ${jour}, ${fmtInt(Math.abs(ecart))} points ${ecart >= 0 ? "d'avance" : "de retard"} sur [${rival}].` : "",
   records: records.map((r) => `${r.nom} : ${r.valeur} ${r.mot}.`).join(" "),
-  utiles: utiles.map((u) => `${u.rang} : ${u.nom}, ${Math.round(u.utilite)}.`).join(" "),
+  utiles: utiles.map((u) => `${u.rang} : ${u.nom}, ${Math.round(u.utilite)}${u.axes[3] == null ? "" : `, artillerie ${Math.round(u.axes[3])}`}.`).join(" "),
 };
 ---
 
@@ -58,10 +60,10 @@ const ENTIER: Record<string, string> = {
   <div class="ac-voy-cale">
     {
       scenes.map((s) => (
-        <div class="ac-sc" data-scene={s.id} data-nom={s.nom}>
+        <div class="ac-sc" data-scene={s.id} data-nom={s.nom} data-village={VILLAGE.has(s.id) ? "" : undefined}>
           {s.id === "replay" && (
             <>
-              <canvas data-voyage="fond" data-fond="15" data-nuit aria-hidden="true" />
+              <canvas data-voyage="monde" aria-hidden="true" />
               <div class="ac-affiche ac-rp" data-testid="accueil-replay">
                 <header>
                   <img src={logo} alt="" width="96" height="96" />
@@ -105,19 +107,19 @@ const ENTIER: Record<string, string> = {
           )}
           {s.id === "victoire" && (
             <>
-              <canvas data-voyage="fond" data-fond="15" data-nuit aria-hidden="true" />
+              <canvas data-voyage="monde" aria-hidden="true" />
               <img class="ac-affiche" src={`${base}/accueil/voyage/victoire.webp`} data-anime={`${base}/accueil/voyage/victoire-animee.webp`} width="1600" height="1018" loading="lazy" alt="Une victoire du clan, telle que le robot la poste" />
             </>
           )}
           {s.id === "cartes" && (
             <>
-              <canvas data-voyage="fond" data-fond="1" aria-hidden="true" />
+              <canvas data-voyage="monde" aria-hidden="true" />
               <MesCartes client:visible={{ rootMargin: "300px" }} gaulois={arene.slice(0, 3).map(({ nom, tenue, familier }) => ({ nom, tenue, familier }))} commande={commande} />
             </>
           )}
           {s.id === "moments" && (
             <>
-              <canvas data-voyage="fond" data-fond="6" data-nuit aria-hidden="true" />
+              <canvas data-voyage="monde" aria-hidden="true" />
               <LesMoments client:idle logo={logo} />
             </>
           )}
@@ -136,6 +138,7 @@ const ENTIER: Record<string, string> = {
         </div>
       ))
     }
+    <canvas class="ac-voy-monde" aria-hidden="true"></canvas>
     <canvas class="ac-voy-passage" aria-hidden="true"></canvas>
     <div class="ac-voy-etapes" role="group" aria-label="Aller à une scène"></div>
   </div>

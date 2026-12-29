@@ -1,9 +1,18 @@
 ---
-/** La scène « N Gaulois en vocal » de l'accueil (29 décembre 2026) : le relevé des vocaux du clan, lu par VocauxDuClan.tsx. */
+/**
+ * La scène « N Gaulois en vocal » de l'accueil (29 décembre 2026) : le relevé des vocaux du clan, lu par VocauxDuClan.tsx. Elle est la
+ * suite de la charge, dans le même monde : on laisse la bataille derrière soi, et au village, le soir, ne se tiennent que les
+ * Gaulois en vocal. Là où la charge ne se dessine pas, une image de ce décor.
+ */
 import VocauxDuClan from "./VocauxDuClan";
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 
 <section id="vocaux" class="ac-bloc" aria-labelledby="vocaux-titre">
-  <div class="ac-fond"><canvas data-accueil-paysage="p1-camp" data-nuit aria-hidden="true"></canvas></div>
+  <picture class="ac-fond">
+    <source media="(max-aspect-ratio: 19/20)" srcset={`${base}/accueil/vocaux-tel.webp`} />
+    <img src={`${base}/accueil/vocaux.webp`} alt="" width="1920" height="1080" loading="lazy" />
+  </picture>
   <VocauxDuClan client:visible={{ rootMargin: "400px" }} />
 </section>

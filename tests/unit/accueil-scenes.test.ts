@@ -57,11 +57,11 @@ describe("les chiffres des dernières scènes", () => {
     expect(recordsDuVoyage(null, [], () => null)).toEqual([]);
   });
   it("garde le rang du classement de l'utilité, égalités comprises, et un axe jamais compté reste vide", () => {
-    const l = (nom: string, utilite: number) => ({ nom, parties: 6, utilite, axes: { economie: 90, combat: null, soutien: 120 }, titres: {} }) as unknown as LigneDuClassement;
+    const l = (nom: string, utilite: number) => ({ nom, parties: 6, utilite, axes: { economie: 90, combat: null, soutien: 120 }, artillerie: 140, titres: {} }) as unknown as LigneDuClassement;
     const lignes = [l("A", 130), l("B", 120), l("C", 120)];
     const u = utilesDuVoyage(lignes, new Map([["A", 1], ["B", 2], ["C", 2]]), new Map(), () => null);
     expect(u.map((x) => x.rang)).toEqual(["1er", "2e", "2e"]);
-    expect(u[0]!.axes).toEqual([120, null, 90]);
+    expect(u[0]!.axes).toEqual([120, null, 90, 140]);
     expect(utilesDuVoyage(lignes.slice(0, 2), new Map(), new Map(), () => null)).toEqual([]);
   });
   it("reprend les tailles de groupe du site, avec leur nombre de parties", () => {

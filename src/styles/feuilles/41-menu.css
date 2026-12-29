@@ -411,6 +411,10 @@
   margin-top: 5rem;
   background-color: #0a1230;
 }
+/* L'accueil finit sur une scène de pleine largeur : le pied de page la touche. */
+:root main:has(#charge) + .pied {
+  margin-top: 0;
+}
 .pied::before {
   content: "";
   position: absolute;

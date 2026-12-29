@@ -11,18 +11,73 @@
   color: var(--sur-couleur);
 }
 /* Le haut de la page, « La charge du clan » : sous l'en-tête, qui flotte dessus. */
+.ac-ouverture {
+  position: relative;
+  margin-top: -4.75rem;
+}
 .ac-charge {
   position: relative;
   height: 100svh;
   min-height: 34rem;
-  margin-top: -4.75rem;
   overflow: hidden;
   background: linear-gradient(#3d62ad, #8fa9d8 58%, #55753f 60%, #2f4a2a);
 }
 @media (max-width: 39.99rem) {
-  .ac-charge {
+  .ac-ouverture {
     margin-top: -4rem;
   }
+}
+/* La suite, vers la droite : le monde défile, la bataille reste derrière et les vocaux arrivent (charge.js). */
+.ac-chemin {
+  display: none;
+}
+.ac-ouverture.suite .ac-chemin {
+  display: block;
+  height: 150svh;
+}
+.ac-ouverture.suite .ac-charge {
+  position: sticky;
+  top: 0;
+}
+.ac-ouverture.suite :is(.ac-mot, .ac-boss) {
+  translate: var(--parti, 0);
+}
+.ac-ouverture.suite #vocaux {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  min-height: 100svh;
+  margin-top: min(-100svh, -34rem);
+  padding: 0;
+  background: none;
+  pointer-events: none;
+}
+.ac-ouverture.suite #vocaux .ac-fond {
+  display: none;
+}
+.ac-ouverture.suite .ac-voc-grille {
+  max-width: none;
+  min-height: 100svh;
+  padding-inline: 3.5vw;
+  transform: translateX(var(--arrive, 100vw));
+  opacity: calc(var(--avance, 0) * 4 - 2.6);
+}
+.ac-ouverture.suite .ac-voc-grille :is(a, ul) {
+  pointer-events: auto;
+}
+/* L'étendard de la scène porte le titre : l'écrit reste pour qui l'écoute. */
+.ac-ouverture.suite #vocaux-titre {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.ac-ouverture.suite .ac-voc-gauche {
+  align-self: stretch;
+  gap: 1rem;
+  min-height: 100svh;
+  padding: calc(var(--sous2, 45svh) + 1rem) 0 1.5rem;
 }
 /* Le doigt fait toujours défiler la page. */
 .ac-charge > canvas {
@@ -197,6 +252,20 @@
     font-size: 1.1875rem;
   }
 }
+@media (max-width: 47.5rem), (max-aspect-ratio: 19/20) {
+  .ac-ouverture.suite .ac-voc-gauche {
+    justify-content: flex-end;
+    padding-bottom: 4.5rem;
+  }
+}
+@media (min-width: 61.3rem) {
+  .ac-ouverture.suite .ac-voc-serveur {
+    margin-top: 5.5rem;
+  }
+  .ac-ouverture.suite .ac-voc-salons {
+    max-height: calc(100svh - 14rem);
+  }
+}
 /* Une scène pleine largeur, sur un paysage du jeu. */
 .ac-bloc {
   position: relative;
@@ -212,10 +281,22 @@
   inset: 0;
   overflow: hidden;
 }
+.ac-fond:has(canvas[data-monde])::after {
+  content: none;
+}
+.ac-cartes :is(.ac-cartes-tete, .ac-filtres) {
+  position: relative;
+}
 .ac-fond canvas {
   display: block;
   max-width: none;
   image-rendering: pixelated;
+}
+picture.ac-fond img {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
 }
 .ac-fond::after {
   content: "";
@@ -304,9 +385,10 @@
 }
 .ac-voc-serveur {
   overflow: hidden;
-  border: 1px solid #6f83c9;
-  border-radius: 0.625rem;
+  border: 3px solid #f2c84a;
+  border-radius: 0.375rem;
   background: #0a1230f2;
+  box-shadow: 0 0 0 3px #6e0f20, 0 1rem 2.5rem #060b2080;
 }
 .ac-voc-serveur ul {
   margin: 0;
@@ -318,7 +400,9 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.875rem 1rem;
-  border-bottom: 1px solid #2b3a72;
+  border-bottom: 3px solid #f2c84a;
+  background: #b81a33;
+  text-shadow: 0 2px 0 #6e0f20;
   font: 600 1.1875rem / 1.2 var(--ac-pixels);
 }
 .ac-voc-serveur .ac-voc-salons {
@@ -573,7 +657,7 @@
 /* Les cartes à collectionner. */
 .ac-cartes {
   padding-inline: 0;
-  background: linear-gradient(#7d0d20, #b3142d 60%, #7d0d20);
+  padding-block: clamp(6rem, 9vw, 8.5rem) 3.5rem;
 }
 .ac-cartes-tete {
   display: flex;
@@ -598,7 +682,7 @@
   padding: 0 1rem;
   border: 0;
   border-radius: 0.625rem;
-  background: #0a1230b0;
+  background: #22326fe6;
   color: var(--sur-couleur);
   font: 600 1rem / 1.2 var(--ac-pixels);
   cursor: pointer;
@@ -622,17 +706,48 @@
   color: #0a1230;
 }
 .ac-mur {
+  --entre: clamp(1.5rem, 3vw, 3rem);
+  padding-top: 0.75rem;
   overflow: hidden;
 }
 .ac-rang {
   display: flex;
-  gap: 1rem;
+  gap: var(--entre);
   width: max-content;
-  padding: 0.5625rem 0;
   animation: ac-file 110s linear infinite;
+}
+.ac-rang + .ac-rang {
+  margin-top: 1.75rem;
 }
 .ac-rang:nth-child(even) {
   animation-direction: reverse;
+}
+/* Le Gaulois et sa hampe, sous la carte : huit dessins de marche, à l'envers quand il va vers la gauche. */
+.ac-portee {
+  flex: none;
+}
+.ac-porteur {
+  --k: 2px;
+  display: block;
+  width: calc(var(--k) * 92);
+  height: calc(var(--k) * 72);
+  margin: calc(var(--k) * -2) auto 0;
+  position: relative;
+  background-size: calc(var(--k) * 736) 100%;
+  image-rendering: pixelated;
+  animation: ac-marche 1.2s steps(8) var(--pas, 0s) infinite;
+}
+.ac-rang:nth-child(odd) .ac-porteur {
+  scale: -1 1;
+}
+@keyframes ac-marche {
+  to {
+    background-position-x: calc(var(--k) * -736);
+  }
+}
+.ac-mur:hover .ac-porteur,
+.ac-mur:focus-within .ac-porteur {
+  animation-play-state: paused;
 }
 .ac-mur:hover .ac-rang,
 .ac-mur:focus-within .ac-rang {
@@ -640,7 +755,7 @@
 }
 @keyframes ac-file {
   to {
-    transform: translateX(calc(-50% - 0.5rem));
+    transform: translateX(calc(-50% - var(--entre) / 2));
   }
 }
 .ac-carte {
@@ -709,6 +824,12 @@
   position: relative;
   margin-top: 1rem;
 }
+.ac-date.sur-nuit > * {
+  display: inline-block;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.25rem;
+  background: #0a1230d0;
+}
 .ac-date.sur-nuit {
   text-shadow: 0 1px 6px #060b20;
 }
@@ -732,26 +853,43 @@
 }
 .ac-marches b {
   display: block;
-  margin-bottom: 0.75rem;
+  position: relative;
+  width: min(100%, 11rem);
+  margin: 0 auto -0.25rem;
+  padding: 1.25rem 0.5rem 2.375rem;
+  border-top: 6px solid #f2c84a;
+  background: linear-gradient(90deg, #f2c84a 5px, #0000 5px calc(100% - 5px), #f2c84a calc(100% - 5px)), linear-gradient(90deg, #22409c, #3a5cc4 22%, #22409c 46%, #3a5cc4 74%, #1b3280);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 1.25rem), 0 100%);
   font: 700 clamp(1.25rem, 2.6vw, 2.25rem) / 1 var(--ac-pixels);
-  text-shadow: var(--ac-relief);
+  text-shadow: 0 3px 0 #0a1230;
+}
+.ac-marches [data-marche="1"] b {
+  background: linear-gradient(90deg, #fff1a8 5px, #0000 5px calc(100% - 5px), #fff1a8 calc(100% - 5px)), linear-gradient(90deg, #7a4a10, #9c6414 22%, #7a4a10 46%, #9c6414 74%, #6a3f0c);
+}
+.ac-marches [data-nous] b {
+  background: linear-gradient(90deg, #f2c84a 5px, #0000 5px calc(100% - 5px), #f2c84a calc(100% - 5px)), linear-gradient(90deg, #a01930, #cc2a42 22%, #a01930 46%, #cc2a42 74%, #8a1428);
 }
 .ac-marches li > div {
   height: clamp(8.75rem, 15vw, 11.125rem);
   padding: 1.375rem 0.5rem;
-  border-radius: 0.75rem 0.75rem 0 0;
-  background: linear-gradient(#5a6ba8, #1c2a63);
+  border-top: 9px solid #a9bcf0;
+  background: linear-gradient(#0a123000 30%, #0a1230b0), var(--pierre-bleu, #2c3f86) 0 0 / 324px auto;
+  box-shadow: inset 0 6px #0a123080, inset 6px 0 #ffffff1f, inset -6px 0 #0a123066;
+  image-rendering: pixelated;
+  text-shadow: 0 2px 0 #060b20, 0 0 8px #060b20, 0 0 16px #060b20;
   transform-origin: bottom;
 }
 .ac-marches [data-marche="1"] > div {
   height: clamp(13.125rem, 25vw, 18.75rem);
-  background: linear-gradient(#a86c08, #6a4007);
+  border-top-color: #ffe58a;
+  background-image: linear-gradient(#2a140070, #2a1400b0), var(--pierre-or, linear-gradient(#8a5a0c, #8a5a0c));
 }
 .ac-marches [data-marche="2"] > div {
   height: clamp(10.5rem, 19vw, 14.125rem);
 }
 .ac-marches [data-nous] > div {
-  background: linear-gradient(#d91d38, #7a0c1f);
+  border-top-color: #ff9a98;
+  background-image: linear-gradient(#32060f00 30%, #32060fb0), var(--pierre-rouge, linear-gradient(#971731, #971731));
 }
 .ac-marches em {
   font-style: normal;
@@ -801,9 +939,10 @@
   overflow: hidden;
   max-width: 82.5rem;
   margin-inline: auto;
-  border-radius: 0.875rem;
-  background: #0a1230f0;
-  box-shadow: inset 0 0 0 1px #6f83c9;
+  border: 4px solid #f2c84a;
+  border-radius: 0.25rem;
+  background: #0a1230f5;
+  box-shadow: 0 0 0 4px #6e0f20, 0 1.25rem 3rem #060b20a0;
 }
 .ac-tableau table {
   width: 100%;
@@ -819,7 +958,8 @@
   text-align: left;
 }
 .ac-tableau thead th {
-  color: #b9c5e8;
+  background: #7d1024;
+  color: #ffe9c2;
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -844,18 +984,60 @@
   gap: 0.875rem;
   font-weight: 700;
 }
-.ac-points span::before {
-  content: "";
+/* Chaque clan a sa piste ; son fanion, ou notre Gaulois, est là où ses points l'ont mené. */
+.ac-piste {
+  position: relative;
   flex: 1;
-  height: 0.875rem;
-  border-radius: 3px;
-  background: linear-gradient(90deg, #3f63f0, #7f9cff) 0 / var(--w) 100% no-repeat;
+  height: 0.75rem;
+  margin-right: 1.25rem;
+  background: repeating-linear-gradient(90deg, #33437f 0 8px, #2a3870 8px 16px);
+  box-shadow: 0 4px #060b20;
 }
-[data-nous] .ac-points span::before,
-[data-nous].ac-points span::before {
-  background-image: linear-gradient(90deg, #ffb42e, #ffe27a);
+.ac-piste > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--w);
+  background: linear-gradient(#a9bcff 0 4px, #5a7cf5 4px);
+}
+.ac-piste > i::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 100%;
+  width: 18px;
+  height: 30px;
+  background: linear-gradient(#e8d4a0, #c08a48) 0 0 / 3px 100% no-repeat, linear-gradient(#5a7cf5, #3f5ed0) 3px 0 / 15px 15px no-repeat;
+  clip-path: polygon(0 0, 100% 0, 72% 8px, 100% 15px, 3px 15px, 3px 100%, 0 100%);
+}
+[data-nous] .ac-piste {
+  background: repeating-linear-gradient(90deg, #9c1228 0 8px, #8a0f23 8px 16px);
+}
+[data-nous] .ac-piste > i {
+  background: linear-gradient(#fff1a8 0 4px, #ffb42e 4px);
+}
+[data-nous] .ac-piste > i:has(img)::after {
+  content: none;
+}
+.ac-piste img {
+  position: absolute;
+  bottom: 0;
+  left: 100%;
+  max-width: none;
+  height: auto;
+  translate: -50% 0;
+  image-rendering: pixelated;
+  animation: ac-trotte 0.7s steps(2, jump-none) infinite alternate;
+}
+@keyframes ac-trotte {
+  to {
+    transform: translateY(-4px);
+  }
+}
+.ac-tableau tr[data-nous] :is(td, th) {
+  height: 4.75rem;
 }
 @media (max-width: 47.49rem) {
+  .ac-piste,
   .ac-large-seul {
     display: none;
   }
@@ -930,6 +1112,28 @@
   width: 100%;
   max-width: none;
   height: 100%;
+}
+.ac-voy-monde {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  image-rendering: pixelated;
+}
+[data-plat] .ac-voy-monde {
+  display: none;
+}
+.ac-sc[data-village] > canvas {
+  image-rendering: pixelated;
+}
+.ac-voyage:not([data-plat]) .ac-sc[data-village] {
+  background: none;
+}
+.ac-voyage:not([data-plat]) .ac-sc[data-village] > canvas {
+  display: none;
+}
+.ac-sc.ac-sc[data-village]::before {
+  content: none;
 }
 .ac-voy-passage {
   z-index: 20;
@@ -1033,16 +1237,16 @@
   z-index: 3;
   overflow: hidden;
   height: auto;
-  border-radius: 1rem;
+  border-radius: 0.25rem;
   background: #0a1230;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sur-couleur) 19%, transparent), 0 24px 60px #04081ac0;
+  box-shadow: 0 0 0 4px #f2c84a, 0 0 0 8px #6e0f20, 0 24px 60px #04081ac0;
 }
 /* Le même cadre pour la victoire et pour le replay : 1 600 sur 1 018. */
 [data-scene="victoire"] .ac-affiche,
 [data-scene="replay"] .ac-affiche {
   right: 4vw;
-  bottom: 5vh;
-  width: min(68vw, calc((100svh - 170px) * 1.571));
+  bottom: 13vh;
+  width: min(66vw, calc((87svh - 105px) * 1.571));
   aspect-ratio: 1600 / 1018;
 }
 /* Revoir une partie : la partie, ce que fait chaque joueur, et ses vrais chiffres. */
@@ -1274,9 +1478,9 @@
   color: var(--sur-couleur);
 }
 .ac-mo-flamme {
-  top: 52%;
+  top: 46.5%;
   left: 4vw;
-  width: min(36vw, 58svh);
+  width: min(32vw, 50svh);
   aspect-ratio: 1200 / 760;
 }
 .ac-mo-robot {
@@ -1372,20 +1576,20 @@
   position: absolute;
   z-index: 3;
   right: 4vw;
-  bottom: 6.5vh;
+  bottom: 11vh;
   left: 4vw;
   display: grid;
   grid-template-columns: 172fr 136fr;
   gap: 1.25rem;
-  width: min(92vw, 136svh);
+  width: min(88vw, 126svh);
   margin-inline: auto;
 }
 .ac-commande {
   overflow: hidden;
   container-type: inline-size;
-  border-radius: 1rem;
+  border-radius: 0.25rem;
   background: linear-gradient(#1c2a66, #0e1740);
-  box-shadow: 0 0 0 1px #6f83c9;
+  box-shadow: 0 0 0 4px #f2c84a, 0 0 0 8px #6e0f20, 0 1.25rem 3rem #04081ac0;
 }
 .ac-commande > b {
   display: block;

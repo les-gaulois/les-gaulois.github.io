@@ -21,6 +21,8 @@ export interface Outils {
   socle: (rang: number, l: number, h: number) => HTMLCanvasElement;
   COUL: Record<string, string>;
   passant: (i: number) => HTMLCanvasElement;
+  /** La tenue de ce passant. */
+  habit: (i: number) => Tenue;
   spr: (x: Pinceau, s: HTMLCanvasElement, cx: number, by: number, o?: Record<string, unknown>) => void;
   lueur: (x: Pinceau, cx: number, cy: number, r: number, col: string, a?: number) => void;
   ombre: (x: Pinceau, cx: number, y: number, w: number, a?: number) => void;

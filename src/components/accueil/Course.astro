@@ -24,8 +24,8 @@ const ratio = frNumber({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
 ---
 
 <section id="course" class="ac-bloc" aria-labelledby="course-titre">
-  <div class="ac-fond"><canvas data-accueil-paysage="p5-plaine" data-nuit aria-hidden="true"></canvas></div>
-  <h2 id="course-titre" class="ac-h2 ac-milieu">{moi ? `${fmtRank(moi.rank)} clan d'OpenFront` : "Les clans d'OpenFront"}</h2>
+  <div class="ac-fond"><canvas data-monde="arene" aria-hidden="true"></canvas></div>
+  <h2 id="course-titre" class="ac-h2 ac-milieu" data-sol="bas">{moi ? `${fmtRank(moi.rank)} clan d'OpenFront` : "Les clans d'OpenFront"}</h2>
   <Marches clans={clans} porteurs={porteurs} />
   <div class="ac-tableau">
     <table>
@@ -40,7 +40,10 @@ const ratio = frNumber({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
               <th scope="row">{c.clanTag}</th>
               <td class="ac-large-seul">{fmtInt(c.games)}</td>
               <td class="ac-points" style={`--w:${((c.weightedWins / haut) * 100).toFixed(1)}%`}>
-                <span>{fmtInt(Math.round(c.weightedWins))}</span>
+                <span>
+                  <i class="ac-piste" aria-hidden="true"><i>{nous(c) && porteurs[0] && <img src={`${base}${porteurs[0].portrait.image}`} alt="" width={porteurs[0].portrait.largeur} height={porteurs[0].portrait.hauteur} loading="lazy" />}</i></i>
+                  {fmtInt(Math.round(c.weightedWins))}
+                </span>
               </td>
               <td class="ac-large-seul">{fmtInt(Math.round(c.weightedLosses))}</td>
               <td>{ratio.format(c.weightedWLRatio)}</td>

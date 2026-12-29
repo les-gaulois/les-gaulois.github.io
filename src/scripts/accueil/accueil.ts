@@ -35,6 +35,18 @@ if (charge) {
     });
 }
 
+for (const toile of document.querySelectorAll<HTMLCanvasElement>("canvas[data-monde]")) {
+  const approche = new IntersectionObserver(
+    (e) => {
+      if (!e.at(-1)!.isIntersecting) return;
+      approche.disconnect();
+      void import("./decors").then((m) => m.lancerLeDecor(toile, fige)).catch((err: unknown) => console.warn("Accueil :", err));
+    },
+    { rootMargin: "1000px 0px" },
+  );
+  approche.observe(toile.closest("section")!);
+}
+
 const voyage = document.getElementById("voyage") ?? document.getElementById("venir");
 const chiffres = donnees<DonneesDuVoyage>("donnees-du-voyage");
 if (voyage && chiffres) {

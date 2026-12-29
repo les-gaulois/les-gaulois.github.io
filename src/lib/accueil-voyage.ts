@@ -92,7 +92,7 @@ export function utilesDuVoyage(lignes: readonly LigneDuClassement[], rangs: Read
   if (lignes.length < 3) return [];
   return lignes.slice(0, 4).map((l) => {
     const rang = rangs.get(l.nom) ?? 1;
-    return { nom: l.nom, rang: rang === 1 ? "1er" : `${rang}e`, utilite: l.utilite, axes: [l.axes.soutien, l.axes.combat, l.axes.economie], tenue: tenueDe(ids.get(l.nom) ?? "") };
+    return { nom: l.nom, rang: rang === 1 ? "1er" : `${rang}e`, utilite: l.utilite, axes: [l.axes.soutien, l.axes.combat, l.axes.economie, l.artillerie], tenue: tenueDe(ids.get(l.nom) ?? "") };
   });
 }
 

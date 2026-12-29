@@ -26,6 +26,18 @@ Le pilote trouvait des décors « bâclés » et des images floues. Il a validé
 
 Le pinceau commun (`src/lib/jeu/scenes/pinceau.js`) peint case par case, avec la trame des paysages. Une case fait toujours un nombre entier de points de l'écran : c'est ce qui garde une scène nette.
 
+## Un seul monde (29 décembre 2026, au soir)
+
+Le pilote voulait que l'accueil se suive, « dans le même délire que Mon Gaulois ».
+
+- **De la bataille aux vocaux** : la page fait défiler le monde vers la droite. Le boss et l'armée restent derrière ; on arrive au village, le soir, devant le grand feu, où ne paraissent que les Gaulois en vocal. Ne pas y faire suivre l'armée : il n'en veut pas.
+- **Revoir une partie, Chaque victoire, Ta carte, Tes grands moments** : un seul village (`village` dans `src/lib/jeu/scenes/monde-de-l-accueil.js`), peint une fois et parcouru vers la droite. Les Gaulois du bas marchent quand la page avance. Les deux Gaulois qui poussent ne servent qu'ensuite, à partir de « Quand jouer ».
+- **Les cartes** : des Gaulois du jeu les portent au bout d'une hampe, sur le rempart et sur la route (`src/lib/jeu/porteurs.ts`). Jamais de bras étirés : « c'est dégueulasse ».
+- **Le classement** : des gradins pleins, un podium de pierre, des étendards, et un fanion au bout de chaque barre.
+- **Les plus utiles** : la cour du rempart, une plaque de bronze par joueur, et quatre jauges avec l'artillerie, qui ne compte pas dans l'utilité. Une statistique jamais comptée montre un tiret.
+- **La loterie et la vitrine** : un théâtre (`theatre-de-la-loterie.js`) et une salle du trésor (`salle-du-tresor.js`), aussi dans le hall du jeu.
+- **Le bas de page** suit la dernière scène sans bande blanche.
+
 ## Les règles
 
 - **Aucun chiffre écrit à la main.** Chaque nombre vient du calcul de la page que la scène ouvre (`src/lib/accueil-voyage.ts`). Sans données, la scène n'est pas dans la page.

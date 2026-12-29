@@ -79,8 +79,12 @@ const imageAlt = hasImage && imageFacts ? accueilImageAlt(imageFacts, clan.tag, 
 
 <Base image={image} imageAlt={imageAlt}>
   <link slot="tete" rel="stylesheet" href={`${base}/village/kit.css?v=${kit.version}`} />
-  <Charge />
-  {AUTH_ENABLED && <Vocaux />}
+  {/* La bataille et les vocaux : un seul monde, que la page fait défiler vers la droite (src/scripts/accueil/charge.js). */}
+  <div class="ac-ouverture">
+    <Charge />
+    {AUTH_ENABLED && <Vocaux />}
+    {AUTH_ENABLED && <div class="ac-chemin" aria-hidden="true"></div>}
+  </div>
   {AUTH_ENABLED && <Jeux gaulois={arene} />}
   {AUTH_ENABLED && <Cartes />}
   <script>

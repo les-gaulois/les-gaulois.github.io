@@ -25,6 +25,9 @@ import { boosterDuPass } from "../pass-forge";
 import { billet as billetDuJeu, ticketDOr } from "../loterie-dessins";
 import { arene } from "./arene-du-duel";
 import { creerForge } from "./forge";
+import { lueurTramee } from "./pinceau";
+import { salleDuTresor } from "./salle-du-tresor";
+import { theatre } from "./theatre-de-la-loterie";
 import { medaille as medailleDuJeu, socle as socleDuJeu } from "../loterie-pieces";
 
 // Les scènes des jeux de Mon Gaulois : tous les dessins viennent du jeu (Gaulois, armes, gestes, boosters, pavés, socles, objets).
@@ -745,7 +748,7 @@ const loterie = (x, W, H, t) => {
   const P = 9,
     n = Math.floor(t / P),
     s = t % P,
-    sol = H - R(H * 0.06),
+    sol = H - R(H * (H < 175 ? 0.07 : 0.16)),
     cx = W / 2,
     l = R(Math.min(62, (W - 12) / 3)),
     ORD = [
@@ -754,45 +757,7 @@ const loterie = (x, W, H, t) => {
       [3, 1, 17, 5.3],
     ],
     ME = ["", "#ffd23f", "#dfe8fa", "#e79a5a"];
-  const g = x.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, "#070c26");
-  g.addColorStop(1, "#1d2f86");
-  x.fillStyle = g;
-  x.fillRect(0, 0, W, H);
-  for (let i = 0; i < 14; i++) {
-    x.fillStyle = i % 2 ? "#7c0f22" : "#93142a";
-    x.fillRect(R(i * 4 - 2), 0, 4, H);
-    x.fillRect(R(W - i * 4 - 2), 0, 4, H);
-  }
-  x.fillStyle = "#b01c34";
-  for (let i = 0; i < W / 18; i++) {
-    x.beginPath();
-    x.arc(i * 18 + 9, 8, 10, 0, PI);
-    x.fill();
-  }
-  x.fillRect(0, 0, W, 9);
-  x.fillStyle = "#ffd23f";
-  x.fillRect(0, 8, W, 1);
-  // Deux poursuites qui balaient la scène
-  [
-    [0, 1],
-    [W, -1],
-  ].forEach(([X, d], i) => {
-    const a = PI / 2 - d * (0.55 + 0.3 * Math.sin(t * 0.9 + i * 2));
-    x.save();
-    x.globalCompositeOperation = "lighter";
-    const L = H * 1.4,
-      gr = x.createLinearGradient(X, 0, X + Math.cos(a) * L, Math.sin(a) * L);
-    gr.addColorStop(0, "#8fb4ff66");
-    gr.addColorStop(1, "#8fb4ff00");
-    x.fillStyle = gr;
-    x.beginPath();
-    x.moveTo(X, 10);
-    x.lineTo(X + Math.cos(a - 0.13) * L, Math.sin(a - 0.13) * L);
-    x.lineTo(X + Math.cos(a + 0.13) * L, Math.sin(a + 0.13) * L);
-    x.fill();
-    x.restore();
-  });
+  const foule = theatre(x, W, H, t, sol, fond, passant, ORD.map(([r, p, h, ar]) => ({ X: cx + p * (l + 2), Y: sol - h - 50, c: ME[r], a: s > ar ? Math.max(0.35 * (1 - li(P - 0.8, P, s)), 1 - (s - ar) * 1.4) : 0 })));
   // Les billets tourbillonnent, puis sont aspirés
   const vo = 1 - li(6, 6.8, s) * 0.75;
   for (let i = 0; i < 34; i++) {
@@ -811,10 +776,6 @@ const loterie = (x, W, H, t) => {
       a: (z < 0 ? 0.45 : 0.95) * vo,
     });
   }
-  x.fillStyle = "#0a1238";
-  x.fillRect(0, sol, W, H - sol);
-  x.fillStyle = "#3a56c8";
-  x.fillRect(0, sol, W, 1);
   for (const [r, p, h, ar] of ORD) {
     const X = R(cx + p * (l + 2)),
       Y = sol - h - 14,
@@ -857,6 +818,7 @@ const loterie = (x, W, H, t) => {
       anneau(x, d, X, Y - 36, 64, ME[r]);
     }
   }
+  foule();
   const v = Math.max(1 - li(0, 0.35, s), li(P - 0.35, P, s));
   if (v > 0) {
     x.fillStyle = `rgba(7,12,38,${v})`;
@@ -865,68 +827,11 @@ const loterie = (x, W, H, t) => {
 };
 
 /* ---- La vitrine ---- */
+const PIECES = [...LIS.divin, ...LIS.legendaire];
 const vitrine = (x, W, H, t) => {
   const sol = H - R(H * 0.44),
     cx = R(W / 2);
-  const g = x.createLinearGradient(0, 0, 0, sol);
-  g.addColorStop(0, "#03150f");
-  g.addColorStop(0.6, "#0b4a39");
-  g.addColorStop(1, "#0a3328");
-  x.fillStyle = g;
-  x.fillRect(0, 0, W, sol);
-  for (let i = 0; i < W / 13 + 1; i++) {
-    x.fillStyle = i % 2 ? "#ffffff07" : "#00000018";
-    x.fillRect(i * 13, 0, 6, sol);
-  }
-  // Des colonnes de marbre et un rideau d'or au fond
-  for (let i = -3; i <= 3; i++) {
-    if (!i) continue;
-    const X = cx + R(i * Math.max(58, W * 0.16)),
-      z = x.createLinearGradient(X - 9, 0, X + 9, 0);
-    z.addColorStop(0, "#5f7f78");
-    z.addColorStop(0.35, "#f1f6f2");
-    z.addColorStop(1, "#46645d");
-    x.fillStyle = z;
-    x.fillRect(X - 8, 0, 16, sol);
-    x.fillStyle = "#c98f12";
-    x.fillRect(X - 11, sol - 8, 22, 8);
-    x.fillStyle = "#ffe27a";
-    x.fillRect(X - 11, sol - 8, 22, 1);
-  }
-  const p = x.createLinearGradient(0, sol, 0, H);
-  p.addColorStop(0, "#134d3d");
-  p.addColorStop(1, "#04120d");
-  x.fillStyle = p;
-  x.fillRect(0, sol, W, H - sol);
-  x.strokeStyle = "#ffffff12";
-  for (let i = -14; i < 15; i++) {
-    x.beginPath();
-    x.moveTo(cx + i * 18, sol);
-    x.lineTo(cx + i * 60, H);
-    x.stroke();
-  }
-  x.fillStyle = "#ffd23f";
-  x.fillRect(0, sol, W, 1);
-  rayons(x, cx, sol - H * 0.24, H * 0.85, t * 0.7, "#ffd23f", 0.34, 18);
-  // Quatre projecteurs croisés, et leurs poussières
-  for (let i = 0; i < 4; i++) {
-    const X = cx + (i - 1.5) * W * 0.3,
-      a = PI / 2 + (1.5 - i) * 0.2 + Math.sin(t * 0.7 + i * 1.6) * 0.16,
-      L = H * 1.2;
-    x.save();
-    x.globalCompositeOperation = "lighter";
-    const q = x.createLinearGradient(X, 0, X + Math.cos(a) * L, Math.sin(a) * L);
-    q.addColorStop(0, i % 2 ? "#9ff0ff70" : "#ffe9a870");
-    q.addColorStop(1, "#ffe9a800");
-    x.fillStyle = q;
-    x.beginPath();
-    x.moveTo(X - 3, 0);
-    x.lineTo(X + Math.cos(a + 0.13) * L, Math.sin(a + 0.13) * L);
-    x.lineTo(X + Math.cos(a - 0.13) * L, Math.sin(a - 0.13) * L);
-    x.lineTo(X + 3, 0);
-    x.fill();
-    x.restore();
-  }
+  salleDuTresor(x, W, H, t, sol, (n) => obj(...PIECES[(n * 11 + 4) % PIECES.length]));
   // Le Gaulois sur son estrade : il respire, il salue quand une carte arrive devant
   const by = sol + R(H * 0.035),
     ra = R(Math.min(46, W * 0.24));
@@ -953,13 +858,7 @@ const vitrine = (x, W, H, t) => {
       x.fillRect(R(cx + Math.cos(a) * (ra + 7)), R(by + 5 + z * 10), 2, 2);
     }
   }
-  lueur(x, cx, by - 34, 70, "#ffd23f", 0.5 + 0.15 * Math.sin(t * 3));
-  for (let i = 0; i < 34; i++) {
-    const u = (t * 0.09 + rn(i)) % 1;
-    x.globalAlpha = Math.sin(u * PI) * 0.8;
-    x.fillStyle = i % 4 ? "#ffe9a8" : "#9ff0ff";
-    x.fillRect(R(rn(i + 4) * W + Math.sin(t + i) * 8), R(H - u * H), i % 5 ? 1 : 2, i % 5 ? 1 : 2);
-  }
+  lueurTramee(x, cx, by + 2, ra + 16, "#ffd23f", 0.45, 0.4);
   x.globalAlpha = 1;
 };
 // Le forgeron d'une page : le Gaulois du membre, le marteau en main, avec le vrai geste ; q : secondes depuis l'impact.
@@ -1000,6 +899,7 @@ export const JEUX = {
     ticket: tor,
     socle: scl,
     passant,
+    habit,
     spr,
     lueur,
     rayons,

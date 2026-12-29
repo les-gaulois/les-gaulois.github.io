@@ -13,7 +13,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const nous = (c: RankedClan) => c.clanTag.toUpperCase() === clan.tag.toUpperCase();
 ---
 
-<ol class="ac-marches" aria-label="Les trois premiers clans">
+<ol class="ac-marches" data-sol="bas" aria-label="Les trois premiers clans">
   {
     clans.slice(0, 3).map((c) => (
       <li data-marche={c.rank} data-nous={nous(c) ? "" : undefined}>

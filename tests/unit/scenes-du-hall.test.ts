@@ -6,7 +6,7 @@ import { JEUX } from "../../src/lib/jeu/scenes/scenes-du-hall.js";
 // Le hall vivant de « Mon Gaulois » (29 décembre 2026) : ses scènes sont en JavaScript, leurs types écrits à part. Ce test
 // tient les deux ensemble, sans navigateur : il ne dessine rien.
 const TYPES = readFileSync("src/lib/jeu/scenes/types.ts", "utf8");
-const SCENES = ["scenes-du-hall", "arene-du-duel"].map((f) => readFileSync(`src/lib/jeu/scenes/${f}.js`, "utf8")).join("\n");
+const SCENES = ["scenes-du-hall", "arene-du-duel", "theatre-de-la-loterie", "salle-du-tresor"].map((f) => readFileSync(`src/lib/jeu/scenes/${f}.js`, "utf8")).join("\n");
 
 describe("les scènes du hall", () => {
   it("chaque partie dessinée à part a sa scène", () => {

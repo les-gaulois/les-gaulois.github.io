@@ -5,12 +5,13 @@
  */
 import * as G from "../../lib/jeu/gestes-armes";
 import { TENUE_DE_DEPART, casesDuGaulois } from "../../lib/gaulois";
+import { cour as peindreLaCour, village } from "../../lib/jeu/scenes/monde-de-l-accueil";
 import { creerQuand } from "./voyage-quand";
 import { creerRecords } from "./voyage-records";
 import { creerRivaux } from "./voyage-rivaux";
 
 export function creerVoyage(D, outils, FONDS) {
-const {rayons,ombre,rn,bo,li,mi}=outils,PI=Math.PI,R=Math.round,S=Math.sin,nf=(n,d=0)=>n.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const {ombre,rn,bo,li,mi}=outils,PI=Math.PI,R=Math.round,S=Math.sin,nf=(n,d=0)=>n.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const EQ=D.equipe.length?D.equipe:[TENUE_DE_DEPART],UT=D.utiles,GROUPES=D.groupes;
 // Un Gaulois, dessiné une fois, avec une case de marge
 const PLANCHES=new Map,sprite=t=>{const cle=JSON.stringify(t??null);if(!PLANCHES.has(cle)){const c=document.createElement('canvas');c.width=50;c.height=65;const x=c.getContext('2d');casesDuGaulois(t??TENUE_DE_DEPART).forEach((v,i)=>{if(v){x.fillStyle=v;x.fillRect(1+i%48,1+(i/48|0),1,1)}});PLANCHES.set(cle,c)}return PLANCHES.get(cle)};
@@ -28,25 +29,33 @@ const quand=creerQuand(DE,V,outils,T,debout),records=creerRecords(DE,V,outils,T,
 // En pause, la corde s'arrête en plein effort, sur le dernier jour relevé.
 const rivaux=(x,W,H,t)=>tir(x,W,H,plein?13.195:t);
 
-// Les plus utiles : trois colonnes sortent du sol, d'autant plus haut que le score
 let plein=false;
 // Chacun sur sa pile de statères : plus elle est haute, plus il est utile. Vrais chiffres, moyennes sur leurs dernières parties.
-const AXE=[['Soutien','#4fd08a'],['Attaque','#ff5b62'],['Économie','#ffcb3a']];
+const AXE=[['Soutien','#4fd08a',['..##.....','.####....','.####.##.','.########','.########','..#######','..######.','...####..','...####..']],['Attaque','#ff6b72',['.......##','......###','.....###.','.#..###..','.##.##...','..###....','...##....','.##.##...','.#...#...']],['Économie','#ffcb3a',['..#####..','.##...##.','##..#..##','##.###.##','##.#...##','##.###.##','##..#..##','.##...##.','..#####..']],['Artillerie','#ff9d4a',['......##.','.....####','....####.','...####..','.#####...','.####....','#####....','#...#....','.###.....']]];
+// Une petite icône en cases, au bord de sa ligne
+const icone=(x,l,X,Y,h,c)=>{const e=Math.max(1,Math.floor(h/9));x.fillStyle=c;l.forEach((r,j)=>[...r].forEach((v,i)=>{if(v==='#')x.fillRect(R(X)+i*e,R(Y)+j*e,e,e)}));return 9*e};
 // Une pièce vue par la tranche, puis la pile
 const tranche=(x,X,Y,w,e,brille)=>{const p=Math.max(2,R(e/5));br(x,'#5e3a0a',X-w/2,Y-e,w,e);br(x,'#ffcb3a',X-w/2+p,Y-e,w-2*p,e-p);br(x,'#fff1a8',X-w/2+p,Y-e,w-2*p,p);br(x,'#d98a1c',X-w/2+p,Y-2*p,w-2*p,p);for(let q=X-w/2+p*3;q<X+w/2-p*3;q+=p*4)br(x,'#e0a01c',q,Y-e+p,p,e-3*p);if(brille)br(x,'#fffbe0',X-w/2+w*brille,Y-e,p*3,e-p)};
-const utiles=(x,W,H,t)=>{paysage(x,W,H,t,13);const p=petit(W,H),u=u0(W,H),L=(p?[1,0,2]:[2,0,1,3]).filter(i=>i<UT.length),n=L.length,pas0=p?W*.325:Math.min(W*.175,H*.37),cx=p?W/2:W-pas0*2-W*.035,sol=H*(p?.69:.7),s=plein?9:t%14,fin=1-li(13.5,14,s),k=Math.max(2,R(H/(p?330:250))),w=pas0*(p?.5:.42),e=Math.max(6,R(H*.0125));
- br(x,'#3d6b2c',0,sol-3,W,H);br(x,'#79ad45',0,sol-3,W,6);
- L.forEach((m,c)=>{const{nom,rang:rg,utilite:ut,axes:V,tenue}=UT[m],X=cx+(c-(n-1)/2)*pas0,N=R((ut-96)*(p?.42:.5)),T0=.15+c*.12,v=li(T0,T0+1.5,s)*fin,q=v*N,plus=Math.floor(q);
-  if(!m&&v>=1)rayons(x,X,sol-N*e-26*k,H*.5,t*1.1,'#ffe27a',.35,14);ombre(x,X,sol+2,w*.62);
+// La cour du rempart, peinte une fois par taille
+let lieu={};const cour=(x,W,H,t,sol,X,L)=>{const e=Math.max(2,R(Math.min(W/480,H/270))),cle=[W,H].join();if(lieu.cle!==cle){const c=document.createElement('canvas');c.width=Math.ceil(W/e);c.height=Math.ceil(H/e);lieu={cle,c,f:peindreLaCour(c.width,c.height,R(sol/e),L.map((m,i)=>[R(X[i]/e),['or','bleu','rouge','bleu'][m]]))}}const y=lieu.c.getContext('2d');y.imageSmoothingEnabled=false;lieu.f(y,t);x.imageSmoothingEnabled=false;x.drawImage(lieu.c,0,0,lieu.c.width*e,lieu.c.height*e)};
+const utiles=(x,W,H,t)=>{const p=petit(W,H),u=u0(W,H),L=(p?[1,0,2]:[2,0,1,3]).filter(i=>i<UT.length),n=L.length,pas0=p?W*.325:Math.min(W*.175,H*.37),cx=p?W/2:W-pas0*2-W*.035,sol=H*(p?.62:.645),s=plein?9:t%14,fin=1-li(13.5,14,s),k=Math.max(2,R(H/(p?330:250))),w=pas0*(p?.5:.42),e=Math.max(6,R(H*.0125)),PX=L.map((_,c)=>cx+(c-(n-1)/2)*pas0),max=Math.max(1,...L.map(m=>UT[m].utilite-96)),ech=Math.min(p?.42:.5,(sol-64*k-H*(p?.3:.13))/e/max);
+ cour(x,W,H,t,sol,PX,L);
+ L.forEach((m,c)=>{const{nom,rang:rg,utilite:ut,axes:V,tenue}=UT[m],X=PX[c],N=Math.max(3,R((ut-96)*ech)),T0=.15+c*.12,v=li(T0,T0+1.5,s)*fin,q=v*N,plus=Math.floor(q),pied=sol+H*.012;
+  ombre(x,X,pied+3,w*.62);
   // De petites piles au pied, puis la grande
-  for(const[d,h]of[[-.64,3],[.66,5],[.44,2]])for(let i=0;i<Math.min(h,plus);i++)tranche(x,X+d*w+(rn(i+m*3+d)-.5)*3,sol+4-i*e*.8,w*.36,e*.8);
-  const gl=((t*.5+m*.23)%1.6)*N;for(let i=0;i<plus;i++)tranche(x,X+(rn(i*3+m*17)-.5)*w*.05,sol-i*e,w,e,Math.abs(i-gl)<1.2?.12+.7*rn(i):0);
-  if(q>plus)tranche(x,X,sol-plus*e-(1-(q-plus))*H*.12,w,e);
-  const Y=sol-plus*e;if(v>.12){nous(x,tenue,X,Y-(v>=1?Math.abs(S(t*3+c))*(m?1.5:4)*k:0)+k,k);const ty=sol-N*e*.42;if(v>=1){T(x,String(ut),X,ty+14*u,Math.min(66*u,w*.62),'#fff','center')}}
-  // Sa fiche : ses quatre stats
-  const fw=pas0*.93,fx=X-fw/2,fy=sol+H*.022,lh=(H*(p?.955:.945)-fy)/4.1,fs=Math.min(lh*.56,fw*.108,22);x.fillStyle='#0a1230e6';x.fillRect(R(fx),R(fy),R(fw),R(lh*4.1));br(x,m?'#5b6fb5':'#ffcb3a',fx,fy,fw,4);
-  T(x,nom.replace(/\.\d+$| FR$/,''),fx+fw*.05,fy+lh*.78,Math.min(fs*1.18,fw*.115),'#fff','left',0);T(x,rg,fx+fw*.95,fy+lh*.78,Math.min(fs*1.18,fw*.115),m?'#b9c4ea':'#ffcb3a','right',0);
-  AXE.forEach(([l,co],i)=>{const y=fy+lh*(1.02+i),z=bo((s-1.2-i*.18-c*.1)/.8)*fin,a=V[i];if(a===null)return;T(x,l,fx+fw*.05,y+lh*.55,fs,'#dfe6ff','left',0);T(x,String(R(a)),fx+fw*.95,y+lh*.55,fs*1.08,co,'right',0);br(x,'#26326b',fx+fw*.05,y+lh*.7,fw*.9,Math.max(3,lh*.13));br(x,co,fx+fw*.05,y+lh*.7,fw*.9*Math.min(1,a/210)*z,Math.max(3,lh*.13))})})};
+  for(const[d,h]of[[-.64,3],[.66,5],[.44,2]])for(let i=0;i<Math.min(h,plus);i++)tranche(x,X+d*w+(rn(i+m*3+d)-.5)*3,pied+4-i*e*.8,w*.36,e*.8);
+  const gl=((t*.5+m*.23)%1.6)*N;for(let i=0;i<plus;i++)tranche(x,X+(rn(i*3+m*17)-.5)*w*.05,pied-i*e,w,e,Math.abs(i-gl)<1.2?.12+.7*rn(i):0);
+  if(q>plus)tranche(x,X,pied-plus*e-(1-(q-plus))*H*.12,w,e);
+  const Y=pied-plus*e;if(v>.12)nous(x,tenue,X,Y-(v>=1?Math.abs(S(t*3+c))*(m?1.5:4)*k:0)+k,k);if(v>=1&&N*e>40*u)T(x,String(ut),X,Math.min(pied-10*u,pied-N*e*.42+16*u),Math.min(66*u,w*.62),'#fff','center');
+  // Sa plaque : bord de bronze, bandeau à la couleur de sa place, puis ses quatre stats
+  const fw=R(pas0*.94),fx=R(X-fw/2),fy=R(sol+H*.045),fh=R(H*(p?.955:.965)-fy),b=Math.max(3,R(fw*.016)),tete=R(fh*.2),C=[['#c98f12','#7a4a10','#fff1a8'],['#3a5cc4','#1b3280','#c8d8ff'],['#b4243a','#640d22','#ffc9b8'],['#3f4d88','#18214b','#c4d0f0']][m];
+  x.fillStyle='#04081a80';x.fillRect(fx+b,fy+b*2,fw,fh);br(x,'#3a2008',fx-b,fy-b,fw+2*b,fh+2*b);br(x,m?'#b97b1a':'#ffd95e',fx,fy,fw,fh);br(x,m?'#ffd95e':'#fff3b4',fx,fy,fw,b);br(x,'#0b1233',fx+b,fy+b,fw-2*b,fh-2*b);br(x,C[0],fx+b,fy+b,fw-2*b,tete);br(x,C[1],fx+b,fy+b+tete*.62,fw-2*b,tete*.38);br(x,'#ffd95e',fx+b,fy+b+tete,fw-2*b,Math.max(2,b/2));
+  for(const[a,d]of[[0,0],[1,0],[0,1],[1,1]]){br(x,'#fff3b4',fx+a*(fw-b*2.4),fy+d*(fh-b*2.4),b*2.4,b*2.4);br(x,'#7a4a10',fx+a*(fw-b*2.4)+b*.8,fy+d*(fh-b*2.4)+b*.8,b*.8,b*.8)}
+  const g=fx+b*3.4,dr=fx+fw-b*3.4,la=dr-g,ts=Math.min(tete*.52,fw*.115),court=nom.replace(/\.\d+$| FR$/,'');T(x,rg,dr,fy+b+tete*.7,ts,C[2],'right');const wr=x.measureText(rg).width;x.font=`700 ${R(ts)}px "GAL Pixels"`;T(x,court,g,fy+b+tete*.7,Math.min(ts,ts*(la-wr-ts*.5)/Math.max(1,x.measureText(court).width)));
+  const y0=fy+b+tete+b,lh=(fy+fh-b*2-y0)/4,fs=Math.min(lh*.44,fw*.098,21);
+  AXE.forEach(([l,co,ic],i)=>{const y=y0+lh*i,z=bo((s-1.2-i*.18-c*.1)/.8)*fin,a=V[i];if(i%2)br(x,'#121b47',fx+b,y,fw-2*b,lh);const ix=icone(x,ic,g,y+lh*.16,Math.max(9,fs*.95),co);T(x,l,g+ix+fs*.4,y+lh*.52,fs,'#e8edff','left',0);T(x,a===null?'—':String(R(a)),dr,y+lh*.52,fs*1.12,co,'right',0);
+   // La jauge, en dix crans
+   const jw=la/10,jh=Math.max(4,R(lh*.17)),jy=y+lh*.68,pl=a===null?0:Math.min(1,a/210)*z*10;for(let j=0;j<10;j++){br(x,'#26326b',g+j*jw,jy,jw-2,jh);const r=bo(pl-j);if(r>0){br(x,co,g+j*jw,jy,(jw-2)*r,jh);br(x,'#ffffff70',g+j*jw,jy,(jw-2)*r,Math.max(1,jh*.3))}}})})};
 
 // Plus on est de Gaulois : ils hissent le drapeau du clan ; sa hauteur est leur part de victoires
 let haut=0,venus=Array(9).fill(-9),der=0;
@@ -77,4 +86,6 @@ const passage=(x,n,k,W,H)=>{x.clearRect(0,0,W,H);x.imageSmoothingEnabled=false;c
  if(B>-e&&B<W+e){const g=x.createLinearGradient(B,0,B+60,0);g.addColorStop(0,'#04081a90');g.addColorStop(1,'#04081a00');x.fillStyle=g;x.fillRect(B,0,60,H);br(x,'#0a1230',B-e,0,e,H);br(x,'#5b6fb5',B-e,0,Math.max(2,kk/2),H)}
  for(const i of[1,0]){const X=B+i*39*kk;ombre(x,X+26*kk,sol,17*kk);pousse(x,L[i],X,sol,kk,ph+i*.5)}
  for(let i=0;i<10;i++){const z=(-B/(60*kk)+rn(i)+99)%1;x.globalAlpha=(1-z)*.55;const s=R(1+z*2)*kk;br(x,'#e8dcc4',B+(34+(i%2)*39+z*16+rn(i+3)*8)*kk,sol-S(z*PI)*7*kk*rn(i+5)-s,s,s)}x.globalAlpha=1};
-return{passage,bord,scenes:{quand,rivaux,records,utiles},paysage,mat,fixer:v=>{plein=v}}}
+// Le village d'un bout à l'autre des premières scènes : peint une fois par taille, en cases entières
+let bourg={};const monde=(c,ecrans,W,H,t,cam,allure)=>{const e=Math.max(2,R(Math.min(W/480,H/270))),l=Math.ceil(W/e),h=Math.ceil(H/e),cle=[l,h,ecrans].join();if(bourg.cle!==cle)bourg={cle,f:village(l,h,ecrans,outils.passant)};if(c.width!==l||c.height!==h){c.width=l;c.height=h}c.style.width=l*e+'px';c.style.height=h*e+'px';const y=c.getContext('2d');y.imageSmoothingEnabled=false;bourg.f(y,t,cam,allure);return e};
+return{monde,passage,bord,scenes:{quand,rivaux,records,utiles},paysage,mat,fixer:v=>{plein=v}}}

@@ -2,6 +2,27 @@
   {
     "date": "2026-12-29",
     "kind": "ameliore",
+    "title": "L'accueil devient un seul village",
+    "body": "De la bataille aux vocaux, puis des parties à ta carte, tout l'accueil se parcourt comme un village. Des Gaulois portent les cartes à collectionner et le clan remplit les gradins du classement.",
+    "link": {
+      "label": "Voir l'accueil",
+      "href": "/"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "ameliore",
+    "rank": "minor",
+    "title": "L'artillerie avec les plus utiles",
+    "body": "Sur l'accueil, la fiche des plus utiles montre aussi leur artillerie. La loterie et la vitrine ont un vrai décor.",
+    "link": {
+      "label": "Voir les plus utiles",
+      "href": "/utiles"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "ameliore",
     "rank": "minor",
     "title": "Les victoires d'affilée dans gal-rapport",
     "body": "Sur Discord, la flamme d'un membre à 5 victoires d'affilée, puis à chaque dizaine, est maintenant annoncée dans le salon gal-rapport."

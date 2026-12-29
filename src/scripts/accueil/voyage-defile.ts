@@ -1,6 +1,6 @@
 /**
  * Le défilement de « Tout OpenFront, vu par le clan » et le mât de « Plus on est de Gaulois » (accueil, 29 décembre 2026) : la page
- * défile, une scène de plein écran en pousse une autre. En pause ou avec « réduire les animations », les scènes se lisent à la
+ * défile. Les premières scènes se suivent dans un seul village, que l'on parcourt vers la droite ; ensuite, une scène en pousse une autre. En pause ou avec « réduire les animations », les scènes se lisent à la
  * suite, chacune arrêtée sur une image parlante. Les vidéos ne se chargent qu'à l'approche de leur scène.
  */
 import { ACTIONS_DU_REPLAY, GRIMPE, PASSE, RESTE, type DonneesDuVoyage } from "../../lib/accueil-voyage";
@@ -97,6 +97,8 @@ function brancherLeVoyage(section: HTMLElement, V: Voyage, base: string, fige: (
   const px = passage.getContext("2d")!;
   const etapes = cale.querySelector<HTMLElement>(".ac-voy-etapes")!;
   const titre = section.querySelector<HTMLElement>(".ac-voy-titre")!;
+  const monde = cale.querySelector<HTMLCanvasElement>(".ac-voy-monde")!;
+  const NM = scenes.filter((s) => "village" in s.dataset).length;
   const NQ = scenes.findIndex((s) => s.dataset["scene"] === "quand");
   const reste = (n: number): number => (n === NQ ? GRIMPE : RESTE);
   const debuts = scenes.reduce<number[]>((l, _, n) => [...l, l[n]! + reste(n) + PASSE], [0]);
@@ -109,6 +111,7 @@ function brancherLeVoyage(section: HTMLElement, V: Voyage, base: string, fige: (
   let vues = new Set<number>();
   let vide = true;
   let depuis = 0;
+  let [cam, camAvant, pas, heure] = [0, 0, 1, 4];
   let auFil = (arrete: boolean): void => void arrete;
 
   const montrer = (n: number, o: { x?: number; z?: number; inerte?: boolean } | null): void => {
@@ -141,9 +144,15 @@ function brancherLeVoyage(section: HTMLElement, V: Voyage, base: string, fige: (
     while (i > 0 && vu < debuts[i]!) i--;
     const k = i < scenes.length - 1 ? entre((vu - debuts[i]! - reste(i)) / PASSE) : 0;
     vues = new Set(k > 0 ? [i, i + 1] : [i]);
-    const B = entre(V.bord(k, W), 0, W);
+    // Dans le village, l'écran glisse ; après, deux Gaulois poussent l'ancienne image.
+    const glisse = i < NM - 1;
+    const doux = k * k * (3 - 2 * k);
+    cam = glisse ? i + doux : Math.min(i, NM - 1);
+    const B = glisse ? W - Math.round((doux * W) / pas) * pas : entre(V.bord(k, W), 0, W);
+    monde.style.visibility = i < NM ? "visible" : "hidden";
+    monde.style.transform = i === NM - 1 && k > 0 ? `translate3d(${B - W}px,0,0)` : "";
     scenes.forEach((_, n) => montrer(n, n === i ? (k > 0 ? { x: B - W, z: 1, inerte: k > 0.5 } : { z: 1 }) : n === i + 1 && k > 0 ? { x: B, z: 2, inerte: k <= 0.5 } : null));
-    if (k > 0) {
+    if (k > 0 && !glisse) {
       V.passage(px, i, k, W, H);
       px.globalAlpha = 1;
       vide = false;
@@ -163,6 +172,10 @@ function brancherLeVoyage(section: HTMLElement, V: Voyage, base: string, fige: (
     x.setTransform(dp, 0, 0, dp, 0, 0);
     x.globalAlpha = 1;
     x.imageSmoothingEnabled = false;
+    if (c.dataset["voyage"] === "monde") {
+      if (plat) V.monde(c, NM, W, H, 7, n, 0);
+      return;
+    }
     const scene = V.scenes[c.dataset["voyage"] ?? ""];
     if (scene) scene(x, W, H, t, n === NQ ? (plat ? 1 : entre((vu - debuts[NQ]! - 0.06) / (GRIMPE - 0.16))) : null);
     else V.paysage(x, W, H, t, Number(c.dataset["fond"]), "nuit" in c.dataset);
@@ -174,7 +187,7 @@ function brancherLeVoyage(section: HTMLElement, V: Voyage, base: string, fige: (
     dp = Math.min(devicePixelRatio || 1, Math.sqrt(4.2e6 / (W * H)), 2);
     for (const s of scenes) {
       const c = s.querySelector<HTMLCanvasElement>("canvas[data-voyage]");
-      if (!c) continue;
+      if (!c || c.dataset["voyage"] === "monde") continue;
       c.width = Math.round(W * dp);
       c.height = Math.round(H * dp);
     }
@@ -237,6 +250,14 @@ function brancherLeVoyage(section: HTMLElement, V: Voyage, base: string, fige: (
     medias();
     auFil(false);
     depuis += d;
+    const bouge = cam !== camAvant;
+    if (vues.has(0) || [...vues].some((n) => n < NM)) {
+      if (bouge || depuis >= 0.03) {
+        heure += bouge ? d : depuis;
+        pas = V.monde(monde, NM, W, H, heure, cam, (cam - camAvant) / Math.max(d, 0.001));
+        camAvant = cam;
+      }
+    }
     if (depuis < 0.03) return;
     vues.forEach((n) => peindre(n, depuis));
     depuis = 0;
