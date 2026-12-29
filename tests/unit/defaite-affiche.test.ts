@@ -7,6 +7,7 @@ import { attendSonRejeu, type Defaite } from "../../src/lib/defaites";
 import { GazetteFonts } from "../../src/lib/gazette-image";
 import { imagesDuFilm } from "../../src/lib/rejeu/film";
 import { ouvrirFilmBrut, UNITES_DU_FILM } from "../../src/lib/rejeu/film-brut";
+import { GAIN, PERTE } from "../../src/lib/victoire-affiche";
 
 const [L, H] = [160, 100];
 const TERRE = 0x83;
@@ -127,6 +128,19 @@ describe("l'affiche d'une défaite", () => {
     expect(a.carte).toBe(false);
     expect(await sharp(a.fixe).metadata()).toMatchObject({ width: 1600, height: 1018 });
     await expect(a.conquete(film(), 300)).rejects.toThrow("pas de film");
+  });
+  it("garde au panneau le total, les points gagnés et les perdus, que l'affiche d'une victoire ne montre pas tous", { timeout: 60_000 }, async () => {
+    const ecrits: Parameters<GazetteFonts["paths"]>[0][] = [];
+    class Temoin extends GazetteFonts {
+      override paths(t: Parameters<GazetteFonts["paths"]>[0]) {
+        ecrits.push(t);
+        return super.paths(t);
+      }
+    }
+    await preparerDefaite({ ...commun, fonts: new Temoin(process.cwd()), etat: null, ouvrirFilm: () => null });
+    const couleurs = (t: string) => [...new Set(ecrits.filter((e) => e.text === t).map((e) => e.color))];
+    expect(ecrits.map((e) => e.text)).toEqual(expect.arrayContaining(["Leurs points sur 30 jours", "2 V  3 D"]));
+    expect(["−0,50", "+0,50", "−1,00"].map(couleurs)).toEqual([[PERTE], [GAIN], [PERTE]]);
   });
   it("ne dit jamais nulle une part trop petite", () => {
     expect([part(0), part(0.0001), part(0.123)]).toEqual(["0 %", "moins de 0,1 %", "12,3 %"]);

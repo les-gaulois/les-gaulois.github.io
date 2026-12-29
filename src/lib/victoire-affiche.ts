@@ -3,8 +3,8 @@
  *
  * L'affiche : la carte de fin de la partie rejouée, sur toute l'image ; chaque Gaulois du village et son familier debout sur
  * leur territoire, avec le nom porté dans la partie et la part des terres ; les constructions de l'équipe, chacune son signe ;
- * les clans en face ; les chiffres de la partie au pied ; à droite, les points de chacun sur 30 jours (`bilan-30-jours.ts`),
- * comme sur le suivi des défaites (demande du pilote, le même jour). Le GIF : l'affiche d'abord (ce qu'on voit si Discord n'anime pas
+ * les clans en face ; les chiffres de la partie au pied ; à droite, les points gagnés de chacun sur 30 jours (`bilan-30-jours.ts`) ;
+ * le suivi des défaites, lui, montre aussi les perdus et le total. Le GIF : l'affiche d'abord (ce qu'on voit si Discord n'anime pas
  * l'image), la partie du début à la fin, puis l'affiche plus longtemps.
  *
  * Seuls les membres du clan que nomme déjà la victoire (`Victory.postes`) ont leur nom sur l'affiche : jamais un porteur du tag
@@ -265,7 +265,7 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
   const couleurs = nuances(camps, nous, etat);
   const encres = palette(couleurs, nous);
   const lignes = [
-    ...(v.postes ?? []).flatMap((p) => (p.id && bilans?.has(p.id) ? [{ name: p.name, bilan: bilans.get(p.id)! }] : [])).sort((a, b) => b.bilan.total - a.bilan.total || (a.name < b.name ? -1 : 1)),
+    ...(v.postes ?? []).flatMap((p) => (p.id && bilans?.has(p.id) ? [{ name: p.name, bilan: bilans.get(p.id)! }] : [])).sort((a, b) => b.bilan.gagnes - a.bilan.gagnes || (a.name < b.name ? -1 : 1)),
     // Sans pseudo public, pas de points, et la raison en rouge : le joueur sait quoi faire pour les voir.
     ...(bilans ? (v.postes ?? []).filter((p) => p.sansPseudo).map((p) => ({ name: p.name, bilan: null, sansPseudo: true })) : []),
   ];
@@ -479,7 +479,7 @@ export async function preparerAffiche({ etat, victoire: v, tag, siteUrl, fonts, 
   const parts = surLaCarte
     .map((p) => {
       const bilan = p.id ? bilans?.get(p.id) : undefined;
-      return `${p.name}, ${partDite(p.part)}${p.client && plusUtiles?.has(p.client) ? ", le plus utile" : ""}${bilan ? `, ${pointsSignes(bilan.total)} sur ${JOURS_DU_BILAN} jours` : bilans && p.sansPseudo ? `, ${SANS_PSEUDO.toLowerCase().replace("openfront", "OpenFront")}` : ""}`;
+      return `${p.name}, ${partDite(p.part)}${p.client && plusUtiles?.has(p.client) ? ", le plus utile" : ""}${bilan ? `, ${pointsSignes(bilan.gagnes)} ${bilan.gagnes < 2 ? "point gagné" : "points gagnés"} sur ${JOURS_DU_BILAN} jours` : bilans && p.sansPseudo ? `, ${SANS_PSEUDO.toLowerCase().replace("openfront", "OpenFront")}` : ""}`;
     });
   const mots = (n: number) => `${debut}.${n > 0 && parts.length > 0 ? ` À la fin : ${parts.slice(0, n).join(" ; ")}.` : ""}`;
   return { fixe, conquete, mots };
@@ -736,14 +736,18 @@ async function petiteCarte(etat: EtatFinal, vue: Vue, encres: ReturnType<typeof 
 /** « +12,34 », « −0,22 », « 0 ». */
 export const pointsSignes = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${n === 0 ? "0" : fmtScore(Math.abs(n))}`;
 
-function panneauDesPoints(toutes: Habits["lignes"], texte: Habits["texte"], fonts: GazetteFonts): string {
+/**
+ * Une victoire ne montre que les points gagnés : les points perdus n'enlèvent rien au clan (demande du pilote, 29 décembre 2026).
+ * Une défaite (`avecPertes`, salon privé) garde le total, les gagnés et les perdus.
+ */
+function panneauDesPoints(toutes: Habits["lignes"], texte: Habits["texte"], fonts: GazetteFonts, avecPertes: boolean): string {
   const [gauche, droite] = [W - PANNEAU + 14, W - MARGE];
   const haut = HAUT + 44;
   const montrees = toutes.slice(0, LIGNES_MAX);
   const reste = toutes.length - montrees.length;
   const pas = Math.min(112, (H - BAS - haut - 30 - (reste > 0 ? 34 : 0)) / montrees.length);
   const taille = Math.min(34, pas * 0.36);
-  let out = texte({ text: `Leurs points sur ${JOURS_DU_BILAN} jours`, x: gauche, y: haut, size: 25, color: CLAIR });
+  let out = texte({ text: `${avecPertes ? "Leurs points" : "Points gagnés"} sur ${JOURS_DU_BILAN} jours`, x: gauche, y: haut, size: 25, color: CLAIR });
   montrees.forEach(({ name, bilan: b, sansPseudo }, i) => {
     const y = haut + 20 + i * pas;
     const [y1, y2] = [y + pas * 0.44, y + pas * 0.8];
@@ -752,13 +756,15 @@ function panneauDesPoints(toutes: Habits["lignes"], texte: Habits["texte"], font
       out += texte({ ...fitted(name, "strong", taille, Math.min(18, taille), droite - gauche, fonts.width), x: gauche, y: y1 }) + texte({ ...fitted(sansPseudo ? SANS_PSEUDO : "ses parties ne se lisent pas", "strong", taille * 0.7, 10, droite - gauche, fonts.width), x: gauche, y: y2, color: sansPseudo ? ALERTE : CLAIR });
       return;
     }
-    const total = pointsSignes(b.total);
+    const grand = avecPertes ? b.total : b.gagnes;
+    const total = pointsSignes(grand);
     const place = droite - gauche - fonts.width(total, "title", taille * 1.12) - 16;
     out += `<rect x="${gauche}" y="${nb(y)}" width="${droite - gauche}" height="1.5" fill="${BLANC}" fill-opacity=".22"/>`;
-    out += texte({ ...fitted(name, "strong", taille, Math.min(18, taille), place, fonts.width), x: gauche, y: y1 }) + texte({ text: total, x: droite, y: y1, size: taille * 1.12, font: "title", anchor: "end", color: couleurDesPoints(b.total) });
+    out += texte({ ...fitted(name, "strong", taille, Math.min(18, taille), place, fonts.width), x: gauche, y: y1 }) + texte({ text: total, x: droite, y: y1, size: taille * 1.12, font: "title", anchor: "end", color: couleurDesPoints(grand) });
     const petit = taille * 0.7;
-    const perdus = pointsSignes(b.perdus);
     out += texte({ text: `${fmtInt(b.victoires)} V  ${fmtInt(b.defaites)} D`, x: gauche, y: y2, size: petit, color: CLAIR });
+    if (!avecPertes) return;
+    const perdus = pointsSignes(b.perdus);
     out += texte({ text: perdus, x: droite, y: y2, size: petit, anchor: "end", color: couleurDesPoints(b.perdus, CLAIR) }) + texte({ text: pointsSignes(b.gagnes), x: droite - fonts.width(perdus, "strong", petit) - 20, y: y2, size: petit, anchor: "end", color: couleurDesPoints(b.gagnes, CLAIR) });
   });
   if (reste > 0) out += texte({ text: `et ${reste} ${reste > 1 ? "autres" : "autre"}`, x: gauche, y: haut + 20 + montrees.length * pas + 28, size: 22, color: CLAIR });
@@ -773,7 +779,7 @@ interface Habits {
   tag: string;
   siteUrl: string;
   comptesFinaux: readonly number[];
-  /** Les lignes du panneau des points, du plus grand total au plus petit. */
+  /** Les lignes du panneau des points, dans l'ordre où il les montre. */
   lignes: readonly { name: string; bilan: Bilan30Jours | null; sansPseudo?: boolean }[];
   /** Les Gaulois que la carte ne montre pas (plus de terre, ou hors du cadre), puis ceux qui sont seulement comptés : dans l'en-tête. */
   horsCarte: readonly string[];
@@ -803,8 +809,8 @@ export function habiller({ icones, v, tag, siteUrl, comptesFinaux, lignes, horsC
   fixe += texte({ text: (defaite ? `Défaite de [${tag}]` : victoryTitle(tag)).toUpperCase(), x: 168, y: defaite ? 54 : 62, size: 26, font: "monoStrong", color: defaite ? PERTE : BLEU, tracking: 0.06 });
   fixe += texte({ ...fitted(mapLabel(v.map), "title", 72, 34, place, fonts.width), x: 166, y: 134, font: "title" });
 
-  // Le panneau : le total de chacun en grand, dessous ses victoires et ses défaites, puis ce qu'il a gagné et perdu.
-  if (lignes.length > 0) fixe += panneauDesPoints(lignes, texte, fonts);
+  // Le panneau : les points de chacun en grand, dessous ses victoires et ses défaites ; pour une défaite, aussi ce qu'il a gagné et perdu.
+  if (lignes.length > 0) fixe += panneauDesPoints(lignes, texte, fonts, defaite !== undefined);
 
   // Au pied : les chiffres de la partie à gauche, les constructions à droite, serrés ensemble si la ligne déborde.
   const stateres = STATERES_SUR_LES_VICTOIRES && !defaite ? stateresDeVictoire(v.points, v.gaulois) : 0;

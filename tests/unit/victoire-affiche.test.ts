@@ -6,7 +6,7 @@ import { COULEUR_EQUIPE, COULEUR_GAULOIS, EtatFinalMeta, type EtatFinal, type Rg
 import { GazetteFonts, type CardText } from "../../src/lib/gazette-image";
 import { imagesDuFilm } from "../../src/lib/rejeu/film";
 import { ouvrirFilmBrut, UNITES_DU_FILM } from "../../src/lib/rejeu/film-brut";
-import { compterBatiments, descriptionDeLAffiche, ALERTE, GAIN, gifOuAffiche, impacts, jusquAuxCotes, MAX_OCTETS_GIF, partDite, PERTE, pointsSignes, preparerAffiche, rythmeDuGif, SANS_PSEUDO, suivreLesTerritoires } from "../../src/lib/victoire-affiche";
+import { compterBatiments, descriptionDeLAffiche, ALERTE, GAIN, gifOuAffiche, impacts, jusquAuxCotes, MAX_OCTETS_GIF, partDite, pointsSignes, preparerAffiche, rythmeDuGif, SANS_PSEUDO, suivreLesTerritoires } from "../../src/lib/victoire-affiche";
 import { AFFICHE, cadrer, equipeGagnante, nuances, palette, peindre, poserBlocs, territoires, tramer, type Boite } from "../../src/lib/victoire-carte";
 import type { Victory } from "../../src/lib/victoires";
 import { TENUE_DE_DEPART } from "../../supabase/functions/code-discord/gaulois.ts";
@@ -221,25 +221,27 @@ describe("l'affiche", () => {
     pied.forEach(([, fin], i) => i + 1 < pied.length && expect(fin).toBeLessThanOrEqual(pied[i + 1]![0]));
     expect(pied.at(-1)![1]).toBeLessThanOrEqual(AFFICHE.largeur);
   });
-  it("montre les points sur 30 jours des membres au pseudo public, du plus grand total au plus petit, à droite de la carte", async () => {
+  it("montre les points gagnés sur 30 jours des membres au pseudo public, du plus grand au plus petit, sans les perdus ni le total, à droite de la carte", async () => {
     const { fonts, ecrits, textes } = polices();
     const bilans = new Map<string, Bilan30Jours>([
       ["id-alpha", { victoires: 0, defaites: 2, gagnes: 0, perdus: -0.22, total: -0.22 }],
       ["id-gamma", { victoires: 14, defaites: 4, gagnes: 24.75, perdus: -0.9, total: 23.85 }],
     ]);
     const affiche = await preparer(fonts, VICTOIRE, bilans);
-    expect(textes()).toEqual(expect.arrayContaining(["Leurs points sur 30 jours", "+23,85", "14 V  4 D", "+24,75", "−0,90", "−0,22", "0 V  2 D"]));
+    expect(textes()).toEqual(expect.arrayContaining(["Points gagnés sur 30 jours", "+24,75", "14 V  4 D", "0", "0 V  2 D"]));
+    // Les points perdus n'enlèvent rien au clan : ni eux ni la soustraction ne s'écrivent.
+    for (const absent of ["Leurs points sur 30 jours", "+23,85", "−0,90", "−0,22"]) expect(textes()).not.toContain(absent);
     const total = (t: string) => ecrits.find((e) => e.text === t && e.font === "title")!;
-    expect(total("+23,85").y).toBeLessThan(total("−0,22").y);
-    // Les points gagnés en vert, les perdus en orange, au panneau comme au pied ; un zéro de la petite ligne reste clair.
+    expect(total("+24,75").y).toBeLessThan(total("0").y);
+    // Les points gagnés en vert, au panneau comme au pied ; un zéro reste blanc.
     const couleur = (t: string) => [...new Set(ecrits.filter((e) => e.text === t).map((e) => e.color))];
-    expect(["+23,85", "+24,75", "+4,90"].map(couleur)).toEqual([[GAIN], [GAIN], [GAIN]]);
-    expect([couleur("−0,90"), couleur("−0,22"), couleur("0")]).toEqual([[PERTE], [PERTE], ["#C9D6F5"]]);
+    expect(["+24,75", "+4,90"].map(couleur)).toEqual([[GAIN], [GAIN]]);
+    expect(total("0").color).toBe("#FFFFFF");
     // Beta n'a pas de bilan, et rien ne dit pourquoi : nommé sur la carte seulement.
     expect(ecrits.filter((t) => t.text === "Beta" && t.anchor !== "middle")).toEqual([]);
     // Les noms posés sur la carte restent à gauche du panneau.
     for (const e of ecrits.filter((t) => t.anchor === "middle")) expect(e.x + FONTS.width(e.text, e.font, e.size) / 2).toBeLessThanOrEqual(AFFICHE.largeur - 430);
-    expect(affiche.mots(6)).toContain("Alpha, 35,7 % des terres, −0,22 sur 30 jours");
+    expect(affiche.mots(6)).toContain("Alpha, 35,7 % des terres, 0 point gagné sur 30 jours");
     expect([pointsSignes(0), pointsSignes(1.5)]).toEqual(["0", "+1,50"]);
   });
   // Un dessin par test : trois à la suite dépassaient le délai sur la machine de GitHub (27 décembre 2026).
@@ -270,7 +272,7 @@ describe("l'affiche", () => {
   });
   it("garde le crédit entier dans la description, même avec de longs noms", () => {
     const long = Array.from({ length: 6 }, (_, i) => ({ name: `${i}`.repeat(40), id: null }));
-    const mots = (n: number) => `La carte. ${long.slice(0, n).map((p) => `${p.name}, 12,3 % des terres, +123,45 sur 30 jours`).join(" ; ")}`;
+    const mots = (n: number) => `La carte. ${long.slice(0, n).map((p) => `${p.name}, 12,3 % des terres, +123,45 points gagnés sur 30 jours`).join(" ; ")}`;
     const alt = descriptionDeLAffiche({ ...VICTOIRE, crew: long }, "GAL", { mots }, true);
     expect(alt.length).toBeLessThanOrEqual(1024);
     expect(alt).toMatch(/© OpenFront and Contributors, CC BY-SA 4\.0\.$/);

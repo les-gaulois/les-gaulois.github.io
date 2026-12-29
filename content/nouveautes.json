@@ -1,6 +1,13 @@
 [
   {
     "date": "2026-12-29",
+    "kind": "ameliore",
+    "rank": "minor",
+    "title": "Les victoires ne montrent que les points gagnés",
+    "body": "Sur l'image du salon des victoires, chaque Gaulois a ses points gagnés sur 30 jours, sans les points perdus ni la soustraction : une défaite n'enlève rien au classement du clan."
+  },
+  {
+    "date": "2026-12-29",
     "kind": "nouveau",
     "rank": "top",
     "title": "L'accueil a changé de visage",
