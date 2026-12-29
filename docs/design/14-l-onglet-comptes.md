@@ -2,6 +2,8 @@
 
 #### L'onglet Comptes
 
+> **Remplacé pour la Direction le 29 décembre 2026** : voir [La Direction en grandes scènes](54-la-direction-en-grandes-scenes-29-decembre-2026.md). Gardé pour l'histoire.
+
 Le 13 novembre 2026, le pilote a demandé pour « Comptes du site » : « tu peux améliorer la lisibilité », « c'est chiant de descendre la page pour voir les membres », « ajoute des codes couleur, style vert, rouge ». Tout est sous la classe `comptes` (`Members`, `AdminPanels.tsx`), dans `src/styles/feuilles/11-comptes.css`, section « L'onglet Comptes de la Direction » : rien ne change au QG ni dans les autres onglets. Les règles (filtres, recherche, couleurs) sont dans `src/lib/compte/admin-members.ts`, testées.
 
 - **La barre** reste collée sous l'en-tête du site pendant qu'on descend : la recherche, qui filtre à chaque lettre (nom, nom Discord, pseudo, numéro, sans accents), et sept filtres à bascule avec leur nombre. Les titres des colonnes restent collés sous elle. Sur téléphone, les filtres tiennent sur une ligne qui défile dans son cadre.

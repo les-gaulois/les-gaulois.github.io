@@ -4,7 +4,7 @@
 
 Suite de l'accueil (`51-…`), sur la maquette entière validée par le pilote le 29 décembre 2026. Un paysage du jeu derrière toute la page, des blocs marine posés dessus, les titres et les grands chiffres en « GAL Pixels ».
 
-**Le socle.** `src/lib/scenes-des-pages.ts` dit quel paysage a chaque page et s'il est toujours de nuit. `Base.astro` pose alors `data-scene` sur `<html>`, le paysage (`FondDeScene.astro`, dessiné une fois par `src/scripts/accueil-jeu.ts`) et `.sur-nuit` sur `<main>` : écriture claire dans les deux thèmes. Une page en scène n'a ni invite, ni ligne tricolore, ni rangée d'onglets, ni lettrine : le menu suffit. Hors scène : la Carte, le guide, la Direction et « Mon Gaulois ».
+**Le socle.** `src/lib/scenes-des-pages.ts` dit quel paysage a chaque page et s'il est toujours de nuit. `Base.astro` pose alors `data-scene` sur `<html>`, le paysage (`FondDeScene.astro`, dessiné une fois par `src/scripts/accueil-jeu.ts`) et `.sur-nuit` sur `<main>` : écriture claire dans les deux thèmes. Une page en scène n'a ni invite, ni ligne tricolore, ni rangée d'onglets, ni lettrine : le menu suffit. Hors scène : la Carte et « Mon Gaulois ».
 
 **Les pièces communes**, en `ps-…` dans `43-pages-scenes.css` : `ps-verre` (bloc marine), `ps-choix` (rangée de boutons), `ps-bouton` et `ps-bouton-sobre`, `ps-tete` (titre et réglages), `ps-graphe` et `ps-bulle`, `ps-gaulois` (un Gaulois en entier, `--k` : pixels par case), `ps-tete-g` (sa tête dans un carré), `ps-sans` (gris : pas de Gaulois créé), `ps-decor`. Puis un préfixe par page.
 

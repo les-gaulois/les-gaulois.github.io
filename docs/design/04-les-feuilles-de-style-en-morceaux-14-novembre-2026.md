@@ -7,8 +7,6 @@ Jusqu'au 14 novembre 2026, une seule feuille de 18 000 lignes, `src/styles/globa
 | Morceau | Ce qu'il dessine | Pages |
 |---|---|---|
 | `01-socle.css` | Tailwind, les jetons, les composants communs, les écrans du compte, les espaces de travail, l'ambiance console et le Terminal, le logo du guerrier | toutes |
-| `02-onglets-kit.css` | Les pièces communes des onglets (pastilles, filtres, tableaux) | Direction, QG |
-| `03-direction.css` | Les onglets de la Direction, son menu déroulant, ses messages Discord | Direction |
 | `04-poste.css` | Le poste de commandement, l'onciale de cases | toutes |
 | `05-guide.css` | Le guide du clan | `/debuter`, Direction |
 | `06-carte.css` | La carte en console | Carte, Direction |
@@ -16,7 +14,6 @@ Jusqu'au 14 novembre 2026, une seule feuille de 18 000 lignes, `src/styles/globa
 | `08-alliance.css` | La carte de l'alliance | Carte, Direction |
 | `09-village.css` | Les onglets de « Mon Gaulois », le vestiaire, la boutique et le marché | Accueil (le booster d'essai, depuis le 22 novembre 2026), Compte (le vestiaire de l'inscription), Village (boutique comprise), Direction |
 | `10-carte-colonne.css` | Le classement en colonne, les fenêtres de la Carte | Carte, Direction |
-| `11-comptes.css` | L'onglet Comptes | Direction |
 | `12-qg.css` | Les onglets du QG : retiré avec le QG le 28 novembre 2026 | — |
 | `14-forge.css` | La forge de « Mon Gaulois » (jusqu'au 15 novembre 2026, `14-monde.css`, avec le monde du village) | Compte (les plaques du vestiaire), Village, Direction |
 | `16-jeu.css` | Le kit en pixels et le cadre de jeu plein écran de « Mon Gaulois » (21 novembre 2026) : barre, « Ma carte » et son hall de tuiles (28 novembre 2026) ; ses images dans `/village/kit.css` (« Le kit du jeu », plus bas) | Accueil (son booster d'essai et « Du commun au divin », depuis le 22 novembre 2026), `/village`, Direction |

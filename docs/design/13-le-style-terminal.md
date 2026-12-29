@@ -2,6 +2,8 @@
 
 #### Le style Terminal
 
+> **Remplacé pour la Direction le 29 décembre 2026** : voir [La Direction en grandes scènes](54-la-direction-en-grandes-scenes-29-decembre-2026.md). Gardé pour l'histoire.
+
 Le soir même, le pilote a demandé « davantage hacker » et « différents styles ». Trois styles lui ont été montrés en captures : Terminal, Matrice (vert, pluie de caractères) et Opérations (radar, lignes cyan). Il a d'abord gardé Terminal et Opérations, puis il a choisi « Terminal seulement », « encore plus hacker », avec la bannière GAL plus grande et aussi sur téléphone. Enfin, il a demandé son logo du guerrier « en mode Matrix », à la place de la bannière et de « [gal] » dans le menu, d'abord en vert puis dans ses couleurs, et « encore plus terminal » : lignes d'écran plus marquées, vert pour les chiffres (jusqu'au 12 novembre 2026) et les commandes. La console n'a donc qu'un style, posé par `data-console="terminal"` sur `<html>` (`Base.astro`) : il n'y a pas de choix de style. Ne pas reproposer Matrice ni Opérations sans sa demande.
 
 | Élément | Rendu |

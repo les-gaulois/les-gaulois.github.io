@@ -2,6 +2,17 @@
   {
     "date": "2026-12-29",
     "kind": "nouveau",
+    "rank": "staff",
+    "title": "Une Direction toute neuve",
+    "body": "Tout est rangé par tâche, avec ce qui attend en premier. Un message part sur Discord, sur l'accueil ou les deux, et se corrige après coup.",
+    "link": {
+      "href": "/direction",
+      "label": "Ouvrir la Direction"
+    }
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "nouveau",
     "rank": "top",
     "title": "Des cotes pour les paris",
     "body": "Dès la semaine du 4 janvier, plus vous misez, plus vous pouvez gagner. Le plus près gagne jusqu'à 10 fois sa mise, dans la limite de la cagnotte. Le reste est rendu aux autres.",

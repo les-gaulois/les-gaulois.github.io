@@ -2,6 +2,15 @@
 
 ## Les messages Discord
 
+**Depuis le 29 décembre 2026** (migration `20261229000500_direction_messages_et_salons.sql`, `supabase/functions/code-discord/direction.ts`, `src/lib/compte/direction-messages.ts`) :
+- **Le robot lit lui-même les salons, les vocaux et les rôles** de Discord : noms repris lettre pour lettre, plus aucun lien à copier. Au premier message dans un salon, il y ouvre son propre webhook ; il lui faut la permission « Gérer les webhooks ». Le lien ne sort jamais du serveur.
+- **Un message part sur Discord, sur l'accueil, ou les deux.** Un officier n'écrit que sur l'accueil ; Discord est réservé aux admins.
+- **« Messages envoyés » réunit annonces et messages** : les corriger, les reprendre, les retirer des deux côtés. Discord ne laisse pas un message changer de sorte (carte ou images en grand).
+- Un bouton peut mener au vocal choisi, ou au plus rempli à l'envoi.
+- Tant que la fonction `code-discord` n'est pas redéployée, la liste des salons reste vide et l'écran le dit.
+
+Ce qui suit décrit l'écran d'avant ; les règles des messages, des limites et des images valent toujours.
+
 Depuis le 11 novembre 2026, à la demande du pilote (« quand on clique sur discord ça fait dérouler un menu de haut en bas et y a message discord », « un bot qui envoie des embeds au salon indiqué avec tout le lot de paramètres possible en écriture […] et la possibilité upload des images ») : l'onglet Discord de `/direction` devient un menu, et sa première rubrique, « Message Discord », écrit un message avec des embeds et des images, puis l'envoie dans un salon du clan. Migration `20261111000600_messages_discord.sql` ; page `src/components/compte/DirectionMessage.tsx` (avec `MessageChamps.tsx` et `DiscordApercu.tsx`) ; calculs `src/lib/compte/discord-message.ts` et `src/lib/compte/discord-markdown.ts`.
 
 - **Le menu** (`DirectionDiscord.tsx`) : cinq rubriques, Message Discord, Inventaire d'images (depuis le 12 novembre 2026, plus bas), Salons du robot, Appels sur Discord et Salon vocal. Chacune se déroule sous son titre, de haut en bas, au clic ou au clavier (`<details>`), et le menu entier se déroule ainsi à l'ouverture de l'onglet. Le bouton pause et « réduire les animations » coupent ces mouvements. Une rubrique ne lit le serveur qu'à sa première ouverture, puis reste dans la page : un message en cours d'écriture ne se perd pas.

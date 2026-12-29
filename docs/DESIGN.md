@@ -55,3 +55,4 @@ Ce document est découpé en parties depuis le 26 novembre 2026, pour qu'une ses
 - [L'accueil en grandes scènes (29 décembre 2026)](design/51-l-accueil-en-grandes-scenes-29-decembre-2026.md)
 - [Le jeu sur une page (29 décembre 2026)](design/52-le-jeu-sur-une-page-29-decembre-2026.md)
 - [Les pages en grandes scènes (29 décembre 2026)](design/53-les-pages-en-grandes-scenes-29-decembre-2026.md)
+- [La Direction en grandes scènes (29 décembre 2026)](design/54-la-direction-en-grandes-scenes-29-decembre-2026.md)

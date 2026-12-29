@@ -2,6 +2,8 @@
 
 #### Les douze autres onglets de la Direction
 
+> **Remplacé pour la Direction le 29 décembre 2026** : voir [La Direction en grandes scènes](54-la-direction-en-grandes-scenes-29-decembre-2026.md). Gardé pour l'histoire.
+
 Le 14 novembre 2026, le pilote a demandé : « je veux que tu améliores les 12 sections comme pour la section compte ». Chaque onglet a été redessiné par Claude Fable 5.2, puis repris par Claude Opus 5.5 (règles sorties dans `src/lib`, tests, défauts corrigés), un agent par onglet. L'esprit de Comptes, pas sa forme : ce qui compte se voit d'abord, chaque état a sa couleur et son mot, moins de texte et moins de hauteur, le formulaire et la liste côte à côte dès 1 024 px, l'aide repliée dans un `.fold`. Aucune fonction du serveur ni aucun argument n'a changé.
 
 - **Pièces communes** (`src/components/compte/direction-kit.tsx`, `src/styles/feuilles/02-onglets-kit.css`, section « Les onglets de la Direction : pièces communes »), dont le QG se sert aussi (« Les onglets du QG, lisibles d'un coup d'œil ») : l'attribut `data-dir-ton` (`ok`, `warn`, `danger`, `ally`, `muted`) pose `--ton` ; `.dir-pastille` (fond teinté, point et mot) et `.dir-point` (point et mot) par le composant `Pastille` ; `.dir-outils`, la barre qui reste sous l'en-tête, mesurée par `useBarreCollante` (aussi quand elle n'apparaît qu'après la lecture) ; `.dir-filtre` à bascule (`aria-pressed`) avec `.dir-nombre` ; `.dir-ligne`, une ligne serrée avec un trait de sa couleur ; `.dir-table` ; `.dir-bouton`, un petit bouton à la couleur de son action (estompé et sans survol quand il est `disabled` ou `aria-disabled`). Chaque onglet a sa section « Direction, onglet … », sous sa classe `dir-<onglet>`.

@@ -2,7 +2,7 @@
 
 ## Les appels sur Discord
 
-Depuis le 11 novembre 2026, à la demande du pilote : chaque appel lancé au QG (« Prévenir les Gaulois ») part aussi dans un salon Discord du clan, avec un ping d'un rôle, par exemple « @Rassemblement », quand l'appel le demande. Migration `20261111000100_appels_sur_discord.sql` ; réglage dans l'onglet « Discord » de `/direction`, rubrique « Appels sur Discord » (`src/components/compte/DirectionAppels.tsx`, `src/lib/compte/discord-appels.ts`).
+Depuis le 11 novembre 2026, à la demande du pilote : chaque appel lancé au QG (« Prévenir les Gaulois ») part aussi dans un salon Discord du clan, avec un ping d'un rôle, par exemple « @Rassemblement », quand l'appel le demande. Migration `20261111000100_appels_sur_discord.sql` ; réglage dans l'onglet « Discord » de `/direction`, rubrique « Appels sur Discord » (`src/components/direction/SalonsDuRobot.tsx`, `src/lib/compte/discord-appels.ts`).
 
 - **Qui poste :** le serveur lui-même, par le webhook du salon, avec l'extension pg_net de Supabase, gratuite, que la migration active. La requête part une fois l'appel enregistré : la page n'attend pas Discord, et un envoi raté n'empêche jamais l'appel. Rien ne passe par la GitHub Action : elle ne tourne qu'une fois par heure, et un appel dure 15 minutes.
   - Comme sur tout projet Supabase, activer pg_net ouvre son schéma `net` à tous les rôles de la base (le script de l'extension le fait, et Supabase ne permet pas de le changer). L'API du site n'expose pas ce schéma : un visiteur ou un membre ne peut ni lire ses requêtes ni en lancer.

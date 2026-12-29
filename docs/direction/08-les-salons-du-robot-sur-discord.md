@@ -2,6 +2,8 @@
 
 ## Les salons du robot sur Discord
 
+**Depuis le 29 décembre 2026**, l'écran (`src/components/direction/SalonsDuRobot.tsx`, `src/lib/compte/direction-salons.ts`) fait choisir chaque salon dans la liste lue par le robot, sans lien à coller, avec un essai. Le salon des alliés n'est plus montré ; son réglage, s'il existe, reste au serveur.
+
 Depuis le 11 novembre 2026, à la demande du pilote (« que tous les salons soient configurables ») : les salons où poste le robot de la GitHub Action se règlent aussi dans l'onglet « Discord » de `/direction`, rubrique « Salons du robot ». Migration `20261111000300_salons_discord.sql` ; page `src/components/compte/DirectionSalons.tsx`, `src/lib/compte/discord-salons.ts` ; robot `src/lib/salon-lien.ts`. Ce jour-là, le webhook du salon des nouvelles avait été supprimé dans Discord, et rien ne le montrait : Discord répondait 404 à chaque envoi.
 
 - **Les salons :** le salon des nouvelles (la gazette, les alertes de place et de record, les paliers franchis, les messages du jour, la première victoire d'un nouveau, les victoires d'affilée, la course du soir) et le salon de l'encadrement (les demandes qui attendent et le compte rendu des sauvegardes). Le salon des appels garde son propre réglage, plus haut.
