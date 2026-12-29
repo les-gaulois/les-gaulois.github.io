@@ -5,13 +5,15 @@
  */
 import { clan } from "../../../config/clan";
 import type { GauloisMontre } from "../../lib/accueil-jeu";
+import DataStatus from "../DataStatus.astro";
 import Marches from "../scene/Marches.astro";
 import { frNumber } from "../../lib/nombre";
-import { fmtDateTime, fmtInt, fmtRank } from "../../lib/format";
-import type { LeaderboardEntry } from "../../lib/schemas";
+import { fmtInt, fmtRank } from "../../lib/format";
+import { MAX_AGE_HOURS } from "../../lib/freshness";
+import type { DatasetState, LeaderboardEntry } from "../../lib/schemas";
 
 type Clan = LeaderboardEntry & { rank: number };
-const { clans, arrete, porteurs } = Astro.props as { clans: Clan[]; arrete: string; porteurs: GauloisMontre[] };
+const { clans, arrete, releve, porteurs } = Astro.props as { clans: Clan[]; arrete: string; releve: DatasetState; porteurs: GauloisMontre[] };
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const nous = (c: Clan) => c.clanTag.toUpperCase() === clan.tag.toUpperCase();
 const moi = clans.find(nous) ?? null;
@@ -49,5 +51,5 @@ const ratio = frNumber({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
     </table>
   </div>
   <p class="ac-milieu ac-bas"><a class="ac-b" href={`${base}/classement`}>Voir tout le classement</a></p>
-  <p class="ac-milieu ac-note">Sur 90 jours, au {fmtDateTime(arrete)}.</p>
+  <div class="ac-milieu ac-date sur-nuit"><DataStatus state={releve} maxAgeHours={MAX_AGE_HOURS.leaderboard} asOf={arrete} asOfLabel="Sur 90 jours, au" /></div>
 </section>

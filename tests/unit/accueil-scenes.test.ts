@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { familierDeLArene, gauloisDeLArene } from "../../src/lib/accueil-scenes";
-import { courseAvecLeVoisin, groupesDuMat, heuresDuVoyage, recordsDuVoyage, utilesDuVoyage } from "../../src/lib/accueil-voyage";
+import { courseAvecLeVoisin, groupesDuMat, heuresDuVoyage, partieDuReplay, recordsDuVoyage, utilesDuVoyage } from "../../src/lib/accueil-voyage";
 import { cartesACollectionner, dessinDeLaCarte, melanger } from "../../src/lib/cartes-de-l-accueil";
 import { loadMembers } from "../../src/lib/data";
 import { TENUE_DE_DEPART } from "../../src/lib/gaulois";
@@ -68,6 +68,13 @@ describe("les chiffres des dernières scènes", () => {
     const g = groupesDuMat({ sizes: [{ label: "Seul sous le tag", games: 7130, wins: 1500, winRate: 21 }, { label: "8 joueurs du clan ou plus", games: 90, wins: 80, winRate: 88.9 }], games: 7220, soloShare: 98 });
     expect(g.map((x) => [x.n, x.taux, x.parties])).toEqual([[1, 21, 7130], [9, 88.9, 90]]);
     expect(groupesDuMat(null)).toEqual([]);
+  });
+  it("dit la partie filmée telle que les relevés la donnent, et rien quand ils ne l'ont pas", () => {
+    const s = { gameId: "a", clanPlayerCount: 8, hasWon: true, numTeams: 7, playerTeams: "7", totalPlayerCount: 52, gameStart: "2026-12-28T17:16:15.396Z", score: 2.64 };
+    const g = { id: "a", map: "Aegean", seconds: 757, win: 0, clans: [] };
+    expect(partieDuReplay("a", [s], [g])).toEqual({ carte: "Mer Égée", sous: "7 équipes · Lundi 28 décembre à 18:16", gaulois: 8, joueurs: 52, points: 2.64, secondes: 757 });
+    expect(partieDuReplay("b", [s], [g])).toBeNull();
+    expect(partieDuReplay("a", [s], [])).toBeNull();
   });
   it("ne publie aucun identifiant de joueur dans le fil du replay", () => {
     const { f } = JSON.parse(readFileSync("public/accueil/voyage/replay.json", "utf8")) as { f: unknown[][] };

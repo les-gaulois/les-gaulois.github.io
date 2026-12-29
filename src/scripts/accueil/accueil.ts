@@ -6,6 +6,12 @@ import type { DonneesDuVoyage } from "../../lib/accueil-voyage";
 import type { DonneesDeLArmee } from "../../lib/armee-accueil";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+// « Ma place dans le clan » n'est plus sur l'accueil (29 décembre 2026) : le pseudo qu'on y retenait est effacé de l'appareil.
+try {
+  for (const cle of ["gal-moi", "gal-moi-visite"]) localStorage.removeItem(cle);
+} catch {
+  // Stockage indisponible : il n'y a rien à effacer.
+}
 const racine = document.documentElement;
 const calme = matchMedia("(prefers-reduced-motion: reduce)");
 const fige = (): boolean => racine.classList.contains("fx-off") || calme.matches;

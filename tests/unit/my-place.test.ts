@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeOf, suggestMembers } from "../../src/lib/members";
+import { placeOf } from "../../src/lib/members";
 import type { StoredMember } from "../../src/lib/schemas";
 
 const member = (username: string | null, wins: number | null, losses = 0): StoredMember => ({
@@ -36,16 +36,5 @@ describe("Ma place", () => {
   it("ne classe pas un membre sans stats, et ne le compte pas", () => {
     expect(placeOf(members, members[6]!)).toBeNull();
     expect(placeOf(members, members[0]!)?.ranked).toBe(6);
-  });
-
-  it("propose d'abord le pseudo exact, puis ceux qui commencent pareil", () => {
-    const list = [member("Bobby", 1), member("Bob", 1), member("Jimbob", 1), member("Bobette", 1)];
-    expect(suggestMembers(list, "bob").map((m) => m.username)).toEqual(["Bob", "Bobby", "Bobette", "Jimbob"]);
-  });
-
-  it("ne retrouve jamais un membre anonyme et ne propose rien sans recherche", () => {
-    expect(suggestMembers(members, "anonyme")).toEqual([]);
-    expect(suggestMembers(members, "  ")).toEqual([]);
-    expect(suggestMembers(members, "a", 2)).toHaveLength(2);
   });
 });

@@ -3,7 +3,7 @@
  * défile, une scène de plein écran en pousse une autre. En pause ou avec « réduire les animations », les scènes se lisent à la
  * suite, chacune arrêtée sur une image parlante. Les vidéos ne se chargent qu'à l'approche de leur scène.
  */
-import { GRIMPE, PASSE, RESTE, type DonneesDuVoyage } from "../../lib/accueil-voyage";
+import { ACTIONS_DU_REPLAY, GRIMPE, PASSE, RESTE, type DonneesDuVoyage } from "../../lib/accueil-voyage";
 import { chargerUnPaysage } from "../../lib/jeu/charger-paysage";
 import type { FondDuJeu } from "../../lib/jeu/fonds-du-jeu";
 import { chargerLesScenes } from "../../components/jeu/HallVivant";
@@ -12,76 +12,12 @@ import { creerVoyage, type Voyage } from "./voyage";
 const PAYSAGES = ["p2-foret", "p3-falaises", "p4-sommets", "p5-plaine", "p6-oppidum", "p7-nuages", "p8-lac"] as const;
 // Les numéros des paysages dans `voyage.js`.
 const NUMEROS: Readonly<Record<(typeof PAYSAGES)[number], number>> = { "p2-foret": 1, "p3-falaises": 10, "p4-sommets": 11, "p5-plaine": 12, "p6-oppidum": 13, "p7-nuages": 6, "p8-lac": 15 };
-/** Les dessins des actions du replay, sur 12 cases. */
-const ACTIONS: Readonly<Record<string, string>> = {
-  troupes: "M5 0h2v1h1v3H7v1h2v1h1v5H2V6h1V5h2V4H4V1h1z",
-  or: "M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z",
-  elimination: "M3 1h6v1h1v5H9v1H8v2H7V9H5v1H4V8H3V7H2V2h1z",
-  bombe: "M8 0h2v1H9v1H8zM6 2h2v2h1v1h1v1h1v4h-1v1H9v1H4v-1H3v-1H2V6h1V5h1V4h2z",
-  diplomatie: "M2 1h1v1h6v1h1v3H9v1H3v4H2z",
-};
+/** Les lignes du fil gardées à l'écran. */
+const LIGNES = 7;
 /** Les images de la vidéo par seconde. */
 const CADENCE = 20;
 
 const entre = (v: number, a = 0, b = 1): number => Math.max(a, Math.min(b, v));
-
-interface Affiche {
-  toile: HTMLCanvasElement;
-  images: { image: HTMLImageElement; x: number; y: number }[];
-  duree: number;
-  i: number;
-  t: number;
-  fondu: boolean;
-}
-
-function affiches(racine: HTMLElement): Affiche[] {
-  return [...racine.querySelectorAll<HTMLCanvasElement>("canvas[data-affiche]")].map((toile, n) => ({ toile, images: [], duree: toile.dataset["affiche"] === "flamme" ? 0.15 : 3.6, i: 0, t: n * 0.9, fondu: toile.dataset["affiche"] !== "flamme" }));
-}
-
-async function chargerAffiche(a: Affiche, base: string, fige: boolean): Promise<void> {
-  if (a.images.length > 0) return;
-  const { width: w, height: h } = a.toile;
-  const lire = async (nom: string, colonnes: number, n: number): Promise<Affiche["images"]> => {
-    const image = new Image();
-    image.src = `${base}/accueil/voyage/${nom}.webp`;
-    await image.decode();
-    return Array.from({ length: n }, (_, k) => ({ image, x: (k % colonnes) * w, y: Math.floor(k / colonnes) * h }));
-  };
-  if (!a.fondu) a.images = await lire("flamme", 3, 12);
-  else {
-    const l = await Promise.all(["duel", "boosters", "pass"].map((nom) => lire(nom, 1, 3)));
-    a.images = [0, 1, 2].flatMap((k) => l.map((v) => v[k]!));
-  }
-  a.t = fige ? 0 : a.t;
-  poserAffiche(a, 0);
-}
-function poserAffiche(a: Affiche, i: number): void {
-  const v = a.images[i];
-  if (v) a.toile.getContext("2d")!.drawImage(v.image, v.x, v.y, a.toile.width, a.toile.height, 0, 0, a.toile.width, a.toile.height);
-}
-function jouerAffiche(a: Affiche, d: number): void {
-  if (a.images.length === 0) return;
-  a.t += d;
-  const suivante = (a.i + 1) % a.images.length;
-  if (a.t < a.duree) return;
-  const part = a.fondu ? (a.t - a.duree) / 0.8 : 1;
-  if (part < 1) {
-    // Le décor se défait case par case, en diagonale.
-    const v = a.images[suivante]!;
-    const x = a.toile.getContext("2d")!;
-    const C = 60;
-    for (let ligne = 0; ligne < 13; ligne++)
-      for (let col = 0; col < 20; col++) {
-        if (part * 1.35 <= (col + ligne * 0.8) / 30 + ((col * 7 + ligne * 13) % 9) / 40) continue;
-        const h = Math.min(C, a.toile.height - ligne * C);
-        x.drawImage(v.image, v.x + col * C, v.y + ligne * C, C, h, col * C, ligne * C, C, h);
-      }
-    return;
-  }
-  a.t = 0;
-  a.i = suivante;
-  poserAffiche(a, suivante);
-}
 
 export async function lancerLeVoyage({ donnees, base, fige }: { donnees: DonneesDuVoyage; base: string; fige: () => boolean }): Promise<void> {
   const section = document.getElementById("voyage");
@@ -116,9 +52,11 @@ export async function lancerLeVoyage({ donnees, base, fige }: { donnees: Donnees
 type Fait = [etape: number, heure: string, genre: string, nom: string, texte: string];
 
 /** Le fil du replay : ce que fait chaque joueur, au moment où la vidéo le montre. Rend la fonction qui le met à l'heure. */
-async function brancherLeFil(section: HTMLElement, base: string): Promise<() => void> {
+async function brancherLeFil(section: HTMLElement, base: string): Promise<(arrete: boolean) => void> {
   const video = section.querySelector<HTMLVideoElement>('[data-scene="replay"] video');
-  const liste = section.querySelector<HTMLOListElement>(".ac-fil ol");
+  const liste = section.querySelector<HTMLOListElement>(".ac-rp-fil ol");
+  const barre = section.querySelector<HTMLElement>(".ac-rp-barre i");
+  const comptes = [...section.querySelectorAll<HTMLElement>("[data-compte]")];
   if (!video || !liste) return () => undefined;
   const reponse = await fetch(`${base}/accueil/voyage/replay.json`);
   if (!reponse.ok) throw new Error(`fil du replay : ${reponse.status}`);
@@ -129,21 +67,24 @@ async function brancherLeFil(section: HTMLElement, base: string): Promise<() => 
     li.dataset["genre"] = genre;
     const visage = visages[nom];
     // Le texte vient de notre propre fichier, écrit à partir de la partie rejouée : du gras et de l'italique, rien d'autre.
-    li.innerHTML = `<span>${visage ? `<img src="${visage}" alt="">` : `<em>${nom.charAt(0).toUpperCase()}</em>`}</span><p><b>${nom}</b><time>${heure}</time><br><svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${ACTIONS[genre] ?? ""}"/></svg>${texte}</p>`;
+    li.innerHTML = `<span>${visage ? `<img src="${visage}" alt="">` : `<em>${nom.charAt(0).toUpperCase()}</em>`}</span><p><b>${nom}</b><time>${heure}</time><br><svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${ACTIONS_DU_REPLAY[genre] ?? ""}"/></svg>${texte}</p>`;
     return li;
   };
   let dits = -1;
-  return () => {
+  return (arrete) => {
+    if (barre) barre.style.transform = `scaleX(${arrete ? 1 : video.currentTime / (video.duration || 1)})`;
     const etape = etapes[Math.min(etapes.length - 1, Math.floor(video.currentTime * CADENCE))] ?? 0;
-    const n = faits.filter((f) => f[0] <= etape).length;
+    // Arrêté : l'extrait entier, pas un début presque vide.
+    const n = arrete ? faits.length : faits.filter((f) => f[0] <= etape).length;
     if (n === dits) return;
-    if (dits < 0 || n < dits || n - dits > 5) liste.replaceChildren(...faits.slice(Math.max(0, n - 9), n).map(ligne));
+    for (const c of comptes) c.textContent = String(faits.slice(0, n).filter((f) => f[2] === c.dataset["compte"]).length);
+    if (dits < 0 || n < dits || n - dits > 5) liste.replaceChildren(...faits.slice(Math.max(0, n - LIGNES), n).map(ligne));
     else
       for (const f of faits.slice(dits, n)) {
         const li = ligne(f);
         li.dataset["neuf"] = "";
         liste.append(li);
-        if (liste.children.length > 10) liste.firstElementChild?.remove();
+        if (liste.children.length > LIGNES) liste.firstElementChild?.remove();
       }
     dits = n;
   };
@@ -161,7 +102,6 @@ function brancherLeVoyage(section: HTMLElement, V: Voyage, base: string, fige: (
   const debuts = scenes.reduce<number[]>((l, _, n) => [...l, l[n]! + reste(n) + PASSE], [0]);
   const fin = debuts[scenes.length - 1]!;
   const temps = scenes.map(() => 1.2);
-  const lesAffiches = affiches(section);
   let [W, H, dp] = [0, 0, 1];
   let [vu, but] = [0, 0];
   let loin = true;
@@ -169,7 +109,7 @@ function brancherLeVoyage(section: HTMLElement, V: Voyage, base: string, fige: (
   let vues = new Set<number>();
   let vide = true;
   let depuis = 0;
-  let auFil = (): void => undefined;
+  let auFil = (arrete: boolean): void => void arrete;
 
   const montrer = (n: number, o: { x?: number; z?: number; inerte?: boolean } | null): void => {
     const s = scenes[n]!;
@@ -181,9 +121,16 @@ function brancherLeVoyage(section: HTMLElement, V: Voyage, base: string, fige: (
   const medias = (): void => {
     const f = fige();
     scenes.forEach((s, n) => {
+      const joue = vues.has(n) && !loin && !f && !plat;
+      // L'image animée du robot : la fixe la remplace en pause et hors de l'écran.
+      const anime = s.querySelector<HTMLImageElement>("img[data-anime]");
+      if (anime && ("joue" in anime.dataset) !== joue) {
+        anime.dataset["fixe"] ??= anime.src;
+        anime.src = joue ? anime.dataset["anime"]! : anime.dataset["fixe"];
+        anime.toggleAttribute("data-joue", joue);
+      }
       const v = s.querySelector("video");
       if (!v) return;
-      const joue = vues.has(n) && !loin && !f && !plat;
       if (joue && v.paused) void v.play().catch(() => undefined);
       else if (!joue && !v.paused) v.pause();
     });
@@ -260,10 +207,9 @@ function brancherLeVoyage(section: HTMLElement, V: Voyage, base: string, fige: (
       void brancherLeFil(section, base)
         .then((f) => {
           auFil = f;
-          f();
+          f(plat);
         })
         .catch((e: unknown) => console.warn("Accueil :", e));
-      lesAffiches.forEach((a) => void chargerAffiche(a, base, fige()).catch(() => undefined));
     },
     { rootMargin: "900px" },
   );
@@ -279,6 +225,7 @@ function brancherLeVoyage(section: HTMLElement, V: Voyage, base: string, fige: (
     }
     mesurer();
     cibler();
+    auFil(f);
   });
   images.push((d) => {
     if (loin || plat || !W) return;
@@ -288,8 +235,7 @@ function brancherLeVoyage(section: HTMLElement, V: Voyage, base: string, fige: (
     if (Math.abs(but - vu) < 0.0008) vu = but;
     if (avant !== vu || vues.size === 0) placer();
     medias();
-    auFil();
-    for (const a of lesAffiches) if (vues.has(scenes.findIndex((s) => s.contains(a.toile)))) jouerAffiche(a, d);
+    auFil(false);
     depuis += d;
     if (depuis < 0.03) return;
     vues.forEach((n) => peindre(n, depuis));

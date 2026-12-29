@@ -32,7 +32,17 @@ export interface Outils {
   forgeronDe: (t: Tenue) => unknown;
   frapper: (x: Pinceau, f: unknown, gx: number, sol: number, q: number, t: number, k?: number) => void;
 }
-export type LesScenes = Record<string, Scene> & { G2: Outils; sortie?: (o: Sortie | null) => void };
+/** L'objet que la forge vient de faire : sa place dans la scène, de 0 à 1. */
+export interface SortieDeForge {
+  objet: [emplacement: string, id: string];
+  rarete: string;
+  u: number;
+  so: number;
+  t: number;
+  X: number;
+  Y: number;
+}
+export type LesScenes = Record<string, Scene> & { G2: Outils; sortie?: (o: Sortie | null) => void; sortieDeForge?: (o: SortieDeForge | null) => void };
 /** Une station du casino : sa toile, sa gauche, le temps, les outils de `casino-vue.js`. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type StationDuCasino = (x: Pinceau, X: number, t: number, a: any) => void;

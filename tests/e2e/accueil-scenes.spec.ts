@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { loadMembers, loadMeta, loadSessions } from "../../src/lib/data";
-import { fmtInt } from "../../src/lib/format";
-import { groupesDuMat, heuresDuVoyage } from "../../src/lib/accueil-voyage";
+import { loadGames, loadMembers, loadMeta, loadSessions } from "../../src/lib/data";
+import { fmtInt, fmtMinutes, fmtScore } from "../../src/lib/format";
+import { groupesDuMat, heuresDuVoyage, partieDuReplay } from "../../src/lib/accueil-voyage";
 import { buildHeatmap, groupStats } from "../../src/lib/sessions";
 
 /** L'accueil en grandes scènes (29 décembre 2026) : ses chiffres sont ceux du site, ses scènes se parcourent, et rien ne bouge en pause. */
@@ -86,4 +87,37 @@ test("avec « réduire les animations », les scènes se lisent à la suite et a
   await expect(page.locator("#voyage[data-plat]")).toBeVisible();
   for (const scene of await page.locator(".ac-sc").all()) await expect(scene).toBeVisible();
   expect(await page.locator("#voyage video").evaluateAll((l) => l.every((v) => (v as HTMLVideoElement).paused))).toBe(true);
+});
+
+test("« Revoir une partie » a le cadre de « Chaque victoire », et ne dit que les vrais chiffres de la partie filmée", async ({ page }) => {
+  const erreurs = sansErreur(page);
+  await page.goto("/");
+  await aller(page, "voyage");
+  const cadre = page.getByTestId("accueil-replay");
+  const { id } = JSON.parse(readFileSync("public/accueil/voyage/replay.json", "utf8")) as { id: string };
+  const partie = partieDuReplay(id, loadSessions(), loadGames());
+  expect(partie).not.toBeNull();
+  await expect(cadre).toContainText(partie!.carte);
+  await expect(cadre).toContainText(`Gaulois sur ${partie!.joueurs}`);
+  await expect(cadre).toContainText(`+${fmtScore(partie!.points)}`);
+  await expect(cadre).toContainText(fmtMinutes(partie!.secondes));
+  await expect(cadre).toContainText("Dans cet extrait");
+  // Le bas du cadre reste marine dans les deux thèmes, sinon ses chiffres blancs disparaissent.
+  await expect(cadre.locator(".ac-rp-pied")).toHaveCSS("background-color", "rgb(8, 14, 40)");
+  await expect(cadre.locator("ol li").first()).toBeVisible();
+  expect(erreurs).toEqual([]);
+});
+
+test("« Tes grands moments » se dessinent en cases entières, et se disent des exemples", async ({ page }) => {
+  await page.goto("/");
+  await aller(page, "voyage");
+  await page.getByRole("group", { name: "Aller à une scène" }).getByRole("button", { name: "Tes grands moments" }).click();
+  const flamme = page.locator(".ac-mo-flamme");
+  await expect(flamme.locator("canvas")).toBeVisible();
+  await expect(flamme).toContainText("Exemple");
+  await expect(page.locator(".ac-mo-robot")).toContainText("Exemple");
+  // Chaque case fait un nombre entier de points de l'écran : rien n'est étiré, donc rien n'est flou.
+  await expect.poll(() => flamme.locator("canvas").evaluate((c: HTMLCanvasElement) => c.width)).not.toBe(300);
+  const echelle = await flamme.locator("canvas").evaluate((c: HTMLCanvasElement) => (parseFloat(c.style.width) * devicePixelRatio) / c.width);
+  expect(Math.abs(echelle - Math.round(echelle))).toBeLessThan(0.001);
 });

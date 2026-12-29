@@ -199,20 +199,28 @@ export function SceneVivante({ id, gens, enContinu = false, enGrand = false }: {
     let vivant = true;
     let image = 0;
     let dernier = 0;
-    const repos = IMAGE[id] ?? 2;
+    // Sur l'accueil, la forge s'arrête sur l'objet fini : sa carte se lit.
+    const repos = enGrand && id === "forge" ? 7 : (IMAGE[id] ?? 2);
     let temps = repos;
     let dessiner: ((x: Pinceau, W: number, H: number, t: number) => void) | null = null;
     const x = c.getContext("2d")!;
     const peindre = (): void => {
       // La loterie (trois marches) et le duel (les barres de vie) gardent leur hauteur : 150 et 108 cases au moins.
       const auHall = Math.min(c.clientWidth > 420 ? 3 : 2, id === "loterie" ? c.clientHeight / 150 : id === "duel" ? c.clientHeight / 108 : id === "gaulois" ? c.clientHeight / 78 : 3);
-      const echelle = enGrand ? Math.max(1, Math.min(Math.round(c.clientHeight / (id === "loterie" ? 195 : 168)), Math.floor(c.clientWidth / 166))) : auHall;
-      const W = Math.ceil(c.clientWidth / echelle);
-      const H = Math.ceil(c.clientHeight / echelle);
+      // En grand, une case fait un nombre entier de points de l'écran : la toile peut dépasser un peu, elle n'est jamais étirée.
+      const dp = enGrand ? devicePixelRatio || 1 : 1;
+      const [l, h] = enGrand ? [c.parentElement!.clientWidth * dp, c.parentElement!.clientHeight * dp] : [c.clientWidth, c.clientHeight];
+      const echelle = enGrand ? Math.max(1, Math.min(Math.round(h / (id === "loterie" ? 195 : id === "forge" ? 210 : 168)), Math.floor(l / 166))) : auHall;
+      const W = Math.ceil(l / echelle);
+      const H = Math.ceil(h / echelle);
       if (!W || !H || !dessiner) return;
       if (c.width !== W || c.height !== H) {
         c.width = W;
         c.height = H;
+        if (enGrand) {
+          c.style.width = `${(W * echelle) / dp}px`;
+          c.style.height = `${(H * echelle) / dp}px`;
+        }
       }
       x.imageSmoothingEnabled = false;
       dessiner(x, W, H, temps);
@@ -275,7 +283,7 @@ export function SceneVivante({ id, gens, enContinu = false, enGrand = false }: {
       hote.addEventListener("focusout", cesser);
     }
     const taille = new ResizeObserver(peindre);
-    taille.observe(c);
+    taille.observe(enGrand ? c.parentElement! : c);
     void chargerLesScenes().then(({ jeux, casino }) => {
       if (!vivant) return;
       const o = jeux.G2;
@@ -327,6 +335,25 @@ export function SceneVivante({ id, gens, enContinu = false, enGrand = false }: {
           b.style.transform = `translate(-50%,-50%) translateY(${Math.sin(s.t * 2) * 4 + s.so * s.so * 400}px) perspective(900px) rotateY(${angle}deg) scale(${0.35 + 0.65 * (1 - (1 - s.u) ** 2)})`;
         };
       }
+      if (id === "forge") {
+        let vu = "";
+        jeux.sortieDeForge = (s) => {
+          const b = boite.current;
+          if (!b) return;
+          b.style.visibility = s ? "visible" : "hidden";
+          if (!s) return;
+          const [emplacement, objet] = s.objet as [keyof typeof OBJETS, string];
+          if (vu !== objet) {
+            vu = objet;
+            const o = (OBJETS[emplacement] as Record<string, { nom: string }>)[objet];
+            setCarte(o ? { nom: o.nom, rarete: s.rarete, emplacement, objet } : null);
+          }
+          const u = 1 - (1 - s.u) ** 3;
+          b.style.left = `${s.X * 100}%`;
+          b.style.top = `${s.Y * 100}%`;
+          b.style.transform = `translate(-50%,-50%) translateY(${(1 - u) * 40 + Math.sin(s.t * 2) * 4}px) perspective(900px) rotateY(${(1 - u) * 180}deg) scale(${(0.2 + 0.8 * u) * (1 - s.so)})`;
+        };
+      }
       peindre();
       // Les images de décor arrivent après : une scène arrêtée se repeint une fois.
       setTimeout(() => vivant && peindre(), 900);
@@ -348,9 +375,9 @@ export function SceneVivante({ id, gens, enContinu = false, enGrand = false }: {
   return (
     <span class="hv-scene" aria-hidden="true">
       <canvas ref={toile} />
-      {id === "pochettes" && (
+      {(id === "pochettes" || id === "forge") && (
         <span ref={boite} class="hv-carte-tiree">
-          {carte && <CarteDeCosmetique key={carte.objet} nom={carte.nom} rarete={carte.rarete} cle={cleDeLObjet(carte.emplacement, carte.objet)} dessin={vignetteDeLObjet(carte.emplacement as never, carte.objet as never)} largeur={enGrand ? 210 : 118} />}
+          {carte && <CarteDeCosmetique key={carte.objet} nom={carte.nom} rarete={carte.rarete} cle={cleDeLObjet(carte.emplacement, carte.objet)} dessin={vignetteDeLObjet(carte.emplacement as never, carte.objet as never)} largeur={enGrand ? (id === "forge" ? Math.round(Math.min(230, innerHeight * 0.24, innerWidth * 0.32)) : 210) : id === "forge" ? 76 : 118} />}
         </span>
       )}
     </span>

@@ -1,11 +1,9 @@
 /**
- * « Depuis votre dernière visite » : ce qui a changé pour le clan, calculé dans le navigateur du visiteur.
+ * La visite précédente : le film de la carte reprend où le visiteur l'avait laissé.
  * Les chiffres viennent de la page ; le navigateur garde seulement ceux de la visite précédente. Rien ne quitte l'appareil.
  */
-import { fmtCount, fmtInt, fmtRank, fmtScore } from "./format";
-
 export const VISIT_KEY = "gal-visite";
-/** Après ce délai sans revenir sur l'accueil ni sur la carte, c'est une nouvelle visite. Recharger la page ne doit pas faire perdre le résumé. */
+/** Après ce délai sans revenir sur la carte, c'est une nouvelle visite. Recharger la page ne fait pas perdre la reprise. */
 export const VISIT_GAP_MS = 3 * 3_600_000;
 
 export interface VisitSnapshot {
@@ -28,7 +26,7 @@ export interface VisitState {
   baseline: VisitSnapshot;
   /** Les derniers chiffres vus : ils deviendront la référence de la prochaine visite. */
   latest: VisitSnapshot;
-  /** La date de la visite précédente, celle que le résumé annonce. Pas celle de la collecte, qui peut être plus ancienne. */
+  /** La date de la visite précédente. Pas celle de la collecte, qui peut être plus ancienne. */
   since: string;
   seenAt: string;
 }
@@ -73,32 +71,4 @@ export function nextVisitState(stored: VisitState | null, current: VisitSnapshot
   // Une page servie par un cache peut être plus ancienne que la dernière vue : elle ne doit pas faire reculer la référence.
   const latest = current.at >= stored.latest.at ? current : stored.latest;
   return newVisit ? { baseline: stored.latest, latest, since: stored.seenAt, seenAt } : { baseline: stored.baseline, latest, since: stored.since, seenAt };
-}
-
-const signed = (n: number, format: (v: number) => string) => `${n < 0 ? "−" : "+"}${format(Math.abs(n))}`;
-const both = (before: number, after: number, where: string) => (before === after ? `${where} : ${fmtRank(after)}, comme à votre dernière visite.` : `${where} : ${fmtRank(before)} à votre dernière visite, ${fmtRank(after)} au dernier relevé.`);
-
-/** Les phrases du résumé, sans commentaire : deux relevés ne disent rien de ce qui s'est passé entre eux. Vide : rien n'a changé. */
-export function visitLines(baseline: VisitSnapshot, current: VisitSnapshot): string[] {
-  if (current.at < baseline.at) return [];
-  const lines: string[] = [];
-  const games = current.games - baseline.games;
-  if (games > 0) lines.push(`${fmtCount(games, "partie")} de plus, dont ${fmtCount(Math.max(0, current.wins - baseline.wins), "victoire")}.`);
-
-  if (baseline.rank !== null && current.rank !== null) {
-    const score = baseline.score !== null && current.score !== null ? current.score - baseline.score : 0;
-    if (baseline.rank !== current.rank || score !== 0) lines.push(`${both(baseline.rank, current.rank, "Classement")}${score !== 0 ? ` Score : ${signed(score, fmtScore)}.` : ""}`);
-  }
-
-  if (baseline.pixels !== null && current.pixels !== null && baseline.pixels !== current.pixels) {
-    const place = baseline.mapRank !== null && current.mapRank !== null ? ` ${both(baseline.mapRank, current.mapRank, "Place")}` : "";
-    const change = current.pixels - baseline.pixels;
-    lines.push(`Carte des clans : ${signed(change, fmtInt)} ${Math.abs(change) > 1 ? "pixels" : "pixel"}.${place}`);
-  }
-
-  if (baseline.members !== null && current.members !== null && baseline.members !== current.members) {
-    const change = current.members - baseline.members;
-    lines.push(`Membres dans la liste officielle : ${signed(change, fmtInt)}, ${fmtInt(current.members)} en tout.`);
-  }
-  return lines;
 }

@@ -6,7 +6,7 @@ import { JEUX } from "../../src/lib/jeu/scenes/scenes-du-hall.js";
 // Le hall vivant de « Mon Gaulois » (29 décembre 2026) : ses scènes sont en JavaScript, leurs types écrits à part. Ce test
 // tient les deux ensemble, sans navigateur : il ne dessine rien.
 const TYPES = readFileSync("src/lib/jeu/scenes/types.ts", "utf8");
-const SCENES = readFileSync("src/lib/jeu/scenes/scenes-du-hall.js", "utf8");
+const SCENES = ["scenes-du-hall", "arene-du-duel"].map((f) => readFileSync(`src/lib/jeu/scenes/${f}.js`, "utf8")).join("\n");
 
 describe("les scènes du hall", () => {
   it("chaque partie dessinée à part a sa scène", () => {
@@ -26,7 +26,8 @@ describe("les scènes du hall", () => {
 
   it("chaque paysage d'une scène est publié", () => {
     const noms = [...SCENES.matchAll(/(?:decor\(x, W, H, |fond\()"([\w-]+)"/g)].map((m) => m[1]!);
-    expect(new Set(noms).size).toBe(3);
+    // Le camp (le duel depuis qu'il se joue sur la terre ferme) et la plaine.
+    expect(new Set(noms).size).toBe(2);
     for (const nom of noms) expect(existsSync(`public/paysages/scenes/${nom}.webp`), nom).toBe(true);
   });
 });

@@ -9,9 +9,22 @@ Le pilote trouvait le site « surchargé » et aime landonorris.com et terminal-
 3. **Les jeux** (`Jeux.astro`) : la bande avance de gauche à droite avec la molette ; les vraies scènes du hall de « Mon Gaulois ».
 4. **Les cartes** (`Cartes.astro`) : toutes les cartes du jeu, par `CarteDeCosmetique`, jamais redessinées.
 5. **Le classement** (`Course.astro`) : le rang, les trois premiers et les huit premiers clans, tels que l'API les donne.
-6. **Ce qui est à chacun** : depuis la dernière visite, les annonces, « Ma place ». Remonte avant le classement pour qui a dit « C'est moi ».
+6. **Les annonces** de l'équipe, quand il y en a. « Ma place dans le clan » et « Depuis votre dernière visite » sont retirées (29 décembre 2026, à sa demande) : ne pas les remettre. La date du relevé suit le classement.
 7. **Tout OpenFront, vu par le clan** (`Voyage.astro`, `voyage.js`, `voyage-defile.ts`) : huit scènes que deux Gaulois poussent dehors l'une après l'autre ; « Quand jouer » dure le temps que le Gaulois grimpe les vingt-quatre tours.
 8. **Plus on est de Gaulois** (`Venir.astro`) : le drapeau monte à la part de victoires de chaque taille de groupe.
+
+## Les décors repris (29 décembre 2026)
+
+Le pilote trouvait des décors « bâclés » et des images floues. Il a validé la maquette « avant / après » (« Oui, construis tout »).
+
+- **Nos rivaux** (`voyage-rivaux.js`, `tireur.js`) : huit Gaulois articulés tirent avec leurs bras et leurs jambes, sur l'herbe, la terre battue et la boue.
+- **Quand jouer** (`voyage-quand.js`) : vingt-quatre maisons différentes, fenêtres allumées la nuit. Un seul soleil, celui de l'heure : le paysage des falaises se monte `sansAstre` et son reflet suit `astre`.
+- **Records** (`voyage-records.js`) : terrasse enneigée, socle, vasques et stèle gravée.
+- **Chaque victoire** et **Revoir une partie** : le même cadre, 1 600 sur 1 018. La victoire est l'image du robot, sans perte (`victoire-animee.webp`), remplacée par l'image fixe en pause. Les chiffres de la partie filmée viennent des relevés, par son identifiant (`partieDuReplay`).
+- **Tes grands moments** (`LesMoments.tsx`, `ToileEnCases.tsx`) : dessinés à la taille de l'écran, plus d'images agrandies. L'écran dit « Exemple ».
+- **La forge et le duel** (`src/lib/jeu/scenes/forge.js`, `arene-du-duel.js`) : aussi dans le hall de « Mon Gaulois ». L'objet forgé sort dans la vraie carte du jeu ; le duel se joue sur la terre battue, jamais sur l'eau.
+
+Le pinceau commun (`src/lib/jeu/scenes/pinceau.js`) peint case par case, avec la trame des paysages. Une case fait toujours un nombre entier de points de l'écran : c'est ce qui garde une scène nette.
 
 ## Les règles
 

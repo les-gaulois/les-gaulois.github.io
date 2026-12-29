@@ -242,19 +242,3 @@ export const counted = (n: number, one: string, many: string) => (n === 1 ? `1 $
 export function pollsAwaitingVote(polls: readonly Pick<QgPoll, "is_open" | "mine">[]): number {
   return polls.filter((poll) => poll.is_open && poll.mine === null).length;
 }
-
-/**
- * Ce qui attend les membres au QG, en une phrase pour la porte de l'accueil : « 2 sondages ouverts, 1 idée à l'étude et
- * 1 événement à venir. » `null` : rien de tout cela, la porte garde son texte.
- */
-export function qgWaiting(data: Pick<QgData, "polls" | "ideas" | "events">, now: number): string | null {
-  const parts = [
-    [data.polls.filter((poll) => poll.is_open).length, "sondage ouvert", "sondages ouverts"],
-    [data.ideas.filter((idea) => idea.status === "open").length, "idée à l'étude", "idées à l'étude"],
-    [data.events.filter((event) => time(event.starts_at) > now).length, "événement à venir", "événements à venir"],
-  ] as const;
-  const said = parts.filter(([n]) => n > 0).map(([n, one, many]) => counted(n, one, many));
-  if (said.length === 0) return null;
-  const last = said.pop()!;
-  return `${said.length > 0 ? `${said.join(", ")} et ${last}` : last}.`;
-}

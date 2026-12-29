@@ -33,7 +33,7 @@ export const NOMS_DES_FONDS: Readonly<Record<IdDeFond, string>> = {
 export const DUREE_D_UN_FOND_MS = 15 * 60 * 1000;
 
 /** À changer quand un fichier de `public/paysages/` change : il s'ajoute à son adresse pour passer les caches. */
-export const VERSION_DES_FONDS = "1";
+export const VERSION_DES_FONDS = "2";
 
 /** Le fond du moment et l'instant où il laisse la place au suivant. */
 export interface FondDuMoment {
@@ -69,8 +69,9 @@ export interface FondDuJeu {
   id: string;
   nom: string;
   famille: string;
-  monter(reglages: { largeur: number; hauteur: number; sombre: boolean; echelle: number }): void;
-  dessiner(ctx: CanvasRenderingContext2D, t: number, souris: { x: number; y: number }): void;
+  /** `sansAstre` : la scène dessine elle-même son soleil (les falaises, sous « Quand jouer »). */
+  monter(reglages: { largeur: number; hauteur: number; sombre: boolean; echelle: number; sansAstre?: boolean }): void;
+  dessiner(ctx: CanvasRenderingContext2D, t: number, souris: { x: number; y: number; /** Où est l'astre de la scène, en cases : son reflet le suit. */ astre?: number }): void;
 }
 
 /** Vrai si un objet trouvé dans `window.FONDS` a bien la forme d'un paysage. */

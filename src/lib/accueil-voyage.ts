@@ -7,13 +7,42 @@ import { fmtInt } from "./format";
 import type { Tenue } from "./gaulois";
 import type { PodiumPlace } from "./podiums";
 import type { LigneDuClassement } from "./rejeu/bilan";
+import { mapLabel } from "./map-names";
 import type { RivalSeries } from "./rivals";
+import type { StoredGame, StoredSession } from "./schemas";
 import type { GroupStats, Heatmap } from "./sessions";
 
 /** Le rythme du voyage, en écrans : une scène reste, puis elle est poussée dehors ; « Quand jouer » dure le temps que le Gaulois grimpe. */
 export const RESTE = 0.36;
 export const PASSE = 0.49;
 export const GRIMPE = 1.45;
+
+/** Les dessins des actions du replay, sur 12 cases. */
+export const ACTIONS_DU_REPLAY: Readonly<Record<string, string>> = {
+  troupes: "M5 0h2v1h1v3H7v1h2v1h1v5H2V6h1V5h2V4H4V1h1z",
+  or: "M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z",
+  elimination: "M3 1h6v1h1v5H9v1H8v2H7V9H5v1H4V8H3V7H2V2h1z",
+  bombe: "M8 0h2v1H9v1H8zM6 2h2v2h1v1h1v1h1v4h-1v1H9v1H4v-1H3v-1H2V6h1V5h1V4h2z",
+  diplomatie: "M2 1h1v1h6v1h1v3H9v1H3v4H2z",
+};
+
+export interface PartieDuReplay {
+  carte: string;
+  sous: string;
+  gaulois: number;
+  joueurs: number;
+  points: number;
+  secondes: number;
+}
+const jourEtHeure = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+/** La partie filmée, telle que le site l'a relevée ; absente des relevés, rien n'en est dit. */
+export function partieDuReplay(id: string, sessions: readonly StoredSession[], parties: readonly StoredGame[]): PartieDuReplay | null {
+  const s = sessions.find((p) => p.gameId === id);
+  const g = parties.find((p) => p.id === id);
+  if (!s || !g) return null;
+  const quand = jourEtHeure.format(new Date(s.gameStart));
+  return { carte: mapLabel(g.map), sous: `${s.numTeams} équipes · ${quand.charAt(0).toUpperCase()}${quand.slice(1)}`, gaulois: s.clanPlayerCount, joueurs: s.totalPlayerCount, points: s.score, secondes: g.seconds };
+}
 
 export interface GroupeDuMat {
   /** Combien de Gaulois tirent la corde. */

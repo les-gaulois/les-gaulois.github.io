@@ -23,6 +23,8 @@ import {
 import { booster as boosterDuJeu } from "../boosters-dessins";
 import { boosterDuPass } from "../pass-forge";
 import { billet as billetDuJeu, ticketDOr } from "../loterie-dessins";
+import { arene } from "./arene-du-duel";
+import { creerForge } from "./forge";
 import { medaille as medailleDuJeu, socle as socleDuJeu } from "../loterie-pieces";
 
 // Les scènes des jeux de Mon Gaulois : tous les dessins viennent du jeu (Gaulois, armes, gestes, boosters, pavés, socles, objets).
@@ -282,11 +284,10 @@ const duel = (x, W, H, t) => {
     const d = s - e[0];
     if (d > 0 && d < 0.22) sec = (1 - d / 0.22) * (e[4] ? 5 : e[1] == "ab" ? 4 : 3) * (e[2] ? 0.4 : 1);
   }
+  // Seuls les combattants tremblent sous le coup : le décor ne bouge pas, et ne laisse rien à nu sur les bords.
+  arene(x, W, H, t, sol, fond, passant, sec / 5);
   x.save();
   if (sec) x.translate(R(Math.sin(s * 90) * sec), R(Math.cos(s * 70) * sec * 0.5));
-  decor(x, W, H, "p3-falaises");
-  x.fillStyle = "#0b123055";
-  x.fillRect(0, 0, W, H);
   const ct = contactEntre(A.d, B.d, ec);
   let vie = [1, 1],
     va = [1, 1];
@@ -733,147 +734,7 @@ const pass = (x, W, H, t) => {
 };
 
 /* ---- La forge ---- */
-const SUITE = ["epique", "mystique", "legendaire"];
-let forgeron;
-const forge = (x, W, H, t) => {
-  const P = 7.4,
-    n = Math.floor(t / P),
-    s = t % P,
-    q = n % 2,
-    r1 = SUITE[q],
-    r2 = SUITE[q + 1],
-    sol = H - R(H * 0.13),
-    ax = R(W / 2 + Math.min(36, W * 0.17)),
-    ay = sol - 29;
-  forgeron ??= combattant(["tete", "bandeau"], ["haut", "tunique"], ["arme", "marteau-forgeron"], ["barbe", "tressee"]);
-  const F = forgeron;
-  const CO = [3.05, 3.8, 4.55],
-    ch = li(1.6, 4.6, s) * (1 - li(5.4, 7.2, s));
-  x.fillStyle = "#150b12";
-  x.fillRect(0, 0, W, H);
-  for (let j = 0; j < H / 12; j++)
-    for (let i = -1; i < W / 22 + 1; i++) {
-      const X = i * 22 + (j % 2) * 11,
-        d = Math.hypot(X - ax, j * 12 - ay) / 150,
-        l = bo(0.95 - d) * (0.55 + 0.45 * ch + 0.05 * Math.sin(t * 9));
-      x.fillStyle = `rgb(${R(38 + 90 * l)},${R(22 + 38 * l)},${R(30 + 12 * l)})`;
-      x.fillRect(X, j * 12, 21, 11);
-    }
-  x.fillStyle = "#0d070c";
-  x.fillRect(0, sol - 2, W, H);
-  x.fillStyle = `rgb(${R(70 + 90 * ch)},${R(36 + 30 * ch)},26)`;
-  x.fillRect(0, sol - 2, W, 1);
-  // Le foyer, au fond
-  const fx = ax + R(Math.min(74, W * 0.3)),
-    fl = 0.8 + 0.2 * Math.sin(t * 11) * Math.sin(t * 7.3);
-  x.fillStyle = "#241319";
-  x.fillRect(fx - 24, sol - 64, 48, 62);
-  x.fillStyle = "#0a0508";
-  x.fillRect(fx - 17, sol - 46, 34, 44);
-  lueur(x, fx, sol - 14, 70 * fl, "#ff7a24", 0.9);
-  for (let i = 0; i < 26; i++) {
-    const u = (t * (0.8 + rn(i)) + rn(i + 5)) % 1,
-      X = fx - 14 + rn(i + 2) * 28,
-      h = 30 * (0.5 + rn(i + 7));
-    x.fillStyle = u < 0.3 ? "#fff1a8" : u < 0.6 ? "#ffb42e" : "#e0461c";
-    x.globalAlpha = 1 - u * 0.7;
-    const z = u < 0.5 ? 4 : 2;
-    x.fillRect(R(X + Math.sin(t * 5 + i) * 2), R(sol - 4 - u * h), z, z);
-  }
-  x.globalAlpha = 1;
-  for (let i = 0; i < 18; i++) {
-    const u = (t * 0.22 + rn(i)) % 1;
-    x.fillStyle = "#ff9a3c";
-    x.globalAlpha = (1 - u) * 0.8;
-    x.fillRect(R(fx - 20 + rn(i + 3) * 40 - u * 60 * rn(i + 8)), R(sol - 20 - u * H * 0.8), 1, 1);
-  }
-  x.globalAlpha = 1;
-  // L'enclume
-  ombre(x, ax, sol, 26, 0.6);
-  x.fillStyle = "#2b3247";
-  x.fillRect(ax - 10, sol - 14, 20, 14);
-  x.fillRect(ax - 16, sol - 4, 32, 4);
-  x.fillStyle = "#4a5470";
-  x.fillRect(ax - 24, ay, 46, 12);
-  x.fillRect(ax - 32, ay + 2, 8, 6);
-  x.fillStyle = "#8f9cc0";
-  x.fillRect(ax - 24, ay, 46, 2);
-  x.fillStyle = "#1b2032";
-  x.fillRect(ax - 24, ay + 10, 46, 2);
-  // Le forgeron, avec le vrai geste du marteau
-  const im = instantDeLImpact("masse", "marteau-forgeron") / 1000,
-    du = dureeDuGeste("masse", "marteau-forgeron") / 1000;
-  let po = null;
-  for (const c of CO) {
-    const q = s - c + im;
-    if (q > 0 && q < du) po = poseDuGeste("masse", q * 1000, { arme: "marteau-forgeron" });
-  }
-  po ??= { ...POSE_DE_REPOS, buste: { x: 0, y: Math.sin(t * 2.6) > 0.2 ? 1 : 0 }, tete: { x: 0, y: 0 } };
-  const ig = imageDeLaPose(F.d, po);
-  verser(F.c, ig.cases, ig.largeur, ig.hauteur);
-  const gx = ax - 66;
-  ombre(x, gx + 24, sol, 17, 0.6);
-  x.drawImage(F.c, gx - MARGES.gauche + R(po.elan * 6), sol - 64 - MARGES.haut + po.saut);
-  // Trois objets, qui tournent puis tombent sur l'enclume
-  const cx = ax,
-    cy = ay - 44;
-  for (let i = 0; i < 3; i++) {
-    const [e, id] = tirer(r1, n * 9 + i * 3 + 1),
-      o = obj(e, id),
-      en = li(i * 0.18, i * 0.18 + 0.5, s),
-      se = li(1.7, 2.7, s);
-    if (s < 2.75) {
-      const an = t * 2.1 + (i * 2 * PI) / 3 + se * 5,
-        ra = 36 * (1 - se),
-        X = mi(i == 1 ? cx : i ? W + 30 : -30, cx + Math.cos(an) * ra, en),
-        Y = mi(-30, mi(cy + Math.sin(an) * ra * 0.5, ay - 10, se), en);
-      lueur(x, X, Y, 24, COUL[r1], 0.7);
-      spr(x, o, X, Y, { ay: 0.5, sx: 1 - se * 0.5, sy: 1 - se * 0.5 });
-    }
-  }
-  if (s > 2.6 && s < 5.1) {
-    const co = CO.filter((c) => s > c).length,
-      rr = 9 + co * 3 + Math.sin(t * 20);
-    lueur(x, ax, ay - 8, 30 + co * 16, co > 1 ? COUL[r2] : COUL[r1], 1);
-    x.fillStyle = "#fff";
-    x.beginPath();
-    x.ellipse(ax, ay - 6, rr, rr * 0.62, 0, 0, 7);
-    x.fill();
-    x.fillStyle = co > 1 ? COUL[r2] : COUL[r1];
-    x.globalAlpha = 0.55;
-    x.fill();
-    x.globalAlpha = 1;
-  }
-  CO.forEach((c, i) => {
-    const d = s - c;
-    lueur(x, ax, ay - 8, 80 + i * 22, "#ffcf6a", d > 0 ? 1 - d * 4 : 0);
-    gerbe(x, d, ax, ay - 8, { n: 46 + i * 22, v: 120 + i * 30, an: -PI / 2, ou: 2.9, p: 190, c: ["#fff", "#ffe27a", "#ff8a2c"], g: n * 5 + i * 77, d: 0.8 });
-    anneau(x, d, ax, ay - 6, 40 + i * 14, "#ffe27a", 0.35, 0.5);
-  });
-  const f = s - 5.05;
-  if (f > 0) {
-    const [e, id] = tirer(r2, n * 4 + 2),
-      o = obj(e, id),
-      u = li(0, 0.8, f),
-      so = li(6.9, 7.35, s),
-      Y = mi(ay - 10, ay - 52, u) + Math.sin(t * 2.6) * 2;
-    if (f < 0.18) {
-      x.fillStyle = "#fff";
-      x.globalAlpha = 1 - f / 0.18;
-      x.fillRect(0, 0, W, H);
-      x.globalAlpha = 1;
-    }
-    rayons(x, ax, Y, 130, t * 2, COUL[r2], Math.min(0.8, f * 2) * (1 - so), 16);
-    x.save();
-    x.globalCompositeOperation = "lighter";
-    x.globalAlpha = 0.35 * (1 - so);
-    x.fillStyle = COUL[r2];
-    x.fillRect(ax - 14, 0, 28, ay);
-    x.restore();
-    spr(x, o, ax, Y, { ay: 0.5, k: 2, sx: f < 0.8 ? Math.abs(Math.cos(f * 12)) * 0.7 + 0.3 : 1, a: 1 - so });
-    gerbe(x, f, ax, ay - 20, { n: 90, v: 150, c: ["#fff", COUL[r2], "#ffe27a"], p: 60, d: 1.3, g: n * 3 });
-  }
-};
+const forge = creerForge({ combattant, verser, tirer, obj, COUL, gerbe, spr, sortie: (o) => JEUX.sortieDeForge?.(o) });
 
 /* ---- La loterie ---- */
 const med = memo((r) => PL(medailleDuJeu(r))),

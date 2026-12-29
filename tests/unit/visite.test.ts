@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextVisitState, readVisitState, VISIT_GAP_MS, visitLines, type VisitSnapshot } from "../../src/lib/visite";
+import { nextVisitState, readVisitState, VISIT_GAP_MS, type VisitSnapshot } from "../../src/lib/visite";
 
 const snap = (over: Partial<VisitSnapshot> = {}): VisitSnapshot => ({
   at: "2026-11-05T10:00:00.000Z",
@@ -13,7 +13,6 @@ const snap = (over: Partial<VisitSnapshot> = {}): VisitSnapshot => ({
   ...over,
 });
 const later = (over: Partial<VisitSnapshot> = {}) => snap({ at: "2026-11-07T18:00:00.000Z", ...over });
-const plain = (lines: string[]) => lines.map((l) => l.replace(/[  ]/g, " "));
 
 describe("readVisitState", () => {
   it("relit ce qui a été gardé", () => {
@@ -35,7 +34,6 @@ describe("nextVisitState", () => {
   it("à la première visite, prend les chiffres du jour pour référence : il n'y a rien à comparer", () => {
     const state = nextVisitState(null, snap(), start);
     expect(state).toEqual({ baseline: snap(), latest: snap(), since: start.toISOString(), seenAt: start.toISOString() });
-    expect(visitLines(state.baseline, snap())).toEqual([]);
   });
   it("à une nouvelle visite, compare aux derniers chiffres vus", () => {
     const first = nextVisitState(null, snap(), start);
@@ -65,38 +63,6 @@ describe("nextVisitState", () => {
   it("une page plus ancienne, servie par un cache, ne fait pas reculer la référence", () => {
     const state = { baseline: snap(), latest: later(), since: "2026-11-05T10:05:00.000Z", seenAt: "2026-11-07T18:05:00.000Z" };
     expect(nextVisitState(state, snap(), new Date("2026-11-07T18:06:00.000Z")).latest).toEqual(later());
-  });
-});
-
-describe("visitLines", () => {
-  it("compte les parties et les victoires gagnées depuis", () => {
-    expect(plain(visitLines(snap(), later({ games: 13042, wins: 5018 })))).toEqual(["42 parties de plus, dont 18 victoires."]);
-  });
-  it("accorde au singulier, et n'écrit jamais de victoires négatives", () => {
-    expect(visitLines(snap(), later({ games: 13001, wins: 5000 }))).toEqual(["1 partie de plus, dont 0 victoire."]);
-    expect(visitLines(snap(), later({ games: 13002, wins: 4999 }))).toEqual(["2 parties de plus, dont 0 victoire."]);
-  });
-  it("dit le rang des deux visites, sans dire ce qui s'est passé entre elles", () => {
-    expect(plain(visitLines(snap({ rank: 3 }), later({ score: 2118.23 })))).toEqual(["Classement : 3e à votre dernière visite, 2e au dernier relevé. Score : +18,23."]);
-    expect(plain(visitLines(snap(), later({ score: 2118.23 })))).toEqual(["Classement : 2e, comme à votre dernière visite. Score : +18,23."]);
-    expect(plain(visitLines(snap(), later({ score: 2090 })))).toEqual(["Classement : 2e, comme à votre dernière visite. Score : −10,00."]);
-  });
-  it("n'écrit rien du classement si un relevé manque : pas de données n'est pas un changement", () => {
-    expect(visitLines(snap({ rank: null }), later())).toEqual([]);
-    expect(visitLines(snap(), later({ rank: null }))).toEqual([]);
-  });
-  it("écrit le territoire et sa place", () => {
-    expect(plain(visitLines(snap(), later({ pixels: 121976, mapRank: 4 })))).toEqual(["Carte des clans : +25 800 pixels. Place : 5e à votre dernière visite, 4e au dernier relevé."]);
-    expect(plain(visitLines(snap(), later({ pixels: 90000 })))).toEqual(["Carte des clans : −6 176 pixels. Place : 5e, comme à votre dernière visite."]);
-    expect(plain(visitLines(snap({ mapRank: null }), later({ pixels: 96177 })))).toEqual(["Carte des clans : +1 pixel."]);
-  });
-  it("écrit le nombre de membres", () => {
-    expect(visitLines(snap(), later({ members: 765 }))).toEqual(["Membres dans la liste officielle : +5, 765 en tout."]);
-    expect(visitLines(snap(), later({ members: 758 }))).toEqual(["Membres dans la liste officielle : −2, 758 en tout."]);
-  });
-  it("ne dit rien quand rien n'a changé, ni face à une page plus ancienne", () => {
-    expect(visitLines(snap(), later())).toEqual([]);
-    expect(visitLines(later(), snap({ games: 12000 }))).toEqual([]);
   });
 });
 

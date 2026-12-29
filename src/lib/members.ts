@@ -107,20 +107,6 @@ export function filterMembers(members: readonly StoredMember[], query: string): 
   return members.filter((m) => m.username?.toLowerCase().includes(q));
 }
 
-/** Les pseudos qui correspondent : d'abord le pseudo exact, puis ceux qui commencent ainsi, puis les autres. */
-export function suggestMembers(members: readonly StoredMember[], query: string, limit = 5): StoredMember[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  const score = (m: StoredMember) => {
-    const name = m.username?.toLowerCase() ?? "";
-    if (name === q) return 0;
-    return name.startsWith(q) ? 1 : 2;
-  };
-  return filterMembers(members, q)
-    .sort((a, b) => score(a) - score(b) || (a.username ?? "").localeCompare(b.username ?? "", "fr"))
-    .slice(0, limit);
-}
-
 export interface MemberPlace {
   member: StoredMember;
   wins: number;

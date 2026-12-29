@@ -1003,50 +1003,6 @@ test.describe("film de la carte", () => {
     errors = [];
   });
 
-  test("Ma place : un membre retrouve son rang et le joueur à dépasser", async ({ page }) => {
-    const all = JSON.parse(readFileSync("data/members.json", "utf8")).members as { username: string | null; team: { wins: number; losses: number } | null }[];
-    const known = all.filter((m) => m.team);
-    const sorted = [...known].sort((a, b) => (b.team?.wins ?? 0) - (a.team?.wins ?? 0));
-    const named = sorted.find((m, i) => i > 0 && m.username && (m.team?.wins ?? 0) > 0 && (m.team?.wins ?? 0) < (sorted[0]?.team?.wins ?? 0));
-    const wins = named?.team?.wins ?? 0;
-    const rank = known.filter((m) => (m.team?.wins ?? 0) > wins).length + 1;
-    await page.goto("/");
-    await page.getByTestId("my-place").scrollIntoViewIfNeeded();
-    const field = page.getByLabel("Votre pseudo dans le jeu");
-
-    await field.fill(named?.username ?? "");
-    const result = page.getByTestId("my-place-result");
-    await expect(result).toContainText(`${rank}${rank === 1 ? "er" : "e"}`);
-    await expect(result).toContainText(fmtInt(wins));
-    await expect(result).toContainText("Prochain à dépasser");
-
-    await field.fill("zzzzzzzzzz");
-    await expect(page.getByText("Aucun membre avec ce pseudo.")).toBeVisible();
-    await expect(result).toBeHidden();
-  });
-
-  test("Ma place : le premier du clan n'a personne à dépasser", async ({ page }) => {
-    const all = JSON.parse(readFileSync("data/members.json", "utf8")).members as { username: string | null; team: { wins: number } | null }[];
-    const first = [...all].filter((m) => m.team).sort((a, b) => (b.team?.wins ?? 0) - (a.team?.wins ?? 0))[0];
-    test.skip(!first?.username, "Le premier du clan est anonyme.");
-    await page.goto("/");
-    await page.getByTestId("my-place").scrollIntoViewIfNeeded();
-    await page.getByLabel("Votre pseudo dans le jeu").fill(first?.username ?? "");
-    await expect(page.getByTestId("my-place-result")).toContainText("Personne devant");
-  });
-
-  test("Ma place : une panne de la liste se signale et peut se réessayer", async ({ page }) => {
-    await page.route("**/data/members.json", (r) => r.abort());
-    await page.goto("/");
-    await page.getByTestId("my-place").scrollIntoViewIfNeeded();
-    await page.getByLabel("Votre pseudo dans le jeu").fill("Gaulois");
-    await expect(page.getByTestId("my-place").getByRole("alert")).toContainText("n'a pas pu être chargée");
-    errors = [];
-    await page.unroute("**/data/members.json");
-    await page.getByTestId("my-place").getByRole("button", { name: "Réessayer" }).click();
-    await expect(page.getByTestId("my-place").getByRole("alert")).toBeHidden();
-  });
-
   test("les grands moments s'affichent en sous-titre et se rejouent", async ({ page }) => {
     await page.goto("/carte");
     await expect(caption(page)).toHaveText("Premier pixel de GAL", { timeout: 8000 });

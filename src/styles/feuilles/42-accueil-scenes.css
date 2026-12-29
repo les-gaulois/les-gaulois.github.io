@@ -705,11 +705,16 @@
 .ac-bas {
   margin-top: 2rem;
 }
-.ac-note {
+.ac-date {
+  position: relative;
   margin-top: 1rem;
-  color: #e4eafc;
-  font-size: 0.9375rem;
+}
+.ac-date.sur-nuit {
   text-shadow: 0 1px 6px #060b20;
+}
+.ac-date.sur-nuit .text-muted,
+.ac-date.sur-nuit .info-discrete {
+  color: #e4eafc;
 }
 .ac-marches {
   display: grid;
@@ -861,17 +866,14 @@
     font-size: 1.125rem;
   }
 }
-/* Ce qui est à chacun. */
-.ac-moi-pile {
+/* Les annonces de l'équipe : sans annonce, rien ne prend de place. */
+.ac-annonces:not(:has(section)) {
+  display: none;
+}
+.ac-annonces > .sur-nuit {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2rem;
   max-width: 82.5rem;
   margin-inline: auto;
-}
-.ac-moi .ac-h2 {
-  font-size: clamp(1.75rem, 3vw, 2.75rem);
 }
 /* Tout OpenFront, vu par le clan : des scènes de plein écran, à la suite ; le script les empile et les fait défiler. */
 .ac-voyage {
@@ -922,16 +924,12 @@
   }
 }
 .ac-sc > canvas[data-voyage],
-.ac-sc[data-scene="replay"] > video,
 .ac-voy-passage {
   position: absolute;
   inset: 0;
   width: 100%;
   max-width: none;
   height: 100%;
-}
-.ac-sc[data-scene="replay"] > video {
-  object-fit: cover;
 }
 .ac-voy-passage {
   z-index: 20;
@@ -1007,15 +1005,12 @@
 .ac-leg:hover i {
   translate: 8px 0;
 }
+[data-scene="victoire"] .ac-leg,
 [data-scene="replay"] .ac-leg {
-  top: auto;
-  bottom: 4rem;
-  max-width: 62vw;
-}
-[data-scene="victoire"] .ac-leg {
   max-width: 23vw;
 }
-[data-scene="victoire"] .ac-leg h3 {
+[data-scene="victoire"] .ac-leg h3,
+[data-scene="replay"] .ac-leg h3 {
   font-size: clamp(1.75rem, 3.5vw, 3.5rem);
 }
 [data-scene="cartes"] .ac-leg {
@@ -1024,8 +1019,8 @@
 [data-scene="cartes"] .ac-leg i {
   display: none;
 }
-[data-scene="moments"] .ac-leg span {
-  max-width: 25vw;
+[data-scene="moments"] .ac-leg {
+  max-width: 44vw;
 }
 [data-scene="utiles"] .ac-leg {
   max-width: 25vw;
@@ -1042,111 +1037,329 @@
   background: #0a1230;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--sur-couleur) 19%, transparent), 0 24px 60px #04081ac0;
 }
-[data-scene="victoire"] .ac-affiche {
+/* Le même cadre pour la victoire et pour le replay : 1 600 sur 1 018. */
+[data-scene="victoire"] .ac-affiche,
+[data-scene="replay"] .ac-affiche {
   right: 4vw;
   bottom: 5vh;
   width: min(68vw, calc((100svh - 170px) * 1.571));
+  aspect-ratio: 1600 / 1018;
 }
-[data-affiche="flamme"] {
-  top: 52%;
-  left: 4vw;
-  width: min(36vw, 58svh);
+/* Revoir une partie : la partie, ce que fait chaque joueur, et ses vrais chiffres. */
+.ac-rp {
+  container-type: inline-size;
+  background: linear-gradient(#0a1130, #080e28);
+  color: var(--sur-couleur);
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
 }
-[data-affiche="robot"] {
-  top: 17%;
-  right: 4vw;
-  width: min(48vw, 104svh);
-}
-/* Le fil du replay. */
-.ac-fil {
-  position: absolute;
-  z-index: 4;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  overflow: hidden;
-  width: clamp(18.75rem, 25vw, 23.75rem);
-  background: linear-gradient(90deg, #0a123000, #0a1230d8 22%);
-}
-.ac-fil ol {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0.75rem 1.25rem 2.125rem 1.625rem;
-  list-style: none;
-}
-.ac-fil li {
+.ac-rp [data-genre] {
   --k: #8fd0ff;
-  display: grid;
-  grid-template-columns: 2.875rem 1fr;
-  align-items: center;
-  gap: 0.6875rem;
-  padding: 0.5rem 0.625rem 0.5rem 0.5rem;
-  border-radius: 0.625rem;
-  background: color-mix(in srgb, var(--k) 11%, #101c46);
-  color: #e6ecff;
-  font-size: 0.9375rem;
-  line-height: 1.35;
 }
-.ac-fil [data-genre="troupes"] {
+.ac-rp [data-genre="troupes"] {
   --k: #7fe0a0;
 }
-.ac-fil [data-genre="or"] {
+.ac-rp [data-genre="or"] {
   --k: #ffd23f;
 }
-.ac-fil [data-genre="elimination"] {
+.ac-rp [data-genre="elimination"] {
   --k: #ff8c98;
 }
-.ac-fil [data-genre="bombe"] {
+.ac-rp [data-genre="bombe"] {
   --k: #ff9d4a;
 }
-.ac-fil li > span {
+.ac-rp > header {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 1.6cqw;
+  height: 9.2cqw;
+  padding: 0 2.2cqw 0 2cqw;
+}
+.ac-rp > header img {
+  width: 6.9cqw;
+  height: auto;
+}
+.ac-rp > header small {
+  display: block;
+  color: #8fb4ff;
+  font: 600 1.65cqw / 1.1 "JetBrains Mono Variable", "JetBrains Mono", monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.ac-rp > header b {
+  display: block;
+  font: 700 4.3cqw / 1.05 "Outfit Variable", system-ui, sans-serif;
+}
+.ac-rp > header p {
+  align-self: flex-start;
+  margin: 2.4cqw 0 0 auto;
+  color: #d3defa;
+  font-size: 1.62cqw;
+  font-weight: 600;
+}
+.ac-rp-carte {
+  position: absolute;
+  top: 9.2cqw;
+  left: 0;
+  overflow: hidden;
+  width: 69cqw;
+  height: 43.8cqw;
+}
+.ac-rp-carte video {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  object-position: 8% 50%;
+}
+.ac-rp-fil {
+  position: absolute;
+  top: 9.2cqw;
+  right: 0;
+  overflow: hidden;
+  width: 31cqw;
+  height: 43.8cqw;
+}
+.ac-rp-fil > p {
+  margin: 1.1cqw 1.2cqw 0;
+  color: #d3defa;
+  font-size: 1.62cqw;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.ac-rp-fil ol {
+  position: absolute;
+  right: 1.6cqw;
+  bottom: 0.4cqw;
+  left: 1.2cqw;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5cqw;
+  overflow: hidden;
+  height: 39.6cqw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ac-rp-fil li {
+  display: grid;
+  flex: none;
+  grid-template-columns: 3.7cqw 1fr;
+  align-items: center;
+  gap: 0.9cqw;
+  padding: 0.55cqw 0.7cqw 0.55cqw 0.55cqw;
+  border-radius: 0.7cqw;
+  background: color-mix(in srgb, var(--k) 11%, #101c46);
+  color: #e6ecff;
+  font-size: max(11px, 1.28cqw);
+  line-height: 1.32;
+}
+.ac-rp-fil li > span {
   display: grid;
   overflow: hidden;
   place-items: start center;
-  width: 2.875rem;
-  height: 2.875rem;
-  border-radius: 0.5rem;
+  width: 3.7cqw;
+  height: 3.7cqw;
+  border-radius: 0.6cqw;
   background: color-mix(in srgb, var(--k) 30%, #0a1230);
 }
-.ac-fil li img {
-  width: 4.75rem;
+.ac-rp-fil li img {
+  width: 6.1cqw;
   max-width: none;
   height: auto;
   image-rendering: pixelated;
 }
-.ac-fil li em {
+.ac-rp-fil li em {
   align-self: center;
-  font: 700 1.5rem / 1 var(--ac-pixels);
+  font: 700 2cqw / 1 var(--ac-pixels);
 }
-.ac-fil li p b {
+.ac-rp-fil li p {
+  margin: 0;
+}
+.ac-rp-fil li p b {
   color: var(--sur-couleur);
 }
-.ac-fil li i {
+.ac-rp-fil li i {
   color: var(--k);
   font-style: normal;
   font-weight: 700;
 }
-.ac-fil time {
+.ac-rp-fil time {
   float: right;
   color: #b7c3e8;
-  font-size: 0.8125rem;
 }
-.ac-fil svg {
+.ac-rp svg {
   display: inline;
-  width: 14px;
-  height: 14px;
-  margin-right: 6px;
+  width: 1.15cqw;
+  min-width: 10px;
+  height: auto;
+  margin-right: 0.5cqw;
   color: var(--k);
-  vertical-align: -1.5px;
+  vertical-align: -0.1em;
 }
-.ac-fil li[data-neuf] {
+.ac-rp-fil li[data-neuf] {
   animation: ac-dit 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.ac-voyage .ac-rp-pied {
+  position: absolute;
+  inset: 53cqw 0 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 2.9cqw;
+  padding: 0.9cqw 2.2cqw 0;
+  border: 0;
+  background: #080e28;
+}
+.ac-voyage .ac-rp-pied b {
+  display: block;
+  font: 700 3.5cqw / 1.1 "Outfit Variable", system-ui, sans-serif;
+  white-space: nowrap;
+}
+.ac-voyage .ac-rp-pied .ac-rp-plus {
+  color: #7fe89a;
+}
+.ac-voyage .ac-rp-pied > div > span,
+.ac-voyage .ac-rp-pied li > span {
+  color: #d3defa;
+  font-size: max(11px, 1.45cqw);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ac-voyage .ac-rp-pied ul {
+  display: flex;
+  gap: 2.6cqw;
+  margin: 0.7cqw 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.ac-voyage .ac-rp-pied .ac-rp-dit {
+  align-self: center;
+}
+.ac-voyage .ac-rp-pied ul b {
+  font-size: 2.5cqw;
+}
+.ac-voyage .ac-rp-pied ul svg {
+  width: 1.8cqw;
+}
+.ac-rp-barre {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.3cqw;
+  background: #24315f;
+}
+.ac-rp-barre i {
+  display: block;
+  height: 100%;
+  background: #dc1c35;
+  transform: scaleX(0);
+  transform-origin: 0 0;
+}
+/* Tes grands moments : dessinés à la taille de l'écran, en cases entières. */
+.ac-moments {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.ac-cases {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  image-rendering: pixelated;
+}
+.ac-mo {
+  container-type: inline-size;
+  color: var(--sur-couleur);
+}
+.ac-mo-flamme {
+  top: 52%;
+  left: 4vw;
+  width: min(36vw, 58svh);
+  aspect-ratio: 1200 / 760;
+}
+.ac-mo-robot {
+  top: 17%;
+  right: 4vw;
+  width: min(50vw, 112svh);
+  aspect-ratio: 1200 / 640;
+}
+.ac-mo small {
+  color: #c7d3f6;
+  font: 600 max(12px, 2.4cqw) / 1 "Inter Variable", system-ui, sans-serif;
+}
+.ac-mo-mots {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 46%;
+  padding-left: 4cqw;
+  background: linear-gradient(90deg, #070d24d0, #070d2400);
+  text-shadow: 0 2px 0 #060b20, 0 0 12px #060b20;
+}
+.ac-mo-mots strong {
+  margin-top: 1.5cqw;
+  color: #ffb04a;
+  font: 700 24cqw / 0.9 var(--ac-pixels);
+}
+.ac-mo-mots b {
+  font: 700 5.2cqw / 1.15 var(--ac-pixels);
+}
+.ac-mo-mots span {
+  margin-top: 1.5cqw;
+  color: #ffd9a8;
+  font-size: max(12px, 2.9cqw);
+  font-weight: 600;
+}
+.ac-mo-robot > header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  height: 13cqw;
+  padding: 0 3cqw;
+  background: #0a1230;
+}
+.ac-mo-robot > header img {
+  width: 9cqw;
+  height: auto;
+}
+.ac-mo-robot > header b {
+  font: 700 4.6cqw / 1 var(--ac-pixels);
+}
+.ac-mo-robot > header small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.ac-mo-scene {
+  position: absolute;
+  inset: 13cqw 0 0;
+  overflow: hidden;
+  animation: ac-mo-in 0.5s;
+}
+@keyframes ac-mo-in {
+  from {
+    opacity: 0;
+  }
+}
+.ac-mo-cartes {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.4cqw;
+  background: radial-gradient(circle at 50% 60%, #3b2a86, #141b4c 70%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-mo-scene {
+    animation: none;
+  }
 }
 @keyframes ac-dit {
   from {
@@ -1306,36 +1519,95 @@
     height: 2.875rem;
     margin-top: 0.625rem;
   }
-  .ac-sc::before,
-  .ac-sc[data-scene="replay"]::before {
+  .ac-sc::before {
     background: linear-gradient(#070d24d0, #070d2400 40%);
-  }
-  [data-scene="replay"] .ac-leg {
-    top: 7rem;
-    bottom: auto;
-  }
-  .ac-fil {
-    top: auto;
-    left: 0;
-    width: auto;
-    height: 42%;
-    background: linear-gradient(#0a123000, #0a1230e8 18%);
   }
   [data-scene="victoire"] .ac-affiche {
     top: 42%;
     bottom: auto;
     width: 92vw;
   }
-  .ac-sc [data-affiche] {
-    right: auto;
+  [data-scene="replay"] .ac-affiche {
+    top: 17rem;
+    bottom: auto;
+    width: 92vw;
+    height: calc(100svh - 20.5rem);
+    aspect-ratio: auto;
+  }
+  .ac-rp > header {
+    height: 16cqw;
+  }
+  .ac-rp > header img {
+    width: 12cqw;
+  }
+  .ac-rp > header small {
+    font-size: 3cqw;
+  }
+  .ac-rp > header b {
+    font-size: 7cqw;
+  }
+  .ac-rp > header p {
+    width: 26cqw;
+    margin-top: 2.6cqw;
+    font-size: max(11px, 2.7cqw);
+    line-height: 1.25;
+    text-align: right;
+  }
+  .ac-rp-carte {
+    top: 16cqw;
+    width: 100%;
+    height: 46cqw;
+  }
+  .ac-rp-fil {
+    top: 62cqw;
+    bottom: 20cqw;
+    width: 100%;
+    height: auto;
+  }
+  .ac-rp-fil > p {
+    display: none;
+  }
+  .ac-rp-fil ol {
+    top: 1cqw;
+    height: auto;
+    justify-content: flex-end;
+  }
+  .ac-rp-fil li {
+    grid-template-columns: 9cqw 1fr;
+    font-size: 12px;
+  }
+  .ac-rp-fil li > span {
+    width: 9cqw;
+    height: 9cqw;
+  }
+  .ac-rp-fil li img {
+    width: 15cqw;
+  }
+  .ac-rp-fil li em {
+    font-size: 5cqw;
+  }
+  .ac-voyage .ac-rp-pied {
+    inset: auto 0 0;
+    gap: 4cqw;
+    height: 19cqw;
+    background: #080e28;
+  }
+  .ac-voyage .ac-rp-pied b {
+    font-size: 5.6cqw;
+  }
+  .ac-voyage .ac-rp-pied ul {
+    display: none;
+  }
+  .ac-mo-flamme {
+    top: 34%;
     left: 6vw;
     width: 84vw;
   }
-  [data-affiche="flamme"] {
-    top: 38%;
-  }
-  [data-affiche="robot"] {
-    top: 67%;
+  .ac-mo-robot {
+    top: 65%;
+    right: auto;
+    left: 6vw;
+    width: 84vw;
   }
 }
 /* Plus on est de Gaulois, plus on gagne. */

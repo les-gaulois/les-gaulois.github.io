@@ -231,7 +231,7 @@ test.describe("à la souris", () => {
     expect(await tileAt(page, BACKGROUND.x, BACKGROUND.y)).not.toBe("red");
 
     // Le titre de l'accueil est un étendard dessiné : un titre écrit de la même page
-    const heading = page.locator("#place-title");
+    const heading = page.locator("#course h2");
     await heading.selectText();
     await heading.click({ button: "right" });
     expect(await menuPrevented(page)).toBe(false);
@@ -305,7 +305,15 @@ test.describe("à la souris", () => {
   });
 
   test("les blocs apparaissent en fondu, sans découpe case par case", async ({ page }) => {
-    const stage = page.getByTestId("my-place");
+    // « Ma place » servait d'exemple jusqu'au 29 décembre 2026. L'accueil en scènes n'a plus de bloc en fondu : on lui en pose un.
+    await page.route("/", async (route) => {
+      const reponse = await route.fetch();
+      const html = await reponse.text();
+      expect(html).toContain("</main>");
+      await route.fulfill({ response: reponse, body: html.replace("</main>", '<section class="stage" data-testid="bloc-en-fondu" style="height:300px">Un bloc</section></main>') });
+    });
+    await page.goto("/");
+    const stage = page.getByTestId("bloc-en-fondu");
     await expect(stage).toHaveClass(/fx-hidden/);
     // Avant le 8 novembre 2026, des cases recouvraient le bloc à son apparition : plus aucune découpe ne doit passer.
     const sawClip = stage.evaluate(
@@ -681,7 +689,7 @@ test("sans JavaScript, tout le contenu reste visible", async ({ browser }, testI
   const page = await context.newPage();
   await page.goto("/");
   await expect(page.locator("#course [data-count]")).toHaveCount(3);
-  await expect(page.getByTestId("my-place")).toHaveCSS("opacity", "1");
+  await expect(page.locator("#course").getByTestId("data-status")).toHaveCSS("opacity", "1");
   await expect(page.locator("[data-fx-toggle]")).toBeHidden();
   await expect(page.locator("#fx-territory")).toHaveCount(0);
   // Le titre écrit, et toutes les scènes à la suite.

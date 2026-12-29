@@ -1,4 +1,6 @@
 ---
+import DataStatus from "../components/DataStatus.astro";
+import { MAX_AGE_HOURS } from "../lib/freshness";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,10 +12,7 @@ import Cartes from "../components/accueil/Cartes.astro";
 import Course from "../components/accueil/Course.astro";
 import Venir from "../components/accueil/Venir.astro";
 import Voyage from "../components/accueil/Voyage.astro";
-import DataStatus from "../components/DataStatus.astro";
-import MyPlace from "../components/MyPlace.tsx";
 import NewsBoard from "../components/NewsBoard";
-import SinceLastVisit from "../components/SinceLastVisit.tsx";
 import { AUTH_ENABLED } from "../lib/compte/api";
 import { gauloisDeLArene } from "../lib/accueil-scenes";
 import { tenueOf } from "../lib/gaulois-sprite";
@@ -21,7 +20,6 @@ import { feuilleDuKit } from "../lib/jeu/kit-css";
 import { clan } from "../../config/clan";
 import { ACCUEIL_IMAGE, accueilFacts, accueilImageAlt, accueilRanking } from "../lib/accueil-image";
 import { loadAnnouncements, loadEvents, loadHistory, loadLeaderboard, loadMembers, loadMemberResults, loadMemberWeeks, loadMeta, loadRivals, loadSeriesEnCours, loadSessions, loadTerritoryReadings, unreadableSessionFiles } from "../lib/data";
-import { MAX_AGE_HOURS } from "../lib/freshness";
 import { buildHeatmap, groupStats } from "../lib/sessions";
 import { playerPodiums } from "../lib/podiums";
 import { rivalSeries } from "../lib/rivals";
@@ -31,9 +29,7 @@ import { gazetteEditions } from "../lib/gazette";
 import { FAMILIERS_MEMBRES_FILE, familiersDuCache } from "../lib/familiers-joueurs";
 import { gauloisDuSite } from "../lib/gaulois-site";
 import { gauloisMontres } from "../lib/gaulois-montres";
-import { ME_KEY } from "../lib/moi";
 import { withOfficialRanks } from "../lib/stats";
-import { loadVisitSnapshot } from "../lib/visite-snapshot";
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const meta = loadMeta();
@@ -72,9 +68,6 @@ const voyage: DonneesDuVoyage = {
 // Les images du kit en pixels de « Mon Gaulois » (cadres, rubans, boutons, icônes), la même feuille, gardée en cache.
 const kit = await feuilleDuKit();
 
-// Le même relevé que sur la page Carte, où il fait reprendre le film.
-const snapshot = loadVisitSnapshot();
-
 // L'image d'aperçu d'un lien vers l'accueil : le rang et le podium de la semaine, dessinés au build (scripts/generate-accueil-image.ts).
 // Son adresse change avec son contenu, pour que Discord ne garde pas l'ancienne. Sans elle, celle du site.
 const imageFile = join("public", ACCUEIL_IMAGE);
@@ -94,24 +87,14 @@ const imageAlt = hasImage && imageFacts ? accueilImageAlt(imageFacts, clan.tag, 
     import "../scripts/accueil/accueil";
   </script>
 
-  {clans.length > 0 && leaderboard && <Course clans={clans} arrete={leaderboard.end} porteurs={gauloisDuJeu} />}
+  {clans.length > 0 && leaderboard && <Course clans={clans} arrete={leaderboard.end} releve={meta.leaderboard} porteurs={gauloisDuJeu} />}
+  {/* Sans classement à montrer, la date et l'échec de la collecte se disent quand même. */}
+  {!(clans.length > 0 && leaderboard) && <div class="ac-milieu ac-date"><DataStatus state={meta.leaderboard} maxAgeHours={MAX_AGE_HOURS.leaderboard} /></div>}
 
-  {/* Ce qui est à chacun : ce qui vient d'arriver depuis sa dernière visite, les annonces de l'équipe et sa place dans le clan. */}
-  <section class="ac-bloc ac-moi" id="rangee-moi" data-testid="home-me-row" aria-labelledby="place-title">
-    {/*
-      « C'est moi » : le membre qui a retenu son pseudo (src/lib/moi.ts) retrouve sa place avant le classement. Premier enfant du
-      bloc, ce script le déplace avant que la page le remplisse : l'ordre reste celui qu'on voit et qu'on parcourt au clavier.
-    */}
-    <script is:inline define:vars={{ meKey: ME_KEY }}>
-      try {
-        if (localStorage.getItem(meKey)) document.getElementById("course")?.before(document.getElementById("rangee-moi"));
-      } catch {
-        // Stockage indisponible : l'ordre reste celui de tous.
-      }
-    </script>
+  {/* Les annonces et les événements de l'équipe. */}
+  <section class="ac-bloc ac-annonces" id="annonces" aria-label="Les annonces du clan">
     <div class="ac-fond"><canvas data-accueil-paysage="p2-foret" data-nuit aria-hidden="true"></canvas></div>
-    <div class="ac-moi-pile sur-nuit">
-      {snapshot && <SinceLastVisit client:load snapshot={snapshot} />}
+    <div class="sur-nuit">
       {
         AUTH_ENABLED ? (
           <NewsBoard client:idle announcements={announcements} events={events} now={Date.now()} live />
@@ -119,16 +102,6 @@ const imageAlt = hasImage && imageFacts ? accueilImageAlt(imageFacts, clan.tag, 
           <NewsBoard announcements={announcements} events={events} now={Date.now()} />
         )
       }
-      <div class="stage stage-night scroll-mt-24" id="ma-place" data-testid="my-place">
-        <h2 id="place-title" class="ac-h2">Ma place dans le clan</h2>
-        {/* Vide dans la page publiée : pour un membre validé connecté, ce que le clan attend de lui (src/scripts/visages.ts). */}
-        {AUTH_ENABLED && <a href={`${base}/village#ensemble`} class="tnum mt-3 inline-block font-semibold" data-qg-waiting data-testid="home-qg-waiting" hidden></a>}
-        <div class="mt-4">
-          <MyPlace client:idle src={`${base}/data/members.json`} />
-        </div>
-        <noscript><p class="mt-3 text-sm text-muted">JavaScript est nécessaire pour chercher un pseudo.</p></noscript>
-      </div>
-      <DataStatus state={meta.leaderboard} maxAgeHours={MAX_AGE_HOURS.leaderboard} asOf={leaderboard?.end} asOfLabel="Classement arrêté au" />
     </div>
   </section>
 

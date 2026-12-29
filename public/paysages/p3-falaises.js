@@ -140,7 +140,7 @@
       lueur(ciel, ax, ay, 11, 44, hex("#5a74c0"), 0.55);
       ciel.disque(ax, ay, 11, hex("#f6f2dc"));
       for (const [a, b, c] of [[-4, -3, 3], [3, 3, 2], [-1, 5, 2], [5, -4, 1], [-6, 2, 1]]) ciel.disque(ax + a, ay + b, c, hex("#dcd8c4"));
-    } else { lueur(ciel, ax, ay, 10, 64, hex("#fff8d4"), 0.8); ciel.disque(ax, ay, 10, hex("#fffbe0")); ciel.disque(ax, ay, 8, hex("#ffffff")); }
+    } else if (!o.sansAstre) { lueur(ciel, ax, ay, 10, 64, hex("#fff8d4"), 0.8); ciel.disque(ax, ay, 10, hex("#fffbe0")); ciel.disque(ax, ay, 8, hex("#ffffff")); }
     { const rb = alea(91), nbB = Math.max(3, Math.round(LW / 120));
       for (let i = 0; i < nbB; i++) { const w = Math.round(60 + rb() * 90); nuage(ciel, Math.round(((i + 0.2 + rb() * 0.6) / nbB) * LW), hor + 1 - Math.round(rb() * 5), w, Math.round(w * (N ? 0.16 : 0.3)), N ? P.nuage.slice(0, 3) : P.nuage, rb, -0.35); } }
     const NW = LW + 140, nu = new Calque(NW, hor), nb = Math.max(4, Math.round(NW / (N ? 160 : 100)));
@@ -246,7 +246,7 @@
     ctx.fillStyle = P.reflet;
     for (let y = hor + 2; y < LH; y += 1) {
       const d = y - hor, k = hach(y, 9); if (d > 14 && k < 0.34) continue;
-      const w = (1.5 + d * (N ? 0.1 : 0.16)) * (0.55 + 0.45 * Math.sin(ts * 0.9 + y * 0.63 + k * 4)), cx = E.ax + Math.sin(ts * 0.55 + y * 0.31) * (1 + d / 34) + (k - 0.5) * d * (N ? 0.1 : 0.22);
+      const w = (1.5 + d * (N ? 0.1 : 0.16)) * (0.55 + 0.45 * Math.sin(ts * 0.9 + y * 0.63 + k * 4)), cx = (s.astre === undefined ? E.ax : s.astre + M) + Math.sin(ts * 0.55 + y * 0.31) * (1 + d / 34) + (k - 0.5) * d * (N ? 0.1 : 0.22);
       ctx.globalAlpha = P.refletA * (0.45 + 0.55 * k) * borne(1.15 - d / (LH - hor) * 0.5);
       ctx.fillRect(Math.round(cx - w) + ox[2], y + oy[2], Math.max(1, Math.round(w * 2)), 1);
     }

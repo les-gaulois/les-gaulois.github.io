@@ -1,4 +1,4 @@
-// L'accueil, Ma place et les nouveautés du site.
+// L'accueil et les nouveautés du site.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { clan } from "../../config/clan";
@@ -9,11 +9,8 @@ import { fmtInt, fmtRank, fmtScore } from "../../src/lib/format";
 import type { LeaderboardEntry } from "../../src/lib/schemas";
 import { withOfficialRanks } from "../../src/lib/stats";
 import { gazetteEditions } from "../../src/lib/gazette";
-import { placeOf } from "../../src/lib/members";
-import { meVisitLines } from "../../src/lib/moi-visite";
 import { headlineCount, isForPlayers, newsDays, newsMarker, NOUVEAUTES_KEY, splitDays } from "../../src/lib/nouveautes";
-import { CHOOSE_NAME_URL } from "../../src/lib/pseudo-openfront";
-import { lb, members, hydrated } from "./outils-site";
+import { lb, hydrated } from "./outils-site";
 
 test("l'accueil n'affiche que des données collectées", async ({ page }) => {
   await page.goto("/");
@@ -47,25 +44,25 @@ test("l'accueil n'affiche que des données collectées", async ({ page }) => {
   for (const id of ["home-week", "home-map", "home-village", "home-join", "home-booster", "home-parcours"]) await expect(page.getByTestId(id)).toHaveCount(0);
 });
 
-test("l'accueil donne le classement avant Ma place, et remonte Ma place pour qui a dit « C'est moi »", async ({ page }) => {
-  const titles = () => page.locator("main h2").allTextContents();
-  const at = (list: string[], text: string) => list.findIndex((t) => t.includes(text));
+test("« Ma place dans le clan » n'est plus sur l'accueil, le pseudo qu'elle retenait est effacé, et la date du relevé suit le classement", async ({ page }) => {
+  // Retirée le 29 décembre 2026, à la demande du pilote, avec « Depuis votre dernière visite ».
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("pose")) return;
+    sessionStorage.setItem("pose", "1");
+    localStorage.setItem("gal-moi", "un-membre");
+    localStorage.setItem("gal-moi-visite", "{}");
+  });
+  const listes: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/data/members.json")) listes.push(r.url());
+  });
   await page.goto("/");
-  const visitor = await titles();
-  expect(at(visitor, "clan d'OpenFront")).toBeGreaterThanOrEqual(0);
-  expect(at(visitor, "clan d'OpenFront")).toBeLessThan(at(visitor, "Ma place dans le clan"));
-
-  const named = members.members.find((m: { username: string | null; publicId: string | null; team: unknown }) => m.username && m.publicId && m.team);
-  await page.evaluate((id) => localStorage.setItem("gal-moi", id), named.publicId);
-  await page.reload();
   await hydrated(page);
-  // Déplacée dans la page, pas seulement à l'écran : le clavier et les lecteurs d'écran la trouvent aussi avant le classement.
-  const member = await titles();
-  expect(at(member, "Ma place dans le clan")).toBeLessThan(at(member, "clan d'OpenFront"));
-  await expect(page.getByTestId("my-place-result")).toContainText(named.username);
-  const row = (await page.getByTestId("home-me-row").boundingBox())!;
-  const ranking = (await page.locator("#course").boundingBox())!;
-  expect(row.y + row.height).toBeLessThanOrEqual(ranking.y);
+  await expect(page.getByRole("heading", { name: /ma place dans le clan|dernière visite/i })).toHaveCount(0);
+  await expect(page.getByLabel("Votre pseudo dans le jeu")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => [localStorage.getItem("gal-moi"), localStorage.getItem("gal-moi-visite")])).toEqual([null, null]);
+  await expect(page.locator("#course").getByTestId("data-status")).toContainText(/Sur 90 jours, au .+ · Dernière mise à jour : .+, heure de Paris\./);
+  expect(listes).toEqual([]);
 });
 
 test("un lien vers l'accueil montre le rang du clan et le podium de la semaine, dessinés à la construction", async ({ page, request }) => {
@@ -171,27 +168,6 @@ test.describe("les nouveautés du site", () => {
   });
 });
 
-test("au retour, l'accueil dit ce qui a changé, et rien à la première visite", async ({ page }) => {
-  await page.goto("/");
-  await hydrated(page);
-  await expect(page.getByTestId("since-visit")).toHaveCount(0);
-  // Comme si la visite précédente datait d'il y a longtemps, avec moins de parties.
-  await page.evaluate(() => {
-    const state = JSON.parse(localStorage.getItem("gal-visite") ?? "null");
-    const old = { ...state.latest, at: "2026-01-01T10:00:00.000Z", games: state.latest.games - 10, wins: state.latest.wins - 4 };
-    localStorage.setItem("gal-visite", JSON.stringify({ baseline: old, latest: old, since: "2026-01-01T10:05:00.000Z", seenAt: "2026-01-01T10:05:00.000Z" }));
-  });
-  await page.reload();
-  await hydrated(page);
-  const block = page.getByTestId("since-visit");
-  await expect(block.getByRole("heading")).toContainText("Depuis votre dernière visite, le 1 janv. 2026");
-  await expect(block.getByTestId("since-line").first()).toHaveText("10 parties de plus, dont 4 victoires.");
-  // Recharger la page ne fait pas perdre le résumé.
-  await page.reload();
-  await hydrated(page);
-  await expect(block.getByTestId("since-line").first()).toHaveText("10 parties de plus, dont 4 victoires.");
-});
-
 test("sans stockage dans le navigateur, l'accueil marche quand même", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -200,88 +176,6 @@ test("sans stockage dans le navigateur, l'accueil marche quand même", async ({ 
   });
   await page.goto("/");
   await hydrated(page);
-  await expect(page.getByTestId("since-visit")).toHaveCount(0);
-  await expect(page.getByLabel("Votre pseudo dans le jeu")).toBeVisible();
+  await expect(page.locator("#course").getByRole("heading", { level: 2 })).toBeVisible();
   expect(errors).toEqual([]);
-});
-
-test("Ma place ne charge la liste qu'à la demande, et retient seulement le pseudo qu'on choisit", async ({ page }) => {
-  const calls: string[] = [];
-  page.on("request", (r) => {
-    if (r.url().includes("/data/members.json")) calls.push(r.url());
-  });
-  await page.goto("/");
-  await hydrated(page);
-  await page.waitForTimeout(300);
-  expect(calls).toEqual([]);
-
-  const named = members.members.find((m: { username: string | null; team: unknown }) => m.username && m.team);
-  const field = page.getByLabel("Votre pseudo dans le jeu");
-  const result = page.getByTestId("my-place-result");
-  await field.fill(named.username);
-  await expect(result).toContainText(named.username);
-  await expect(page.getByTestId("my-place-tier")).toContainText("Prochain palier");
-  await expect(result.getByRole("link", { name: named.username, exact: true }).first()).toHaveAttribute("href", new RegExp(`/membres/${named.publicId}$`));
-
-  // Chercher un pseudo ne le retient pas.
-  await page.reload();
-  await hydrated(page);
-  await expect(result).toHaveCount(0);
-
-  // Un pseudo que personne ne porte : le lien pour choisir le sien dans OpenFront.
-  await field.fill("zz-aucun-gaulois-zz");
-  await expect(page.getByTestId("my-place").getByRole("status")).toContainText("Aucun membre avec ce pseudo");
-  await expect(page.getByTestId("my-place").getByTestId("choose-name")).toHaveAttribute("href", CHOOSE_NAME_URL);
-
-  await field.fill(named.username);
-  await page.getByTestId("my-place-remember").click();
-  await expect(field).toHaveCount(0);
-  await expect(result).toContainText(named.username);
-  // Le bouton utilisé disparaît : le clavier reprend sur celui qui le remplace.
-  await expect(page.locator(":focus")).toHaveAttribute("data-testid", "my-place-forget");
-  await page.reload();
-  await hydrated(page);
-  await expect(result).toContainText(named.username);
-  await expect(field).toHaveCount(0);
-
-  // Le bilan personnel : comme si la visite précédente datait d'un mois, avec trois victoires et une place de moins.
-  const place = placeOf(members.members, named)!;
-  const current = { id: named.publicId, at: members.fetchedAt, wins: place.wins, losses: named.team.losses, rank: place.rank, ranked: place.ranked };
-  const old = { ...current, at: "2026-10-01T10:00:00.000Z", wins: Math.max(0, current.wins - 3), losses: Math.max(0, current.losses - 1), rank: current.rank + 1 };
-  await page.evaluate((state) => localStorage.setItem("gal-moi-visite", state), JSON.stringify({ baseline: old, latest: old, since: "2026-10-01T10:05:00.000Z", seenAt: "2026-10-01T10:05:00.000Z" }));
-  await page.reload();
-  await hydrated(page);
-  const since = page.getByTestId("my-place-since");
-  await expect(since).toContainText("Pour vous, depuis votre dernière visite, le 1 oct. 2026");
-  await expect(since.getByTestId("my-place-since-line")).toHaveText(meVisitLines(old, current));
-
-  await page.getByTestId("my-place-forget").click();
-  // Oublier son pseudo efface aussi ce bilan.
-  expect(await page.evaluate(() => localStorage.getItem("gal-moi-visite"))).toBeNull();
-  await expect(field).toBeVisible();
-  await expect(field).toBeFocused();
-  await page.reload();
-  await hydrated(page);
-  await expect(result).toHaveCount(0);
-});
-
-test("une liste vide ne fait pas perdre le pseudo retenu : pas de données n'est pas un départ", async ({ page }) => {
-  await page.route("**/data/members.json", (route) => route.fulfill({ json: { fetchedAt: "2026-11-07T10:00:00.000Z", total: 0, members: [] } }));
-  await page.goto("/");
-  await page.evaluate(() => localStorage.setItem("gal-moi", "un-membre"));
-  await page.reload();
-  await hydrated(page);
-  await expect(page.getByLabel("Votre pseudo dans le jeu")).toBeVisible();
-  await expect(page.getByTestId("my-place-gone")).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem("gal-moi"))).toBe("un-membre");
-});
-
-test("un pseudo retenu qui n'est plus dans la liste publique n'est plus gardé", async ({ page }) => {
-  await page.goto("/");
-  await page.evaluate(() => localStorage.setItem("gal-moi", "parti-du-clan"));
-  await page.reload();
-  await hydrated(page);
-  await expect(page.getByTestId("my-place-gone")).toBeVisible();
-  await expect(page.getByLabel("Votre pseudo dans le jeu")).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem("gal-moi"))).toBeNull();
 });
