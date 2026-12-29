@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { arrete } from "../jeu/HallVivant";
 import { ServerError, call } from "../../lib/compte/api";
 import { enCapitales, largeurFrappee, signesInconnus } from "../../lib/jeu/ecriture";
 import { chercherDansLaVitrine, lireVitrine, type GauloisVitrine } from "../../lib/village/vitrine";
@@ -61,6 +62,23 @@ export default function VitrineDuJeu({ actif }: { actif: boolean }) {
   const tous = lecture.kind === "prete" ? lecture.gaulois : SANS_GAULOIS;
   const trouves = useMemo(() => chercherDansLaVitrine(tous, cherche), [tous, cherche]);
 
+  // Sur une page, les cartes défilent de gauche à droite : la molette les pousse aussi.
+  const bande = useRef<HTMLDivElement>(null);
+  const prete = lecture.kind === "prete";
+  useEffect(() => {
+    const el = bande.current;
+    if (!el) return undefined;
+    const molette = (e: WheelEvent): void => {
+      const liste = el.querySelector(".vitrine-cartes");
+      if (!liste || liste.scrollWidth <= liste.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const avant = liste.scrollLeft;
+      liste.scrollLeft += e.deltaY;
+      if (liste.scrollLeft !== avant) e.preventDefault();
+    };
+    el.addEventListener("wheel", molette, { passive: false });
+    return () => el.removeEventListener("wheel", molette);
+  }, [prete]);
+
   const lire = async (discret: boolean) => {
     if (!discret) setLecture({ kind: "lecture" });
     try {
@@ -85,6 +103,7 @@ export default function VitrineDuJeu({ actif }: { actif: boolean }) {
       </div>
     );
   }
+  const defiler = (sens: number): void => bande.current?.querySelector(".vitrine-cartes")?.scrollBy({ left: sens * bande.current.clientWidth * 0.7, behavior: arrete() ? "auto" : "smooth" });
   const compte = `${trouves.length} sur ${tous.length}`;
   const classee = tous.some((g) => g.rang !== undefined);
   return (
@@ -119,7 +138,15 @@ export default function VitrineDuJeu({ actif }: { actif: boolean }) {
         </details>
       )}
       </div>
+      <div class="vitrine-bande" ref={bande}>
+        <button type="button" class="vitrine-fleche" aria-label="Les cartes d'avant" onClick={() => defiler(-1)}>
+          <i aria-hidden="true" />
+        </button>
       <CartesDeLaVitrine gaulois={trouves} enGrand Fenetre={FenetreDuJeu} moi={<Etiquette t="Moi" ton="rouge" classe="vitrine-moi" dit="Moi" />} rang={(n) => <Etiquette t={n === 1 ? "1er" : `${n}e`} ton={n <= 3 ? "or" : "bleu"} classe="vitrine-rang" />} />
+        <button type="button" class="vitrine-fleche" aria-label="Les cartes d'après" onClick={() => defiler(1)}>
+          <i aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 }

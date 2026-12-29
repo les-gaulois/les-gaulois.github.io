@@ -20,7 +20,8 @@ export interface StakeToShare {
 }
 
 /**
- * Le partage de la cagnotte d'une semaine, le même que `settle_predictions` (migration 20261115000400), écrit ici pour être
+ * Le partage de la cagnotte d'une semaine d'avant le 4 janvier 2027 (depuis, les cotes : `partageAvecCotes`,
+ * pronostics-cotes.ts), le même que `settle_predictions` (migration 20261115000400), écrit ici pour être
  * testé et comparé au serveur : la cagnotte (la somme des mises) va entière aux mises les plus proches du résultat, tous
  * à égalité d'écart, au prorata de la mise ; la part entière d'abord, puis les statères qui restent, un par un, aux plus
  * grands restes, puis au premier posé, puis au plus petit identifiant. Rend ce que reçoit chaque compte qui a misé (0 pour

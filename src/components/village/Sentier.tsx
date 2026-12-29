@@ -501,6 +501,8 @@ export default function LeSentier({ sentier: s, enTete }: { sentier: Sentier; en
         <section class="rp-cadre pp-cadre pp-autre" aria-label={ouvertAuSentier.mot} data-chemin={ouvertAuSentier.id}>
           {onglets}
           <div class="pp-chemin">{ouvertAuSentier.contenu}</div>
+          {/* Les cartes des premiers pas prennent toute la hauteur : le pied les couperait. */}
+          {ouvertAuSentier.id !== "pas" && pied}
         </section>
       ) : saison ? (
         <RouteDuPass onglets={onglets} sentier={sentier} tenue={tenue} decor={decor} banniere={banniere?.nom ?? null} occupe={occupe} inventaire={inventaire} insigne={!!insigneObtenu} onPrendre={(p) => void prendre(p)}>

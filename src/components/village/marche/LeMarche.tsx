@@ -60,6 +60,8 @@ import { messageOf } from "../../compte/common";
 import { CarteDeCosmetique } from "../CarteDeCosmetique";
 import { Buste, Nom, TeteDuGaulois, tenueDe, useGauloisDuClan } from "../clan/gaulois";
 import { DefileDeCartes, piedDuDefile, type CarteDuDefile } from "../DefileDeCartes";
+import type { NomDeGrandeIcone } from "../../../lib/jeu/icones";
+import { Icone } from "../../jeu/Pixels";
 import { IconeDeRarete } from "../IconeDeRarete";
 import { CaseObjet, ImageDuCosmetique } from "../MarcheCase";
 import { DialogueVente, type ChoseAVendre } from "../MarcheDialogues";
@@ -882,12 +884,14 @@ function LeFil({ cours, une, vendeurs, rayon, vendeur, tri, occupe, onOuvrir, on
   );
 }
 
+const iconeDuRayon = (e: string): NomDeGrandeIcone => ICONE_RAYON[e as keyof typeof ICONE_RAYON] ?? "rayon-tout";
+
 /** Un salon de la colonne de gauche. */
-function Salon({ nom, compte, ouvert, onClick, testid }: { nom: string; compte?: number; ouvert: boolean; onClick: () => void; testid?: string }) {
+function Salon({ nom, icone, compte, ouvert, onClick, testid }: { nom: string; icone: NomDeGrandeIcone; compte?: number; ouvert: boolean; onClick: () => void; testid?: string }) {
   return (
     <li>
       <button type="button" class="mds-salon" aria-current={ouvert ? "page" : undefined} onClick={onClick} data-testid={testid}>
-        <i aria-hidden="true">#</i>
+        <Icone nom={icone} classe="mds-ic" />
         <span>{nom}</span>
         {compte !== undefined && compte > 0 && <b class="tnum">{compte}</b>}
       </button>
@@ -1105,6 +1109,7 @@ export function LeMarche() {
     })
     .sort((x, y) => y.demandes - x.demandes)
     .slice(0, 5);
+  const icone: NomDeGrandeIcone = volet === "prix" ? "action-vendre" : volet === "miens" ? "action-marche" : !montre.enVente ? "vestiaire" : montre.rayon ? iconeDuRayon(montre.rayon) : "boutique";
   return (
     <div class="marche-jeu mds" data-testid="marche-jeu">
       <nav class="mds-salons" aria-label="Le marché">
@@ -1114,19 +1119,19 @@ export function LeMarche() {
         <div class="mds-liste">
           <h4>En vente</h4>
           <ul>
-            <Salon nom="en-vente" compte={ouvertes.length} ouvert={surLeFil && !montre.rayon} onClick={() => aller("objets", { enVente: true, rayon: null })} testid="marche-en-vente" />
+            <Salon nom="en-vente" icone="boutique" compte={ouvertes.length} ouvert={surLeFil && !montre.rayon} onClick={() => aller("objets", { enVente: true, rayon: null })} testid="marche-en-vente" />
             {rayons.map((e) => (
-              <Salon key={e} nom={nomDuRayon(e)} compte={ouvertes.filter((v) => v.emplacement === e).length} ouvert={surLeFil && montre.rayon === e} onClick={() => aller("objets", { enVente: true, rayon: e })} />
+              <Salon key={e} nom={nomDuRayon(e)} icone={iconeDuRayon(e)} compte={ouvertes.filter((v) => v.emplacement === e).length} ouvert={surLeFil && montre.rayon === e} onClick={() => aller("objets", { enVente: true, rayon: e })} />
             ))}
           </ul>
           <h4>Le marché</h4>
           <ul>
-            <Salon nom="pas-en-vente" ouvert={volet === "objets" && !montre.enVente} onClick={() => aller("objets", { enVente: false, rayon: null })} testid="marche-pas-en-vente" />
-            <Salon nom="les-prix" ouvert={volet === "prix"} onClick={() => aller("prix")} testid="marche-volet-prix" />
+            <Salon nom="pas-en-vente" icone="vestiaire" ouvert={volet === "objets" && !montre.enVente} onClick={() => aller("objets", { enVente: false, rayon: null })} testid="marche-pas-en-vente" />
+            <Salon nom="les-prix" icone="action-vendre" ouvert={volet === "prix"} onClick={() => aller("prix")} testid="marche-volet-prix" />
           </ul>
           <h4>Toi</h4>
           <ul>
-            <Salon nom="mes-échanges" compte={(miens?.offres.length ?? 0) + (miens?.demandes.length ?? 0)} ouvert={volet === "miens"} onClick={() => aller("miens")} testid="marche-volet-miens" />
+            <Salon nom="mes-échanges" icone="action-marche" compte={(miens?.offres.length ?? 0) + (miens?.demandes.length ?? 0)} ouvert={volet === "miens"} onClick={() => aller("miens")} testid="marche-volet-miens" />
           </ul>
         </div>
         {miens && (
@@ -1139,7 +1144,7 @@ export function LeMarche() {
       <section class="mds-centre" aria-label={titre}>
         <header class="mds-entete">
           <h4>
-            <i aria-hidden="true">#</i> {titre}
+            <Icone nom={icone} classe="mds-ic" /> {titre}
           </h4>
           {surLeFil && !ouvert && (
             <div role="group" aria-label="Ranger les ventes" class="sug-tri">
@@ -1195,7 +1200,7 @@ export function LeMarche() {
             ))}
         </div>
         <button type="button" class="mds-ecrire" disabled={occupe || !miens} onClick={() => void ouvrirLaVente()} data-testid="marche-vendre">
-          <i aria-hidden="true">+</i> Vendre un objet dans <b>#en-vente</b>
+          <i aria-hidden="true">+</i> Vendre un objet dans <b>en-vente</b>
         </button>
       </section>
       <aside class="mds-gens" aria-label="Les vendeurs et les objets cherchés">

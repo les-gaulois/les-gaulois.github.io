@@ -154,6 +154,8 @@ export interface RankedGuess extends Guess {
   gap: number | null;
   /** Parmi les plus près du résultat, à égalité comprise. */
   closest: boolean;
+  /** Sa mise, ou une part, lui revient sans qu'il soit le plus près des mises : ce que les cotes laissent dans la cagnotte. */
+  rendu?: boolean;
 }
 
 export interface ClosedSummary {
@@ -216,16 +218,19 @@ export function closedSummary(week: ClosedWeek, data: ClanWeek | null): ClosedSu
     };
   }
   const best = new Set(closestGuesses(week.guesses, wins));
+  // Les plus près de ceux qui ont misé : un pronostic pour l'honneur ne prend pas la cagnotte.
+  const presDesMises = Math.min(...week.guesses.filter((guess) => guess.stake > 0).map((guess) => Math.abs(guess.wins - wins)));
   // Du plus près au plus loin ; à écart égal, l'ordre reçu du serveur (le tri est stable).
   const guesses = week.guesses
     .map((guess): RankedGuess & { gap: number } => ({ ...guess, gap: Math.abs(guess.wins - wins), closest: best.has(guess) }))
+    .map((guess) => (settled && !rendu && (guess.gain ?? 0) > 0 && guess.gap > presDesMises ? { ...guess, rendu: true } : guess))
     .sort((a, b) => a.gap - b.gap);
   return {
     status: "final",
     etat: rendu ? { ton: "muted", mot: "Mises rendues" } : settled ? { ton: "ok", mot: "Réglé" } : week.pot > 0 ? { ton: "ally", mot: "Cagnotte à verser" } : { ton: "ok", mot: "Final" },
     settled,
     pot: week.pot,
-    winners: settled && !rendu ? guesses.filter((guess) => guess.stake > 0 && (guess.gain ?? 0) > 0) : [],
+    winners: settled && !rendu ? guesses.filter((guess) => guess.stake > 0 && (guess.gain ?? 0) > 0 && !guess.rendu) : [],
     wins,
     guesses,
     closest: guesses.filter((guess) => guess.closest),
@@ -234,14 +239,15 @@ export function closedSummary(week: ClosedWeek, data: ClanWeek | null): ClosedSu
 }
 
 /**
- * Ce qu'une mise est devenue, en mots : « 100 misés, 333 reçus », « 700 misés, perdus », « 50 rendus », « 200 misés » tant
+ * Ce qu'une mise est devenue, en mots : « 100 misés, 333 reçus », « 700 misés, perdus », « 700 misés, 200 rendus », « 50 rendus », « 200 misés » tant
  * que la semaine n'est pas réglée, « pour l'honneur » sans mise.
  */
-export function moneyWords(guess: Pick<Guess, "stake" | "gain">, settled: Settlement | null): string {
+export function moneyWords(guess: Pick<RankedGuess, "stake" | "gain" | "rendu">, settled: Settlement | null): string {
   if (guess.stake < 1) return "pour l'honneur";
   const staked = `${fmtInt(guess.stake)} misé${guess.stake > 1 ? "s" : ""}`;
   if (settled === null || guess.gain === null) return staked;
   if (settled.outcome === "rendu") return `${fmtInt(guess.stake)} rendu${guess.stake > 1 ? "s" : ""}`;
+  if (guess.rendu) return `${staked}, ${fmtInt(guess.gain)} rendu${guess.gain > 1 ? "s" : ""}`;
   return guess.gain > 0 ? `${staked}, ${fmtInt(guess.gain)} reçu${guess.gain > 1 ? "s" : ""}` : `${staked}, perdu${guess.stake > 1 ? "s" : ""}`;
 }
 

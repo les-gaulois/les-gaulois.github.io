@@ -1,15 +1,16 @@
+import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ServerError, call } from "../../lib/compte/api";
 import type { CarteDeScene } from "../../lib/jeu/boosters";
 import { urlDeLaPlanche } from "../../lib/jeu/dans-la-page";
 import { nombreEcrit } from "../../lib/jeu/ecriture";
 import { carteDuBoosterDeLoterie, miniBooster, ticketDOr } from "../../lib/jeu/loterie-dessins";
-import { disqueDeChance, pileDeBillets, sablier } from "../../lib/jeu/loterie-pieces";
+import { disqueDeChance, petitBooster, pileDeBillets, sablier } from "../../lib/jeu/loterie-pieces";
 import type { Planche } from "../../lib/jeu/planche";
 import { reveillerLeSon } from "../../lib/jeu/sons-des-boosters";
 import { addDays } from "../../lib/time";
-import { PREMIER_TIRAGE_LOTERIE, TICKET_D_OR, type BoosterOuvert, type MaLoterie, type PartDeLoterie } from "../../lib/village/contrat";
-import { instant, nombre, pourcent, stateres } from "../../lib/village/ecran-boutique";
+import { POCHETTES_GAGNEES, PREMIER_TIRAGE_LOTERIE, TICKET_D_OR, type LotDeLoterie, type BoosterOuvert, type MaLoterie, type PartDeLoterie } from "../../lib/village/contrat";
+import { instant, nombre, pourcent } from "../../lib/village/ecran-boutique";
 import { boostersGagnesEnMots } from "../../lib/village/etal";
 import {
   CLE_DU_TIRAGE_VU,
@@ -21,7 +22,7 @@ import {
   boosterSuivant,
   decompteDuTirage,
   decompteEnMots,
-  jourCourt,
+  gagnants,
   jourDeLaRangee,
   jourDeParis,
   jourEnMots,
@@ -32,13 +33,15 @@ import {
   partEnPourcent,
   pochettesDuLot,
   semaineDesBoosters,
-  semaineDuTirage,
   totalDesBillets,
   type EtatDuJour,
 } from "../../lib/village/loterie";
+import { lireTenue } from "../../lib/gaulois";
 import { Loading, Problem, messageOf } from "../compte/common";
 import { Etiquette, Px } from "../jeu/Pixels";
-import { BoutonDesBoosters, FenetreDuBooster, PaquetEnImage, RefusDuBooster, ResultatDuBooster } from "./KitDesBoosters";
+import { Buste } from "./clan/gaulois";
+import { ImageEnCases } from "./ImageEnCases";
+import { BoutonDesBoosters, FenetreDuBooster, PaquetEnImage, StateresEnPixels, RefusDuBooster, ResultatDuBooster } from "./KitDesBoosters";
 import { OuvertureDuBooster } from "./OuvertureDuBooster";
 import { TheatreDeLaLoterie } from "./TheatreDeLaLoterie";
 
@@ -51,45 +54,88 @@ const SANS_RETOUR = new Set(["not_signed_in", "suspended", "not_validated"]);
 
 type Etat = { kind: "attente" } | { kind: "lecture" } | { kind: "erreur"; message: string; reessayer: boolean } | { kind: "prete"; ma: MaLoterie };
 
-/** Toutes les parts d'un tirage, en tableau : ce que la ligne dessine, en chiffres. */
-function TableDesParts({ parts, fait, titre = "Toutes les parts" }: { parts: readonly PartDeLoterie[]; fait: boolean; titre?: string }) {
-  // Les tickets d'or (depuis le tirage du 24 novembre 2026) et les billets achetés (avant) : leur colonne seulement s'il y en a.
-  const avecOr = parts.some((part) => (part.tickets_or ?? 0) > 0);
-  const avecAchat = parts.some((part) => part.achetes > 0);
+/** Le buste d'un participant, tel qu'il est habillé. */
+const Tete = ({ part, echelle = 2 }: { part: PartDeLoterie; echelle?: number }) => <Buste tenue={lireTenue(part.tenue)} echelle={echelle} classe="lot-tete" />;
+
+/** Les parts d'un tirage, de la plus grande à la plus petite : le visage, les billets, et la barre de sa part. */
+function LesParts({ parts, sauf = [] }: { parts: readonly PartDeLoterie[]; sauf?: readonly PartDeLoterie[] }) {
+  const rangees = parts.filter((p) => !sauf.includes(p)).sort((a, b) => billetsDe(b) - billetsDe(a));
+  const plus = Math.max(1, ...parts.map(billetsDe));
   return (
-    <details class="fold">
-      <summary>{titre}</summary>
-      <div class="mt-3 max-h-96 overflow-auto" tabIndex={0} aria-label="Tableau des parts, zone défilante">
-        <table class="data-table tnum w-full text-sm">
-          <caption class="sr-only">Les billets de chaque Gaulois dans ce tirage, et sa part de tous les billets.</caption>
-          <thead>
-            <tr>
-              <th scope="col">Gaulois</th>
-              <th scope="col">Billets gagnés</th>
-              {avecOr && <th scope="col">Tickets d'or</th>}
-              {avecAchat && <th scope="col">Billets achetés</th>}
-              <th scope="col">Part</th>
-              {fait && <th scope="col">Podium</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {parts.map((part, i) => (
-              <tr key={i} class={part.moi ? "loterie-moi" : undefined}>
-                <th scope="row">
-                  {part.nom}
-                  {part.moi ? " (vous)" : ""}
-                </th>
-                <td>{nombre(part.gratuits)}</td>
-                {avecOr && <td>{nombre(part.tickets_or ?? 0)}</td>}
-                {avecAchat && <td>{nombre(part.achetes)}</td>}
-                <td>{pourcent(partEnPourcent(part, parts))}</td>
-                {fait && <td>{part.rang === null ? "" : NOMS_DES_RANGS[part.rang]}</td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </details>
+    <ol class="lot-parts">
+      {rangees.map((part) => (
+        <li key={part.nom} data-moi={part.moi ? "" : undefined} style={`--part:${billetsDe(part) / plus}`}>
+          <Tete part={part} />
+          <span class="lot-qui">
+            <b>{part.moi ? `${part.nom} (vous)` : part.nom}</b>
+            <small class="tnum">
+              {billetsEnMots(billetsDe(part))}
+              {part.achetes > 0 && `, dont ${nombre(part.achetes)} achetés`}
+            </small>
+          </span>
+          {(part.tickets_or ?? 0) > 0 && (
+            <span class="lot-or tnum">
+              <Piece cle="ticket-d-or" planche={ticketDOr} />
+              {nombre(part.tickets_or ?? 0)}
+              <span class="sr-only">{part.tickets_or === 1 ? " ticket d'or" : " tickets d'or"}</span>
+            </span>
+          )}
+          <strong class="tnum">{pourcent(partEnPourcent(part, parts))}</strong>
+          <i aria-hidden="true" />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Un seul des boosters d'un lot, en mots : « 2 boosters surprises ». */
+const nomDuBooster = (lot: LotDeLoterie, sorte: (typeof POCHETTES_GAGNEES)[number]): string => {
+  const pochettes = { ...lot.pochettes };
+  for (const s of POCHETTES_GAGNEES) if (s !== sorte) pochettes[s] = 0;
+  return pochettesDuLot({ ...lot, pochettes }).join("");
+};
+
+/** Le lot d'une marche du podium : ses statères, puis chaque booster dessiné et nommé. */
+function CarteDuLot({ lot, gagnant }: { lot: LotDeLoterie; gagnant?: PartDeLoterie }) {
+  return (
+    <li class="lot-carte" data-rang={lot.rang}>
+      <Etiquette t={NOMS_DES_RANGS[lot.rang]} ton={lot.rang === 1 ? "or" : lot.rang === 2 ? "bleu" : "rouge"} dit={NOMS_DES_RANGS[lot.rang]} />
+      {gagnant && <Tete part={gagnant} echelle={3} />}
+      {gagnant && <b class="lot-gagnant">{gagnant.moi ? `${gagnant.nom} (vous)` : gagnant.nom}</b>}
+      <StateresEnPixels n={lot.gain} />
+      <ul>
+        {POCHETTES_GAGNEES.filter((s) => lot.pochettes[s]).map((s) => (
+          <li key={s} title={nomDuBooster(lot, s)}>
+            <ImageEnCases cle={`lt-petit|${s}`} dessin={() => petitBooster(s)} echelle={2} />
+            <span class={gagnant ? "sr-only" : undefined}>{nomDuBooster(lot, s)}</span>
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+/** Les règles en quatre scènes qui se suivent : un grand dessin, un titre, quelques mots. */
+function LesRegles({ ma }: { ma: MaLoterie }) {
+  const or = ma.or ?? TICKET_D_OR;
+  const regles: [string, ComponentChildren, string, string][] = [
+    ["jouer", <MiniBooster etat="ferme" />, "Joue", "Un booster par jour joué avec le clan"],
+    ["billets", <Piece cle="pile|12" planche={() => pileDeBillets(12)} />, "Ouvre", "Un billet par point rapporté ce jour-là"],
+    ["or", <Piece cle="ticket-d-or" planche={ticketDOr} />, "Ticket d'or", `Une fois sur ${nombre(or.sur)} : ${billetsEnMots(or.billets)} de plus`],
+    ["tirage", <Piece cle="sablier" planche={sablier} />, "Mardi 21 h 30", "Trois tirés au sort, trois gagnants différents"],
+  ];
+  return (
+    <ol class="lot-regles" data-testid="loterie-regles">
+      {regles.map(([id, image, titre, mot]) => (
+        <li key={id} data-regle={id}>
+          <span class="lot-image" aria-hidden="true">
+            {image}
+          </span>
+          <Px t={titre} couleur="creme" relief="cerne" />
+          <span class="lot-mot">{mot}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -430,6 +476,7 @@ const majuscule = (texte: string): string => texte.charAt(0).toUpperCase() + tex
  */
 export default function LoterieDuMardi({ actif }: { actif: boolean }) {
   const [etat, setEtat] = useState<Etat>({ kind: "attente" });
+  const [volet, setVolet] = useState<"moi" | "parts" | "dernier" | "regles">("moi");
 
   const lire = useCallback(async (discret: boolean) => {
     if (!discret) setEtat({ kind: "lecture" });
@@ -482,7 +529,8 @@ export default function LoterieDuMardi({ actif }: { actif: boolean }) {
   if (etat.kind === "erreur") return <Problem message={etat.message} onRetry={etat.reessayer ? () => void lire(false) : undefined} />;
 
   const { ma: loterie } = etat;
-  const semaine = semaineDuTirage(loterie.tirage);
+  const podium = loterie.dernier ? gagnants(loterie.dernier.parts) : [];
+  const volets = ([["moi", "Ma semaine"], ["parts", "Les parts"], ["dernier", "Dernier tirage"], ["regles", "Lots et règles"]] as const).filter(([id]) => (id === "parts" ? loterie.parts.length > 0 : id === "dernier" ? (loterie.dernier?.parts.length ?? 0) > 0 : true));
   const gagnees = boostersGagnesEnMots(loterie.bons);
   return (
     <div class="loterie loterie-jeu" data-testid="loterie">
@@ -492,55 +540,66 @@ export default function LoterieDuMardi({ actif }: { actif: boolean }) {
         fronton={<CompteARebours heure={loterie.heure} tirage={loterie.tirage} releve={loterie.releve} enAttente={enAttente} />}
       />
 
-      {gagnees.length > 0 && (
-        <p class="loterie-gagnees loterie-jeu-bulle jeu-bulle jeu-n9" data-testid="loterie-gagnees">
-          Vos boosters gagnés ou offerts, à ouvrir sans rien payer : {gagnees.join(", ")}. <a href="#pochettes">Les ouvrir</a>
-        </p>
-      )}
-
-      {enAttente && (
-        <p class="pochette-raison loterie-jeu-bulle jeu-bulle jeu-n9" role="status" data-testid="loterie-attente">
-          Le tirage du {jourEnMots(attendu ?? loterie.tirage)} arrive dans la minute.
-        </p>
-      )}
-
-      <MesBillets ma={loterie} />
-      <MesBoosters
-        ma={loterie}
-        onOuvert={(apres) => {
-          setEtat({ kind: "prete", ma: apres });
-          // La part de chacun se relit au serveur, sans effacer l'écran.
-          void lire(true);
-        }}
-      />
-
-      <div class="loterie-jeu-plis jeu-ecran-cadre jeu-n9">
-        {loterie.parts.length > 0 && <TableDesParts parts={loterie.parts} fait={false} titre="Toutes les parts du prochain tirage" />}
-        {loterie.dernier && loterie.dernier.parts.length > 0 && <TableDesParts parts={loterie.dernier.parts} fait titre="Toutes les parts du dernier tirage" />}
-        {/* Les règles et les lots en toutes lettres : la scène les dessine, ce pli les écrit. */}
-        <details class="fold" data-testid="loterie-regles">
-          <summary>Les règles et les lots</summary>
-          <div class="loterie-regles mt-3">
-            <p>
-              Un booster de loterie par jour joué avec le clan, du {jourCourt(semaine.debut)} au {jourCourt(semaine.fin)} : autant de billets que de points rapportés au clan ce jour-là (au moins un dès qu'une partie en rapporte), et une fois sur {nombre((loterie.or ?? TICKET_D_OR).sur)} un ticket d'or qui vaut {nombre((loterie.or ?? TICKET_D_OR).billets)} billets de plus. Un booster pas ouvert compte quand même : le serveur l'ouvre juste avant le tirage. Plus aucun billet ne s'achète. L'or est tiré d'abord, puis l'argent et le bronze ; un gagnant ne regagne pas.
+      <section class="lot-volets" aria-label="La loterie en détail">
+        <nav class="pp-onglets" aria-label="La loterie">
+          {volets.map(([id, mot]) => (
+            <button key={id} type="button" aria-pressed={id === volet} onClick={() => setVolet(id)} data-testid={`loterie-volet-${id}`}>
+              <Px t={mot} couleur={id === volet ? "encre" : "creme"} />
+            </button>
+          ))}
+        </nav>
+        <div class="lot-volet" key={volet}>
+          {enAttente && (
+            <p class="lot-avis" role="status" data-testid="loterie-attente">
+              Le tirage du {jourEnMots(attendu ?? loterie.tirage)} arrive dans la minute.
             </p>
-            <ol class="loterie-lots" aria-label="Les lots du podium" data-testid="loterie-lots">
-              {RANGS.map((rang) => {
-                const lot = loterie.lots.find((l) => l.rang === rang);
-                return (
-                  lot && (
-                    <li key={rang} data-rang={rang}>
-                      <span class="loterie-rang">{NOMS_DES_RANGS[rang]}</span>
-                      <span>{[stateres(lot.gain), ...pochettesDuLot(lot)].join(", ")}</span>
-                    </li>
-                  )
-                );
-              })}
-            </ol>
-          </div>
-        </details>
-      </div>
-
+          )}
+          {volet === "moi" && (
+            <>
+              <MesBillets ma={loterie} />
+              <MesBoosters
+                ma={loterie}
+                onOuvert={(apres) => {
+                  setEtat({ kind: "prete", ma: apres });
+                  // La part de chacun se relit au serveur, sans effacer l'écran.
+                  void lire(true);
+                }}
+              />
+              {gagnees.length > 0 && (
+                <p class="lot-avis" data-testid="loterie-gagnees">
+                  À ouvrir sans rien payer : {gagnees.join(", ")}. <a href="#pochettes">Les ouvrir</a>
+                </p>
+              )}
+            </>
+          )}
+          {volet === "parts" && <LesParts parts={loterie.parts} />}
+          {volet === "dernier" && loterie.dernier && (
+            <>
+              <p class="lot-date">
+                <Px t={majuscule(jourEnMots(loterie.dernier.tirage))} couleur="or" relief="cerne" />
+              </p>
+              <ol class="lot-cartes">
+                {podium.map((g) => {
+                  const lot = loterie.lots.find((l) => l.rang === g.rang);
+                  return lot && <CarteDuLot key={g.rang} lot={lot} gagnant={g.part} />;
+                })}
+              </ol>
+              <LesParts parts={loterie.dernier.parts} sauf={podium.map((g) => g.part)} />
+            </>
+          )}
+          {volet === "regles" && (
+            <>
+              <ol class="lot-cartes" aria-label="Les lots du podium" data-testid="loterie-lots">
+                {RANGS.map((rang) => {
+                  const lot = loterie.lots.find((l) => l.rang === rang);
+                  return lot && <CarteDuLot key={rang} lot={lot} />;
+                })}
+              </ol>
+              <LesRegles ma={loterie} />
+            </>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

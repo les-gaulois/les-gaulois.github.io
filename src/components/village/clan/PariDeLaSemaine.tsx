@@ -5,6 +5,9 @@ import { call } from "../../../lib/compte/api";
 import { PREDICTION_MAX, clanGap, clanGoalSentence, clanWeekOf, closesLabel, isOfficialClan, predictionProblem, stakeProblem, stakeValue, weekSpan, type ClosedWeek, type Predictions, type WeeklyGoal } from "../../../lib/compte/outils";
 import { PREDICTION_CLOSED, closedSummary, closedWeeks, moneyWords, predictionClosed, winsGoalState } from "../../../lib/compte/qg-semaine";
 import { fmtCount, fmtDayAndTime, fmtInt } from "../../../lib/format";
+import { urlDeLaPlanche } from "../../../lib/jeu/dans-la-page";
+import { jetonDOr } from "../../../lib/jeu/jetons-d-or";
+import { COTES, gainPossible } from "../../../lib/pronostics-cotes";
 import type { ClanWeekFile } from "../../../lib/semaine-du-clan";
 import { Icone, Px } from "../../jeu/Pixels";
 import { Piece } from "../BoutiquePixels";
@@ -98,7 +101,7 @@ function Colonne({ ton, titre, n, testid, children }: { ton: string; titre: stri
 }
 
 /** Un parieur : son buste, son nom, ce qu'il a dit si les paris sont clos, et sa mise en pièces. */
-function Ligne({ nom, moi, gaulois, mise, dit, gain }: { nom: string; moi: boolean; gaulois: GauloisDuClan; mise: number; dit?: number; gain?: number | null }) {
+function Ligne({ nom, moi, gaulois, mise, dit, gain, rendu }: { nom: string; moi: boolean; gaulois: GauloisDuClan; mise: number; dit?: number; gain?: number | null; rendu?: boolean }) {
   return (
     <li class="paris-ligne" data-moi={moi ? "" : undefined}>
       <Buste tenue={tenueDe(gaulois, nom)} echelle={1} classe="clan-buste-tete" />
@@ -112,7 +115,8 @@ function Ligne({ nom, moi, gaulois, mise, dit, gain }: { nom: string; moi: boole
       <span class="paris-mise tnum">
         {gain ? (
           <>
-            <Piece taille={16} echelle={1} />+{fmtInt(gain)}
+            <Piece taille={16} echelle={1} />
+            {rendu ? `${fmtInt(gain)} rendu${gain > 1 ? "s" : ""}` : `+${fmtInt(gain)}`}
           </>
         ) : mise > 0 ? (
           <>
@@ -174,7 +178,7 @@ function Objectif({ goal, semaine }: { goal: WeeklyGoal; semaine: ClanWeekFile |
 }
 
 /**
- * Le billet du membre : le nombre de victoires (au clavier, ou de -5 à +5), sa mise en pièces, et c'est parti. Posé, il ne
+ * Le billet du membre : le nombre de victoires (au clavier, ou de -10 à +10), sa mise en pièces, et c'est parti. Posé, il ne
  * change plus et le billet le montre en grand. Le résultat de la semaine passée est rappelé, sans être proposé d'office.
  */
 function Billet({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: ClosedWeek | null }) {
@@ -184,9 +188,11 @@ function Billet({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: Clo
   const clos = predictionClosed(p.closesAt, Date.now());
   const plafond = Math.min(p.stakeMax, p.balance);
   const derniere = passee?.result?.outcome === "regle" ? passee.result.wins : null;
+  const nombre = /^\d+$/.test(victoires.trim()) ? Number(victoires.trim()) : null;
+  /** La règle va un peu plus loin que le double de la semaine passée ; au-delà, le nombre s'écrit. */
+  const haut = Math.max(100, Math.ceil(((derniere ?? 0) * 2) / 10) * 10);
   const pas = (d: number): void => {
-    const n = /^\d+$/.test(victoires.trim()) ? Number(victoires.trim()) : (derniere ?? 0);
-    setVictoires(String(Math.max(0, Math.min(PREDICTION_MAX, n + d))));
+    setVictoires(String(Math.max(0, Math.min(PREDICTION_MAX, (nombre ?? derniere ?? 0) + d))));
   };
   const parier = (): void => {
     const refus = predictionProblem(victoires) ?? stakeProblem(String(mise), p.balance, p.stakeMax);
@@ -227,29 +233,58 @@ function Billet({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: Clo
               )}
             </span>
           </span>
-          <p>Posé : il ne change plus.</p>
+          <p>Posé : il ne change plus. Cagnotte : <span class="tnum">{fmtInt(p.pot)}</span>.</p>
         </div>
       ) : clos ? (
-        <p class="sug-plein">{PREDICTION_CLOSED}</p>
+        <p class="sug-plein">{PREDICTION_CLOSED} Cagnotte : <span class="tnum">{fmtInt(p.pot)}</span>.</p>
       ) : (
         <>
-          <div class="paris-pas">
-            <button type="button" aria-label="Cinq de moins" onClick={() => pas(-5)}>-5</button>
+          <div class="paris-score">
+            <button type="button" aria-label="Dix de moins" onClick={() => pas(-10)}>-10</button>
             <button type="button" aria-label="Une de moins" onClick={() => pas(-1)}>-1</button>
-            <input id="clan-victoires" class="tnum" inputMode="numeric" autoComplete="off" placeholder="?" value={victoires} onInput={(e) => setVictoires(e.currentTarget.value)} data-testid="clan-pronostic-victoires" />
+            <span class="paris-chiffre">
+              <Px t={nombre === null ? "?" : fmtInt(nombre)} couleur="or" relief="cerne" muet />
+              <input id="clan-victoires" class="tnum" inputMode="numeric" autoComplete="off" maxLength={5} value={victoires} onInput={(e) => setVictoires((e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "")))} data-testid="clan-pronostic-victoires" />
+            </span>
             <button type="button" aria-label="Une de plus" onClick={() => pas(1)}>+1</button>
-            <button type="button" aria-label="Cinq de plus" onClick={() => pas(5)}>+5</button>
+            <button type="button" aria-label="Dix de plus" onClick={() => pas(10)}>+10</button>
+            <div class="paris-regle" style={`--part:${Math.min(1, (nombre ?? 0) / haut)};--avant:${(derniere ?? 0) / haut}`}>
+              <input type="range" min={0} max={haut} value={Math.min(haut, nombre ?? derniere ?? 0)} aria-label="Nombre de victoires" onInput={(e) => setVictoires(e.currentTarget.value)} />
+              {derniere !== null && (
+                <button type="button" onClick={() => setVictoires(String(derniere))}>
+                  <span class="tnum">{fmtInt(derniere)} la semaine passée</span>
+                </button>
+              )}
+            </div>
           </div>
-          {derniere !== null && <p class="paris-rappel">La semaine passée : {fmtInt(derniere)}</p>}
           <fieldset class="paris-jetons">
-            <legend>Ta mise</legend>
+            <legend>
+              <Px t="Ta mise" couleur="encre" />
+            </legend>
             {[0, ...JETONS.filter((j) => j <= plafond)].map((j) => (
-              <button key={j} type="button" aria-pressed={mise === j} aria-label={j === 0 ? "Pour l'honneur, sans mise" : fmtCount(j, "statère")} onClick={() => setMise(j)} data-testid={`clan-jeton-${j}`}>
-                {j === 0 ? <Icone nom="victoire" /> : <Piece taille={24} echelle={1} />}
-                <span class="tnum">{j === 0 ? "Honneur" : fmtInt(j)}</span>
+              <button key={j} type="button" aria-pressed={mise === j} aria-label={j === 0 ? "Pour l'honneur, sans mise" : fmtCount(j, "statère")} data-jeton={j} onClick={() => setMise(j)} data-testid={`clan-jeton-${j}`}>
+                <i aria-hidden="true" style={`--i:${urlDeLaPlanche(`jeton-d-or|${j}`, () => jetonDOr(j))}`} />
+                <span>
+                  <Px t={j === 0 ? "0" : fmtInt(j)} couleur="or" relief="cerne" muet />
+                </span>
               </button>
             ))}
           </fieldset>
+          <ul class="paris-cotes" aria-label="Les cotes, si tu es seul au plus près" data-testid="clan-cotes">
+            {COTES.map((c) => (
+              <li key={c.fois} data-fois={c.fois}>
+                <b>{c.mot}</b>
+                <span class="tnum">{c.fois} fois</span>
+                {mise > 0 && (
+                  <strong class="tnum">
+                    <Piece taille={16} echelle={1} />
+                    {fmtInt(gainPossible(mise, p.pot, c.fois))}
+                  </strong>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p class="paris-dit">{mise > 0 ? `Si tu es seul au plus près. Cagnotte avec ta mise : ${fmtInt(p.pot + mise)}. Le reste est rendu aux autres.` : `Le plus près gagne sa mise, multipliée par sa cote. Cagnotte : ${fmtInt(p.pot)}. Le reste est rendu aux autres.`}</p>
           <div class="sug-envoi">
             <button type="submit" class="jeu-btn jeu-n9" disabled={clan.occupe === "pronostic"} data-testid="clan-pronostic-poser">
               <Px t={mise > 0 ? `Parier ${fmtInt(mise)}` : "Parier"} couleur="encre" dit={mise > 0 ? `Poser mon pronostic avec ${fmtCount(mise, "statère")}` : "Poser mon pronostic pour l'honneur"} />
@@ -326,7 +361,7 @@ function SemainePassee({ week, semaine, gaulois }: { week: ClosedWeek; semaine: 
       {bilan.guesses
         .filter((g) => !pres.some((q) => q.name === g.name))
         .map((g, i) => (
-          <Ligne key={`${g.name}-${i}`} nom={g.name} moi={g.mine} gaulois={gaulois} mise={g.stake} dit={g.wins} gain={g.gain} />
+          <Ligne key={`${g.name}-${i}`} nom={g.name} moi={g.mine} gaulois={gaulois} mise={g.stake} dit={g.wins} gain={g.gain} rendu={g.rendu ?? false} />
         ))}
       {bilan.mine && (
         <li class="paris-moi tnum">
