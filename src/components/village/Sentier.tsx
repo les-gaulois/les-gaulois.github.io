@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
 import { ServerError, basePath, call } from "../../lib/compte/api";
 import { Loading, Problem } from "../compte/common";
 import { OBJETS, changerObjet, tenueDuServeur, vignetteDeLObjet, type RareteDObjet, type Tenue } from "../../lib/gaulois";
@@ -35,8 +35,8 @@ import { Etiquette, Px } from "../jeu/Pixels";
 import { useBannieres } from "./Bannieres";
 import { DialogueAchat, type Issue } from "./BoutiqueDialogue";
 import { BoutonDuJeu, PrixDuJeu } from "./BoutiqueDuJeu";
-import { Pixels, peindre } from "./BoutiquePixels";
-import { feterLObjet, useJoie } from "./Cases";
+import { Pixels } from "./BoutiquePixels";
+import { feterLObjet } from "./Cases";
 import { DessinSurFond } from "./DessinSurFond";
 import { ImageEnCases, imageEnCases } from "./ImageEnCases";
 import InsigneDeSaison from "./InsigneDeSaison";
@@ -130,39 +130,6 @@ export function planche(rarete: RareteDuPass): ReturnType<typeof boosterDuPass> 
 }
 export function BoosterDuPalier({ rarete, classe = "" }: { rarete: RareteDuPass; classe?: string }) {
   return <ImageEnCases cle={`pass-booster|${rarete}`} dessin={() => planche(rarete)} classe={`pj-booster ${classe}`} />;
-}
-
-
-/**
- * Le décor de la piste : la bannière que le membre montre sur /gaulois, sans son cadre, étirée derrière la route. Décorative :
- * son nom est écrit dans la bulle. Le voile qui porte la route prend la teinte sombre de la bannière.
- */
-export function Decor({ decor }: { decor: DessinDuSentier }) {
-  const toile = useRef<HTMLCanvasElement>(null);
-  useEffect(() => peindre(toile.current, decor.largeur, decor.hauteur, decor.cases), [decor]);
-  return (
-    <>
-      <canvas ref={toile} width={decor.largeur} height={decor.hauteur} class="pixels pj-fond" aria-hidden="true" data-testid="sentier-fond" />
-      <span class="pj-voile" aria-hidden="true" />
-    </>
-  );
-}
-
-/** La teinte du voile : la couleur moyenne de la bannière, très assombrie, en « r, g, b ». */
-export function teinteDuVoile(cases: readonly (string | null)[]): string {
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  let n = 0;
-  for (const couleur of cases) {
-    if (!couleur || !/^#[0-9a-f]{6}$/i.test(couleur)) continue;
-    r += parseInt(couleur.slice(1, 3), 16);
-    g += parseInt(couleur.slice(3, 5), 16);
-    b += parseInt(couleur.slice(5, 7), 16);
-    n++;
-  }
-  if (n === 0) return "10, 18, 48";
-  return `${Math.round((r / n) * 0.22)}, ${Math.round((g / n) * 0.22)}, ${Math.round((b / n) * 0.3 + 14)}`;
 }
 
 /** Les missions du jour : une ligne par mission, son image, ses mots, où elle en est, ses XP. */
@@ -279,19 +246,6 @@ function Etal({ sentier, onAcheter }: { sentier: MonSentier; onAcheter: () => vo
         )}
       </div>
     </section>
-  );
-}
-
-/** Le Gaulois du membre, debout sur la route à son palier. Décoratif : le palier atteint est écrit dans la saison. */
-export function Moi({ gaulois }: { gaulois: DessinDuSentier | null }) {
-  // Il saute de joie quand un palier vient d'être pris (la fenêtre du booster se ferme).
-  const moi = useRef<HTMLSpanElement>(null);
-  useJoie(moi, moi);
-  return (
-    <span ref={moi} class="pj-moi sentier-moi" aria-hidden="true">
-      <Etiquette t="Vous" ton="rouge" classe="pj-moi-mot" />
-      {gaulois && <Dessin dessin={gaulois} echelle={2} />}
-    </span>
   );
 }
 
@@ -501,8 +455,7 @@ export default function LeSentier({ sentier: s, enTete }: { sentier: Sentier; en
         <section class="rp-cadre pp-cadre pp-autre" aria-label={ouvertAuSentier.mot} data-chemin={ouvertAuSentier.id}>
           {onglets}
           <div class="pp-chemin">{ouvertAuSentier.contenu}</div>
-          {/* Les cartes des premiers pas prennent toute la hauteur : le pied les couperait. */}
-          {ouvertAuSentier.id !== "pas" && pied}
+          {pied}
         </section>
       ) : saison ? (
         <RouteDuPass onglets={onglets} sentier={sentier} tenue={tenue} decor={decor} banniere={banniere?.nom ?? null} occupe={occupe} inventaire={inventaire} insigne={!!insigneObtenu} onPrendre={(p) => void prendre(p)}>

@@ -1278,7 +1278,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .pp-cadre > .rp-haut {
-  padding: 10px 22px;
+  padding: 6px 22px;
   background: linear-gradient(#1b2766, #0a1230);
 }
 .pp-cadre .rp-haut small {
@@ -1411,7 +1411,7 @@
     background: linear-gradient(90deg, #2f6fe0 calc(var(--part) * 100%), #22306b 0);
   }
   & > li[data-faite] {
-    background: #1d7a43;
+    background: #17663a;
   }
   & > li > span:nth-child(3) {
     font-weight: 700;
@@ -1513,7 +1513,7 @@
     position: relative;
     display: block;
   }
-  .pass-jeu > .pj-message {
+  .pass-jeu .pj-message {
     position: absolute;
     z-index: 9;
     top: 8px;
@@ -1526,7 +1526,10 @@
     flex-direction: column;
     height: var(--une-page);
   }
-  .pp-cadre > .rp-scene {
+  .pp-cadre .rp-haut {
+    min-height: 82px;
+  }
+  .pp-cadre .rp-scene {
     flex: 1 1 0;
     height: auto;
     min-height: 0;
@@ -1890,55 +1893,41 @@
 }
 
 /* ---------- La semaine du guerrier : la route du pass, sept bornes, les créatures devant la porte ---------- */
-.pp-autre[data-chemin="semaine"] {
+.pp-autre {
   display: flex;
   flex-direction: column;
   & > .pp-chemin {
     display: contents;
   }
-  & .sem-haut {
+  & .chemin-haut {
     order: -1;
-    padding: 10px 22px;
+    padding: 6px 22px;
     background: linear-gradient(#1b2766, #0a1230);
   }
 }
-.sem-scene {
-  flex: 1 1 0;
-  min-height: 32rem;
-}
-.sem-scene .rp-paliers {
+/* La semaine et les premiers pas : la même scène que la route, à la même taille, avec le jour au pied : passer de l'une à l'autre ne déplace rien. */
+.chemin-scene .rp-paliers {
   padding: 0 0 0 calc((var(--depart) + var(--pas) / 2) * var(--e) * 1px);
 }
-.pp-cadre .sem-scene .rp-etape {
-  justify-content: flex-end;
-  padding: 0 0 calc(20% + 58px * var(--e));
-  padding-bottom: calc((38 + 52) * var(--e) * 1px);
+.chemin-scene .rp-plaque .jeu-px-plie {
+  justify-content: center;
+  max-width: calc((var(--pas) - 6) * var(--e) * 1px);
 }
-.sem-scene .rp-booster {
-  --e: 3;
-}
-.sem-scene .rp-objet {
-  height: 130px;
+.pp-cadre .chemin-scene .rp-etape {
+  padding-top: clamp(6px, 3.2vh - 20px, 26px);
 }
 .sem-victoire {
-  width: 80px;
-  height: 80px;
+  width: 64px;
+  height: 64px;
 }
 .pp-cadre .sem-scene .rp-etape[data-etat="ferme"]:not([data-prochain]) .sem-victoire {
   filter: brightness(0.35) saturate(0.4) drop-shadow(0 4px 0 #0a123070);
 }
 .sem-mot {
-  max-width: 34rem;
-  margin: 0 0 0 auto;
-  padding: 12px 18px;
-  background: #fff6da;
-  box-shadow: 0 0 0 3px #1c1408, 0 0 0 6px #ffd84a;
-  pointer-events: none;
-  --jeu-p: 2.5px;
-  & .jeu-px > i,
-  & .jeu-px-plie i {
-    background-image: var(--i);
-  }
+  margin: 0;
+  font-weight: 700;
+  color: #ffe27a;
+  text-wrap: balance;
 }
 .sem-place {
   position: relative;
@@ -1954,7 +1943,7 @@
   justify-items: center;
   gap: 8px;
   text-align: center;
-  --jeu-p: 3px;
+  --jeu-p: calc(1px * var(--e));
   & .rp-jauge {
     width: min(100%, 24rem);
     padding: 8px 12px;
@@ -1970,7 +1959,7 @@
   bottom: calc(6px * var(--e));
   left: 50%;
   display: grid;
-  grid-template-columns: repeat(5, calc(34px * var(--e)));
+  grid-template-columns: repeat(5, calc(var(--ecart) * 1px * var(--e)));
   justify-items: center;
   align-items: start;
   width: max-content;
@@ -1979,7 +1968,7 @@
   padding: 0;
   list-style: none;
   translate: -50% 0;
-  --jeu-p: 2px;
+  --jeu-p: calc(0.7px * var(--e) - 0.1px);
   &[data-seule] {
     grid-template-columns: auto;
     --jeu-p: 3px;
@@ -1993,21 +1982,19 @@
     color: #ffe27a;
   }
   & .jeu-btn {
-    padding-inline: 6px;
+    padding-inline: 2px;
     white-space: nowrap;
   }
 }
 @media (max-width: 47.99rem) {
-  .sem-mot {
-    margin: 0;
-    padding: 10px 12px;
-    --jeu-p: 1.5px;
+  .chemin-haut .rp-avance {
+    flex-wrap: wrap;
   }
-  .sem-haut .rp-nom {
+  .chemin-haut .rp-nom {
     --jeu-p: 2.5px;
   }
   .sem-place-tete {
-    top: 74px;
+    top: 12px;
     --jeu-p: 2px;
   }
   .sem-creatures {
@@ -2301,11 +2288,8 @@
   }
 }
 @media (max-width: 47.99rem) {
-  .sem-haut .rp-nom {
+  .chemin-haut .rp-nom {
     --jeu-p: 2px;
-  }
-  .sem-scene {
-    min-height: 38rem;
   }
 }
 @media (max-width: 112rem) {
@@ -3145,17 +3129,6 @@
   }
 }
 
-/* La semaine du guerrier : la même taille que la route, et le jour au pied */
-.pp-cadre > .rp-haut,
-.pp-cadre .sem-haut {
-  min-height: 92px;
-}
-@media (min-width: 64rem) and (min-height: 40rem) {
-  .sem-scene {
-    min-height: 0;
-  }
-}
-
 /* Les suggestions : icônes, boutons en couleur, et la carte qu'on écrit */
 .sug-ico {
   display: inline-block;
@@ -3335,8 +3308,13 @@
 }
 @media (min-width: 64rem) and (min-height: 40rem) and (max-height: 56rem) {
   /* Écran bas : le jour se serre pour laisser sa hauteur à la route */
-  .pp-cadre > .rp-haut,
-  .pp-cadre .sem-haut {
+  .chemin-scene .rp-booster {
+    --e: 2;
+  }
+  .chemin-scene .rp-objet {
+    height: 74px;
+  }
+  .pp-cadre .rp-haut {
     min-height: 72px;
     padding-block: 4px;
   }
@@ -3365,27 +3343,6 @@
     gap: 12px;
     --jeu-p: 1.6px;
   }
-  .pp-cadre .sem-scene .rp-objet {
-    height: 78px;
-  }
-  .sem-scene .rp-booster {
-    --e: 2;
-  }
-  .sem-victoire {
-    width: 56px;
-    height: 56px;
-  }
-  .sem-place-tete {
-    top: 8px;
-    gap: 4px;
-    --jeu-p: 2px;
-    & .rp-jauge {
-      padding: 4px 10px;
-    }
-  }
-  .sem-creatures {
-    --jeu-p: 1.2px;
-  }
 }
 @media (min-width: 64rem) and (max-width: 99.99rem) {
   .sug-idee-tete {
@@ -3412,5 +3369,11 @@
   }
   .paris .sug-droite {
     margin-top: 14.5rem;
+  }
+}
+@media (min-width: 64rem) and (max-height: 47rem) {
+  /* Écran très bas : sous le bouton « Ouvrir », le nom du pas cacherait le Gaulois ; le bouton le dit déjà aux lecteurs d’écran. */
+  .chemin-scene .rp-etape:has(.jeu-btn) .rp-plaque {
+    display: none;
   }
 }
