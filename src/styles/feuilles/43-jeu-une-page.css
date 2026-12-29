@@ -165,7 +165,8 @@
 .bo-devant {
   display: none;
 }
-@media (min-width: 64rem) and (min-height: 40rem) {
+/* Dès 80 rem : plus étroite, la fiche à côté du booster se chevauche ; elle reste alors dessous, comme sur téléphone. */
+@media (min-width: 80rem) and (min-height: 40rem) {
   .bo-page #boutique-panneau {
     display: block;
     position: relative;
@@ -205,14 +206,25 @@
     top: 4.25rem;
     left: calc(50% + 11rem);
     width: min(33rem, calc(50% - 15rem));
-    max-height: calc(var(--une-page) - 6rem);
+    /* Jamais sur « Ouvrir » : sur un écran bas, la fiche défile dans son cadre. */
+    display: flex;
+    flex-direction: column;
+    max-height: calc(var(--une-page) - 14.75rem);
     margin: 0;
-    padding: 26px 18px 12px;
+    padding: 26px 18px 0;
     visibility: hidden;
     opacity: 0;
     translate: -18px 0;
     transition: opacity 0.16s, translate 0.2s cubic-bezier(0.2, 1.2, 0.4, 1), visibility 0s 0.18s;
     background: #0a1230f5;
+  }
+  /* La fiche est marine dans les deux thèmes : ses mots prennent toujours les couleurs du thème sombre. */
+  .bo-page #boutique-panneau .bst-fiche :is(.bst-fiche-dessin, .bst-fiche-infos, .bst-fiche-action) {
+    --ecriture: #f6f1e3;
+    color: var(--ecriture);
+    & .jeu-px > i {
+      background-image: var(--i-sombre);
+    }
   }
   .bo-page #boutique-panneau:has(.bo-devant:hover, .bo-devant:focus-visible, .bo-bande button:hover, .bo-devant[aria-pressed="true"]) .bst-fiche,
   .bo-page #boutique-panneau .bst-fiche:is(:hover, :focus-within) {
@@ -224,6 +236,10 @@
   .bo-page .bst-fiche-corps {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
+    min-height: 0;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    scrollbar-color: #c98f12 transparent;
   }
   .bo-page .bst-fiche-corps > :is(.album-declencheur, .bst-fiche-dessin) {
     grid-row: 4;
@@ -248,11 +264,38 @@
       translate: none;
     }
   }
+  /* Le prix et le compte du joueur côte à côte quand ils tiennent. */
+  .bo-page .bst-fiche-infos:not(.bst-fiche-suite) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 20px;
+  }
   .bo-page .bst-prix {
     margin: 0;
   }
+  /* Une seule rangée : la fiche s'arrête au-dessus de « Ouvrir ». */
+  .bo-page .bst-dedans {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    margin-bottom: 8px;
+    & li {
+      width: auto;
+      height: 40px;
+    }
+  }
+  /* « Voir le contenu » : un vrai bouton, qui s'éclaire. */
+  .bo-page .bst-fiche-dessin > .jeu-px {
+    padding: 9px 12px;
+    background: #18265e;
+    box-shadow: inset 0 0 0 2px #c98f12;
+  }
+  .bo-page .album-declencheur:is(:hover, [aria-expanded="true"]) .bst-fiche-dessin > .jeu-px {
+    background: #2a3f96;
+    box-shadow: inset 0 0 0 2px #ffd84a;
+  }
   .bo-page .bst-compte-du-joueur {
-    margin: 4px 0;
+    margin: 0;
   }
   .bo-page .bst-chances li {
     grid-template-columns: 34px minmax(0, 1fr) auto;

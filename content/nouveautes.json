@@ -1,6 +1,13 @@
 [
   {
     "date": "2026-12-29",
+    "kind": "corrige",
+    "rank": "minor",
+    "title": "Les boosters se lisent, le casino s'ouvre",
+    "body": "La fiche des boosters se lit en thème clair, « Voir le contenu » ouvre bien l'album, et une jauge montre les statères qui manquent. Le casino ne reste plus figé après une mise à jour du site."
+  },
+  {
+    "date": "2026-12-29",
     "kind": "nouveau",
     "rank": "staff",
     "title": "Une Direction toute neuve",

@@ -1021,6 +1021,13 @@ main:has(.album) {
 }
 .album {
   position: fixed;
+  /* L'album est un « popover » : ce que le navigateur lui donne d'office s'efface. */
+  inset: auto;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
   z-index: 70;
   display: flex;
   flex-direction: column;

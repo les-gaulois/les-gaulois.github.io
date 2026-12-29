@@ -168,7 +168,7 @@ export function CompteDuBooster({ prix, solde, auMoins = false }: { prix: number
 /** Le refus du serveur, dans une bulle, en lettres du site. */
 export function RefusDuBooster({ message }: { message: string | null }) {
   return message ? (
-    <p class="bst-refus jeu-bulle jeu-n9" role="alert" data-testid="boutique-refus">
+    <p class="bst-refus" role="alert" data-testid="boutique-refus">
       {message}
     </p>
   ) : null;
@@ -223,6 +223,35 @@ export function ResteEnPixels({ solde, testid }: { solde: number; testid?: strin
   );
 }
 
+/**
+ * Pourquoi le booster ne s'ouvre pas (plaque marine cernée d'or, 29 décembre 2026) : ce qui manque en pixels, la bourse en
+ * jauge vers le prix ; toute autre raison, en lettres du site.
+ */
+export function RaisonDuBooster({ raison, prix, solde, testid }: { raison: string; prix: number; solde: number; testid: string }) {
+  const manque = prix - solde;
+  if (manque <= 0 || raison !== `Il vous manque ${stateres(manque)}.`) {
+    return (
+      <p class="bst-raison" data-testid={`${testid}-raison`}>
+        {raison}
+      </p>
+    );
+  }
+  return (
+    <div class="bst-raison bst-manque" data-testid={`${testid}-raison`}>
+      <span class="sr-only">{raison}</span>
+      <span class="bst-manque-mots" aria-hidden="true">
+        <Px t="Il vous manque" couleur="creme" muet />
+        <PieceDuJeu />
+        <Px t={nombreEcrit(manque)} couleur="orvif" muet />
+      </span>
+      <span class="jeu-tube jeu-n9" aria-hidden="true">
+        <span class={`jeu-plein jeu-n9 ${solde > 0 ? "" : "jeu-plein-vide"}`} style={`--part:${Math.max(0, solde / prix)}`} />
+        <Px t={`${nombreEcrit(solde)} sur ${nombreEcrit(prix)}`} couleur="creme" relief="cerne" taille="petite" muet />
+      </span>
+    </div>
+  );
+}
+
 /** Une ligne des chances d'un booster : une rareté, les statères rendus, ou un lot de statères. */
 export type LigneDeChance =
   | { kind: "rarete"; rarete: string; chance: string | null; touteA?: string }
@@ -243,6 +272,7 @@ export function FicheDuBooster({
   prix,
   compte,
   gagnees = 0,
+  solde,
   raison,
   onOuvrir,
   lignes,
@@ -257,6 +287,8 @@ export function FicheDuBooster({
   prix: number;
   compte?: string | null;
   gagnees?: number;
+  /** La bourse du compte : ce qui manque se montre en jauge. */
+  solde: number;
   raison: string | null;
   onOuvrir: () => void;
   lignes: readonly LigneDeChance[] | null;
@@ -301,9 +333,7 @@ export function FicheDuBooster({
         </div>
         <div class="bst-actions bst-fiche-action">
           {raison ? (
-            <p class="bst-raison jeu-bulle jeu-n9" data-testid={`${testid}-raison`}>
-              {raison}
-            </p>
+            <RaisonDuBooster raison={raison} prix={prix} solde={solde} testid={testid} />
           ) : (
             <>
               <button type="button" class="jeu-btn jeu-n9" onClick={onOuvrir} data-testid={`${testid}-ouvrir`}>

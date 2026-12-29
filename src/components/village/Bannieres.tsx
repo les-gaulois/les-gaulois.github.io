@@ -54,6 +54,7 @@ export interface ProprietesDeLaFicheDesBannieres {
   lib: Lib;
   mes: MesBannieres & { pochette: NonNullable<MesBannieres["pochette"]> };
   possedees: ReadonlySet<string>;
+  solde: number;
   raison: string | null;
   gagnees: number;
   onOuvrir: () => void;
@@ -541,7 +542,7 @@ export function SectionDesBannieres({
         />
       )}
 
-      {pochette && !entiere && FicheDuBooster && <FicheDuBooster lib={lib} mes={{ ...mes, pochette }} possedees={possedees} raison={raisonPochette} gagnees={boostersGagnes} onOuvrir={() => setPochetteOuverte(true)} />}
+      {pochette && !entiere && FicheDuBooster && <FicheDuBooster lib={lib} mes={{ ...mes, pochette }} possedees={possedees} solde={soldeConnu} raison={raisonPochette} gagnees={boostersGagnes} onOuvrir={() => setPochetteOuverte(true)} />}
       {/* Sans la vitrine, qui le dit dans l'onglet « Bannière » : ce qui vient de se passer (trésor reçu, mis sur /gaulois). */}
       {!entiere && (
         <div class="banniere-avis" data-testid="bannieres-pochette-avis">

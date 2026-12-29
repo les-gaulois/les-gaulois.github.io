@@ -170,6 +170,9 @@ export function AlbumDePochette({ lireAlbum, nombre, nom, testid, entete, childr
 
   useLayoutEffect(() => {
     if (!ouvert) return;
+    // Au-dessus de toute la page : sans cela, une fiche posée sur la scène (décalée, coupée) emporterait l'album hors de l'écran.
+    // L'élément vient d'être posé : il n'est jamais déjà ouvert. Un vieux navigateur sans « popover » garde l'album d'avant.
+    panneau.current?.showPopover?.();
     placer();
     if (auClavier.current) panneau.current?.querySelector<HTMLElement>(".album-titre")?.focus();
   }, [ouvert]);
@@ -263,6 +266,7 @@ export function AlbumDePochette({ lireAlbum, nombre, nom, testid, entete, childr
           ref={panneau}
           id={id}
           class="album"
+          popover="manual"
           role="dialog"
           aria-labelledby={`${id}-titre`}
           onFocusOut={focusParti}
