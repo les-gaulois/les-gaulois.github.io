@@ -4,6 +4,7 @@ import { call, lireLesVocaux, SUPABASE_URL } from "../../lib/compte/api";
 import { usableImages } from "../../lib/compte/discord-images";
 import { galleryShown, LIMITS, messageBody, newField, newGalleryItem, nextKey, NO_IMAGE, type EmbedDraft, type ImageSlot, type MessageDraft } from "../../lib/compte/discord-message";
 import { ANNONCE_TEXTE_MAX, ANNONCE_TITRE_MAX, annonceDe, COULEURS, empeche, estVide, pageBlanche, prevenir, quiEstPrevenu, uneCarte, type Brouillon, type Prevenir } from "../../lib/compte/direction-messages";
+import { salonsFermes } from "../../lib/compte/direction-salons";
 import type { Vocal } from "../../lib/compte/direction-salons";
 import { fmtDate, fmtDateTime } from "../../lib/format";
 import { lireVocaux, type SalonDuClan } from "../../lib/vocaux";
@@ -95,7 +96,7 @@ export default function EcrireUnMessage() {
     mess({ texte: m.carte ? `Modèle « ${m.nom} » posé.` : "La page est blanche.", annuler: async () => atelier.changer(() => avant) });
   };
 
-  const problemes = empeche(v, SUPABASE_URL, canaux.map((x) => x.id), deja);
+  const problemes = empeche(v, SUPABASE_URL, canaux.filter((x) => x.ouvre).map((x) => x.id), deja);
   // Sur une page encore vide, rien n'est à corriger : le bouton attend, et dit pourquoi.
   const vide = estVide(v) || (!v.discord && !carte?.title && !carte?.description && !carte?.image);
   const partir = async () => {
@@ -416,16 +417,22 @@ function Bande({ images, choisies, onChoix, onAjout }: { images: readonly { url:
 /* ---------- Le salon ---------- */
 
 /** Les salons viennent du robot : leur nom est repris lettre pour lettre, émojis compris. */
-export function Canaux({ canaux, attend, choisi, onChoix }: { canaux: readonly { id: string; nom: string }[]; attend: boolean; choisi: string | null; onChoix: (id: string) => void }) {
+export function Canaux({ canaux, attend, choisi, onChoix }: { canaux: readonly { id: string; nom: string; ouvre: boolean }[]; attend: boolean; choisi: string | null; onChoix: (id: string) => void }) {
   const [q, setQ] = useState("");
   const vus = canaux.filter((x) => contient(x.nom, q));
+  const fermes = salonsFermes(canaux);
   return (
     <>
+      {fermes && (
+        <p class="d-fermes" role="status">
+          {fermes}
+        </p>
+      )}
       {canaux.length > 12 && <input type="search" aria-label="Chercher un salon" placeholder="Chercher un salon" value={q} onInput={(e) => setQ(e.currentTarget.value)} />}
       {vus.length > 0 ? (
         <div class="d-canaux" role="group" aria-label="Quel salon">
           {vus.map((x) => (
-            <button key={x.id} type="button" aria-pressed={x.id === choisi} onClick={() => onChoix(x.id)}>
+            <button key={x.id} type="button" aria-pressed={x.id === choisi} disabled={!x.ouvre} onClick={() => onChoix(x.id)}>
               {x.nom}
             </button>
           ))}

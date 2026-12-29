@@ -3325,6 +3325,17 @@
   border-color: var(--ecriture);
   background: #2b3c86;
 }
+.d-app .d-canaux button:disabled {
+  background: transparent;
+  border-color: var(--ligne);
+  color: var(--doux);
+  cursor: not-allowed;
+}
+.d-app .d-fermes {
+  margin: 0 0 .7rem;
+  color: var(--warn);
+  line-height: 1.45;
+}
 .d-app .d-trois3 {
   grid-template-columns: repeat(3,minmax(0,1fr));
 }

@@ -40,6 +40,8 @@ export interface Canal {
   id: string;
   nom: string;
   groupe: string | null;
+  /** Le robot peut y écrire. Faux : Discord ne lui donne pas le droit d'ouvrir ce salon. */
+  ouvre: boolean;
 }
 export interface Vocal {
   id: string;
@@ -72,13 +74,21 @@ const table = <X>(x: unknown, lire: (v: Record<string, unknown>) => X | null): P
     return lu ? [[k, lu]] : [];
   })) : {};
 
+/** Pourquoi des salons sont grisés, et quoi faire ; `null` : le robot peut écrire partout. */
+export function salonsFermes(canaux: readonly Pick<Canal, "ouvre">[]): string | null {
+  const n = canaux.filter((x) => !x.ouvre).length;
+  if (n === 0) return null;
+  const quoi = n === canaux.length ? "Le robot voit ces salons, mais n'a pas le droit d'y écrire." : "Salons grisés : le robot n'a pas le droit d'y écrire.";
+  return `${quoi} Dans Discord, ouvrez « Paramètres du serveur », « Rôles », « Le Gaulois », et cochez « Gérer les webhooks ». Rouvrez cette page deux minutes après.`;
+}
+
 /** La réponse de `get_direction_salons`. `null` : illisible. */
 export function lireSalons(brut: unknown): SalonsDeDiscord | null {
   if (!objet(brut) || brut["ok"] !== true) return null;
   return {
     releveLe: texte(brut["releve_le"]),
     bientot: brut["bientot"] === true,
-    canaux: nommes(brut["canaux"]).map((l) => ({ id: String(l["id"]), nom: String(l["nom"]), groupe: texte(l["groupe"]) })),
+    canaux: nommes(brut["canaux"]).map((l) => ({ id: String(l["id"]), nom: String(l["nom"]), groupe: texte(l["groupe"]), ouvre: l["ouvre"] === true })),
     vocaux: nommes(brut["vocaux"]).map((l) => ({ id: String(l["id"]), nom: String(l["nom"]), places: typeof l["places"] === "number" ? l["places"] : 0 })),
     roles: nommes(brut["roles"]).map((l) => ({ id: String(l["id"]), nom: String(l["nom"]) })),
     usages: table(brut["usages"], (v) => (typeof v["statut"] === "number" ? { canal: texte(v["canal"]), statut: v["statut"] } : null)),

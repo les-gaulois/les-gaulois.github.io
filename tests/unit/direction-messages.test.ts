@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { lireSalons, salonsFermes } from "../../src/lib/compte/direction-salons";
 import { annonceDe, cherchable, empeche, enAttente, etatSurDiscord, lireMessages, pageBlanche, prevenir, quiEstPrevenu, reprendre, sortDe, uneCarte, type Brouillon } from "../../src/lib/compte/direction-messages";
 
 const NOW = "2026-12-29T20:00:00Z";
@@ -70,5 +71,18 @@ describe("le brouillon", () => {
 
   it("garde le même choix de qui est prévenu, à l'aller et au retour", () => {
     for (const p of ["tous", "doux", "rien"] as const) expect(quiEstPrevenu(prevenir(p))).toBe(p);
+  });
+});
+
+describe("les salons où le robot ne peut pas écrire", () => {
+  it("lit le droit de chaque salon ; un droit absent n'est pas un droit", () => {
+    const lu = lireSalons({ ok: true, canaux: [{ id: "1", nom: "général", ouvre: true }, { id: "2", nom: "staff" }] })!;
+    expect(lu.canaux.map((x) => x.ouvre)).toEqual([true, false]);
+  });
+  it("dit la raison, et si c'est partout", () => {
+    expect(salonsFermes([{ ouvre: true }])).toBeNull();
+    expect(salonsFermes([])).toBeNull();
+    expect(salonsFermes([{ ouvre: true }, { ouvre: false }])).toMatch(/^Salons grisés.*Gérer les webhooks/);
+    expect(salonsFermes([{ ouvre: false }])).toMatch(/^Le robot voit ces salons, mais/);
   });
 });
