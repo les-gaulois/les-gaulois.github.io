@@ -3377,3 +3377,41 @@
     display: none;
   }
 }
+
+/* Les paris avec un vrai compte (29 décembre 2026) : tous les jetons sur la table, et des colonnes à la hauteur de ce qu'elles portent */
+.paris-jetons > legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+.paris-solde {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.875rem;
+}
+.paris-billet .paris-jetons > button[aria-disabled="true"] {
+  cursor: not-allowed;
+  & > i {
+    filter: grayscale(0.85) brightness(0.8);
+  }
+  & > span {
+    background: #3c3a36;
+    box-shadow: 0 0 0 2px #8a8272;
+  }
+  &:hover {
+    translate: none;
+  }
+}
+@media (min-width: 64rem) and (min-height: 40rem) {
+  .paris .sug-colonnes {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .paris .sug-colonne {
+    align-self: start;
+    max-height: 100%;
+    padding-bottom: 6px;
+  }
+}

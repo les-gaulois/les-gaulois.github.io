@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { lireTenue } from "../../lib/gaulois";
 import { petitBooster } from "../../lib/jeu/loterie-pieces";
+import { theatre } from "../../lib/jeu/scenes/theatre-de-la-loterie";
 import { jouer } from "../../lib/jeu/sons";
 import { reveillerLeSon, sonRevele } from "../../lib/jeu/sons-des-boosters";
 import { POCHETTES_GAGNEES, type LotDeLoterie, type MaLoterie, type PartDeLoterie } from "../../lib/village/contrat";
@@ -150,33 +151,11 @@ export function TheatreDeLaLoterie({ ma, nouveau, fronton, apresLaScene }: { ma:
       silhouettes.current = base.map((b) => enSilhouette(b, "#2a3f96"));
       ombres.current = base.map((b) => enSilhouette(b, "#050a22"));
     }
-    // Le fond, les rayures du mur, puis les deux poursuites.
-    const g = x.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, "#070c26");
-    g.addColorStop(1, "#233aa6");
-    x.fillStyle = g;
-    x.fillRect(0, 0, W, H);
-    x.fillStyle = "#ffffff08";
-    for (let i = 0; i < W; i += 26) x.fillRect(i, 0, 13, sol);
-    o.rayons(x, cx, sol - 96, W * 0.55, t * 0.5, s > FIN ? "#ffd23f" : "#5f86ff", 0.32, 18);
-    for (const k of [0, 1]) {
-      const X = k ? W - 8 : 8;
-      const d = k ? -1 : 1;
-      const a = Math.PI / 2 - d * (0.62 + 0.3 * Math.sin(t * 0.8 + k * 2));
-      const L = H * 1.6;
-      x.save();
-      x.globalCompositeOperation = "lighter";
-      const f = x.createLinearGradient(X, 0, X + Math.cos(a) * L, Math.sin(a) * L);
-      f.addColorStop(0, "#9fbfff70");
-      f.addColorStop(1, "#9fbfff00");
-      x.fillStyle = f;
-      x.beginPath();
-      x.moveTo(X, 0);
-      x.lineTo(X + Math.cos(a - 0.12) * L, Math.sin(a - 0.12) * L);
-      x.lineTo(X + Math.cos(a + 0.12) * L, Math.sin(a + 0.12) * L);
-      x.fill();
-      x.restore();
-    }
+    // Le même théâtre que la scène de l'accueil ; chaque gagnant y laisse un éclat de sa couleur.
+    theatre(
+      x, W, H, t, sol, o.fond, o.passant,
+      [1, 2, 3].map((r) => ({ X: cx + PLACE[r]! * (l + 2), Y: sol - HAUTEUR_DU_SOCLE[r]! - 40, c: METAL[r]!, a: passe && vainqueurs.has(r) && s > ARRIVEE[r]! ? 0.35 : 0 })),
+    );
     // Les billets en jeu tournent dans la salle ; au dernier gagnant, ils retombent.
     const n = Math.max(14, Math.min(70, total));
     for (let i = 0; i < n; i++) {
@@ -186,10 +165,6 @@ export function TheatreDeLaLoterie({ ma, nouveau, fronton, apresLaScene }: { ma:
       const z = Math.sin(an);
       o.spr(x, or ? o.ticket() : o.billet(), cx + Math.cos(an) * ra, H * 0.34 + Math.sin(an * 1.3 + i) * H * 0.24, { ay: 0.5, sx: Math.cos(t * 2.2 + i) * (or ? 0.7 : 1), sy: or ? 0.7 : 1, r: Math.sin(t + i) * 0.5, a: (z < 0 ? 0.4 : 0.95) * (passe ? 1 - doux(6, 7, s) * 0.7 : 1) });
     }
-    x.fillStyle = "#0a1238";
-    x.fillRect(0, sol, W, H - sol);
-    x.fillStyle = "#ffd23f";
-    x.fillRect(0, sol, W, 1);
     // Les trois cases : les participants y défilent, puis chaque gagnant s'y arrête.
     const h = 80;
     for (const r of [2, 3, 1]) {
@@ -252,26 +227,15 @@ export function TheatreDeLaLoterie({ ma, nouveau, fronton, apresLaScene }: { ma:
         const joie = passe && s > 2.8 && s < FIN ? Math.abs(Math.sin(t * 7 + i)) * 7 : Math.abs(Math.sin(t * 1.3 + i * 2 + k)) * 2;
         x.drawImage(ombres.current[(i * 2 + k) % ombres.current.length]!, Math.round(X - 24), Math.round(H - 34 - (i % 2) * 4 - joie));
       }
-    // Le rideau s'ouvre à l'arrivée, sa frange reste en haut.
+    // Le rideau s'ouvre à l'arrivée, et laisse voir ceux du théâtre.
     const ouvert = arrete() ? 1 : doux(0, 1.3, t);
-    const lr = Math.round(Math.max(W < 220 ? 7 : 22, (W / 2) * (1 - ouvert)));
+    const lr = Math.round((W / 2) * (1 - ouvert));
     for (let i = 0; i < lr; i++) {
       const v = Math.sin(i * 0.55 + Math.sin(t * 0.9) * 0.4);
       x.fillStyle = v > 0.55 ? "#d03048" : v > -0.3 ? "#a01a30" : "#6d0f20";
       const bas = H - 3 + Math.round(Math.sin(i * 0.5 + t) * 1.5);
       x.fillRect(i, 0, 1, bas);
       x.fillRect(W - 1 - i, 0, 1, bas);
-    }
-    x.fillStyle = "#b01c34";
-    for (let i = 0; i <= W / 20; i++) {
-      x.beginPath();
-      x.arc(i * 20 + 10, 7, 11, 0, Math.PI);
-      x.fill();
-    }
-    x.fillRect(0, 0, W, 8);
-    for (let i = 0; i <= W / 20; i++) {
-      x.fillStyle = "#ffd23f";
-      x.fillRect(i * 20 + 9, 18, 2, 3);
     }
     // Les sons du tirage, et ce que la scène a dévoilé.
     if (passe) {

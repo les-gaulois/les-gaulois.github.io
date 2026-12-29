@@ -178,7 +178,7 @@ export const village = (W, H, ecrans, passant) => {
   foyers.push([P(etroit ? 3.5 : 3.41), 1.5], [P(2.02) + 60, 0.7]); lans.push([P(2.08), P(3), sol - 96]);
   const plans = Array.from({ length: ecrans }, (_, n) => { const c = new Cases(W, H); for (const [u, l, f] of poses) { const X = P(u) - n * W; if (X + l + 40 > 0 && X - l - 40 < W) f(c, X); } terre(c, W, sol - 3, H, n * W); for (let i = 0; i < W / 6; i++) { const X = hasard(i, 95 + n) * W, h = 2 + hasard(i, 96) * 6; for (let j = 0; j < h; j++) c.px(X + S(j / 3 + i) * 1.4, sol - 3 - j, G.herbe[3 + (j > h / 2 ? 2 : 0)]); } return c.toile(); });
   const herbes = new Cases(large + W, 16); for (let i = 0; i < (large + W) / 3; i++) { const X = hasard(i, 98) * (large + W), h = 4 + hasard(i, 99) * 11; for (let j = 0; j < h; j++) herbes.px(X + S(j / 4 + i) * 2, 15 - j, G.herbe[(j > h * 0.6 ? 4 : 2) - (i % 2)]); } const devant = herbes.toile();
-  const troupe = Array.from({ length: etroit ? 3 : 4 }, (_, i) => passant(520 + i * 3));
+  const troupe = Array.from({ length: !passant ? 0 : etroit ? 3 : 4 }, (_, i) => passant(520 + i * 3));
   return (x, t, cam, allure) => {
     const C = R(cam * W); x.drawImage(nuit, 0, 0); etoiles(x, W, hz * 0.8, t, 26); x.drawImage(monts, -R(C * 0.14), 0); x.drawImage(loin, -R(C * 0.42), 0);
     const vu = (X, m = 60) => X - C > -m && X - C < W + m;
