@@ -16,7 +16,7 @@ const sante = { meta: loadMeta(), gazette: loadGazetteSendState() };
       <Direction client:only="preact" sante={sante} />
     ) : (
       <div class="wrap">
-        <h1 class="page-title">Direction</h1>
+        <h1 class="page-title" style="text-transform:none">Direction</h1>
         <NotOpen />
       </div>
     )

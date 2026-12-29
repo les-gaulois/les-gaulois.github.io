@@ -568,13 +568,13 @@ test("le bouton de l'en-tête passe du thème clair au thème sombre, et le choi
   expect(sombre.fond).toBe(rgbOf(sombre.barre));
   expect(sombre.schema).toBe("dark");
 
-  // Retenu : une autre page s'ouvre en sombre, à la Direction comme ailleurs.
-  for (const [chemin, fond] of [["/carte", "rgb(10, 18, 48)"], ["/direction", "rgb(10, 18, 48)"]] as const) {
+  // Retenu : une autre page s'ouvre en sombre, à la Direction comme ailleurs. En grande scène, c'est le paysage qui fait le fond.
+  for (const [chemin, fond] of [["/carte", "rgb(10, 18, 48)"], ["/direction", "rgba(0, 0, 0, 0)"]] as const) {
     await page.goto(chemin);
     const vu = await etat();
     expect(vu.mode, chemin).toBe("sombre");
     expect(vu.fond, chemin).toBe(fond);
-    expect(vu.fond, chemin).toBe(rgbOf(vu.barre));
+    expect(rgbOf(vu.barre), chemin).toBe("rgb(10, 18, 48)");
   }
 
   await page.getByRole("button", { name: "Thème sombre" }).click();
