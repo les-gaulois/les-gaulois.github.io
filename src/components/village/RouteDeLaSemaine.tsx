@@ -19,7 +19,9 @@ import { colonne, peindreLePays, portail, tempsQuIlFait, torche } from "./paysag
 const HAUT = 176;
 const DEPART = 20;
 /** Les cases de la place des créatures, au bout de la route. */
-const PLACE = 184;
+const PLACE = 212;
+/** D'une créature à l'autre : la place de son nom, ou de son bouton. */
+const ECART = 40;
 const PAS_AU_MOINS = 40;
 const JOURS_DE_MARCHE = Array.from({ length: JOURS - 1 }, (_, i) => i + 1);
 /** Les marches du socle : celle du milieu est la plus haute. */
@@ -83,7 +85,7 @@ export function RouteDeLaSemaine({
   const gaulois = useMemo(() => toileDe(tenue), [tenue]);
   const montrees: readonly string[] = s.creature ? [s.creature] : CREATURES;
   const betes = useMemo(() => montrees.map((id) => enToile(devoiler(tenue, id, s.creature ? 1 : part))), [tenue, part, s.creature, devoiler]);
-  const placeDe = (i: number): number => milieu + (montrees.length === 1 ? 0 : (i - 2) * 34);
+  const placeDe = (i: number): number => milieu + (montrees.length === 1 ? 0 : (i - 2) * ECART);
 
   useEffect(() => {
     // Sur téléphone, la route défile de côté : elle s'ouvre sur le Gaulois, ou sur les créatures à choisir.
@@ -148,7 +150,7 @@ export function RouteDeLaSemaine({
   const seul = s.creature ? modeleParId(s.creature) : null;
   return (
     <>
-      <div class="rp-haut sem-haut">
+      <div class="rp-haut chemin-haut sem-haut">
         <div class="rp-titre">
           <Px t="La semaine du guerrier" couleur="creme" relief="cerne" classe="rp-nom" muet />
           <h3 id="semaine-titre" class="sr-only">
@@ -164,13 +166,13 @@ export function RouteDeLaSemaine({
             </span>
           </span>
           <Etiquette t={`${s.jokers} ${s.jokers > 1 ? "jokers" : "joker"}`} ton={s.jokers > 0 ? "bleu" : "rouge"} dit={`${s.jokers} ${s.jokers > 1 ? "jokers" : "joker"} sur ${JOKERS}`} />
+          <p class="sem-mot" data-testid="semaine-mot">
+            {mot}
+          </p>
         </div>
-        <p class="sem-mot" data-testid="semaine-mot">
-          <Px t={mot} couleur="encre" plie dit={mot} />
-        </p>
         {avant && <BoutonDuJeu t="Ouvrir le booster d'avant" dit="Ouvrir le booster gagné dans une série d'avant" disabled={occupe} onClick={() => onOuvrir(avant)} testid="semaine-ouvrir-avant" />}
       </div>
-      <section class="rp-scene sem-scene" style={`--e:${e};--pas:${pas};--depart:${DEPART};--place:${PLACE}`} aria-labelledby="semaine-titre" data-testid="semaine">
+      <section class="rp-scene chemin-scene sem-scene" style={`--e:${e};--pas:${pas};--depart:${DEPART};--place:${PLACE};--ecart:${ECART}`} aria-labelledby="semaine-titre" data-testid="semaine">
         <canvas ref={toile} class="rp-toile" aria-hidden="true" />
         <div ref={defile} class="rp-defile" tabIndex={0} role="group" aria-label="Les jours gagnants">
           <ol class="rp-paliers">

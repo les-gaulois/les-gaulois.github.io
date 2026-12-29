@@ -1269,3 +1269,14 @@ button.loterie-jeu-case:disabled .loterie-jeu-mini {
   margin: 0 auto calc(8 * var(--jeu-p));
   font-size: 0.8125rem;
 }
+/* Sur le décor vert, dans les deux thèmes : une écriture claire. */
+:root:not([data-theme="rouge"]) .vitrine-jeu .vitrine-jeu-regle {
+  color: #eef2ff;
+  & > summary {
+    font-weight: 700;
+    color: #ffe27a;
+  }
+  & > p {
+    color: inherit;
+  }
+}
