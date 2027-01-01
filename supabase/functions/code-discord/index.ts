@@ -72,6 +72,7 @@ import { RETIRED_COMMANDS } from "./definitions.ts";
 
 import { BOOSTERS_COMMAND_NAME, BOOSTERS_PREFIX, boostersCommand, boostersInteraction, RAPPELS_TIC, rappelsTic } from "./boosters.ts";
 import { BILAN_COMMAND_NAME, BILAN_PREFIX, bilanCommand, bilanInteraction } from "./bilan.ts";
+import { RANGER_COMMAND_NAME, RANGER_PREFIX, rangerCommand, rangerInteraction } from "./ranger.ts";
 import { TICKET_PREFIX, TICKETS_COMMAND_NAME, ticketInteraction, ticketsCommand } from "./tickets.ts";
 import { CONCOURS_COMMAND_NAME, CONCOURS_PREFIX, concoursCommand, concoursImage, concoursInteraction, concoursTic } from "./concours.ts";
 import { MARCHE_PREFIX, marcheAnnonce, marcheInteraction, marcheTic } from "./marche.ts";
@@ -1491,12 +1492,14 @@ async function discordRoute(req: Request, deps: Deps): Promise<Response> {
     if (typeof customId === "string" && customId.startsWith(CONCOURS_PREFIX)) return concoursInteraction(interaction, deps);
     if (interaction["type"] === 3 && typeof customId === "string" && customId.startsWith(MARCHE_PREFIX)) return marcheInteraction(interaction, customId, sentAt, deps);
     if (interaction["type"] === 3 && typeof customId === "string" && customId.startsWith(BILAN_PREFIX)) return bilanInteraction(interaction, customId, deps);
+    if (interaction["type"] === 3 && typeof customId === "string" && customId.startsWith(RANGER_PREFIX)) return rangerInteraction(interaction, customId, deps);
     if (typeof customId === "string" && customId.startsWith(SUIVI_PREFIX)) return suiviInteraction(interaction, customId, sentAt, deps);
     return ephemeral(MESSAGES.unknown);
   }
   if (interaction["type"] === 2 && name === ROLES_COMMAND) return rolesCommand(interaction, sentAt, deps);
   if (interaction["type"] === 2 && name === BOOSTERS_COMMAND_NAME) return boostersCommand(interaction, sentAt, deps);
   if (interaction["type"] === 2 && name === BILAN_COMMAND_NAME) return bilanCommand(interaction, deps);
+  if (interaction["type"] === 2 && name === RANGER_COMMAND_NAME) return rangerCommand(interaction, deps);
   if (interaction["type"] === 2 && name === TICKETS_COMMAND_NAME) return ticketsCommand(interaction, deps);
   if ((interaction["type"] === 2 || interaction["type"] === 4) && name === CONCOURS_COMMAND_NAME) return concoursCommand(interaction, deps);
   // Le coffre du druide est arrêté : une de ses commandes, tapée avant que Discord l'ait retirée, reçoit cette réponse.

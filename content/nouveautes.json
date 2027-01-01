@@ -1,6 +1,13 @@
 [
   {
     "date": "2027-01-01",
+    "kind": "nouveau",
+    "rank": "staff",
+    "title": "/ranger, pour ranger les salons du Discord",
+    "body": "Les admins et le fondateur voient d'abord le plan, puis rangent les salons d'un clic. Aucun salon n'est supprimé, et un bouton remet tout comme avant."
+  },
+  {
+    "date": "2027-01-01",
     "kind": "ameliore",
     "title": "Un nouvel écran d'accueil pour Mon Gaulois",
     "body": "Votre Gaulois se tient sur son podium devant sa bannière, dans une clairière. Vos quêtes sont à gauche, et chaque partie du jeu a son ruban en images.",

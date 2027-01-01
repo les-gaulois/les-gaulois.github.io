@@ -115,6 +115,8 @@ export interface Role {
   permissions: bigint;
   managed: boolean;
   mentionable: boolean;
+  /** Le rôle d'un robot. Les autres rôles gérés par Discord (ceux qui boostent le serveur, les abonnés) ne l'ont pas. */
+  bot?: true;
 }
 
 export interface GuildChannel {
@@ -154,7 +156,7 @@ export function parseRoles(value: unknown): Role[] {
   return list(value).flatMap((item) => {
     const r = record(item);
     const id = text(r?.["id"]);
-    return SNOWFLAKE.test(id) ? [{ id, name: text(r?.["name"]).slice(0, 100), permissions: bits(r?.["permissions"]), managed: r?.["managed"] === true, mentionable: r?.["mentionable"] === true }] : [];
+    return SNOWFLAKE.test(id) ? [{ id, name: text(r?.["name"]).slice(0, 100), permissions: bits(r?.["permissions"]), managed: r?.["managed"] === true, mentionable: r?.["mentionable"] === true, ...(SNOWFLAKE.test(text(record(r?.["tags"])?.["bot_id"])) ? { bot: true as const } : {}) }] : [];
   });
 }
 

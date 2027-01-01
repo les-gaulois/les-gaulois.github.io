@@ -106,6 +106,10 @@ describe("le journal en clair", () => {
     expect(sentence(row("voice_channel_saved", {}, "Chef", null))).toBe("Chef a réglé le lien du salon vocal.");
     expect(sentence(row("voice_channel_cleared", {}, "Chef", null))).toBe("Chef a retiré le lien du salon vocal.");
     expect(categoryOf("discord_salon_saved")).toBe("settings");
+    expect(categoryOf("discord_rangement_fait")).toBe("settings");
+    expect(sentence(row("discord_rangement_fait", { salons: 21 }, "Chef", null))).toBe("Chef a rangé 21 salons du serveur Discord.");
+    expect(sentence(row("discord_rangement_remis", { salons: 1 }, "Chef", null))).toBe("Chef a remis comme avant 1 salon du serveur Discord.");
+    expect(sentence(row("discord_rangement_remis", {}, "Chef", null))).toBe("Chef a remis comme avant les salons du serveur Discord.");
     expect(categoryOf("discord_calls_saved")).toBe("settings");
     expect(categoryOf("stateres_don")).toBe("settings");
     expect(sentence(row("stateres_don", { montant: 1500 }, "Chef", "Brennos"))).toMatch(/^Chef a donné 1\s500 statères à Brennos\.$/);

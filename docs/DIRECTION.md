@@ -33,6 +33,7 @@ Ce document est découpé en parties depuis le 26 novembre 2026, pour qu'une ses
 - [Les rôles sur Discord](direction/20-les-roles-sur-discord.md)
 - [Les concours sur Discord](direction/21-les-concours-sur-discord.md)
 - [Le bilan du serveur](direction/21-2-le-bilan-du-serveur.md)
+- [Ranger le serveur](direction/21-3-ranger-le-serveur.md)
 - [Le coffre du druide](direction/22-le-coffre-du-druide.md)
   - [Le coffre en images](direction/23-le-coffre-en-images.md)
 - [Le village des Gaulois](direction/24-le-village-des-gaulois.md)

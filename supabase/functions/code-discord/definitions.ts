@@ -106,6 +106,12 @@ export const BOOSTERS_COMMAND = { name: "boosters", type: 1, description: "Poser
  */
 export const BILAN_COMMAND = { name: "bilan", type: 1, description: "Ce qu'on peut améliorer sur le serveur (admins et fondateur)", default_member_permissions: "32" } as const;
 
+/**
+ * /ranger (docs/direction/21-3-ranger-le-serveur.md) : range les salons du serveur Discord, après avoir montré ce qui change.
+ * Discord ne la montre qu'à qui peut « Gérer le serveur » (32) ; la fonction ne répond qu'aux admins et au fondateur du site.
+ */
+export const RANGER_COMMAND = { name: "ranger", type: 1, description: "Ranger les salons du serveur, ou tout remettre (admins et fondateur)", default_member_permissions: "32" } as const;
+
 /** Le concours à choisir, pour terminer, annuler ou remplacer un gagnant : proposé pendant la saisie. */
 const CONCOURS_OPTION = { type: 3, name: "concours", description: "Le concours : tapez le début de son titre, puis choisissez", required: true, autocomplete: true, max_length: 100 } as const;
 
@@ -158,4 +164,4 @@ export const CONCOURS_COMMAND = {
 export const RETIRED_COMMANDS = ["coffre", "perceurs", "indices", "indice", "help"] as const;
 
 /** Les commandes du serveur du clan : la fonction les crée ou les remet à jour, chacune à part (`inscription.ts`). */
-export const COMMANDS = [CODE_COMMAND, FICHE_COMMAND, CLAN_COMMAND, RECORDS_COMMAND, CARTE_COMMAND, GUIDE_COMMAND, RIVAL_COMMAND, MOI_COMMAND, GAULOIS_COMMAND, FEU_COMMAND, MACARTE_COMMAND, ROLES_COMMAND, TICKETS_COMMAND, BOOSTERS_COMMAND, CONCOURS_COMMAND, BILAN_COMMAND] as const;
+export const COMMANDS = [CODE_COMMAND, FICHE_COMMAND, CLAN_COMMAND, RECORDS_COMMAND, CARTE_COMMAND, GUIDE_COMMAND, RIVAL_COMMAND, MOI_COMMAND, GAULOIS_COMMAND, FEU_COMMAND, MACARTE_COMMAND, ROLES_COMMAND, TICKETS_COMMAND, BOOSTERS_COMMAND, CONCOURS_COMMAND, BILAN_COMMAND, RANGER_COMMAND] as const;

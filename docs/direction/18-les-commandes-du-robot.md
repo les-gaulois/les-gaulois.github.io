@@ -18,6 +18,7 @@ Choisies par le pilote le 12 novembre 2026 (« 1 à 6 », dans une liste de sept
 | `/feu` | Le grand feu du village (que le site ne montre plus depuis le 15 novembre 2026), de sa hauteur du moment (points rapportés au clan sur 7 jours), devant la place à l'heure de Paris, avec le logo du clan et l'heure du relevé (14 novembre 2026, voir « Le village des Gaulois », lot 7, et `docs/VILLAGE-MONDE.md`) | Lit `/village/monde.json` sur le site publié, dessine l'image (`feu.ts`, `grand-feu.ts`) |
 | `/macarte` | La carte animée de qui la tape, en GIF : celle de sa fiche, avec son Gaulois, sa bannière, sa finition, son familier et la couronne du champion (17 novembre 2026, voir « La commande /macarte ») | Reconnaît le membre comme `/moi`, lit `/cartes/index.json` sur le site publié, donne à Discord l'adresse du GIF (`macarte.ts`) |
 | `/bilan` | Ce qui peut être amélioré sur le serveur Discord, pour les admins et le fondateur du site seulement (29 décembre 2026, voir « Le bilan du serveur ») | Les images sans chiffre du site (`src/lib/bilan-images.ts`), où la fonction écrit les siens (`bilan.ts`, `bilan-gif.ts`) |
+| `/ranger` | Range les salons du serveur Discord, ou remet tout comme avant, pour les admins et le fondateur du site seulement (1er janvier 2027, voir « Ranger le serveur ») | Les salons et les rôles lus chez Discord (`ranger.ts`, le plan dans `rangement.ts`) |
 
 **Comment ça marche :**
 

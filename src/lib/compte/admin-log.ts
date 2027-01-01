@@ -74,6 +74,8 @@ const CATEGORIES: Record<string, LogCategory> = {
   discord_image_saved: "settings",
   discord_image_renamed: "settings",
   discord_image_removed: "settings",
+  discord_rangement_fait: "settings",
+  discord_rangement_remis: "settings",
   alliance_saved: "alliance",
   alliance_deleted: "alliance",
   alliance_friend_set: "alliance",
@@ -322,6 +324,13 @@ export function describe(row: LogRow, when: (iso: string) => string): LogLine {
       const name = textOf(details, "name");
       const from = textOf(details, "from");
       return { who, what: name && from ? `a renommé l'image « ${from} » en « ${name} » dans l'inventaire des messages Discord.` : "a renommé une image de l'inventaire des messages Discord." };
+    }
+    // /ranger, sur Discord : le nombre de salons seulement.
+    case "discord_rangement_fait":
+    case "discord_rangement_remis": {
+      const salons = details["salons"];
+      const combien = typeof salons === "number" && Number.isSafeInteger(salons) && salons > 0 ? fmtCount(salons, "salon") : "les salons";
+      return { who, what: row.action === "discord_rangement_fait" ? `a rangé ${combien} du serveur Discord.` : `a remis comme avant ${combien} du serveur Discord.` };
     }
     // La carte de l'alliance : les noms des alliances, des zones et des joueurs invités ; jamais le lien d'invitation, ni le texte d'un message.
     case "alliance_saved": {
