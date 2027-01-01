@@ -2,6 +2,8 @@
 
 Maquette en cinq séries, validée par le pilote le 29 décembre 2026 (« Oui, mets en ligne »). Aucune migration : seuls les écrans changent.
 
+Depuis le 1er janvier 2027, l'écran d'accueil du jeu n'est plus en tuiles : voir `55-l-accueil-du-jeu-1er-janvier-2027.md`. Les scènes et l'intérieur des parties restent.
+
 - **Le hall** (`HallVivant.tsx`) : chaque partie est une scène en cases. Au repos, une image ; elle joue sous le curseur ou au clavier (« ça fait une surcharge d'animations »), ou au milieu de l'écran sur un téléphone. Au centre, le Gaulois devant sa bannière mène au vestiaire. La case du duel dit « En développement » et ne s'ouvre pas ; l'adresse `#duel` ouvre encore le duel, pour les liens de Discord et les missions.
 - **Les dessins** : `src/lib/jeu/scenes/` (`scenes-du-hall.js`, `salle-du-casino.js`, leurs types dans `types.ts`), chargés à part par `chargerLesScenes`. Ils ne se servent que des dessins du jeu et de trois paysages (`public/paysages/scenes/`, tirés des nôtres). Une scène est un décor : elle n'affiche aucune donnée ; ce qui se lit est du vrai texte par-dessus.
 - **Une partie en grande scène** : `Theatre.tsx` (titre, scène, panneau à droite dès 900 px). Forge, vitrine, boosters, appel, pari, suggestions s'en servent ; le pass a sa route (`RouteDuPass.tsx`), la loterie son théâtre (`TheatreDeLaLoterie.tsx`).

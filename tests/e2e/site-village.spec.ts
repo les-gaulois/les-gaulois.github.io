@@ -209,10 +209,16 @@ test("les nouveautés du jeu paraissent en plaques au retour d'un joueur, et une
   await expect(vues).toHaveCount(plaques.length - 1);
   // Suivre une plaque la range, elle seule ; Échap range le reste.
   await vues.first().getByRole("link").click();
+  // Une plaque sans partie à ouvrir mène à la page Nouveautés, qui les marque toutes comme lues : on attend qu'elle l'ait fait.
+  const restent = plaques[1]!.ancre ? plaques.length - 2 : 0;
+  if (!plaques[1]!.ancre) {
+    await page.waitForURL("**/nouveautes*");
+    await expect.poll(() => page.evaluate((cle) => localStorage.getItem(cle), NOUVEAUTES_KEY)).not.toBe("2026-01-01/1");
+  }
   await page.goto("/village");
   await auHall();
-  await expect(vues).toHaveCount(plaques.length - 2);
-  if (plaques.length > 2) {
+  await expect(vues).toHaveCount(restent);
+  if (restent > 0) {
     await vues.first().getByRole("button").focus();
     await page.keyboard.press("Escape");
   }

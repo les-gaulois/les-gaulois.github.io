@@ -126,7 +126,7 @@ Le détail de chaque règle et son histoire : `docs/CARTE-DU-PROJET.md`, « Le v
 - Les cartes des cosmétiques : un seul modèle (`CarteDeCosmetique.tsx`, 28 nov. 2026), sans cadre, trois plans, l'objet seul en grand ; bannières couchées (`docs/design/41-…`).
 - Le dessin du pass (la bannière du membre pour seul décor, route de pavés, un booster par palier, piste repliée sur dix paliers).
 - La loterie, « le podium d'abord » : les trois cases des lots où le gagnant paraît devant sa bannière, la ligne des parts en ruban, sans or pour les billets achetés, et les règles dans un pli, pas en étiquettes en haut de l'écran.
-- Le hall vivant, scènes à la place des tuiles (`docs/design/49-…`) ; ni « Graver » ni « Ce soir je joue ».
+- L'accueil du jeu sans grosses cases (`docs/design/55-…`) ; ni « Graver » ni « Ce soir je joue ».
 - Les huit paysages animés derrière le jeu (15 minutes chacun) : pas de retour à la bannière et aux collines.
 - L'accueil et les pages en scènes (`docs/design/51-…`, `53-…`), sans guerrier ni promeneur.
 - /gaulois en GIF paysage avec niveau et flamme : ni image fixe seule, ni format en hauteur.

@@ -56,3 +56,4 @@ Ce document est découpé en parties depuis le 26 novembre 2026, pour qu'une ses
 - [Le jeu sur une page (29 décembre 2026)](design/52-le-jeu-sur-une-page-29-decembre-2026.md)
 - [Les pages en grandes scènes (29 décembre 2026)](design/53-les-pages-en-grandes-scenes-29-decembre-2026.md)
 - [La Direction en grandes scènes (29 décembre 2026)](design/54-la-direction-en-grandes-scenes-29-decembre-2026.md)
+- [L'accueil de « Mon Gaulois » en écran de jeu (1er janvier 2027)](design/55-l-accueil-du-jeu-1er-janvier-2027.md)

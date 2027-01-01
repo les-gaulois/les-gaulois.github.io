@@ -2,6 +2,17 @@
   {
     "date": "2027-01-01",
     "kind": "ameliore",
+    "title": "Un nouvel écran d'accueil pour Mon Gaulois",
+    "body": "Votre Gaulois se tient sur son podium devant sa bannière, dans une clairière. Vos quêtes sont à gauche, et chaque partie du jeu a son ruban en images.",
+    "link": {
+      "href": "/village",
+      "label": "Ouvrir Mon Gaulois"
+    },
+    "rank": "top"
+  },
+  {
+    "date": "2027-01-01",
+    "kind": "ameliore",
     "title": "Les boosters s'ouvrent en un clic",
     "body": "Touchez le paquet une fois : il se déchire et la carte se retourne toute seule. Un autre appui pendant l'animation la montre tout de suite.",
     "link": {

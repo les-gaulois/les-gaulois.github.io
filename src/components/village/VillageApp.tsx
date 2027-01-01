@@ -10,7 +10,8 @@ import Vestiaire from "../compte/Vestiaire";
 import MaCarte, { useCarteDuJoueur } from "../jeu/MaCarte";
 import { VersLeHall, type PartieDuJeu } from "../jeu/HallDuJeu";
 import { AmbianceDeLaPartie } from "../jeu/AmbianceDeLaPartie";
-import { EnTeteDeLaPartie, ScenesDuHall } from "../jeu/HallVivant";
+import { EnTeteDeLaPartie } from "../jeu/HallVivant";
+import { DecorDuLobby, MenuDuLobby, QuetesDuLobby, type Quete } from "../jeu/LobbyDuJeu";
 import { RessourcesDuJeu } from "../jeu/RessourcesDuJeu";
 import { ANCRE_MARCHE, RAYON_POCHETTES } from "../../lib/village/boutique-rayons";
 import { ANCRE_BANNIERES } from "../../lib/village/ecran-bannieres";
@@ -122,7 +123,7 @@ const PREFIXE = "village";
 const CLAN: readonly string[] = [ANCRE_ENSEMBLE, ANCRE_PARI, ANCRE_CONSEIL];
 
 /** Le hall vivant : les scènes, dans leur ordre, et les parties qui portent la leur en en-tête (les autres sont déjà une scène). */
-const SCENES: readonly string[] = [ANCRE_DUEL, RAYON_POCHETTES, ANCRE_CASINO, ANCRE_SENTIER, ANCRE_MARCHE, "forge", ANCRE_LOTERIE, "vitrine", ANCRE_ENSEMBLE, ANCRE_PARI, ANCRE_CONSEIL];
+const SCENES: readonly string[] = [ANCRE_DUEL, ANCRE_LOTERIE, RAYON_POCHETTES, ANCRE_SENTIER, ANCRE_CASINO, ANCRE_MARCHE, "forge", "vitrine", ANCRE_ENSEMBLE, ANCRE_PARI, ANCRE_CONSEIL];
 const AVEC_EN_TETE: readonly string[] = ["gaulois"];
 
 /** Un écran du jeu : un cadre en cases autour des parties d'avant, qui gardent leurs couleurs et toutes leurs fonctions. */
@@ -327,10 +328,10 @@ export default function VillageApp() {
     if (onglet.id === ANCRE_PARI && pronosticAPoser) return { ...onglet, count: { value: 1, text: "Ouvert", words: "pronostic de la semaine ouvert, pas encore posé" } };
     if (onglet.id === ANCRE_CONSEIL && aVoter > 0) return { ...onglet, count: { value: aVoter, words: `${aVoter} ${aVoter > 1 ? "votes" : "vote"} sans votre voix`, tone: "vif" } };
     if (onglet.id === ANCRE_CASINO && casinoNouveau) return { ...onglet, count: { value: 1, text: "Nouveau", words: "nouveau", tone: "vif" } };
-    if (onglet.id === ANCRE_SENTIER && attendent > 0) return { ...onglet, count: { value: attendent, words: `${attendent} ${attendent > 1 ? "objets" : "objet"} à prendre`, tone: "vif" } };
+    if (onglet.id === ANCRE_SENTIER && attendent > 0) return { ...onglet, count: { value: attendent, text: `${attendent} ${attendent > 1 ? "cadeaux" : "cadeau"}`, words: `${attendent} ${attendent > 1 ? "objets" : "objet"} à prendre`, tone: "vif" } };
     // Rien à prendre : la tuile du pass rappelle le jour de la semaine du guerrier, tant qu'il n'est pas gagné.
     if (onglet.id === ANCRE_SENTIER && rappel) return { ...onglet, count: { value: 1, text: rappel.court, words: rappel.mots } };
-    if (onglet.id === RAYON_POCHETTES && aOuvrir > 0 && !surLesPochettes) return { ...onglet, count: { value: aOuvrir, words: `${aOuvrir} ${aOuvrir > 1 ? "boosters offerts" : "booster offert"} à ouvrir`, tone: "vif" } };
+    if (onglet.id === RAYON_POCHETTES && aOuvrir > 0 && !surLesPochettes) return { ...onglet, count: { value: aOuvrir, text: `${aOuvrir} ${aOuvrir > 1 ? "offerts" : "offert"}`, words: `${aOuvrir} ${aOuvrir > 1 ? "boosters offerts" : "booster offert"} à ouvrir`, tone: "vif" } };
     if (onglet.id === "vitrine" && podium) return { ...onglet, count: { value: 1, text: "Top 3", words: `les trois premiers : ${podium.join(", ")}` } };
     if (onglet.id === ANCRE_LOTERIE) return { ...onglet, count: { value: 1, text: avantLeTirage, words: `tirage ${avantLeTirage === "ce soir" || avantLeTirage === "demain" ? avantLeTirage : `dans ${avantLeTirage}`}` } };
     return onglet;
@@ -338,6 +339,12 @@ export default function VillageApp() {
   // Les Gaulois des scènes : le premier de la vitrine d'abord, puis les suivants.
   const tenuesDuHall = [...tousLesGaulois].sort((x, y) => (x.rang ?? 99) - (y.rang ?? 99)).slice(0, 7).map((g) => g.tenue);
   const enTete = AVEC_EN_TETE.includes(active) ? parties.find((p) => p.id === active) : undefined;
+  // Les quêtes : ce qui attend le joueur, du plus pressé au moins pressé. L'appel a déjà son bouton dans la barre.
+  const quetes: Quete[] = [];
+  if (attendent > 0 && sentierVisible) quetes.push({ id: ANCRE_SENTIER, dessin: "sentier-fine", mot: attendent > 1 ? `Prendre ${attendent} cadeaux` : "Prendre mon cadeau" });
+  if (aOuvrir > 0) quetes.push({ id: RAYON_POCHETTES, dessin: "pochettes-fine", mot: aOuvrir > 1 ? `Ouvrir ${aOuvrir} boosters` : "Ouvrir mon booster" });
+  if (clanVisible && pronosticAPoser) quetes.push({ id: ANCRE_PARI, dessin: "pari-fine", mot: "Poser mon pari" });
+  if (clanVisible && aVoter > 0) quetes.push({ id: ANCRE_CONSEIL, dessin: "conseil-fine", mot: "Donner ma voix" });
   const dans = (ids: readonly string[]): PartieDuJeu[] => ids.flatMap((id) => parties.filter((p) => p.id === id));
   return (
     <div class="village" data-testid="village">
@@ -374,7 +381,8 @@ export default function VillageApp() {
                 nom={me.openfront_username ?? me.name ?? null}
                 insignesDeSaison={sentier.etat.kind === "pret" ? (sentier.etat.sentier.insignes ?? []) : []}
                 versLeVestiaire={() => ouvrir("gaulois")}
-                scenes={<ScenesDuHall parties={dans(SCENES)} gens={tenuesDuHall} onSelect={ouvrir} />}
+                quetes={<QuetesDuLobby quetes={quetes} onSelect={ouvrir} />}
+                decor={<DecorDuLobby gens={tenuesDuHall.slice(1, 3)} />} scenes={<MenuDuLobby parties={dans(SCENES)} gens={tenuesDuHall} onSelect={ouvrir} />}
               />
             )}
           </Partie>

@@ -129,6 +129,8 @@ export const FEUILLES: readonly { fichier: string; pages: typeof TOUTES | readon
   { fichier: "48-scene-fiche.css", pages: ["/membres/[id]"] },
   // La Direction (29 décembre 2026) : tout son dessin est dans ce morceau, sous `.d-app`.
   { fichier: "49-scene-direction.css", pages: ["/direction"] },
+  // L'accueil de « Mon Gaulois » en écran d'accueil de jeu (LobbyDuJeu.tsx).
+  { fichier: "50-jeu-lobby.css", pages: ["/village"] },
 ];
 
 /** Les morceaux qu'une page charge, dans l'ordre de la cascade. `route` : le motif de la page (`/membres/[id]`). */

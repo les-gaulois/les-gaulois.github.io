@@ -18,7 +18,8 @@ import InsigneDeSaison from "../village/InsigneDeSaison";
 import { InsignesDuDuelDuMembre } from "../village/duel-tableau/InsigneDuDuel";
 import type { InsigneDuPass } from "../../lib/village/contrat";
 import type { NomDeGrandeIcone } from "../../lib/jeu/icones";
-import { TuileDuVestiaire } from "./HallVivant";
+import { useArrivee } from "./HallVivant";
+import { HerosDuLobby } from "./LobbyDuJeu";
 import { Icone, Insigne, Px } from "./Pixels";
 
 /**
@@ -211,6 +212,8 @@ export default function MaCarte({
   nom,
   insignesDeSaison = [],
   versLeVestiaire,
+  quetes,
+  decor,
   scenes,
 }: {
   carte: CarteDuJoueur | null;
@@ -220,55 +223,64 @@ export default function MaCarte({
   /** Les insignes des saisons du pass dont le membre a pris le dernier palier (`get_mon_sentier`), le plus récent d'abord. */
   insignesDeSaison?: readonly InsigneDuPass[];
   versLeVestiaire: () => void;
+  /** Ce qui attend le joueur, sous ses chiffres (LobbyDuJeu.tsx). */
+  quetes?: preact.ComponentChildren;
+  /** La clairière, derrière tout. */
+  decor?: preact.ComponentChildren;
   /** Le hall : les scènes des parties (HallVivant.tsx), à côté de la carte et des chiffres. */
   scenes?: preact.ComponentChildren;
 }) {
   const { lu, relire } = useChiffres(pseudo);
+  const arrivee = useArrivee();
   const fond = carte?.banniere ? `--banniere:url("${basePath()}/bannieres/${carte.banniere}.png")` : undefined;
   const releve = lu !== "lecture" && lu.kind === "lus" ? lu.liste : null;
   return (
-    <div class="hv-hall" data-testid="ma-carte">
+    <div ref={arrivee} class="lb" data-testid="ma-carte">
+      {decor}
       {/* La carte, ses chiffres, puis les parties : l'ordre du téléphone et du clavier ; sur ordinateur, la carte est au milieu. */}
-      <TuileDuVestiaire nom={nom} onSelect={versLeVestiaire}>
-        {carte === null ? (
-          <Loading label="Lecture de votre carte…" />
-        ) : carte.tenue ? (
-          <CarteAnimee tenue={carte.tenue} fond={fond} finition={carte.finition} familier={carte.familier} classe="hv-moi-image" />
-        ) : null}
-        {/* Les insignes gagnés (saison du pass, duelliste de la semaine), dans le coin de la tuile ; sans aucun, rien. */}
-        <div class="hv-insignes" data-testid="ma-carte-insignes">
-          {insignesDeSaison.map((i) => (
-            <InsigneDeSaison key={i.saison} saison={i.saison} echelle={2} />
-          ))}
-          <InsignesDuDuelDuMembre echelle={2} />
-        </div>
-      </TuileDuVestiaire>
-      <section class="hv-chiffres" aria-labelledby="ma-carte-chiffres" data-testid="ma-carte-chiffres">
-        {/* Le titre ne s'affiche plus (demande du pilote, 28 novembre 2026) : les lecteurs d'écran l'entendent encore. */}
-        <h3 id="ma-carte-chiffres" class="sr-only">
-          Mes chiffres
-        </h3>
-        {lu === "lecture" ? (
-          <Loading label="Lecture de vos chiffres…" />
-        ) : lu.kind === "lus" ? (
-          <>
-            <MesChiffres c={lu.chiffres} utiliteLe={lu.utilite} />
-            {/* Plus de phrase sur la source (demande du pilote, 28 novembre 2026) : la date du relevé seule, qui doit rester
-                visible (CLAUDE.md, Données). */}
-            {releve && (
-              <p class="jeu-chiffres-note" data-testid="ma-carte-source">
-                Relevé du {fmtDateTime(releve)}
-              </p>
-            )}
-          </>
-        ) : lu.kind === "illisible" ? (
-          <Problem message="Les chiffres ne répondent pas pour l'instant." onRetry={relire} />
-        ) : (
-          <p class="jeu-carte-sans" data-testid="ma-carte-sans-chiffres">
-            {pseudo ? `Pas de chiffres : la liste du clan n'a pas de fiche publique au seul nom de « ${pseudo} », le pseudo de votre profil OpenFront lié.` : "Pas de chiffres : votre compte n'a pas encore de profil OpenFront lié."}
-          </p>
-        )}
-      </section>
+        <HerosDuLobby nom={nom} onSelect={versLeVestiaire}>
+          {carte === null ? (
+            <Loading label="Lecture de votre carte…" />
+          ) : carte.tenue ? (
+            <CarteAnimee tenue={carte.tenue} fond={fond} finition={carte.finition} familier={carte.familier} classe="hv-moi-image" />
+          ) : null}
+          {/* Les insignes gagnés (saison du pass, duelliste de la semaine), dans le coin de la tuile ; sans aucun, rien. */}
+          <div class="hv-insignes" data-testid="ma-carte-insignes">
+            {insignesDeSaison.map((i) => (
+              <InsigneDeSaison key={i.saison} saison={i.saison} echelle={2} />
+            ))}
+            <InsignesDuDuelDuMembre echelle={2} />
+          </div>
+        </HerosDuLobby>
+      <div class="lb-gauche">
+        <section class="hv-chiffres" aria-labelledby="ma-carte-chiffres" data-testid="ma-carte-chiffres">
+          {/* Le titre ne s'affiche plus (demande du pilote, 28 novembre 2026) : les lecteurs d'écran l'entendent encore. */}
+          <h3 id="ma-carte-chiffres" class="sr-only">
+            Mes chiffres
+          </h3>
+          {lu === "lecture" ? (
+            <Loading label="Lecture de vos chiffres…" />
+          ) : lu.kind === "lus" ? (
+            <>
+              <MesChiffres c={lu.chiffres} utiliteLe={lu.utilite} />
+              {/* Plus de phrase sur la source (demande du pilote, 28 novembre 2026) : la date du relevé seule, qui doit rester
+                  visible (CLAUDE.md, Données). */}
+              {releve && (
+                <p class="jeu-chiffres-note" data-testid="ma-carte-source">
+                  Relevé du {fmtDateTime(releve)}
+                </p>
+              )}
+            </>
+          ) : lu.kind === "illisible" ? (
+            <Problem message="Les chiffres ne répondent pas pour l'instant." onRetry={relire} />
+          ) : (
+            <p class="jeu-carte-sans" data-testid="ma-carte-sans-chiffres">
+              {pseudo ? `Pas de chiffres : la liste du clan n'a pas de fiche publique au seul nom de « ${pseudo} », le pseudo de votre profil OpenFront lié.` : "Pas de chiffres : votre compte n'a pas encore de profil OpenFront lié."}
+            </p>
+          )}
+        </section>
+        {quetes}
+      </div>
       {scenes}
     </div>
   );

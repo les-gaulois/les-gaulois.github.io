@@ -5,7 +5,7 @@ import { CarteDeCosmetique } from "../village/CarteDeCosmetique";
 import { cleDeLObjet } from "../../lib/village/fonds-objets";
 import type { LaSalleDuCasino, LesScenes, Outils, Pinceau, Scene } from "../../lib/jeu/scenes/types";
 import type { PartieDuJeu } from "./HallDuJeu";
-import { Etiquette, Px } from "./Pixels";
+import { Px } from "./Pixels";
 
 /**
  * Le hall vivant (maquette du 28 décembre 2026, validée le 29) : à la place des tuiles à icône, chaque partie du jeu est une
@@ -188,7 +188,7 @@ export const arrete = (): boolean => document.documentElement.classList.contains
  * seconde, que sous le curseur ou au clavier (demande du pilote, 28 décembre 2026 : « ça fait une surcharge d'animations »).
  * L'hôte est l'élément `data-hote` qui la porte : la tuile, l'en-tête ou la carte du joueur.
  */
-export function SceneVivante({ id, gens, enContinu = false, enGrand = false }: { id: string; gens: readonly Tenue[]; /** L'en-tête d'une partie : sa scène joue tant qu'elle est à l'écran. */ enContinu?: boolean; /** Sur l'accueil, en grand : la scène garde sa hauteur en cases, ses cases grossissent. */ enGrand?: boolean }) {
+export function SceneVivante({ id, gens, enContinu = false, enGrand = false, cases }: { id: string; /** La hauteur de la scène, en cases, dans un petit ruban. */ cases?: number; gens: readonly Tenue[]; /** L'en-tête d'une partie : sa scène joue tant qu'elle est à l'écran. */ enContinu?: boolean; /** Sur l'accueil, en grand : la scène garde sa hauteur en cases, ses cases grossissent. */ enGrand?: boolean }) {
   const toile = useRef<HTMLCanvasElement>(null);
   const boite = useRef<HTMLSpanElement>(null);
   const [carte, setCarte] = useState<{ nom: string; rarete: string; emplacement: keyof typeof OBJETS; objet: string } | null>(null);
@@ -206,7 +206,7 @@ export function SceneVivante({ id, gens, enContinu = false, enGrand = false }: {
     const x = c.getContext("2d")!;
     const peindre = (): void => {
       // La loterie (trois marches) et le duel (les barres de vie) gardent leur hauteur : 150 et 108 cases au moins.
-      const auHall = Math.min(c.clientWidth > 420 ? 3 : 2, id === "loterie" ? c.clientHeight / 150 : id === "duel" ? c.clientHeight / 108 : id === "gaulois" ? c.clientHeight / 78 : 3);
+      const auHall = cases ? c.clientHeight / cases : Math.min(c.clientWidth > 420 ? 3 : 2, id === "loterie" ? c.clientHeight / 150 : id === "duel" ? c.clientHeight / 108 : id === "sentier" && !enContinu ? c.clientHeight / 90 : id === "gaulois" ? c.clientHeight / 78 : 3);
       // En grand, une case fait un nombre entier de points de l'écran : la toile peut dépasser un peu, elle n'est jamais étirée.
       const dp = enGrand ? devicePixelRatio || 1 : 1;
       const [l, h] = enGrand ? [c.parentElement!.clientWidth * dp, c.parentElement!.clientHeight * dp] : [c.clientWidth, c.clientHeight];
@@ -371,7 +371,7 @@ export function SceneVivante({ id, gens, enContinu = false, enGrand = false }: {
       hote.removeEventListener("focusout", cesser);
       taille.disconnect();
     };
-  }, [id, cle, enContinu, enGrand]);
+  }, [id, cle, enContinu, enGrand, cases]);
   return (
     <span class="hv-scene" aria-hidden="true">
       <canvas ref={toile} />
@@ -385,7 +385,7 @@ export function SceneVivante({ id, gens, enContinu = false, enGrand = false }: {
 }
 
 /** Ouvre une partie du jeu depuis sa tuile. */
-function ouvrirDepuis(e: MouseEvent, ouvrirLaPartie: () => void): void {
+export function ouvrirDepuis(e: MouseEvent, ouvrirLaPartie: () => void): void {
     // La scène s'agrandit jusqu'à remplir l'écran, et la partie s'ouvre dessous. Sans cette fonction du navigateur, en pause ou
     // si l'appareil demande moins d'animations, la partie s'ouvre d'un coup.
     const el = e.currentTarget as HTMLElement;
@@ -399,63 +399,21 @@ function ouvrirDepuis(e: MouseEvent, ouvrirLaPartie: () => void): void {
     });
 }
 
-/**
- * La tuile du milieu : la bannière du joueur remplit la case avec les effets de sa finition, son Gaulois et son familier
- * devant, sans le format carte (demande du pilote, 28 décembre 2026) ; toute la tuile mène au vestiaire.
- */
-export function TuileDuVestiaire({ children, nom, onSelect }: { children: ComponentChildren; nom: string | null; onSelect: () => void }) {
-  return (
-    <div class="hv-tuile hv-moi" data-partie="gaulois">
-      {children}
-      {nom && <span class="hv-pseudo">{nom}</span>}
-      <span class="hv-nom">
-        <Px t="Vestiaire" couleur="creme" relief="cerne" muet />
-      </span>
-      <button type="button" class="hv-moi-ouvrir" onClick={(e) => ouvrirDepuis(e, onSelect)} data-testid="ma-carte-habiller">
-        <span class="sr-only">Le vestiaire : habiller mon Gaulois</span>
-      </button>
-    </div>
-  );
-}
 
-/** Une partie fermée le temps qu'on la refasse : sa scène joue encore, mais rien ne s'ouvre, et la case le dit. */
-function TuileFermee({ p, gens }: { p: PartieDuJeu; gens: readonly Tenue[] }) {
-  return (
-    <div class="hv-tuile hv-fermee" data-hote data-testid={`hall-${p.id}`} data-partie={p.id}>
-      <SceneVivante id={p.id} gens={gens} />
-      <span class="hv-nom">
-        <Px t={p.mot} couleur="creme" relief="cerne" muet />
-      </span>
-      <span class="hv-bientot">
-        <Px t="En développement" couleur="creme" relief="cerne" muet />
-      </span>
-      <span class="sr-only">{p.label} : en développement</span>
-    </div>
-  );
-}
-const FERMEES: readonly string[] = ["duel"];
-
-function Tuile({ p, gens, onSelect }: { p: PartieDuJeu; gens: readonly Tenue[]; onSelect: (id: string) => void }) {
-  const attente = p.count && p.count.value > 0 ? p.count : null;
-  return (
-    <button type="button" class="hv-tuile" data-hote data-testid={`hall-${p.id}`} data-partie={p.id} data-attend={attente?.tone === "vif" ? "" : undefined} onClick={(e) => ouvrirDepuis(e, () => onSelect(p.id))}>
-      <SceneVivante id={p.id} gens={gens} />
-      <span class="hv-nom">
-        <Px t={p.mot} couleur="creme" relief="cerne" muet />
-      </span>
-      <span class="sr-only">{p.label}</span>
-      {attente && <Etiquette t={attente.text ?? String(attente.value)} ton={attente.tone === "vif" ? "rouge" : "or"} dit={`, ${attente.words}`} classe="hv-attente" />}
-    </button>
-  );
-}
-
-/** Le hall : les scènes des parties, autour de la carte du joueur. */
-export function ScenesDuHall({ parties, gens, onSelect }: { parties: readonly PartieDuJeu[]; gens: readonly Tenue[]; onSelect: (id: string) => void }) {
-  return (
-    <nav class="hv-scenes" aria-label="Les parties du jeu" data-testid="hall-scenes">
-      {parties.map((p) => (FERMEES.includes(p.id) ? <TuileFermee key={p.id} p={p} gens={gens} /> : <Tuile key={p.id} p={p} gens={gens} onSelect={onSelect} />))}
-    </nav>
-  );
+let dejaArrive = false;
+/** À la première ouverture de la page, les cases du hall se posent l'une après l'autre ; jamais au retour d'une partie. */
+export function useArrivee() {
+  const hall = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (dejaArrive || arrete()) return;
+    dejaArrive = true;
+    const h = hall.current;
+    if (!h) return;
+    h.dataset.arrivee = "";
+    const fin = setTimeout(() => delete h.dataset.arrivee, 1100);
+    return () => clearTimeout(fin);
+  }, []);
+  return hall;
 }
 
 /** L'en-tête d'une partie : la même tuile qu'au hall, en large. */

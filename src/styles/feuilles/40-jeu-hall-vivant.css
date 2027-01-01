@@ -11,53 +11,6 @@
   /* Le filet d'une tuile : deux points de nuit, deux points d'or, une épaisseur dessous. */
   --hv-filet: 0 0 0 2px var(--hv-nuit), 0 0 0 4px var(--hv-or), 0 6px 0 2px var(--hv-nuit);
 }
-.hv-hall {
-  display: grid;
-  gap: var(--hv-ecart);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(9.5rem, auto);
-  width: 100%;
-  max-width: 116rem;
-  margin-inline: auto;
-}
-.hv-scenes {
-  display: contents;
-}
-.hv-tuile {
-  position: relative;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: var(--hv-nuit);
-  cursor: pointer;
-  box-shadow: var(--hv-filet);
-  transition:
-    transform 0.16s steps(4),
-    box-shadow 0.16s;
-}
-/* Ce qui attend : le filet passe à l'or clair, sans halo. */
-.hv-tuile[data-attend] {
-  --hv-or: #ffd23f;
-}
-@media (hover: hover) {
-  .hv-tuile:hover {
-    z-index: 3;
-    transform: translateY(-4px);
-    box-shadow:
-      0 0 0 2px var(--hv-nuit),
-      0 0 0 5px #ffe9a8,
-      0 14px 22px 2px #050a1ecc;
-  }
-}
-.hv-tuile:active {
-  transform: translateY(3px);
-}
-.hv-tuile:focus-visible,
-.hv-tuile:has(:focus-visible) {
-  z-index: 3;
-  outline: 3px solid var(--sur-couleur);
-  outline-offset: 6px;
-}
 .hv-scene {
   position: absolute;
   inset: 0;
@@ -82,80 +35,20 @@
 .hv-nom .jeu-px {
   --jeu-p: 2px;
 }
-.hv-attente {
-  position: absolute;
-  z-index: 3;
-  top: -10px;
-  right: -8px;
-}
 .hv-carte-tiree {
   position: absolute;
   left: 50%;
   top: 46%;
   visibility: hidden;
 }
-/* Le duel a ses barres de vie en bas : son nom monte en haut. */
-.hv-tuile[data-partie="duel"] {
-  grid-column: 1 / -1;
-}
-.hv-tuile[data-partie="duel"] .hv-nom {
-  inset: 0 0 auto;
-  padding: 14px 16px 34px;
-  background: linear-gradient(#0a1230b3, #0a123000);
-}
-
-/* Le duel, fermé le temps qu'on le refasse : la case ne s'enfonce pas et le dit au passage du curseur. */
-.hv-fermee {
-  cursor: default;
-}
-.hv-bientot {
-  position: absolute;
-  z-index: 3;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background:
-    repeating-linear-gradient(135deg, #ffd23f 0 14px, #0a1230 14px 28px) 0 0 / 100% 8px no-repeat,
-    repeating-linear-gradient(135deg, #ffd23f 0 14px, #0a1230 14px 28px) 0 100% / 100% 8px no-repeat,
-    #0a1230c4;
-  opacity: 0;
-  transition: opacity 0.18s steps(4);
-  pointer-events: none;
-}
-.hv-bientot .jeu-px {
-  --jeu-p: 3px;
-  justify-content: center;
-}
-@media (hover: hover) {
-  .hv-tuile.hv-fermee:hover {
-    transform: none;
-    box-shadow: var(--hv-filet);
-  }
-  .hv-fermee:hover .hv-bientot {
-    opacity: 1;
-  }
-}
-.hv-tuile.hv-fermee:active {
-  transform: none;
-}
-/* Sans curseur, le mot reste écrit. */
-@media (hover: none) {
-  .hv-bientot {
-    opacity: 1;
-    background-color: #0a12307a;
-  }
+/* Téléphone : les quêtes et les rubans passent avant les chiffres (50-jeu-lobby.css). */
+.hv-chiffres {
+  order: 1;
 }
 
 /* ---------- La tuile du milieu : la bannière du joueur, ses effets, son Gaulois et son familier ---------- */
-.hv-moi {
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-  grid-column: 1 / -1;
-  grid-row: span 3;
-}
 .hv-moi-image {
-  --px: 4.2px;
+  --px: 3.4px;
 }
 /* La carte animée sans son format : la face remplit la tuile, plus de coins, de liseré ni d'inclinaison. */
 :is(.hv-moi-image, .vj-pleine) {
@@ -186,7 +79,7 @@
   }
   /* Le sol, sous ses pieds : une ombre longue, pour qu'il soit posé dans le décor. */
   .podium-carte-gaulois {
-    bottom: 17%;
+    bottom: calc(var(--sol-de-la-tuile, 17%) + var(--sol, 0) * var(--px));
     transform: none;
     transform-style: flat;
   }
@@ -195,7 +88,7 @@
     position: absolute;
     left: -14%;
     right: -44%;
-    bottom: calc(var(--px) * -2);
+    bottom: calc(var(--px) * (-2 - var(--sol, 0)));
     height: calc(var(--px) * 6);
     background: radial-gradient(closest-side, #050a1ed9, #050a1e00);
   }
@@ -203,44 +96,23 @@
     filter: drop-shadow(0 0 1px #ffffffb0) drop-shadow(0 calc(var(--px) * 1) 0 #050a1e8c);
   }
   .podium-carte-familier {
-    right: auto;
-    left: calc(50% + var(--px) * 9);
-    bottom: calc(17% - var(--px) * 2 + var(--lever, 0) * var(--px) * var(--fe));
+    bottom: calc(var(--sol-de-la-tuile, 17%) + var(--lever, 0) * var(--px));
     transform: none;
     filter: drop-shadow(0 0 1px #ffffffb0) drop-shadow(0 calc(var(--px) * 1) 0 #050a1e8c);
   }
-}
-@media (hover: hover) {
-  .hv-moi:hover .podium-carte-gaulois {
-    animation-duration: 1.5s;
+  /* À plat, la profondeur ne range plus rien : la bête qui vole derrière et la monture passent sous le Gaulois. */
+  .podium-carte-gaulois {
+    z-index: 2;
   }
-}
-.hv-pseudo {
-  position: absolute;
-  z-index: 2;
-  inset: 0 0 auto;
-  padding: 12px 16px 30px;
-  background: linear-gradient(#0a1230c9, #0a123000);
-  color: var(--sur-couleur);
-  font-size: clamp(1.25rem, 1.7vw, 2rem);
-  font-weight: 800;
-  line-height: 1.1;
-  text-align: center;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-}
-.hv-moi .hv-nom {
-  justify-content: center;
-}
-.hv-moi-ouvrir {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  outline: none;
+  .podium-carte-familier {
+    z-index: 3;
+  }
+  .podium-carte-familier:is([data-derriere], [data-monture]) {
+    z-index: 1;
+  }
+  .podium-carte-fx-devant {
+    z-index: 4;
+  }
 }
 .hv-insignes {
   position: absolute;
@@ -414,48 +286,22 @@
 }
 
 @media (min-width: 48rem) {
-  .hv-hall {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-auto-rows: minmax(11.5rem, auto);
-  }
-  .hv-moi {
-    grid-column: 1 / span 2;
-    grid-row: 1 / span 2;
-  }
   .hv-chiffres {
     grid-column: 1 / span 2;
     grid-row: 3;
   }
-  .hv-tuile[data-partie="duel"] {
-    grid-column: 3 / span 2;
+  .hv-chiffres {
+    order: 0;
   }
 }
-/* Ordinateur : la carte au milieu, deux colonnes de scènes de chaque côté, tout dans l'écran. */
 @media (min-width: 64rem) {
-  .hv-hall {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.55fr) repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(3, minmax(0, 1fr));
-    grid-auto-rows: auto;
-    min-height: max(calc(100dvh - var(--jeu-barre-h) - 48px), 38rem);
-  }
-  .hv-moi {
-    grid-column: 3;
-    grid-row: 1 / span 2;
-  }
+  /* Le Gaulois, son arme et sa bête tiennent sur 59 cases (carte-familier-pose.ts) : rien ne sort de la tuile. */
   .hv-moi-image {
-    --px: clamp(4px, calc((min(100dvh, 62vw) - 200px) / 112), 9px);
+    --px: clamp(3px, min(100cqw / 59, 100cqh / 82), 11px);
   }
   .hv-chiffres {
-    grid-column: 3;
-    grid-row: 3;
-  }
-  .hv-tuile[data-partie="duel"] {
-    grid-column: 1 / span 2;
-  }
-}
-@media (min-width: 64rem) and (min-height: 50rem) {
-  .hv-moi .hv-nom .jeu-px {
-    --jeu-p: 3px;
+    padding: 12px 16px 8px;
+    gap: 10px;
   }
 }
 @media (min-width: 100rem) and (min-height: 58rem) {
@@ -469,7 +315,6 @@
     padding: 20px 26px 14px;
   }
 }
-
 /* ---------- La barre du jeu, dans la même matière que les tuiles ---------- */
 :root[data-ecran="jeu"] {
   --jeu-barre-h: 64px;
@@ -639,12 +484,15 @@
 
 /* Petite tablette, un appel en cours : le palier garde sa jauge et laisse son compte de points. */
 @media (min-width: 48rem) and (max-width: 55.99rem) {
+  /* Un appel en cours : le palier ne garde que son écu, comme au téléphone ; sa valeur reste lue au clavier. */
   .jeu-barre:has(.jeu-appel:not(:empty)) .hv-palier {
-    grid-template-columns: auto;
-    min-width: 0;
-  }
-  .jeu-barre:has(.jeu-appel:not(:empty)) .hv-palier small {
     display: none;
+  }
+  .jeu-barre:has(.jeu-appel:not(:empty)) {
+    gap: 8px;
+  }
+  .clan-barre-appel.jeu-btn {
+    padding: 0 var(--jeu-p);
   }
 }
 /* Un appel en cours partage la seconde rangée du téléphone : le palier n'y garde que son écu, sa valeur lue au clavier. */
@@ -691,51 +539,48 @@
 .hv-entete .hv-carte-tiree {
   zoom: 0.8;
 }
-.hv-entete .hv-attente {
-  zoom: 1.2;
-}
 /* Les couleurs : `--hv-teinte` pour les tuiles et le paysage, `--hv-vif` pour ce qui ressort. */
-:root[data-partie="pochettes"] {
+:is(:root, .lb-ruban)[data-partie="pochettes"] {
   --hv-teinte: #35157a;
   --hv-vif: #c08bff;
 }
-:root[data-partie="casino"] {
+:is(:root, .lb-ruban)[data-partie="casino"] {
   --hv-teinte: #6a0f22;
   --hv-vif: #ff8d9c;
 }
-:root[data-partie="sentier"] {
+:is(:root, .lb-ruban)[data-partie="sentier"] {
   --hv-teinte: #6b470c;
   --hv-vif: #ffd884;
 }
-:root[data-partie="marche"] {
+:is(:root, .lb-ruban)[data-partie="marche"] {
   --hv-teinte: #1c5a22;
   --hv-vif: #a6ea86;
 }
-:root[data-partie="forge"] {
+:is(:root, .lb-ruban)[data-partie="forge"] {
   --hv-teinte: #6b2413;
   --hv-vif: #ffab7d;
 }
-:root[data-partie="loterie"] {
+:is(:root, .lb-ruban)[data-partie="loterie"] {
   --hv-teinte: #6e1230;
   --hv-vif: #ff9db4;
 }
-:root[data-partie="vitrine"] {
+:is(:root, .lb-ruban)[data-partie="vitrine"] {
   --hv-teinte: #0f5a40;
   --hv-vif: #8be8c0;
 }
-:root[data-partie="ensemble"] {
+:is(:root, .lb-ruban)[data-partie="ensemble"] {
   --hv-teinte: #7a1c14;
   --hv-vif: #ffb08a;
 }
-:root[data-partie="pari"] {
+:is(:root, .lb-ruban)[data-partie="pari"] {
   --hv-teinte: #0f5866;
   --hv-vif: #8fe6ea;
 }
-:root[data-partie="conseil"] {
+:is(:root, .lb-ruban)[data-partie="conseil"] {
   --hv-teinte: #26369a;
   --hv-vif: #b4c3ff;
 }
-:root[data-partie="gaulois"] {
+:is(:root, .lb-ruban)[data-partie="gaulois"] {
   --hv-teinte: #5b2f14;
   --hv-vif: #ffcf9a;
 }
@@ -1304,12 +1149,7 @@
 }
 .vj-pleine {
   --px: var(--vj-px);
-}
-.vj-pleine .podium-carte-gaulois {
-  bottom: 13%;
-}
-.vj-pleine .podium-carte-familier {
-  bottom: calc(13% - var(--px) * 2 + var(--lever, 0) * var(--px) * var(--fe));
+  --sol-de-la-tuile: 13%;
 }
 .vestiaire-jeu .vj-emplacements {
   align-content: space-evenly;
@@ -1798,7 +1638,7 @@
 }
 
 /* Sur un fond toujours de nuit, l'écriture en pixels garde ses couleurs du thème sombre, dans les deux thèmes. */
-:is(.rp-cadre, .lt-theatre, .th-scene, .tr-titre, .sp .gt-tete, .cu-salle, .pj-mission, .vj-tete, .hv-tuile, .hv-entete, .jeu-parties .vj-mention) .jeu-px > i,
+:is(.rp-cadre, .lt-theatre, .th-scene, .tr-titre, .sp .gt-tete, .cu-salle, .pj-mission, .vj-tete, .hv-entete, .jeu-parties .vj-mention) .jeu-px > i,
 .jeu-parties .vj-mention > i {
   background-image: var(--i-sombre);
 }
