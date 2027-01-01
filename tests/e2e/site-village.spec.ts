@@ -106,6 +106,21 @@ test("« Mon Gaulois » laisse un visiteur ouvrir un booster d'essai, puis l'inv
   expect(appels).toEqual([]);
 });
 
+// Un seul appui (1er janvier 2027, demande du pilote : « il faut cliquer deux fois pour ouvrir ») : le paquet se déchire jusqu'au
+// bout, et la carte se retourne sans second appui.
+test("un booster s'ouvre en un seul appui, sans retourner la carte soi-même", async ({ page }) => {
+  await page.goto("/village");
+  await page.getByTestId("demo-ouvrir").click();
+  const fenetre = page.getByTestId("demo-fenetre");
+  // Le résultat ne s'écrit qu'une fois la carte retournée ; la carte, elle, est déjà prête, cachée.
+  const resultat = fenetre.getByText("Tirage d'exemple : cet objet n'est ni enregistré ni donné.");
+  await expect(resultat).toHaveCount(0);
+  // Le paquet respire sans cesse : Playwright n'attend pas qu'il soit immobile.
+  await fenetre.getByRole("button", { name: /scellé : l'ouvrir/ }).click({ force: true });
+  await expect(resultat).toBeVisible({ timeout: 15_000 });
+  await expect(fenetre.getByTestId("demo-tirage")).toBeVisible();
+});
+
 // « La boutique » (15 novembre 2026) : sa page est devenue, le même jour, un onglet de « Mon Gaulois », à la demande du
 // pilote. L'ancienne adresse y mène, sans aucun appel au serveur ; celle du marché (`#marche`) mène depuis le 29 novembre 2026
 // à « Le marché », sa partie à part ; depuis le 30 novembre 2026, la boutique retirée, /boutique mène au marché. Sans serveur,

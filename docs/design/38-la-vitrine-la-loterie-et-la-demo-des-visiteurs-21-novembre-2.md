@@ -13,7 +13,7 @@ D'après la maquette validée par le pilote, dessin de Claude Fable 5.2, feuille
   dans un `jeu-ecran-cadre`, les règles dans un pli). « Vos boosters de la semaine » : les sept jours du mardi au lundi
   (`semaineDesBoosters` de `src/lib/village/loterie.ts`), chacun avec son petit booster, fermé, ouvert, ou sa place vide.
   Un booster fermé s'ouvre par l'animation validée (`OuvertureDuBooster`, sorte `loterie`) : le serveur ouvre d'abord
-  (`ouvrir_booster_loterie`, qui tire le ticket d'or), puis le joueur ouvre le paquet et retourne la carte de ses billets ;
+  (`ouvrir_booster_loterie`, qui tire le ticket d'or), puis un appui du joueur ouvre le paquet et la carte de ses billets se retourne ;
   sans ticket d'or, la carte prend les couleurs et la lumière du commun ; avec, celles du légendaire. Jamais de nom de rareté
   sur cette carte. Depuis le soir du 21 novembre 2026 (« améliorer la page la loterie ») : un compte à rebours dessiné
   jusqu'au mardi 21 h 30 (`decompteDuTirage`), le podium de la toile en socles de pixels or, argent et bronze, les lots en

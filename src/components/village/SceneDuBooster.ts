@@ -1,9 +1,10 @@
 /**
  * La scène de l'ouverture d'un booster (21 novembre 2026), reprise de l'animation validée par le pilote (« c'est la pièce
  * la plus importante », « ça doit être le top du top »), sans rien en changer : le booster respire, une lumière filtre par sa
- * couture et annonce la vraie rareté, jamais plus haut ; le joueur tient, tire ou tape le paquet, qui penche, tremble et
- * craque couture par couture, puis cède ; la carte se pose face cachée et le joueur la retourne lui-même ; la fête suit la
- * rareté. Un commun s'ouvre en 2,4 s ; pendant le vol ou le retournement, un second appui montre la carte tout de suite.
+ * couture et annonce la vraie rareté, jamais plus haut ; un seul appui sur le paquet suffit (1er janvier 2027, demande du
+ * pilote) : il penche, tremble et craque couture par couture, puis cède ; la carte se pose face cachée, puis se retourne
+ * d'elle-même (le joueur peut la retourner plus tôt) ; la fête suit la rareté. Pendant le vol ou le
+ * retournement, un second appui montre la carte tout de suite.
  *
  * La scène ne tire rien : le serveur a déjà tiré, elle reçoit la carte à montrer (`CarteDeScene`). Ce que la démonstration
  * avait en plus (la main de cartes, la boîte, la carte en grand, les puces de rareté) ne vient pas sur le site.
@@ -52,6 +53,8 @@ export interface Scene {
 
 const CASE = 3;
 const GRAV = 1500;
+/** Le temps, en secondes, que la carte reste posée face cachée avant de se retourner d'elle-même. */
+const POSE = 0.4;
 const V_MAIN = [0, 0, 0.06, 0.16, 0.3, 0.44, 0.55];
 const R_MAIN = [0, 0, 0, 0.26, 0.38, 0.54, 0.64];
 const HALO_S = [0, 0.62, 0.72, 0.88, 1.02, 1.2, 1.35];
@@ -237,6 +240,8 @@ export function lancerLaScene(racine: HTMLElement, o: OptionsDeScene): Scene {
     plancher: 0,
     crans: 0,
     tenu: false,
+    /** Le paquet a reçu son appui : il s'ouvre jusqu'au bout, même relâché. */
+    ouvre: false,
     tempsTenu: 0,
     baseE: 0,
     grace: 0,
@@ -394,7 +399,7 @@ export function lancerLaScene(racine: HTMLElement, o: OptionsDeScene): Scene {
     }
     elCons.classList.add("bst-vu");
   }
-  const motDuPaquet = (): string => (calme() ? "Touche pour ouvrir" : "Tiens le paquet");
+  const motDuPaquet = (): string => "Touche pour ouvrir";
 
   /* ---------- Les éclats qui ont du poids : ils tombent, rebondissent et restent au fond de la scène ---------- */
   function bout(x: number, y: number, op: { type?: "bout" | "eclat"; ang?: number; ouv?: number; dx?: number; dy?: number; v0: number; v1: number; couls: readonly string[] }): void {
@@ -600,7 +605,7 @@ export function lancerLaScene(racine: HTMLElement, o: OptionsDeScene): Scene {
   /** Le paquet cède d'un coup : la bande s'envole, le papier vole, la carte jaillit dans un rai de lumière. */
   function rompre(): void {
     phase("vol");
-    S.tenu = false;
+    S.tenu = S.ouvre = false;
     S.gel = 0.07;
     secouer(1.6);
     son.sonDechire();
@@ -659,7 +664,6 @@ export function lancerLaScene(racine: HTMLElement, o: OptionsDeScene): Scene {
     c.el.tabIndex = 0;
     c.el.setAttribute("aria-label", "Carte face cachée : la retourner");
     if (document.activeElement === elPaquet || document.activeElement === scene) c.el.focus({ preventScroll: true });
-    consigne("Retourne la carte");
   }
   /** Le joueur retourne la carte ; les hautes raretés se font attendre sur la tranche, un trait de lumière à leur couleur. */
   function retourner(deja = false): void {
@@ -777,7 +781,7 @@ export function lancerLaScene(racine: HTMLElement, o: OptionsDeScene): Scene {
       S.vu = rangCarte;
       S.lumC = carte.lumiere;
       S.crans = 4;
-      S.tenu = false;
+      S.tenu = S.ouvre = false;
       elPaquet.hidden = true;
       creerCarteDeScene();
     }
@@ -824,8 +828,9 @@ export function lancerLaScene(racine: HTMLElement, o: OptionsDeScene): Scene {
       if (S.phase === "pret" || S.phase === "arrive") ouvrirCalme();
       return;
     }
-    if (S.phase !== "pret") return;
+    if (S.phase !== "pret" && S.phase !== "arrive") return;
     S.tenu = true;
+    S.ouvre = true;
     S.tempsTenu = 0;
     S.baseE = S.eff;
     S.traine = 0;
@@ -846,6 +851,7 @@ export function lancerLaScene(racine: HTMLElement, o: OptionsDeScene): Scene {
     // Un petit coup : une couture.
     if (performance.now() - S.appuiA < 190 && S.traine < 8 && S.phase === "pret") {
       S.eff = Math.min(1, S.eff + 0.25);
+      S.baseE += 0.25;
       S.rot.vit += (Math.random() * 2 - 1) * 70;
       S.ec.vit += 1.4;
     }
@@ -867,8 +873,10 @@ export function lancerLaScene(racine: HTMLElement, o: OptionsDeScene): Scene {
     if (S.phase === "vide") return;
     // --- ce qui se passe
     if (S.phase === "arrive" && S.tp > 0.45) phase("pret");
+    // La carte posée se retourne d'elle-même, sauf si le joueur la tient.
+    if (S.phase === "dos" && !S.prise && S.tp > POSE) retourner();
     if (S.phase === "pret") {
-      if (S.tenu) {
+      if (S.ouvre) {
         S.tempsTenu += dt;
         S.eff = Math.min(1, Math.max(S.eff, S.baseE + S.tempsTenu / 1.2, S.traine / 230));
         S.froisse += dt * (5 + S.eff * 22);
@@ -882,7 +890,7 @@ export function lancerLaScene(racine: HTMLElement, o: OptionsDeScene): Scene {
       while (S.phase === "pret" && S.crans < 4 && S.eff >= (S.crans + 1) / 4 - 1e-6) craquer();
       if (S.phase === "pret") {
         if (S.eff > 0) son.nappeMaj(S.eff);
-        else if (!S.tenu) {
+        else if (!S.ouvre) {
           son.nappeFin();
           if (!S.crans) consigne(motDuPaquet());
         }
@@ -891,7 +899,7 @@ export function lancerLaScene(racine: HTMLElement, o: OptionsDeScene): Scene {
     const u = S.phase === "pret" ? borne((S.eff - S.plancher) / 0.25) : 0;
     const c = S.carte;
     if (S.phase === "pret") {
-      S.tx.c = S.tenu ? borne(S.tirX * 0.1 + S.penche * 9, -27, 27) : 0;
+      S.tx.c = S.ouvre ? borne((S.tenu ? S.tirX * 0.1 : 0) + S.penche * 9, -27, 27) : 0;
       S.ty.c = S.tenu ? borne(S.tirY * 0.1, -21, 15) : 0;
       for (let j = 0; j < 4; j++) charn[j]!.c = j >= 4 - S.crans ? -(24 + (j - (4 - S.crans)) * 5) - u * 4 : j === 3 - S.crans ? -9 * u * u : 0;
     } else if (S.phase === "vol" && c) {
@@ -953,7 +961,7 @@ export function lancerLaScene(racine: HTMLElement, o: OptionsDeScene): Scene {
 
     // --- ce qu'on voit
     S.cv = vers(S.cv, S.eff, 14, dt);
-    S.libre = vers(S.libre, S.tenu ? 0 : 1 - 0.6 * S.cv, 8, dt);
+    S.libre = vers(S.libre, S.ouvre ? 0 : 1 - 0.6 * S.cv, 8, dt);
     for (let i = 0; i < 3; i++) S.lum[i] = vers(S.lum[i]!, S.lumC[i]!, 9, dtReel);
     const txt = S.lum.map(Math.round).join(",");
     if (txt !== S.lumTxt) {
@@ -981,12 +989,12 @@ export function lancerLaScene(racine: HTMLElement, o: OptionsDeScene): Scene {
     let auroreC = 0;
     let traitC = 0;
     if (S.crans < 4) {
-      const amp = CASE * (0.2 + 1.5 * cv) * Math.pow(u, 1.6) * (S.tenu ? 1 : 0.35);
+      const amp = CASE * (0.2 + 1.5 * cv) * Math.pow(u, 1.6) * (S.ouvre ? 1 : 0.35);
       const ec = S.ec.v * 0.1;
       const etire = 0.06 * cv * u;
       px = S.tx.v + amp * (Math.sin(T * 83) + Math.sin(T * 131 + 1)) * 0.5;
       py = Math.sin(T * 1.25) * 5 * S.libre + S.ty.v + amp * 0.6 * (Math.sin(T * 97 + 2) + Math.sin(T * 149)) * 0.5;
-      prz = Math.sin(T * 0.8) * 1.2 * S.libre + S.rot.v + (S.tenu ? borne(S.tirX * 0.02, -7, 7) + S.penche * 3 : 0) + 0.7 * u * cv * Math.sin(T * 71);
+      prz = Math.sin(T * 0.8) * 1.2 * S.libre + S.rot.v + (S.tenu ? borne(S.tirX * 0.02, -7, 7) : 0) + (S.ouvre ? S.penche * 3 : 0) + 0.7 * u * cv * Math.sin(T * 71);
       ex = 1 + ec * 0.6 - etire * 0.5 + cv * 0.02;
       ey = 1 - ec + etire + souffleB * 0.008 * S.libre;
       if (S.phase === "arrive") {
@@ -1175,11 +1183,11 @@ export function lancerLaScene(racine: HTMLElement, o: OptionsDeScene): Scene {
     if (fige || dt <= 0) return;
     S.semis += dt;
     if (S.phase === "pret") {
-      const cadence = S.tenu ? 0.035 / Math.max(0.15, S.cv) : S.crans ? 0.12 : 0.3;
+      const cadence = S.ouvre ? 0.035 / Math.max(0.15, S.cv) : S.crans ? 0.12 : 0.3;
       const yS = g.yP + S.flotte + S.ty.v - 104;
       while (S.semis > cadence) {
         S.semis -= cadence;
-        if (S.tenu && al() < 0.6) {
+        if (S.ouvre && al() < 0.6) {
           const an = al() * 6.283;
           const d = 150 + al() * 90;
           const x = g.cx + Math.cos(an) * d;
@@ -1382,7 +1390,7 @@ export function lancerLaScene(racine: HTMLElement, o: OptionsDeScene): Scene {
   }
 
   /* ---------- Les gestes ---------- */
-  elPaquet.setAttribute("aria-label", `${o.nomDuPaquet} scellé : tenir, tirer ou taper pour l'ouvrir`);
+  elPaquet.setAttribute("aria-label", `${o.nomDuPaquet} scellé : l'ouvrir`);
   elPaquet.addEventListener("pointerdown", (e) => {
     if (e.button > 0) return;
     try {
@@ -1511,20 +1519,20 @@ export function lancerLaScene(racine: HTMLElement, o: OptionsDeScene): Scene {
     if (avantSombre !== estSombre) {
       peindreFond();
       consigneVue = "";
-      if (elCons.classList.contains("bst-vu")) consigne(motDuPaquet());
+      if (elCons.classList.contains("bst-vu") && !S.ouvre) consigne(motDuPaquet());
       if (S.phase === "main") montrerTrouve(true);
     }
     if (calme()) {
       son.nappeFin();
-      S.tenu = false;
+      S.tenu = S.ouvre = false;
       if (S.phase === "vol" || S.phase === "dos" || S.phase === "tourne") passer();
       else {
         if (S.phase === "arrive") phase("pret");
-        if (S.phase === "pret" && !S.crans) consigne(motDuPaquet());
+        if (S.phase === "pret" && !S.ouvre) consigne(motDuPaquet());
         rendreFixe();
       }
     } else {
-      if (S.phase === "pret" && !S.crans) consigne(motDuPaquet());
+      if (S.phase === "pret" && !S.ouvre) consigne(motDuPaquet());
       relancer();
     }
   };

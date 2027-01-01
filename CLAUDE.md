@@ -122,7 +122,7 @@ Le détail de chaque règle et son histoire : `docs/CARTE-DU-PROJET.md`, « Le v
 
 ### Choix du pilote à ne pas refaire sans sa demande
 
-- L'ouverture des boosters (le serveur tire, le joueur ouvre le paquet et retourne une seule carte qui reste) : mouvement, lumières et sons.
+- L'ouverture des boosters (le serveur tire, un seul appui ouvre tout, l'unique carte se retourne et reste) : mouvement, lumières et sons.
 - Les cartes des cosmétiques : un seul modèle (`CarteDeCosmetique.tsx`, 28 nov. 2026), sans cadre, trois plans, l'objet seul en grand ; bannières couchées (`docs/design/41-…`).
 - Le dessin du pass (la bannière du membre pour seul décor, route de pavés, un booster par palier, piste repliée sur dix paliers).
 - La loterie, « le podium d'abord » : les trois cases des lots où le gagnant paraît devant sa bannière, la ligne des parts en ruban, sans or pour les billets achetés, et les règles dans un pli, pas en étiquettes en haut de l'écran.

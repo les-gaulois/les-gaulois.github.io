@@ -42,7 +42,7 @@ function useSon(): [boolean, () => void] {
 
 /**
  * L'ouverture d'un booster dans sa fenêtre (21 novembre 2026) : la scène validée par le pilote (`SceneDuBooster.ts`), où
- * le joueur ouvre lui-même le paquet et retourne la carte que le serveur a déjà tirée, et ses trois boutons : passer,
+ * un seul appui ouvre le paquet et la carte que le serveur a déjà tirée se retourne, et ses trois boutons : passer,
  * le son du jeu, la pause (la page derrière la fenêtre est inerte, sa pause ne s'atteint pas). Une fois la carte retournée,
  * `children` (la bourse et les actions) paraît dessous. Avec `carteFinale`, la carte détaillée de la chose reçue est la
  * carte même qui sort du paquet et se retourne (22 novembre 2026, demande du pilote : « qu'il n'y ait qu'une seule carte en

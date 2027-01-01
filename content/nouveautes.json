@@ -1,5 +1,15 @@
 [
   {
+    "date": "2027-01-01",
+    "kind": "ameliore",
+    "title": "Les boosters s'ouvrent en un clic",
+    "body": "Touchez le paquet une fois : il se déchire et la carte se retourne toute seule. Un autre appui pendant l'animation la montre tout de suite.",
+    "link": {
+      "href": "/village",
+      "label": "Ouvrir Mon Gaulois"
+    }
+  },
+  {
     "date": "2026-12-29",
     "kind": "ameliore",
     "title": "Vos Gaulois portent les cartes",
