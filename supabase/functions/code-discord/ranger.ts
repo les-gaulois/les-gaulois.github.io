@@ -328,13 +328,19 @@ async function remettre(deps: Deps, s: Serveur, avant: NonNullable<ReturnType<ty
   const echecs: Echec[] = [];
   // Le robot s'arrête d'abord : plus de salut, de panneau ni de vocal dans des salons qui repartent.
   if (!(await noter(deps, "salons_lieux_noter", { p_lieux: {} }))) echecs.push({ nom: "la liste des salons du robot", attendre: false });
-  // Un webhook part avec son salon : il revient chez lui avant. Disparu, il n'y a rien à ramener.
+  const existe = new Map(s.salons.map((c) => [c.id, c]));
+  // Un webhook part avec son salon : il revient chez lui avant. Disparu, il n'y a rien à ramener ; son salon d'avant supprimé à
+  // la main (info-site-gal, 2 janvier 2027), il reste dans le panel, qui reste avec lui.
+  let sansRetour = false;
   for (const [cle, de] of Object.entries(crees)) {
     if (!cle.startsWith(WEBHOOK)) continue;
+    if (!existe.has(de)) {
+      sansRetour = true;
+      continue;
+    }
     const r = await deps.discord("PATCH", `/webhooks/${cle.slice(WEBHOOK.length)}`, { body: { channel_id: de }, reason: RAISON });
     if (!reussi(r) && r?.status !== 404) echecs.push({ nom: "un webhook", attendre: r?.status === 429 });
   }
-  const existe = new Map(s.salons.map((c) => [c.id, c]));
   const roles = new Set(s.roles.map((r) => r.id));
   let faits = 0;
   for (const [id, a] of avant.salons) {
@@ -363,6 +369,10 @@ async function remettre(deps: Deps, s: Serveur, avant: NonNullable<ReturnType<ty
   for (const lieu of SALONS_CREES) {
     const c = existe.get(crees[lieu] ?? "");
     if (!c) continue;
+    if (sansRetour && lieu === "panel") {
+      gardees.push(`« ${simple(c.name)} » reste : les demandes d'adhésion y arrivent.`);
+      continue;
+    }
     const lus = await deps.discord("GET", `/channels/${c.id}/messages?limit=100`);
     // Un message d'un autre que le robot (un joueur, une demande d'adhésion), ou trop pour tout lire : il reste.
     if (lus?.status !== 200 || !Array.isArray(lus.body) || echecs.some((e) => e.nom === "un webhook")) echecs.push({ nom: c.name, attendre: false });

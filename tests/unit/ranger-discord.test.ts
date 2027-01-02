@@ -354,6 +354,34 @@ describe("/ranger, tapée sur Discord", () => {
     expect(etatDes(m.salons())).toEqual(etatDes(salonsDuClan()));
   });
 
+  it("garde le panel et ses demandes si leur salon d'avant a été supprimé à la main", async () => {
+    const { base, rpc } = fausseBase();
+    const demandes = id(972);
+    const m = fauxDiscord(rpc, { webhooks: { [demandes]: "info-site-gal" } });
+    const avant = m.salon("info-site-gal").id;
+    base.demandes = { ok: true, partage: false, webhook: demandes, canal: avant };
+    await taper(m, "faire");
+    m.salons().splice(m.salons().findIndex((c) => c.id === avant), 1);
+    await taper(m, "remettre");
+    expect(m.ou(demandes)).toBe("🛎️│panel");
+    expect(m.dernier()).toContain("Tout est remis comme avant");
+    expect(m.dernier()).toContain("« panel » reste : les demandes d'adhésion y arrivent");
+    expect(m.salons().some((c) => c.name.endsWith("créer-ton-vocal"))).toBe(false);
+  });
+
+  it("passe opl de « À la demande » à Textuel sur un serveur déjà rangé, avec les mêmes lecteurs", async () => {
+    const m = fauxDiscord(fausseBase().rpc);
+    await taper(m, "faire");
+    const ancienne = m.salons().find((c) => c.type === 4 && c.name === "opl")!;
+    ancienne.name = "🗂️ → À la demande";
+    m.salon("│opl").parent_id = ancienne.id;
+    const lecteurs = () => Object.values(ROLES).map((r) => voit(lire(m.salons()), m.salon("│opl").id, [r]));
+    const avant = lecteurs();
+    await taper(m, "faire");
+    expect(m.salons().find((c) => c.id === m.salon("│opl").parent_id)!.name).toBe("💬 → Textuel");
+    expect(lecteurs()).toEqual(avant);
+  });
+
   it("dit ce qui reste à faire quand un message ne peut pas suivre", async () => {
     const { base, rpc } = fausseBase();
     base.demandes = { ok: true, partage: true, webhook: null, canal: id(1) };

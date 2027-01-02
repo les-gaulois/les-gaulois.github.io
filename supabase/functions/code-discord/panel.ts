@@ -101,14 +101,14 @@ export function pageDuPanel(demandes: number, tickets: number): Page {
 }
 
 /** Le bouton opl ne menait qu'à un salon déjà visible : retiré (question du pilote, 2 janvier 2027). La base le compte encore. */
-const SANS_OPL = false;
+const OPL_MONTRE = false;
 
 /** Pose le panneau dans ce salon, ou remet à jour celui qui y est. */
 export async function poserPanel(salon: string, deps: Deps, enBas = false): Promise<boolean> {
   const salons = await lireLesSalons(deps);
   if (!salons) return false;
   const tickets = enAttente(salons);
-  const r = await deps.rpc("panel_compter", { p_tickets: tickets, p_opl: SANS_OPL });
+  const r = await deps.rpc("panel_compter", { p_tickets: tickets, p_opl: OPL_MONTRE });
   if (r?.["ok"] !== true) return false;
   const pose = await poserPanneau("panel", salon, pageDuPanel(Number(r["demandes"]), tickets), deps, enBas);
   if (!pose) await deps.rpc("panel_refaire", {});
@@ -130,7 +130,7 @@ export async function panelTic(deps: Deps): Promise<void> {
   const categorie = salons.find((c) => c["id"] === lieux.panel_categorie && c["type"] === 4);
   const nom = typeof categorie?.["name"] === "string" ? categorie["name"] : null;
   const tickets = enAttente(salons);
-  const r = await deps.rpc("panel_compter", { p_tickets: tickets, p_opl: SANS_OPL, p_nombre: nom === null ? null : Number(NOMBRE.exec(nom)?.[1] ?? 0) });
+  const r = await deps.rpc("panel_compter", { p_tickets: tickets, p_opl: OPL_MONTRE, p_nombre: nom === null ? null : Number(NOMBRE.exec(nom)?.[1] ?? 0) });
   if (r?.["ok"] !== true) return;
   const demandes = Number(r["demandes"]);
   const total = demandes + tickets;
