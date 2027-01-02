@@ -95,15 +95,19 @@ export function resumeDuPlan(plan: Plan, aFinir = false): string {
   ].map((l) => `⚠️ ${l}.`);
   if (estRange(plan)) return [aFinir ? "🔧 **Les salons sont rangés, mais le robot ne sait pas encore où poser ses panneaux**. Cliquez « Ranger » pour finir." : "✅ **Le serveur est rangé**", ...reserves].join("\n");
   const archives = vers(plan, "archives").length;
-  const clan = vers(plan, "clan").length;
+  const clan = vers(plan, "clan").filter((c) => !c.sort).length;
+  const sortis = plan.changements.filter((c) => c.sort);
+  const redevenus = plan.changements.filter((c) => c.redevient);
   const caches = plan.changements.filter((c) => c.cache === "membres").length;
   const { avant, apres } = plan.comptes;
   return [
     ...(archives > 0 ? [`📦 **${pluriel(archives, "salon part", "salons partent")} aux archives**, cachées aux membres.`] : []),
     ...(clan > 0 ? [`🛖 **${pluriel(clan, "salon va", "salons vont")} dans « ${CATEGORIES.clan.dit} »**.`] : []),
+    ...(sortis.length > 0 ? [`📤 **${pluriel(sortis.length, "salon sort", "salons sortent")} des archives** : ${sortis.map((c) => simple(c.nom ?? c.avant.nom)).join(", ")}.`] : []),
+    ...redevenus.map((c) => `✏️ **${simple(c.avant.nom)} redevient ${simple(c.nom!)}**.`),
     ...(caches > 0 ? [`👁️ **${pluriel(caches, "salon se cache", "salons se cachent")} aux visiteurs**, pas aux membres.`] : []),
     ...(plan.neufs.length > 0 ? [`✨ **${pluriel(plan.neufs.length, "salon naît", "salons naissent")}** : ${plan.neufs.map((n) => simple(n.nom)).join(", ")}.`] : []),
-    ...(archives + clan + caches + plan.neufs.length === 0 ? ["🧹 **Il reste des noms, un ordre ou des droits à reprendre**."] : []),
+    ...(archives + clan + sortis.length + redevenus.length + caches + plan.neufs.length === 0 ? ["🧹 **Il reste des noms, un ordre ou des droits à reprendre**."] : []),
     ...(plan.outils ? [`🔧 Le robot reçoit le rôle « ${ROLE_DU_ROBOT} », pour continuer sans « Administrateur ».`] : []),
     `Un visiteur verra ${apres.nouveau} salons au lieu de ${avant.nouveau}, un membre ${apres.membre} au lieu de ${avant.membre}.`,
     ...comptentComme("membres", plan.roles.membres),
@@ -440,7 +444,7 @@ async function preparer(deps: Deps, hook: string, qui: string, quoi: Quoi): Prom
     return repondre(deps, hook, finMessage(true, faits, echecs, [...gardees, ...(echecs.length === 0 ? [A_RETIRER] : [])]));
   }
 
-  const plan = faireLePlan(lu.serveur, lu.robot);
+  const plan = faireLePlan(lu.serveur, lu.robot, lireAvant(etat["avant"])?.salons);
   const aFinir = estRange(plan) && (await resteAFinir(plan, deps));
   if (quoi !== "faire" || (estRange(plan) && !aFinir)) return repondre(deps, hook, planMessage(plan, etat["a_remettre"] === true, quoi === "detail", aFinir));
   const commence = await deps.rpc("ranger_commencer", { p_discord: qui, p_avant: photo(lu.serveur, plan) });

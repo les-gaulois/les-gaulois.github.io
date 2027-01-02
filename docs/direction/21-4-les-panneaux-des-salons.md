@@ -4,9 +4,11 @@
 
 Maquette « Le Discord rangé » validée le 1er janvier 2027. Un salon qui sert à faire quelque chose ne porte qu'un message du robot : une image et des boutons. Sept panneaux : rôles, tickets, boosters, opl, classement, créer-ton-vocal et panel.
 
-- **Ils se posent seuls** : `/ranger` note où chacun habite (`internal.salons_lieux`). Le réveil en pose ou en remet un par minute, à tour de rôle (`poserUnPanneau`). Un panneau effacé à la main revient donc de lui-même.
+- **Ils se posent seuls** : `/ranger` note où chacun habite (`internal.salons_lieux`). Le réveil en pose ou en remet un par minute, à tour de rôle (`poserUnPanneau`). Un panneau effacé à la main ne revient pas : `/panneau` le remet. Seul le classement revient de lui-même, dès qu'il change.
 - **`/panneau`** en pose un dans le salon où on la tape, et il y habite désormais. Elle remplace `/roles` et `/boosters` ; `/tickets` reste, pour choisir la catégorie, le journal et le rôle prévenu. Il faut « Gérer le serveur ».
-- **Jamais deux** : la base note où est chaque panneau (`internal.salons_panneaux`). Il se modifie sur place, et l'ancien s'efface s'il change de salon. La première fois, le robot retire aussi son vieux panneau du même genre, et aucun autre message.
+- **Jamais deux** : la base note où est chaque panneau (`internal.salons_panneaux`). Il se modifie sur place, et l'ancien s'efface s'il change de salon. À chaque pose (rôles, boosters, opl, classement, panel), le robot retire aussi du salon ses autres panneaux du même genre, et aucun autre message.
+- **Toujours en bas** : sous opl arrivent les annonces, sous le panel les demandes. Toutes les dix minutes, le robot regarde si un message a caché l'un d'eux, ou celui des boosters ; si oui, il le reposte tout en bas sans notifier, puis efface l'ancien (`redescendreUnPanneau`). Après un message écrit par quelqu'un, il attend dix minutes de calme.
+- **Des boutons de la même largeur** : des espaces invisibles des deux côtés (`memeLargeur`). Discord ne dit pas ses largeurs : la table des lettres est calée sur des boutons mesurés sur une capture.
 - **Les anciens panneaux** encore affichés marchent toujours.
 - **L'image** est un GIF de 1 200 points que la fonction dessine elle-même (`atelier/`) : un des huit paysages du jeu, de vrais Gaulois, un titre sur le ruban. Elle n'écrit jamais ce que dit un bouton. Si le dessin échoue, le message part sans elle.
 - **Une réponse à un clic** n'est vue que par qui a cliqué, avec son image et son Gaulois. Les refus sont en texte seul.

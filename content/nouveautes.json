@@ -1,6 +1,13 @@
 [
   {
     "date": "2027-01-02",
+    "kind": "corrige",
+    "rank": "staff",
+    "title": "Boosters, modérateur et dév sortent des archives",
+    "body": "Au prochain /ranger, le panneau des boosters va dans son salon, et le panel dans le sien : commandes-staff redevient comme avant. Un vocal quitté part en deux minutes au plus."
+  },
+  {
+    "date": "2027-01-02",
     "kind": "ameliore",
     "rank": "staff",
     "title": "/ranger dit qui verra chaque salon",

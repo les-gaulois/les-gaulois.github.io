@@ -11,7 +11,7 @@
  *
  * N'importe d'`index.ts` que des types.
  */
-import { composer, direSeul, lireLeClic, lireLesLieux, lirePanneau, optionsDe, poserPanneau, remplacerLaReponse, tropTard, type CleDePanneau, type Lieu, type Loose } from "./reponses.ts";
+import { composer, direSeul, lireLeClic, lireLesLieux, lirePanneau, listeDe, optionsDe, poserPanneau, record, remplacerLaReponse, SNOWFLAKE, tropTard, type CleDePanneau, type Lieu, type Loose } from "./reponses.ts";
 import { pageDesBoosters } from "./boosters.ts";
 import { accueilTic } from "./accueil.ts";
 import { classementTic, poserClassement } from "./classement.ts";
@@ -35,13 +35,13 @@ interface Poseur {
   /** Le salon où /ranger le met. */
   lieu: Lieu;
   /** `null` : rien à reprendre dans ce salon. */
-  poser: (salon: string, deps: Deps) => Promise<boolean | null>;
+  poser: (salon: string, deps: Deps, enBas?: boolean) => Promise<boolean | null>;
 }
 export const POSEURS: Readonly<Partial<Record<CleDePanneau, Poseur>>> = {
   roles: { nom: "Mes rôles", lieu: "roles", poser: (salon, deps) => poserPanneau("roles", salon, pageDesRoles(), deps) },
   tickets: { nom: "Tickets", lieu: "tickets", poser: reprendreLeGuichet },
-  boosters: { nom: "Boosters", lieu: "boosters", poser: (salon, deps) => poserPanneau("boosters", salon, pageDesBoosters(), deps) },
-  opl: { nom: "Tournois OPL", lieu: "opl", poser: (salon, deps) => poserPanneau("opl", salon, pageDOpl(), deps) },
+  boosters: { nom: "Boosters", lieu: "boosters", poser: (salon, deps, enBas) => poserPanneau("boosters", salon, pageDesBoosters(), deps, enBas) },
+  opl: { nom: "Tournois OPL", lieu: "opl", poser: (salon, deps, enBas) => poserPanneau("opl", salon, pageDOpl(), deps, enBas) },
   classement: { nom: "Classement", lieu: "classement", poser: poserClassement },
   vocaux: { nom: "Créer ton vocal", lieu: "creer", poser: poserVocaux },
   panel: { nom: "Panel Staff", lieu: "panel", poser: poserPanel },
@@ -66,6 +66,32 @@ export async function poserUnPanneau(deps: Deps): Promise<boolean> {
   const aPoser = cles.filter((cle, i) => poses[i]?.salon !== lieux[POSEURS[cle]!.lieu]);
   const cle = aPoser[Math.floor(deps.nowSeconds() / 60) % Math.max(aPoser.length, 1)];
   return cle !== undefined && (await POSEURS[cle]!.poser(lieux[POSEURS[cle]!.lieu]!, deps)) === true;
+}
+
+/**
+ * Les salons où d'autres messages arrivent : les annonces sous opl, les demandes sous le panel, et ce que le staff écrit ou relie
+ * à boosters. Chaque message pousserait le panneau vers le haut (remarque du pilote, 2 janvier 2027) : il redescend.
+ */
+const EN_BAS: readonly CleDePanneau[] = ["boosters", "opl", "panel"];
+/** Après un message écrit par quelqu'un, dix minutes de calme : un panneau ne coupe pas une conversation. */
+const CALME = 600;
+const secondesDe = (numero: string): number => Number(BigInt(numero) >> 22n) / 1000 + 1_420_070_400;
+
+/** Redescend un panneau au plus par passage, chacun son tour. Un panneau effacé à la main ne revient pas. */
+export async function redescendreUnPanneau(deps: Deps): Promise<void> {
+  const tour = Math.floor(deps.nowSeconds() / 600);
+  for (const i of EN_BAS.keys()) {
+    const cle = EN_BAS[(tour + i) % EN_BAS.length]!;
+    const pose = await lirePanneau(cle, deps);
+    if (!pose) continue;
+    const lus = await deps.discord("GET", `/channels/${pose.salon}/messages?limit=20`);
+    const dessous = listeDe(lus?.status === 200 ? lus.body : null).filter((m) => typeof m["id"] === "string" && SNOWFLAKE.test(m["id"]) && BigInt(m["id"]) > BigInt(pose.message));
+    if (dessous.length === 0) continue;
+    const dUnRobot = (m: Loose): boolean => record(m["author"])?.["bot"] === true || typeof m["webhook_id"] === "string";
+    if (dessous.some((m) => !dUnRobot(m) && deps.nowSeconds() - secondesDe(String(m["id"])) < CALME)) continue;
+    if ((await deps.discord("GET", `/channels/${pose.salon}/messages/${pose.message}`))?.status !== 200) continue;
+    if (await POSEURS[cle]!.poser(pose.salon, deps, true)) return;
+  }
 }
 
 /** /panneau : pose ou rafraîchit un panneau dans le salon où elle est tapée. */
@@ -113,6 +139,7 @@ export const TACHES: readonly Tache[] = [
   { nom: "accueil", toutes: 1, a: 0, faire: accueilTic },
   { nom: "classement", toutes: 5, a: 0, faire: classementTic },
   { nom: "panel", toutes: 2, a: 1, faire: panelTic },
+  { nom: "en bas", toutes: 10, a: 6, faire: redescendreUnPanneau },
   { nom: "opl", toutes: 5, a: 2, faire: oplTic },
   { nom: "event", toutes: 5, a: 3, faire: eventTic },
   { nom: "grades", toutes: 5, a: 4, faire: gradesTic },

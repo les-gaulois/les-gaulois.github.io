@@ -15,6 +15,23 @@ describe("une page pour Discord", () => {
     expect(m.files).toEqual([]);
   });
 
+  it("met à la même largeur trois boutons proches, et ceux qu'on a mesurés sur une capture", () => {
+    /** Ce que font les espaces, en pixels, et les mots mesurés sur la capture du pilote du 2 janvier 2027 (bord à bord, plus 1,5). */
+    const ESPACE: Record<string, number> = { "\u2800": 9.2, "\u2002": 7, "\u2004": 4.7, "\u2006": 2.3 };
+    const MOTS: Record<string, number> = { Ouvrir: 39.5, Acheter: 50.5, "Me prévenir": 73.5 };
+    const large = (b: Record<string, unknown>): number => {
+      const label = String(b["label"]);
+      const mot = label.replace(/[\u2800\u2002\u2004\u2006]/g, "");
+      return MOTS[mot]! + [...label].reduce((n, c) => n + (ESPACE[c] ?? 0), 0);
+    };
+    const larges = memeLargeur(Object.keys(MOTS).map((m) => bouton("gris", m, m))).map(large);
+    expect(Math.max(...larges) - Math.min(...larges)).toBeLessThan(2);
+    // Trop proches pour un espace de chaque côté : tous s'élargissent, aucun ne reste à part.
+    for (const b of memeLargeur(["Rejoindre", "Questions", "Tricheurs"].map((m) => bouton("gris", m, m)))) expect(String(b["label"])).toMatch(/^\u2800.*\u2800$/);
+    // Cinq boutons n'ont pas la place de s'élargir : le plus long reste tel quel.
+    expect(memeLargeur(["Rejoindre", "Questions", "Tricheurs", "Autre", "Aide"].map((m) => bouton("gris", m, m)))[0]!["label"]).toBe("Rejoindre");
+  });
+
   it("élargit les boutons courts, jamais le plus long, et range par cinq", async () => {
     const [court, long] = memeLargeur([bouton("vert", "Oui", "a"), bouton("gris", "Me prévenir", "b")]);
     expect(long!["label"]).toBe("Me prévenir");
@@ -60,10 +77,10 @@ describe("les panneaux et les Gaulois, sur un vrai Postgres", () => {
     const page = { blocs: [{ texte: "Panneau" }] };
     expect(await poserPanneau("roles", numero(10), page, b.deps)).toBe(true);
     expect(await poserPanneau("roles", numero(10), page, b.deps)).toBe(true);
-    // La première fois, il regarde s'il y a un vieux panneau.
+    // À chaque pose, il regarde s'il y a un autre panneau du même genre.
     expect(b.appels.map((a) => a.methode)).toEqual(["POST", "GET", "PATCH"]);
     expect(await poserPanneau("roles", numero(11), page, b.deps)).toBe(true);
-    expect(b.appels.slice(3).map((a) => `${a.methode} ${a.chemin.split("/")[2]}`)).toEqual([`POST ${numero(11)}`, `DELETE ${numero(10)}`]);
+    expect(b.appels.slice(3).map((a) => `${a.methode} ${a.chemin.split("/")[2]}`)).toEqual([`POST ${numero(11)}`, `DELETE ${numero(10)}`, `GET ${numero(11)}`]);
   });
 
   it("un message effacé se dit « parti »", async () => {

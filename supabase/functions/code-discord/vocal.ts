@@ -288,12 +288,14 @@ async function ecrireLeStatut(v: Vocal, deps: Deps): Promise<void> {
   if (r && r.status < 300) await regler(v.salon, { statut_mis: true }, deps);
 }
 
-/** Dans quel vocal est ce joueur ; `null` : aucun, ou Discord ne l'a pas dit. */
-async function vocalDe(joueur: string, deps: Deps): Promise<string | null> {
+/** Dans quel vocal est ce joueur ; `null` : aucun ; `undefined` : Discord ne l'a pas dit. */
+async function ouEst(joueur: string, deps: Deps): Promise<string | null | undefined> {
   const r = await deps.discord("GET", `/guilds/${deps.guildId}/voice-states/${joueur}`);
-  const salon = r?.status === 200 ? record(r.body)?.["channel_id"] : null;
-  return typeof salon === "string" ? salon : null;
+  if (r?.status === 404) return null;
+  const salon = r?.status === 200 ? record(r.body)?.["channel_id"] : undefined;
+  return typeof salon === "string" || salon === null ? salon : undefined;
 }
+const vocalDe = async (joueur: string, deps: Deps): Promise<string | null> => (await ouEst(joueur, deps)) ?? null;
 const deplacer = (joueur: string, salon: string | null, deps: Deps) => deps.discord("PATCH", `/guilds/${deps.guildId}/members/${joueur}`, { body: { channel_id: salon }, reason: "Vocal créé par un membre" });
 
 /* ---------- Les pages ---------- */
@@ -843,6 +845,11 @@ export async function soignerLesVocaux(guilde: Record<string, unknown>, deps: De
   const tous = presentsDuServeur(guilde);
   const r = await deps.rpc("vocaux_presents", { p_presents: Object.fromEntries(e.vocaux.map((v) => [v.salon, tous[v.salon] ?? []])), p_salons: salons });
   for (const salon of ids(r?.["effacer"])) {
+    const v = e.vocaux.find((x) => x.salon === salon);
+    if (!v) continue;
+    // Le relevé a quelques secondes : son propriétaire, ou ceux du relevé d'avant, viennent peut-être d'y revenir. Dans le doute, au suivant.
+    const ou = await Promise.all([...new Set([v.proprietaire, ...v.presents])].slice(0, 5).map((j) => ouEst(j, deps)));
+    if (ou.some((x) => x === undefined || x === salon)) continue;
     const fait = await deps.discord("DELETE", `/channels/${salon}`, { reason: "Vocal vide" });
     if (fait && (fait.status < 300 || fait.status === 404)) await deps.rpc("vocal_fermer", { p_salon: salon });
   }

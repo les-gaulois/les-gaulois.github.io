@@ -132,6 +132,14 @@ describe("le serveur", () => {
     expect(await appel("public.vocaux_prendre('https://ailleurs.example/vocaux/tic')")).toEqual({ ok: true, prendre: true });
     expect((await db.query<{ url: string | null }>("select url from internal.vocaux")).rows[0]!.url).toBeNull();
     expect(await appel("public.vocaux_prendre($1)", [TIC])).toEqual({ ok: true, prendre: false });
+    // Un toutes les deux minutes de l'horloge : le réveil qui arrive une seconde trop tôt ne perd pas son tour.
+    // Dans une transaction, `now()` ne bouge pas : la minute ne change pas entre les deux lignes.
+    const pris = (secondes: number): Promise<boolean> =>
+      db.transaction(async (t) => {
+        await t.query("update internal.vocaux set pris_le = date_trunc('minute', now()) - make_interval(secs => $1) where id", [secondes]);
+        return (await t.query<{ p: boolean }>("select (public.vocaux_prendre($1) ->> 'prendre')::boolean as p", [TIC])).rows[0]!.p;
+      });
+    expect([await pris(1), await pris(60), await pris(61)]).toEqual([false, false, true]);
 
     const [valide, attente] = [await nouveauMembre(db), await nouveauMembre(db, { valide: false })];
     const [dv, da] = [await discordDe(db, valide), await discordDe(db, attente)];

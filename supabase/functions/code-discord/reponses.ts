@@ -39,18 +39,22 @@ export const bouton = (teinte: Teinte, label: string, id: string, plus: { gris?:
 export const lien = (label: string, url: string): Loose => ({ type: 2, style: 5, label, url });
 export const lienDuSalon = (guilde: string, salon: string): string => `https://discord.com/channels/${guilde}/${salon}`;
 
-/** La largeur d'un texte de bouton chez Discord (gg sans, 14 px, demi-gras), au pixel près ou presque. */
-const ETROITES: Readonly<Record<string, number>> = { i: 4, j: 4, l: 4, I: 5, "'": 4, "’": 4, ".": 4, ",": 4, ":": 4, "!": 5, " ": 4, "(": 5, ")": 5, t: 5.5, f: 5, r: 5.5, "1": 6, m: 13, w: 11.5, M: 12.5, W: 14 };
+/** La largeur d'un texte de bouton chez Discord (gg sans, 14 px, demi-gras), calée sur des boutons mesurés le 2 janvier 2027. */
+const LETTRES: Readonly<Record<string, number>> = {
+  a: 7, c: 7.1, e: 7.4, f: 4.8, h: 7.9, i: 3.6, j: 3.6, k: 7.2, l: 3.6, m: 11.6, n: 7.7, r: 5.1, s: 6.4, t: 5.3, v: 7, w: 10.6, x: 7, y: 7, z: 6.6,
+  A: 9.9, G: 10, H: 10, I: 4.4, J: 7, M: 11.8, O: 10.5, Q: 10.5, W: 13.6, "1": 6, " ": 3.4, "'": 3.6, "’": 3.6, ".": 3.6, ",": 3.6, ":": 3.6, "!": 4, "(": 4.8, ")": 4.8,
+};
 const largeurDuTexte = (t: string): number =>
-  [...t.normalize("NFD")].reduce((s, c) => s + (/\p{Mn}/u.test(c) ? 0 : (ETROITES[c] ?? (/[A-Z]/.test(c) ? 9.5 : /\p{Extended_Pictographic}/u.test(c) ? 18 : 8))), 0);
+  [...t.normalize("NFD")].reduce((s, c) => s + (/\p{Mn}/u.test(c) ? 0 : (LETTRES[c] ?? (/[A-Z]/.test(c) ? 9 : /\p{Extended_Pictographic}/u.test(c) ? 18 : 7.8))), 0);
 /** Le braille vide, que Discord garde aux bouts d'un nom, puis des espaces de plus en plus fines. */
 const BRAILLE = String.fromCharCode(0x2800);
+const LARGEUR_DU_BRAILLE = 9.2;
+const FINE = String.fromCharCode(0x2006);
 const ESPACES: readonly [string, number][] = [
   [String.fromCharCode(0x2002), 7],
   [String.fromCharCode(0x2004), 4.7],
-  [String.fromCharCode(0x2006), 2.3],
+  [FINE, 2.3],
 ];
-const LARGEUR_DU_BRAILLE = 7.5;
 /** La ligne de boutons d'un message, sur ordinateur, moins les écarts et les bords de chaque bouton. */
 const LIGNE = 520;
 const BORDS = 40;
@@ -58,18 +62,22 @@ const BORDS = 40;
 /** Des boutons de la même largeur (demande du pilote, 31 décembre 2026) : des espaces invisibles des deux côtés du plus court. */
 export function memeLargeur(boutons: readonly Loose[]): Loose[] {
   const larges = boutons.map((b) => largeurDuTexte(String(b["label"] ?? "")) + (b["emoji"] ? 24 : 0));
-  const voulu = Math.min(Math.max(...larges), LIGNE / boutons.length - BORDS);
+  const plein = Math.max(...larges);
+  const place = LIGNE / boutons.length - BORDS;
+  const deux = 2 * LARGEUR_DU_BRAILLE;
+  // Un écart trop petit pour un braille de chaque côté : tous les boutons s'élargissent un peu, le plus long aussi.
+  const serre = plein + deux <= place && larges.some((l) => plein - l > 2 && plein - l < deux);
+  const voulu = serre ? plein + deux : Math.min(plein, place);
   return boutons.map((b, i) => {
-    let reste = (voulu - larges[i]!) / 2;
-    if (reste < LARGEUR_DU_BRAILLE) return b;
+    let reste = voulu - larges[i]! - deux;
+    if (reste < -0.01) return b;
     let marge = BRAILLE;
-    reste -= LARGEUR_DU_BRAILLE;
     for (const [espace, large] of ESPACES)
-      while (reste >= large) {
+      while (reste >= 2 * large) {
         marge += espace;
-        reste -= large;
+        reste -= 2 * large;
       }
-    return { ...b, label: `${marge}${String(b["label"])}${[...marge].reverse().join("")}` };
+    return { ...b, label: `${marge}${String(b["label"])}${reste > 1.2 ? FINE : ""}${[...marge].reverse().join("")}` };
   });
 }
 
@@ -334,21 +342,29 @@ export async function lirePanneau(cle: CleDePanneau, deps: Deps): Promise<Pannea
   return typeof salon === "string" && typeof message === "string" ? { salon, message } : null;
 }
 
-/** Pose un panneau dans un salon, ou remet à jour celui qui y est déjà. L'ancien, ailleurs, s'efface : deux panneaux embrouillent. */
-export async function poserPanneau(cle: CleDePanneau, salon: string, page: Page, deps: Deps): Promise<boolean> {
+/**
+ * Pose un panneau dans un salon, ou remet à jour celui qui y est déjà. L'ancien, ailleurs, s'efface : deux panneaux embrouillent.
+ * `enBas` : il est déjà là, mais des messages l'ont caché. Il repart sans notifier, puis l'ancien s'efface.
+ */
+export async function poserPanneau(cle: CleDePanneau, salon: string, page: Page, deps: Deps, enBas = false): Promise<boolean> {
   const ancien = await lirePanneau(cle, deps);
-  if (ancien?.salon === salon) {
+  if (ancien?.salon === salon && !enBas) {
     const fait = await modifier(salon, ancien.message, page, deps);
     if (fait !== "parti") return fait === "ok";
   }
-  const message = await poster(salon, page, deps);
+  const message = await poster(salon, enBas ? { ...page, silence: true } : page, deps);
   if (!message) return false;
-  await deps.rpc("salons_panneau_noter", { p_cle: cle, p_salon: salon, p_message: message });
-  if (ancien && ancien.salon !== salon) await deps.discord("DELETE", `/channels/${ancien.salon}/messages/${ancien.message}`);
-  if (!ancien) await effacerLesAnciens(cle, salon, message, deps);
+  const note = await deps.rpc("salons_panneau_noter", { p_cle: cle, p_salon: salon, p_message: message });
+  // Pas noté, il redescendrait encore à chaque passage, et l'ancien resterait le seul connu : c'est le neuf qui s'en va.
+  if (enBas && note?.["ok"] !== true && (await lirePanneau(cle, deps))?.message !== message) {
+    await deps.discord("DELETE", `/channels/${salon}/messages/${message}`);
+    return false;
+  }
+  if (ancien && (enBas || ancien.salon !== salon)) await deps.discord("DELETE", `/channels/${ancien.salon}/messages/${ancien.message}`);
+  await effacerLesAnciens(cle, salon, message, deps);
   return true;
 }
-/** La toute première fois : un panneau d'avant, posé par /roles ou /boosters et jamais noté, ferait double emploi dans ce salon. */
+/** Un autre panneau du même genre dans ce salon ferait double emploi : posé par /roles ou /boosters, ou jamais noté parce que la réponse de Discord s'est perdue. */
 async function effacerLesAnciens(cle: CleDePanneau, salon: string, neuf: string, deps: Deps): Promise<void> {
   const lus = await deps.discord("GET", `/channels/${salon}/messages?limit=50`);
   const boutons = `"custom_id":"${cle}:`;
@@ -366,7 +382,7 @@ export async function rafraichirPanneau(cle: CleDePanneau, page: Page, deps: Dep
 
 /**
  * Les salons que le robot emploie, notés par /ranger (`salons_lieux`) : jamais par leur nom, que l'équipe peut changer.
- * general (💬 général), rapport (gal-rapport), nouveaux, roles, tickets, boosters (mon-gaulois), classement, creer
+ * general (💬 général), rapport (gal-rapport), nouveaux, roles, tickets, boosters, classement, creer
  * (créer-ton-vocal), vocaux (la catégorie des vocaux), event (Vocal EVENT), panel (le salon du Panel Staff), panel_categorie, opl.
  */
 export type Lieu = "general" | "rapport" | "nouveaux" | "roles" | "tickets" | "boosters" | "classement" | "creer" | "vocaux" | "event" | "panel" | "panel_categorie" | "opl";

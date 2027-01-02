@@ -12,7 +12,7 @@
  */
 import { cle, dansLOrdre, estUnTicket, type Salon, type Serveur } from "./bilan.ts";
 import type { Lieu as Endroit } from "./reponses.ts";
-import { channelPermissions, PERMISSIONS as P, type Overwrite, type Role } from "./tickets.ts";
+import { channelPermissions, parseOverwrites, PERMISSIONS as P, type Overwrite, type Role } from "./tickets.ts";
 import { DROITS_DES_VOCAUX } from "./vocal.ts";
 
 const ECRIT = 0;
@@ -79,7 +79,8 @@ export const PLAN: readonly Place[] = [
   { cles: ["galrapport"], dans: "clan", ...ecritDans("rapport") },
   { cles: ["trackervictoire"], dans: "clan", nom: "・「🏅」tracker-victoire" },
   { cles: ["classementspoints", "classement"], dans: "clan", nom: "・「🏆」classement", ...ecritDans("classement") },
-  { cles: ["villagedesgaulois", "mongaulois"], dans: "clan", nom: "・「🛖」mon-gaulois", pour: "membres", ...ecritDans("boosters") },
+  { cles: ["villagedesgaulois", "mongaulois"], dans: "clan", nom: "・「🛖」mon-gaulois", pour: "membres" },
+  { cles: ["boosters"], dans: "clan", pour: "membres", ...ecritDans("boosters") },
   { cles: ["marchedesgaulois", "marche"], dans: "clan", nom: "・「💲」marché", pour: "membres" },
   ...aux("textuel", "antibot"),
   { cles: ["general"], dans: "textuel", ...ecritDans("general") },
@@ -90,14 +91,16 @@ export const PLAN: readonly Place[] = [
   { cles: ["creertonvocal"], dans: "vocal", nom: "➕│créer-ton-vocal", creer: "Un vocal à toi en un clic.", ...ecritDans("creer") },
   { cles: ["afk15m"], dans: "vocal", vocal: true, pour: "membres" },
   { cles: ["vocalevent"], dans: "vocal", vocal: true, pour: "equipe", robot: { lieu: "event", peut: P.VIEW_CHANNEL | CONNECT } },
-  { cles: ["commandesstaff", "panel"], dans: "equipe", nom: "🛎️│panel", pour: "equipe", creer: "Les demandes, les tickets et opl.", ...ecritDans("panel") },
-  ...aux("equipe", "annoncestaff", "chatstaff", "admin"),
+  { cles: ["panel"], dans: "equipe", nom: "🛎️│panel", pour: "equipe", creer: "Les demandes, les tickets et opl.", ...ecritDans("panel") },
+  ...aux("equipe", "annoncestaff", "commandesstaff", "chatstaff", "moderateur", "dev", "admin"),
   { cles: ["generalopl", "opl"], dans: "demande", nom: "💬│opl", ...ecritDans("opl") },
   ...aux("demande", "infositegal", "trackerdefaites"),
-  ...aux("archives", "giveaway", "boosters", "duelgaulois", "infopixelmap", "moderateur", "dev", "historique", "annonceopl", "cmdbot"),
+  ...aux("archives", "giveaway", "duelgaulois", "infopixelmap", "historique", "annonceopl", "cmdbot"),
   // Le vocal de DraftBot : un texte du même nom prend sa place.
   ...["vocalduo", "vocaltrio", "vocalquatuor", "creertonvocal"].map(vocalAuxArchives),
 ];
+/** Les noms que le plan donne. Un salon qui en porte un l'a peut-être reçu du robot : son premier nom dit alors mieux ce qu'il est. */
+const NOMS_DONNES: ReadonlySet<string> = new Set(PLAN.flatMap((p) => (p.nom === undefined ? [] : [cle(p.nom)])));
 /** Les catégories où le robot travaille. */
 const CATEGORIES_DU_ROBOT: readonly { dans: Lieu; lieu: Endroit; peut: bigint }[] = [
   { dans: "vocal", lieu: "vocaux", peut: DROITS_DES_VOCAUX },
@@ -138,6 +141,10 @@ export interface Changement {
   lieu: Lieu;
   /** Il se cache : aux visiteurs, ou à tous sauf l'équipe sans partir aux archives. */
   cache?: "membres" | "equipe";
+  /** Un rangement d'avant l'avait mis aux archives : il en sort. */
+  sort?: true;
+  /** Un rangement d'avant l'avait renommé : il reprend son premier nom. */
+  redevient?: true;
 }
 /** Un salon à créer. Dans `ordre`, son numéro est `neuf:` et ce nom. */
 export interface Neuf {
@@ -335,8 +342,11 @@ function categoriesDuPlan(s: Serveur, lieux: readonly Lieu[]): Map<Lieu, Salon |
   return trouvees;
 }
 
-/** Ce que /ranger ferait maintenant. Tout est déjà rangé : aucun changement. */
-export function faireLePlan(s: Serveur, robot: Robot): Plan {
+/**
+ * Ce que /ranger ferait maintenant. Tout est déjà rangé : aucun changement. `origines` : comment étaient les salons avant le
+ * premier rangement, pour que le plan puisse changer d'avis sur l'un d'eux.
+ */
+export function faireLePlan(s: Serveur, robot: Robot, origines: ReadonlyMap<string, Avant> = new Map()): Plan {
   const membres = rolesDesMembres(s);
   const equipe = rolesDeLEquipe(s);
   const lieux = Object.keys(CATEGORIES) as Lieu[];
@@ -370,10 +380,26 @@ export function faireLePlan(s: Serveur, robot: Robot): Plan {
     if (change.nom !== undefined || change.reglages) changements.push(change);
   }
 
+  const premierNom = (c: Salon): string => (NOMS_DONNES.has(cle(c.name)) ? (origines.get(c.id)?.nom ?? c.name) : c.name);
+  const robots = new Set(s.roles.filter(estUnRobot).map((r) => r.id));
+  const sansRobots = (l: readonly Overwrite[]): Overwrite[] => l.filter((o) => !robots.has(o.id));
+  /**
+   * Aux archives, un salon a perdu ses accès : celui qui en sort retrouve ceux d'avant, mais seulement s'il porte encore les
+   * réglages que le robot lui a donnés là. Ce que l'équipe a fermé ou changé de sa main depuis reste comme elle l'a mis.
+   */
+  const commeAvant = (c: Salon): Salon => {
+    const origine = origines.get(c.id);
+    if (!origine) return c;
+    const avant = { ...c, overwrites: parseOverwrites(origine.reglages).filter((o) => o.type === 1 || s.roles.some((r) => r.id === o.id)) };
+    return memes(sansRobots(c.overwrites), sansRobots(pourLEquipe(s, avant, equipe))) ? avant : c;
+  };
+
   const placer = (c: Salon, place: Pick<Place, "dans" | "nom" | "pour" | "robot">): void => {
+    const sort = place.dans !== "archives" && c.parentId !== null && c.parentId === parents.get("archives")?.id;
+    const vu = place.dans === "archives" || place.pour === "equipe" ? c : commeAvant(c);
     const pour = place.dans === "archives" ? "equipe" : place.pour;
-    const cacher = aCacher(s, c, pour, membres);
-    const interdit = cacher && interditAUnRole(s, c);
+    const cacher = aCacher(s, vu, pour, membres);
+    const interdit = cacher && interditAUnRole(s, vu);
     if (interdit) interdits.push(c.name);
     if (interdit && place.dans === "archives") return;
     // Sans savoir qui est l'équipe, rien ne se cache derrière elle : elle y perdrait ses salons.
@@ -383,14 +409,16 @@ export function faireLePlan(s: Serveur, robot: Robot): Plan {
     if (!parent && !CATEGORIES[place.dans].creer) return;
     if (place.robot) duRobot[place.robot.lieu] = c.id;
     ordre[place.dans].push(c.id);
-    const caches = !cacher || interdit ? c.overwrites : pour === "equipe" ? pourLEquipe(s, c, equipe) : pourLesMembres(s, c, membres);
+    const caches = !cacher || interdit ? vu.overwrites : pour === "equipe" ? pourLEquipe(s, vu, equipe) : pourLesMembres(s, vu, membres);
+    const nom = place.nom ?? premierNom(c);
     const reglages = place.robot ? pourLeRobot(s, robot, caches, place.robot.peut) : caches;
     const change: Changement = {
       id: c.id,
       avant: { nom: c.name, parent: c.parentId, position: c.position, reglages: ecrire(c.overwrites) },
       lieu: place.dans,
-      ...(cacher && !interdit && pour && place.dans !== "archives" ? { cache: pour } : {}),
-      ...(place.nom !== undefined && place.nom !== c.name ? { nom: place.nom } : {}),
+      ...(cacher && !interdit && pour && place.dans !== "archives" && !sort ? { cache: pour } : {}),
+      ...(sort ? { sort } : {}),
+      ...(nom !== c.name ? { nom, ...(place.nom === undefined ? { redevient: true as const } : {}) } : {}),
       ...(!parent ? { vers: { creer: place.dans } } : parent.id !== c.parentId ? { vers: { id: parent.id } } : {}),
       ...(memes(reglages, c.overwrites) ? {} : { reglages }),
     };
@@ -399,7 +427,7 @@ export function faireLePlan(s: Serveur, robot: Robot): Plan {
   };
 
   for (const place of PLAN) {
-    const memeNom = s.salons.filter((c) => bonType(c, place) && place.cles.includes(cle(c.name)) && !estUnTicketOuvert(c, s) && !dansLesLogs(c, s));
+    const memeNom = s.salons.filter((c) => bonType(c, place) && place.cles.includes(cle(premierNom(c))) && !estUnTicketOuvert(c, s) && !dansLesLogs(c, s));
     // Deux du même nom : celui qui est déjà à sa place est le bon.
     const enPlace = memeNom.filter((c) => c.parentId !== null && c.parentId === parents.get(place.dans)?.id);
     const trouves = memeNom.length > 1 && enPlace.length === 1 ? enPlace : memeNom;

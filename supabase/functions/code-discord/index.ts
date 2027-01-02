@@ -189,7 +189,7 @@ export function botIdOf(token: string): string {
 export const pathForLog = (path: string): string =>
   path
     .replace(/^(\/webhooks\/[0-9]+\/)[^/?]+/, "$1…")
-    .replace(/\/(members|users|permissions)\/[0-9]{17,20}/g, "/$1/…")
+    .replace(/\/(members|users|permissions|voice-states)\/[0-9]{17,20}/g, "/$1/…")
     .split("?")[0] ?? "";
 
 /** Ce dont la fonction a besoin du monde : remplacé dans les tests. */
@@ -1466,7 +1466,8 @@ export function liveDeps(env: Env, fetcher: typeof fetch = fetch): Deps {
           await wait(Math.ceil(retryAfter * 1000));
           continue;
         }
-        if (res.status >= 400) log(`Discord ${method} ${pathForLog(path)} : ${res.status}`);
+        // « 404 » pour l'état vocal d'un joueur : il n'est dans aucun vocal. Ce n'est pas une erreur.
+        if (res.status >= 400 && !(res.status === 404 && path.includes("/voice-states/"))) log(`Discord ${method} ${pathForLog(path)} : ${res.status}`);
         return { status: res.status, body };
       } catch (e) {
         log(`Discord ${method} ${pathForLog(path)} injoignable : ${e instanceof Error ? e.name : "erreur"}`);

@@ -103,13 +103,13 @@ export function pageDuPanel(demandes: number, tickets: number, opl: boolean): Pa
 }
 
 /** Pose le panneau dans ce salon, ou remet à jour celui qui y est. */
-export async function poserPanel(salon: string, deps: Deps): Promise<boolean> {
+export async function poserPanel(salon: string, deps: Deps, enBas = false): Promise<boolean> {
   const [salons, lieux] = await Promise.all([lireLesSalons(deps), lireLesLieux(deps)]);
   if (!salons) return false;
   const tickets = enAttente(salons);
   const r = await deps.rpc("panel_compter", { p_tickets: tickets, p_opl: Boolean(lieux.opl) });
   if (r?.["ok"] !== true) return false;
-  const pose = await poserPanneau("panel", salon, pageDuPanel(Number(r["demandes"]), tickets, Boolean(lieux.opl)), deps);
+  const pose = await poserPanneau("panel", salon, pageDuPanel(Number(r["demandes"]), tickets, Boolean(lieux.opl)), deps, enBas);
   if (!pose) await deps.rpc("panel_refaire", {});
   return pose;
 }

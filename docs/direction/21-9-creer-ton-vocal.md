@@ -19,7 +19,7 @@ Pièce de la maquette « Le Discord rangé », validée le 1er janvier 2027. Un 
 - **Renommer**, et changer les places. Discord n'accepte que deux changements de nom par dix minutes.
 - **Appeler le clan** : le même frein que l'appel du site (un par membre toutes les dix minutes, un pour tous toutes les deux).
 
-**Chaque minute** (`vocalTic`) : un vocal vide à deux relevés de suite, ouvert depuis trois minutes, s'efface. Une victoire jouée par deux présents au moins se fête dans le chat. Un quart d'heure après l'effacement, la soirée part dans gal-rapport (qui, et combien de parties gagnées), si deux joueurs y ont joué deux parties ensemble. Les parties sont celles que le site note déjà, rapprochées par le compte relié.
+**Chaque minute** (`vocalTic`) : un vocal où il n'y a plus personne s'efface au premier relevé, soit deux minutes au plus après le dernier départ. Si personne n'y est jamais entré, il reste deux minutes. Juste avant d'effacer, le robot demande à Discord si le propriétaire, ou ceux qui y étaient au relevé d'avant, n'y sont pas revenus ; sans réponse, il attend le relevé suivant. Une victoire jouée par deux présents au moins se fête dans le chat. Un quart d'heure après l'effacement, la soirée part dans gal-rapport (qui, et combien de parties gagnées), si deux joueurs y ont joué deux parties ensemble. Les parties sont celles que le site note déjà, rapprochées par le compte relié.
 
 **Les droits** se recalculent toujours en entier (`reglagesDe`) : ceux de la catégorie, puis qui est fermé dehors, invité ou coupé. Le robot ne peut donner que les droits qu'il a (`DROITS_DES_VOCAUX`, portés par son rôle).
 

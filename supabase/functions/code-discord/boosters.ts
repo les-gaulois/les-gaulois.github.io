@@ -2,7 +2,7 @@
  * Les boosters sur Discord (docs/direction/28-2-les-boosters-sur-discord.md ; demandes et maquettes validées par le pilote le
  * 26 décembre 2026, puis « Le Discord rangé » le 1er janvier 2027) :
  *
- * - Un panneau fixe dans mon-gaulois (`panneaux.ts`). « Ouvrir » montre tout ce qui attend le joueur (pass, loterie, boosters
+ * - Un panneau fixe dans le salon boosters (`panneaux.ts`). « Ouvrir » montre tout ce qui attend le joueur (pass, loterie, boosters
  *   offerts), « Acheter » les huit sortes du site, en statères, avec une confirmation, et « Me prévenir » demande le message
  *   du lundi. Chaque réponse a son image, avec le Gaulois du joueur ; chacun ne voit que ses boosters et son solde.
  * - Le lundi à partir de 19 h, un message privé, un seul par semaine, à qui l'a demandé et a vraiment un booster à ouvrir. La

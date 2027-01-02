@@ -1629,6 +1629,7 @@ describe("le vrai monde", () => {
       // Ni un compte, ni ses droits dans un salon ; « @me » et les autres numéros restent.
       expect(pathForLog(`/users/${PLAYER}`)).toBe("/users/…");
       expect(pathForLog(`/channels/${CHANNEL}/permissions/${PLAYER}`)).toBe(`/channels/${CHANNEL}/permissions/…`);
+      expect(pathForLog(`/guilds/${GUILD}/voice-states/${PLAYER}`)).toBe(`/guilds/${GUILD}/voice-states/…`);
       expect(pathForLog("/users/@me")).toBe("/users/@me");
     });
 

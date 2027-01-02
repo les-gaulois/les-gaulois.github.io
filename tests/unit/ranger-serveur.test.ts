@@ -38,17 +38,26 @@ describe("les fonctions de /ranger", () => {
       expect(await rpc("ranger_reprendre", { p_discord: d })).toEqual({ ok: false, error: "forbidden" });
     }
     expect(await rpc("ranger_etat", { p_discord: "" })).toMatchObject({ admin: false });
+    // Comment c'était : aux seuls admins, et seulement tant que tout n'est pas remis.
+    const membre = await compte("member");
+    expect((await rpc("ranger_etat", { p_discord: chef }))["avant"]).toBeNull();
+    await rpc("ranger_commencer", { p_discord: chef, p_avant: avant("origine") });
+    expect((await rpc("ranger_etat", { p_discord: chef }))["avant"]).toEqual(avant("origine"));
+    expect((await rpc("ranger_etat", { p_discord: membre }))["avant"]).toBeNull();
   });
 
   it("garde le tout premier état, même rangé deux fois", async () => {
     expect(await rpc("ranger_reprendre", { p_discord: chef })).toEqual({ ok: false, error: "rien" });
     await rpc("ranger_commencer", { p_discord: chef, p_avant: avant("origine", 1) });
-    await rpc("ranger_noter", { p_crees: { clan: id(50) } });
+    await rpc("ranger_noter", { p_crees: { clan: id(50), [`webhook:${id(7)}`]: id(70), [`droits:${id(8)}`]: "1" } });
+    // D'où vient un webhook ne change plus ; un salon recréé, si.
+    await rpc("ranger_noter", { p_crees: { panel: id(51), [`webhook:${id(7)}`]: id(71), [`droits:${id(8)}`]: "2" } });
+    await rpc("ranger_noter", { p_crees: { panel: id(52) } });
     await rpc("ranger_finir", { p_discord: chef, p_remis: false, p_salons: 1 });
     await rpc("ranger_commencer", { p_discord: chef, p_avant: { salons: { ...avant("après", 7).salons, [id(2)]: { nom: "autre" } }, positions: { [id(1)]: 7, [id(2)]: 3 } } });
     await rpc("ranger_finir", { p_discord: chef, p_remis: false, p_salons: 1 });
     const repris = await rpc("ranger_reprendre", { p_discord: chef });
-    expect(repris).toMatchObject({ ok: true, crees: { clan: id(50) }, avant: { salons: { [id(1)]: { nom: "origine" }, [id(2)]: { nom: "autre" } }, positions: { [id(1)]: 1, [id(2)]: 3 } } });
+    expect(repris).toMatchObject({ ok: true, crees: { clan: id(50), panel: id(52), [`webhook:${id(7)}`]: id(70), [`droits:${id(8)}`]: "1" }, avant: { salons: { [id(1)]: { nom: "origine" }, [id(2)]: { nom: "autre" } }, positions: { [id(1)]: 1, [id(2)]: 3 } } });
   });
 
   it("deux clics ensemble n'en font qu'un, et un rangement arrêté se reprend cinq minutes après", async () => {

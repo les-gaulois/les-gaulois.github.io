@@ -421,19 +421,19 @@ describe("avec un faux Discord et un vrai Postgres", () => {
     expect((await cliquer(b, JOD, `vocal:chercheurs:${JOD}`, { salon })).lu).toContain("Plus personne");
   });
 
-  it("un vocal vide s'efface au second relevé, jamais tout de suite, jamais si quelqu'un y est, jamais si le relevé manque", async () => {
+  it("un vocal quitté s'efface au premier relevé ; un vocal où personne n'est entré, après deux minutes ; jamais si le relevé manque", async () => {
     const b = monde();
     const [salon, autre] = [await ouvrir(b), await ouvrir(b, ZOE)];
     const efface = (s: string): boolean => b.appels.some((a) => a.methode === "DELETE" && a.chemin === `/channels/${s}`);
     const passer = (presents: Record<string, string[]>) => soignerLesVocaux(releve(presents, [salon, autre, GENERAL]), b.deps);
     for (let i = 0; i < 3; i++) await passer({ [autre]: [ZOE] });
     expect(efface(salon)).toBe(false);
-    await vieillir(4);
-    await passer({ [salon]: [JOD], [autre]: [ZOE] });
+    await vieillir(1);
     await passer({ [autre]: [ZOE] });
     expect(efface(salon)).toBe(false);
     await soignerLesVocaux({ channels: [], voice_states: [], members: [] }, b.deps);
     expect(efface(salon)).toBe(false);
+    await vieillir(2);
     await passer({ [autre]: [ZOE] });
     expect([efface(salon), efface(autre)]).toEqual([true, false]);
     expect((await vocal(salon))["ferme_le"]).not.toBeNull();
@@ -441,6 +441,43 @@ describe("avec un faux Discord et un vrai Postgres", () => {
     await soignerLesVocaux(releve({}, [GENERAL]), b.deps);
     expect((await vocal(autre))["ferme_le"]).not.toBeNull();
     expect(efface(autre)).toBe(false);
+  });
+
+  it("je crée mon vocal puis je le quitte : il part au relevé suivant, sauf si j'y suis revenu ou si Discord ne répond pas", async () => {
+    ou.set(JOD, AUTRE).set(LEA, AUTRE);
+    const b = monde();
+    const efface = (s: string): boolean => b.appels.some((a) => a.methode === "DELETE" && a.chemin === `/channels/${s}`);
+    const vide = (s: string) => soignerLesVocaux(releve({}, [s, GENERAL]), b.deps);
+    // Le robot m'y a emmené, je sors avant le premier relevé.
+    const salon = await ouvrir(b);
+    expect(ou.get(JOD)).toBe(salon);
+    ou.set(JOD, AUTRE);
+    await vide(salon);
+    expect(efface(salon)).toBe(true);
+    // Le relevé date d'avant son arrivée, puis Discord ne répond pas : il reste.
+    const sien = await ouvrir(b, LEA);
+    await vide(sien);
+    await vieillir(2);
+    await vide(sien);
+    refus = (m, c) => (m === "GET" && c.includes("/voice-states/") ? 503 : undefined);
+    await vide(sien);
+    expect(efface(sien)).toBe(false);
+    refus = () => undefined;
+    ou.delete(LEA);
+    await vide(sien);
+    expect(efface(sien)).toBe(true);
+    // Un ami y est passé, sans le propriétaire : le départ du dernier suffit aussi.
+    const second = await ouvrir(b, ZOE);
+    await soignerLesVocaux(releve({ [second]: [MAX] }, [second, GENERAL]), b.deps);
+    expect(efface(second)).toBe(false);
+    // Coupé une seconde pendant le relevé, il est déjà revenu.
+    ou.set(MAX, second);
+    await vide(second);
+    expect(efface(second)).toBe(false);
+    await soignerLesVocaux(releve({ [second]: [MAX] }, [second, GENERAL]), b.deps);
+    ou.delete(MAX);
+    await vide(second);
+    expect(efface(second)).toBe(true);
   });
 
   it("une victoire jouée ensemble se fête une fois dans le vocal, puis la soirée part dans gal-rapport", async () => {

@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leRobotSalue } from "../../src/lib/arrivees-robot";
 import { eventTic, soirDEvent } from "../../supabase/functions/code-discord/event";
-import { panneauCommand, PANNEAU_OPTION, poserUnPanneau, salonsTic, TACHES, tachesDeLaMinute } from "../../supabase/functions/code-discord/panneaux";
+import { panneauCommand, PANNEAU_OPTION, poserUnPanneau, redescendreUnPanneau, salonsTic, TACHES, tachesDeLaMinute } from "../../supabase/functions/code-discord/panneaux";
 import { lireLesLieux, poserPanneau } from "../../supabase/functions/code-discord/reponses";
 import { baseDeTest } from "./banc-pglite";
 import { banc, clic, numero, ROBOT, rpcDe, SERVEUR, type Rpc } from "./robot-banc";
@@ -63,7 +63,8 @@ describe("le réveil des salons", () => {
   it("deux tâches qui dessinent sans arrêt ne tombent jamais la même minute", () => {
     const chaqueMinute = TACHES.filter((t) => t.toutes === 1).map((t) => t.nom);
     expect(chaqueMinute).toEqual(["vocaux", "accueil"]);
-    for (let m = 0; m < 10; m++) expect(tachesDeLaMinute(m).filter((t) => t.toutes === 5).length, String(m)).toBeLessThanOrEqual(1);
+    for (let m = 0; m < 10; m++) expect(tachesDeLaMinute(m).filter((t) => t.toutes >= 5).length, String(m)).toBeLessThanOrEqual(1);
+    expect(tachesDeLaMinute(6).map((t) => t.nom)).toEqual(["vocaux", "accueil", "en bas"]);
     for (const t of TACHES) expect(Array.from({ length: 10 }, (_, m) => tachesDeLaMinute(m)).flat()).toContain(t);
   });
 
@@ -73,6 +74,63 @@ describe("le réveil des salons", () => {
     const b = banc(rpc, { discord: (methode) => (methode === "GET" ? { status: 200, body: messages } : undefined) });
     await poserPanneau("roles", LIEUX.roles, { blocs: [{ texte: "Mes rôles" }] }, b.deps);
     expect(b.appels.filter((a) => a.methode === "DELETE").map((a) => a.chemin)).toEqual([`/channels/${LIEUX.roles}/messages/${numero(50)}`]);
+  });
+
+  describe("un panneau que d'autres messages cachent", () => {
+    const T = 1_800_000_000;
+    /** Un numéro de message, `age` secondes avant T. */
+    const il = (age: number): string => String((BigInt((T - age) * 1000) - 1_420_070_400_000n) << 22n);
+    const faire = async (recents: Record<string, unknown>[], o: { efface?: boolean; cle?: "boosters" | "classement"; note?: boolean } = {}) => {
+      const cle = o.cle ?? "boosters";
+      await rpc("salons_panneau_noter", { p_cle: cle, p_salon: LIEUX[cle], p_message: il(3600) });
+      const sans: Rpc = async (nom, args) => (nom === "salons_panneau_noter" && o.note === false ? null : rpc(nom, args));
+      const b = banc(sans, {
+        maintenant: T,
+        discord: (methode, chemin) => (methode !== "GET" ? undefined : chemin.includes("?limit=") ? { status: 200, body: recents } : { status: o.efface ? 404 : 200, body: {} }),
+      });
+      await redescendreUnPanneau(b.deps);
+      const pose = (await db.query<{ message: string }>("select message from internal.salons_panneaux where cle = $1", [cle])).rows[0]!.message;
+      return { pose, faits: b.appels.filter((a) => a.methode !== "GET").map((a) => [a.methode, a.chemin]), envoi: b.appels.find((a) => a.methode === "POST") };
+    };
+    const achat = { id: il(20), webhook_id: numero(70), author: { id: numero(70), bot: true } };
+
+    it("redescend sous un achat, sans notifier, et l'ancien s'efface après", async () => {
+      const r = await faire([achat]);
+      expect(r.faits).toEqual([["POST", `/channels/${LIEUX.boosters}/messages`], ["DELETE", `/channels/${LIEUX.boosters}/messages/${il(3600)}`]]);
+      expect(Number(r.envoi!.body["flags"]) & 4096).toBe(4096);
+      expect(JSON.stringify(r.envoi!.body)).toContain("Me prévenir");
+      expect(r.pose).not.toBe(il(3600));
+    });
+    it("ne bouge pas s'il est déjà en bas, ni quand quelqu'un vient d'écrire", async () => {
+      const joueur = (age: number) => ({ id: il(age), author: { id: numero(9) } });
+      // Un achat après une phrase ne fait pas oublier la phrase.
+      for (const recents of [[{ id: il(3600), author: { id: ROBOT, bot: true } }], [{ id: il(7200), author: { id: numero(70), bot: true } }], [joueur(60)], [achat, joueur(60)], []]) expect((await faire(recents)).faits).toEqual([]);
+      expect((await faire([joueur(700)])).faits).toHaveLength(2);
+    });
+    it("effacé à la main, il ne revient pas ; et le classement, où personne n'écrit, n'est pas regardé", async () => {
+      expect((await faire([achat], { efface: true })).faits).toEqual([]);
+      await db.exec("delete from internal.salons_panneaux where true;");
+      expect((await faire([achat], { cle: "classement" })).faits).toEqual([]);
+    });
+    it("si la base ne le note pas, c'est le neuf qui s'en va, jamais l'ancien", async () => {
+      const r = await faire([achat], { note: false });
+      expect(r.faits.map(([m]) => m)).toEqual(["POST", "DELETE"]);
+      expect(r.faits[1]![1]).not.toContain(il(3600));
+      expect(r.pose).toBe(il(3600));
+    });
+    it("un panneau resté en double, parce que Discord n'avait pas répondu, s'efface au passage suivant", async () => {
+      const double = { id: il(300), author: { id: ROBOT, bot: true }, components: [{ type: 1, components: [{ type: 2, custom_id: "boosters:ouvrir" }] }] };
+      const r = await faire([achat, double]);
+      expect(r.faits.map(([m, chemin]) => [m, chemin!.split("/").at(-1)])).toEqual([["POST", "messages"], ["DELETE", il(3600)], ["DELETE", il(300)]]);
+    });
+    it("le panel redescend avec ses vrais nombres", async () => {
+      await rpc("salons_lieux_noter", { p_lieux: LIEUX });
+      await rpc("salons_panneau_noter", { p_cle: "panel", p_salon: LIEUX.panel, p_message: il(3600) });
+      const b = banc(rpc, { maintenant: T, discord: (methode, chemin) => (methode !== "GET" ? undefined : { status: 200, body: chemin.includes("?limit=") ? [achat] : chemin.endsWith("/channels") ? [] : {} }) });
+      await redescendreUnPanneau(b.deps);
+      expect(b.appels.filter((a) => a.methode !== "GET").map((a) => a.methode)).toEqual(["POST", "DELETE"]);
+      expect(JSON.stringify(b.appels.find((a) => a.methode === "POST")!.body)).toContain("panel:demande");
+    });
   });
 
   describe("/panneau", () => {
