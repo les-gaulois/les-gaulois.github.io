@@ -64,6 +64,7 @@ const titreEnPixels = await (async () => {
 <Base cadre="jeu" title="Mon Gaulois" description="Le jeu des Gaulois du clan GAL : la carte de chaque membre et ses chiffres de clan, son Gaulois en pixels à habiller, le pass, la forge, le marché, les boosters, la vitrine et la loterie, avec les statères des points rapportés au clan.">
   <link slot="tete" rel="stylesheet" href={`${base}/village/kit.css?v=${kit.version}`} />
   <BarreDuJeu slot="barre-jeu" />
+  <PlaquesDeNouveautes slot="barre-jeu" />
   <PiedDuJeu slot="pied-jeu" />
   <div class="jeu-contenu">
     {
@@ -114,5 +115,4 @@ const titreEnPixels = await (async () => {
       )
     }
   </div>
-  <PlaquesDeNouveautes slot="pied-jeu" />
 </Base>

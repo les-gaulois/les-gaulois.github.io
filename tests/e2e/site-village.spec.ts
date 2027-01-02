@@ -185,11 +185,17 @@ test("les nouveautés du jeu paraissent en plaques au retour d'un joueur, et une
   await expect(vues).toHaveCount(0);
   await auHall();
   await expect(vues).toHaveCount(plaques.length);
-  // En bas de page, la licence d'OpenFront reste lisible, hors des plaques.
-  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
-  const mention = await page.locator("[data-mention-licence]").boundingBox();
-  const premiere = await vues.first().boundingBox();
-  expect(mention!.x + mention!.width <= premiere!.x || mention!.y + mention!.height <= premiere!.y - 82).toBe(true);
+  // Mesurées une fois arrivées : elles descendent de la barre pendant une seconde.
+  await page.locator("[data-plaques]").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
+  // Dans le fil de la page, entre la barre et le jeu : elles ne couvrent ni un bouton du hall, ni la licence d'OpenFront en bas.
+  const [barre, bande, jeu, mention] = await Promise.all([".jeu-barre", "[data-plaques]", "#contenu", "[data-mention-licence]"].map((s) => page.locator(s).boundingBox()));
+  expect(bande!.y).toBeGreaterThanOrEqual(barre!.y + barre!.height - 1);
+  expect(bande!.y + bande!.height).toBeLessThanOrEqual(jeu!.y + 1);
+  expect(mention!.y).toBeGreaterThan(jeu!.y);
+  for (const plaque of await vues.all()) {
+    const b = (await plaque.boundingBox())!;
+    expect(b.y >= bande!.y - 1 && b.y + b.height <= bande!.y + bande!.height + 1).toBe(true);
+  }
   for (const [i, p] of plaques.entries()) await expect(vues.nth(i).getByRole("link")).toHaveAttribute("href", p.ancre ? `#${p.ancre}` : "/nouveautes");
   // Rien ne déborde, et le héraut est dessiné.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

@@ -178,6 +178,9 @@ export function DecorDuLobby({ gens }: { gens: readonly Tenue[] }) {
     taille.observe(lb);
     const suivre = (): void => lb.querySelectorAll(".lb-heros, .lb-gauche > *, .lb-rubans").forEach((e) => taille.observe(e));
     suivre();
+    // Une plaque de nouveauté fermée remonte le hall : le décor suit.
+    const plaques = document.querySelector("[data-plaques]");
+    if (plaques) taille.observe(plaques);
     // Les quêtes arrivent après leurs lectures, et s'en vont une fois faites : la place du clan se remesure.
     const gauche = lb.querySelector(".lb-gauche");
     const quetes = new MutationObserver(() => {

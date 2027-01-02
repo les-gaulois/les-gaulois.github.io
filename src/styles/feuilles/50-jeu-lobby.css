@@ -406,7 +406,7 @@
     grid-template-columns: minmax(15.75rem, 1fr) minmax(0, 1.75fr) minmax(0, 1.6fr);
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 18px 24px;
-    height: max(calc(100dvh - var(--jeu-barre-h) - 68px), 36rem);
+    height: max(calc(100dvh - var(--jeu-barre-h) - var(--plaques-h, 0px) - 68px), calc(36rem - var(--plaques-h, 0px)));
   }
   .lb-gauche {
     display: flex;
@@ -456,6 +456,23 @@
   .lb-quete > .jeu-ic {
     width: 36px;
     height: 36px;
+  }
+}
+/* Écran bas (portable, ou la bande des nouveautés ouverte) : quatre quêtes tiennent au-dessus de la rangée du bas. */
+@media (min-width: 64rem) and (max-height: 50rem) {
+  .lb-gauche {
+    gap: 10px;
+  }
+  .lb-quetes {
+    gap: 4px;
+  }
+  .lb-quete {
+    min-height: 44px;
+    height: 44px;
+  }
+  .lb-quete > .jeu-ic {
+    width: 32px;
+    height: 32px;
   }
 }
 @media (min-width: 90rem) {

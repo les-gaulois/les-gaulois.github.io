@@ -168,7 +168,7 @@ test("les pages en scène écrivent leurs titres en pixels, la Direction aussi, 
         return el ? (getComputedStyle(el).fontFamily.split(",")[0] ?? "").replace(/"/g, "").trim() : null;
       };
       const chargees = [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replace(/"/g, ""));
-      return { titre: premiere("main h1"), petit: premiere("main h3"), pied: premiere("footer h2"), chargees };
+      return { titre: premiere("main h1"), petit: premiere("main h3:not(details h3)"), pied: premiere("footer h2"), chargees };
     });
   await page.goto("/classement");
   await page.waitForLoadState("networkidle");
@@ -185,7 +185,7 @@ test("les pages en scène écrivent leurs titres en pixels, la Direction aussi, 
   expect(publique.titre).toBe("GAL Onciale Cases");
   expect(publique.chargees).toContain("GAL Onciale Cases");
   expect(polices.some((p) => p.endsWith("/onciale-cases.woff2"))).toBe(true);
-  // Les petits titres d'une page en scène, dans la même écriture que les grands.
+  // Les petits titres d'une page en scène, dans la même écriture que les grands (les retouches, dans leur pli, restent en texte simple).
   await page.goto("/nouveautes");
   await page.waitForLoadState("networkidle");
   expect((await familles()).petit).toBe("GAL Pixels");

@@ -1,5 +1,13 @@
 [
   {
+    "date": "2027-01-02",
+    "kind": "corrige",
+    "rank": "minor",
+    "title": "Les annonces du jeu ne cachent plus de boutons",
+    "body": "Dans Mon Gaulois, les annonces de nouveautés passent en haut, sous la barre. Elles ne couvrent plus le pass ni les boutons du bas.",
+    "link": { "href": "/village", "label": "Mon Gaulois" }
+  },
+  {
     "date": "2027-01-01",
     "kind": "nouveau",
     "rank": "staff",
