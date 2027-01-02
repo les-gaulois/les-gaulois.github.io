@@ -79,6 +79,13 @@ const resteAFinir = async (plan: Plan, deps: Deps): Promise<boolean> => {
   return Object.entries(plan.lieux).some(([lieu, id]) => notes[lieu] !== id);
 };
 
+/** Un rôle s'écrit `<@&numéro>` : Discord le montre à sa couleur, et le message ne prévient personne. */
+const ROLES_DITS = 10;
+const rolesEcrits = (ids: readonly string[]): string => ids.map((id) => `<@&${id}>`).join(" ");
+/** Au plus dix rôles, le reste compté. « Voir le détail » dit, salon par salon, ceux qui verront. */
+const comptentComme = (qui: string, ids: readonly string[]): string[] =>
+  ids.length === 0 ? [] : [`Comptent comme ${qui} : ${rolesEcrits(ids.slice(0, ROLES_DITS))}${ids.length > ROLES_DITS ? ` et ${pluriel(ids.length - ROLES_DITS, "autre", "autres")}` : ""}.`];
+
 /** Ce que dit /ranger avant de toucher à quoi que ce soit. */
 export function resumeDuPlan(plan: Plan, aFinir = false): string {
   const reserves = [
@@ -92,13 +99,15 @@ export function resumeDuPlan(plan: Plan, aFinir = false): string {
   const caches = plan.changements.filter((c) => c.cache === "membres").length;
   const { avant, apres } = plan.comptes;
   return [
-    ...(archives > 0 ? [`📦 **${pluriel(archives, "salon part", "salons partent")} aux archives**, que seule l'équipe voit.`] : []),
+    ...(archives > 0 ? [`📦 **${pluriel(archives, "salon part", "salons partent")} aux archives**, cachées aux membres.`] : []),
     ...(clan > 0 ? [`🛖 **${pluriel(clan, "salon va", "salons vont")} dans « ${CATEGORIES.clan.dit} »**.`] : []),
-    ...(caches > 0 ? [`👁️ **${pluriel(caches, "salon ne se montre", "salons ne se montrent")} plus qu'aux membres**.`] : []),
+    ...(caches > 0 ? [`👁️ **${pluriel(caches, "salon se cache", "salons se cachent")} aux visiteurs**, pas aux membres.`] : []),
     ...(plan.neufs.length > 0 ? [`✨ **${pluriel(plan.neufs.length, "salon naît", "salons naissent")}** : ${plan.neufs.map((n) => simple(n.nom)).join(", ")}.`] : []),
     ...(archives + clan + caches + plan.neufs.length === 0 ? ["🧹 **Il reste des noms, un ordre ou des droits à reprendre**."] : []),
     ...(plan.outils ? [`🔧 Le robot reçoit le rôle « ${ROLE_DU_ROBOT} », pour continuer sans « Administrateur ».`] : []),
     `Un visiteur verra ${apres.nouveau} salons au lieu de ${avant.nouveau}, un membre ${apres.membre} au lieu de ${avant.membre}.`,
+    ...comptentComme("membres", plan.roles.membres),
+    ...comptentComme("équipe", plan.roles.equipe),
     "Aucun salon n'est supprimé.",
     ...reserves,
   ].join("\n");
@@ -107,12 +116,14 @@ export function resumeDuPlan(plan: Plan, aFinir = false): string {
 /** La liste, salon par salon. Un salon s'écrit `<#numéro>` : Discord le montre et l'ouvre d'un clic. */
 export function detailDuPlan(plan: Plan): string {
   const liste = (changements: readonly Changement[]): string => changements.map((c) => `<#${c.id}>`).join(" ");
+  const salon = (id: string): string => (id.startsWith(NEUF) ? simple(plan.neufs.find((n) => `${NEUF}${n.lieu}` === id)?.nom ?? "") : `<#${id}>`);
   const partie = (titre: string, contenu: string): string[] => (contenu === "" ? [] : [`**${titre}**\n${contenu}`]);
   const lieux = Object.keys(CATEGORIES) as Lieu[];
   const texte = [
+    // D'abord ce qui se vérifie avant de cliquer : un message trop long se coupe par la fin.
+    ...partie("Qui verra quoi, en plus des administrateurs, des robots et des accès donnés à une personne", plan.acces.map((a) => `${a.salons.map(salon).join(" ")} : ${a.roles.length > 0 ? rolesEcrits(a.roles) : "aucun rôle"}`).join("\n")),
     ...lieux.flatMap((l) => partie(`Dans « ${CATEGORIES[l].dit} »`, liste(vers(plan, l)))),
-    ...partie("Seulement pour les membres", liste(plan.changements.filter((c) => c.cache === "membres"))),
-    ...partie("Seulement pour l'équipe, sauf les soirs d'événement", liste(plan.changements.filter((c) => c.cache === "equipe"))),
+    ...partie("Ouvert à tous les soirs d'événement", liste(plan.changements.filter((c) => c.cache === "equipe" && c.lieu === "vocal"))),
     ...partie(
       "Nouveaux noms",
       plan.changements
@@ -121,7 +132,9 @@ export function detailDuPlan(plan: Plan): string {
         .join("\n"),
     ),
   ].join("\n\n");
-  return texte === "" ? resumeDuPlan(plan) : texte.slice(0, PLACE_DU_TEXTE);
+  if (texte === "") return resumeDuPlan(plan);
+  // Coupé entre deux lignes : une moitié de numéro ne dirait rien.
+  return texte.length <= PLACE_DU_TEXTE ? texte : `${texte.slice(0, texte.lastIndexOf("\n", PLACE_DU_TEXTE)).trimEnd()}\n⚠️ La suite ne tient pas dans ce message.`;
 }
 
 export const planMessage = (plan: Plan, aRemettre: boolean, detail: boolean, aFinir = false): Loose =>

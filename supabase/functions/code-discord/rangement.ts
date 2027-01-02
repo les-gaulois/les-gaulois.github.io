@@ -177,7 +177,17 @@ export interface Plan {
   interdits: string[];
   /** Ce qui manque pour tout faire, en français. */
   manques: string[];
+  /** Qui compte comme membre du clan et comme équipe : le numéro de chaque rôle, pour que le plan les nomme avant tout changement. */
+  roles: { membres: string[]; equipe: string[] };
+  acces: Acces[];
   comptes: { avant: Comptes; apres: Comptes };
+}
+/** Des salons du plan fermés aux visiteurs une fois rangés, et les rôles qui les verront : calculés sur leurs réglages, pas supposés. */
+export interface Acces {
+  /** Leur numéro, ou `neuf:` et leur lieu. */
+  salons: string[];
+  /** Sans les administrateurs, qui voient tout, ni les robots. Vide : les administrateurs seuls. */
+  roles: string[];
 }
 export interface Comptes {
   nouveau: number;
@@ -282,6 +292,23 @@ function compter(s: Serveur, membres: readonly string[], apres: ReadonlyMap<stri
   const nes = neufs.map((n): Salon => ({ id: n.lieu, name: n.nom, type: ECRIT, parentId: null, position: 0, sujet: "", dernier: null, overwrites: n.reglages }));
   const salons = [...nes, ...s.salons.filter((c) => c.type !== CATEGORIE && !estUnTicketOuvert(c, s)).map((c) => ({ ...c, overwrites: apres.get(c.id) ?? c.overwrites }))];
   return { nouveau: salons.filter((c) => voit(s, c, [])).length, membre: salons.filter((c) => voit(s, c, un)).length };
+}
+
+/** Les salons du plan que les visiteurs ne verront pas, réunis quand les mêmes rôles les voient. Un accès donné en propre à quelqu'un n'y est pas. */
+function quiVoitQuoi(s: Serveur, numeros: readonly string[], apres: ReadonlyMap<string, Overwrite[]>, neufs: readonly Neuf[]): Acces[] {
+  const roles = s.roles.filter((r) => r.id !== s.id && !administre(r) && !estUnRobot(r)).map((r) => r.id);
+  const groupes = new Map<string, Acces>();
+  for (const id of numeros) {
+    const reglages = neufs.find((n) => `${NEUF}${n.lieu}` === id)?.reglages ?? apres.get(id) ?? s.salons.find((c) => c.id === id)?.overwrites;
+    if (!reglages) continue;
+    const ouvertA = (r: readonly string[]): boolean => (channelPermissions(s.id, s.roles, r, "", reglages) & P.VIEW_CHANNEL) !== 0n;
+    if (ouvertA([])) continue;
+    const eux = roles.filter((r) => ouvertA([r]));
+    const groupe = groupes.get(eux.join()) ?? { salons: [], roles: eux };
+    groupe.salons.push(id);
+    groupes.set(eux.join(), groupe);
+  }
+  return [...groupes.values()];
 }
 
 /** Chaque catégorie du plan telle qu'elle est aujourd'hui : à son nom, sinon au salon qu'elle contient. Une catégorie ne sert qu'un lieu. */
@@ -412,8 +439,9 @@ export function faireLePlan(s: Serveur, robot: Robot): Plan {
   const categories = rangDesCategories(rang, parents, creer.map((c) => c.lieu));
   const categoriesAujourdhui = rang.filter((c) => c.type === CATEGORIE).map((c) => c.id);
   const ordreAFaire = lieux.some((l) => parents.get(l) !== null && ordre[l].join() !== dedans(l).join()) || categories.map((c) => ("id" in c ? c.id : c.creer)).join() !== categoriesAujourdhui.join();
+  const acces = quiVoitQuoi(s, lieux.flatMap((l) => ordre[l].filter((id) => places.has(id) || id.startsWith(NEUF))), apres, neufs);
   const comptes = { avant: compter(s, membres, new Map()), apres: compter(s, membres, apres, neufs) };
-  return { creer, neufs, ...(outils ? { outils } : {}), lieux: duRobot, annonceOpl, changements, ordre, categories, ordreAFaire, doubles, interdits, manques, comptes };
+  return { creer, neufs, ...(outils ? { outils } : {}), lieux: duRobot, annonceOpl, changements, ordre, categories, ordreAFaire, doubles, interdits, manques, roles: { membres, equipe }, acces, comptes };
 }
 
 /** « ticket » est le salon du panneau ; « ticket-jod » est celui d'un joueur, et ne bouge jamais. */

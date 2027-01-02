@@ -85,6 +85,50 @@ describe("le plan de /ranger", () => {
     expect(plan.comptes).toEqual({ avant: { nouveau: 28, membre: 30 }, apres: { nouveau: 14, membre: 22 } });
   });
 
+  it("nomme les rôles qui comptent comme membres et comme équipe, avant tout changement", () => {
+    const resume = resumeDuPlan(plan);
+    const ligne = (qui: string): string => resume.split("\n").find((l) => l.startsWith(`Comptent comme ${qui} : `))!;
+    expect(plan.roles.membres).toContain(ROLES.membre);
+    expect(plan.roles.equipe).toEqual(expect.arrayContaining([ROLES.staff, ROLES.moderateur]));
+    for (const r of plan.roles.membres) expect(ligne("membres")).toContain(`<@&${r}>`);
+    for (const r of plan.roles.equipe) expect(ligne("équipe")).toContain(`<@&${r}>`);
+    // Un robot, un simple rôle d'âge ou « Muet » ne sont ni des membres ni l'équipe.
+    for (const r of [...ROBOTS, ROLES.age, ROLES.muet, ROLES.boosteur]) expect(resume).not.toContain(`<@&${r}>`);
+    const avec = (n: number): string => resumeDuPlan({ ...plan, changements: [], roles: { membres: [], equipe: Array.from({ length: n }, (_, i) => id(500 + i)) } });
+    expect(avec(13)).toContain(`<@&${id(509)}> et 3 autres.`);
+    expect(avec(13)).not.toContain(id(510));
+    expect(avec(11)).toContain(`<@&${id(509)}> et 1 autre.`);
+    expect(avec(13)).not.toContain("Comptent comme membres");
+  });
+
+  it("dit salon par salon les rôles qui verront vraiment, même ceux d'un salon déjà privé", () => {
+    const acces = (nom: RegExp) => plan.acces.find((a) => a.salons.some((n) => !n.startsWith("neuf:") && nom.test(nomDe(n))))?.roles;
+    expect(acces(/média$/)).toEqual(expect.arrayContaining([ROLES.membre]));
+    expect(acces(/giveaway$/)).toEqual([ROLES.staff, ROLES.moderateur]);
+    // Déjà privés, ils gardent leurs rôles à eux : le plan ne promet pas l'équipe.
+    expect([acces(/^dév$/), acces(/^historique$/)]).toEqual([[ROLES.dev], []]);
+    expect(acces(/règlement$/)).toBeUndefined();
+    const detail = detailDuPlan(plan);
+    expect(detail).toContain(`<#${salonsDuClan().find((c) => c.name === "dév")!.id}> : <@&${ROLES.dev}>`);
+    expect(detail).toMatch(/> : aucun rôle\n/);
+  });
+
+  it("dit aussi qui verra un salon qui n'existe pas encore", () => {
+    const sans = planDe(lire(salonsDuClan().filter((c) => c.name !== "commandes-staff")));
+    expect(sans.neufs.map((n) => n.lieu)).toContain("panel");
+    expect(sans.acces.find((a) => a.salons.includes("neuf:panel"))?.roles).toEqual([ROLES.staff, ROLES.moderateur]);
+    // créer-ton-vocal naît ouvert à tous : il n'est pas dans la liste.
+    expect(sans.acces.some((a) => a.salons.includes("neuf:creer"))).toBe(false);
+    const ligne = detailDuPlan(sans).split("\n").find((l) => /(^| )panel( |$)/.test(l))!;
+    expect(ligne).toContain(`<@&${ROLES.staff}> <@&${ROLES.moderateur}>`);
+  });
+
+  it("coupe un détail trop long entre deux lignes, et le dit", () => {
+    const long = detailDuPlan({ ...plan, acces: Array.from({ length: 200 }, (_, i) => ({ salons: [id(600 + i)], roles: [ROLES.membre] })) });
+    expect(long.length).toBeLessThan(3800);
+    expect(long).toMatch(/> : <@&[0-9]+>\n⚠️ La suite ne tient pas dans ce message\.$/);
+  });
+
   it("laisse deux salons du même nom où ils sont, et le dit", () => {
     const salons = salonsDuClan().map((c) => (c.name === "chat-staff" ? { ...c, name: "média" } : c));
     salons.find((c) => c.name.endsWith("〃média"))!.parent_id = null;
@@ -205,6 +249,14 @@ describe("/ranger, tapée sur Discord", () => {
       expect(voit(apres, m.salon(nom).id, [ROLES.membre, ROLES.staff]), nom).toBe(true);
     }
     expect(voit(apres, m.salon("dév").id, [ROLES.membre, ROLES.staff])).toBe(false);
+    // Ce que le plan annonçait est ce que Discord a reçu, rôle par rôle.
+    const annonce = planDe(avant);
+    expect(annonce.acces.flatMap((x) => x.salons).length).toBeGreaterThan(15);
+    const annonces = new Map(annonce.acces.flatMap((x) => x.salons.map((n) => [n, x.roles] as const)));
+    const gens = avant.roles.filter((r) => r.id !== GUILDE && (r.permissions & 8n) === 0n && !(ROBOTS as readonly string[]).includes(r.id)).map((r) => r.id);
+    for (const [n, roles] of annonces) expect(gens.filter((r) => voit(apres, n, [r])), n).toEqual(roles);
+    // Et la liste est complète : tout salon du plan qui n'y est pas est ouvert aux visiteurs.
+    for (const n of Object.values(annonce.ordre).flat()) if (!n.startsWith("neuf:") && !annonces.has(n)) expect(voit(apres, n, []), m.salons().find((c) => c.id === n)?.name).toBe(true);
     // Un accès donné en propre à quelqu'un, robot ou joueur, survit à l'archivage.
     expect(m.salon("boosters").permission_overwrites).toContainEqual({ id: JOUEUR, type: 1, allow: String(VOIR), deny: "0" });
   });
