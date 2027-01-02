@@ -7,10 +7,9 @@
  * `panel_decider`) : un rôle Discord n'ouvre rien. Accepter et refuser passent par la fonction du site, `review_membership`.
  * Les tickets ne sont notés nulle part : ce sont les salons qui portent le sujet posé par `tickets.ts`.
  */
-import { etat, fiche, panneau } from "./atelier/images.ts";
+import { fiche, panneau } from "./atelier/images.ts";
 import { FIGURANTS, gaulois } from "./atelier/gens.ts";
 import { bouton, direSeul, gauloisDUn, lien, lienDuSalon, lirePanneau, lireLesLieux, listeDe, modifier, nomDuMembre, nomPropre, poserPanneau, record, repondre, SNOWFLAKE, tropTard, type Bloc, type Clic, type Loose, type Page } from "./reponses.ts";
-import { derniereAnnonce } from "./opl.ts";
 import { KINDS, quoteAnswer, snowflakeSeconds, TICKET_MARKS, TICKETS_SITE_URL } from "./tickets.ts";
 import type { Deps } from "./index.ts";
 
@@ -40,7 +39,6 @@ export const PANEL_TEXTES = {
   ferme: "Ce ticket est fermé.",
   pris: "Quelqu'un s'en occupe déjà.",
   discordMuet: "Discord ne répond pas pour l'instant. Réessaie dans un moment.",
-  sansOpl: "Le salon opl n'est pas encore réglé.",
 } as const;
 
 const dire = (texte: string): Page => ({ blocs: [{ texte }] });
@@ -90,26 +88,29 @@ const enAttente = (salons: readonly Loose[]): number => lesTickets(salons).filte
 
 /* ---------- Le panneau ---------- */
 
-export function pageDuPanel(demandes: number, tickets: number, opl: boolean): Page {
+export function pageDuPanel(demandes: number, tickets: number): Page {
   const total = demandes + tickets;
   const plaque = total > 0 ? `${total} en attente` : "Rien en attente";
   const compte = (mot: string, n: number): string => (n > 0 ? `${mot} (${n})` : mot);
   return {
     blocs: [
       { image: panneau({ titre: "Panel Staff", paysage: "p1n", gaulois: gaulois(FIGURANTS.garde), teinte: "bleu", plaque }), alt: `Panel Staff. ${plaque}.` },
-      { boutons: [bouton("bleu", compte("Demandes", demandes), `${PREFIXE}demande`), bouton("vert", compte("Tickets", tickets), `${PREFIXE}ticket`), bouton("gris", "opl", `${PREFIXE}opl`, { gris: !opl })], egaux: true },
+      { boutons: [bouton("bleu", compte("Demandes", demandes), `${PREFIXE}demande`), bouton("vert", compte("Tickets", tickets), `${PREFIXE}ticket`)], egaux: true },
     ],
   };
 }
 
+/** Le bouton opl ne menait qu'à un salon déjà visible : retiré (question du pilote, 2 janvier 2027). La base le compte encore. */
+const SANS_OPL = false;
+
 /** Pose le panneau dans ce salon, ou remet à jour celui qui y est. */
 export async function poserPanel(salon: string, deps: Deps, enBas = false): Promise<boolean> {
-  const [salons, lieux] = await Promise.all([lireLesSalons(deps), lireLesLieux(deps)]);
+  const salons = await lireLesSalons(deps);
   if (!salons) return false;
   const tickets = enAttente(salons);
-  const r = await deps.rpc("panel_compter", { p_tickets: tickets, p_opl: Boolean(lieux.opl) });
+  const r = await deps.rpc("panel_compter", { p_tickets: tickets, p_opl: SANS_OPL });
   if (r?.["ok"] !== true) return false;
-  const pose = await poserPanneau("panel", salon, pageDuPanel(Number(r["demandes"]), tickets, Boolean(lieux.opl)), deps, enBas);
+  const pose = await poserPanneau("panel", salon, pageDuPanel(Number(r["demandes"]), tickets), deps, enBas);
   if (!pose) await deps.rpc("panel_refaire", {});
   return pose;
 }
@@ -129,14 +130,13 @@ export async function panelTic(deps: Deps): Promise<void> {
   const categorie = salons.find((c) => c["id"] === lieux.panel_categorie && c["type"] === 4);
   const nom = typeof categorie?.["name"] === "string" ? categorie["name"] : null;
   const tickets = enAttente(salons);
-  const opl = Boolean(lieux.opl);
-  const r = await deps.rpc("panel_compter", { p_tickets: tickets, p_opl: opl, p_nombre: nom === null ? null : Number(NOMBRE.exec(nom)?.[1] ?? 0) });
+  const r = await deps.rpc("panel_compter", { p_tickets: tickets, p_opl: SANS_OPL, p_nombre: nom === null ? null : Number(NOMBRE.exec(nom)?.[1] ?? 0) });
   if (r?.["ok"] !== true) return;
   const demandes = Number(r["demandes"]);
   const total = demandes + tickets;
   if (r["nom"] === true && nom !== null) await deps.discord("PATCH", `/channels/${lieux.panel_categorie}`, { body: { name: `${nom.replace(NOMBRE, "")}${total > 0 ? ` (${total})` : ""}` }, reason: "Panel Staff : ce qui attend l'équipe" });
   // Un panneau effacé à la main (« parti ») ne se repose pas tout seul.
-  if (r["panneau"] === true && pose && (await modifier(pose.salon, pose.message, pageDuPanel(demandes, tickets, opl), deps)) === "rate") await deps.rpc("panel_refaire", {});
+  if (r["panneau"] === true && pose && (await modifier(pose.salon, pose.message, pageDuPanel(demandes, tickets), deps)) === "rate") await deps.rpc("panel_refaire", {});
 }
 
 /* ---------- Une demande ---------- */
@@ -196,7 +196,7 @@ async function decider(clic: Clic, id: string, raison: string | null, deps: Deps
   return pageDeLaDemande(clic, id, deps, { reste: { already_linked: PANEL_TEXTES.liee, rate_limited: PANEL_TEXTES.vite }[String(r?.["error"])] ?? PANEL_TEXTES.panne });
 }
 
-/* ---------- Un ticket, et opl ---------- */
+/* ---------- Un ticket ---------- */
 
 /** Ce que lit qui ne peut pas entrer ; `null` : il est de l'équipe. */
 const refusPour = async (clic: Clic, deps: Deps): Promise<Page | null> => {
@@ -233,22 +233,6 @@ async function pageDuTicket(clic: Clic, salon: string | null, deps: Deps): Promi
   };
 }
 
-async function pageOpl(clic: Clic, deps: Deps): Promise<Page> {
-  const refus = await refusPour(clic, deps);
-  if (refus) return refus;
-  const { opl } = await lireLesLieux(deps);
-  if (!opl) return dire(PANEL_TEXTES.sansOpl);
-  const [messages, sien] = await Promise.all([deps.discord("GET", `/channels/${opl}/messages?limit=50`), gauloisDUn(clic.joueur, deps)]);
-  const annonce = messages?.status === 200 ? derniereAnnonce(messages.body, deps.botId) : null;
-  const adresse = lienDuSalon(deps.guildId, opl);
-  return {
-    blocs: [
-      { image: etat({ titre: "opl", etat: "Ouvert", paysage: "p4j", gaulois: sien, teinte: "vert", ruban: "bleu" }), alt: "opl est ouvert." },
-      { boutons: [lien("Aller dans opl", adresse), ...(annonce ? [lien("Aller à l'annonce", `${adresse}/${annonce}`)] : [])] },
-    ],
-  };
-}
-
 /* ---------- Un clic ---------- */
 
 export function panelInteraction(clic: Clic, sentAt: number, deps: Deps): Response {
@@ -260,5 +244,5 @@ export function panelInteraction(clic: Clic, sentAt: number, deps: Deps): Respon
   const ou = id ? "place" : "seul";
   if (geste === "demande" || (geste === "refuser" && id)) return repondre(clic, ou, () => pageDeLaDemande(clic, id ?? null, deps, { refuser: geste === "refuser" }), deps);
   if (geste === "ticket") return repondre(clic, ou, () => pageDuTicket(clic, id ?? null, deps), deps);
-  return geste === "opl" ? repondre(clic, "seul", () => pageOpl(clic, deps), deps) : direSeul(PANEL_TEXTES.ancien);
+  return direSeul(PANEL_TEXTES.ancien);
 }

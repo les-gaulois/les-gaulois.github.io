@@ -20,7 +20,7 @@ const VOCAL = 2;
 const CATEGORIE = 4;
 const ANNONCES = 5;
 
-export type Lieu = "informations" | "clan" | "textuel" | "vocal" | "equipe" | "demande" | "archives";
+export type Lieu = "informations" | "clan" | "textuel" | "vocal" | "equipe" | "archives";
 
 interface Categorie {
   /** Ses noms sans accent ni décoration (`cle`), le bon d'abord. */
@@ -41,7 +41,6 @@ export const CATEGORIES: Readonly<Record<Lieu, Categorie>> = {
   textuel: { cles: ["textuel", "general"], dit: "Textuel", nom: "💬 → Textuel", reperes: ["media", "commandes"] },
   vocal: { cles: ["vocal"], dit: "Vocal", reperes: ["vocal1", "vocal2"] },
   equipe: { cles: ["panelstaff", "staff"], dit: "Panel Staff", nom: "🔒 → Panel Staff", reperes: ["chatstaff", "annoncestaff"] },
-  demande: { cles: ["alademande", "opl"], dit: "À la demande", nom: "🗂️ → À la demande", creer: true },
   archives: { cles: ["archives"], dit: "Archives", nom: "📦 → Archives", creer: true },
 };
 /** « 🔒 → Panel Staff (5) » : le nombre est écrit par le robot (`panel.ts`), ce n'est pas un autre nom. */
@@ -88,13 +87,12 @@ export const PLAN: readonly Place[] = [
   { cles: ["media"], dans: "textuel", pour: "membres" },
   { cles: ["routedelinfini"], dans: "textuel", pour: "membres" },
   { cles: ["commandes"], dans: "textuel", pour: "membres" },
+  { cles: ["generalopl", "opl"], dans: "textuel", nom: "💬│opl", ...ecritDans("opl") },
   { cles: ["creertonvocal"], dans: "vocal", nom: "➕│créer-ton-vocal", creer: "Un vocal à toi en un clic.", ...ecritDans("creer") },
   { cles: ["afk15m"], dans: "vocal", vocal: true, pour: "membres" },
   { cles: ["vocalevent"], dans: "vocal", vocal: true, pour: "equipe", robot: { lieu: "event", peut: P.VIEW_CHANNEL | CONNECT } },
-  { cles: ["panel"], dans: "equipe", nom: "🛎️│panel", pour: "equipe", creer: "Les demandes, les tickets et opl.", ...ecritDans("panel") },
-  ...aux("equipe", "annoncestaff", "commandesstaff", "chatstaff", "moderateur", "dev", "admin"),
-  { cles: ["generalopl", "opl"], dans: "demande", nom: "💬│opl", ...ecritDans("opl") },
-  ...aux("demande", "infositegal", "trackerdefaites"),
+  { cles: ["panel"], dans: "equipe", nom: "🛎️│panel", pour: "equipe", creer: "Les demandes et les tickets.", ...ecritDans("panel") },
+  ...aux("equipe", "annoncestaff", "commandesstaff", "chatstaff", "moderateur", "dev", "admin", "infositegal", "trackerdefaites"),
   ...aux("archives", "giveaway", "duelgaulois", "infopixelmap", "historique", "annonceopl", "cmdbot"),
   // Le vocal de DraftBot : un texte du même nom prend sa place.
   ...["vocalduo", "vocaltrio", "vocalquatuor", "creertonvocal"].map(vocalAuxArchives),

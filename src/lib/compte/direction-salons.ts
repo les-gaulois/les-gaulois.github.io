@@ -32,7 +32,7 @@ export const TEXTES_DES_SALONS: readonly TexteDeSalon[] = [
   { id: "casino", nom: "Le casino", icone: "de", groupe: "clan", quoi: "Chaque coup qui gagne 1 000 statères ou plus, avec sa vraie chance.", sans: "Sans salon choisi, les gains partent avec les achats.", suit: "Avec les achats" },
   { id: "appels", nom: "Les appels à jouer", icone: "drapeau", groupe: "clan", quoi: "Chaque appel lancé dans Mon Gaulois, avec la mention d'un rôle si le membre la coche.", sans: "Les appels ne partent pas sur Discord." },
   { id: "encadrement", nom: "L'équipe gauloise", icone: "ensemble", groupe: "prive", quoi: "Chaque demande d'adhésion dès son arrivée, un rappel après 24 heures, et le compte rendu des sauvegardes. Sans aucun nom.", sans: "Le robot prend le lien de secours du site, s'il existe : les demandes ne s'annoncent alors que dans l'heure. Sinon, rien ne part." },
-  { id: "defaites", nom: "Les défaites", icone: "crane", groupe: "prive", quoi: "Chaque défaite, partie rejouée, avec les points gagnés et perdus de chacun sur 30 jours.", sans: "Rien ne part tant qu'il n'est pas branché." },
+  { id: "defaites", nom: "Les défaites", icone: "crane", groupe: "prive", quoi: "Arrêtées depuis le 2 janvier 2027 : plus aucune ne part.", sans: "Plus rien ne part, branché ou non." },
   { id: "suivi", nom: "Le suivi des joueurs", icone: "loupe", groupe: "prive", quoi: "Le dossier d'un joueur qui ne rapporte presque rien au clan, ou à inviter en équipe, avec ses boutons.", sans: "Rien ne part tant qu'il n'est pas branché." },
 ];
 

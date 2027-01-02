@@ -1,6 +1,13 @@
 [
   {
     "date": "2027-01-02",
+    "kind": "retire",
+    "rank": "staff",
+    "title": "Discord : plus d'envoi des défaites",
+    "body": "Les défaites ne partent plus sur Discord. Le Panel Staff perd aussi son bouton opl, et opl rejoint les salons Textuel."
+  },
+  {
+    "date": "2027-01-02",
     "kind": "ameliore",
     "rank": "minor",
     "title": "Discord : l'image animée des boosters revient",

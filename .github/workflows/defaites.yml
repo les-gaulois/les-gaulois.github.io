@@ -4,6 +4,9 @@ name: Défaites sur Discord
 # « defaites » à la fin de chaque passage des victoires (victoires.yml, toutes les 5 minutes), et à part : un rejeu de défaite ne
 # retarde jamais une victoire. Pas de `workflow_run` : GitHub n'y laisse que lire le cache, où est l'état des envois. Rien ne part tant que le salon des défaites n'est pas réglé dans Direction > Discord : ni secret ni salon de repli.
 # Voir src/lib/defaites.ts.
+#
+# Les défaites sont arrêtées depuis le 2 janvier 2027 : le pilote a supprimé leur salon. Le rejeu et l'envoi sont coupés par
+# `false &&` ; seul le suivi des joueurs part encore d'ici.
 on:
   workflow_dispatch:
 
@@ -18,7 +21,7 @@ jobs:
   # Comme le job « rejouer » de victoires.yml, et avec les mêmes garanties : aucun secret, le seul droit de lire le dépôt, et le
   # code du jeu seulement dans un conteneur sans réseau ni droits. Il ne transmet que des données, que l'envoi vérifie.
   rejouer:
-    if: github.ref_name == 'main'
+    if: ${{ false && github.ref_name == 'main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
@@ -107,12 +110,14 @@ jobs:
           key: defaites-envoi-${{ github.run_id }}
           restore-keys: defaites-envoi-
       - name: Récupérer les parties rejouées
+        if: ${{ false && !cancelled() }}
         continue-on-error: true
         uses: actions/download-artifact@v7
         with:
           name: defaites-rejouees
           path: .cache/cartes-finales/
       - name: Envoyer les nouvelles défaites
+        if: ${{ false && !cancelled() }}
         continue-on-error: true
         timeout-minutes: 9
         run: npm run defaites:envoyer

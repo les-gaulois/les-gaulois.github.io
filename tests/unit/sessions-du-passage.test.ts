@@ -340,6 +340,14 @@ describe("le workflow des défaites", () => {
     expect(code).toContain("workflow_dispatch");
   });
 
+  it("n'envoie plus les défaites, mais toujours le suivi des joueurs", () => {
+    const etape = (nom: string) => code.slice(code.indexOf(`- name: ${nom}`)).split("- name: ")[1]!;
+    expect(code).toMatch(/rejouer:\s+if: \$\{\{ false && /);
+    expect(etape("Envoyer les nouvelles défaites")).toContain("if: ${{ false && ");
+    expect(code).toMatch(/needs: rejouer\s+if: \$\{\{ !cancelled\(\) && github\.ref_name == 'main' \}\}/);
+    expect(etape("Envoyer les dossiers du suivi")).toContain("if: ${{ !cancelled() }}");
+  });
+
   it("rejoue sans aucun secret, et n'écrit rien dans le dépôt", () => {
     const rejouer = code.slice(code.indexOf("  rejouer:"), code.search(/^ {2}envoyer:/m));
     expect(rejouer.length).toBeGreaterThan(200);

@@ -13,7 +13,7 @@ type Loose = Record<string, unknown>;
 const MAINTENANT = Math.floor(Date.now() / 1000);
 /** Un numéro de Discord né à cette heure. */
 const neA = (secondes: number, n = 0): string => String(((BigInt(secondes) * 1000n - 1_420_070_400_000n) << 22n) + BigInt(n));
-const [CATEGORIE, SALON, OPL] = [numero(1), numero(2), numero(3)];
+const [CATEGORIE, SALON] = [numero(1), numero(2)];
 
 const ticket = (joueur: string, marque: string, age: number, sujet = "Une question"): Loose => ({ id: neA(MAINTENANT - age, Number(BigInt(joueur) % 1000n)), type: 0, name: `${marque}・question-zoe`, parent_id: numero(9), topic: `Ticket de <@${joueur}> : ${sujet}. Ouvert le <t:${MAINTENANT - age}:f>.` });
 
@@ -57,7 +57,7 @@ describe("qui peut entrer", () => {
     const d = await demande("Zoé");
     const refuses = [(await membreDe("member")).discord, (await membreDe("officer", "suspended")).discord, (await membreDe("admin", "pending")).discord, numero(404)];
     for (const joueur of refuses)
-      for (const id of ["panel:demande", "panel:ticket", "panel:opl", `panel:accepter:${d.id}`, `panel:refuser:${d.id}:0`, `panel:refuser:${d.id}`]) {
+      for (const id of ["panel:demande", "panel:ticket", `panel:accepter:${d.id}`, `panel:refuser:${d.id}:0`, `panel:refuser:${d.id}`]) {
         const b = bancDuPanel([ticket(numero(50), "🟠", 60)]);
         const lu = await cliquer(b, joueur, id);
         expect(lu, id).toContain(PANEL_TEXTES.reserve);
@@ -219,18 +219,6 @@ describe("les tickets", () => {
   });
 });
 
-describe("opl", () => {
-  it("mène au salon et à sa dernière annonce", async () => {
-    const officier = await membreDe("officer");
-    expect(await cliquer(bancDuPanel(), officier.discord, "panel:opl")).toContain(PANEL_TEXTES.sansOpl);
-    await rpcDe(db)("salons_lieux_noter", { p_lieux: { opl: OPL } });
-    const messages = [{ id: numero(31), author: { id: numero(5) } }, { id: numero(30), author: { id: numero(6) }, webhook_id: numero(6) }];
-    const lu = await cliquer(bancDuPanel([], (_, c) => (c.startsWith(`/channels/${OPL}/messages`) ? { status: 200, body: messages } : undefined)), officier.discord, "panel:opl");
-    expect(lu).toContain(`"https://discord.com/channels/${SERVEUR}/${OPL}"`);
-    expect(lu).toContain(`"https://discord.com/channels/${SERVEUR}/${OPL}/${numero(30)}"`);
-  });
-});
-
 describe("le panneau et le nom de la catégorie", () => {
   const poser = async (nom = "🔒 Panel Staff", tickets: Loose[] = [], patch?: () => { status: number } | undefined) => {
     const categorie: Loose = { id: CATEGORIE, type: 4, name: nom };
@@ -258,7 +246,7 @@ describe("le panneau et le nom de la catégorie", () => {
     const page = JSON.stringify(b.appels.findLast((a) => a.methode === "POST")!.body).replace(/[\u2000-\u200a\u2800]/g, "");
     expect(page).toContain('"Demandes (2)"');
     expect(page).toContain('"Tickets (1)"');
-    expect(page).toMatch(/"label":"opl","custom_id":"panel:opl","disabled":true/);
+    expect(page).not.toContain("panel:opl");
   });
 
   it("ne bougent que si un nombre change, et la catégorie change de nom toutes les six minutes au plus", async () => {

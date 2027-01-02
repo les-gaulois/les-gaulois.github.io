@@ -46,7 +46,7 @@ describe("le plan de /ranger", () => {
   it("met chaque salon où la maquette le dit", () => {
     expect(dans("clan")).toEqual(["・「📋」gal-rapport", "🏅〃tracker-victoire", "🏆〃classements-points", "・「🛖」village-des-gaulois", "・「🎟️」boosters", "・「💲」marché-des-gaulois"]);
     expect(dans("archives")).toEqual(["・「🎉」giveaway", "👾〃duel-gaulois", "info-pixel-map", "historique", "annonce-opl", "cmd-bot", "🔊│Vocal Duo", "🔊│Vocal Trio", "🔊│Vocal Quatuor", "➕ Créer ton vocal", "Membres [GAL] : 731"]);
-    expect(dans("demande")).toEqual(["info-site-gal", "tracker-défaites"]);
+    expect(dans("textuel")).toEqual(["général-opl"]);
     expect(plan.neufs.map((n) => n.nom)).toEqual(["➕│créer-ton-vocal", "🛎️│panel"]);
     expect([plan.manques, plan.doubles]).toEqual([[], []]);
     expect(plan.creer.map((c) => c.nom)).toEqual(["🛖 → Le clan", "📦 → Archives"]);
@@ -194,7 +194,7 @@ describe("/ranger, tapée sur Discord", () => {
     expect(parent("mon-gaulois")).toBe("🛖 → Le clan");
     expect(parent("classement")).toBe("🛖 → Le clan");
     expect(parent("historique")).toBe("📦 → Archives");
-    expect(m.salons().filter((c) => c.type === 4).sort((a, b) => a.position - b.position).map((c) => c.name)).toEqual(["🌐 → Informations", "🛖 → Le clan", "💬 → Textuel", "🔊 → Vocal", "🔒 → Panel Staff", "🗂️ → À la demande", "🎫→Tickets", "📂 → logs", "📦 → Archives"]);
+    expect(m.salons().filter((c) => c.type === 4).sort((a, b) => a.position - b.position).map((c) => c.name)).toEqual(["🌐 → Informations", "🛖 → Le clan", "💬 → Textuel", "🔊 → Vocal", "🔒 → Panel Staff", "opl", "🎫→Tickets", "📂 → logs", "📦 → Archives"]);
     expect(m.ecrits.some((e) => e.methode === "DELETE")).toBe(false);
     expect(m.dernier()).toContain("Le serveur est rangé");
     expect(m.dernier()).toContain("Les panneaux arrivent dans leurs salons");

@@ -391,6 +391,8 @@ Les victoires passées sont notées dans `data/victoires-envoi.json` (identifian
 
 ## Les défaites, pour l'équipe gauloise
 
+**Arrêtées depuis le 2 janvier 2027** : le pilote a supprimé leur salon. `defaites.yml` ne fait plus partir que le suivi des joueurs (le rejeu et l'envoi y sont coupés par `false &&`).
+
 Depuis le 26 décembre 2026, à la demande du pilote : chaque défaite du clan part en GIF dans un **salon privé**, le salon des défaites, réglé dans Direction > Discord (migration `20261226000600`). Ni secret GitHub ni salon de repli : sans lien, rien ne part nulle part.
 
 - **Quoi** (`src/lib/defaites.ts`, `scripts/envoyer-defaites.ts`, dessin `src/lib/defaite-affiche.ts`) : la partie rejouée, chaque membre du clan qui y jouait, sous son nom dans la partie, et ses points gagnés, perdus et au total sur 30 jours (`bilan-30-jours.ts`, le même calcul que l'affiche des victoires). « Tombé » veut dire moins de 0,1 % des terres jusqu'à la fin : battu ou parti, le site ne le sait pas.

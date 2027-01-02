@@ -108,7 +108,7 @@ export const ROBOT_SALON_TEXTS: readonly RobotSalonText[] = [
     // sans lien ici, une défaite ne part nulle part.
     id: "defaites",
     title: "Le salon des défaites",
-    intro: "Chaque défaite du clan, en image animée : la partie rejouée, et les points gagnés et perdus de chaque Gaulois sur 30 jours. Choisissez un salon privé de l'équipe gauloise.",
+    intro: "Arrêtées depuis le 2 janvier 2027, quand leur salon privé a été supprimé : plus aucune défaite ne part. Ce lien ne sert plus et peut être retiré.",
     secret: null,
     optional: true,
   },
