@@ -1,0 +1,339 @@
+/**
+ * Les messages des salons refaits (maquette « Le Discord rangé », validée par le pilote le 1er janvier 2027) : une image que
+ * le robot dessine lui-même (`atelier/`), une phrase, des boutons. Rôles, tickets, boosters, opl, vocaux, classement, parrain
+ * et panneau de l'équipe s'en servent tous.
+ *
+ * Une `Page` dit ce qu'un message montre ; `composer` la dessine et l'écrit pour Discord. Une image qui échoue (le site ne
+ * donne pas le paysage) ne retient jamais le message : il part sans elle. N'importe d'`index.ts` que des types.
+ */
+import { animer, type ImageAnimee } from "./atelier/gif.ts";
+import { gaulois } from "./atelier/gens.ts";
+import { lireTenue } from "./gaulois.ts";
+import type { Dessin } from "./atelier/toile.ts";
+import type { Deps, DiscordFile, DiscordReply } from "./index.ts";
+
+export type Loose = Record<string, unknown>;
+export const record = (v: unknown): Loose | null => (v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Loose) : null);
+export const listeDe = (v: unknown): Loose[] => (Array.isArray(v) ? v.map(record).filter((x) => x !== null) : []);
+export const SNOWFLAKE = /^[0-9]{17,20}$/;
+const EPHEMERE = 1 << 6;
+const SANS_NOTIFICATION = 1 << 12;
+const COMPONENTS_V2 = 1 << 15;
+/** Une image de quelques centaines de kilo-octets : Discord a le temps de la recevoir. */
+const DELAI_D_ENVOI_MS = 20_000;
+
+/* ---------- Les boutons ---------- */
+
+/** Les couleurs de Discord : bleu, gris, vert, rouge. */
+export const TEINTE = { bleu: 1, gris: 2, vert: 3, rouge: 4 } as const;
+export type Teinte = keyof typeof TEINTE;
+
+export const bouton = (teinte: Teinte, label: string, id: string, plus: { gris?: boolean; emoji?: Loose } = {}): Loose => ({
+  type: 2,
+  style: TEINTE[teinte],
+  label,
+  custom_id: id,
+  ...(plus.gris ? { disabled: true } : {}),
+  ...(plus.emoji ? { emoji: plus.emoji } : {}),
+});
+export const lien = (label: string, url: string): Loose => ({ type: 2, style: 5, label, url });
+export const lienDuSalon = (guilde: string, salon: string): string => `https://discord.com/channels/${guilde}/${salon}`;
+
+/** La largeur d'un texte de bouton chez Discord (gg sans, 14 px, demi-gras), au pixel près ou presque. */
+const ETROITES: Readonly<Record<string, number>> = { i: 4, j: 4, l: 4, I: 5, "'": 4, "’": 4, ".": 4, ",": 4, ":": 4, "!": 5, " ": 4, "(": 5, ")": 5, t: 5.5, f: 5, r: 5.5, "1": 6, m: 13, w: 11.5, M: 12.5, W: 14 };
+const largeurDuTexte = (t: string): number =>
+  [...t.normalize("NFD")].reduce((s, c) => s + (/\p{Mn}/u.test(c) ? 0 : (ETROITES[c] ?? (/[A-Z]/.test(c) ? 9.5 : /\p{Extended_Pictographic}/u.test(c) ? 18 : 8))), 0);
+/** Le braille vide, que Discord garde aux bouts d'un nom, puis des espaces de plus en plus fines. */
+const BRAILLE = String.fromCharCode(0x2800);
+const ESPACES: readonly [string, number][] = [
+  [String.fromCharCode(0x2002), 7],
+  [String.fromCharCode(0x2004), 4.7],
+  [String.fromCharCode(0x2006), 2.3],
+];
+const LARGEUR_DU_BRAILLE = 7.5;
+/** La ligne de boutons d'un message, sur ordinateur, moins les écarts et les bords de chaque bouton. */
+const LIGNE = 520;
+const BORDS = 40;
+
+/** Des boutons de la même largeur (demande du pilote, 31 décembre 2026) : des espaces invisibles des deux côtés du plus court. */
+export function memeLargeur(boutons: readonly Loose[]): Loose[] {
+  const larges = boutons.map((b) => largeurDuTexte(String(b["label"] ?? "")) + (b["emoji"] ? 24 : 0));
+  const voulu = Math.min(Math.max(...larges), LIGNE / boutons.length - BORDS);
+  return boutons.map((b, i) => {
+    let reste = (voulu - larges[i]!) / 2;
+    if (reste < LARGEUR_DU_BRAILLE) return b;
+    let marge = BRAILLE;
+    reste -= LARGEUR_DU_BRAILLE;
+    for (const [espace, large] of ESPACES)
+      while (reste >= large) {
+        marge += espace;
+        reste -= large;
+      }
+    return { ...b, label: `${marge}${String(b["label"])}${[...marge].reverse().join("")}` };
+  });
+}
+
+/* ---------- Une page ---------- */
+
+export type Bloc =
+  /** `alt` : ce que lit qui ne voit pas l'image. */
+  | { image: ImageAnimee; alt: string }
+  /** Une image déjà publiée par le site. */
+  | { adresse: string; alt: string }
+  | { texte: string }
+  /** Cinq boutons par rangée, de la même largeur si `egaux`. */
+  | { boutons: readonly Loose[]; egaux?: boolean }
+  /** Une ligne et son bouton à droite. */
+  | { ligne: string; bouton: Loose }
+  | { filet: true };
+
+export interface Page {
+  blocs: readonly Bloc[];
+  /** Qui reçoit une notification : des joueurs, des rôles. Personne d'autre, même nommé. */
+  joueurs?: readonly string[];
+  roles?: readonly string[];
+  /** Dans un cadre, avec cette couleur au bord. */
+  cadre?: number;
+  /** Arrive sans son ni pastille. */
+  silence?: boolean;
+}
+
+export interface Message {
+  body: Loose;
+  files: DiscordFile[];
+}
+
+async function dessiner(image: ImageAnimee, nom: string, deps: Deps): Promise<DiscordFile | null> {
+  try {
+    const paysage = await deps.paysage?.(image.paysage);
+    return paysage ? { name: nom, type: "image/gif", bytes: animer(image, paysage) } : null;
+  } catch (e) {
+    deps.log(`image ${nom} : ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
+}
+
+/** Écrit une page pour Discord, ses images dessinées et jointes. `prive` : un message que seul le joueur voit. */
+export async function composer(page: Page, deps: Deps, o: { prive?: boolean } = {}): Promise<Message> {
+  const files: DiscordFile[] = [];
+  const attachments: Loose[] = [];
+  const contenu: Loose[] = [];
+  for (const b of page.blocs) {
+    if ("image" in b) {
+      const file = await dessiner(b.image, `gaulois-${files.length + 1}.gif`, deps);
+      if (!file) continue;
+      attachments.push({ id: files.length, filename: file.name, description: b.alt.slice(0, 1024) });
+      files.push(file);
+      contenu.push({ type: 12, items: [{ media: { url: `attachment://${file.name}` }, description: b.alt.slice(0, 1024) }] });
+    } else if ("adresse" in b) contenu.push({ type: 12, items: [{ media: { url: b.adresse }, description: b.alt.slice(0, 1024) }] });
+    else if ("texte" in b) contenu.push({ type: 10, content: b.texte });
+    else if ("boutons" in b) for (let i = 0; i < b.boutons.length; i += 5) contenu.push({ type: 1, components: b.egaux ? memeLargeur(b.boutons.slice(i, i + 5)) : b.boutons.slice(i, i + 5) });
+    else if ("ligne" in b) contenu.push({ type: 9, components: [{ type: 10, content: b.ligne }], accessory: b.bouton });
+    else contenu.push({ type: 14, divider: true, spacing: 1 });
+  }
+  return {
+    body: {
+      flags: COMPONENTS_V2 | (o.prive ? EPHEMERE : 0) | (page.silence ? SANS_NOTIFICATION : 0),
+      components: page.cadre === undefined ? contenu : [{ type: 17, accent_color: page.cadre, components: contenu }],
+      attachments,
+      allowed_mentions: { parse: [], users: [...new Set(page.joueurs ?? [])].slice(0, 100), roles: [...new Set(page.roles ?? [])].slice(0, 100) },
+    },
+    files,
+  };
+}
+
+const passe = (r: DiscordReply | null): boolean => r !== null && r.status >= 200 && r.status < 300;
+/** Pour modifier un message : Discord n'accepte pas d'y changer l'arrivée silencieuse ni qui le voit. */
+const pourModifier = ({ body, files }: Message): { body: Loose; files: DiscordFile[]; timeoutMs: number } => ({ body: { ...body, flags: COMPONENTS_V2 }, files, timeoutMs: DELAI_D_ENVOI_MS });
+
+/** Poste une page dans un salon. Le numéro du message, ou `null` et la raison au journal (`Deps.discord`). */
+export async function poster(salon: string, page: Page, deps: Deps): Promise<string | null> {
+  const m = await composer(page, deps);
+  const r = await deps.discord("POST", `/channels/${salon}/messages`, { body: m.body, files: m.files, timeoutMs: DELAI_D_ENVOI_MS });
+  const numero = passe(r) ? record(r?.body)?.["id"] : null;
+  return typeof numero === "string" ? numero : null;
+}
+
+/** Remplace un message du robot. « parti » : il a été effacé ; « rate » : Discord n'a pas pu, à refaire. */
+export async function modifier(salon: string, message: string, page: Page, deps: Deps): Promise<"ok" | "parti" | "rate"> {
+  const r = await deps.discord("PATCH", `/channels/${salon}/messages/${message}`, pourModifier(await composer(page, deps)));
+  return passe(r) ? "ok" : r?.status === 404 ? "parti" : "rate";
+}
+
+/** Un message privé au joueur. `false` s'il les refuse, ou si Discord ne répond pas. */
+export async function ecrireEnPrive(joueur: string, page: Page, deps: Deps): Promise<boolean> {
+  const salon = record((await deps.discord("POST", "/users/@me/channels", { body: { recipient_id: joueur } }))?.body)?.["id"];
+  return typeof salon === "string" && (await poster(salon, page, deps)) !== null;
+}
+
+/* ---------- Un clic ---------- */
+
+/** Qui a cliqué ou rempli une fenêtre, relu dans l'interaction signée par Discord. */
+export interface Clic {
+  /** Le numéro du bouton ou de la fenêtre. */
+  id: string;
+  /** Le numéro de ce clic, unique : la clé d'une action qui ne doit se faire qu'une fois. */
+  cle: string;
+  joueur: string;
+  /** Son nom sur ce serveur. */
+  nom: string;
+  roles: readonly string[];
+  droits: bigint;
+  /** `null` dans un message privé. */
+  guilde: string | null;
+  salon: string | null;
+  message: string | null;
+  application: string;
+  jeton: string;
+  /** Ce qui a été choisi ou écrit : les valeurs d'un menu, ou les champs d'une fenêtre. */
+  valeurs: readonly string[];
+  champs: Readonly<Record<string, string | readonly string[]>>;
+}
+
+/** Un nom écrit par un joueur : sans signe invisible ni changement de sens d'écriture, 32 signes au plus. */
+export function nomPropre(...noms: unknown[]): string {
+  for (const n of noms) {
+    if (typeof n !== "string") continue;
+    const propre = [...n.normalize("NFC").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "")].slice(0, 32).join("").trim();
+    if (propre !== "") return propre;
+  }
+  return "Un Gaulois";
+}
+/** Le nom affiché d'un membre du serveur, tel que Discord le donne. */
+export const nomDuMembre = (membre: Loose | null): string => nomPropre(membre?.["nick"], record(membre?.["user"])?.["global_name"], record(membre?.["user"])?.["username"]);
+
+function lireLesChamps(composants: unknown, champs: Record<string, string | readonly string[]>): void {
+  for (const c of listeDe(composants)) {
+    const id = c["custom_id"];
+    if (typeof id === "string") {
+      if (Array.isArray(c["values"])) champs[id] = c["values"].filter((v): v is string => typeof v === "string");
+      else if (typeof c["value"] === "string") champs[id] = c["value"];
+    }
+    lireLesChamps(c["components"], champs);
+    if (record(c["component"])) lireLesChamps([c["component"]], champs);
+  }
+}
+
+/** `null` : une interaction sans la forme attendue, ou d'un robot. */
+export function lireLeClic(interaction: Loose): Clic | null {
+  const data = record(interaction["data"]);
+  const membre = record(interaction["member"]);
+  const user = record(membre?.["user"]) ?? record(interaction["user"]);
+  const texte = (v: unknown): string | null => (typeof v === "string" && SNOWFLAKE.test(v) ? v : null);
+  const [joueur, cle, application] = [texte(user?.["id"]), texte(interaction["id"]), texte(interaction["application_id"])];
+  const [id, jeton, droits] = [data?.["custom_id"] ?? data?.["name"], interaction["token"], membre?.["permissions"]];
+  if (!joueur || !cle || !application || user?.["bot"] === true || typeof id !== "string" || typeof jeton !== "string" || jeton === "") return null;
+  const champs: Record<string, string | readonly string[]> = {};
+  lireLesChamps(data?.["components"], champs);
+  return {
+    id,
+    cle,
+    joueur,
+    nom: membre ? nomDuMembre(membre) : nomPropre(user?.["global_name"], user?.["username"]),
+    roles: Array.isArray(membre?.["roles"]) ? membre["roles"].filter((r): r is string => typeof r === "string") : [],
+    droits: typeof droits === "string" && /^[0-9]{1,30}$/.test(droits) ? BigInt(droits) : 0n,
+    guilde: texte(interaction["guild_id"]),
+    salon: texte(interaction["channel_id"]),
+    message: texte(record(interaction["message"])?.["id"]),
+    application,
+    jeton,
+    valeurs: Array.isArray(data?.["values"]) ? data["values"].filter((v): v is string => typeof v === "string") : [],
+    champs,
+  };
+}
+
+const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json; charset=utf-8" } });
+
+/** Un mot pour lui seul, tout de suite : seulement pour un refus, une réponse a son image. */
+export const direSeul = (texte: string): Response => json({ type: 4, data: { content: texte, flags: EPHEMERE, allowed_mentions: { parse: [] } } });
+
+/** Ouvre une fenêtre à remplir. À faire dans les trois secondes, sans attente avant. */
+export const ouvrirFenetre = (id: string, titre: string, components: readonly Loose[]): Response => json({ type: 9, data: { custom_id: id, title: [...titre].slice(0, 45).join(""), components } });
+
+async function remplacer(clic: Clic, page: Page, prive: boolean, deps: Deps): Promise<void> {
+  const chemin = `/webhooks/${clic.application}/${encodeURIComponent(clic.jeton)}/messages/@original`;
+  const m = await composer(page, deps, { prive });
+  const call = { body: { ...m.body, flags: COMPONENTS_V2 }, files: m.files, timeoutMs: DELAI_D_ENVOI_MS };
+  let fait = await deps.webhook("PATCH", chemin, call);
+  if (!fait || fait.status === 404 || fait.status >= 500) {
+    await deps.sleep(1000);
+    fait = await deps.webhook("PATCH", chemin, call);
+  }
+  if (!passe(fait)) deps.log(`réponse à « ${clic.id.split(":").slice(0, 2).join(":")} » : ${fait ? fait.status : "Discord ne répond pas"}`);
+}
+
+/** Un message de plus, pour lui seul, après la première réponse. */
+export async function ajouterPourLui(clic: Clic, page: Page, deps: Deps): Promise<boolean> {
+  const m = await composer(page, deps, { prive: true });
+  return passe(await deps.webhook("POST", `/webhooks/${clic.application}/${encodeURIComponent(clic.jeton)}`, { body: m.body, files: m.files, timeoutMs: DELAI_D_ENVOI_MS }));
+}
+
+export const PANNE: Page = { blocs: [{ texte: "Ça n'a pas marché, et rien n'a changé. Réessaie dans un moment." }] };
+
+/** Au-delà de trois secondes, Discord a déjà affiché un échec : mieux vaut ne rien faire en silence. */
+export const tropTard = (sentAt: number, deps: Deps): boolean => deps.nowSeconds() - sentAt >= 4;
+
+/**
+ * Répond à un clic : Discord attend d'abord (trois secondes ne suffisent pas pour tout faire), puis la page arrive.
+ * « seul » : un nouveau message que le joueur est seul à voir ; « place » : elle remplace le message qui porte le bouton.
+ * `faire` rend `null` quand le message du bouton ne doit pas changer.
+ */
+export function repondre(clic: Clic, ou: "seul" | "place", faire: () => Promise<Page | null>, deps: Deps): Response {
+  deps.background(
+    faire()
+      .catch((e: unknown) => {
+        deps.log(`« ${clic.id.split(":").slice(0, 2).join(":")} » : ${e instanceof Error ? e.message : String(e)}`);
+        return ou === "seul" ? PANNE : null;
+      })
+      .then((page) => (page ? remplacer(clic, page, ou === "seul", deps) : undefined)),
+  );
+  return json(ou === "seul" ? { type: 5, data: { flags: EPHEMERE } } : { type: 6 });
+}
+
+/* ---------- Les Gaulois et les panneaux ---------- */
+
+/** Les Gaulois de ces joueurs, par identifiant Discord ; absent : il n'en a pas, ou la base ne répond pas. */
+export async function gauloisDe(joueurs: readonly string[], deps: Deps): Promise<Map<string, Dessin>> {
+  const ids = [...new Set(joueurs)].filter((j) => SNOWFLAKE.test(j)).slice(0, 100);
+  if (ids.length === 0) return new Map();
+  const tenues = record((await deps.rpc("discord_gaulois_de", { p_discord_ids: ids }).catch(() => null))?.["gaulois"]) ?? {};
+  return new Map(
+    Object.entries(tenues).flatMap(([id, t]) => {
+      const tenue = lireTenue(t);
+      return tenue ? [[id, gaulois(tenue)] as const] : [];
+    }),
+  );
+}
+export const gauloisDUn = async (joueur: string, deps: Deps): Promise<Dessin | null> => (await gauloisDe([joueur], deps)).get(joueur) ?? null;
+
+/** Les panneaux que le robot garde à jour, chacun dans un salon. */
+export type CleDePanneau = "roles" | "tickets" | "boosters" | "opl" | "classement" | "vocaux" | "panel";
+export interface Panneau {
+  salon: string;
+  message: string;
+}
+export async function lirePanneau(cle: CleDePanneau, deps: Deps): Promise<Panneau | null> {
+  const r = await deps.rpc("salons_panneau", { p_cle: cle });
+  const [salon, message] = [r?.["salon"], r?.["message"]];
+  return typeof salon === "string" && typeof message === "string" ? { salon, message } : null;
+}
+
+/** Pose un panneau dans un salon, ou remet à jour celui qui y est déjà. L'ancien, ailleurs, s'efface : deux panneaux embrouillent. */
+export async function poserPanneau(cle: CleDePanneau, salon: string, page: Page, deps: Deps): Promise<boolean> {
+  const ancien = await lirePanneau(cle, deps);
+  if (ancien?.salon === salon) {
+    const fait = await modifier(salon, ancien.message, page, deps);
+    if (fait !== "parti") return fait === "ok";
+  }
+  const message = await poster(salon, page, deps);
+  if (!message) return false;
+  await deps.rpc("salons_panneau_noter", { p_cle: cle, p_salon: salon, p_message: message });
+  if (ancien && ancien.salon !== salon) await deps.discord("DELETE", `/channels/${ancien.salon}/messages/${ancien.message}`);
+  return true;
+}
+
+/** Remet un panneau à jour là où il est. `false` : il n'est posé nulle part, ou Discord n'a pas pu. */
+export async function rafraichirPanneau(cle: CleDePanneau, page: Page, deps: Deps): Promise<boolean> {
+  const p = await lirePanneau(cle, deps);
+  return p !== null && (await modifier(p.salon, p.message, page, deps)) === "ok";
+}

@@ -69,6 +69,7 @@
  */
 import { newSyncState, syncCommands, type SyncState } from "./inscription.ts";
 import { RETIRED_COMMANDS } from "./definitions.ts";
+import { lirePaysage, type NomDePaysage, type Paysage } from "./atelier/paysage.ts";
 
 import { BOOSTERS_COMMAND_NAME, BOOSTERS_PREFIX, boostersCommand, boostersInteraction, RAPPELS_TIC, rappelsTic } from "./boosters.ts";
 import { BILAN_COMMAND_NAME, BILAN_PREFIX, bilanCommand, bilanInteraction } from "./bilan.ts";
@@ -220,6 +221,11 @@ export interface Deps {
    * tests qui n'en parlent pas : /macarte dit alors que le site ne répond pas.
    */
   cartes?(): Promise<CartesLues | null>;
+  /**
+   * Un paysage du jeu, pour les images que le robot dessine (`reponses.ts`) : lu une fois sur le site, puis gardé. Absent des
+   * tests qui n'en parlent pas : les messages partent alors sans image.
+   */
+  paysage?(nom: NomDePaysage): Promise<Paysage | null>;
   log(message: string): void;
   /** Le numéro du robot, lu dans son jeton (`BOT_TOKEN_SECRET`) ; "" sans jeton lisible. */
   botId: string;
@@ -1778,6 +1784,28 @@ function siteImageDe(fetcher: typeof fetch, log: (message: string) => void): Dep
   return lire;
 }
 
+/** Les paysages des images du robot, gardés par l'instance : 50 Ko à lire chacun, toujours les mêmes. */
+const paysages = new WeakMap<typeof fetch, Map<NomDePaysage, Paysage>>();
+async function lireLePaysage(fetcher: typeof fetch, nom: NomDePaysage, log: (message: string) => void): Promise<Paysage | null> {
+  let gardes = paysages.get(fetcher);
+  if (!gardes) paysages.set(fetcher, (gardes = new Map()));
+  const connu = gardes.get(nom);
+  if (connu) return connu;
+  try {
+    const res = await fetcher(`${SITE_URL}/salons/${nom}.bin`, { signal: AbortSignal.timeout(SITE_IMAGE_TIMEOUT_MS) });
+    if (!res.ok) {
+      log(`paysage ${nom} : ${res.status}`);
+      return null;
+    }
+    const paysage = lirePaysage(new Uint8Array(await res.arrayBuffer()));
+    gardes.set(nom, paysage);
+    return paysage;
+  } catch (e) {
+    log(`paysage ${nom} : ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
+}
+
 export function liveDeps(env: Env, fetcher: typeof fetch = fetch): Deps {
   const url = (env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
   const key = serviceKey(env);
@@ -1948,6 +1976,7 @@ export function liveDeps(env: Env, fetcher: typeof fetch = fetch): Deps {
     },
     sleep: wait,
     siteImage: siteImageDe(fetcher, log),
+    paysage: (nom) => lireLePaysage(fetcher, nom, log),
     fichierDiscord: (url) => readDiscordFile(fetcher, url, log),
     projectUrl: url === "" ? undefined : url,
   };
