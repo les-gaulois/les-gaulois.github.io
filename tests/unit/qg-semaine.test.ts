@@ -397,6 +397,23 @@ describe("la cagnotte d'une semaine close", () => {
     expect(summary.winners.map((g) => g.name)).toEqual(["Epona"]);
     expect(plain(moneyWords(summary.mine!, summary.settled))).toBe("1 000 misés, 800 rendus");
   });
+  it("payé par le jeu : plusieurs gagnants à des écarts différents ; qui reçoit moins que sa mise se la voit rendre en partie", () => {
+    const paye = {
+      ...closed([
+        { name: "Epona", wins: 300, mine: false, stake: 50, gain: 500 },
+        { name: "Tarvos", wins: 309, mine: false, stake: 100, gain: 150 },
+        { name: "Moi", wins: 200, mine: true, stake: 1000, gain: 600 },
+      ], { pot: 1150, result: { outcome: "regle", wins: 300, pot: 1150, at: "2027-01-18T06:23:00.000Z" } }),
+      week: "2027-01-11",
+    };
+    const summary = closedSummary(paye, null);
+    expect(summary.winners.map((g) => g.name)).toEqual(["Epona", "Tarvos"]);
+    expect(plain(moneyWords(summary.mine!, summary.settled))).toBe("1 000 misés, 600 rendus");
+    // Seul et loin : le plus près ne « gagne » pas pour autant.
+    const seul = closedSummary({ ...paye, guesses: paye.guesses.slice(2) }, null);
+    expect(seul.closest[0]).toMatchObject({ name: "Moi", rendu: true });
+    expect(seul.winners).toEqual([]);
+  });
   it("avant le règlement : les mises seules, la cagnotte à partager", () => {
     const attente = closed(guesses.map((g) => ({ ...g, gain: null })), { pot: 1000 });
     const summary = closedSummary(attente, week(300, true));

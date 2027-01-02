@@ -1,5 +1,5 @@
 /**
- * Règle la cagnotte des pronostics de chaque semaine entièrement relevée (src/lib/pronostics-reglement.ts). Lancé chaque
+ * Règle les paris de chaque semaine entièrement relevée (src/lib/pronostics-reglement.ts). Lancé chaque
  * heure par `.github/workflows/site.yml`, après la collecte :
  *   npm run pronostics:regler
  * Avec SUPABASE_URL et SUPABASE_SECRET_KEY dans l'environnement. Sans eux, ne lit rien et n'envoie rien.

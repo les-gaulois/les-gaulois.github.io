@@ -2,7 +2,7 @@
  * Le règlement des pronostics avec mise (migration 20261115000400_pronostics_avec_mise.sql, demande du pilote du 15 novembre
  * 2026). Chaque heure, après la collecte, `scripts/regler-pronostics.ts` envoie au serveur le nombre de victoires de chaque
  * semaine entièrement relevée, celui que le QG affiche (`clanWeeks`, `/semaine-du-clan.json`) : le serveur verse alors la
- * cagnotte aux mises les plus proches (`settle_predictions`). Une semaine ne se règle qu'une fois : les envois suivants ne
+ * cagnotte aux mises les plus proches, ou, dès la semaine du 11 janvier 2027, paie chaque mise à sa cote (`settle_predictions`). Une semaine ne se règle qu'une fois : les envois suivants ne
  * changent rien. Une semaine relevée en partie n'est jamais envoyée : son total peut encore monter.
  */
 import type { RpcResult } from "./compte/roster";
@@ -20,8 +20,8 @@ export interface StakeToShare {
 }
 
 /**
- * Le partage de la cagnotte d'une semaine d'avant le 4 janvier 2027 (depuis, les cotes : `partageAvecCotes`,
- * pronostics-cotes.ts), le même que `settle_predictions` (migration 20261115000400), écrit ici pour être
+ * Le partage de la cagnotte d'une semaine d'avant le 4 janvier 2027 (depuis, les cotes : `partageAvecCotes`, puis
+ * `gainDuPari`, pronostics-cotes.ts), le même que `settle_predictions` (migration 20261115000400), écrit ici pour être
  * testé et comparé au serveur : la cagnotte (la somme des mises) va entière aux mises les plus proches du résultat, tous
  * à égalité d'écart, au prorata de la mise ; la part entière d'abord, puis les statères qui restent, un par un, aux plus
  * grands restes, puis au premier posé, puis au plus petit identifiant. Rend ce que reçoit chaque compte qui a misé (0 pour
@@ -98,7 +98,8 @@ export async function settlePass({ rpc, weeks, log }: SettlePassDeps): Promise<{
     }
     settled++;
     const winners = asCount(answer["winners"]) ?? 0;
-    log(pot > 0 ? `Pronostics du ${week} : réglés sur ${wins} victoires, cagnotte de ${pot} statères versée à ${winners} mise(s).` : `Pronostics du ${week} : réglés sur ${wins} victoires, sans mise.`);
+    const paid = asCount(answer["paid"]) ?? pot;
+    log(pot > 0 ? `Pronostics du ${week} : réglés sur ${wins} victoires, ${pot} statères misés, ${paid} versés, ${winners} mise(s) gagnante(s).` : `Pronostics du ${week} : réglés sur ${wins} victoires, sans mise.`);
   }
   return { settled, failed };
 }

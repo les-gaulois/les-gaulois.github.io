@@ -2959,7 +2959,8 @@
 }
 .paris-cotes {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 6px;
   margin: 8px 0 0;
   padding: 0;
@@ -2987,6 +2988,7 @@
       align-items: center;
       gap: 4px;
       font-weight: 800;
+      white-space: nowrap;
       color: #ffe27a;
     }
     &[data-fois="10"] {
@@ -2997,6 +2999,9 @@
     }
     &[data-fois="3"] {
       --c: #a24bff;
+    }
+    &[data-fois="0.6"] {
+      --c: #7d8aa8;
     }
   }
 }
@@ -3050,10 +3055,24 @@
 }
 /* Petits écrans et téléphones */
 @media (max-width: 63.99rem), (max-height: 56rem) {
-  /* Le total est écrit dans le billet : il ne passe pas dessus. */
+  /* Le billet descend jusqu'au coffre : le total ne passe pas dessus. */
   .paris .th-pot {
     clip-path: inset(50%);
     pointer-events: none;
+  }
+}
+@media (min-width: 64rem) and (min-height: 40rem) {
+  /* Sur un écran bas, le billet garde son bouton : la scène grandit avec lui et la page défile, les colonnes suivent. */
+  .paris .theatre .th-scene {
+    height: auto;
+    min-height: var(--une-page);
+  }
+  .paris .sug-page {
+    height: auto;
+    min-height: var(--une-page);
+  }
+  .paris .sug-droite {
+    contain: size;
   }
 }
 @media (max-width: 99.99rem) {
@@ -3062,6 +3081,19 @@
     & > button > span {
       padding-inline: 3px;
       --jeu-p: 1px;
+    }
+  }
+  .paris-cotes {
+    gap: 4px;
+    & > li {
+      padding-inline: 1px;
+      & > span {
+        font-size: 0.9375rem;
+      }
+      & > strong {
+        gap: 2px;
+        font-size: 0.875rem;
+      }
     }
   }
   .lot-volets .loterie-jeu-boosters .loterie-jeu-nom {
@@ -3117,10 +3149,29 @@
     }
   }
 }
-@media (max-width: 47.99rem) {
-  .paris-cotes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (min-width: 64rem) and (max-width: 89.99rem) and (min-height: 40rem) {
+  .paris-billet .paris-jetons {
+    --k: 1.2px;
   }
+}
+@media (min-width: 64rem) and (max-width: 95.99rem) and (min-height: 40rem) {
+  /* Cinq cotes dans un billet étroit : sans la pièce, le gain tient sur une ligne. */
+  .paris-cotes > li {
+    & > b {
+      font-size: 0.75rem;
+    }
+    & > strong > :not(span):first-child {
+      display: none;
+    }
+  }
+}
+@media (max-width: 47.99rem), (min-width: 64rem) and (max-width: 79.99rem) and (min-height: 40rem) {
+  .paris-cotes {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 47.99rem) {
   .paris-billet .sug-envoi {
     flex-wrap: wrap;
   }

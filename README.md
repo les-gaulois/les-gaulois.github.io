@@ -44,7 +44,7 @@ Le site s'ouvre sur http://localhost:4321. Aucun secret n'est nécessaire.
 | `npm run data:fetch` | Collecte les données dans `data/` |
 | `npm run data:carte` | Met à jour seulement la carte des clans, sans attendre le délai d'une journée |
 | `npm run membres:relire` | Relit la liste des membres pour la connexion. Sans ses réglages, elle ne fait rien. |
-| `npm run pronostics:regler` | Verse la cagnotte des pronostics de chaque semaine entièrement relevée, d'après les victoires du QG (une fois par semaine, au serveur). Sans ses réglages, il ne fait rien. |
+| `npm run pronostics:regler` | Paie les paris de chaque semaine entièrement relevée, d'après les victoires du QG (une fois par semaine, au serveur). Sans ses réglages, il ne fait rien. |
 | `npm run encadrement:prevenir` | Signale à un salon privé de l'encadrement les demandes d'adhésion qui attendent, sans aucun nom. Sans son lien, elle ne fait rien : voir [docs/DIRECTION.md](docs/DIRECTION.md). |
 | `npm run sauvegarde` | Sauvegarde chiffrée des données de la connexion, faite par l'Action « Sauvegarde chiffrée ». Sans sa phrase de passe, elle ne fait rien. |
 | `npm run sauvegarde:relancer` | Lance l'Action « Sauvegarde chiffrée » si la semaine n'a pas encore sa sauvegarde : le robot horaire s'en charge. |

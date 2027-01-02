@@ -8,6 +8,7 @@
  * rouge `danger` échec, bleu `ally` information, gris `muted` rien à faire. Chaque couleur vient avec son mot.
  */
 import { fmtCount, fmtDayAndTime, fmtInt } from "../format";
+import { jeuPaie } from "../pronostics-cotes";
 import type { ClanScores, ClanWeek, ClanWeekFile } from "../semaine-du-clan";
 import { addDays } from "../time";
 import { clanWeekOf, closestGuesses, winsProgress, type ClosedWeek, type Guess, type Settlement, type WeeklyGoal, type WinsProgress } from "./outils";
@@ -154,7 +155,10 @@ export interface RankedGuess extends Guess {
   gap: number | null;
   /** Parmi les plus près du résultat, à égalité comprise. */
   closest: boolean;
-  /** Sa mise, ou une part, lui revient sans qu'il soit le plus près des mises : ce que les cotes laissent dans la cagnotte. */
+  /**
+   * Sa mise, ou une part, lui revient sans qu'il ait gagné : ce que les cotes laissent dans la cagnotte, ou, quand le jeu paie
+   * (dès la semaine du 11 janvier 2027), moins que sa mise parce qu'il était loin.
+   */
   rendu?: boolean;
 }
 
@@ -168,7 +172,7 @@ export interface ClosedSummary {
   settled: Settlement | null;
   /** La cagnotte : la somme des mises. */
   pot: number;
-  /** Ceux qui ont reçu la cagnotte, une fois réglée d'après le résultat. */
+  /** Ceux qui ont gagné, une fois la semaine réglée d'après le résultat. */
   winners: RankedGuess[];
   etat: Etat;
   /** Les victoires relevées. `null` : pas de données, ce qui n'est pas zéro. */
@@ -220,14 +224,15 @@ export function closedSummary(week: ClosedWeek, data: ClanWeek | null): ClosedSu
   const best = new Set(closestGuesses(week.guesses, wins));
   // Les plus près de ceux qui ont misé : un pronostic pour l'honneur ne prend pas la cagnotte.
   const presDesMises = Math.min(...week.guesses.filter((guess) => guess.stake > 0).map((guess) => Math.abs(guess.wins - wins)));
+  const partRendue = (guess: Guess & { gap: number }): boolean => (jeuPaie(week.week) ? (guess.gain ?? 0) < guess.stake : guess.gap > presDesMises);
   // Du plus près au plus loin ; à écart égal, l'ordre reçu du serveur (le tri est stable).
   const guesses = week.guesses
     .map((guess): RankedGuess & { gap: number } => ({ ...guess, gap: Math.abs(guess.wins - wins), closest: best.has(guess) }))
-    .map((guess) => (settled && !rendu && (guess.gain ?? 0) > 0 && guess.gap > presDesMises ? { ...guess, rendu: true } : guess))
+    .map((guess) => (settled && !rendu && (guess.gain ?? 0) > 0 && partRendue(guess) ? { ...guess, rendu: true } : guess))
     .sort((a, b) => a.gap - b.gap);
   return {
     status: "final",
-    etat: rendu ? { ton: "muted", mot: "Mises rendues" } : settled ? { ton: "ok", mot: "Réglé" } : week.pot > 0 ? { ton: "ally", mot: "Cagnotte à verser" } : { ton: "ok", mot: "Final" },
+    etat: rendu ? { ton: "muted", mot: "Mises rendues" } : settled ? { ton: "ok", mot: "Réglé" } : week.pot > 0 ? { ton: "ally", mot: jeuPaie(week.week) ? "Gains à verser" : "Cagnotte à verser" } : { ton: "ok", mot: "Final" },
     settled,
     pot: week.pot,
     winners: settled && !rendu ? guesses.filter((guess) => guess.stake > 0 && (guess.gain ?? 0) > 0 && !guess.rendu) : [],

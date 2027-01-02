@@ -29,13 +29,13 @@ describe("le règlement des pronostics", () => {
   });
 
   it("envoie chaque semaine complète au serveur, avec le total que le QG affiche", async () => {
-    const { calls, lines, deps } = harness({ "2026-11-09": { ok: true, already: false, outcome: "regle", wins: 293, pot: 1000, winners: 2 } });
+    const { calls, lines, deps } = harness({ "2026-11-09": { ok: true, already: false, outcome: "regle", wins: 293, pot: 1000, winners: 2, paid: 1560 } });
     expect(await settlePass(deps)).toEqual({ settled: 1, failed: 0 });
     expect(calls).toEqual([
       { fn: "settle_predictions", p_week: "2026-11-02", p_wins: 250 },
       { fn: "settle_predictions", p_week: "2026-11-09", p_wins: 293 },
     ]);
-    expect(lines).toEqual(["Pronostics du 2026-11-09 : réglés sur 293 victoires, cagnotte de 1000 statères versée à 2 mise(s)."]);
+    expect(lines).toEqual(["Pronostics du 2026-11-09 : réglés sur 293 victoires, 1000 statères misés, 1560 versés, 2 mise(s) gagnante(s)."]);
   });
 
   it("se tait sur une semaine déjà réglée, et signale seulement un total qui a changé depuis", async () => {

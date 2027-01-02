@@ -7,7 +7,7 @@ import { PREDICTION_CLOSED, closedSummary, closedWeeks, moneyWords, predictionCl
 import { fmtCount, fmtDayAndTime, fmtInt } from "../../../lib/format";
 import { urlDeLaPlanche } from "../../../lib/jeu/dans-la-page";
 import { jetonDOr } from "../../../lib/jeu/jetons-d-or";
-import { COTES, gainPossible } from "../../../lib/pronostics-cotes";
+import { COTES, COTES_DE_LA_CAGNOTTE, gainALaCote, gainDuPari, gainPossible, jeuPaie } from "../../../lib/pronostics-cotes";
 import type { ClanWeekFile } from "../../../lib/semaine-du-clan";
 import { Icone, Px } from "../../jeu/Pixels";
 import { Piece } from "../BoutiquePixels";
@@ -23,8 +23,9 @@ const JETONS = [10, 50, 100, 250, 500, 1_000] as const;
  * « Paris » (28 novembre 2026, refaits le 29 décembre comme les suggestions, demande du pilote) : une grande scène sur un seul
  * écran. À gauche, le billet du membre, toujours ouvert (`place_prediction`, une fois, sans retour), au-dessus du coffre où
  * les parieurs jettent leurs mises ; à droite, trois colonnes : les paris ouverts, la semaine qui se joue avec l'objectif de
- * l'équipe gauloise, la semaine passée et son gagnant. Le serveur règle la cagnotte : il ne la redistribue qu'entre les
- * mises ; aucun statère n'est créé. Un pronostic ne se montre jamais avant la clôture.
+ * l'équipe gauloise, la semaine passée et son gagnant. Le serveur règle tout : dès la semaine du 11 janvier 2027, le jeu paie
+ * chaque mise selon son écart (`COTES`) ; avant, il partageait la cagnotte des mises. Un pronostic ne se montre jamais avant la
+ * clôture.
  */
 export default function PariDeLaSemaine({ clan, gaulois }: { clan: LeClan; gaulois: GauloisDuClan }) {
   if (clan.outils === null) {
@@ -48,7 +49,7 @@ export default function PariDeLaSemaine({ clan, gaulois }: { clan: LeClan; gaulo
         <p class="th-pot" style={`--ou:${COFFRE_DU_PARI}`} data-testid="clan-cagnotte">
           <span>
             <Piece taille={24} echelle={2} />
-            <Px t={fmtInt(p.pot)} couleur="or" relief="cerne" dit={`La cagnotte : ${fmtCount(p.pot, "statère")}`} />
+            <Px t={fmtInt(p.pot)} couleur="or" relief="cerne" dit={`${jeuPaie(p.week) ? "Les mises" : "La cagnotte"} : ${fmtCount(p.pot, "statère")}`} />
           </span>
         </p>
         <ul class="paris-file" style={`--ou:${COFFRE_DU_PARI}`} aria-hidden="true">
@@ -208,6 +209,8 @@ function Billet({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: Clo
     });
   };
   const pose = p.placed && p.mine !== null;
+  /** Dès le 11 janvier 2027, le jeu paie chaque pari à sa cote ; la semaine du 4 janvier se partage encore la cagnotte. */
+  const paye = jeuPaie(p.week);
   return (
     <form
       class="sug-bulle paris-billet"
@@ -237,10 +240,14 @@ function Billet({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: Clo
               )}
             </span>
           </span>
-          <p>Posé : il ne change plus. Cagnotte : <span class="tnum">{fmtInt(p.pot)}</span>.</p>
+          {paye ? (
+            <p>Posé : il ne change plus.{p.stake ? <> Pile, tu touches <span class="tnum">{fmtInt(gainDuPari(p.stake, 0))}</span>.</> : null}</p>
+          ) : (
+            <p>Posé : il ne change plus. Cagnotte : <span class="tnum">{fmtInt(p.pot)}</span>.</p>
+          )}
         </div>
       ) : clos ? (
-        <p class="sug-plein">{PREDICTION_CLOSED} Cagnotte : <span class="tnum">{fmtInt(p.pot)}</span>.</p>
+        <p class="sug-plein">{PREDICTION_CLOSED}{paye ? null : <> Cagnotte : <span class="tnum">{fmtInt(p.pot)}</span>.</>}</p>
       ) : (
         <>
           <div class="paris-score">
@@ -279,26 +286,26 @@ function Billet({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: Clo
               </button>
             ))}
           </fieldset>
-          <ul class="paris-cotes" aria-label="Les cotes, si tu es seul au plus près" data-testid="clan-cotes">
-            {COTES.map((c) => (
+          <ul class="paris-cotes" aria-label={paye ? "Les cotes, selon ton écart au résultat" : "Les cotes, si tu es seul au plus près"} data-testid="clan-cotes">
+            {(paye ? COTES : COTES_DE_LA_CAGNOTTE).map((c) => (
               <li key={c.fois} data-fois={c.fois}>
                 <b>{c.mot}</b>
-                <span class="tnum">{c.fois} fois</span>
+                <span class="tnum">{String(c.fois).replace(".", ",")} fois</span>
                 {mise > 0 && (
                   <strong class="tnum">
                     <Piece taille={16} echelle={1} />
-                    {fmtInt(gainPossible(mise, p.pot, c.fois))}
+                    {fmtInt(paye ? gainALaCote(mise, c.fois) : gainPossible(mise, p.pot, c.fois))}
                   </strong>
                 )}
               </li>
             ))}
           </ul>
-          <p class="paris-dit">{mise > 0 ? `Si tu es seul au plus près. Cagnotte avec ta mise : ${fmtInt(p.pot + mise)}. Le reste est rendu aux autres.` : `Le plus près gagne sa mise, multipliée par sa cote. Cagnotte : ${fmtInt(p.pot)}. Le reste est rendu aux autres.`}</p>
+          <p class="paris-dit">{paye ? "Le jeu paie ton pari, sans dépendre des autres." : mise > 0 ? `Si tu es seul au plus près. Cagnotte avec ta mise : ${fmtInt(p.pot + mise)}. Le reste est rendu aux autres.` : `Le plus près gagne sa mise, multipliée par sa cote. Cagnotte : ${fmtInt(p.pot)}. Le reste est rendu aux autres.`}</p>
           <div class="sug-envoi">
             <button type="submit" class="jeu-btn jeu-n9" disabled={clan.occupe === "pronostic"} data-testid="clan-pronostic-poser">
               <Px t={mise > 0 ? `Parier ${fmtInt(mise)}` : "Parier"} couleur="encre" dit={mise > 0 ? `Poser mon pronostic avec ${fmtCount(mise, "statère")}` : "Poser mon pronostic pour l'honneur"} />
             </button>
-            <span class="tnum">Ouvert {closesLabel(p.closesAt)}. Un pari posé ne change plus.</span>
+            <span class="tnum">Ouvert {closesLabel(p.closesAt)}, 7 jours avant le résultat. Un pari posé ne change plus.</span>
           </div>
         </>
       )}
@@ -309,7 +316,7 @@ function Billet({ clan, p, passee }: { clan: LeClan; p: Predictions; passee: Clo
 }
 
 /**
- * La semaine qui se joue : ses paris sont clos depuis son lundi 0 h et sa cagnotte attend le résultat. Ce que chacun a dit
+ * La semaine qui se joue : ses paris sont clos depuis son lundi 0 h et ses mises attendent le résultat. Ce que chacun a dit
  * se voit depuis la clôture ; les victoires relevées jusqu'ici sont provisoires, sans plus près avant la fin de la semaine.
  * Elles s'écrivent en grand, avec la semaine passée (`avant`) pour repère, sauf si l'objectif du clan les compte déjà (`compte` faux).
  */
@@ -373,7 +380,8 @@ function SemainePassee({ week, semaine, gaulois }: { week: ClosedWeek; semaine: 
               </span>
               {(g.gain ?? 0) > 0 && (
                 <span class="paris-mise tnum">
-                  <Piece taille={24} echelle={1} />+{fmtInt(g.gain ?? 0)}
+                  <Piece taille={24} echelle={1} />
+                  {g.rendu ? `${fmtInt(g.gain ?? 0)} rendu${(g.gain ?? 0) > 1 ? "s" : ""}` : `+${fmtInt(g.gain ?? 0)}`}
                 </span>
               )}
             </div>
