@@ -12,12 +12,14 @@
  */
 import { composer, direSeul, lireLeClic, optionsDe, poserPanneau, remplacerLaReponse, tropTard, type CleDePanneau, type Loose } from "./reponses.ts";
 import { pageDesBoosters } from "./boosters.ts";
+import { accueilTic } from "./accueil.ts";
 import { classementTic, poserClassement } from "./classement.ts";
 import { gradesTic } from "./grades.ts";
 import { oplTic, pageDOpl } from "./opl.ts";
 import { panelTic, poserPanel } from "./panel.ts";
 import { controlerLesRoles, pageDesRoles } from "./roles.ts";
 import { PERMISSIONS as P, reprendreLeGuichet } from "./tickets.ts";
+import { poserVocaux, vocalTic } from "./vocal.ts";
 import type { Deps } from "./index.ts";
 
 export const PANNEAU_COMMAND_NAME = "panneau";
@@ -37,6 +39,7 @@ export const POSEURS: Readonly<Partial<Record<CleDePanneau, Poseur>>> = {
   boosters: { nom: "Boosters", poser: (salon, deps) => poserPanneau("boosters", salon, pageDesBoosters(), deps) },
   opl: { nom: "Tournois OPL", poser: (salon, deps) => poserPanneau("opl", salon, pageDOpl(), deps) },
   classement: { nom: "Classement", poser: poserClassement },
+  vocaux: { nom: "Créer ton vocal", poser: poserVocaux },
   panel: { nom: "Panel Staff", poser: poserPanel },
 };
 
@@ -85,6 +88,8 @@ interface Tache {
   faire: (deps: Deps) => Promise<unknown>;
 }
 export const TACHES: readonly Tache[] = [
+  { nom: "vocaux", toutes: 1, a: 0, faire: vocalTic },
+  { nom: "accueil", toutes: 1, a: 0, faire: accueilTic },
   { nom: "classement", toutes: 5, a: 0, faire: classementTic },
   { nom: "panel", toutes: 2, a: 1, faire: panelTic },
   { nom: "opl", toutes: 5, a: 2, faire: oplTic },

@@ -83,3 +83,13 @@ export function heureAuClavier(touche: string, { jour, heure }: Creneau): Crenea
   return null;
 }
 
+
+/** L'heure du soir, de 18 h à 23 h, où le clan a le plus joué, du lundi au dimanche. `null` s'il manque des parties un jour. */
+export function heuresDuSoir(map: Heatmap | null, minimum = PARTIES_POUR_LA_MOYENNE): number[] | null {
+  const heures = (map?.grid ?? []).map((jour) => {
+    const soir = jour.slice(18, 24);
+    const max = Math.max(0, ...soir);
+    return max >= minimum ? 18 + soir.indexOf(max) : null;
+  });
+  return heures.length === 7 && heures.every((h) => h !== null) ? heures : null;
+}

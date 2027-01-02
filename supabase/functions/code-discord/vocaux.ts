@@ -162,8 +162,22 @@ export function releveDesVocaux(guilde: Record<string, unknown>, guildId: string
     }));
 }
 
-/** `{ ok: true, releve }` : `false` quand la base dit qu'aucun relevé n'est à faire. */
-export async function vocauxTic(deps: Deps): Promise<Response> {
+/** Ceux qui sont dans chaque vocal du serveur, robots exceptés : pour les vocaux créés (`vocal.ts`), même fermés. */
+export function presentsDuServeur(guilde: Record<string, unknown>): Record<string, string[]> {
+  const robots = new Set(liste(guilde["members"]).flatMap((m) => (record(m["user"])?.["bot"] === true ? [record(m["user"])?.["id"]] : [])));
+  const presents: Record<string, string[]> = {};
+  for (const etat of liste(guilde["voice_states"])) {
+    const [id, salon] = [etat["user_id"], etat["channel_id"]];
+    if (typeof id === "string" && typeof salon === "string" && /^[0-9]{17,20}$/.test(id) && !robots.has(id)) (presents[salon] ??= []).push(id);
+  }
+  return presents;
+}
+
+/**
+ * `{ ok: true, releve }` : `false` quand la base dit qu'aucun relevé n'est à faire. `suite` : ce que les vocaux créés font du
+ * même relevé, une présentation du robot servant aux deux ; son échec ne retient pas celui du site.
+ */
+export async function vocauxTic(deps: Deps, suite?: (guilde: Record<string, unknown>) => Promise<void>): Promise<Response> {
   if (!deps.passerelle) return json({ ok: false, error: "robot" }, 503);
   const pris = await deps.rpc("vocaux_prendre", { p_reveil: deps.projectUrl ? `${deps.projectUrl}${REVEIL_PATH}` : null });
   if (pris?.["ok"] !== true) return json({ ok: false, error: "serveur" }, 503);
@@ -176,8 +190,9 @@ export async function vocauxTic(deps: Deps): Promise<Response> {
   }
   const [guilde, compte] = await Promise.all([deps.passerelle(), deps.discord("GET", `/guilds/${deps.guildId}?with_counts=true`)]);
   const salons = guilde ? releveDesVocaux(guilde, deps.guildId) : null;
-  if (!salons) return json({ ok: false, error: "discord" }, 503);
+  if (!guilde || !salons) return json({ ok: false, error: "discord" }, 503);
   const enLigne = nombre(record(compte?.body)?.["approximate_presence_count"]);
   const note = await deps.rpc("vocaux_noter", { p_salons: salons, p_en_ligne: enLigne > 0 ? enLigne : null });
+  await suite?.(guilde).catch((e: unknown) => deps.log(`vocaux créés : ${e instanceof Error ? e.message : String(e)}`));
   return note?.["ok"] === true ? json({ ok: true, releve: true }) : json({ ok: false, error: "serveur" }, 503);
 }

@@ -8,6 +8,7 @@ const NATURES_DU_SERVEUR = [
   "duel_mise", "points_doubles", "duel_gain", "marche_achat", "marche_vente", "coffre_gain", "pronostic_mise", "don", "loterie_lot", "coffre_part",
   "loterie_billet", "coffre_prime", "revente", "coffre_indice", "pronostic_gain", "marche_demande_rendue", "marche_demande", "gravure",
   "prix_baisse_rendu", "duel_rendu", "grande_table_cave", "grande_table_cave_rendue", "main_jeton",
+  "parrain_mise", "parrain_rendu", "parrain_gain",
 ];
 
 const reponse = {

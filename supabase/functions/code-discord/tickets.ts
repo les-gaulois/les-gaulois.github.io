@@ -135,7 +135,7 @@ const record = (value: unknown): Record<string, unknown> | null =>
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-function parseOverwrites(value: unknown): Overwrite[] {
+export function parseOverwrites(value: unknown): Overwrite[] {
   return list(value).flatMap((item) => {
     const o = record(item);
     const id = text(o?.["id"]);

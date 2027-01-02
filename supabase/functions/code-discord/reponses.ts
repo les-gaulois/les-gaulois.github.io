@@ -103,10 +103,15 @@ export interface Message {
   files: DiscordFile[];
 }
 
+/** Une image déjà dessinée, tant qu'elle sert : la même part souvent dans un salon et dans la réponse au joueur. */
+const DESSINEES = new WeakMap<ImageAnimee, DiscordFile["bytes"]>();
+
 async function dessiner(image: ImageAnimee, nom: string, deps: Deps): Promise<DiscordFile | null> {
   try {
-    const paysage = await deps.paysage?.(image.paysage);
-    return paysage ? { name: nom, type: "image/gif", bytes: animer(image, paysage) } : null;
+    const paysage = DESSINEES.has(image) ? null : await deps.paysage?.(image.paysage);
+    if (paysage) DESSINEES.set(image, animer(image, paysage));
+    const bytes = DESSINEES.get(image);
+    return bytes ? { name: nom, type: "image/gif", bytes } : null;
   } catch (e) {
     deps.log(`image ${nom} : ${e instanceof Error ? e.message : String(e)}`);
     return null;

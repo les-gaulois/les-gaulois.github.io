@@ -78,6 +78,8 @@ import { OPL_PREFIX, oplInteraction } from "./opl.ts";
 import { PANNEAU_COMMAND_NAME, panneauCommand, SALONS_TIC, salonsTic } from "./panneaux.ts";
 import { CLASSEMENT_PATH, PREFIXE as CLASSEMENT_PREFIX, classementInteraction, parseClassement, type Classement } from "./classement.ts";
 import { PREFIXE as PANEL_PREFIX, panelInteraction } from "./panel.ts";
+import { PREFIXE as ACCUEIL_PREFIX, accueilInteraction } from "./accueil.ts";
+import { PREFIXE as VOCAL_PREFIX, soignerLesVocaux, vocalInteraction } from "./vocal.ts";
 import { lireLeClic } from "./reponses.ts";
 import { BILAN_COMMAND_NAME, BILAN_PREFIX, bilanCommand, bilanInteraction } from "./bilan.ts";
 import { RANGER_COMMAND_NAME, RANGER_PREFIX, rangerCommand, rangerInteraction } from "./ranger.ts";
@@ -214,6 +216,8 @@ export interface Deps {
   /** L'index des commandes que publie le site (`COMMANDES_URL`), aux mêmes conditions que les fiches. */
   /** Les joueurs du classement (`classement.ts`), publiés par le site. */
   classement?(): Promise<Classement | null>;
+  /** L'heure du soir où le clan joue le plus, du lundi au dimanche (`vocal.ts`), publiée par le site. */
+  heures?(): Promise<number[] | null>;
   commandes(): Promise<CommandIndex | null>;
   /** Une image PNG du site, par son chemin : ses octets, ou `null` si le site ne la donne pas. */
   siteImage(path: string): Promise<Uint8Array<ArrayBuffer> | null>;
@@ -1095,6 +1099,9 @@ async function discordRoute(req: Request, deps: Deps): Promise<Response> {
     const clic = lireLeClic(interaction);
     if (clic && clic.guilde === deps.guildId && deps.guildId !== "" && clic.id.startsWith(CLASSEMENT_PREFIX)) return classementInteraction(clic, sentAt, deps);
     if (clic && clic.guilde === deps.guildId && deps.guildId !== "" && clic.id.startsWith(PANEL_PREFIX)) return panelInteraction(clic, sentAt, deps);
+    if (clic && clic.guilde === deps.guildId && deps.guildId !== "" && clic.id.startsWith(VOCAL_PREFIX)) return vocalInteraction(clic, sentAt, deps);
+    // Les messages du parrain arrivent aussi en privé : sans serveur.
+    if (clic && clic.id.startsWith(ACCUEIL_PREFIX)) return accueilInteraction(clic, sentAt, deps);
     if (typeof customId === "string" && customId.startsWith(TICKET_PREFIX)) return ticketInteraction(interaction, deps);
     if (typeof customId === "string" && customId.startsWith(CONCOURS_PREFIX)) return concoursInteraction(interaction, deps);
     if (interaction["type"] === 3 && typeof customId === "string" && customId.startsWith(MARCHE_PREFIX)) return marcheInteraction(interaction, customId, sentAt, deps);
@@ -1246,7 +1253,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (path.endsWith("/concours/tic")) return concoursTic(deps);
   if (path.endsWith("/marche/annonce")) return marcheAnnonce(req, deps);
   if (path.endsWith("/marche/tic")) return marcheTic(deps);
-  if (path.endsWith(VOCAUX_TIC)) return vocauxTic(deps);
+  if (path.endsWith(VOCAUX_TIC)) return vocauxTic(deps, (guilde) => soignerLesVocaux(guilde, deps));
   if (path.endsWith(SALONS_TIC)) return salonsTic(deps);
   if (path.endsWith(DIRECTION_TIC)) return directionTic(deps);
   if (path.endsWith("/suivi/dossier")) return suiviDossier(req, deps);
@@ -1286,6 +1293,12 @@ const keptFiles = new WeakMap<typeof fetch, Map<string, Kept>>();
 const botChecks = new WeakMap<typeof fetch, { at: number; ok: boolean }>();
 /** La dernière comparaison des commandes du serveur avec celles du code, de même par moyen de lecture (`inscription.ts`). */
 const commandSyncs = new WeakMap<typeof fetch, SyncState>();
+
+/** Sept heures, du lundi au dimanche ; `null` si le fichier n'a pas cette forme. */
+const parseHeures = (value: unknown): number[] | null => {
+  const l = record(value)?.["heures"];
+  return Array.isArray(l) && l.length === 7 && l.every((h) => Number.isInteger(h) && (h as number) >= 0 && (h as number) <= 23) ? (l as number[]) : null;
+};
 
 /**
  * Un fichier du site, les fiches ou l'index des commandes : gardé cinq minutes ; si le site ne répond plus, la dernière
@@ -1544,6 +1557,7 @@ export function liveDeps(env: Env, fetcher: typeof fetch = fetch): Deps {
     monde: () => readSiteFile(fetcher, MONDE_URL, parseMonde, "monde", log),
     cartes: () => readSiteFile(fetcher, CARTES_URL, parseCartes, "cartes", log),
     classement: () => readSiteFile(fetcher, `${SITE_URL}${CLASSEMENT_PATH}`, parseClassement, "classement", log),
+    heures: () => readSiteFile(fetcher, `${SITE_URL}/heures.json`, parseHeures, "heures", log),
     botId,
     discord: (method, path, call = {}) => (botToken !== "" && botId !== "" ? discordCall(method, path, call, `Bot ${botToken}`) : Promise.resolve(null)),
     webhook: (method, path, call = {}) => (path.startsWith("/webhooks/") ? discordCall(method, path, call, null) : Promise.resolve(null)),

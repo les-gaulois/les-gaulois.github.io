@@ -89,6 +89,7 @@ export const PANNEAU_COMMAND = {
         { name: "Boosters", value: "boosters" },
         { name: "Tournois OPL", value: "opl" },
         { name: "Classement", value: "classement" },
+        { name: "Créer ton vocal", value: "vocaux" },
         { name: "Panel Staff", value: "panel" },
       ],
     },
