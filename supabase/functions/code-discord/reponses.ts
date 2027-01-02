@@ -192,6 +192,8 @@ export interface Clic {
   jeton: string;
   /** Ce qui a été choisi ou écrit : les valeurs d'un menu, ou les champs d'une fenêtre. */
   valeurs: readonly string[];
+  /** Les rôles des membres choisis dans un menu ou une fenêtre, quand Discord les donne. */
+  choisis: Readonly<Record<string, readonly string[]>>;
   champs: Readonly<Record<string, string | readonly string[]>>;
 }
 
@@ -230,20 +232,22 @@ export function lireLeClic(interaction: Loose): Clic | null {
   if (!joueur || !cle || !application || user?.["bot"] === true || typeof id !== "string" || typeof jeton !== "string" || jeton === "") return null;
   const champs: Record<string, string | readonly string[]> = {};
   lireLesChamps(data?.["components"], champs);
+  const textes = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
   return {
     id,
     cle,
     joueur,
     nom: membre ? nomDuMembre(membre) : nomPropre(user?.["global_name"], user?.["username"]),
-    roles: Array.isArray(membre?.["roles"]) ? membre["roles"].filter((r): r is string => typeof r === "string") : [],
+    roles: textes(membre?.["roles"]),
     droits: typeof droits === "string" && /^[0-9]{1,30}$/.test(droits) ? BigInt(droits) : 0n,
     guilde: texte(interaction["guild_id"]),
     salon: texte(interaction["channel_id"]),
     message: texte(record(interaction["message"])?.["id"]),
     application,
     jeton,
-    valeurs: Array.isArray(data?.["values"]) ? data["values"].filter((v): v is string => typeof v === "string") : [],
+    valeurs: textes(data?.["values"]),
     champs,
+    choisis: Object.fromEntries(Object.entries(record(record(data?.["resolved"])?.["members"]) ?? {}).flatMap(([qui, m]) => (Array.isArray(record(m)?.["roles"]) ? [[qui, textes(record(m)!["roles"])]] : []))),
   };
 }
 

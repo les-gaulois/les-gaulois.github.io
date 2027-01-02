@@ -11,9 +11,12 @@ import { banc, clic, numero, ROBOT, rpcDe, SERVEUR, type Rpc } from "./robot-ban
 describe("le réveil des salons", () => {
   let db: PGlite;
   let rpc: Rpc;
+  let reveil: Request;
   beforeAll(async () => {
     db = await baseDeTest();
     rpc = rpcDe(db);
+    const jeton = (await db.query<{ jeton: string }>("select jeton from internal.salons_reveil")).rows[0]!.jeton;
+    reveil = new Request("https://exemple.test/salons/tic", { method: "POST", headers: { "x-reveil": jeton } });
   }, 60_000);
   beforeEach(async () => {
     await db.exec("delete from internal.salons_panneaux where true; delete from internal.salons_lieux where true; update internal.salons_reveil set pris_le = null where id;");
@@ -22,8 +25,12 @@ describe("le réveil des salons", () => {
 
   it("sans /ranger, ne pose rien et n'écrit nulle part", async () => {
     const b = banc(rpc);
-    expect(await (await salonsTic(b.deps)).json()).toEqual({ ok: true, fait: true });
+    expect(await (await salonsTic(reveil, b.deps)).json()).toEqual({ ok: true, fait: true });
     expect(b.appels.filter((a) => a.methode !== "GET")).toEqual([]);
+    // Quelqu'un d'autre que la base : rien ne se passe, et le réveil garde son tour.
+    await db.exec("update internal.salons_reveil set pris_le = null where id;");
+    expect(await (await salonsTic(new Request("https://exemple.test/salons/tic", { method: "POST" }), b.deps)).json()).toEqual({ ok: true, fait: false });
+    expect(await (await salonsTic(reveil, b.deps)).json()).toEqual({ ok: true, fait: true });
   });
 
   it("pose un panneau par minute, chacun chez lui, et celui qui échoue n'arrête pas les autres", async () => {
@@ -44,12 +51,12 @@ describe("le réveil des salons", () => {
   it("un passage qui vient de dessiner un panneau ne garde que les vocaux", async () => {
     await rpc("salons_lieux_noter", { p_lieux: { roles: LIEUX.roles, general: numero(20), nouveaux: numero(21) } });
     const b = banc(rpc);
-    await salonsTic(b.deps);
+    await salonsTic(reveil, b.deps);
     const lit = (): boolean => b.appels.some((a) => a.chemin.startsWith(`/channels/${numero(21)}/messages`));
     expect([b.appels.some((a) => a.methode === "POST"), lit()]).toEqual([true, false]);
     b.avancer(60);
     await db.exec("update internal.salons_reveil set pris_le = null where id;");
-    await salonsTic(b.deps);
+    await salonsTic(reveil, b.deps);
     expect(lit()).toBe(true);
   });
 

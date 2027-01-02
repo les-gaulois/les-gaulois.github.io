@@ -106,9 +106,12 @@ describe("les lieux et le réveil, sur un vrai Postgres", () => {
   it("un seul passage par minute, et seule l'adresse de la fonction se garde", async () => {
     const rpc = rpcDe(db);
     const url = "https://abcdefghijklmnopqrst.supabase.co/functions/v1/code-discord/salons/tic";
-    expect(await rpc("salons_tic_prendre", { p_reveil: "https://ailleurs.example/salons/tic" })).toMatchObject({ prendre: true });
+    const p_jeton = (await db.query<{ jeton: string }>("select jeton from internal.salons_reveil")).rows[0]!.jeton;
+    // Sans le jeton de la base, rien n'avance, et le vrai réveil garde son tour.
+    for (const faux of ["", "toto"]) expect(await rpc("salons_tic_prendre", { p_reveil: null, p_jeton: faux })).toMatchObject({ prendre: false });
+    expect(await rpc("salons_tic_prendre", { p_reveil: "https://ailleurs.example/salons/tic", p_jeton })).toMatchObject({ prendre: true });
     expect((await db.query<{ url: string | null }>("select url from internal.salons_reveil")).rows[0]!.url).toBeNull();
-    expect(await rpc("salons_tic_prendre", { p_reveil: url })).toMatchObject({ prendre: false });
+    expect(await rpc("salons_tic_prendre", { p_reveil: url, p_jeton })).toMatchObject({ prendre: false });
     expect((await db.query<{ url: string | null }>("select url from internal.salons_reveil")).rows[0]!.url).toBe(url);
     await db.query("select internal.salons_reveiller()");
   });

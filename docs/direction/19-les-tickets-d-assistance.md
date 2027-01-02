@@ -2,6 +2,8 @@
 
 ## Les tickets d'assistance
 
+**Depuis le 2 janvier 2027**, le guichet et les réponses ont de nouvelles images, dessinées par la fonction, et le guichet se remet seul s'il est effacé (« Les panneaux des salons »). `/tickets` et ses règles restent.
+
 Demandés par le pilote le 12 novembre 2026 au soir, avec trois captures du système de DraftBot (le message « Comment pouvons-nous t'aider ? » et son seul bouton « Ouvrir un ticket » ; la catégorie « Tickets », un salon par joueur et « logs-tickets » ; un ticket de recrutement resté ouvert une semaine après l'acceptation) : refaire cette fonctionnalité « en mieux, à partir d'un webhook ou du robot opérationnel Le Gaulois ». Un webhook ne peut ni recevoir un clic ni ouvrir un salon : c'est donc le robot « Le Gaulois », par la même fonction `code-discord` (`supabase/functions/code-discord/tickets.ts`).
 
 **Installés et essayés par le pilote le 13 novembre 2026** : « le système ticket fonctionne ». Il a demandé le même jour deux libellés du recrutement, « Lien du profil OpenFront » et « Remarque » : ils valent pour les tickets ouverts après la remise en ligne de la fonction, à faire par le pilote (étape 3 de « Les rôles sur Discord »).

@@ -88,8 +88,10 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- `jeton` : ce que le réveil de la base montre à la fonction. Sans lui, un appel de l'extérieur n'avance aucune minute.
 create table if not exists internal.salons_reveil (
   id boolean primary key default true check (id),
+  jeton text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
   url text check (url is null or url ~ '^https://[a-z0-9]{20}\.supabase\.co/functions/v1/code-discord/salons/tic$'),
   pris_le timestamptz
 );
@@ -98,33 +100,34 @@ revoke all on table internal.salons_reveil from public, anon, authenticated;
 insert into internal.salons_reveil (id) values (true) on conflict (id) do nothing;
 
 -- { ok, prendre } : ce passage est-il à faire ? Le dire, c'est le réserver : deux appels dans la même minute n'en font qu'un.
-create or replace function public.salons_tic_prendre(p_reveil text) returns jsonb
+-- Sans le bon jeton, l'adresse se note quand même : elle vient des réglages de la fonction, pas de qui appelle.
+create or replace function public.salons_tic_prendre(p_reveil text, p_jeton text) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if p_reveil ~ '^https://[a-z0-9]{20}\.supabase\.co/functions/v1/code-discord/salons/tic$' then
     update internal.salons_reveil r set url = p_reveil where r.id and r.url is distinct from p_reveil;
   end if;
-  update internal.salons_reveil r set pris_le = now() where r.id and (r.pris_le is null or r.pris_le <= now() - interval '45 seconds');
+  update internal.salons_reveil r set pris_le = now() where r.id and r.jeton = p_jeton and (r.pris_le is null or r.pris_le <= now() - interval '45 seconds');
   return jsonb_build_object('ok', true, 'prendre', found);
 end $$;
 
 create or replace function internal.salons_reveiller() returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
-  v_url text;
+  v_r internal.salons_reveil;
 begin
-  select r.url into v_url from internal.salons_reveil r where r.id;
-  if v_url is null then return; end if;
-  perform net.http_post(url := v_url, body := '{}'::jsonb, timeout_milliseconds := 30000);
+  select * into v_r from internal.salons_reveil r where r.id;
+  if v_r.url is null then return; end if;
+  perform net.http_post(url := v_r.url, body := '{}'::jsonb, headers := jsonb_build_object('content-type', 'application/json', 'x-reveil', v_r.jeton), timeout_milliseconds := 30000);
 end $$;
 
 revoke all on function public.salons_lieux() from public, anon, authenticated;
 revoke all on function public.salons_lieux_noter(jsonb) from public, anon, authenticated;
-revoke all on function public.salons_tic_prendre(text) from public, anon, authenticated;
+revoke all on function public.salons_tic_prendre(text, text) from public, anon, authenticated;
 revoke all on function internal.salons_reveiller() from public, anon, authenticated;
 grant execute on function public.salons_lieux() to service_role;
 grant execute on function public.salons_lieux_noter(jsonb) to service_role;
-grant execute on function public.salons_tic_prendre(text) to service_role;
+grant execute on function public.salons_tic_prendre(text, text) to service_role;
 
 do $cron$
 begin

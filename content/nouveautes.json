@@ -2,6 +2,13 @@
   {
     "date": "2027-01-02",
     "kind": "ameliore",
+    "rank": "staff",
+    "title": "/ranger installe aussi les nouveaux salons",
+    "body": "Un seul clic range le Discord et pose tout : créer-ton-vocal, l'accueil des nouveaux et leur parrain, le classement, les grades et le panneau de l'équipe. « Tout remettre » marche toujours."
+  },
+  {
+    "date": "2027-01-02",
+    "kind": "ameliore",
     "rank": "top",
     "title": "Les paris paient vraiment 10 fois la mise",
     "body": "Dès la semaine du 11 janvier, chaque pari est payé selon son écart : pile 10 fois la mise, à 3 près 5 fois, à 5 près 3 fois, à 10 près 1,5 fois. Plus loin, vous récupérez 0,6 fois votre mise.",

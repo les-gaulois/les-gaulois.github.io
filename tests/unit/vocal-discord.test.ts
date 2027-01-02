@@ -26,6 +26,8 @@ const CATEGORIE_REGLEE: Overwrite[] = [
   { type: 0, id: MEMBRE, allow: VOIR | CONNECT | PARLER, deny: 0n },
 ];
 
+const [OUTILS, MODERATEUR, STAFF, MUET] = [numero(901), numero(902), numero(903), numero(904)];
+
 describe("les droits d'un vocal", () => {
   const peut = (v: Vocal, joueur: string, droit: bigint, roles: string[] = []): boolean => {
     const reglages = parseOverwrites(reglagesDe(v, CATEGORIE_REGLEE, SERVEUR, ROBOT, TOUT).map((o) => ({ ...o })));
@@ -90,6 +92,8 @@ describe("avec un faux Discord et un vrai Postgres", () => {
   let ou: Map<string, string>;
   let refus: (methode: string, chemin: string) => number | undefined;
   let base: number;
+  /** Les rôles de chaque joueur. */
+  let portes: Map<string, string[]>;
 
   const sql = async <R>(texte: string, params: unknown[] = []): Promise<R> => (await db.query<{ r: R }>(texte, params)).rows[0]!.r;
   const monde = (o: { peut?: bigint; images?: boolean } = {}) => {
@@ -97,12 +101,18 @@ describe("avec un faux Discord et un vrai Postgres", () => {
       discord: (m, c, body) => {
         const non = refus(m, c);
         if (non) return { status: non };
-        if (m === "GET" && c === `/channels/${CATEGORIE}`) return { status: 200, body: { id: CATEGORIE, type: 4, permission_overwrites: CATEGORIE_REGLEE.map((x) => ({ id: x.id, type: x.type, allow: String(x.allow), deny: String(x.deny) })) } };
-        if (m === "GET" && c.endsWith("/roles")) return { status: 200, body: [{ id: SERVEUR, name: "@everyone", position: 0, permissions: String(o.peut ?? (1n << 50n) - 1n - 8n) }] };
+        if (m === "GET" && c === `/channels/${CATEGORIE}`) return { status: 200, body: { id: CATEGORIE, type: 4, permission_overwrites: [...CATEGORIE_REGLEE, { type: 0, id: MUET, allow: 0n, deny: PARLER }].map((x) => ({ id: x.id, type: x.type, allow: String(x.allow), deny: String(x.deny) })) } };
+        if (m === "GET" && c.endsWith("/roles")) return { status: 200, body: [
+            { id: SERVEUR, name: "@everyone", position: 0, permissions: String(VOIR | CONNECT | PARLER | VIDEO) },
+            { id: OUTILS, name: "Le Gaulois (outils)", position: 5, permissions: String(o.peut ?? (1n << 50n) - 1n - 8n) },
+            { id: MODERATEUR, name: "Modérateur", position: 4, permissions: String(1n << 2n) },
+            { id: STAFF, name: "🛡️ Staff", position: 4, permissions: "0" },
+            { id: MUET, name: "Muet", position: 4, permissions: "0" },
+          ] };
         const etat = /\/voice-states\/([0-9]+)$/.exec(c);
         if (m === "GET" && etat) return ou.has(etat[1]!) ? { status: 200, body: { channel_id: ou.get(etat[1]!) } } : { status: 404, body: { code: 10065 } };
         const membre = /\/members\/([0-9]+)$/.exec(c);
-        if (m === "GET" && membre) return { status: 200, body: { roles: [], user: { id: membre[1], global_name: `Gaulois ${membre[1]!.slice(-2)}` } } };
+        if (m === "GET" && membre) return { status: 200, body: { roles: membre[1] === ROBOT ? [OUTILS] : (portes.get(membre[1]!) ?? []), user: { id: membre[1], global_name: `Gaulois ${membre[1]!.slice(-2)}` } } };
         if (m === "PATCH" && membre) {
           if (body["channel_id"]) ou.set(membre[1]!, String(body["channel_id"]));
           else ou.delete(membre[1]!);
@@ -152,6 +162,7 @@ describe("avec un faux Discord et un vrai Postgres", () => {
   }, 60_000);
   beforeEach(async () => {
     ou = new Map();
+    portes = new Map();
     refus = () => undefined;
     base = 1000;
     oublierLHeure();
@@ -285,7 +296,7 @@ describe("avec un faux Discord et un vrai Postgres", () => {
     const salon = await ouvrir(b);
     await cliquer(b, JOD, `vocal:m-nom:${JOD}`, { salon, champs: { nom: "Chill", places: ["3"] } });
     expect(await vocal(salon)).toMatchObject({ nom: "Chill", places: 3 });
-    expect(await sql("select to_jsonb(r) - 'le' as r from internal.vocaux_reglages r")).toEqual({ joueur: JOD, nom: "Chill", places: 3 });
+    expect(await sql("select to_jsonb(r) - 'le' - 'appele_le' as r from internal.vocaux_reglages r")).toEqual({ joueur: JOD, nom: "Chill", places: 3 });
     refus = (m, c) => (m === "PATCH" && c === `/channels/${salon}` && "name" in (b.appels.at(-1)?.body ?? {}) ? 429 : undefined);
     expect((await cliquer(b, JOD, `vocal:m-nom:${JOD}`, { salon, champs: { nom: "Autre", places: ["5"] } })).lu).toContain(T.nomTropVite);
     expect(await vocal(salon)).toMatchObject({ nom: "Chill", places: 5 });
@@ -328,6 +339,56 @@ describe("avec un faux Discord et un vrai Postgres", () => {
     expect([ou.has(ZOE), ou.get(MAX), ou.get(JOD)]).toEqual([false, AUTRE, salon]);
     expect([ZOE, MAX, JOD].map((j) => entre(b, salon, j))).toEqual([false, false, true]);
     expect((await cliquer(b, JOD, `vocal:m-exclure:${JOD}`, { salon, champs: { joueurs: [LEA] } })).lu).toContain(T.personne);
+  });
+
+  it("qui n'a pas le droit de parler n'ouvre pas de vocal, n'entre ni par code ni sur demande, et ne s'invite pas", async () => {
+    const b = monde();
+    expect((await cliquer(b, ZOE, "vocal:m-creer", { roles: [MUET], champs: { nom: "", places: ["0"] } })).lu).toContain(T.sansParole);
+    expect(await sql("select count(*)::int as r from internal.vocaux_crees")).toBe(0);
+    const salon = await ouvrir(b);
+    await cliquer(b, JOD, `vocal:m-ferme:${JOD}`, { salon, champs: { code: "GAULE" } });
+    expect((await cliquer(b, ZOE, `vocal:m-code:${salon}`, { roles: [MUET], champs: { code: "GAULE" } })).lu).toContain(T.sansParole);
+    await cliquer(b, JOD, `vocal:demande:${JOD}`, { salon });
+    expect((await cliquer(b, ZOE, `vocal:demander:${salon}`, { roles: [MUET] })).lu).toContain(T.sansParole);
+    portes.set(ZOE, [MUET]);
+    const r = await cliquer(b, JOD, `vocal:m-inviter:${JOD}`, { salon, champs: { joueurs: [ZOE, MAX] } });
+    expect(r.lu).toContain(T.pasInvites(`<@${ZOE}>`));
+    expect((await vocal(salon)).invites).toEqual([MAX]);
+    // Acceptée après coup : le rôle compte encore.
+    await cliquer(b, JOD, `vocal:oui:${JOD}:${ZOE}`, { salon });
+    expect((await vocal(salon)).invites).toEqual([MAX]);
+    // Une seconde invitation ne mentionne personne une seconde fois.
+    const avant = b.appels.filter((a) => a.methode === "POST" && a.chemin === `/channels/${salon}/messages`).length;
+    await cliquer(b, JOD, `vocal:m-inviter:${JOD}`, { salon, champs: { joueurs: [MAX] } });
+    expect(b.appels.filter((a) => a.methode === "POST" && a.chemin === `/channels/${salon}/messages`)).toHaveLength(avant);
+  });
+
+  it("le staff ne se coupe pas et ne s'exclut pas, sauf par qui gère les salons", async () => {
+    const b = monde();
+    const salon = await ouvrir(b);
+    portes.set(ZOE, [MODERATEUR]).set(MAX, [STAFF]);
+    ou.set(ZOE, salon).set(MAX, salon).set(LEA, salon);
+    const coupe = await cliquer(b, JOD, `vocal:m-couper:${JOD}`, { salon, champs: { micro: [ZOE, MAX, LEA], video: [], sons: [], tous: [] } });
+    expect(coupe.lu).toContain(T.staff(`<@${ZOE}>, <@${MAX}>`));
+    expect((await vocal(salon)).coupes).toEqual({ [LEA]: [0] });
+    const sortie = await cliquer(b, JOD, `vocal:m-exclure:${JOD}`, { salon, champs: { joueurs: [ZOE, MAX, LEA] } });
+    expect(sortie.lu).toContain(`<@${LEA}> est sorti.`);
+    expect([ou.has(ZOE), ou.has(MAX), ou.has(LEA)]).toEqual([true, true, false]);
+    await cliquer(b, MAX, `vocal:m-exclure:${JOD}`, { salon, droits: GERER, champs: { joueurs: [ZOE] } });
+    expect(ou.has(ZOE)).toBe(false);
+  });
+
+  it("une coupure que Discord refuse se dit, et le panneau d'un autre vocal ne sert à rien", async () => {
+    const b = monde();
+    const [salon, autre] = [await ouvrir(b), await ouvrir(b, MAX)];
+    ou.set(ZOE, salon);
+    refus = (m, c) => (m === "PATCH" && c.endsWith(`/members/${ZOE}`) ? 429 : undefined);
+    expect((await cliquer(b, JOD, `vocal:m-couper:${JOD}`, { salon, champs: { micro: [ZOE], video: [], sons: [], tous: [] } })).lu).toContain(T.plusTard(`<@${ZOE}>`));
+    refus = () => undefined;
+    await cliquer(b, MAX, `vocal:m-ferme:${MAX}`, { salon: autre, champs: { code: "SECRET" } });
+    expect(JSON.stringify((await cliquer(b, JOD, `vocal:ferme:${JOD}`, { salon: autre })).data)).not.toContain("SECRET");
+    expect((await cliquer(b, JOD, `vocal:ouvert:${JOD}`, { salon: autre })).lu).toContain(T.ancien);
+    expect((await vocal(autre)).acces).toBe(2);
   });
 
   it("appeler le clan : dans général, avec le rôle ; refusé s'il est fermé, ou trop tôt après le dernier appel", async () => {

@@ -9,6 +9,8 @@
  *
  * Les droits d'un vocal se recalculent toujours en entier (`reglagesDe`) : ceux de la catégorie, puis qui est fermé dehors,
  * invité ou coupé. Le panneau porte dans ses boutons le numéro du propriétaire : lui seul, et qui gère les salons, s'en sert.
+ * Un accord donné à quelqu'un l'emporte chez Discord sur le refus d'un de ses rôles : qui n'a pas le droit de parler dans les
+ * vocaux du serveur n'en ouvre pas et ne s'invite pas, et le staff ne se coupe ni ne s'exclut (`peutIci`).
  * Migration `20270102000500_vocaux_crees.sql`. N'importe d'`index.ts` que des types.
  */
 import { bandeauDeVocal, cherchentUneEquipe, equipe, ligneDeVocal, panneau, type Quelquun } from "./atelier/images.ts";
@@ -40,7 +42,7 @@ import {
   type Page,
 } from "./reponses.ts";
 import { PANEL_ROLES } from "./roles.ts";
-import { channelPermissions, parseOverwrites, parseRoles, PERMISSIONS as P, type Overwrite } from "./tickets.ts";
+import { channelPermissions, parseOverwrites, parseRoles, PERMISSIONS as P, quoteAnswer, type Overwrite, type Role } from "./tickets.ts";
 import { presentsDuServeur, vocauxTic } from "./vocaux.ts";
 import type { Deps } from "./index.ts";
 
@@ -56,6 +58,9 @@ const COUPURES = [
 ] as const;
 const TOUS = "tous";
 const ENTRER = P.VIEW_CHANNEL | CONNECT;
+const PARLER = ENTRER | COUPURES[0].droits;
+/** Expulser, bannir, gérer les salons, le serveur ou les messages, rendre muet, déplacer, exclure : un de ces droits fait le staff. */
+const DU_STAFF = (1n << 1n) | (1n << 2n) | P.MANAGE_CHANNELS | P.MANAGE_GUILD | (1n << 13n) | (1n << 22n) | (1n << 24n) | (1n << 40n);
 const DU_PROPRIETAIRE = ENTRER | (1n << 21n) | (1n << 9n) | SOUNDBOARD | P.SEND_MESSAGES | P.READ_MESSAGE_HISTORY;
 const DU_ROBOT = ENTRER | P.SEND_MESSAGES | P.ATTACH_FILES | P.EMBED_LINKS | P.READ_MESSAGE_HISTORY | P.MANAGE_CHANNELS | (1n << 24n) | STATUT;
 /** Ce qu'il faut au robot dans la catégorie des vocaux : il ne peut donner que ce qu'il a. */
@@ -90,6 +95,10 @@ export const VOCAL_TEXTES = {
   attends: "Tu viens d'appeler le clan. Attends un peu avant de recommencer.",
   nomTropVite: "Les places sont changées. Le nom, non : Discord n'accepte que deux changements en dix minutes. Réessaie plus tard.",
   personne: "Aucun des joueurs choisis n'est dans ton vocal.",
+  sansParole: "Tu n'as pas le droit de parler dans les vocaux du serveur. Vois avec le staff.",
+  pasInvites: (qui: string) => `${qui} : pas le droit de parler dans les vocaux du serveur.`,
+  staff: (qui: string) => `${qui} : le staff ne se coupe pas et ne s'exclut pas.`,
+  plusTard: (qui: string) => `${qui} : la coupure ne prendra qu'à sa prochaine entrée dans le vocal.`,
 } as const;
 const dire = (texte: string): Page => ({ blocs: [{ texte }] });
 
@@ -182,7 +191,8 @@ export function reglagesDe(v: Pick<Vocal, "proprietaire" | "acces" | "invites" |
   aPersonne(STATUT);
   if (v.acces !== 0) aPersonne(CONNECT);
   for (const i of v.coupes[TOUS] ?? []) aPersonne(COUPURES[i]!.droits);
-  changer(1, v.proprietaire, DU_PROPRIETAIRE, 0n);
+  // Seulement ce qui vient d'être fermé ou coupé pour tous : le reste lui vient de ses rôles, comme à tout le monde.
+  changer(1, v.proprietaire, (v.coupes[TOUS] ?? []).reduce((d, i) => d | COUPURES[i]!.droits, ENTRER), 0n);
   for (const id of v.invites) changer(1, id, ENTRER, 0n);
   for (const [id, l] of Object.entries(v.coupes)) if (id !== TOUS && id !== v.proprietaire) for (const i of l) changer(1, id, 0n, COUPURES[i]!.droits);
   changer(1, robot, DU_ROBOT, 0n);
@@ -198,6 +208,27 @@ interface Modele {
   reglages: Overwrite[];
   /** Les droits du robot dans la catégorie. */
   peut: bigint;
+  roles: Role[];
+}
+/** Ce qu'un membre peut dans la catégorie des vocaux par ses seuls rôles. */
+const peutIci = (joueur: string, roles: readonly string[], modele: Modele, deps: Deps): bigint => channelPermissions(deps.guildId, modele.roles, roles, joueur, modele.reglages);
+const peutParler = (joueur: string, roles: readonly string[], modele: Modele, deps: Deps): boolean => (peutIci(joueur, roles, modele, deps) & PARLER) === PARLER;
+/** Les rôles de joueurs choisis : Discord les joint au clic, sinon on les lui demande. Un joueur parti n'y est pas. */
+async function rolesDe(joueurs: readonly string[], clic: Clic, deps: Deps): Promise<Map<string, readonly string[]>> {
+  const lus = await Promise.all(
+    joueurs.map(async (j) => {
+      if (clic.choisis[j]) return [j, clic.choisis[j]] as const;
+      const r = await deps.discord("GET", `/guilds/${deps.guildId}/members/${j}`);
+      return [j, r?.status === 200 ? ids(record(r.body)?.["roles"]) : null] as const;
+    }),
+  );
+  return new Map(lus.flatMap(([j, roles]) => (roles ? [[j, roles] as const] : [])));
+}
+/** Ceux du staff parmi ces joueurs, à leurs droits ou au rôle « Staff ». Qui gère les salons peut tous les couper et les exclure. */
+async function duStaff(joueurs: readonly string[], clic: Clic, modele: Modele, deps: Deps): Promise<Set<string>> {
+  if ((clic.droits & (P.MANAGE_CHANNELS | P.ADMINISTRATOR)) !== 0n) return new Set();
+  const nommes = modele.roles.filter((r) => /^[^\p{L}]*staff[^\p{L}]*$/iu.test(r.name)).map((r) => r.id);
+  return new Set([...(await rolesDe(joueurs, clic, deps))].filter(([j, roles]) => roles.some((r) => nommes.includes(r)) || (peutIci(j, roles, modele, deps) & DU_STAFF) !== 0n).map(([j]) => j));
 }
 /** La catégorie des vocaux et ce que le robot y peut. `null` : pas encore notée par /ranger ; `undefined` : Discord ne répond pas. */
 async function lireLeModele(deps: Deps): Promise<Modele | null | undefined> {
@@ -206,7 +237,8 @@ async function lireLeModele(deps: Deps): Promise<Modele | null | undefined> {
   const [c, roles, moi] = await Promise.all([deps.discord("GET", `/channels/${vocaux}`), deps.discord("GET", `/guilds/${deps.guildId}/roles`), deps.discord("GET", `/guilds/${deps.guildId}/members/${deps.botId}`)]);
   const reglages = parseOverwrites(record(c?.body)?.["permission_overwrites"]);
   if (c?.status !== 200 || roles?.status !== 200 || moi?.status !== 200) return undefined;
-  return { categorie: vocaux, reglages, peut: channelPermissions(deps.guildId, parseRoles(roles.body), ids(record(moi.body)?.["roles"]), deps.botId, reglages) };
+  const lus = parseRoles(roles.body);
+  return { categorie: vocaux, reglages, roles: lus, peut: channelPermissions(deps.guildId, lus, ids(record(moi.body)?.["roles"]), deps.botId, reglages) };
 }
 
 async function appliquer(v: Vocal, modele: Modele, deps: Deps): Promise<"ok" | "parti" | "rate"> {
@@ -233,11 +265,11 @@ const lireUn = async (salon: string, deps: Deps): Promise<{ vocal: Vocal; code: 
 const regler = async (salon: string, champs: Champs, deps: Deps): Promise<Vocal | null> => lireVocal((await deps.rpc("vocal_regler", { p_salon: salon, p_champs: champs }))?.["vocal"]);
 
 /** Change qui entre ou qui est coupé : chez Discord d'abord, puis dans la base. Une phrase : pourquoi rien n'a changé. */
-async function changer(salon: string, champs: Champs | ((v: Vocal) => Champs), deps: Deps): Promise<{ avant: Vocal; vocal: Vocal } | string> {
+async function changer(salon: string, champs: Champs | ((v: Vocal, modele: Modele) => Promise<Champs>), deps: Deps): Promise<{ avant: Vocal; vocal: Vocal } | string> {
   const [lu, modele] = await Promise.all([lireUn(salon, deps), lireLeModele(deps)]);
   if (!lu) return VOCAL_TEXTES.parti;
   if (!modele) return modele === null ? VOCAL_TEXTES.sansLieu : VOCAL_TEXTES.panne;
-  const voulus = typeof champs === "function" ? champs(lu.vocal) : champs;
+  const voulus = typeof champs === "function" ? await champs(lu.vocal, modele) : champs;
   const prevu = prevoir(lu.vocal, voulus);
   const fait = await appliquer(prevu, modele, deps);
   if (fait === "parti") await deps.rpc("vocal_fermer", { p_salon: salon });
@@ -275,6 +307,10 @@ const enLigne = (v: Vocal, rang: number, gens: ReadonlyMap<string, Dessin>): Blo
   image: ligneDeVocal({ nom: v.nom, chef: chef(v, gens), etat: etatDuVocal(v), cadenas: v.acces !== 0 && !plein(v), rang }),
   alt: `${v.nom}, le vocal de ${v.pseudo}. ${etatDuVocal(v)}.`,
 });
+/** Un nom choisi par un joueur, écrit tel quel : ni mise en forme, ni lien, ni mention. */
+const net = (nom: string): string => quoteAnswer(nom, 32);
+/** Présents nommés sous un vocal : un message de Discord ne dépasse pas 4 000 signes. */
+const MONTRES = 12;
 const mentions = (joueurs: readonly string[]): string => joueurs.map((j) => `<@${j}>`).join(", ");
 
 /** « Micro : @X. Vidéo : tout le monde. » */
@@ -416,6 +452,10 @@ async function ouvrir(clic: Clic, choisi: string | null, places: number, deps: D
   const nom = choisi ?? `Vocal de ${clic.nom}`;
   const noter = (salon: string | null) => deps.rpc("vocal_ouvrir", { p_joueur: clic.joueur, p_pseudo: clic.nom, p_salon: salon, p_nom: nom, p_places: places, p_choisi: choisi });
   const modele = await lireLeModele(deps);
+  if (modele && !peutParler(clic.joueur, clic.roles, modele, deps)) {
+    await noter(null);
+    return dire(VOCAL_TEXTES.sansParole);
+  }
   const neuf = { proprietaire: clic.joueur, acces: 0 as const, invites: [], coupes: {} };
   const r = modele
     ? await deps.discord("POST", `/guilds/${deps.guildId}/channels`, {
@@ -475,7 +515,7 @@ async function pageDeLaListe(joueur: string, page: number, deps: Deps): Promise<
   const boutons = memeLargeur(montres.map((v) => boutonPour(v, joueur, deps)));
   return {
     blocs: [
-      ...montres.map((v, i) => ({ ligne: `**${v.nom}**\n${v.presents.length > 0 ? mentions(v.presents.slice(0, 25)) : "Personne pour l'instant"}`, bouton: boutons[i]! })),
+      ...montres.map((v, i) => ({ ligne: `**${net(v.nom)}**\n${v.presents.length === 0 ? "Personne pour l'instant" : mentions(v.presents.slice(0, MONTRES))}${v.presents.length > MONTRES ? ` et ${v.presents.length - MONTRES} de plus` : ""}`, bouton: boutons[i]! })),
       ...suite("liste", n, pages),
     ],
   };
@@ -501,21 +541,31 @@ const reponse = async (v: Vocal, texte: string, boutons: readonly Loose[], deps:
 });
 const retour = bouton("gris", "Voir les vocaux", `${PREFIXE}liste:0`);
 
+/** Entrer sur demande ou avec un code donne un accord en propre : pas à qui un rôle retire la parole. */
+const sansParole = async (clic: Clic, deps: Deps): Promise<Page | null> => {
+  const modele = await lireLeModele(deps);
+  return modele && !peutParler(clic.joueur, clic.roles, modele, deps) ? { blocs: [{ texte: VOCAL_TEXTES.sansParole }, { boutons: [retour] }] } : null;
+};
+
 async function demander(clic: Clic, salon: string, deps: Deps): Promise<Page> {
+  const refus = await sansParole(clic, deps);
+  if (refus) return refus;
   const r = await deps.rpc("vocal_demander", { p_salon: salon, p_joueur: clic.joueur });
   const v = lireVocal(r?.["vocal"]);
   if (!v) return { blocs: [{ texte: r ? VOCAL_TEXTES.parti : VOCAL_TEXTES.panne }, { boutons: [retour] }] };
   if (r?.["entre"] === true) return reponse(v, `Tu peux entrer dans <#${salon}>.`, [rejoindre(v, deps)], deps);
-  if (r?.["ok"] !== true) return reponse(v, r?.["error"] === "refusee" ? VOCAL_TEXTES.demandeRefusee : VOCAL_TEXTES.demandeDeja(v.pseudo), [retour], deps);
+  if (r?.["ok"] !== true) return reponse(v, r?.["error"] === "refusee" ? VOCAL_TEXTES.demandeRefusee : VOCAL_TEXTES.demandeDeja(net(v.pseudo)), [retour], deps);
   const id = (geste: string): string => `${PREFIXE}${geste}:${v.proprietaire}:${clic.joueur}`;
-  await poster(salon, { joueurs: [v.proprietaire], blocs: [{ texte: `<@${v.proprietaire}> **${clic.nom}** demande à entrer.` }, { boutons: [bouton("vert", "Accepter", id("oui")), bouton("rouge", "Refuser", id("non"))], egaux: true }] }, deps);
-  return reponse(v, VOCAL_TEXTES.demandePartie(v.pseudo), [retour], deps);
+  await poster(salon, { joueurs: [v.proprietaire], blocs: [{ texte: `<@${v.proprietaire}> **${net(clic.nom)}** demande à entrer.` }, { boutons: [bouton("vert", "Accepter", id("oui")), bouton("rouge", "Refuser", id("non"))], egaux: true }] }, deps);
+  return reponse(v, VOCAL_TEXTES.demandePartie(net(v.pseudo)), [retour], deps);
 }
 
 const fenetreDuCode = (id: string, titre: string, label: string, code: string | null, exemple?: string): Response =>
   ouvrirFenetre(id, titre, [{ type: 18, label, component: { type: 4, custom_id: "code", style: 1, min_length: 1, max_length: 12, required: true, ...(exemple ? { placeholder: exemple } : {}), ...(code ? { value: code } : {}) } }]);
 
 async function essayerLeCode(clic: Clic, salon: string, deps: Deps): Promise<Page> {
+  const refus = await sansParole(clic, deps);
+  if (refus) return refus;
   const r = await deps.rpc("vocal_code", { p_salon: salon, p_joueur: clic.joueur, p_code: ecrit(clic, "code") });
   const v = lireVocal(r?.["vocal"]);
   if (!v) return { blocs: [{ texte: r ? VOCAL_TEXTES.parti : VOCAL_TEXTES.panne }, { boutons: [retour] }] };
@@ -581,13 +631,13 @@ async function renommer(clic: Clic, salon: string, deps: Deps): Promise<Page | n
   return v ? panneauApres(v, deps) : null;
 }
 
-/** Ce que dit la fenêtre « Couper » : par joueur, et pour tous. Ni le propriétaire ni le robot ne se coupent. */
-export function coupesChoisies(champs: Clic["champs"], proprietaire: string, robot: string): Record<string, number[]> {
+/** Ce que dit la fenêtre « Couper » : par joueur, et pour tous. Ni le propriétaire, ni le robot, ni les `proteges` ne se coupent. */
+export function coupesChoisies(champs: Clic["champs"], proprietaire: string, robot: string, proteges: ReadonlySet<string> = new Set()): Record<string, number[]> {
   const coupes: Record<string, number[]> = {};
   const noter = (id: string, i: number): void => void (coupes[id] = [...(coupes[id] ?? []), i]);
   const lire = (champ: string): readonly string[] => (Array.isArray(champs[champ]) ? (champs[champ] as readonly string[]) : []);
   COUPURES.forEach((c, i) => {
-    for (const id of ids(lire(c.champ))) if (id !== proprietaire && id !== robot) noter(id, i);
+    for (const id of ids(lire(c.champ))) if (id !== proprietaire && id !== robot && !proteges.has(id)) noter(id, i);
     if (lire(TOUS).includes(String(i))) noter(TOUS, i);
   });
   return coupes;
@@ -603,22 +653,46 @@ const fenetreDesCoupes = (id: string, v: Vocal | null): Response =>
   ]);
 
 async function couper(clic: Clic, salon: string, deps: Deps): Promise<Page | null> {
-  const fait = await changer(salon, (v) => ({ coupes: coupesChoisies(clic.champs, v.proprietaire, deps.botId) }), deps);
+  let staff = new Set<string>();
+  const nommes = [...new Set(COUPURES.flatMap((c) => ids(choisis(clic, c.champ))))];
+  const fait = await changer(
+    salon,
+    async (v, modele) => {
+      staff = await duStaff(nommes, clic, modele, deps);
+      return { coupes: coupesChoisies(clic.champs, v.proprietaire, deps.botId, staff) };
+    },
+    deps,
+  );
   if (typeof fait === "string") return seulement(clic, fait, deps);
   const { avant, vocal } = fait;
   const de = (v: Vocal, id: string): string => String([...(v.coupes[id] ?? [])].sort());
   const touches = de(avant, TOUS) !== de(vocal, TOUS) ? vocal.presents : [...new Set([...Object.keys(avant.coupes), ...Object.keys(vocal.coupes)])].filter((id) => id !== TOUS && de(avant, id) !== de(vocal, id));
   // Discord ne relit les droits d'un joueur déjà connecté que s'il entre dans un vocal : on l'y remet, dans le même.
-  for (const id of touches.filter((j) => j !== vocal.proprietaire).slice(0, 20)) if ((await vocalDe(id, deps)) === salon) await deplacer(id, salon, deps);
+  const rates: string[] = [];
+  for (const id of touches.filter((j) => j !== vocal.proprietaire)) if ((await vocalDe(id, deps)) === salon && (await deplacer(id, salon, deps))?.status !== 200) rates.push(id);
+  const mots = [...(staff.size > 0 ? [VOCAL_TEXTES.staff(mentions([...staff]))] : []), ...(rates.length > 0 ? [VOCAL_TEXTES.plusTard(mentions(rates))] : [])];
+  if (mots.length > 0) await ajouterPourLui(clic, dire(mots.join("\n")), deps);
   return panneauApres(vocal, deps);
+}
+
+/** Ceux qui peuvent parler dans les vocaux du serveur ; les autres vont dans `refuses`. */
+async function invitables(joueurs: readonly string[], refuses: string[], clic: Clic, modele: Modele, deps: Deps): Promise<string[]> {
+  const roles = await rolesDe(joueurs, clic, deps);
+  const bons = joueurs.filter((j) => roles.has(j) && peutParler(j, roles.get(j)!, modele, deps));
+  refuses.push(...joueurs.filter((j) => !bons.includes(j)));
+  return bons;
 }
 
 async function inviter(clic: Clic, salon: string, voulus: readonly string[], deps: Deps): Promise<Page | null> {
   const joueurs = ids(voulus).filter((j) => j !== deps.botId);
   if (joueurs.length === 0) return null;
-  const fait = await changer(salon, (v) => ({ inviter: joueurs.filter((j) => j !== v.proprietaire) }), deps);
+  const refuses: string[] = [];
+  const fait = await changer(salon, async (v, modele) => ({ inviter: await invitables(joueurs.filter((j) => j !== v.proprietaire), refuses, clic, modele, deps) }), deps);
   if (typeof fait === "string") return seulement(clic, fait, deps);
-  await poster(salon, { joueurs, blocs: [{ texte: `${joueurs.map((j) => `<@${j}>`).join(" ")} ${joueurs.length > 1 ? "vous êtes invités" : "tu es invité"}.` }] }, deps);
+  // Qui l'était déjà n'est pas mentionné une seconde fois.
+  const neufs = joueurs.filter((j) => fait.vocal.invites.includes(j) && !fait.avant.invites.includes(j));
+  if (neufs.length > 0) await poster(salon, { joueurs: neufs, blocs: [{ texte: `${neufs.map((j) => `<@${j}>`).join(" ")} ${neufs.length > 1 ? "vous êtes invités" : "tu es invité"}.` }] }, deps);
+  if (refuses.length > 0) await ajouterPourLui(clic, dire(VOCAL_TEXTES.pasInvites(mentions(refuses))), deps);
   return panneauApres(fait.vocal, deps);
 }
 
@@ -626,13 +700,21 @@ async function inviter(clic: Clic, salon: string, voulus: readonly string[], dep
 async function exclure(clic: Clic, salon: string, deps: Deps): Promise<Page | null> {
   const lu = await lireUn(salon, deps);
   if (!lu) return seulement(clic, VOCAL_TEXTES.parti, deps);
-  const joueurs = ids(choisis(clic, "joueurs")).filter((j) => j !== lu.vocal.proprietaire && j !== deps.botId);
+  const voulus = ids(choisis(clic, "joueurs")).filter((j) => j !== lu.vocal.proprietaire && j !== deps.botId);
+  const modele = await lireLeModele(deps);
+  if (!modele) return seulement(clic, modele === null ? VOCAL_TEXTES.sansLieu : VOCAL_TEXTES.panne, deps);
+  const staff = await duStaff(voulus, clic, modele, deps);
+  const joueurs = voulus.filter((j) => !staff.has(j));
   const sortis: string[] = [];
   const garde = joueurs.filter((j) => lu.vocal.invites.includes(j) || lu.vocal.coupes[j]);
   const fait = garde.length > 0 ? await changer(salon, { retirer: garde }, deps) : { vocal: lu.vocal };
   if (typeof fait === "string") return seulement(clic, fait, deps);
   for (const j of joueurs) if ((await vocalDe(j, deps)) === salon && (await deplacer(j, null, deps))?.status === 200) sortis.push(j);
-  await ajouterPourLui(clic, dire(sortis.length === 0 ? VOCAL_TEXTES.personne : `${mentions(sortis)} ${sortis.length > 1 ? "sont sortis" : "est sorti"}.`), deps);
+  const mots = [
+    ...(staff.size > 0 ? [VOCAL_TEXTES.staff(mentions([...staff]))] : []),
+    ...(sortis.length > 0 ? [`${mentions(sortis)} ${sortis.length > 1 ? "sont sortis" : "est sorti"}.`] : joueurs.length > 0 ? [VOCAL_TEXTES.personne] : []),
+  ];
+  await ajouterPourLui(clic, dire(mots.join("\n")), deps);
   return garde.length > 0 ? panneauApres(fait.vocal, deps) : null;
 }
 
@@ -655,9 +737,11 @@ async function trancher(clic: Clic, salon: string, joueur: string, oui: boolean,
     await effacer();
     return seulement(clic, `<@${joueur}> n'entrera pas.`, deps);
   }
-  const fait = await changer(salon, { inviter: [joueur] }, deps);
+  const refuses: string[] = [];
+  const fait = await changer(salon, async (_v, modele) => ({ inviter: await invitables([joueur], refuses, clic, modele, deps) }), deps);
   if (typeof fait === "string") return seulement(clic, fait, deps);
   await effacer();
+  if (refuses.length > 0) return seulement(clic, VOCAL_TEXTES.pasInvites(mentions(refuses)), deps);
   await poster(salon, { joueurs: [joueur], blocs: [{ texte: `<@${joueur}> tu peux entrer.` }] }, deps);
   return null;
 }
@@ -695,27 +779,35 @@ export async function vocalInteraction(clic: Clic, sentAt: number, deps: Deps): 
   // Le panneau d'un vocal : au propriétaire, et à qui gère les salons du serveur.
   if (clic.joueur !== cible && (clic.droits & (P.MANAGE_CHANNELS | P.ADMINISTRATOR)) === 0n) return direSeul(`Seul <@${cible}> règle ce vocal.`);
   const fenetre = `${PREFIXE}m-${geste}:${cible}`;
+  // Le numéro du bouton doit être celui du propriétaire de ce salon.
+  const ici = (faire: () => Promise<Page | null>): Response =>
+    place(async () => {
+      const lu = await lireUn(salon, deps);
+      return lu?.vocal.proprietaire === cible ? faire() : seulement(clic, lu ? VOCAL_TEXTES.ancien : VOCAL_TEXTES.parti, deps);
+    });
   switch (geste) {
     case "ouvert":
-      return place(() => changerLAcces(clic, salon, 0, null, deps));
+      return ici(() => changerLAcces(clic, salon, 0, null, deps));
     case "demande":
-      return place(() => changerLAcces(clic, salon, 1, null, deps));
-    case "ferme":
+      return ici(() => changerLAcces(clic, salon, 1, null, deps));
+    case "ferme": {
       // Le code déjà choisi n'est montré qu'à son propriétaire.
-      return fenetreDuCode(fenetre, "Fermer avec un code", "Ton code", clic.joueur === cible ? ((await lireUn(salon, deps))?.code ?? null) : null, "Par exemple : GAULE");
+      const lu = clic.joueur === cible ? await lireUn(salon, deps) : null;
+      return fenetreDuCode(fenetre, "Fermer avec un code", "Ton code", lu?.vocal.proprietaire === clic.joueur ? lu.code : null, "Par exemple : GAULE");
+    }
     case "m-ferme":
-      return ecrit(clic, "code").trim() === "" ? direSeul("Écris un code d'une lettre au moins.") : place(() => changerLAcces(clic, salon, 2, ecrit(clic, "code").trim().slice(0, 12), deps));
+      return ecrit(clic, "code").trim() === "" ? direSeul("Écris un code d'une lettre au moins.") : ici(() => changerLAcces(clic, salon, 2, ecrit(clic, "code").trim().slice(0, 12), deps));
     case "nom": {
       const v = (await lireUn(salon, deps))?.vocal;
       const defaut = v && v.nom === `Vocal de ${v.pseudo}`;
       return fenetreDuNom(fenetre, "Nom et places", v?.pseudo ?? clic.nom, v && !defaut ? [...v.nom].slice(0, 20).join("") : null, v?.places ?? 0);
     }
     case "m-nom":
-      return place(() => renommer(clic, salon, deps));
+      return ici(() => renommer(clic, salon, deps));
     case "couper":
       return fenetreDesCoupes(fenetre, (await lireUn(salon, deps))?.vocal ?? null);
     case "m-couper":
-      return place(() => couper(clic, salon, deps));
+      return ici(() => couper(clic, salon, deps));
     case "inviter":
       return ouvrirFenetre(fenetre, "Inviter des joueurs", [choixDeJoueurs("joueurs", "Joueurs à inviter", { requis: true })]);
     case "chercheurs": {
@@ -726,16 +818,16 @@ export async function vocalInteraction(clic: Clic, sentAt: number, deps: Deps): 
       return ouvrirFenetre(`${PREFIXE}m-inviter:${cible}`, "Ils cherchent une team", [{ type: 18, label: "Joueurs à inviter", component: { type: 3, custom_id: "joueurs", required: true, min_values: 1, max_values: Math.min(10, options.length), options } }]);
     }
     case "m-inviter":
-      return place(() => inviter(clic, salon, choisis(clic, "joueurs"), deps));
+      return ici(() => inviter(clic, salon, choisis(clic, "joueurs"), deps));
     case "exclure":
       return ouvrirFenetre(fenetre, "Exclure des joueurs", [choixDeJoueurs("joueurs", "Joueurs à faire sortir", { requis: true })]);
     case "m-exclure":
-      return place(() => exclure(clic, salon, deps));
+      return ici(() => exclure(clic, salon, deps));
     case "appeler":
       return seul(() => appeler(salon, deps));
     case "oui":
     case "non":
-      return joueur && SNOWFLAKE.test(joueur) ? place(() => trancher(clic, salon, joueur, geste === "oui", deps)) : direSeul(VOCAL_TEXTES.ancien);
+      return joueur && SNOWFLAKE.test(joueur) ? ici(() => trancher(clic, salon, joueur, geste === "oui", deps)) : direSeul(VOCAL_TEXTES.ancien);
     default:
       return direSeul(VOCAL_TEXTES.ancien);
   }

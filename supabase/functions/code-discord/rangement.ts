@@ -159,7 +159,7 @@ export interface Plan {
   creer: { lieu: Lieu; nom: string; reglages: Overwrite[] }[];
   neufs: Neuf[];
   /** Le rôle du robot : à créer (`null`), à compléter, ou seulement à lui donner. Absent : il l'a déjà, avec tous ses droits. */
-  outils?: { id: string | null; droits: bigint };
+  outils?: { id: string | null; droits: bigint; /** Ceux qu'il avait, s'ils changent. */ avant?: bigint };
   /** Les salons où le robot travaille : leur numéro, ou `neuf:` et leur nom. */
   lieux: Partial<Record<Endroit, string>>;
   /** L'ancien salon des annonces d'opl : ce qui y écrit doit suivre dans opl. */
@@ -349,6 +349,8 @@ export function faireLePlan(s: Serveur, robot: Robot): Plan {
     const interdit = cacher && interditAUnRole(s, c);
     if (interdit) interdits.push(c.name);
     if (interdit && place.dans === "archives") return;
+    // Sans savoir qui est l'équipe, rien ne se cache derrière elle : elle y perdrait ses salons.
+    if (pour === "equipe" && equipe.length === 0) return;
     places.add(c.id);
     const parent = parents.get(place.dans) ?? null;
     if (!parent && !CATEGORIES[place.dans].creer) return;
@@ -378,9 +380,9 @@ export function faireLePlan(s: Serveur, robot: Robot): Plan {
     else if (trouves[0]) {
       placer(trouves[0], place);
       if (place.cles.includes("annonceopl")) annonceOpl = trouves[0].id;
-    } else if (place.creer !== undefined && place.nom !== undefined && place.robot && parents.get(place.dans)) {
-      // Son salon n'existe pas : seul le robot y écrit, sauf chez l'équipe.
-      const base = place.pour === "equipe" ? cacheATous : [{ id: s.id, type: 0, allow: 0n, deny: SANS_ECRIRE }];
+    } else if (place.creer !== undefined && place.nom !== undefined && place.robot && parents.get(place.dans) && (place.pour !== "equipe" || equipe.length > 0)) {
+      // Son salon n'existe pas : les réglages de sa catégorie (un rôle « Muet » y reste puni), et seul le robot y écrit, sauf chez l'équipe.
+      const base = place.pour === "equipe" ? cacheATous : poser(parents.get(place.dans)!.overwrites.map((o) => ({ ...o, allow: o.allow & ~SANS_ECRIRE })), s.id, SANS_ECRIRE, false);
       neufs.push({ lieu: place.robot.lieu, nom: place.nom, sujet: place.creer, parent: parents.get(place.dans)!.id, reglages: poser(base, robot.id, place.robot.peut, true, 1) });
       duRobot[place.robot.lieu] = `${NEUF}${place.robot.lieu}`;
       ordre[place.dans].push(`${NEUF}${place.robot.lieu}`);
@@ -400,11 +402,12 @@ export function faireLePlan(s: Serveur, robot: Robot): Plan {
     return !parents.get(lieu) && aCreer && nom !== undefined && ordre[lieu].length > 0 ? [{ lieu, nom, reglages: lieu === "clan" ? [] : cacheATous }] : [];
   });
   for (const lieu of lieux) if (!parents.get(lieu) && !CATEGORIES[lieu].creer) manques.push(`La catégorie « ${CATEGORIES[lieu].dit} », absente ou en double : ses salons ne bougent pas`);
+  if (equipe.length === 0) manques.push("Les rôles de l'équipe : ni « chat-staff » ni le rôle « Staff » ne les disent, donc rien ne part aux archives ni au Panel Staff");
   if (membres.length === 0) manques.push("Le rôle « Membres [GAL] » : sans lui, aucun salon ne se cache aux visiteurs");
 
   const role = s.roles.find((r) => r.name === ROLE_DU_ROBOT && !r.bot);
   const droits = (role?.permissions ?? 0n) | DROITS_DU_ROBOT;
-  const outils = role && role.permissions === droits && robot.roles.includes(role.id) ? undefined : { id: role?.id ?? null, droits };
+  const outils = role && role.permissions === droits && robot.roles.includes(role.id) ? undefined : { id: role?.id ?? null, droits, ...(role && role.permissions !== droits ? { avant: role.permissions } : {}) };
 
   const categories = rangDesCategories(rang, parents, creer.map((c) => c.lieu));
   const categoriesAujourdhui = rang.filter((c) => c.type === CATEGORIE).map((c) => c.id);

@@ -212,18 +212,19 @@ describe("les points du serveur, sur un vrai Postgres", () => {
     await classementTic(b.deps);
     expect(b.appels).toEqual([]);
     expect(await poserClassement(numero(10), b.deps)).toBe(true);
-    expect(b.appels.map((a) => a.methode)).toEqual(["POST"]);
+    const envois = (): string[] => b.appels.map((a) => a.methode).filter((m) => m !== "GET");
+    expect(envois()).toEqual(["POST"]);
     for (let i = 0; i < 3; i++) {
       await classementTic(b.deps);
       await attendre();
     }
-    expect(b.appels.map((a) => a.methode)).toEqual(["POST", "PATCH"]);
+    expect(envois()).toEqual(["POST", "PATCH"]);
     await noter("nouvelle", debuts.jour, 1, [abe!]);
     await classementTic(b.deps);
-    expect(b.appels.length).toBe(3);
+    expect(envois().length).toBe(3);
     await noter("encoreune", debuts.jour, 1, [abe!]);
     await classementTic(b.deps);
-    expect(b.appels.length).toBe(3);
+    expect(envois().length).toBe(3);
   });
 
   it("rate un envoi sans l'oublier", async () => {

@@ -9,7 +9,8 @@
  *   servi : une catégorie vide, un salon où seul le robot a écrit, le rôle du robot.
  * - À la fin, il note où sont les salons (`salons_lieux_noter`) : le réveil du robot y pose les panneaux, un par minute
  *   (`panneaux.ts`). Dessiner une image coûte trop pour les poser tous d'un coup.
- * - Un salon que Discord refuse de changer est nommé dans la réponse ; relancer reprend là où c'en était.
+ * - Un salon que Discord refuse de changer est nommé dans la réponse ; relancer reprend là où c'en était, même si seuls les
+ *   messages à faire suivre ou la liste des salons du robot manquaient (`resteAFinir`).
  * - Le robot doit être administrateur le temps de ranger : sans cela, Discord ne lui montre pas les salons de l'équipe.
  *
  * N'importe d'`index.ts` que des types : `index.ts` importe ce fichier.
@@ -17,6 +18,7 @@
 import { lireServeur, type Serveur } from "./bilan.ts";
 import type { Deps, DiscordReply } from "./index.ts";
 import { CATEGORIES, enReglages, faireLePlan, NEUF, photo, positions, ROLE_DU_ROBOT, type Avant, type Changement, type Lieu, type Plan, type Reglage, type Robot } from "./rangement.ts";
+import { lireLesLieux } from "./reponses.ts";
 import { PERMISSIONS as P } from "./tickets.ts";
 
 export const RANGER_COMMAND_NAME = "ranger";
@@ -33,6 +35,8 @@ const PLACE_DU_TEXTE = 3600;
 const OUTILS = "outils";
 const SALONS_CREES = ["creer", "panel"] as const;
 const WEBHOOK = "webhook:";
+/** Les droits qu'avait déjà le rôle du robot, s'il existait. */
+const DROITS_D_AVANT = "droits:";
 /** Écrite au journal d'audit du serveur Discord. */
 const RAISON = "/ranger";
 
@@ -69,14 +73,20 @@ const message = (content: string, boutons: Loose[] = []): Loose => ({
 const vers = (plan: Plan, lieu: Lieu): Changement[] => plan.changements.filter((c) => c.lieu === lieu && c.vers !== undefined);
 export const estRange = (plan: Plan): boolean => plan.creer.length + plan.neufs.length + plan.changements.length === 0 && !plan.outils && !plan.ordreAFaire;
 
+/** Les salons sont rangés, mais le robot ne sait pas encore où il travaille : le rangement s'est arrêté avant la fin. */
+const resteAFinir = async (plan: Plan, deps: Deps): Promise<boolean> => {
+  const notes: Readonly<Record<string, string>> = await lireLesLieux(deps);
+  return Object.entries(plan.lieux).some(([lieu, id]) => notes[lieu] !== id);
+};
+
 /** Ce que dit /ranger avant de toucher à quoi que ce soit. */
-export function resumeDuPlan(plan: Plan): string {
+export function resumeDuPlan(plan: Plan, aFinir = false): string {
   const reserves = [
     ...plan.manques,
     ...plan.doubles.map((nom) => `Deux salons « ${simple(nom)} » : aucun des deux ne bouge`),
     ...plan.interdits.map((nom) => `« ${simple(nom)} » ne se cache pas : un rôle y est interdit exprès, et le ranger le lui ouvrirait`),
   ].map((l) => `⚠️ ${l}.`);
-  if (estRange(plan)) return ["✅ **Le serveur est rangé**", ...reserves].join("\n");
+  if (estRange(plan)) return [aFinir ? "🔧 **Les salons sont rangés, mais le robot ne sait pas encore où poser ses panneaux**. Cliquez « Ranger » pour finir." : "✅ **Le serveur est rangé**", ...reserves].join("\n");
   const archives = vers(plan, "archives").length;
   const clan = vers(plan, "clan").length;
   const caches = plan.changements.filter((c) => c.cache === "membres").length;
@@ -114,9 +124,9 @@ export function detailDuPlan(plan: Plan): string {
   return texte === "" ? resumeDuPlan(plan) : texte.slice(0, PLACE_DU_TEXTE);
 }
 
-export const planMessage = (plan: Plan, aRemettre: boolean, detail: boolean): Loose =>
-  message(detail ? detailDuPlan(plan) : resumeDuPlan(plan), [
-    bouton(3, "Ranger", "faire", estRange(plan)),
+export const planMessage = (plan: Plan, aRemettre: boolean, detail: boolean, aFinir = false): Loose =>
+  message(detail ? detailDuPlan(plan) : resumeDuPlan(plan, aFinir), [
+    bouton(3, "Ranger", "faire", estRange(plan) && !aFinir),
     detail ? bouton(2, "Retour", "voir") : bouton(2, "Voir le détail", "detail", estRange(plan)),
     bouton(4, "Tout remettre", "remettre", !aRemettre),
   ]);
@@ -189,6 +199,7 @@ async function noter(deps: Deps, nom: string, args: Loose): Promise<boolean> {
 async function donnerLeRole(deps: Deps, outils: NonNullable<Plan["outils"]>): Promise<Echec | null> {
   const rate = (r: DiscordReply | null): Echec => ({ nom: `le rôle « ${ROLE_DU_ROBOT} »`, attendre: r?.status === 429 });
   const body = { name: ROLE_DU_ROBOT, permissions: String(outils.droits) };
+  if (outils.id !== null && outils.avant !== undefined && !(await noter(deps, "ranger_noter", { p_crees: { [`${DROITS_D_AVANT}${outils.id}`]: String(outils.avant) } }))) return rate(null);
   const r = outils.id === null ? await deps.discord("POST", `/guilds/${deps.guildId}/roles`, { body, reason: RAISON }) : await deps.discord("PATCH", `/guilds/${deps.guildId}/roles/${outils.id}`, { body, reason: RAISON });
   const id = text(record(r?.body)?.["id"]);
   if (!reussi(r) || !SNOWFLAKE.test(id)) return rate(r);
@@ -260,8 +271,10 @@ async function ranger(deps: Deps, plan: Plan): Promise<{ faits: number; echecs: 
       return vrai === undefined ? [] : [[lieu, vrai]];
     }),
   );
+  const suite = await demenagerLesMessages(deps, plan, lieux);
+  // En dernier : un rangement arrêté avant cette ligne se voit (`resteAFinir`) et se finit en relançant.
   if (!(await noter(deps, "salons_lieux_noter", { p_lieux: lieux }))) echecs.push({ nom: "la liste des salons du robot", attendre: false });
-  return { faits, echecs, suite: await demenagerLesMessages(deps, plan, lieux) };
+  return { faits, echecs, suite };
 }
 
 /** Ce que le serveur avait gardé, relu sans lui faire confiance. */
@@ -332,9 +345,9 @@ async function remettre(deps: Deps, s: Serveur, avant: NonNullable<ReturnType<ty
     const c = existe.get(crees[lieu] ?? "");
     if (!c) continue;
     const lus = await deps.discord("GET", `/channels/${c.id}/messages?limit=100`);
-    // Quelqu'un y a écrit, ou un webhook n'a pas pu en partir : il reste.
+    // Un message d'un autre que le robot (un joueur, une demande d'adhésion), ou trop pour tout lire : il reste.
     if (lus?.status !== 200 || !Array.isArray(lus.body) || echecs.some((e) => e.nom === "un webhook")) echecs.push({ nom: c.name, attendre: false });
-    else if (lus.body.some((m) => text(record(record(m)?.["author"])?.["id"]) !== deps.botId && !record(m)?.["webhook_id"])) gardees.push(`« ${simple(c.name)} » reste : quelqu'un y a écrit.`);
+    else if (lus.body.length >= 100 || lus.body.some((m) => text(record(record(m)?.["author"])?.["id"]) !== deps.botId)) gardees.push(`« ${simple(c.name)} » reste : il y a des messages dedans.`);
     else {
       const r = await deps.discord("DELETE", `/channels/${c.id}`, { reason: RAISON });
       if (!reussi(r) && r?.status !== 404) echecs.push({ nom: c.name, attendre: r?.status === 429 });
@@ -343,6 +356,12 @@ async function remettre(deps: Deps, s: Serveur, avant: NonNullable<ReturnType<ty
   if (crees[OUTILS] && s.roles.some((r) => r.id === crees[OUTILS])) {
     const r = await deps.discord("DELETE", `/guilds/${deps.guildId}/roles/${crees[OUTILS]}`, { reason: RAISON });
     if (!reussi(r) && r?.status !== 404) echecs.push({ nom: `le rôle « ${ROLE_DU_ROBOT} »`, attendre: r?.status === 429 });
+  }
+  for (const [cle, droits] of Object.entries(crees)) {
+    const id = cle.slice(DROITS_D_AVANT.length);
+    if (!cle.startsWith(DROITS_D_AVANT) || crees[OUTILS] === id || !s.roles.some((r) => r.id === id)) continue;
+    const r = await deps.discord("PATCH", `/guilds/${deps.guildId}/roles/${id}`, { body: { permissions: droits }, reason: RAISON });
+    if (!reussi(r)) echecs.push({ nom: `le rôle « ${ROLE_DU_ROBOT} »`, attendre: r?.status === 429 });
   }
   for (const id of presentes) {
     const nom = existe.get(id)!.name;
@@ -396,7 +415,7 @@ async function preparer(deps: Deps, hook: string, qui: string, quoi: Quoi): Prom
     const repris = await deps.rpc("ranger_reprendre", { p_discord: qui });
     if (repris?.["ok"] !== true) return dire(refus(repris?.["error"]));
     const avant = lireAvant(repris["avant"]);
-    const crees = Object.fromEntries(Object.entries(record(repris["crees"]) ?? {}).map(([cle, id]) => [cle, text(id)]).filter(([, id]) => SNOWFLAKE.test(id!)));
+    const crees = Object.fromEntries(Object.entries(record(repris["crees"]) ?? {}).map(([cle, id]) => [cle, text(id)]).filter(([cle, id]) => (cle!.startsWith(DROITS_D_AVANT) ? /^[0-9]{1,20}$/ : SNOWFLAKE).test(id!)));
     if (!avant) {
       deps.log("ranger : le rangement gardé est illisible");
       await deps.rpc("ranger_finir", { p_discord: qui, p_remis: false, p_salons: 0 });
@@ -409,7 +428,8 @@ async function preparer(deps: Deps, hook: string, qui: string, quoi: Quoi): Prom
   }
 
   const plan = faireLePlan(lu.serveur, lu.robot);
-  if (quoi !== "faire" || estRange(plan)) return repondre(deps, hook, planMessage(plan, etat["a_remettre"] === true, quoi === "detail"));
+  const aFinir = estRange(plan) && (await resteAFinir(plan, deps));
+  if (quoi !== "faire" || (estRange(plan) && !aFinir)) return repondre(deps, hook, planMessage(plan, etat["a_remettre"] === true, quoi === "detail", aFinir));
   const commence = await deps.rpc("ranger_commencer", { p_discord: qui, p_avant: photo(lu.serveur, plan) });
   if (commence?.["ok"] !== true) return dire(refus(commence?.["error"]));
   await dire(RANGER_MESSAGES.tidying);

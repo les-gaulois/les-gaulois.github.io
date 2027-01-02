@@ -7,7 +7,7 @@
  *   poser d'un coup. `/panneau` en pose ou en rafraîchit un, dans le salon où on la tape, pour qui peut gérer le serveur : c'est
  *   alors là qu'il habite.
  * - `POST …/code-discord/salons/tic` est leur réveil : la base l'appelle chaque minute, et décide seule si ce passage est à
- *   faire (`salons_tic_prendre`). Sans secret : un appel de trop ne fait rien.
+ *   faire (`salons_tic_prendre`). Elle se fait reconnaître par un jeton ; un autre appel ne fait rien.
  *
  * N'importe d'`index.ts` que des types.
  */
@@ -119,10 +119,10 @@ export const TACHES: readonly Tache[] = [
 ];
 export const tachesDeLaMinute = (minute: number, taches: readonly Tache[] = TACHES): Tache[] => taches.filter((t) => minute % t.toutes === t.a);
 
-export async function salonsTic(deps: Deps): Promise<Response> {
+export async function salonsTic(req: Request, deps: Deps): Promise<Response> {
   const rendre = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8" } });
   if (deps.botId === "" || deps.guildId === "") return rendre({ ok: false, error: "robot" }, 503);
-  const pris = await deps.rpc("salons_tic_prendre", { p_reveil: deps.projectUrl ? `${deps.projectUrl.replace(/\/+$/, "")}${REVEIL_PATH}` : null });
+  const pris = await deps.rpc("salons_tic_prendre", { p_reveil: deps.projectUrl ? `${deps.projectUrl.replace(/\/+$/, "")}${REVEIL_PATH}` : null, p_jeton: req.headers.get("x-reveil") ?? "" });
   if (pris?.["ok"] !== true) return rendre({ ok: false, error: "serveur" }, 503);
   if (pris["prendre"] !== true) return rendre({ ok: true, fait: false });
   const minute = Math.floor(deps.nowSeconds() / 60);

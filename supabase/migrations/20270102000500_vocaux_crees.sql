@@ -73,7 +73,9 @@ create table if not exists internal.vocaux_reglages (
   -- null : « Vocal de … », au pseudo du jour.
   nom text check (nom is null or char_length(nom) between 1 and 20),
   places smallint not null default 0,
-  le timestamptz not null default now()
+  le timestamptz not null default now(),
+  -- Son dernier appel au clan : en rouvrant un vocal, il ne repart pas de zéro.
+  appele_le timestamptz
 );
 
 -- Contre le double clic : un vocal en cours d'ouverture.
@@ -281,11 +283,13 @@ begin
   if v.acces <> 0 then return jsonb_build_object('ok', false, 'error', 'ferme'); end if;
   select l.user_id into v_user from public.private_links l where l.discord_id = v.proprietaire;
   if v.appele_le > now() - interval '10 minutes'
+    or exists (select 1 from internal.vocaux_reglages r where r.joueur = v.proprietaire and r.appele_le > now() - interval '10 minutes')
     or exists (select 1 from internal.discord_member_pings m where m.user_id = v_user and m.pinged_at > now() - interval '10 minutes')
     or exists (select 1 from internal.discord_calls c where c.id and c.last_ping_at > now() - interval '2 minutes') then
     return jsonb_build_object('ok', false, 'error', 'attends');
   end if;
   update internal.vocaux_crees x set appele_le = now() where x.salon = p_salon;
+  update internal.vocaux_reglages r set appele_le = now() where r.joueur = v.proprietaire;
   update internal.discord_calls c set last_ping_at = now() where c.id;
   if v_user is not null then
     insert into internal.discord_member_pings (user_id, pinged_at) values (v_user, now()) on conflict (user_id) do update set pinged_at = now();

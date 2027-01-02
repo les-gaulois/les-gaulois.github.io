@@ -2,6 +2,8 @@
 
 #### Les boosters sur Discord
 
+**Depuis le 2 janvier 2027**, le panneau se pose avec `/panneau` (« Les panneaux des salons ») : `/boosters` n'existe plus, et la fonction dessine elle-même ses images. Les règles d'ouverture, d'achat et du message privé, plus bas, n'ont pas changé.
+
 Demande du pilote, 26 décembre 2026, pour faire revenir les joueurs sur le site : « Un panneau fixe avec un bouton « Ouvrir mon booster » », « Un message privé, une fois par semaine au plus […] Il ne part qu'à ceux qui l'acceptent et qui ont vraiment quelque chose à prendre ». Maquette validée le même jour (« Oui, construis-les »). Puis, le soir : « je veux qu'on puisse ouvrir tout types de booster y compris ceux du pass », nouvelle maquette validée (« Oui, construis-le »).
 
 - **Le panneau** : `/boosters`, tapée dans un salon par qui peut « Gérer le serveur », y pose une image et trois boutons. Chacun reçoit une réponse que lui seul voit.

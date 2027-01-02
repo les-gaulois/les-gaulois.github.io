@@ -1254,7 +1254,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (path.endsWith("/marche/annonce")) return marcheAnnonce(req, deps);
   if (path.endsWith("/marche/tic")) return marcheTic(deps);
   if (path.endsWith(VOCAUX_TIC)) return vocauxTic(deps, (guilde) => soignerLesVocaux(guilde, deps));
-  if (path.endsWith(SALONS_TIC)) return salonsTic(deps);
+  if (path.endsWith(SALONS_TIC)) return salonsTic(req, deps);
   if (path.endsWith(DIRECTION_TIC)) return directionTic(deps);
   if (path.endsWith("/suivi/dossier")) return suiviDossier(req, deps);
   if (path.endsWith("/suivi/bilan")) return suiviBilan(req, deps);

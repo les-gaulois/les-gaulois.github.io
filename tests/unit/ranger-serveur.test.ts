@@ -95,7 +95,7 @@ describe("les fonctions de /ranger", () => {
   });
 
   it("n'est appelable que par la clé de service", async () => {
-    for (const f of ["ranger_etat(text)", "ranger_commencer(text, jsonb)", "ranger_noter(jsonb)", "ranger_reprendre(text)", "ranger_finir(text, boolean, integer)", "ranger_demandes()", "salons_lieux()", "salons_lieux_noter(jsonb)", "salons_tic_prendre(text)"]) {
+    for (const f of ["ranger_etat(text)", "ranger_commencer(text, jsonb)", "ranger_noter(jsonb)", "ranger_reprendre(text)", "ranger_finir(text, boolean, integer)", "ranger_demandes()", "salons_lieux()", "salons_lieux_noter(jsonb)", "salons_tic_prendre(text, text)"]) {
       const r = await db.query<{ role: string; ok: boolean }>("select role, has_function_privilege(role, 'public.' || $1, 'execute') as ok from unnest(array['anon', 'authenticated', 'service_role']) as role", [f]);
       expect(Object.fromEntries(r.rows.map((l) => [l.role, l.ok])), f).toEqual({ anon: false, authenticated: false, service_role: true });
     }

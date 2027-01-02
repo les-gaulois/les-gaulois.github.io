@@ -25,6 +25,7 @@ function fausseBase(admin = true, commencer = true, noter = true) {
       Object.assign(base.crees, args["p_crees"]);
     }
     else if (nom === "salons_lieux_noter") base.lieux = args["p_lieux"] as Record<string, string>;
+    else if (nom === "salons_lieux") return { ok: true, lieux: base.lieux ?? {} };
     else if (nom === "ranger_demandes") return base.demandes;
     else if (nom === "ranger_reprendre") return base.avant === null ? { ok: false, error: "rien" } : { ok: true, avant: structuredClone(base.avant), crees: { ...base.crees } };
     else if (nom === "ranger_finir") {
@@ -252,7 +253,48 @@ describe("/ranger, tapée sur Discord", () => {
     await taper(m, "faire");
     await taper(m, "remettre");
     expect(m.salon("créer-ton-vocal")).toBeDefined();
-    expect(m.dernier()).toContain("« créer-ton-vocal » reste : quelqu'un y a écrit");
+    expect(m.dernier()).toContain("« créer-ton-vocal » reste : il y a des messages dedans");
+  });
+
+  it("garde le panel s'il a reçu une demande d'adhésion, ou trop de messages pour tous les lire", async () => {
+    for (const lettres of [[{ author: { id: id(972) }, webhook_id: id(972) }], Array.from({ length: 100 }, () => ({ author: { id: ROBOT } }))]) {
+      const m = fauxDiscord(fausseBase().rpc, { lettres: { "🛎️│panel": lettres }, salons: (l) => void l.splice(l.findIndex((c) => c.name.includes("commandes-staff")), 1) });
+      await taper(m, "faire");
+      await taper(m, "remettre");
+      expect(m.salon("panel")).toBeDefined();
+      expect(m.dernier()).toContain("« panel » reste : il y a des messages dedans");
+    }
+  });
+
+  it("un rangement arrêté avant d'avoir noté où travaille le robot se finit en relançant", async () => {
+    const { base, rpc } = fausseBase();
+    const opl = id(971);
+    const m = fauxDiscord(rpc, { webhooks: { [opl]: "annonce-opl" } });
+    await taper(m, "faire");
+    const notes = base.lieux;
+    base.lieux = null;
+    await taper(m);
+    expect(m.dernier()).toContain("Cliquez « Ranger » pour finir");
+    await taper(m, "faire");
+    expect(m.dernier()).toContain("Le serveur est rangé");
+    expect([base.lieux, m.ou(opl)]).toEqual([notes, "💬│opl"]);
+  });
+
+  it("sans savoir qui est l'équipe, ne cache et n'archive rien derrière elle", () => {
+    const g = guilde();
+    const sansEquipe = { ...lire(salonsDuClan().filter((c) => !/staff/.test(c.name))), roles: lire(salonsDuClan()).roles.filter((r) => r.name !== "Staff") };
+    const p = planDe(sansEquipe);
+    expect(g.roles.some((r) => r.name === "Staff")).toBe(true);
+    expect(p.manques.join()).toContain("Les rôles de l'équipe");
+    expect(p.changements.filter((c) => c.lieu === "archives" || c.cache === "equipe")).toEqual([]);
+    expect(p.neufs.map((n) => n.lieu)).not.toContain("panel");
+  });
+
+  it("créer-ton-vocal reprend les réglages de sa catégorie, sans laisser personne y écrire", () => {
+    const salons = salonsDuClan().map((c) => (c.type === 4 && /vocal/i.test(c.name) ? { ...c, permission_overwrites: [{ id: ROLES.muet, type: 0, allow: "0", deny: String(VOIR) }, { id: ROLES.membre, type: 0, allow: String(VOIR | (1n << 11n)), deny: "0" }] } : c));
+    const neuf = planDe(lire(salons)).neufs.find((n) => n.lieu === "creer")!;
+    expect(neuf.reglages.find((o) => o.id === ROLES.muet)).toMatchObject({ deny: VOIR });
+    expect(neuf.reglages.find((o) => o.id === ROLES.membre)).toMatchObject({ allow: VOIR });
   });
 
   it("ne dit pas qu'un salon a été ajouté quand c'est Discord qui refuse d'en ressortir un", async () => {

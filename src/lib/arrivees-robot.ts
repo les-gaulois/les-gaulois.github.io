@@ -1,6 +1,6 @@
 /**
  * Le robot « Le Gaulois » salue-t-il lui-même les arrivées dans le salon général ? Oui dès que /ranger a noté ce salon
- * (`salons_lieux`, migration 20270102000100) ; non après « Tout remettre », qui vide la liste. Sans réponse du serveur, l'ancien
+ * (`salons_lieux`, migration 20270102000150) ; non après « Tout remettre », qui vide la liste. Sans réponse du serveur, l'ancien
  * salut part : un salut de trop vaut mieux qu'aucun.
  */
 export async function leRobotSalue(url: string, key: string, fetcher: typeof fetch = fetch): Promise<boolean> {

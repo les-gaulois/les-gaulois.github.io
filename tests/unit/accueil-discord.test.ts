@@ -184,6 +184,14 @@ describe("la bienvenue et le parrain, avec un faux Discord et un vrai Postgres",
       expect(messages(GENERAL)[1]).toContain(`<@${y}>`);
     });
 
+    it("qui a son compte du site depuis plus d'une semaine revient : salué, sans parrain", async () => {
+      const [ancien, recent] = [await membre(), await membre()];
+      await db.query("update public.profiles set created_at = now() - interval '8 days' where user_id = $1", [ancien.uid]);
+      await db.query("update public.profiles set created_at = now() - interval '1 day' where user_id = $1", [recent.uid]);
+      for (const [qui, libre] of [[ancien.id, false], [recent.id, true]] as const)
+        expect(await rpc("arrivees_prendre", { p_arrivees: [{ message: ne(), joueur: qui }] })).toMatchObject({ arrivee: { joueur: qui, libre } });
+    });
+
     it("ni les robots, ni les vieux, ni les partis, ni les publicités, ni qui sort et revient", async () => {
       const [robot, parti, pub, x] = [ne(), ne(), ne(), ne()];
       arriver(robot, "Robot");
@@ -475,6 +483,16 @@ describe("la bienvenue et le parrain, avec un faux Discord et un vrai Postgres",
       vocal.set(e.nouveau, { salon: ABSENTS });
       await tour();
       expect(await mission()).toMatchObject({ ensemble: 0, attente: 2 });
+    });
+
+    it("appeler le réveil plus souvent ne fait gagner aucune minute", async () => {
+      const { id } = await enRoute();
+      // Trente lectures en quinze minutes, une toutes les trente secondes.
+      for (let i = 0; i < 30; i++) {
+        await db.exec("update internal.parrain_missions set lu_le = lu_le - interval '30 seconds' where true");
+        await rpc("parrain_releve", { p_mission: id, p_lecture: "ensemble", p_salon: null });
+      }
+      expect((await mission())!.ensemble).toBe(15);
     });
 
     it("le parrain attend seul : le nouveau est mentionné une fois, puis le parrain est libre au bout de 10 minutes", async () => {

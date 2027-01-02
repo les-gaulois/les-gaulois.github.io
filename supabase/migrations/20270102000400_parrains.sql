@@ -137,7 +137,11 @@ begin
 
   -- L'heure d'une arrivée est écrite dans le numéro de son message.
   insert into internal.arrivees (message, joueur, arrive_le, libre)
-  select x.message, x.joueur, x.le, not exists (select 1 from internal.parrain_missions m where m.nouveau = x.joueur and m.etat = 'reussie')
+  select x.message, x.joueur, x.le,
+    not exists (select 1 from internal.parrain_missions m where m.nouveau = x.joueur and m.etat = 'reussie')
+    -- Un compte du site de plus d'une semaine : il revient, ce n'est pas un nouveau.
+    and not exists (select 1 from public.private_links l join public.profiles p on p.user_id = l.user_id
+      where l.discord_id = x.joueur and p.created_at < x.le - interval '7 days')
   from (
     select e ->> 'message' as message, e ->> 'joueur' as joueur,
       to_timestamp(((floor((e ->> 'message')::numeric / 4194304) + 1420070400000) / 1000)::double precision) as le
@@ -153,6 +157,10 @@ begin
   delete from internal.arrivees a
   where a.arrive_le < now() - interval '30 days'
     and not exists (select 1 from internal.parrain_missions m where m.arrivee = a.message and m.etat in ('demande', 'encours', 'reussie'));
+  -- Une arrivée payée reste, sans le nom ni la photo.
+  update internal.arrivees a set nom = null, photo = null
+  where a.arrive_le < now() - interval '30 days' and (a.nom is not null or a.photo is not null)
+    and not exists (select 1 from internal.parrain_missions m where m.arrivee = a.message and m.etat in ('demande', 'encours'));
 
   select * into v_a from internal.arrivees a
   where a.etat = 'vue' and (a.pris_le is null or a.pris_le < now() - interval '2 minutes')
@@ -350,11 +358,13 @@ begin
   end if;
   select * into v_m from internal.parrain_missions m where m.id = p_mission for update;
   if not found or v_m.etat <> 'encours' then return jsonb_build_object('ok', true, 'etat', v_m.etat); end if;
-  v_minutes := round(extract(epoch from now() - v_m.lu_le) / 60)::integer;
+  -- Un quart de minute de tolérance pour un réveil en avance. La lecture avance de minutes entières (`lu_le`, plus bas) : appeler
+  -- plus souvent n'en fait pas gagner.
+  v_minutes := floor(extract(epoch from now() - v_m.lu_le) / 60 + 0.25)::integer;
   -- Deux passages croisés ne comptent pas deux fois la même minute.
   if v_minutes < 1 then return jsonb_build_object('ok', true, 'etat', v_m.etat); end if;
   update internal.parrain_missions m set
-    lu_le = now(),
+    lu_le = m.lu_le + make_interval(mins => v_minutes),
     fin = m.fin + make_interval(mins => v_minutes - 1 + case when p_lecture = 'attente' then 1 else 0 end),
     ensemble = m.ensemble + case when p_lecture = 'ensemble' then 1 else 0 end,
     attente = case p_lecture when 'ensemble' then 0 when 'attente' then m.attente + 1 else m.attente end,

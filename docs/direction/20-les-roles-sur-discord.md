@@ -2,6 +2,8 @@
 
 ## Les rôles sur Discord
 
+**Depuis le 2 janvier 2027**, le panneau est refait et se pose avec `/panneau` (« Les panneaux des salons ») : `/roles` n'existe plus, et un clic répond avec une image et un bouton pour revenir en arrière. Ce qui suit est l'histoire de l'ancien panneau, et l'installation du robot, toujours vraie.
+
 Demandé par le pilote le 12 novembre 2026, en montrant le panneau « Rôles » d'un autre robot, quatre boutons sous une image : « cette fonctionnalité en mieux », avec « Le Gaulois ». Dans le salon choisi par l'encadrement, le robot poste une image et un bouton par rôle. Un clic donne le rôle, un second le retire, et le robot le dit au seul membre qui a cliqué, avec la liste de ses rôles du panneau. Le bouton « Mes rôles », qui montrait cette liste sans rien changer, est retiré du panneau depuis le 27 décembre 2026 : la réponse à chaque clic la donne déjà.
 
 **Le panneau en GIF (27 décembre 2026).** Le pilote, sur capture : « c'est tout en bleu, c'est moche », « en GIF, le plus grand possible ». Validé sur la quatrième maquette (« Oui, construis-la »), après ses retours : garder la police et le style « hacker » du robot plutôt qu'un panneau de bois, un fondu comme sur le GIF de bienvenue, de vrais Gaulois (« le top 4 des meilleurs scores de cosmétiques »), des émojis en couleurs, les boutons sur une ligne, sous le GIF.
