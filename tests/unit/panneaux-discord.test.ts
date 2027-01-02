@@ -80,8 +80,9 @@ describe("le réveil des salons", () => {
     const T = 1_800_000_000;
     /** Un numéro de message, `age` secondes avant T. */
     const il = (age: number): string => String((BigInt((T - age) * 1000) - 1_420_070_400_000n) << 22n);
-    const faire = async (recents: Record<string, unknown>[], o: { efface?: boolean; cle?: "boosters" | "classement"; note?: boolean } = {}) => {
+    const faire = async (recents: Record<string, unknown>[], o: { efface?: boolean; cle?: "boosters" | "classement"; note?: boolean; lieux?: Record<string, string> } = {}) => {
       const cle = o.cle ?? "boosters";
+      await rpc("salons_lieux_noter", { p_lieux: o.lieux ?? LIEUX });
       await rpc("salons_panneau_noter", { p_cle: cle, p_salon: LIEUX[cle], p_message: il(3600) });
       const sans: Rpc = async (nom, args) => (nom === "salons_panneau_noter" && o.note === false ? null : rpc(nom, args));
       const b = banc(sans, {
@@ -111,6 +112,9 @@ describe("le réveil des salons", () => {
       expect((await faire([achat], { efface: true })).faits).toEqual([]);
       await db.exec("delete from internal.salons_panneaux where true;");
       expect((await faire([achat], { cle: "classement" })).faits).toEqual([]);
+    });
+    it("après « Tout remettre », ou si /ranger l'attend ailleurs, il reste où il est", async () => {
+      for (const lieux of [{}, { ...LIEUX, boosters: numero(8) }]) expect((await faire([achat], { lieux })).faits).toEqual([]);
     });
     it("si la base ne le note pas, c'est le neuf qui s'en va, jamais l'ancien", async () => {
       const r = await faire([achat], { note: false });

@@ -77,13 +77,15 @@ const EN_BAS: readonly CleDePanneau[] = ["boosters", "opl", "panel"];
 const CALME = 600;
 const secondesDe = (numero: string): number => Number(BigInt(numero) >> 22n) / 1000 + 1_420_070_400;
 
-/** Redescend un panneau au plus par passage, chacun son tour. Un panneau effacé à la main ne revient pas. */
+/** Redescend un panneau au plus par passage, chacun son tour, là où /ranger l'a mis seulement. Effacé à la main, il ne revient pas. */
 export async function redescendreUnPanneau(deps: Deps): Promise<void> {
+  const lieux = await lireLesLieux(deps);
   const tour = Math.floor(deps.nowSeconds() / 600);
   for (const i of EN_BAS.keys()) {
     const cle = EN_BAS[(tour + i) % EN_BAS.length]!;
     const pose = await lirePanneau(cle, deps);
-    if (!pose) continue;
+    // Après « Tout remettre », aucun lieu n'est noté : le robot laisse ses panneaux où ils sont.
+    if (!pose || pose.salon !== lieux[POSEURS[cle]!.lieu]) continue;
     const lus = await deps.discord("GET", `/channels/${pose.salon}/messages?limit=20`);
     const dessous = listeDe(lus?.status === 200 ? lus.body : null).filter((m) => typeof m["id"] === "string" && SNOWFLAKE.test(m["id"]) && BigInt(m["id"]) > BigInt(pose.message));
     if (dessous.length === 0) continue;
