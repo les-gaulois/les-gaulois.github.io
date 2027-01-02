@@ -1,6 +1,6 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
-import { bouton, composer, gauloisDe, lireLeClic, memeLargeur, modifier, poserPanneau, repondre } from "../../supabase/functions/code-discord/reponses";
+import { bouton, composer, gauloisDe, lireLeClic, lireLesLieux, memeLargeur, modifier, poserPanneau, repondre } from "../../supabase/functions/code-discord/reponses";
 import { baseDeTest, discordDe, nouveauMembre } from "./banc-pglite";
 import { banc, clic, numero, rpcDe, SERVEUR } from "./robot-banc";
 
@@ -83,5 +83,30 @@ describe("les panneaux et les Gaulois, sur un vrai Postgres", () => {
   it("rien de tout cela n'est ouvert au site", async () => {
     const r = await db.query<{ n: number }>("select count(*)::int as n from unnest(array['discord_gaulois_de(text[])', 'salons_panneau(text)', 'salons_panneau_noter(text, text, text)']) f, unnest(array['anon', 'authenticated']) q where has_function_privilege(q, ('public.' || f)::regprocedure, 'execute')");
     expect(r.rows[0]!.n).toBe(0);
+  });
+});
+
+describe("les lieux et le réveil, sur un vrai Postgres", () => {
+  let db: PGlite;
+  beforeAll(async () => {
+    db = await baseDeTest();
+  }, 60_000);
+
+  it("garde les salons par leur rôle, et refuse ce qui n'en est pas", async () => {
+    const rpc = rpcDe(db);
+    expect(await rpc("salons_lieux_noter", { p_lieux: { general: numero(1), rapport: numero(2) } })).toEqual({ ok: true });
+    expect(await rpc("salons_lieux_noter", { p_lieux: { general: numero(3) } })).toEqual({ ok: true });
+    expect(await rpc("salons_lieux_noter", { p_lieux: { general: "toto" } })).toMatchObject({ ok: false });
+    expect(await lireLesLieux(banc(rpc).deps)).toEqual({ general: numero(3), rapport: numero(2) });
+  });
+
+  it("un seul passage par minute, et seule l'adresse de la fonction se garde", async () => {
+    const rpc = rpcDe(db);
+    const url = "https://abcdefghijklmnopqrst.supabase.co/functions/v1/code-discord/salons/tic";
+    expect(await rpc("salons_tic_prendre", { p_reveil: "https://ailleurs.example/salons/tic" })).toMatchObject({ prendre: true });
+    expect((await db.query<{ url: string | null }>("select url from internal.salons_reveil")).rows[0]!.url).toBeNull();
+    expect(await rpc("salons_tic_prendre", { p_reveil: url })).toMatchObject({ prendre: false });
+    expect((await db.query<{ url: string | null }>("select url from internal.salons_reveil")).rows[0]!.url).toBe(url);
+    await db.query("select internal.salons_reveiller()");
   });
 });

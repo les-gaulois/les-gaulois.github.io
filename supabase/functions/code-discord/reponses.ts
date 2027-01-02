@@ -337,3 +337,16 @@ export async function rafraichirPanneau(cle: CleDePanneau, page: Page, deps: Dep
   const p = await lirePanneau(cle, deps);
   return p !== null && (await modifier(p.salon, p.message, page, deps)) === "ok";
 }
+
+/* ---------- Les lieux ---------- */
+
+/**
+ * Les salons que le robot emploie, notés par /ranger (`salons_lieux`) : jamais par leur nom, que l'équipe peut changer.
+ * general (💬 général), rapport (gal-rapport), nouveaux, classement, creer (créer-ton-vocal), vocaux (la catégorie des
+ * vocaux), panel (le salon du Panel Staff), panel_categorie, annonce_staff, opl, commandes.
+ */
+export type Lieu = "general" | "rapport" | "nouveaux" | "classement" | "creer" | "vocaux" | "panel" | "panel_categorie" | "annonce_staff" | "opl" | "commandes";
+export async function lireLesLieux(deps: Deps): Promise<Partial<Record<Lieu, string>>> {
+  const lieux = record((await deps.rpc("salons_lieux", {}))?.["lieux"]) ?? {};
+  return Object.fromEntries(Object.entries(lieux).filter(([, salon]) => typeof salon === "string" && SNOWFLAKE.test(salon))) as Partial<Record<Lieu, string>>;
+}
