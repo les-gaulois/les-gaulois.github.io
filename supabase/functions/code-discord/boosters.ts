@@ -1,10 +1,10 @@
 /**
  * Les boosters sur Discord (docs/direction/28-2-les-boosters-sur-discord.md ; demandes et maquettes validées par le pilote le
- * 26 décembre 2026, pour faire revenir les joueurs sur le site) :
+ * 26 décembre 2026, puis « Le Discord rangé » le 1er janvier 2027) :
  *
- * - /boosters, réservée à qui gère le serveur, pose dans le salon un panneau fixe. « Ouvrir mes boosters » montre tout ce qui
- *   attend le joueur (pass, loterie, boosters offerts), « Acheter un booster » les huit sortes du site, en statères, avec une
- *   confirmation, et « Me prévenir en privé » demande le message du lundi. Chacun ne voit que ses boosters et son solde.
+ * - Un panneau fixe dans mon-gaulois (`panneaux.ts`). « Ouvrir » montre tout ce qui attend le joueur (pass, loterie, boosters
+ *   offerts), « Acheter » les huit sortes du site, en statères, avec une confirmation, et « Me prévenir » demande le message
+ *   du lundi. Chaque réponse a son image, avec le Gaulois du joueur ; chacun ne voit que ses boosters et son solde.
  * - Le lundi à partir de 19 h, un message privé, un seul par semaine, à qui l'a demandé et a vraiment un booster à ouvrir. La
  *   base réveille la porte `POST …/code-discord/rappels/tic` ; elle décide seule de qui, et une fois.
  *
@@ -15,10 +15,13 @@
  */
 import { ecrirePng, lirePng, type Image } from "./billets.ts";
 import { GAULOIS_LARGEUR, casesDuGaulois, lireTenue, type Tenue } from "./gaulois.ts";
-import { appEmojis, buttonEmoji, ensureEmojis, type EmojiIds } from "./emojis.ts";
+import { boosterOuvert, boostersAOuvrir, etalDesBoosters, etat, panneau, prixDuBooster } from "./atelier/images.ts";
+import { FIGURANTS, gaulois } from "./atelier/gens.ts";
+import { bouton, direSeul, gauloisDUn, lien, lireLeClic as lireLInteraction, record, repondre, SNOWFLAKE, tropTard, type Bloc, type Loose, type Page } from "./reponses.ts";
+import type { NomDePaysage } from "./atelier/paysage.ts";
+import type { Dessin } from "./atelier/toile.ts";
 import type { CommandIndex, Deps, DiscordReply } from "./index.ts";
 
-export const BOOSTERS_COMMAND_NAME = "boosters";
 /** Le début du numéro de chaque bouton : celui du panneau, de sa réponse et du message privé. */
 export const BOOSTERS_PREFIX = "boosters:";
 /**
@@ -33,28 +36,27 @@ export const BOOSTERS_BOUTONS = {
   suite: `${BOOSTERS_PREFIX}suite`,
   prevenir: `${BOOSTERS_PREFIX}prevenir`,
   arreter: `${BOOSTERS_PREFIX}arreter`,
+  /** Les deux mêmes, sous la réponse, qu'ils remplacent. */
+  remettre: `${BOOSTERS_PREFIX}remettre`,
+  enlever: `${BOOSTERS_PREFIX}enlever`,
 } as const;
 
-/** Les boosters que vend le site, dans l'ordre de leur prix : le nom sur un bouton, et le nom entier. */
+/** Les boosters que vend le site, dans l'ordre de leur prix : le nom sur un bouton, le nom entier, et le paysage de leurs images. */
 export const SORTES = {
-  surprise: { nom: "Surprise", entier: "Booster surprise" },
-  stateres: { nom: "Statères", entier: "Booster de statères" },
-  fanions: { nom: "Bannières", entier: "Booster des bannières" },
-  cadres: { nom: "Cadres", entier: "Booster des cadres" },
-  effets: { nom: "Effets", entier: "Booster des effets" },
-  familiers: { nom: "Familiers", entier: "Booster des familiers" },
-  bannieres: { nom: "Trésors", entier: "Booster des trésors" },
-  modeles: { nom: "Uniques", entier: "Booster des Gaulois uniques" },
+  surprise: { nom: "Surprise", entier: "Booster surprise", paysage: "p1j" },
+  stateres: { nom: "Statères", entier: "Booster de statères", paysage: "p5j" },
+  fanions: { nom: "Bannières", entier: "Booster des bannières", paysage: "p6j" },
+  cadres: { nom: "Cadres", entier: "Booster des cadres", paysage: "p4j" },
+  effets: { nom: "Effets", entier: "Booster des effets", paysage: "p7j" },
+  familiers: { nom: "Familiers", entier: "Booster des familiers", paysage: "p2j" },
+  bannieres: { nom: "Trésors", entier: "Booster des trésors", paysage: "p3j" },
+  modeles: { nom: "Uniques", entier: "Booster des Gaulois uniques", paysage: "p8j" },
 } as const;
 export type Sorte = keyof typeof SORTES;
 const TOUTES = Object.keys(SORTES) as Sorte[];
 /** Ce qui s'ouvre sans payer : une des huit sortes, offerte, ou un palier du pass. */
 type Offert = Sorte | "pass";
 const NOM_DU_PASS = "Booster du pass";
-/** L'émoji de chaque sorte sur les boutons, son paquet en petit (`src/lib/emojis-discord.ts`). */
-export const emojiDuBooster = (sorte: Offert | "loterie"): string => `gal_booster_${sorte === "pass" ? "surprise" : sorte}`;
-export const BOOSTERS_EMOJIS: readonly string[] = [...TOUTES, "loterie" as const].map(emojiDuBooster);
-
 /** Ouvrir un booster offert, demander un achat, et le confirmer : la sorte, le prix vu et la clé sont dans le bouton. */
 const ouvrirId = (sorte: Offert, cle: string): string => `${BOOSTERS_PREFIX}ouvre:${sorte}:${cle}`;
 const choisirId = (sorte: Sorte): string => `${BOOSTERS_PREFIX}choix:${sorte}`;
@@ -62,10 +64,6 @@ const payerId = (sorte: Sorte, prix: number, cle: string): string => `${BOOSTERS
 /** La porte que réveille la base (`internal.rappels_reveil`). */
 export const RAPPELS_TIC = "/rappels/tic";
 const REVEIL_PATH = `/functions/v1/code-discord${RAPPELS_TIC}`;
-export const PANNEAU_FILE = "boosters.png";
-export const PANNEAU_GIF = "boosters.gif";
-/** Le temps laissé à Discord pour recevoir le GIF : quelques mégaoctets. */
-const PANNEAU_TIMEOUT_MS = 25_000;
 export const RAPPEL_FILE = "rappel.png";
 
 /** Les mesures du message privé, communes au fond que dessine le site (`src/lib/boosters-discord.ts`) et au Gaulois posé ici. */
@@ -75,26 +73,14 @@ export const BOOSTERS_MAX = 30;
 /** Les messages d'un réveil : le reste part à la minute suivante. Chacun demande de dessiner une image. */
 export const RAPPELS_PAR_TIC = 4;
 
-const EPHEMERAL = 64;
 const COMPONENTS_V2 = 1 << 15;
-const ACCENT = 0xffc61a;
 const PASS_URL = "https://les-gaulois.github.io/village#sentier";
 const SITE_URL = "https://les-gaulois.github.io";
 const JEU_URL = `${SITE_URL}/village`;
-const SNOWFLAKE = /^[0-9]{17,20}$/;
 const muet = { parse: [] };
 
 export const BOOSTERS_MESSAGES = {
   wrongPlace: "Ces boutons ne servent que sur le serveur Discord du clan.",
-  commandWrongPlace: "Tapez /boosters dans un salon du serveur Discord du clan.",
-  notStaff: "Seule l'équipe gauloise, avec le droit « Gérer le serveur », peut poser ce panneau.",
-  noToken: "Le jeton de « Le Gaulois » manque dans Supabase, ou n'est pas le sien : le panneau ne peut pas partir.",
-  channelRights: "Il manque au robot, dans ce salon, l'un de ces droits : « Voir le salon », « Envoyer des messages », « Joindre des fichiers ». Donnez-les-lui, puis relancez /boosters.",
-  noServer: "Les boosters sur Discord ne sont pas encore installés dans Supabase : collez d'abord le fichier SQL, puis relancez /boosters.",
-  noImage: "L'image du panneau ne se lit pas sur le site pour l'instant : relancez /boosters dans un moment.",
-  posted: "Panneau posé dans ce salon.",
-  refused: (status: number | null): string => `Discord n'a pas pris le panneau${status === null ? "" : ` (code d'erreur ${status})`} : rien n'est parti. Relancez /boosters dans un moment.`,
-  muet: "Discord n'a pas répondu à temps. Regardez si le panneau est arrivé avant de relancer /boosters.",
   incertain: "**Le site n'a pas répondu à temps**\nTon booster est peut-être déjà ouvert. Ce bouton te le montre ; il ne peut ni l'ouvrir ni le payer une seconde fois.",
   down: "Le site ne répond pas pour l'instant. Réessaie dans un moment.",
   late: "Le clic est arrivé trop tard : rien n'a changé. Reclique.",
@@ -102,54 +88,40 @@ export const BOOSTERS_MESSAGES = {
   notValidated: "Ton compte attend d'être validé par l'équipe gauloise.",
   suspended: "Ton compte est suspendu : parle à l'équipe gauloise.",
   noGaulois: "Crée d'abord ton Gaulois sur le site, puis reviens cliquer ici.",
-  aucun: "**Pas encore de booster de loterie**\nJoue une partie avec le clan : chaque jour joué en donne un.",
-  rien: "**Tout est ouvert**\nJoue une partie avec le clan : chaque jour joué donne un booster de loterie, et fait avancer ton pass.",
-  plusRien: "**Plus rien à ouvrir ici**\nCe booster est déjà ouvert, ou n'est plus à toi.",
-  solde: "**Pas assez de statères**\nRien n'a été acheté.",
-  prixChange: "**Le prix vient de changer**\nRien n'a été acheté.",
-  plafond: "**C'est tout pour aujourd'hui**\nUn joueur ouvre dix boosters de statères par jour au plus.",
-  toutPossede: "**Tu as déjà tout ce que donne ce booster**\nRien n'a été ouvert.",
-  tropVite: "**Trop de clics d'un coup**\nAttends une minute, puis reclique.",
-  essai: "**Ton mode d'essai est en marche**\nCes boosters ne s'ouvrent pas pendant l'essai.",
-  note: "**C'est noté**\nUn message le lundi soir, seulement si un booster t'attend.\n-# Garde tes messages privés ouverts pour ce serveur.",
-  dejaNote: "**C'est déjà noté**\nUn message le lundi soir, seulement si un booster t'attend.",
-  arrete: "**C'est arrêté**\nTu peux le remettre depuis le panneau des boosters.",
+  aucun: "Pas encore de booster de loterie : chaque jour joué avec le clan en donne un.",
+  rien: "Tu as tout ouvert. Chaque jour joué avec le clan donne un booster de loterie, et fait avancer ton pass.",
+  plusRien: "Ce booster est déjà ouvert, ou n'est plus à toi.",
+  solde: "Tu n'as pas assez de statères. Rien n'a été acheté.",
+  prixChange: "Le prix vient de changer. Rien n'a été acheté.",
+  plafond: "C'est tout pour aujourd'hui : dix boosters de statères par jour au plus.",
+  toutPossede: "Tu as déjà tout ce que donne ce booster. Rien n'a été ouvert.",
+  tropVite: "Trop de clics d'un coup : attends une minute, puis reclique.",
+  essai: "Ton mode d'essai est en marche : ces boosters ne s'ouvrent pas pendant l'essai.",
+  note: "Le lundi, tu reçois un message privé si un booster t'attend.\n-# Garde tes messages privés ouverts pour ce serveur.",
+  arrete: "Tu ne recevras plus de message.",
 } as const;
 
-type Loose = Record<string, unknown>;
-const record = (value: unknown): Loose | null => (value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Loose) : null);
-const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json; charset=utf-8" } });
-const ephemeral = (content: string): Response => json({ type: 4, data: { content, flags: EPHEMERAL, allowed_mentions: muet } });
 const pluriel = (n: number, un: string, des: string): string => `${n} ${n > 1 ? des : un}`;
 
 /* ---------- Les messages ---------- */
 
-const bouton = (style: number, label: string, custom_id: string, plus: Loose = {}): Loose => ({ type: 2, style, label, custom_id, ...plus });
-const lien = (label: string, url: string) => ({ type: 2, style: 5, label, url });
 const VOIR_LE_PASS = lien("Voir mon pass", PASS_URL);
 
-/** Le panneau : l'image du site, puis ses trois boutons. */
-export function panneauMessage(alt: string, fichier: string = PANNEAU_FILE): Loose {
-  return {
-    flags: COMPONENTS_V2,
-    components: [
-      { type: 12, items: [{ media: { url: `attachment://${fichier}` }, description: alt }] },
-      { type: 1, components: [bouton(3, "Ouvrir mes boosters", BOOSTERS_BOUTONS.ouvrir), bouton(1, "Acheter un booster", BOOSTERS_BOUTONS.acheter), bouton(2, "Me prévenir en privé", BOOSTERS_BOUTONS.prevenir)] },
-    ],
-    attachments: [{ id: 0, filename: fichier, description: alt }],
-    allowed_mentions: muet,
-  };
-}
+/** Le panneau : un Gaulois, « Boosters » sur le ruban, et ses trois boutons. */
+export const pageDesBoosters = (): Page => ({
+  blocs: [
+    { image: panneau({ titre: "Boosters", paysage: "p3j", gaulois: gaulois(FIGURANTS.veilleur) }), alt: "Boosters. Un Gaulois devant les falaises. Ouvre tes boosters, ou achètes-en un avec tes statères." },
+    { boutons: [bouton("vert", "Ouvrir", BOOSTERS_BOUTONS.ouvrir), bouton("bleu", "Acheter", BOOSTERS_BOUTONS.acheter), bouton("gris", "Me prévenir", BOOSTERS_BOUTONS.prevenir)], egaux: true },
+  ],
+});
 
-/** Une réponse que le joueur est seul à voir : un texte et une image dans un cadre d'or, puis des boutons, cinq par rangée. */
-function carte(texte: string, boutons: readonly Loose[], image?: { url: string; description: string }): Loose {
-  const rangees = Array.from({ length: Math.ceil(boutons.length / 5) }, (_, i) => ({ type: 1, components: boutons.slice(i * 5, i * 5 + 5) }));
-  return {
-    flags: COMPONENTS_V2 | EPHEMERAL,
-    components: [{ type: 17, accent_color: ACCENT, components: [{ type: 10, content: texte }, ...(image ? [{ type: 12, items: [{ media: { url: image.url }, description: image.description }] }] : []), ...rangees] }],
-    allowed_mentions: muet,
-  };
-}
+/** Une réponse : une image, une ou deux phrases, puis des boutons. */
+const carte = (image: Bloc | null, texte: string, boutons: readonly Loose[]): Page => ({ blocs: [...(image ? [image] : []), { texte }, ...(boutons.length > 0 ? [{ boutons, egaux: boutons.length > 3 }] : [])] });
+const dit = (sujet: string, mot: string, paysage: NomDePaysage, teinte: "vert" | "gris" | "jaune" | "rouge", mien: Dessin | null): Bloc => ({
+  image: etat({ titre: sujet, etat: mot, paysage, gaulois: mien, teinte, fete: teinte === "vert" }),
+  alt: `${sujet} : ${mot.toLowerCase()}`,
+});
+const VIDE = (mien: Dessin | null): Bloc => dit("Boosters", "Vide", "p3n", "gris", mien);
 
 export interface BoosterLu {
   jour: string;
@@ -178,19 +150,19 @@ export function lireBoosters(value: Loose): { tirage: string; orBillets: number;
 }
 
 /** Les billets du joueur, un jour par ligne ; un booster fermé ne dit rien de ce qu'il contient. */
-export function boostersMessage(lu: { tirage: string; orBillets: number; boosters: readonly BoosterLu[] }): Loose {
-  if (lu.boosters.length === 0) return carte(BOOSTERS_MESSAGES.aucun, [VOIR_LE_PASS]);
+export function boostersMessage(lu: { tirage: string; orBillets: number; boosters: readonly BoosterLu[] }, mien: Dessin | null = null): Page {
+  if (lu.boosters.length === 0) return carte(VIDE(mien), BOOSTERS_MESSAGES.aucun, [VOIR_LE_PASS]);
   const de = (b: BoosterLu): number => (b.ouvert ? b.billets + (b.or ? lu.orBillets : 0) : 0);
   const total = lu.boosters.reduce((n, b) => n + de(b), 0);
   const lignes = lu.boosters.map((b) => `${nomDuJour(b.jour)} : ${b.ouvert ? `**${pluriel(de(b), "billet", "billets")}**${b.or ? ", ticket d'or !" : ""}` : "fermé"}`);
   const reste = lu.boosters.some((b) => !b.ouvert);
-  return carte(`## ${pluriel(total, "billet", "billets")} pour ${nomDuJour(lu.tirage)}\n${lignes.join("\n")}`, [...(reste ? [bouton(3, "Ouvrir le suivant", BOOSTERS_BOUTONS.suite)] : []), MES_AUTRES, VOIR_LE_PASS]);
+  return carte({ image: boosterOuvert({ sorte: "loterie", titre: "Loterie", paysage: "p6j", gaulois: mien }), alt: "Booster de loterie ouvert" }, `**${pluriel(total, "billet", "billets")} pour ${nomDuJour(lu.tirage)}**\n${lignes.join("\n")}`, [...(reste ? [bouton("vert", "Ouvrir le suivant", BOOSTERS_BOUTONS.suite)] : []), MES_AUTRES, VOIR_LE_PASS]);
 }
 
 /* ---------- Tous les boosters ---------- */
 
-const MES_AUTRES = bouton(2, "Mes autres boosters", BOOSTERS_BOUTONS.liste);
-const ACHETER = bouton(1, "Acheter un booster", BOOSTERS_BOUTONS.etal);
+const MES_AUTRES = bouton("gris", "Mes autres boosters", BOOSTERS_BOUTONS.liste);
+const ACHETER = bouton("bleu", "Acheter un booster", BOOSTERS_BOUTONS.etal);
 const nombreFr = (n: number): string => new Intl.NumberFormat("fr-FR").format(n).replace(/\u202f/g, "\u00a0");
 const enStateres = (n: number): string => `${nombreFr(n)} ${n > 1 ? "statères" : "statère"}`;
 
@@ -215,106 +187,130 @@ export function lireMesBoosters(value: Loose | null): MesBoosters | null {
 }
 
 /** Tout ce qui attend le joueur, un bouton par sorte. `cle` : le numéro du clic, qui rend chaque bouton unique. */
-export function listeMessage(m: MesBoosters, cle: string, emojis: EmojiIds = new Map()): Loose {
+export function listeMessage(m: MesBoosters, cle: string, mien: Dessin | null = null): Page {
   const total = m.pass + m.loterie + Object.values(m.offerts).reduce((n, x) => n + x, 0);
-  if (total === 0) return carte(BOOSTERS_MESSAGES.rien, [ACHETER, VOIR_LE_PASS]);
+  if (total === 0) return carte(VIDE(mien), BOOSTERS_MESSAGES.rien, [ACHETER, VOIR_LE_PASS]);
+  const offerts = TOUTES.filter((s) => m.offerts[s]);
+  const sortes = [...(m.pass > 0 || m.offerts.surprise ? ["surprise" as const] : []), ...(m.loterie > 0 ? ["loterie" as const] : []), ...offerts.filter((s) => s !== "surprise")];
   const boutons = [
-    ...(m.pass > 0 ? [bouton(2, `Pass : ${m.pass}`, ouvrirId("pass", cle), buttonEmoji(emojiDuBooster("pass"), emojis))] : []),
-    ...(m.loterie > 0 ? [bouton(2, `Loterie : ${m.loterie}`, BOOSTERS_BOUTONS.suite, buttonEmoji(emojiDuBooster("loterie"), emojis))] : []),
-    ...TOUTES.flatMap((s) => (m.offerts[s] ? [bouton(2, `${SORTES[s].nom} : ${m.offerts[s]}`, ouvrirId(s, cle), buttonEmoji(emojiDuBooster(s), emojis))] : [])),
+    ...(m.pass > 0 ? [bouton("vert", `Pass : ${m.pass}`, ouvrirId("pass", cle))] : []),
+    ...(m.loterie > 0 ? [bouton("vert", `Loterie : ${m.loterie}`, BOOSTERS_BOUTONS.suite)] : []),
+    ...offerts.map((s) => bouton("vert", `${SORTES[s].nom} : ${m.offerts[s]}`, ouvrirId(s, cle))),
   ];
-  return carte(`## ${pluriel(total, "booster t'attend", "boosters t'attendent")}`, boutons);
+  return carte({ image: boostersAOuvrir({ sortes, gaulois: mien }), alt: "Choisis un booster à ouvrir" }, `**${pluriel(total, "booster t'attend", "boosters t'attendent")}**`, boutons);
 }
 
 /** Les boosters à acheter, avec leur prix ; un booster offert s'ouvre d'abord, sans payer. */
-export function etalMessage(m: MesBoosters, cle: string, emojis: EmojiIds = new Map()): Loose {
+export function etalMessage(m: MesBoosters, cle: string): Page {
   const enVente = TOUTES.filter((s) => m.prix[s] !== undefined);
-  const boutons = enVente.map((s) => {
-    const emoji = buttonEmoji(emojiDuBooster(s), emojis);
-    if (m.offerts[s]) return bouton(3, `${SORTES[s].nom} : offert`, ouvrirId(s, cle), emoji);
-    return bouton(2, `${SORTES[s].nom} : ${nombreFr(m.prix[s]!)}`, choisirId(s), { ...emoji, ...(m.prix[s]! > m.solde ? { disabled: true } : {}) });
-  });
+  const boutons = enVente.map((s) =>
+    m.offerts[s] ? bouton("vert", `${SORTES[s].nom} : offert`, ouvrirId(s, cle)) : bouton("gris", `${SORTES[s].nom} : ${nombreFr(m.prix[s]!)}`, choisirId(s), { gris: m.prix[s]! > m.solde }),
+  );
   const gris = enVente.some((s) => !m.offerts[s] && m.prix[s]! > m.solde);
-  return carte(`## Tu as ${enStateres(m.solde)}${gris ? "\nEn gris : pas assez de statères." : ""}`, boutons);
+  // Quatre boutons par rangée, sous les quatre paquets de chaque planche.
+  return {
+    blocs: [
+      { image: etalDesBoosters(enVente), alt: `Les boosters : ${enVente.map((s) => SORTES[s].nom).join(", ")}` },
+      { texte: `**Tu as ${enStateres(m.solde)}**${gris ? "\nEn gris : pas assez de statères." : ""}` },
+      ...[0, 4].flatMap((i) => (boutons.length > i ? [{ boutons: boutons.slice(i, i + 4), egaux: true }] : [])),
+    ],
+  };
 }
 
 /** Avant de payer : le prix, et ce qui restera. */
-export function confirmerMessage(m: MesBoosters, sorte: Sorte, cle: string): Loose {
+export function confirmerMessage(m: MesBoosters, sorte: Sorte, cle: string): Page {
   const prix = m.prix[sorte];
-  if (prix === undefined) return carte(BOOSTERS_MESSAGES.down, []);
+  if (prix === undefined) return carte(null, BOOSTERS_MESSAGES.down, []);
   if (m.offerts[sorte] || prix > m.solde) return etalMessage(m, cle);
-  return carte(`## ${SORTES[sorte].entier} pour ${enStateres(prix)} ?\nIl t'en restera ${nombreFr(m.solde - prix)}.`, [bouton(3, "Acheter et ouvrir", payerId(sorte, prix, cle)), bouton(2, "Annuler", BOOSTERS_BOUTONS.etal)]);
+  return carte(
+    { image: prixDuBooster({ sorte, titre: SORTES[sorte].nom, prix: nombreFr(prix), paysage: SORTES[sorte].paysage }), alt: `${SORTES[sorte].entier}, ${enStateres(prix)}` },
+    `${SORTES[sorte].entier}. Il t'en restera **${nombreFr(m.solde - prix)}**.`,
+    [bouton("vert", "Acheter et ouvrir", payerId(sorte, prix, cle)), bouton("gris", "Annuler", BOOSTERS_BOUTONS.etal)],
+  );
 }
 
 const RARETES: Readonly<Record<string, string>> = { commun: "commun", "peu-commun": "peu commun", epique: "épique", mystique: "mystique", legendaire: "légendaire", divin: "divin", saison: "objet de saison" };
 
-/** Ce que le booster a donné : l'image de l'objet, dessinée par le site, ou les statères. */
-export function gainMessage(reponse: Loose, cle: string, objets: CommandIndex["objets"]): Loose {
+/** Ce que le booster a donné : le booster ouvert, puis l'image de l'objet, dessinée par le site, ou les statères. */
+export function gainMessage(reponse: Loose, cle: string, objets: CommandIndex["objets"], mien: Dessin | null = null): Page {
   const sorte = String(reponse["sorte"]) as Offert;
   const gain = record(reponse["gain"]);
-  if (!gain || (sorte !== "pass" && !(sorte in SORTES))) return carte(BOOSTERS_MESSAGES.down, []);
+  if (!gain || (sorte !== "pass" && !(sorte in SORTES))) return carte(null, BOOSTERS_MESSAGES.down, []);
   const reste = compte(reponse["reste"]);
   const palier = compte(reponse["palier"]);
   const nomDuBooster = sorte === "pass" ? `${NOM_DU_PASS}${palier > 0 ? `, palier ${palier}` : ""}` : SORTES[sorte].entier;
+  const ouvert: Bloc = {
+    image: boosterOuvert({ sorte: sorte === "pass" ? "surprise" : sorte, titre: sorte === "pass" ? "Le pass" : SORTES[sorte].nom, paysage: sorte === "pass" ? "p1j" : SORTES[sorte].paysage, gaulois: mien }),
+    alt: `${nomDuBooster} ouvert`,
+  };
   const boutons = [
-    ...(reste > 0 ? [bouton(3, `Ouvrir le suivant (${reste})`, ouvrirId(sorte, cle))] : []),
-    ...(reponse["offert"] === true ? [MES_AUTRES] : [bouton(1, "Acheter un autre booster", BOOSTERS_BOUTONS.etal)]),
+    ...(reste > 0 ? [bouton("vert", `Ouvrir le suivant (${reste})`, ouvrirId(sorte, cle))] : []),
+    ...(reponse["offert"] === true ? [MES_AUTRES] : [bouton("bleu", "Acheter encore", BOOSTERS_BOUTONS.etal)]),
   ];
   if (typeof gain["stateres"] === "number") {
     const rendu = gain["rendu"] === true ? "\nCe booster te rend une part de son prix cette fois." : "";
-    return carte(`-# ${nomDuBooster}\n## ${enStateres(gain["stateres"])}${rendu}`, boutons);
+    return carte(ouvert, `**${enStateres(gain["stateres"])}**${rendu}`, boutons);
   }
   const objet = objets?.[`${String(gain["genre"])}/${String(gain["chose"])}`];
   const rarete = RARETES[String(gain["rarete"])];
   const notes = [...(gain["double"] === true ? ["Tu l'avais déjà : c'est un double."] : []), ...(reponse["insigne"] === true ? ["Et l'insigne de la saison est à toi !"] : [])];
-  const titre = `**${nomDuBooster}**`;
-  if (!objet) return carte([titre, "C'est dans ton vestiaire, sur le site.", ...notes].join("\n"), [...boutons, lien("Mon Gaulois", JEU_URL)]);
-  return carte([titre, ...notes].join("\n"), boutons, { url: `${SITE_URL}${objet.image}`, description: `${objet.nom}${rarete ? `, ${rarete}` : ""}.` });
+  if (!objet) return carte(ouvert, [`**${nomDuBooster}**`, "C'est dans ton vestiaire, sur le site.", ...notes].join("\n"), [...boutons, lien("Mon Gaulois", JEU_URL)]);
+  return {
+    blocs: [
+      ouvert,
+      { adresse: `${SITE_URL}${objet.image}`, alt: `${objet.nom}${rarete ? `, ${rarete}` : ""}.` },
+      { texte: [`**${objet.nom}**${rarete ? `, ${rarete}` : ""}`, ...notes].join("\n") },
+      { boutons },
+    ],
+  };
 }
 
-const retour = (texte: string): Loose => carte(texte, [MES_AUTRES]);
-const REFUS: Readonly<Record<string, Loose>> = {
-  aucun_booster: retour(BOOSTERS_MESSAGES.plusRien),
-  deja_pris: retour(BOOSTERS_MESSAGES.plusRien),
-  solde_insuffisant: carte(BOOSTERS_MESSAGES.solde, [ACHETER]),
-  prix_change: carte(BOOSTERS_MESSAGES.prixChange, [ACHETER]),
-  plafond_du_jour: retour(BOOSTERS_MESSAGES.plafond),
-  tout_possede: retour(BOOSTERS_MESSAGES.toutPossede),
-  rate_limited: retour(BOOSTERS_MESSAGES.tropVite),
-  mode_god: carte(BOOSTERS_MESSAGES.essai, [lien("Mon Gaulois", JEU_URL)]),
-  no_account: carte(BOOSTERS_MESSAGES.noAccount, [lien("Aller sur le site", JEU_URL)]),
-  no_gaulois: carte(BOOSTERS_MESSAGES.noGaulois, [lien("Créer mon Gaulois", JEU_URL)]),
-  not_validated: carte(BOOSTERS_MESSAGES.notValidated, []),
-  suspended: carte(BOOSTERS_MESSAGES.suspended, []),
-};
-const refus = (reponse: Loose | null): Loose => REFUS[String(reponse?.["error"])] ?? carte(BOOSTERS_MESSAGES.down, []);
+/** Ce que la base a refusé, chacun avec son image et ce qu'on peut faire ensuite. */
+function refus(reponse: Loose | null, mien: Dessin | null): Page {
+  const M = BOOSTERS_MESSAGES;
+  const gris = (mot: string, texte: string, boutons: readonly Loose[]): Page => carte(dit("Boosters", mot, "p3n", "gris", mien), texte, boutons);
+  const compteAFaire = (mot: string, texte: string, boutons: readonly Loose[]): Page => carte(dit("Ton compte", mot, "p1n", "rouge", mien), texte, boutons);
+  switch (reponse?.["error"]) {
+    case "aucun_booster":
+    case "deja_pris":
+      return gris("Déjà ouvert", M.plusRien, [MES_AUTRES]);
+    case "solde_insuffisant":
+      return gris("Trop cher", M.solde, [ACHETER]);
+    case "prix_change":
+      return gris("Prix changé", M.prixChange, [ACHETER]);
+    case "plafond_du_jour":
+      return gris("À demain", M.plafond, [MES_AUTRES]);
+    case "tout_possede":
+      return gris("Tu as tout", M.toutPossede, [MES_AUTRES]);
+    case "rate_limited":
+      return gris("Doucement", M.tropVite, [MES_AUTRES]);
+    case "mode_god":
+      return gris("Essai", M.essai, [lien("Mon Gaulois", JEU_URL)]);
+    case "no_account":
+      return compteAFaire("Pas lié", M.noAccount, [lien("Aller sur le site", JEU_URL)]);
+    case "no_gaulois":
+      return compteAFaire("Pas de Gaulois", M.noGaulois, [lien("Créer mon Gaulois", JEU_URL)]);
+    case "not_validated":
+      return compteAFaire("En attente", M.notValidated, []);
+    case "suspended":
+      return compteAFaire("Suspendu", M.suspended, []);
+    default:
+      return carte(null, M.down, []);
+  }
+}
 
 /* ---------- Les clics ---------- */
 
-/** Remplace la réponse d'attente ; une seconde plus tard encore, si Discord ne la connaissait pas ou n'a pas répondu. */
-async function remplacer(applicationId: string, token: string, body: Loose, deps: Deps): Promise<void> {
-  const path = `/webhooks/${applicationId}/${encodeURIComponent(token)}/messages/@original`;
-  let fait = await deps.webhook("PATCH", path, { body });
-  if (!fait || fait.status === 404 || fait.status >= 500) {
-    await deps.sleep(1000);
-    fait = await deps.webhook("PATCH", path, { body });
-  }
-  if (!fait || fait.status >= 300) deps.log("boosters : la réponse d'attente n'a pas pu être remplacée");
-}
-
-/** Au-delà de trois secondes, Discord a déjà affiché un échec : mieux vaut ne rien ouvrir en silence. */
-const tropTard = (sentAt: number, deps: Deps): boolean => deps.nowSeconds() - sentAt >= 4;
-
 /** Ce que demande un bouton, relu : rien d'autre n'est accepté. */
-type Clic = { quoi: "liste" | "etal" | "suite" | "prevenir" | "arreter" } | { quoi: "ouvre"; sorte: Offert; cle: string } | { quoi: "choix"; sorte: Sorte } | { quoi: "paie"; sorte: Sorte; prix: number; cle: string };
+type Demande = { quoi: "liste" | "etal" | "suite" | "prevenir" | "arreter" } | { quoi: "ouvre"; sorte: Offert; cle: string } | { quoi: "choix"; sorte: Sorte } | { quoi: "paie"; sorte: Sorte; prix: number; cle: string };
 
-export function lireLeClic(customId: string): Clic | null {
+export function lireLaDemande(customId: string): Demande | null {
   const B = BOOSTERS_BOUTONS;
   if (customId === B.ouvrir || customId === B.liste) return { quoi: "liste" };
   if (customId === B.acheter || customId === B.etal) return { quoi: "etal" };
   if (customId === B.suite) return { quoi: "suite" };
-  if (customId === B.prevenir) return { quoi: "prevenir" };
-  if (customId === B.arreter) return { quoi: "arreter" };
+  if (customId === B.prevenir || customId === B.remettre) return { quoi: "prevenir" };
+  if (customId === B.arreter || customId === B.enlever) return { quoi: "arreter" };
   const [quoi, sorte = "", ...suite] = customId.slice(BOOSTERS_PREFIX.length).split(":");
   const vendue = Object.hasOwn(SORTES, sorte);
   if (quoi === "ouvre" && (vendue || sorte === "pass") && suite.length === 1 && SNOWFLAKE.test(suite[0]!)) return { quoi, sorte: sorte as Offert, cle: suite[0]! };
@@ -323,129 +319,47 @@ export function lireLeClic(customId: string): Clic | null {
   return null;
 }
 
-/** Les numéros des émojis, lus une fois par instance de la fonction ; vides, ils se relisent. */
-const emojisLus = new WeakMap<Deps, EmojiIds>();
-async function lesEmojis(deps: Deps): Promise<EmojiIds> {
-  const connus = emojisLus.get(deps);
-  if (connus) return connus;
-  const lus = await appEmojis(deps).catch(() => null);
-  if (lus && lus.size > 0) emojisLus.set(deps, lus);
-  return lus ?? new Map();
-}
-
-async function reponseAuClic(clic: Clic, customId: string, discordId: string, cle: string, deps: Deps): Promise<Loose> {
-  if (clic.quoi === "suite") {
+async function reponseAuClic(demande: Demande, customId: string, discordId: string, cle: string, deps: Deps): Promise<Page> {
+  const sien = gauloisDUn(discordId, deps);
+  if (demande.quoi === "suite") {
     const reponse = await deps.rpc("discord_boosters", { p_discord_id: discordId, p_ouvrir: true });
     const lu = reponse?.["ok"] === true ? lireBoosters(reponse) : null;
-    return lu ? boostersMessage(lu) : refus(reponse);
+    return lu ? boostersMessage(lu, await sien) : refus(reponse, await sien);
   }
-  if (clic.quoi === "ouvre" || clic.quoi === "paie") {
+  if (demande.quoi === "ouvre" || demande.quoi === "paie") {
     const [reponse, index] = await Promise.all([
-      deps.rpc("discord_ouvrir_booster", { p_discord_id: discordId, p_sorte: clic.sorte, p_prix: clic.quoi === "paie" ? clic.prix : null, p_cle: clic.cle }),
+      deps.rpc("discord_ouvrir_booster", { p_discord_id: discordId, p_sorte: demande.sorte, p_prix: demande.quoi === "paie" ? demande.prix : null, p_cle: demande.cle }),
       deps.commandes().catch(() => null),
     ]);
     // Sans réponse, la base a pu ouvrir : le même bouton, avec la même clé, rend ce qu'elle a noté.
-    if (reponse === null) return carte(BOOSTERS_MESSAGES.incertain, [bouton(3, "Voir mon booster", customId)]);
-    return reponse["ok"] === true ? gainMessage(reponse, cle, index?.objets) : refus(reponse);
+    if (reponse === null) return carte(null, BOOSTERS_MESSAGES.incertain, [bouton("vert", "Voir mon booster", customId)]);
+    return reponse["ok"] === true ? gainMessage(reponse, cle, index?.objets, await sien) : refus(reponse, await sien);
   }
-  if (clic.quoi === "liste" || clic.quoi === "etal" || clic.quoi === "choix") {
-    const [reponse, emojis] = await Promise.all([deps.rpc("discord_mes_boosters", { p_discord_id: discordId }), clic.quoi === "choix" ? new Map<string, string>() : lesEmojis(deps)]);
+  if (demande.quoi === "liste" || demande.quoi === "etal" || demande.quoi === "choix") {
+    const reponse = await deps.rpc("discord_mes_boosters", { p_discord_id: discordId });
     const lu = lireMesBoosters(reponse);
-    if (!lu) return refus(reponse);
-    if (clic.quoi === "choix") return confirmerMessage(lu, clic.sorte, cle);
-    return clic.quoi === "liste" ? listeMessage(lu, cle, emojis) : etalMessage(lu, cle, emojis);
+    if (!lu) return refus(reponse, await sien);
+    if (demande.quoi === "choix") return confirmerMessage(lu, demande.sorte, cle);
+    return demande.quoi === "liste" ? listeMessage(lu, cle, await sien) : etalMessage(lu, cle);
   }
-  const actif = clic.quoi === "prevenir";
+  const actif = demande.quoi === "prevenir";
   const reveil = deps.projectUrl ? `${deps.projectUrl.replace(/\/+$/, "")}${REVEIL_PATH}` : null;
   const reponse = await deps.rpc("discord_rappel", { p_discord_id: discordId, p_actif: actif, p_reveil: reveil });
-  if (reponse?.["ok"] !== true) return refus(reponse);
-  if (!actif) return carte(BOOSTERS_MESSAGES.arrete, []);
-  return carte(reponse["deja"] === true ? BOOSTERS_MESSAGES.dejaNote : BOOSTERS_MESSAGES.note, [bouton(2, "Ne plus me prévenir", BOOSTERS_BOUTONS.arreter)]);
+  if (reponse?.["ok"] !== true) return refus(reponse, await sien);
+  if (!actif) return carte(dit("Me prévenir", "Enlevé", "p3n", "gris", await sien), BOOSTERS_MESSAGES.arrete, [bouton("vert", "Remettre", BOOSTERS_BOUTONS.remettre)]);
+  return carte(dit("Me prévenir", "Activé", "p3j", "vert", await sien), BOOSTERS_MESSAGES.note, [bouton("gris", "Enlever", BOOSTERS_BOUTONS.enlever)]);
 }
 
-/**
- * Un clic, sur le serveur du clan ou dans le message privé (là, Discord donne `user` et aucun serveur). Le serveur peut
- * tarder au-delà des trois secondes de Discord : « en cours » d'abord, puis la réponse.
- */
-export async function boostersInteraction(interaction: Loose, sentAt: number, deps: Deps): Promise<Response> {
-  const customId = record(interaction["data"])?.["custom_id"];
-  const guild = interaction["guild_id"];
-  if (guild !== undefined && guild !== null && (deps.guildId === "" || guild !== deps.guildId)) return ephemeral(BOOSTERS_MESSAGES.wrongPlace);
-  const user = record(record(interaction["member"])?.["user"]) ?? record(interaction["user"]);
-  const discordId = user?.["id"];
-  const applicationId = interaction["application_id"];
-  const token = interaction["token"];
-  // Le numéro de ce clic : la clé des boutons du message qui lui répond.
-  const cle = interaction["id"];
-  const clic = typeof customId === "string" ? lireLeClic(customId) : null;
-  if (!clic || typeof cle !== "string" || !SNOWFLAKE.test(cle) || user?.["bot"] === true || typeof discordId !== "string" || !SNOWFLAKE.test(discordId) || typeof applicationId !== "string" || !SNOWFLAKE.test(applicationId) || typeof token !== "string" || token === "") {
-    return ephemeral(BOOSTERS_MESSAGES.wrongPlace);
-  }
-  if (tropTard(sentAt, deps)) return ephemeral(BOOSTERS_MESSAGES.late);
-  deps.background(
-    reponseAuClic(clic, customId as string, discordId, cle, deps)
-      .catch(() => carte(BOOSTERS_MESSAGES.down, []))
-      .then((body) => remplacer(applicationId, token, body, deps)),
-  );
-  // Les boutons du panneau et du message privé ouvrent un message que le joueur est seul à voir (5) ; les autres remplacent
-  // celui qui les porte (6).
-  const nouveaux: readonly unknown[] = [BOOSTERS_BOUTONS.ouvrir, BOOSTERS_BOUTONS.acheter, BOOSTERS_BOUTONS.prevenir, BOOSTERS_BOUTONS.arreter];
-  return json(nouveaux.includes(customId) ? { type: 5, data: { flags: EPHEMERAL } } : { type: 6 });
-}
+/** Les boutons du panneau et du message privé ouvrent un message que le joueur est seul à voir ; les autres remplacent celui qui les porte. */
+const NOUVEAUX: readonly string[] = [BOOSTERS_BOUTONS.ouvrir, BOOSTERS_BOUTONS.acheter, BOOSTERS_BOUTONS.prevenir, BOOSTERS_BOUTONS.arreter];
 
-/* ---------- /boosters ---------- */
-
-const droits = (value: unknown): bigint => (typeof value === "string" && /^[0-9]{1,30}$/.test(value) ? BigInt(value) : 0n);
-const ADMIN = 1n << 3n;
-const GERER_LE_SERVEUR = 1n << 5n;
-/** Voir le salon, y envoyer des messages, y joindre des fichiers. */
-const POUR_POSTER = (1n << 10n) | (1n << 11n) | (1n << 15n);
-const permet = (a: bigint, voulu: bigint): boolean => (a & ADMIN) !== 0n || (a & voulu) === voulu;
-
-async function poserLePanneau(channelId: string, deps: Deps): Promise<string> {
-  // Un identifiant mal formé, refusé sans rien lire : la migration est installée, les boutons marcheront.
-  const essai = await deps.rpc("discord_mes_boosters", { p_discord_id: "etat" });
-  if (essai?.["error"] !== "invalid_request") return BOOSTERS_MESSAGES.noServer;
-  const index = await deps.commandes();
-  const panneau = index?.boosters ?? null;
-  // Le GIF d'abord ; l'image fixe s'il ne se lit pas, ou si Discord le refuse.
-  const gif = panneau?.gif ? await deps.siteImage(panneau.gif) : null;
-  const image = panneau && !gif ? await deps.siteImage(panneau.image) : null;
-  if (!panneau || !(gif ?? image)) return BOOSTERS_MESSAGES.noImage;
-  // Les petits paquets des boutons : sans eux, les boutons gardent leur nom seul.
-  await ensureEmojis(BOOSTERS_EMOJIS, index, deps).catch(() => null);
-  const poser = (name: string, type: string, bytes: Uint8Array<ArrayBuffer>) =>
-    deps.discord("POST", `/channels/${channelId}/messages`, { body: panneauMessage(panneau.alt, name), files: [{ name, type, bytes }], timeoutMs: PANNEAU_TIMEOUT_MS });
-  let poste = gif ? await poser(PANNEAU_GIF, "image/gif", gif) : await poser(PANNEAU_FILE, "image/png", image!);
-  if (gif && (poste?.status === 400 || poste?.status === 413)) {
-    deps.log(`panneau des boosters : GIF refusé (${poste.status}), image fixe à la place`);
-    const fixe = await deps.siteImage(panneau.image);
-    if (fixe) poste = await poser(PANNEAU_FILE, "image/png", fixe);
-  }
-  if (poste && poste.status >= 200 && poste.status < 300) return BOOSTERS_MESSAGES.posted;
-  // Sans réponse, le panneau a pu partir : on ne dit pas de relancer tout de suite.
-  if (!poste) return BOOSTERS_MESSAGES.muet;
-  return poste.status === 403 ? BOOSTERS_MESSAGES.channelRights : BOOSTERS_MESSAGES.refused(poste.status);
-}
-
-/** /boosters : le panneau, dans le salon où elle est tapée, par qui peut gérer le serveur. */
-export async function boostersCommand(interaction: Loose, sentAt: number, deps: Deps): Promise<Response> {
-  if (deps.guildId === "" || interaction["guild_id"] !== deps.guildId) return ephemeral(BOOSTERS_MESSAGES.commandWrongPlace);
-  if (!permet(droits(record(interaction["member"])?.["permissions"]), GERER_LE_SERVEUR)) return ephemeral(BOOSTERS_MESSAGES.notStaff);
-  const channelId = interaction["channel_id"];
-  const applicationId = interaction["application_id"];
-  const token = interaction["token"];
-  if (typeof channelId !== "string" || !SNOWFLAKE.test(channelId) || typeof applicationId !== "string" || typeof token !== "string" || token === "") return ephemeral(BOOSTERS_MESSAGES.commandWrongPlace);
-  // Un panneau posté par un autre robot enverrait ses clics à cet autre robot.
-  if (deps.botId === "" || deps.botId !== applicationId) return ephemeral(BOOSTERS_MESSAGES.noToken);
-  if (typeof interaction["app_permissions"] === "string" && !permet(droits(interaction["app_permissions"]), POUR_POSTER)) return ephemeral(BOOSTERS_MESSAGES.channelRights);
-  if (tropTard(sentAt, deps)) return ephemeral(BOOSTERS_MESSAGES.late);
-  deps.background(
-    poserLePanneau(channelId, deps)
-      .catch(() => BOOSTERS_MESSAGES.refused(null))
-      .then((content) => remplacer(applicationId, token, { content, allowed_mentions: muet }, deps)),
-  );
-  return json({ type: 5, data: { flags: EPHEMERAL } });
+/** Un clic, sur le serveur du clan ou dans le message privé (là, Discord ne donne aucun serveur). */
+export function boostersInteraction(interaction: Loose, sentAt: number, deps: Deps): Response {
+  const clic = lireLInteraction(interaction);
+  const demande = clic ? lireLaDemande(clic.id) : null;
+  if (!clic || !demande || (clic.guilde !== null && (deps.guildId === "" || clic.guilde !== deps.guildId))) return direSeul(BOOSTERS_MESSAGES.wrongPlace);
+  if (tropTard(sentAt, deps)) return direSeul(BOOSTERS_MESSAGES.late);
+  return repondre(clic, NOUVEAUX.includes(clic.id) ? "seul" : "place", () => reponseAuClic(demande, clic.id, clic.joueur, clic.cle, deps).catch(() => carte(null, BOOSTERS_MESSAGES.down, [])), deps);
 }
 
 /* ---------- Le message privé du lundi ---------- */
@@ -489,7 +403,7 @@ export function rappelMessage(r: Comptes, avecImage: boolean): Loose {
     components: [
       avecImage ? { type: 12, items: [{ media: { url: `attachment://${RAPPEL_FILE}` }, description: `${titre}.` }] } : { type: 10, content: `## ${titre}` },
       { type: 10, content: lignes.join(" ") },
-      { type: 1, components: [bouton(3, total > 1 ? "Ouvrir mes boosters" : "Ouvrir mon booster", BOOSTERS_BOUTONS.ouvrir), VOIR_LE_PASS, bouton(2, "Ne plus me prévenir", BOOSTERS_BOUTONS.arreter)] },
+      { type: 1, components: [bouton("vert", total > 1 ? "Ouvrir mes boosters" : "Ouvrir mon booster", BOOSTERS_BOUTONS.ouvrir), VOIR_LE_PASS, bouton("gris", "Ne plus me prévenir", BOOSTERS_BOUTONS.arreter)] },
     ],
     ...(avecImage ? { attachments: [{ id: 0, filename: RAPPEL_FILE, description: `${titre}.` }] } : {}),
     allowed_mentions: muet,
@@ -529,6 +443,8 @@ async function envoyer(r: Rappel, png: Uint8Array<ArrayBuffer> | null, deps: Dep
   const poste = await deps.discord("POST", `/channels/${id}/messages`, { body: rappelMessage(r, png !== null), ...(png ? { files: [{ name: RAPPEL_FILE, type: "image/png", bytes: png }] } : {}) });
   return !poste || poste.status < 300 || poste.status >= 500 ? "envoye" : refuse(poste);
 }
+
+const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json; charset=utf-8" } });
 
 async function prevenir(deps: Deps): Promise<void> {
   const rappels = lireRappels(await deps.rpc("rappels_a_envoyer", { p_nombre: RAPPELS_PAR_TIC }));

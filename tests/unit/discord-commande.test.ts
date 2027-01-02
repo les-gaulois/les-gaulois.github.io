@@ -8,11 +8,10 @@ import {
   FICHE_COMMAND,
   GUIDE_COMMAND,
   GUILD_ID,
-  MANAGE_ROLES,
   MOI_COMMAND,
   RECORDS_COMMAND,
   RIVAL_COMMAND,
-  ROLES_COMMAND,
+  PANNEAU_COMMAND,
   TICKETS_COMMAND,
   commandUrl,
   explainRefusal,
@@ -25,6 +24,7 @@ import { RETIRED_COMMANDS } from "../../supabase/functions/code-discord/definiti
 import * as fonction from "../../supabase/functions/code-discord/index";
 import { COMMAND_NAME, FICHE_COMMAND_NAME, FICHE_OPTION, GAL_APPLICATION_ID, GAL_GUILD_ID } from "../../supabase/functions/code-discord/index";
 import { PERMISSIONS as TICKET_PERMISSIONS, TICKETS_COMMAND_NAME, TICKETS_OPTIONS } from "../../supabase/functions/code-discord/tickets";
+import { PANNEAU_COMMAND_NAME, PANNEAU_OPTION, POSEURS } from "../../supabase/functions/code-discord/panneaux";
 
 const APP = "123456789012345678";
 const GUILD = "987654321098765432";
@@ -94,27 +94,26 @@ describe("la commande /fiche", () => {
 
   it("part avec /code et les commandes du robot, chacune à part, sans doublon", () => {
     const names = COMMANDS.map((c) => c.name);
-    expect(names).toEqual([CODE_COMMAND.name, FICHE_COMMAND.name, "clan", "records", "carte", "guide", "rival", "moi", "gaulois", "feu", "macarte", "roles", "tickets", "boosters", "concours", "bilan", "ranger"]);
+    expect(names).toEqual([CODE_COMMAND.name, FICHE_COMMAND.name, "clan", "records", "carte", "guide", "rival", "moi", "gaulois", "feu", "macarte", "panneau", "tickets", "concours", "bilan", "ranger"]);
     expect(new Set(names).size).toBe(names.length);
   });
 
   it("n'a plus les commandes du coffre du druide, arrêté sur décision du 19 novembre 2026 : la fonction les retire du serveur", () => {
-    expect([...RETIRED_COMMANDS]).toEqual(["coffre", "perceurs", "indices", "indice", "help"]);
+    expect([...RETIRED_COMMANDS]).toEqual(["coffre", "perceurs", "indices", "indice", "help", "roles", "boosters"]);
     for (const name of RETIRED_COMMANDS) expect(COMMANDS.map((c) => c.name)).not.toContain(name);
   });
 });
 
-describe("la commande /roles", () => {
-  it("porte le nom qu'attend la fonction serveur", () => {
-    expect(ROLES_COMMAND.name).toBe(fonction.ROLES_COMMAND);
-  });
-
-  it("n'est proposée qu'à qui peut gérer les rôles : le même droit que la fonction vérifie", () => {
-    expect(ROLES_COMMAND.default_member_permissions).toBe(MANAGE_ROLES);
-    expect(BigInt(MANAGE_ROLES)).toBe(1n << 28n);
-    // Les seules commandes réservées, à l'encadrement : /roles, /tickets, /boosters, /concours, /bilan et /ranger (gérer le serveur, vérifié dans
-    // tests/unit/concours-discord.test.ts) ; les autres restent ouvertes à tous les membres.
-    expect(COMMANDS.filter((c) => "default_member_permissions" in c).map((c) => c.name)).toEqual(["roles", "tickets", "boosters", "concours", "bilan", "ranger"]);
+describe("la commande /panneau", () => {
+  it("propose chaque panneau que la fonction sait poser, sous le même nom, à qui peut gérer le serveur", () => {
+    expect(PANNEAU_COMMAND.name).toBe(PANNEAU_COMMAND_NAME);
+    const [option] = PANNEAU_COMMAND.options;
+    expect(option.name).toBe(PANNEAU_OPTION);
+    expect(option.choices.map((c) => [c.value, c.name])).toEqual(Object.entries(POSEURS).map(([cle, p]) => [cle, p.nom]));
+    // Les seules commandes réservées, toutes à qui gère le serveur ; les autres restent ouvertes à tous les membres.
+    const reservees = COMMANDS.filter((c) => "default_member_permissions" in c);
+    expect(reservees.map((c) => c.name)).toEqual(["panneau", "tickets", "concours", "bilan", "ranger"]);
+    for (const c of reservees) expect(c.default_member_permissions).toBe("32");
   });
 });
 
@@ -157,8 +156,9 @@ describe("les commandes du robot", () => {
         expect(option.name).toMatch(/^[a-z0-9_-]{1,32}$/);
         expect(option.description.length).toBeLessThanOrEqual(100);
         expect(option.required).toBe(true);
-        // Du texte : la fonction propose pendant la saisie. Un salon ou un rôle : Discord les propose lui-même.
-        if (option.type === 3) expect(option).toMatchObject({ autocomplete: true });
+        // Du texte : une liste toute prête, ou ce que la fonction propose pendant la saisie. Un salon ou un rôle : Discord les propose lui-même.
+        if ("choices" in option) expect(option.choices.length).toBeLessThanOrEqual(25);
+        else if (option.type === 3) expect(option).toMatchObject({ autocomplete: true });
         else expect([7, 8]).toContain(option.type);
       }
     }

@@ -240,7 +240,7 @@ describe("l'inscription des commandes", () => {
       { method: "GET", path: PATH, body: null },
       ...RETIRED_COMMANDS.map((_name, i) => ({ method: "DELETE", path: `${PATH}/${idOf(60 + i)}`, body: null })),
     ]);
-    expect(logs).toEqual(["commandes retirées de Discord : /coffre, /perceurs, /indices, /indice, /help"]);
+    expect(logs).toEqual(["commandes retirées de Discord : /coffre, /perceurs, /indices, /indice, /help, /roles, /boosters"]);
   });
 
   it("ne retire rien quand les commandes du coffre ont déjà disparu, et compte une commande déjà effacée (404)", async () => {

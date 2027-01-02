@@ -2,9 +2,9 @@
  * Les tickets d'assistance du serveur Discord du clan (docs/DIRECTION.md, « Les tickets d'assistance ») : demandés par le
  * pilote le 12 novembre 2026, pour refaire en mieux ceux de DraftBot, avec le robot « Le Gaulois ».
  *
- * - `/tickets`, tapée par qui peut gérer le serveur, pose le guichet dans le salon où elle est tapée : l'image que le site
- *   dessine (`guichet` dans `/commandes.json`) et trois boutons, « Rejoindre le clan », « Poser une question » et
- *   « Signaler un tricheur ». Avant de rien poser, la fonction vérifie les droits du robot, que la catégorie des tickets et
+ * - `/tickets`, tapée par qui peut gérer le serveur, pose le guichet dans le salon où elle est tapée : une image et trois
+ *   boutons, « Rejoindre », « Question » et « Tricheur » (maquette « Le Discord rangé », validée le 1er janvier 2027 :
+ *   chaque réponse a son image, avec le Gaulois du joueur). Avant de rien poser, la fonction vérifie les droits du robot, que la catégorie des tickets et
  *   le journal sont privés, et que le rôle de l'encadrement voit la catégorie ; elle dit qui voit les tickets.
  * - Un bouton ouvre un court formulaire, propre à chaque demande. À l'envoi, le robot ouvre un salon dans la catégorie, que
  *   seuls voient le joueur et ceux qui voient déjà la catégorie, y écrit ses réponses, prévient le rôle de l'encadrement et
@@ -18,8 +18,11 @@
  *
  * N'importe d'`index.ts` que des types : `index.ts` importe ce fichier.
  */
-import { appEmojis, buttonEmoji, ensureEmojis, vignetteUrl, type EmojiIds } from "./emojis.ts";
-import type { CommandEntry, Deps } from "./index.ts";
+import { etat, panneau } from "./atelier/images.ts";
+import { FIGURANTS, gaulois } from "./atelier/gens.ts";
+import { bouton, composer, gauloisDUn, lien, lienDuSalon, lirePanneau, modifier, poserPanneau, poster, remplacerLaReponse, type Bloc, type Page, type Teinte } from "./reponses.ts";
+import type { Dessin } from "./atelier/toile.ts";
+import type { Deps } from "./index.ts";
 
 /** Le début du `custom_id` de chaque bouton et formulaire des tickets : `index.ts` leur envoie ceux-là seulement. */
 export const TICKET_PREFIX = "ticket:";
@@ -222,16 +225,13 @@ export interface TicketField {
 }
 
 export interface KindSpec {
-  /** Le texte du bouton du guichet et le titre du formulaire. */
+  /** Le titre du formulaire. */
   button: string;
-  /**
-   * L'émoji du robot sur ce bouton (`emojis.ts`) et l'icône de la demande, en vignette dans le salon du ticket : la porte de
-   * la palissade, le corbeau messager, le poignard de la trahison, comme sur l'image du guichet (`src/lib/guichet-image.ts`).
-   */
-  pixel: string;
-  icone: string;
-  /** 1 : bleu ; 2 : gris ; 4 : rouge. */
-  style: 1 | 2 | 4;
+  /** Le nom sur le bouton du panneau et sur le ruban des images. */
+  court: string;
+  /** Le paysage des images, de jour ouvert, de nuit fermé. */
+  lieu: "p8" | "p4" | "p7";
+  teinte: Teinte;
   /** Le titre du message dans le salon. */
   heading: string;
   /** Le début du nom du salon. */
@@ -253,14 +253,14 @@ const COLORS = { blue: 0x0b5fff, muted: 0x5469ae, red: 0xff1a2e } as const;
 export const KINDS: Record<TicketKind, KindSpec> = {
   recrutement: {
     button: "Rejoindre le clan",
-    pixel: "gal_porte",
-    icone: "porte",
-    style: 1,
+    court: "Rejoindre",
+    lieu: "p8",
+    teinte: "bleu",
     heading: "Rejoindre le clan",
     prefix: "recrutement",
     color: COLORS.blue,
     fields: [
-      { id: "pseudo", label: "Votre pseudo dans OpenFront", short: "Pseudo dans OpenFront", style: 1, required: true, max: 40, placeholder: "Celui qui s'affiche en partie" },
+      { id: "pseudo", label: "Ton pseudo dans OpenFront", short: "Pseudo dans OpenFront", style: 1, required: true, max: 40, placeholder: "Celui qui s'affiche en partie" },
       { id: "profil", label: "Lien du profil OpenFront", short: "Lien du profil OpenFront", style: 1, required: false, max: 120, placeholder: "https://openfront.io/player/…", link: true },
       { id: "mot", label: "Remarque", short: "Remarque", style: 2, required: false, max: 500, placeholder: "Facultatif" },
     ],
@@ -268,39 +268,33 @@ export const KINDS: Record<TicketKind, KindSpec> = {
   },
   question: {
     button: "Poser une question",
-    pixel: "gal_corbeau",
-    icone: "corbeau",
-    style: 2,
+    court: "Question",
+    lieu: "p4",
+    teinte: "vert",
     heading: "Une question",
     prefix: "question",
     color: COLORS.muted,
-    fields: [{ id: "question", label: "Votre question", short: "Question", style: 2, required: true, max: 1500, placeholder: "Sur le jeu, le clan, le site…" }],
+    fields: [{ id: "question", label: "Ta question", short: "Question", style: 2, required: true, max: 1500, placeholder: "Sur le jeu, le clan, le site…" }],
     help: null,
   },
   signalement: {
     button: "Signaler un tricheur",
-    pixel: "gal_poignard",
-    icone: "poignard",
-    style: 4,
+    court: "Tricheur",
+    lieu: "p7",
+    teinte: "rouge",
     heading: "Signalement d'un tricheur",
     prefix: "signalement",
     color: COLORS.red,
     fields: [
       { id: "joueur", label: "Le pseudo du joueur", short: "Joueur signalé", style: 1, required: true, max: 40, placeholder: "Tel qu'il s'affiche en partie" },
       { id: "partie", label: "Le lien ou le numéro de la partie", short: "Partie", style: 1, required: false, max: 120, placeholder: "Facultatif", link: true },
-      { id: "faits", label: "Ce qui s'est passé", short: "Ce qui s'est passé", style: 2, required: true, max: 1500, placeholder: "Quand, et ce que vous avez vu" },
+      { id: "faits", label: "Ce qui s'est passé", short: "Ce qui s'est passé", style: 2, required: true, max: 1500, placeholder: "Quand, et ce que tu as vu" },
     ],
-    help: "Envoyez ici vos captures ou votre vidéo de la partie.",
+    help: "Envoie ici tes captures ou ta vidéo de la partie.",
   },
 };
 
 const isKind = (value: string): value is TicketKind => (TICKET_KINDS as readonly string[]).includes(value);
-
-/** Les émojis du robot dans un ticket : la tour de guet sur « Je m'en occupe », la clé sur « Fermer le ticket ». */
-export const CLAIM_PIXEL = "gal_tour";
-export const CLOSE_PIXEL = "gal_cle";
-/** Tous les émojis du guichet et des tickets, déposés quand /tickets pose le guichet. */
-export const TICKET_EMOJIS: readonly string[] = [...TICKET_KINDS.map((kind) => KINDS[kind].pixel), CLAIM_PIXEL, CLOSE_PIXEL];
 
 /* ---------- Les identifiants des boutons et des formulaires ---------- */
 
@@ -488,49 +482,57 @@ export const snowflakeSeconds = (id: string): number => (SNOWFLAKE.test(id) ? Nu
 
 export const TICKET_MESSAGES = {
   wrongPlace: "Les tickets ne servent que dans le serveur Discord du clan.",
-  notReady: "Le guichet n'est pas encore branché : le robot n'a pas son jeton. Prévenez l'encadrement.",
-  wrongToken: "Le jeton gardé par la fonction est celui d'un autre robot : collez celui de « Le Gaulois » dans son secret LE_GAULOIS_BOT_TOKEN (Supabase).",
-  stale: "Ce bouton ne sert plus. Utilisez le guichet le plus récent, ou prévenez l'encadrement.",
-  down: "Discord ne répond pas pour l'instant. Réessayez dans un moment.",
-  already: (channel: string): string => `Vous avez déjà un ticket ouvert : <#${channel}>. Écrivez-y : l'encadrement le fermera quand ce sera réglé.`,
-  opened: (channel: string): string => `Votre ticket est ouvert : <#${channel}>. L'encadrement vous répond là-bas.`,
+  notReady: "Les tickets ne sont pas encore branchés : le robot n'a pas son jeton. Préviens le staff.",
+  wrongToken: "Le jeton gardé par la fonction est celui d'un autre robot : colle celui de « Le Gaulois » dans son secret LE_GAULOIS_BOT_TOKEN (Supabase).",
+  stale: "Ce bouton ne sert plus. Utilise le panneau le plus récent, ou préviens le staff.",
+  down: "Discord ne répond pas pour l'instant. Réessaie dans un moment.",
+  already: (channel: string): string => `Tu as déjà un ticket ouvert : <#${channel}>. Écris-y : le staff le fermera quand ce sera réglé.`,
+  opened: "Seuls toi et le staff voyez ce ticket.",
+  waiting: "Le staff est prévenu.",
+  closed: "Merci ! Tu peux en ouvrir un autre quand tu veux.",
   emptyAnswer: (labels: readonly string[]): string => `Il manque une réponse : ${labels.join(", ")}. Rien n'est ouvert.`,
-  full: `La catégorie des tickets est pleine (${CATEGORY_LIMIT} salons) : réessayez plus tard, ou écrivez à un membre de l'encadrement.`,
-  categoryGone: "La catégorie des tickets n'existe plus : prévenez l'encadrement, qui reposera le guichet avec /tickets.",
-  categoryPublic: "La catégorie des tickets est visible par tout le serveur : par prudence, rien n'est ouvert. Prévenez l'encadrement.",
-  notPrivate: "Le salon ouvert n'a pas pris les droits de la catégorie des tickets : par prudence, il est retiré. Prévenez l'encadrement.",
-  notPrivateLeft: "Le salon ouvert n'a pas pris les droits de la catégorie des tickets, et le robot n'a pas pu le retirer : l'encadrement en est prévenu dans son journal.",
-  barred: "L'encadrement vous a retiré l'accès aux tickets. Pour en parler, écrivez à l'un de ses membres.",
-  tooMany: `Vous avez déjà ouvert ${TICKETS_PER_DAY} tickets ces dernières 24 heures : écrivez dans le dernier, ou à un membre de l'encadrement.`,
+  full: `La catégorie des tickets est pleine (${CATEGORY_LIMIT} salons) : réessaie plus tard, ou écris à un membre du staff.`,
+  categoryGone: "La catégorie des tickets n'existe plus : préviens le staff, qui reposera le panneau avec /tickets.",
+  categoryPublic: "La catégorie des tickets est visible par tout le serveur : par prudence, rien n'est ouvert. Préviens le staff.",
+  notPrivate: "Le salon ouvert n'a pas pris les droits de la catégorie des tickets : par prudence, il est retiré. Préviens le staff.",
+  notPrivateLeft: "Le salon ouvert n'a pas pris les droits de la catégorie des tickets, et le robot n'a pas pu le retirer : le staff en est prévenu dans son journal.",
+  barred: "Le staff t'a retiré l'accès aux tickets. Pour en parler, écris à l'un de ses membres.",
+  tooMany: `Tu as déjà ouvert ${TICKETS_PER_DAY} tickets ces dernières 24 heures : écris dans le dernier, ou à un membre du staff.`,
   leftover: (channel: string): string => `Un salon de ticket n'a pas pu être retiré après un échec : <#${channel}>. À supprimer à la main.`,
-  cannotCreate: "Le robot n'a pas pu ouvrir votre salon : prévenez l'encadrement, qui vérifiera ses droits avec /tickets.",
-  staffOnly: "Seul l'encadrement prend un ticket en charge.",
-  closeRefused: "Seuls l'auteur du ticket et l'encadrement peuvent le fermer.",
-  claimed: (opener: string, staff: string): string => `<@${opener}>, <@${staff}> s'occupe de votre demande.`,
-  closing: (closer: string): string => `Ticket fermé par <@${closer}>, et noté au journal. Ce salon disparaît dans dix secondes.`,
-  logFailed: (journal: string): string => `Le ticket reste ouvert : le robot n'a pas pu écrire dans le journal <#${journal}>. L'encadrement peut vérifier ses droits avec /tickets.`,
-  deleteFailed: "Ticket fermé et noté au journal, mais le robot n'a pas pu supprimer ce salon : un membre de l'encadrement peut le supprimer à la main.",
-  setupForbidden: "Seul qui peut gérer le serveur pose le guichet.",
-  setupBadOptions: "Choisissez une catégorie, un salon écrit pour le journal et le rôle de l'encadrement.",
-  setupRoleManaged: "Ce rôle appartient à une application : choisissez le rôle de l'encadrement.",
-  setupFailed: "Le guichet n'a pas pu être posé : Discord a refusé le message. Réessayez dans un moment.",
+  cannotCreate: "Le robot n'a pas pu ouvrir ton ticket : préviens le staff, qui vérifiera ses droits avec /tickets.",
+  staffOnly: "Seul le staff prend un ticket en charge.",
+  closeRefused: "Seuls l'auteur du ticket et le staff peuvent le fermer.",
+  claimed: (opener: string, staff: string): string => `<@${opener}>, <@${staff}> s'occupe de ta demande.`,
+  closing: (closer: string): string => `-# Fermé par <@${closer}>, et noté au journal. Ce salon disparaît dans dix secondes.`,
+  logFailed: (journal: string): string => `Le ticket reste ouvert : le robot n'a pas pu écrire dans le journal <#${journal}>. Le staff peut vérifier ses droits avec /tickets.`,
+  deleteFailed: "Ticket fermé et noté au journal, mais le robot n'a pas pu supprimer ce salon : un membre du staff peut le supprimer à la main.",
+  setupForbidden: "Seul qui peut gérer le serveur pose le panneau des tickets.",
+  setupBadOptions: "Choisis une catégorie, un salon écrit pour le journal et le rôle du staff.",
+  setupRoleManaged: "Ce rôle appartient à une application : choisis le rôle du staff.",
+  setupFailed: "Le panneau n'a pas pu être posé : Discord a refusé le message. Réessaie dans un moment.",
 };
 
 /* ---------- Les messages ---------- */
 
-const button = (label: string, style: number, customId: string, emoji: ReturnType<typeof buttonEmoji> = {}) => ({ type: 2, style, label, ...emoji, custom_id: customId });
+/** L'image d'un ticket : sa demande sur le ruban, où il en est sur la plaque, et le Gaulois de qui l'a ouvert. */
+const imageDuTicket = (kind: TicketKind, ou: "Ouvert" | "En attente" | "Pris en charge" | "Fermé", mien: Dessin | null): Bloc => ({
+  image: etat({
+    titre: KINDS[kind].court,
+    etat: ou,
+    paysage: `${KINDS[kind].lieu}${ou === "Fermé" ? "n" : "j"}`,
+    gaulois: mien,
+    teinte: ou === "Fermé" ? "gris" : ou === "En attente" ? "jaune" : "vert",
+  }),
+  alt: `${KINDS[kind].court} : ${ou.toLowerCase()}`,
+});
 
-/**
- * Le guichet : l'image du site en grand, puis les trois boutons, chacun avec l'émoji du robot s'il est déposé (`emojis`).
- * Sans image, un titre et une phrase.
- */
-export function panelMessage(config: DeskConfig, image: CommandEntry | null, emojis: EmojiIds = new Map()): Record<string, unknown> {
-  const buttons = TICKET_KINDS.map((kind) => button(KINDS[kind].button, KINDS[kind].style, ticketCustomId({ action: "ouvrir", kind, ...deskOf(config) }), buttonEmoji(KINDS[kind].pixel, emojis)));
-  const top = image
-    ? { type: 12, items: [{ media: { url: `${TICKETS_SITE_URL}${image.image}` }, description: image.alt }] }
-    : { type: 10, content: "## Besoin d'aide ?\nChoisissez un bouton : un salon privé s'ouvre, rien qu'avec vous et l'encadrement." };
-  return { flags: COMPONENTS_V2, components: [top, { type: 1, components: buttons }], allowed_mentions: { parse: [] } };
-}
+/** Le panneau : un Gaulois en armure, « Tickets » sur le ruban, un bouton par demande. */
+export const pageDuGuichet = (config: DeskConfig): Page => ({
+  blocs: [
+    { image: panneau({ titre: "Tickets", paysage: "p2j", gaulois: gaulois(FIGURANTS.garde) }), alt: "Tickets. Un Gaulois en armure dans la forêt. Chaque bouton ouvre un salon privé, rien qu'avec toi et le staff." },
+    { boutons: TICKET_KINDS.map((kind) => bouton(KINDS[kind].teinte, KINDS[kind].court, ticketCustomId({ action: "ouvrir", kind, ...deskOf(config) }))), egaux: true },
+  ],
+});
 
 /** Le formulaire d'une demande, ouvert par son bouton du guichet. */
 export function formModal(kind: TicketKind, config: DeskConfig): Record<string, unknown> {
@@ -559,58 +561,50 @@ export interface TicketInfo {
 }
 
 /**
- * Le premier message du salon : la demande, avec la vignette de son icône si le site la donne, les réponses, l'aide, puis
- * « Je m'en occupe » ; sous un filet, à part, le bouton rouge qui ferme le ticket. Les deux boutons portent les émojis du
- * robot s'ils sont déposés. Le joueur et le rôle de l'encadrement sont prévenus, personne d'autre.
+ * Le premier message du salon : son image, les réponses, l'aide, puis « Je m'en occupe » ; sous un filet, à part, le bouton
+ * rouge qui ferme le ticket. Le joueur et le rôle du staff sont prévenus, personne d'autre.
  */
-export function welcomeMessage(t: TicketInfo, look: { thumbnail: string | null; emojis: EmojiIds } = { thumbnail: null, emojis: new Map() }): Record<string, unknown> {
+export function accueilDuTicket(t: TicketInfo, mien: Dessin | null = null): Page {
   const spec = KINDS[t.kind];
-  const head = { type: 10, content: `### ${spec.heading}\n<@${t.opener}>, votre ticket est ouvert. L'encadrement (<@&${t.staff}>) vous répond ici.` };
-  const top = look.thumbnail ? { type: 9, components: [head], accessory: { type: 11, media: { url: look.thumbnail }, description: `L'icône de la demande : ${spec.button}` } } : head;
-  const lines: unknown[] = [top, { type: 14, divider: true, spacing: 1 }];
-  if (t.answers.length > 0) lines.push({ type: 10, content: answersText(t.answers) });
-  const foot = [spec.help, `Ouvert <t:${t.openedAt}:f>. Le salon disparaît quand le ticket est fermé.`].filter((line): line is string => line !== null);
-  lines.push({ type: 10, content: foot.map((line) => `-# ${line}`).join("\n") });
-  lines.push({ type: 1, components: [button("Je m'en occupe", 1, ticketCustomId({ action: "prendre", staff: t.staff, opener: t.opener }), buttonEmoji(CLAIM_PIXEL, look.emojis))] });
-  lines.push({ type: 14, divider: true, spacing: 2 });
-  lines.push({ type: 1, components: [button("Fermer le ticket", 4, ticketCustomId({ action: "fermer", staff: t.staff, journal: t.journal, logMessage: t.logMessage, opener: t.opener }), buttonEmoji(CLOSE_PIXEL, look.emojis))] });
+  const pied = [spec.help, `Ouvert <t:${t.openedAt}:f>. Le salon disparaît quand le ticket est fermé.`].filter((line): line is string => line !== null);
   return {
-    flags: COMPONENTS_V2,
-    components: [{ type: 17, accent_color: spec.color, components: lines }],
-    allowed_mentions: { users: [t.opener], roles: [t.staff] },
+    cadre: spec.color,
+    blocs: [
+      imageDuTicket(t.kind, "En attente", mien),
+      { texte: `**${spec.heading}**, par <@${t.opener}>. ${TICKET_MESSAGES.waiting} <@&${t.staff}>` },
+      ...(t.answers.length > 0 ? [{ texte: answersText(t.answers) }] : []),
+      { texte: pied.map((line) => `-# ${line}`).join("\n") },
+      { boutons: [bouton("bleu", "Je m'en occupe", ticketCustomId({ action: "prendre", staff: t.staff, opener: t.opener }))] },
+      { filet: true },
+      { boutons: [bouton("rouge", "Fermer le ticket", ticketCustomId({ action: "fermer", staff: t.staff, journal: t.journal, logMessage: t.logMessage, opener: t.opener }))] },
+    ],
+    joueurs: [t.opener],
+    roles: [t.staff],
   };
 }
 
 /**
- * Un composant tel que Discord le rend, prêt à lui être renvoyé : une image (la vignette de la demande) n'y garde que son
- * adresse. À la lecture, Discord y ajoute sa taille, son type et son adresse de cache, qu'il dit ignorer à l'envoi : ils ne
- * lui sont pas renvoyés, pour qu'un changement de sa part ne fasse pas échouer « Je m'en occupe ».
+ * Les blocs de l'accueil une fois le ticket pris : le bouton « Je m'en occupe » remplacé par le nom de qui s'en occupe, et
+ * l'image par `image`, redessinée ; les autres vont tels que Discord les a rendus. `null` si le message n'a pas la forme attendue.
  */
-function asSent(component: unknown): unknown {
-  const c = record(component);
-  if (!c) return component;
-  const out: Record<string, unknown> = { ...c };
-  const media = record(c["media"]);
-  if (media && typeof media["url"] === "string") out["media"] = { url: media["url"] };
-  if (c["accessory"] !== undefined) out["accessory"] = asSent(c["accessory"]);
-  if (Array.isArray(c["components"])) out["components"] = c["components"].map(asSent);
-  return out;
-}
-
-/**
- * Le message d'accueil une fois le ticket pris : le bouton « Je m'en occupe » remplacé par le nom de qui s'en occupe. Le
- * reste ne bouge pas. `null` si le message n'a pas la forme attendue.
- */
-export function claimedComponents(components: unknown, claimer: string, now: number): unknown[] | null {
+export function claimedComponents(components: unknown, claimer: string, now: number, image: unknown = null): unknown[] | null {
   const top = list(components);
   const container = record(top[0]);
   if (top.length !== 1 || container?.["type"] !== 17) return null;
-  const inner = list(container["components"]);
+  // Une image relue a une adresse que Discord fait expirer, et les anciens accueils une vignette : ni l'une ni l'autre ne repart.
+  const inner = list(container["components"]).flatMap((c) => {
+    const r = record(c);
+    return r?.["type"] === 12 ? [] : r?.["type"] === 9 ? list(r["components"]) : [c];
+  });
   const at = inner.findIndex((c) => customIdsOf([c]).some((id) => id.startsWith(`${TICKET_PREFIX}prendre:`)));
   if (at < 0) return null;
   const line = { type: 10, content: `**Pris en charge par <@${claimer}>**, <t:${now}:R>.` };
-  return [{ ...container, components: [...inner.slice(0, at), line, ...inner.slice(at + 1)].map(asSent) }];
+  return [{ ...container, components: [...(image ? [image] : []), ...inner.slice(0, at), line, ...inner.slice(at + 1)] }];
 }
+
+/** La demande d'un ticket, d'après le nom de son salon ou son sujet. */
+export const genreDuSalon = (salon: { name: string; topic?: string | null }): TicketKind | null =>
+  TICKET_KINDS.find((k) => new RegExp(`(^|[^a-z])${KINDS[k].prefix}-`).test(salon.name)) ?? TICKET_KINDS.find((k) => salon.topic?.includes(`: ${KINDS[k].heading}.`)) ?? null;
 
 /** Le formulaire de fermeture : il confirme, et demande une raison, facultative, notée au journal. */
 export function closeModal(a: Extract<TicketAction, { action: "fermer" }>): Record<string, unknown> {
@@ -796,26 +790,26 @@ export function setupReport(c: {
   const staffRole = c.roles.find((r) => r.id === c.staff) ?? null;
   if (!category || category.type !== 4) problems.push("La catégorie choisie n'existe pas, ou n'est pas une catégorie.");
   if (!journal || journal.type !== 0) problems.push("Le journal doit être un salon écrit.");
-  if (!staffRole) problems.push("Le rôle de l'encadrement n'existe pas.");
+  if (!staffRole) problems.push("Le rôle du staff n'existe pas.");
   const viewers = category ? rolesThatView(c.guildId, c.roles, category) : [];
   const journalViewers = journal ? rolesThatView(c.guildId, c.roles, journal) : [];
   if (category && category.type === 4) {
     const lacking = missing(channelPermissions(c.guildId, c.roles, c.botRoles, c.botId, category.overwrites), CATEGORY_NEEDS);
     if (lacking.length > 0) problems.push(`Dans la catégorie « ${category.name} », il manque au robot : ${lacking.join(", ")}.`);
-    if (everyoneCanView(c.guildId, c.roles, category)) problems.push(`La catégorie « ${category.name} » est visible par tout le serveur : dans ses permissions, retirez « Voir les salons » à @everyone.`);
+    if (everyoneCanView(c.guildId, c.roles, category)) problems.push(`La catégorie « ${category.name} » est visible par tout le serveur : dans ses permissions, retire « Voir les salons » à @everyone.`);
     if (staffRole && (staffRole.permissions & P.ADMINISTRATOR) === 0n && !viewers.some((r) => r.id === staffRole.id)) {
       problems.push(`Le rôle <@&${staffRole.id}> ne voit pas la catégorie « ${category.name} » : il serait prévenu sans pouvoir lire les tickets.`);
     }
     const canPing = staffRole?.mentionable === true || (channelPermissions(c.guildId, c.roles, c.botRoles, c.botId, category.overwrites) & P.MENTION_EVERYONE) !== 0n;
-    if (staffRole && !canPing) notes.push(`Le rôle <@&${staffRole.id}> sera nommé sans être prévenu : pour le prévenir, cochez « Mentionner @everyone, @here et tous les rôles » pour le robot dans la catégorie, ou rendez le rôle mentionnable.`);
+    if (staffRole && !canPing) notes.push(`Le rôle <@&${staffRole.id}> sera nommé sans être prévenu : pour le prévenir, coche « Mentionner @everyone, @here et tous les rôles » pour le robot dans la catégorie, ou rends le rôle mentionnable.`);
   }
   if (journal && journal.type === 0) {
     const lacking = missing(channelPermissions(c.guildId, c.roles, c.botRoles, c.botId, journal.overwrites), JOURNAL_NEEDS);
     if (lacking.length > 0) problems.push(`Dans le journal <#${journal.id}>, il manque au robot : ${lacking.join(", ")}.`);
-    if (everyoneCanView(c.guildId, c.roles, journal)) problems.push(`Le journal <#${journal.id}> est visible par tout le serveur, et les réponses des joueurs y sont notées : choisissez un salon privé.`);
+    if (everyoneCanView(c.guildId, c.roles, journal)) problems.push(`Le journal <#${journal.id}> est visible par tout le serveur, et les réponses des joueurs y sont notées : choisis un salon privé.`);
   }
   if (c.roles.some((r) => c.botRoles.includes(r.id) && (r.permissions & P.ADMINISTRATOR) !== 0n)) {
-    notes.push("Le robot est administrateur du serveur : bien plus qu'il ne lui faut, avec un jeton qui reste valable. Retirez-lui ce rôle (étape 1 de « Les rôles sur Discord ») ; les droits de la catégorie, du journal et de ce salon suffisent aux tickets.");
+    notes.push("Le robot est administrateur du serveur : bien plus qu'il ne lui faut, avec un jeton qui reste valable. Retire-lui ce rôle (étape 1 de « Les rôles sur Discord ») ; les droits de la catégorie, du journal et de ce salon suffisent aux tickets.");
   }
   const panelLacking = missing(c.panelPermissions, PANEL_NEEDS);
   if (panelLacking.length > 0) problems.push(`Dans ce salon, il manque au robot : ${panelLacking.join(", ")}.`);
@@ -826,7 +820,7 @@ async function setUp(deps: Deps, hook: string, config: DeskConfig, panelChannel:
   const [channels, roles, me] = await Promise.all([readChannels(deps), readRoles(deps), deps.discord("GET", `/guilds/${deps.guildId}/members/${deps.botId}`)]);
   const botRoles = list(record(me?.body)?.["roles"]).filter((r): r is string => typeof r === "string");
   if (me?.status === 404) {
-    await answer(deps, hook, `Le robot n'est pas membre du serveur, seulement ses commandes. Ajoutez-le par ce lien, sans aucun droit sur le serveur, puis retapez /tickets : <${botInviteUrl(SNOWFLAKE.test(applicationId) ? applicationId : deps.botId, deps.guildId)}>`);
+    await answer(deps, hook, `Le robot n'est pas membre du serveur, seulement ses commandes. Ajoute-le par ce lien, sans aucun droit sur le serveur, puis retape /tickets : <${botInviteUrl(SNOWFLAKE.test(applicationId) ? applicationId : deps.botId, deps.guildId)}>`);
     return;
   }
   if (!channels || !roles || !ok(me)) {
@@ -844,27 +838,17 @@ async function setUp(deps: Deps, hook: string, config: DeskConfig, panelChannel:
     panelPermissions,
   });
   if (report.problems.length > 0) {
-    await answer(deps, hook, ["Rien n'est posé :", ...report.problems.map((p) => `- ${p}`), "Corrigez, puis retapez /tickets."].join("\n").slice(0, 2000));
+    await answer(deps, hook, ["Rien n'est posé :", ...report.problems.map((p) => `- ${p}`), "Corrige, puis retape /tickets."].join("\n").slice(0, 2000));
     return;
   }
-  const index = await deps.commandes();
-  // Les émojis du guichet et des tickets, déposés chez Discord la première fois : sans eux, les boutons partent sans émoji.
-  const emojis = await ensureEmojis(TICKET_EMOJIS, index, deps);
-  const postDesk = (ids: EmojiIds) => deps.discord("POST", `/channels/${panelChannel}/messages`, { body: panelMessage(config, index?.guichet ?? null, ids) });
-  let posted = await postDesk(emojis);
-  // Refusé avec les émojis du robot (400) : le guichet repart sans eux. Il compte plus que ses émojis.
-  if (posted?.status === 400 && TICKET_KINDS.some((kind) => emojis.has(KINDS[kind].pixel))) {
-    deps.log("guichet des tickets : refusé avec les émojis du robot (400), reposté sans");
-    posted = await postDesk(new Map());
-  }
-  const postedId = text(record(posted?.body)?.["id"]);
-  if (!ok(posted) || !SNOWFLAKE.test(postedId)) {
+  if (!(await poserPanneau("tickets", panelChannel, pageDuGuichet(config), deps))) {
     await answer(deps, hook, TICKET_MESSAGES.setupFailed);
     return;
   }
-  // L'ancien guichet du robot dans ce salon, s'il y en a un : retiré, pour qu'il n'en reste qu'un.
+  const postedId = (await lirePanneau("tickets", deps))?.message ?? "";
+  // L'ancien panneau du robot dans ce salon, s'il y en a un : retiré, pour qu'il n'en reste qu'un.
   let removed = 0;
-  if ((panelPermissions & P.READ_MESSAGE_HISTORY) !== 0n) {
+  if (postedId !== "" && (panelPermissions & P.READ_MESSAGE_HISTORY) !== 0n) {
     const recent = await deps.discord("GET", `/channels/${panelChannel}/messages?limit=50`);
     for (const item of list(recent?.body).slice(0, 50)) {
       const m = record(item);
@@ -878,15 +862,35 @@ async function setUp(deps: Deps, hook: string, config: DeskConfig, panelChannel:
   const category = channels.find((c) => c.id === config.category);
   const seenBy = (roles: readonly Role[]) => (roles.length > 0 ? `${roleList(roles)}, et les administrateurs du serveur` : "les administrateurs du serveur");
   const lines = [
-    "Le guichet est posé dans ce salon.",
+    "Le panneau est posé dans ce salon.",
     `- Les tickets s'ouvrent dans « ${category?.name ?? "?"} ». Les voient : ${seenBy(report.viewers)}, plus le joueur de chaque ticket.`,
     `- Le journal : <#${config.journal}>. Le voient : ${seenBy(report.journalViewers)}.`,
     `- Prévenu à chaque ticket : <@&${config.staff}>.`,
     ...report.notes.map((n) => `- ${n}`),
-    removed > 0 ? "L'ancien guichet du robot dans ce salon est retiré." : "",
-    "Essayez un bouton pour vérifier.",
+    removed > 0 ? "L'ancien panneau du robot dans ce salon est retiré." : "",
+    "Essaie un bouton pour vérifier.",
   ].filter((line) => line !== "");
   await answer(deps, hook, lines.join("\n").slice(0, 2000));
+}
+
+/**
+ * Le panneau des tickets déjà posé dans ce salon prend la nouvelle image et garde ses réglages, lus dans ses propres boutons ;
+ * /ranger et /panneau l'appellent. `null` : aucun panneau du robot dans ce salon, /tickets en pose un.
+ */
+export async function reprendreLeGuichet(salon: string, deps: Deps): Promise<boolean | null> {
+  const recent = await deps.discord("GET", `/channels/${salon}/messages?limit=50`);
+  if (!ok(recent)) return false;
+  for (const item of list(recent?.body)) {
+    const m = record(item);
+    const id = text(m?.["id"]);
+    if (!SNOWFLAKE.test(id) || text(record(m?.["author"])?.["id"]) !== deps.botId) continue;
+    const config = customIdsOf(m?.["components"]).map(parseTicketId).find((a) => a?.action === "ouvrir");
+    if (config?.action !== "ouvrir") continue;
+    if ((await modifier(salon, id, pageDuGuichet(config), deps)) !== "ok") return false;
+    await deps.rpc("salons_panneau_noter", { p_cle: "tickets", p_salon: salon, p_message: id });
+    return true;
+  }
+  return null;
 }
 
 /* ---------- Les boutons et les formulaires ---------- */
@@ -936,12 +940,11 @@ export async function ticketInteraction(interaction: Record<string, unknown>, de
   if (button && parsed.action === "prendre") {
     // L'encadrement prend un ticket, le sien compris (un essai, une question à un autre membre) ; un joueur, jamais.
     if (!isStaff(member, parsed.staff)) return ephemeral(TICKET_MESSAGES.staffOnly);
-    const now = deps.nowSeconds();
-    const components = claimedComponents(record(interaction["message"])?.["components"], member.id, now);
-    if (!components) return ephemeral(TICKET_MESSAGES.stale);
+    const message = record(interaction["message"])?.["components"];
     const hook = original(interaction);
-    // Le joueur est prévenu, sauf s'il prend lui-même son ticket.
-    if (hook && member.id !== parsed.opener) deps.background(tellOpener(deps, hook, TICKET_MESSAGES.claimed(parsed.opener, member.id), parsed.opener));
+    if (!hook || !claimedComponents(message, member.id, 0)) return ephemeral(TICKET_MESSAGES.stale);
+    const salon = record(interaction["channel"]);
+    deps.background(prendre(deps, hook, message, member.id, parsed.opener, genreDuSalon({ name: text(salon?.["name"]), topic: text(salon?.["topic"]) })));
     // La pastille du salon passe au vert. Un refus (Discord limite les renommages) laisse l'ancien nom : le ticket marche quand même.
     const channel = text(interaction["channel_id"]);
     const current = text(record(interaction["channel"])?.["name"]).slice(0, 100);
@@ -949,7 +952,7 @@ export async function ticketInteraction(interaction: Record<string, unknown>, de
     if (SNOWFLAKE.test(channel) && renamed !== "" && renamed !== current) {
       deps.background(deps.discord("PATCH", `/channels/${channel}`, { body: { name: renamed }, reason: "Ticket pris en charge" }).then(() => undefined, () => undefined));
     }
-    return json({ type: 7, data: { flags: COMPONENTS_V2, components, allowed_mentions: quietly } });
+    return json({ type: 6 });
   }
   if (button && parsed.action === "fermer") {
     if (!isStaff(member, parsed.staff) && member.id !== parsed.opener) return ephemeral(TICKET_MESSAGES.closeRefused);
@@ -961,10 +964,18 @@ export async function ticketInteraction(interaction: Record<string, unknown>, de
     const channel = text(interaction["channel_id"]);
     if (!hook || !SNOWFLAKE.test(channel)) return ephemeral(TICKET_MESSAGES.down);
     const channelName = text(record(interaction["channel"])?.["name"]).slice(0, 100) || `salon ${channel}`;
-    deps.background(closeTicket(deps, hook, parsed, { channel, channelName, closer: member.id, reason: modalValues(data).get("raison") ?? "" }));
+    deps.background(closeTicket(deps, hook, parsed, { channel, channelName, topic: text(record(interaction["channel"])?.["topic"]), closer: member.id, reason: modalValues(data).get("raison") ?? "" }));
     return deferred(false);
   }
   return ephemeral(TICKET_MESSAGES.stale);
+}
+
+/** Le ticket est pris : son accueil dit par qui, son image aussi, et le joueur est prévenu, sauf s'il l'a pris lui-même. */
+async function prendre(deps: Deps, hook: string, message: unknown, qui: string, opener: string, kind: TicketKind | null): Promise<void> {
+  const dessinee = await composer({ blocs: kind ? [imageDuTicket(kind, "Pris en charge", await gauloisDUn(opener, deps))] : [] }, deps);
+  const components = claimedComponents(message, qui, deps.nowSeconds(), list(dessinee.body["components"])[0]);
+  await remplacerLaReponse(hook, "ticket pris", { ...dessinee, body: { ...dessinee.body, components } }, deps);
+  if (qui !== opener) await tellOpener(deps, hook, TICKET_MESSAGES.claimed(opener, qui), opener);
 }
 
 /**
@@ -1059,17 +1070,9 @@ async function openTicket(deps: Deps, hook: string, config: Extract<TicketAction
   const logged = await deps.discord("POST", `/channels/${config.journal}/messages`, { body: openLogMessage({ ...info, channel: channel.id, channelName, username: member.username }) });
   const logId = text(record(logged?.body)?.["id"]);
   const logMessage = ok(logged) && SNOWFLAKE.test(logId) ? logId : null;
-  // La vignette de la demande et les émojis des deux boutons, si le site et Discord les donnent ; sinon, le message part sans eux.
-  const [index, emojis] = await Promise.all([deps.commandes(), appEmojis(deps)]);
-  const look = { thumbnail: vignetteUrl(index, KINDS[config.kind].icone, TICKETS_SITE_URL), emojis: emojis ?? new Map<string, string>() };
-  const postWelcome = (body: Record<string, unknown>) => deps.discord("POST", `/channels/${channel.id}/messages`, { body });
-  let welcome = await postWelcome(welcomeMessage({ ...info, logMessage }, look));
-  // Refusé avec sa vignette ou ses émojis (400) : l'accueil repart sans eux, plutôt qu'un ticket annulé.
-  if (welcome?.status === 400 && (look.thumbnail !== null || [CLAIM_PIXEL, CLOSE_PIXEL].some((name) => look.emojis.has(name)))) {
-    deps.log("accueil d'un ticket : refusé avec sa vignette ou ses émojis (400), reposté sans");
-    welcome = await postWelcome(welcomeMessage({ ...info, logMessage }));
-  }
-  if (!ok(welcome)) {
+  const mien = await gauloisDUn(member.id, deps);
+  const welcome = await poster(channel.id, accueilDuTicket({ ...info, logMessage }, mien), deps);
+  if (!welcome) {
     await abandon(deps, channel.id, config.journal);
     // Le journal ne garde pas un ticket ouvert qui n'existe pas.
     if (logMessage) {
@@ -1078,16 +1081,26 @@ async function openTicket(deps: Deps, hook: string, config: Extract<TicketAction
     }
     return answer(deps, hook, TICKET_MESSAGES.cannotCreate);
   }
-  return answer(deps, hook, TICKET_MESSAGES.opened(channel.id));
+  const page: Page = { blocs: [imageDuTicket(config.kind, "Ouvert", mien), { texte: TICKET_MESSAGES.opened }, { boutons: [lien("Aller au ticket", lienDuSalon(deps.guildId, channel.id))] }] };
+  await remplacerLaReponse(hook, "ticket ouvert", await composer(page, deps), deps);
 }
 
-async function closeTicket(deps: Deps, hook: string, a: Extract<TicketAction, { action: "clore" }>, c: { channel: string; channelName: string; closer: string; reason: string }): Promise<void> {
+async function closeTicket(deps: Deps, hook: string, a: Extract<TicketAction, { action: "clore" }>, c: { channel: string; channelName: string; topic: string; closer: string; reason: string }): Promise<void> {
   const closedAt = deps.nowSeconds();
   const logged = await deps.discord("POST", `/channels/${a.journal}/messages`, {
     body: closeLogMessage({ channelName: c.channelName, opener: a.opener, closer: c.closer, openedAt: snowflakeSeconds(c.channel), closedAt, reason: c.reason, logMessage: a.logMessage, journal: a.journal }),
   });
   if (!ok(logged)) return answer(deps, hook, TICKET_MESSAGES.logFailed(a.journal));
-  await answer(deps, hook, TICKET_MESSAGES.closing(c.closer));
+  const kind = genreDuSalon({ name: c.channelName, topic: c.topic });
+  const [mien, guichet] = await Promise.all([gauloisDUn(a.opener, deps), lirePanneau("tickets", deps)]);
+  const page: Page = {
+    blocs: [
+      ...(kind ? [imageDuTicket(kind, "Fermé", mien)] : []),
+      { texte: `${TICKET_MESSAGES.closed}\n${TICKET_MESSAGES.closing(c.closer)}` },
+      ...(guichet ? [{ boutons: [lien("Ouvrir un autre ticket", lienDuSalon(deps.guildId, guichet.salon))] }] : []),
+    ],
+  };
+  await remplacerLaReponse(hook, "ticket fermé", await composer(page, deps), deps);
   await deps.sleep(CLOSE_DELAY_MS);
   const removed = await deps.discord("DELETE", `/channels/${c.channel}`, { reason: `Ticket fermé par ${c.closer}` });
   if (!ok(removed) && removed?.status !== 404) await answer(deps, hook, TICKET_MESSAGES.deleteFailed);

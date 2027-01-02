@@ -67,14 +67,33 @@ export const FEU_COMMAND = { name: "feu", type: 1, description: "Le grand feu du
 /** /macarte (docs/DIRECTION.md, « La commande /macarte ») : la carte du membre en GIF, celle de sa fiche, filmée par le site (`macarte.ts`). */
 export const MACARTE_COMMAND = { name: "macarte", type: 1, description: "Montrer à tous votre carte animée : votre Gaulois, votre bannière et votre finition" } as const;
 
-/** Le droit « Gérer les rôles » de Discord (1 << 28), en chiffres. */
-export const MANAGE_ROLES = "268435456";
-
 /**
- * /roles (docs/DIRECTION.md, « Les rôles sur Discord ») : poste le panneau des rôles dans le salon où on la tape. Discord ne
- * la propose qu'à qui a le droit « Gérer les rôles » (`default_member_permissions`), et la fonction serveur le vérifie aussi.
+ * /panneau (docs/direction/21-4-les-panneaux-des-salons.md) : pose ou rafraîchit un panneau dans le salon où on la tape. Pour
+ * qui peut « Gérer le serveur » (32) ; la fonction le vérifie aussi (`panneaux.ts`, dont un test compare la liste).
  */
-export const ROLES_COMMAND = { name: "roles", type: 1, description: "Poster ici le panneau des rôles, un bouton par rôle (encadrement)", default_member_permissions: MANAGE_ROLES } as const;
+export const PANNEAU_COMMAND = {
+  name: "panneau",
+  type: 1,
+  description: "Poser ici un panneau du robot, ou le remettre à jour (staff)",
+  default_member_permissions: "32",
+  options: [
+    {
+      // 3 : un texte, ici un choix.
+      type: 3,
+      name: "lequel",
+      description: "Le panneau à poser dans ce salon",
+      required: true,
+      choices: [
+        { name: "Mes rôles", value: "roles" },
+        { name: "Tickets", value: "tickets" },
+        { name: "Boosters", value: "boosters" },
+        { name: "Tournois OPL", value: "opl" },
+        { name: "Classement", value: "classement" },
+        { name: "Panel Staff", value: "panel" },
+      ],
+    },
+  ],
+} as const;
 
 /**
  * /tickets (docs/DIRECTION.md, « Les tickets d'assistance ») : pose le guichet des tickets dans le salon où elle est tapée.
@@ -93,12 +112,6 @@ export const TICKETS_COMMAND = {
     { type: 8, name: "encadrement", description: "Le rôle prévenu à chaque ticket, qui peut les prendre et les fermer", required: true },
   ],
 } as const;
-
-/**
- * /boosters (docs/direction/28-2-les-boosters-sur-discord.md) : pose dans le salon le panneau des boosters. Pour qui
- * peut « Gérer le serveur » (32) ; la fonction le vérifie aussi (`boosters.ts`).
- */
-export const BOOSTERS_COMMAND = { name: "boosters", type: 1, description: "Poser ici le panneau des boosters (équipe gauloise)", default_member_permissions: "32" } as const;
 
 /**
  * /bilan (docs/direction/21-2-le-bilan-du-serveur.md) : ce qui peut être amélioré sur le serveur Discord. Discord ne la montre
@@ -159,9 +172,10 @@ export const CONCOURS_COMMAND = {
  * Les commandes que le code a retirées : la fonction les efface du serveur du clan si elles y sont encore (`inscription.ts`).
  * Seules celles-ci : une autre commande que le code ne connaît pas reste où elle est. Les cinq commandes du coffre du druide,
  * arrêté sur décision du pilote du 19 novembre 2026 (« Le coffre du druide » de docs/DIRECTION.md) : /coffre, /perceurs, /indices,
- * /indice et /help, qui n'avait que la sous-commande « coffre ». Toutes des commandes « / » (type 1).
+ * /indice et /help, qui n'avait que la sous-commande « coffre ». Puis /roles et /boosters, remplacées le 2 janvier 2027 par
+ * /panneau. Toutes des commandes « / » (type 1).
  */
-export const RETIRED_COMMANDS = ["coffre", "perceurs", "indices", "indice", "help"] as const;
+export const RETIRED_COMMANDS = ["coffre", "perceurs", "indices", "indice", "help", "roles", "boosters"] as const;
 
 /** Les commandes du serveur du clan : la fonction les crée ou les remet à jour, chacune à part (`inscription.ts`). */
-export const COMMANDS = [CODE_COMMAND, FICHE_COMMAND, CLAN_COMMAND, RECORDS_COMMAND, CARTE_COMMAND, GUIDE_COMMAND, RIVAL_COMMAND, MOI_COMMAND, GAULOIS_COMMAND, FEU_COMMAND, MACARTE_COMMAND, ROLES_COMMAND, TICKETS_COMMAND, BOOSTERS_COMMAND, CONCOURS_COMMAND, BILAN_COMMAND, RANGER_COMMAND] as const;
+export const COMMANDS = [CODE_COMMAND, FICHE_COMMAND, CLAN_COMMAND, RECORDS_COMMAND, CARTE_COMMAND, GUIDE_COMMAND, RIVAL_COMMAND, MOI_COMMAND, GAULOIS_COMMAND, FEU_COMMAND, MACARTE_COMMAND, PANNEAU_COMMAND, TICKETS_COMMAND, CONCOURS_COMMAND, BILAN_COMMAND, RANGER_COMMAND] as const;

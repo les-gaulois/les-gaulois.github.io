@@ -1,14 +1,14 @@
 /** Les boosters sur Discord, côté robot : le panneau, ses boutons, le message privé du lundi et leurs images. */
 import { describe, expect, it } from "vitest";
 import { ecrirePng, lirePng } from "../../supabase/functions/code-discord/billets.ts";
-import { BOOSTERS_BOUTONS, BOOSTERS_EMOJIS, BOOSTERS_MAX, BOOSTERS_MESSAGES, boostersCommand, boostersInteraction, boostersMessage, confirmerMessage, etalMessage, gainMessage, lireBoosters, lireLeClic, lireMesBoosters, lireRappels, listeMessage, panneauMessage, RAPPEL, rappelMessage, rappelsTic, SORTES, titreDuRappel } from "../../supabase/functions/code-discord/boosters.ts";
+import { BOOSTERS_BOUTONS, BOOSTERS_MAX, BOOSTERS_MESSAGES, boostersInteraction, boostersMessage, confirmerMessage, etalMessage, gainMessage, lireBoosters, lireLaDemande, lireMesBoosters, lireRappels, listeMessage, pageDesBoosters, RAPPEL, rappelMessage, rappelsTic, SORTES, titreDuRappel } from "../../supabase/functions/code-discord/boosters.ts";
 import { TENUE_DE_DEPART } from "../../supabase/functions/code-discord/gaulois.ts";
 import { handle, parseCommandes, type Deps, type DiscordReply } from "../../supabase/functions/code-discord/index.ts";
-import { EMOJIS_DES_BOOSTERS } from "../../src/lib/emojis-discord";
 import { CARTE_D_OBJET, objetCard, objetsDesBoosters } from "../../src/lib/boosters-objets";
 import { NOMBRES_DES_RAPPELS, PANNEAU, PANNEAU_ALT, panneauCard, rappelCard } from "../../src/lib/boosters-discord";
 import { commandImages, commandIndex } from "../../src/lib/commandes-discord";
 import type { Measure } from "../../src/lib/gazette-image";
+import type { Page } from "../../supabase/functions/code-discord/reponses.ts";
 
 type Loose = Record<string, unknown>;
 const GUILD = "111111111111111111";
@@ -27,7 +27,8 @@ function monde(o: { rpc?: (name: string, args: Loose) => Loose | null; discord?:
     botId: APP,
     projectUrl: "https://abcdefghijklmnopqrst.supabase.co",
     nowSeconds: () => NOW,
-    rpc: async (name: string, args: Loose) => (vu.rpc.push({ name, args }), o.rpc?.(name, args) ?? null),
+    // Le Gaulois du joueur se lit à part, pour l'image : il n'est pas de la partie.
+    rpc: async (name: string, args: Loose) => (name === "discord_gaulois_de" ? null : (vu.rpc.push({ name, args }), o.rpc?.(name, args) ?? null)),
     discord: async (_m: string, path: string, call?: { body?: unknown; files?: unknown[] }) => (vu.discord.push({ path, body: (call?.body ?? {}) as Loose, files: call?.files?.length ?? 0 }), o.discord ? o.discord(path) : { status: 200, body: { id: SALON } }),
     webhook: async (_m: string, _p: string, call?: { body?: unknown }) => (vu.hooks.push(call?.body as Loose), { status: 200, body: null }),
     commandes: async () => (o.index === false ? null : { boosters: { image: "/commandes/boosters.png", alt: PANNEAU_ALT, gif: "/commandes/boosters.gif?v=aaaaaaaaaaaa" }, rappels: NOMBRES_DES_RAPPELS.map((nombre) => ({ nombre, image: `/commandes/rappel-${nombre}.png`, alt: "x" })), objets: { "tete/bob": { nom: "Bob", image: "/commandes/objet-tete-bob.png?v=aaaaaaaaaaaa" } }, emojis: [] }),
@@ -40,6 +41,8 @@ function monde(o: { rpc?: (name: string, args: Loose) => Loose | null; discord?:
   return { deps, vu, fini: () => Promise.all(vu.taches) };
 }
 const clic = (custom_id: string, o: Loose = {}) => ({ id: CLIC, type: 3, guild_id: GUILD, application_id: APP, token: "jeton", data: { custom_id }, member: { user: { id: JOUEUR } }, ...o });
+/** Tous les boutons d'une page, dans l'ordre. */
+const boutonsDe = (p: Page): Loose[] => p.blocs.flatMap((b) => ("boutons" in b ? [...b.boutons] : "bouton" in b ? [b.bouton] : [])) as Loose[];
 const corps = async (r: Response) => (await r.json()) as { type: number; data?: { content?: string; flags?: number } };
 const texte = (m: unknown) => JSON.stringify(m);
 const SEMAINE = { ok: true, tirage: "2026-12-29", or_billets: 5, boosters: [{ jour: "2026-12-24", ouvert: true, billets: 7, ticket_or: false }, { jour: "2026-12-25", ouvert: true, billets: 4, ticket_or: true }, { jour: "2026-12-26", ouvert: false, billets: null, ticket_or: null }] };
@@ -53,13 +56,12 @@ describe("tous les boosters", () => {
     const m = texte(listeMessage(mes, CLIC));
     for (const mot of ["Pass : 2", "Loterie : 3", "Surprise : 9", "Familiers : 1"]) expect(m).toContain(mot);
     expect(m).not.toContain("Statères :");
-    const tout = listeMessage({ ...mes, offerts: { surprise: 1, stateres: 1, familiers: 1, bannieres: 1, modeles: 1 } }, CLIC) as { components: { components: { type: number; components?: Loose[] }[] }[] };
-    const rangees = tout.components[0]!.components.filter((c) => c.type === 1).map((c) => c.components!);
-    expect(rangees.map((x) => x.length)).toEqual([5, 2]);
-    const ids = rangees.flat().map((b) => b["custom_id"] as string);
+    const tout = listeMessage({ ...mes, offerts: { surprise: 1, stateres: 1, familiers: 1, bannieres: 1, modeles: 1 } }, CLIC);
+    const ids = boutonsDe(tout).map((b) => b["custom_id"] as string);
+    expect(ids).toHaveLength(7);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id.length).toBeLessThanOrEqual(100);
-    expect(texte(listeMessage({ ...mes, pass: 0, loterie: 0, offerts: {} }, CLIC))).toContain("Tout est ouvert");
+    expect(texte(listeMessage({ ...mes, pass: 0, loterie: 0, offerts: {} }, CLIC))).toContain("Tu as tout ouvert.");
   });
   it("l'étal grise ce qui est trop cher, et ouvre d'abord un booster offert", () => {
     const m = texte(etalMessage(mes, CLIC));
@@ -67,25 +69,26 @@ describe("tous les boosters", () => {
     expect(m).toContain('"label":"Uniques : 1\u00a0600","custom_id":"boosters:choix:modeles","disabled":true');
     expect(m).toContain('"label":"Cadres : 400","custom_id":"boosters:choix:cadres"}');
     expect(m).toContain("En gris : pas assez de statères.");
-    expect(texte(confirmerMessage(mes, "cadres", CLIC))).toContain("Booster des cadres pour 400 statères ?\\nIl t'en restera 840.");
+    expect(texte(confirmerMessage(mes, "cadres", CLIC))).toContain("Booster des cadres. Il t'en restera **840**.");
     expect(texte(confirmerMessage(mes, "modeles", CLIC))).not.toContain("boosters:paie");
   });
   it("dit ce que le booster a donné : un double, des statères, une part rendue, un palier, un objet sans image", () => {
     const objets = { "tete/bob": { nom: "Bob", image: "/commandes/objet-tete-bob.png?v=aaaaaaaaaaaa" } };
     expect(texte(gainMessage(GAIN, CLIC, objets))).toContain("Tu l'avais déjà");
     expect(texte(gainMessage(GAIN, CLIC, objets))).toContain("Bob, commun.");
-    expect(texte(gainMessage({ ...GAIN, sorte: "stateres", gain: { stateres: 60, rendu: false } }, CLIC, objets))).toContain("## 60 statères");
+    expect(texte(gainMessage({ ...GAIN, sorte: "stateres", gain: { stateres: 60, rendu: false } }, CLIC, objets))).toContain("**60 statères**");
     expect(texte(gainMessage({ ...GAIN, sorte: "modeles", gain: { stateres: 480, rendu: true } }, CLIC, objets))).toContain("rend une part de son prix");
     expect(texte(gainMessage({ ...GAIN, sorte: "pass", palier: 30, insigne: true }, CLIC, objets))).toContain("Booster du pass, palier 30");
     expect(texte(gainMessage(GAIN, CLIC, {}))).toContain("dans ton vestiaire");
   });
   it("n'accepte que les boutons connus, bien formés", () => {
-    for (const bon of ["boosters:liste", "boosters:etal", `boosters:ouvre:pass:${CLIC}`, "boosters:choix:effets", `boosters:paie:modeles:1600:${CLIC}`]) expect(lireLeClic(bon), bon).not.toBeNull();
-    for (const faux of ["boosters:ouvre:pass", `boosters:paie:pass:200:${CLIC}`, `boosters:paie:surprise:0:${CLIC}`, "boosters:choix:toString", "boosters:choix:loterie", `boosters:ouvre:surprise:${CLIC}:x`]) expect(lireLeClic(faux), faux).toBeNull();
+    for (const bon of ["boosters:liste", "boosters:etal", `boosters:ouvre:pass:${CLIC}`, "boosters:choix:effets", `boosters:paie:modeles:1600:${CLIC}`]) expect(lireLaDemande(bon), bon).not.toBeNull();
+    for (const faux of ["boosters:ouvre:pass", `boosters:paie:pass:200:${CLIC}`, `boosters:paie:surprise:0:${CLIC}`, "boosters:choix:toString", "boosters:choix:loterie", `boosters:ouvre:surprise:${CLIC}:x`]) expect(lireLaDemande(faux), faux).toBeNull();
   });
-  it("chaque bouton a son petit paquet, déposé chez Discord", () => {
-    expect(EMOJIS_DES_BOOSTERS.map((e) => e.name).sort()).toEqual([...BOOSTERS_EMOJIS].sort());
-    for (const e of BOOSTERS_EMOJIS) expect(e).toMatch(/^[a-z_]{2,32}$/);
+  it("chaque réponse a son image, le panneau aussi", () => {
+    const images = (p: Page) => p.blocs.filter((b) => "image" in b).length;
+    const objets = { "tete/bob": { nom: "Bob", image: "/commandes/objet-tete-bob.png?v=aaaaaaaaaaaa" } };
+    for (const page of [pageDesBoosters(), listeMessage(mes, CLIC), listeMessage({ ...mes, pass: 0, loterie: 0, offerts: {} }, CLIC), etalMessage(mes, CLIC), confirmerMessage(mes, "cadres", CLIC), gainMessage(GAIN, CLIC, objets), boostersMessage(lireBoosters(SEMAINE)!)]) expect(images(page)).toBe(1);
     expect(Object.keys(SORTES)).toHaveLength(8);
   });
 });
@@ -93,10 +96,9 @@ describe("tous les boosters", () => {
 describe("les billets montrés au joueur", () => {
   it("compte les billets ouverts, ticket d'or compris, et ne dit rien du booster fermé", () => {
     const m = texte(boostersMessage(lireBoosters(SEMAINE)!));
-    expect(m).toContain("## 16 billets pour mardi\\njeudi : **7 billets**\\nvendredi : **9 billets**, ticket d'or !\\nsamedi : fermé");
+    expect(m).toContain("**16 billets pour mardi**\\njeudi : **7 billets**\\nvendredi : **9 billets**, ticket d'or !\\nsamedi : fermé");
     expect(m).toContain(BOOSTERS_BOUTONS.suite);
     expect(m).toContain("/village#sentier");
-    expect((boostersMessage(lireBoosters(SEMAINE)!)["flags"] as number) & 64).toBe(64);
   });
   it("n'offre plus d'ouvrir quand tout est ouvert, ni sans booster", () => {
     const ouverts = { ...SEMAINE, boosters: SEMAINE.boosters.slice(0, 1) };
@@ -134,7 +136,7 @@ describe("les boutons", () => {
     await boostersInteraction(clic(oui), NOW, deps);
     await fini();
     expect(vu.rpc[1]?.args).toEqual({ p_discord_id: JOUEUR, p_sorte: "cadres", p_prix: 400, p_cle: CLIC });
-    expect(texte(vu.hooks[1])).toContain("Acheter un autre booster");
+    expect(texte(vu.hooks[1])).toContain("Acheter encore");
   });
   it("une réponse perdue garde le même bouton, avec la même clé : rien ne se paie deux fois", async () => {
     const { deps, vu, fini } = monde({ rpc: () => null });
@@ -158,11 +160,11 @@ describe("les boutons", () => {
     await fini();
     expect(vu.rpc.map((r) => r.args["p_actif"])).toEqual([true, false]);
     expect(vu.rpc[0]?.args["p_reveil"]).toBe("https://abcdefghijklmnopqrst.supabase.co/functions/v1/code-discord/rappels/tic");
-    expect(texte(vu.hooks)).toContain("C'est noté");
-    expect(texte(vu.hooks)).toContain("C'est arrêté");
+    expect(texte(vu.hooks)).toContain("tu reçois un message privé");
+    expect(texte(vu.hooks)).toContain("Tu ne recevras plus de message.");
   });
   it("dit pourquoi quand le compte ne peut pas, et ne fait rien d'un clic tardif ou d'un autre serveur", async () => {
-    for (const [error, mot] of [["no_account", BOOSTERS_MESSAGES.noAccount], ["solde_insuffisant", BOOSTERS_MESSAGES.solde.split("\n")[1]!], ["mode_god", "mode d'essai"], ["no_gaulois", BOOSTERS_MESSAGES.noGaulois], ["not_validated", BOOSTERS_MESSAGES.notValidated], ["autre", BOOSTERS_MESSAGES.down]] as const) {
+    for (const [error, mot] of [["no_account", BOOSTERS_MESSAGES.noAccount], ["solde_insuffisant", BOOSTERS_MESSAGES.solde], ["mode_god", "mode d'essai"], ["no_gaulois", BOOSTERS_MESSAGES.noGaulois], ["not_validated", BOOSTERS_MESSAGES.notValidated], ["autre", BOOSTERS_MESSAGES.down]] as const) {
       const { deps, vu, fini } = monde({ rpc: () => ({ ok: false, error }) });
       await boostersInteraction(clic(BOOSTERS_BOUTONS.ouvrir), NOW, deps);
       await fini();
@@ -173,47 +175,6 @@ describe("les boutons", () => {
     expect((await corps(await boostersInteraction(clic(BOOSTERS_BOUTONS.ouvrir, { guild_id: SALON }), NOW, deps))).data?.content).toBe(BOOSTERS_MESSAGES.wrongPlace);
     expect((await corps(await boostersInteraction(clic("boosters:autre"), NOW, deps))).data?.content).toBe(BOOSTERS_MESSAGES.wrongPlace);
     expect(vu.rpc).toEqual([]);
-  });
-});
-
-describe("/boosters", () => {
-  const commande = (permissions = "32") => ({ type: 2, guild_id: GUILD, channel_id: SALON, application_id: APP, token: "jeton", data: { name: "boosters" }, member: { user: { id: JOUEUR }, permissions } });
-  it("pose le panneau, l'image jointe", async () => {
-    const { deps, vu, fini } = monde({ rpc: () => ({ ok: false, error: "invalid_request" }) });
-    expect((await corps(await boostersCommand(commande(), NOW, deps))).type).toBe(5);
-    await fini();
-    expect(vu.discord.at(-1)).toEqual({ path: `/channels/${SALON}/messages`, body: panneauMessage(PANNEAU_ALT), files: 1 });
-    for (const mot of ["Ouvrir mes boosters", "Acheter un booster", "Me prévenir en privé"]) expect(texte(vu.discord.at(-1))).toContain(mot);
-    expect(vu.hooks[0]?.["content"]).toBe(BOOSTERS_MESSAGES.posted);
-  });
-  it("pose le GIF quand il se lit, et l'image fixe si Discord n'en veut pas", async () => {
-    const GIF = new Uint8Array([71, 73, 70, 56]);
-    const rpc = () => ({ ok: false, error: "invalid_request" });
-    const envois = (vu: { discord: { path: string; body: Loose }[] }) => vu.discord.filter((x) => x.path.endsWith("/messages")).map((x) => x.body);
-    const bon = monde({ rpc, gif: GIF });
-    await boostersCommand(commande(), NOW, bon.deps);
-    await bon.fini();
-    expect(envois(bon.vu)).toEqual([panneauMessage(PANNEAU_ALT, "boosters.gif")]);
-    const lourd = monde({ rpc, gif: GIF, discord: (() => { let n = 0; return (path: string) => ({ status: path.endsWith("/messages") && n++ === 0 ? 413 : 200, body: {} }) as DiscordReply; })() });
-    await boostersCommand(commande(), NOW, lourd.deps);
-    await lourd.fini();
-    expect(envois(lourd.vu)).toEqual([panneauMessage(PANNEAU_ALT, "boosters.gif"), panneauMessage(PANNEAU_ALT)]);
-    expect(lourd.vu.hooks[0]?.["content"]).toBe(BOOSTERS_MESSAGES.posted);
-  });
-  it("si Discord ne répond pas, ne poste rien d'autre et le dit", async () => {
-    const m = monde({ rpc: () => ({ ok: false, error: "invalid_request" }), gif: new Uint8Array([71, 73, 70, 56]), discord: (path) => (path.endsWith("/messages") ? null : { status: 200, body: {} }) });
-    await boostersCommand(commande(), NOW, m.deps);
-    await m.fini();
-    expect(m.vu.discord.filter((x) => x.path.endsWith("/messages"))).toHaveLength(1);
-    expect(m.vu.hooks[0]?.["content"]).toBe(BOOSTERS_MESSAGES.muet);
-  });
-  it("refuse qui ne gère pas le serveur, et ne pose rien sans la migration", async () => {
-    const { deps, vu, fini } = monde();
-    expect((await corps(await boostersCommand(commande("0"), NOW, deps))).data?.content).toBe(BOOSTERS_MESSAGES.notStaff);
-    await boostersCommand(commande(), NOW, deps);
-    await fini();
-    expect(vu.discord).toEqual([]);
-    expect(vu.hooks[0]?.["content"]).toBe(BOOSTERS_MESSAGES.noServer);
   });
 });
 

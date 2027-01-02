@@ -146,9 +146,9 @@ const passe = (r: DiscordReply | null): boolean => r !== null && r.status >= 200
 /** Pour modifier un message : Discord n'accepte pas d'y changer l'arrivée silencieuse ni qui le voit. */
 const pourModifier = ({ body, files }: Message): { body: Loose; files: DiscordFile[]; timeoutMs: number } => ({ body: { ...body, flags: COMPONENTS_V2 }, files, timeoutMs: DELAI_D_ENVOI_MS });
 
-/** Poste une page dans un salon. Le numéro du message, ou `null` et la raison au journal (`Deps.discord`). */
-export async function poster(salon: string, page: Page, deps: Deps): Promise<string | null> {
-  const m = await composer(page, deps);
+/** Poste une page dans un salon, ou un message déjà composé, pour n'en dessiner qu'un quand il part à plusieurs. Son numéro, ou `null`. */
+export async function poster(salon: string, page: Page | Message, deps: Deps): Promise<string | null> {
+  const m = "body" in page ? page : await composer(page, deps);
   const r = await deps.discord("POST", `/channels/${salon}/messages`, { body: m.body, files: m.files, timeoutMs: DELAI_D_ENVOI_MS });
   const numero = passe(r) ? record(r?.body)?.["id"] : null;
   return typeof numero === "string" ? numero : null;
@@ -161,7 +161,7 @@ export async function modifier(salon: string, message: string, page: Page, deps:
 }
 
 /** Un message privé au joueur. `false` s'il les refuse, ou si Discord ne répond pas. */
-export async function ecrireEnPrive(joueur: string, page: Page, deps: Deps): Promise<boolean> {
+export async function ecrireEnPrive(joueur: string, page: Page | Message, deps: Deps): Promise<boolean> {
   const salon = record((await deps.discord("POST", "/users/@me/channels", { body: { recipient_id: joueur } }))?.body)?.["id"];
   return typeof salon === "string" && (await poster(salon, page, deps)) !== null;
 }
@@ -242,6 +242,9 @@ export function lireLeClic(interaction: Loose): Clic | null {
   };
 }
 
+/** Les options d'une commande « / », telles que Discord les envoie. */
+export const optionsDe = (interaction: Loose): Loose[] => listeDe(record(interaction["data"])?.["options"]);
+
 const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json; charset=utf-8" } });
 
 /** Un mot pour lui seul, tout de suite : seulement pour un refus, une réponse a son image. */
@@ -250,22 +253,26 @@ export const direSeul = (texte: string): Response => json({ type: 4, data: { con
 /** Ouvre une fenêtre à remplir. À faire dans les trois secondes, sans attente avant. */
 export const ouvrirFenetre = (id: string, titre: string, components: readonly Loose[]): Response => json({ type: 9, data: { custom_id: id, title: [...titre].slice(0, 45).join(""), components } });
 
-async function remplacer(clic: Clic, page: Page, prive: boolean, deps: Deps): Promise<void> {
-  const chemin = `/webhooks/${clic.application}/${encodeURIComponent(clic.jeton)}/messages/@original`;
-  const m = await composer(page, deps, { prive });
-  const call = { body: { ...m.body, flags: COMPONENTS_V2 }, files: m.files, timeoutMs: DELAI_D_ENVOI_MS };
+/** Remplace la réponse d'attente d'une interaction. `hook` : son adresse chez Discord ; `quoi` commence la ligne du journal. */
+export async function remplacerLaReponse(hook: string, quoi: string, message: Message, deps: Deps): Promise<void> {
+  const chemin = `${hook}/messages/@original`;
+  const call = pourModifier(message);
   let fait = await deps.webhook("PATCH", chemin, call);
+  // Discord ne connaissait pas encore la réponse d'attente, ou n'a pas répondu : une seconde fois, une seconde plus tard.
   if (!fait || fait.status === 404 || fait.status >= 500) {
     await deps.sleep(1000);
     fait = await deps.webhook("PATCH", chemin, call);
   }
-  if (!passe(fait)) deps.log(`réponse à « ${clic.id.split(":").slice(0, 2).join(":")} » : ${fait ? fait.status : "Discord ne répond pas"}`);
+  if (!passe(fait)) deps.log(`${quoi} : la réponse n'a pas pu être remplacée (${fait ? fait.status : "Discord ne répond pas"})`);
 }
+const hookDe = (clic: Clic): string => `/webhooks/${clic.application}/${encodeURIComponent(clic.jeton)}`;
+/** Le début d'un numéro de bouton, pour le journal : jamais ce qui suit, où peut être un joueur. */
+const debutDe = (clic: Clic): string => `« ${clic.id.split(":").slice(0, 2).join(":")} »`;
 
 /** Un message de plus, pour lui seul, après la première réponse. */
 export async function ajouterPourLui(clic: Clic, page: Page, deps: Deps): Promise<boolean> {
   const m = await composer(page, deps, { prive: true });
-  return passe(await deps.webhook("POST", `/webhooks/${clic.application}/${encodeURIComponent(clic.jeton)}`, { body: m.body, files: m.files, timeoutMs: DELAI_D_ENVOI_MS }));
+  return passe(await deps.webhook("POST", hookDe(clic), { body: m.body, files: m.files, timeoutMs: DELAI_D_ENVOI_MS }));
 }
 
 export const PANNE: Page = { blocs: [{ texte: "Ça n'a pas marché, et rien n'a changé. Réessaie dans un moment." }] };
@@ -282,10 +289,10 @@ export function repondre(clic: Clic, ou: "seul" | "place", faire: () => Promise<
   deps.background(
     faire()
       .catch((e: unknown) => {
-        deps.log(`« ${clic.id.split(":").slice(0, 2).join(":")} » : ${e instanceof Error ? e.message : String(e)}`);
+        deps.log(`${debutDe(clic)} : ${e instanceof Error ? e.message : String(e)}`);
         return ou === "seul" ? PANNE : null;
       })
-      .then((page) => (page ? remplacer(clic, page, ou === "seul", deps) : undefined)),
+      .then(async (page) => (page ? remplacerLaReponse(hookDe(clic), debutDe(clic), await composer(page, deps), deps) : undefined)),
   );
   return json(ou === "seul" ? { type: 5, data: { flags: EPHEMERE } } : { type: 6 });
 }

@@ -15,11 +15,10 @@ export {
   FICHE_COMMAND,
   GAULOIS_COMMAND,
   GUIDE_COMMAND,
-  MANAGE_ROLES,
   MOI_COMMAND,
+  PANNEAU_COMMAND,
   RECORDS_COMMAND,
   RIVAL_COMMAND,
-  ROLES_COMMAND,
   TICKETS_COMMAND,
 } from "../../supabase/functions/code-discord/definitions";
 

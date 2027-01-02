@@ -26,9 +26,10 @@
  * le site dessine à chaque construction, lue dans `/commandes.json` (`src/lib/commandes-discord.ts`) ; /moi demande au
  * serveur le pseudo du membre validé lié au Discord de qui la tape (`discord_moi`, clé de service), puis montre sa fiche.
  *
- * Et au panneau des rôles (« Les rôles sur Discord ») : /roles, réservée à qui peut gérer les rôles, poste dans le salon
- * l'image du panneau et ses boutons ; chaque bouton donne son rôle au membre qui clique, ou le lui retire, et le lui dit à lui
- * seul. Seuls les rôles écrits ici (`PANEL_ROLES`) se donnent. Il y faut le jeton du robot (`BOT_TOKEN_SECRET`).
+ * Et aux panneaux des salons (`panneaux.ts`) : /panneau en pose un, réservée à qui peut gérer le serveur, et /ranger les
+ * pose tous. Les rôles (`roles.ts`), les boosters (`boosters.ts`), les tickets, opl (`opl.ts`) et les autres ont chacun leur
+ * fichier ; leurs messages et leurs images viennent de `reponses.ts` et d'`atelier/`. Il y faut le jeton du robot
+ * (`BOT_TOKEN_SECRET`). La porte `POST …/code-discord/salons/tic` est leur réveil, une fois par minute.
  *
  * Et aux tickets d'assistance (« Les tickets d'assistance », `tickets.ts`) : /tickets pose le guichet, ses boutons et ses
  * formulaires ouvrent un salon privé par demande, puis le ferment, avec le même jeton (`deps.discord`).
@@ -38,7 +39,7 @@
  * robot. Et `GET …/code-discord/concours/billet/17.png` (ou `gagnant`) donne à Discord l'image d'un billet de la tombola,
  * sans secret ni donnée : un numéro posé sur le fond que publie le site (`billets.ts`).
  *
- * Et aux boosters (« Les boosters sur Discord », `boosters.ts`) : /boosters pose leur panneau ; la porte
+ * Et aux boosters (« Les boosters sur Discord », `boosters.ts`) : la porte
  * `POST …/code-discord/rappels/tic`, que la base réveille le lundi soir, envoie le message privé de qui l'a demandé.
  *
  * Et au marché des Gaulois (`marche.ts`) : `POST …/code-discord/marche/annonce`, avec la clé de service, poste une image par
@@ -62,7 +63,7 @@
  * (`verify_jwt = false`, `supabase/config.toml`) : Discord n'en envoie pas, et la fonction vérifie elle-même chaque appel.
  * Elle ne note jamais un code, une adresse ni un jeton dans ses journaux.
  *
- * Entre autres fichiers, `index.ts`, `tickets.ts`, `concours.ts`, `marche.ts`, `billets.ts`, `emojis.ts`, `definitions.ts` et `inscription.ts`,
+ * Entre autres fichiers, `index.ts`, `tickets.ts`, `concours.ts`, `marche.ts`, `billets.ts`, `definitions.ts` et `inscription.ts`,
  * que la commande `supabase functions deploy` envoie ensemble ; les tests du dépôt les lisent avec Node
  * (`tests/unit/code-discord.test.ts`, `tests/unit/tickets-discord.test.ts`, `tests/unit/concours-discord.test.ts`,
  * `tests/unit/billets-tombola.test.ts`, `tests/unit/emojis-discord.test.ts`, `tests/unit/inscription-commandes.test.ts`).
@@ -71,7 +72,13 @@ import { newSyncState, syncCommands, type SyncState } from "./inscription.ts";
 import { RETIRED_COMMANDS } from "./definitions.ts";
 import { lirePaysage, type NomDePaysage, type Paysage } from "./atelier/paysage.ts";
 
-import { BOOSTERS_COMMAND_NAME, BOOSTERS_PREFIX, boostersCommand, boostersInteraction, RAPPELS_TIC, rappelsTic } from "./boosters.ts";
+import { BOOSTERS_PREFIX, boostersInteraction, RAPPELS_TIC, rappelsTic } from "./boosters.ts";
+import { ROLES_PREFIX, rolesInteraction } from "./roles.ts";
+import { OPL_PREFIX, oplInteraction } from "./opl.ts";
+import { PANNEAU_COMMAND_NAME, panneauCommand, SALONS_TIC, salonsTic } from "./panneaux.ts";
+import { CLASSEMENT_PATH, PREFIXE as CLASSEMENT_PREFIX, classementInteraction, parseClassement, type Classement } from "./classement.ts";
+import { PREFIXE as PANEL_PREFIX, panelInteraction } from "./panel.ts";
+import { lireLeClic } from "./reponses.ts";
 import { BILAN_COMMAND_NAME, BILAN_PREFIX, bilanCommand, bilanInteraction } from "./bilan.ts";
 import { RANGER_COMMAND_NAME, RANGER_PREFIX, rangerCommand, rangerInteraction } from "./ranger.ts";
 import { TICKET_PREFIX, TICKETS_COMMAND_NAME, ticketInteraction, ticketsCommand } from "./tickets.ts";
@@ -80,7 +87,6 @@ import { MARCHE_PREFIX, marcheAnnonce, marcheInteraction, marcheTic } from "./ma
 import { SUIVI_PREFIX, suiviBilan, suiviDossier, suiviInteraction } from "./suivi.ts";
 import { DIRECTION_TIC, directionTic } from "./direction.ts";
 import { lirePasserelle, VOCAUX_TIC, vocauxTic, type Prise } from "./vocaux.ts";
-import { buttonEmoji, ensureEmojis, vignetteUrl, type EmojiIds } from "./emojis.ts";
 import { decrireGaulois, decrireLaScene, lireTenue, pngDuGaulois, type Tenue } from "./gaulois.ts";
 import { insignesDeLaScene } from "./insignes.ts";
 import { familierAPoser } from "./familiers/familier.ts";
@@ -206,6 +212,8 @@ export interface Deps {
   /** Les fiches que publie le site (`FICHES_URL`), ou `null` s'il ne répond pas et qu'il ne reste aucune lecture de moins de deux heures. */
   fiches(): Promise<FicheList | null>;
   /** L'index des commandes que publie le site (`COMMANDES_URL`), aux mêmes conditions que les fiches. */
+  /** Les joueurs du classement (`classement.ts`), publiés par le site. */
+  classement?(): Promise<Classement | null>;
   commandes(): Promise<CommandIndex | null>;
   /** Une image PNG du site, par son chemin : ses octets, ou `null` si le site ne la donne pas. */
   siteImage(path: string): Promise<Uint8Array<ArrayBuffer> | null>;
@@ -650,7 +658,7 @@ export interface CommandIndex {
   rappels?: (PanelEntry & { nombre: number })[];
   /** Les objets que donnent les boosters, par « genre/objet » : leur nom et l'adresse de leur image (`boosters.ts`). */
   objets?: Record<string, { nom: string; image: string }>;
-  /** Les émojis du robot, que la fonction dépose chez Discord (`ensureEmojis`) : leur nom et l'adresse de leur PNG. */
+  /** Les émojis du robot, que la fonction déposait chez Discord avant les panneaux refaits : leur nom et l'adresse de leur PNG. */
   emojis: IconImage[];
   /** Les vignettes des rôles et des demandes de ticket : le nom de l'icône et l'adresse de son PNG. */
   vignettes: IconImage[];
@@ -1056,417 +1064,6 @@ async function robotRoute(name: string, interaction: Record<string, unknown>, da
   }
 }
 
-/* ---------- Les rôles du serveur : /roles et les boutons du panneau ---------- */
-
-/** La commande qui poste le panneau des rôles dans le salon où on la tape. `definitions.ts` la décrit ; la fonction la crée. */
-export const ROLES_COMMAND = "roles";
-/** Le début du numéro de chaque bouton du panneau, suivi du rôle (« roles:tournois ») ou de `ROLE_SHOW`. */
-export const ROLE_BUTTON = "roles:";
-/** « Mes rôles », bouton des panneaux postés avant le 27 décembre 2026 : il montre encore ses rôles au membre qui clique. */
-export const ROLE_SHOW = "voir";
-/** L'image du panneau, jointe au message : Discord la garde, et le panneau ne dépend plus du site. */
-export const PANEL_FILE = "roles.png";
-/** La même, animée (`src/lib/roles-gif.ts`) : c'est elle qui part, l'image fixe en secours. */
-export const PANEL_GIF = "roles.gif";
-/** Le GIF pèse près d'un mégaoctet : Discord a plus de temps pour le recevoir. */
-const PANEL_TIMEOUT_MS = 25_000;
-/** Ce que le journal des actions du serveur écrit à côté de chaque rôle donné ou retiré. */
-export const ROLE_AUDIT_REASON = "Panneau des rôles : clic du membre";
-
-/**
- * Les rôles que donnent et retirent les boutons du panneau, et eux seuls : leur numéro est écrit ici, côté serveur, jamais lu
- * dans le bouton ni dans un fichier du site. Numéros donnés par le pilote le 12 novembre 2026. Le nom est celui du bouton ;
- * `pixel`, l'émoji du robot sur ce bouton (`emojis.ts`), et `icone`, sa vignette ; `emoji`, l'émoji ordinaire qui le
- * remplace tant que celui du robot n'est pas déposé ; `style`, la couleur du bouton chez Discord (1 bleu, 2 gris, 3 vert,
- * 4 rouge), celle de son étendard sur le GIF ; `marge`, voir `buttonLabel`. L'image du panneau (`src/lib/roles-discord.ts`) écrit les mêmes noms
- * dans le même ordre, avec les mêmes icônes : un test le vérifie.
- */
-export const PANEL_ROLES: readonly { key: string; id: string; label: string; emoji: string; pixel: string; icone: string; style: 1 | 2 | 3 | 4; marge: string }[] = [
-  { key: "rassemblement", id: "1353811132766224414", label: "Rassemblement", emoji: String.fromCodePoint(0x1f4ef), pixel: "gal_role_cor", icone: "cor", style: 4, marge: "" },
-  { key: "giveaway", id: "1358882521986629793", label: "Giveaway", emoji: String.fromCodePoint(0x1f381), pixel: "gal_role_cadeau", icone: "cadeau", style: 3, marge: String.fromCodePoint(0x2800, 0x2002, 0x2006) },
-  { key: "tournois", id: "1516822966845968507", label: "Tournois", emoji: String.fromCodePoint(0x2694, 0xfe0f), pixel: "gal_role_epees", icone: "epees", style: 2, marge: String.fromCodePoint(0x2800, 0x2002, 0x2004) },
-  { key: "membre", id: "1350921119871402166", label: "Membre GAL", emoji: String.fromCodePoint(0x1f6e1, 0xfe0f), pixel: "gal_role_bouclier", icone: "bouclier", style: 1, marge: String.fromCodePoint(0x2800) },
-];
-/**
- * Le nom d'un bouton, élargi des deux côtés d'espaces invisibles pour que les quatre boutons aient à peu près la largeur de
- * « Rassemblement », chacun sous son étendard (demande du pilote, 27 décembre 2026). Discord retire les espaces ordinaires
- * aux bouts d'un nom : le premier et le dernier signe sont donc le braille vide, que Discord garde. Réglé sur une
- * capture du pilote : la ligne a 600 pixels, écarts de 8 compris, et un pixel de trop envoie le dernier bouton dessous.
- * D'où des noms un peu plus étroits que « Rassemblement » (144), pour un total d'environ 595.
- */
-export const buttonLabel = ({ label, marge }: { label: string; marge: string }): string => `${marge}${label}${[...marge].reverse().join("")}`;
-/** Tous les émojis du panneau, déposés avant qu'il parte. */
-export const PANEL_EMOJIS: readonly string[] = PANEL_ROLES.map((role) => role.pixel);
-/** Le bord des cartes que voit le membre qui clique : le bleu du site, comme les tickets. */
-const CARD_ACCENT = 0x0b5fff;
-
-const SNOWFLAKE = /^[0-9]{17,20}$/;
-
-/** Les droits de Discord dont le panneau a besoin. */
-const RIGHTS = {
-  administrator: 1n << 3n,
-  viewChannel: 1n << 10n,
-  sendMessages: 1n << 11n,
-  attachFiles: 1n << 15n,
-  manageRoles: 1n << 28n,
-} as const;
-
-/** Ce qu'il faut au robot dans le salon pour y poster le panneau, et le nom de chaque droit dans Discord en français. */
-export const PANEL_RIGHTS: readonly { bit: bigint; label: string }[] = [
-  { bit: RIGHTS.viewChannel, label: "Voir le salon" },
-  { bit: RIGHTS.sendMessages, label: "Envoyer des messages" },
-  { bit: RIGHTS.attachFiles, label: "Joindre des fichiers" },
-];
-
-/** Un champ de droits de Discord, écrit en chiffres ; aucun droit s'il ne l'est pas. */
-export const permissionBits = (value: unknown): bigint => (typeof value === "string" && /^[0-9]{1,30}$/.test(value) ? BigInt(value) : 0n);
-
-/** Un administrateur a tous les droits. */
-const allows = (granted: bigint, bit: bigint): boolean => (granted & RIGHTS.administrator) !== 0n || (granted & bit) !== 0n;
-
-const mention = (id: string): string => `<@&${id}>`;
-const quoted = (labels: readonly string[]): string => labels.map((label) => `« ${label} »`).join(", ");
-
-/** Un rôle changé : le titre de la carte, puis ce que fera le clic suivant. Le texte de secours dit les mêmes mots. */
-const ROLE_CHANGE = {
-  added: { title: (id: string): string => `Rôle ajouté : ${mention(id)}`, next: "Un second clic sur le même bouton le retire." },
-  removed: { title: (id: string): string => `Rôle retiré : ${mention(id)}`, next: "Un clic sur le même bouton le redonne." },
-} as const;
-
-export const ROLE_MESSAGES = {
-  wrongPlace: "Ces boutons ne servent que sur le serveur Discord du clan.",
-  commandWrongPlace: "Tapez /roles dans un salon du serveur Discord du clan.",
-  oldButton: "Ce bouton ne sert plus : l'encadrement peut reposter le panneau avec /roles.",
-  notReady: "Les boutons des rôles ne sont pas encore branchés : l'encadrement finit leur installation.",
-  added: (id: string): string => `${ROLE_CHANGE.added.title(id)}. ${ROLE_CHANGE.added.next}`,
-  removed: (id: string): string => `${ROLE_CHANGE.removed.title(id)}. ${ROLE_CHANGE.removed.next}`,
-  held: (ids: readonly string[]): string => (ids.length === 0 ? "Vous n'avez aucun rôle du panneau." : `Vos rôles du panneau : ${ids.map(mention).join(", ")}.`),
-  noRight: (id: string): string => `Le robot n'a pas le droit de donner ${mention(id)}. Prévenez l'encadrement : il lui faut le droit « Gérer les rôles », et un rôle placé plus haut que celui-ci dans la liste des rôles.`,
-  badToken: "Le robot ne peut plus donner de rôles : son jeton a changé. Prévenez l'encadrement.",
-  unknownRole: "Ce rôle n'existe plus sur le serveur. Prévenez l'encadrement.",
-  busy: "Discord demande d'attendre un peu : réessayez dans quelques secondes.",
-  down: "Discord ne répond pas pour l'instant : réessayez dans un moment.",
-  /** Discord n'a pas répondu à temps : le rôle a pu changer quand même. Recliquer tout de suite pourrait le défaire. */
-  unsure: "Discord n'a pas répondu à temps : le rôle a peut-être changé. Vérifiez vos rôles sur votre profil avant de recliquer.",
-  /** Le clic est arrivé après les trois secondes de Discord, qui a déjà affiché un échec : rien n'est changé. */
-  late: "Le clic est arrivé trop tard : rien n'a changé. Recliquez.",
-  wrongBot: "Les boutons des rôles sont mal branchés : prévenez l'encadrement.",
-  notStaff: "Seul l'encadrement, avec le droit « Gérer les rôles », peut poster le panneau des rôles.",
-  noToken: `Le robot n'a pas encore son jeton dans Supabase (secret ${BOT_TOKEN_SECRET}) : le panneau ne peut pas partir.`,
-  otherBotToken: `Le jeton du secret ${BOT_TOKEN_SECRET} n'est pas celui de « Le Gaulois » : recollez celui de « Le Gaulois » (portail développeur, onglet Bot), puis relancez /roles.`,
-  postForbidden: (code: string): string => `Discord refuse au robot de poster dans ce salon${code}, alors qu'il en a les droits : regardez si le salon n'est pas un fil fermé, ou si une permission du robot n'y est pas refusée ailleurs, puis relancez /roles.`,
-  channelRights: (labels: readonly string[]): string =>
-    `Il manque au robot, dans ce salon : ${quoted(labels)}. ${labels.length > 1 ? "Donnez-les-lui" : "Donnez-le-lui"} (Modifier le salon, puis Permissions), puis relancez /roles.`,
-  noImage: "L'image du panneau ne se lit pas sur le site pour l'instant : relancez /roles dans un moment.",
-  postToken: `Discord ne reconnaît pas le jeton du robot : recollez-le dans Supabase (secret ${BOT_TOKEN_SECRET}), puis relancez /roles.`,
-  postBusy: "Discord demande d'attendre : relancez /roles dans une minute.",
-  postRefused: (status: number): string => `Discord a refusé le panneau, avec le code d'erreur ${status} : rien n'est parti. Relancez /roles dans un moment ; si le refus revient, notez ce code pour le signaler.`,
-  posted: "Panneau posté dans ce salon.",
-  ready: "Les rôles du panneau sont prêts : essayez un bouton.",
-  setupUnknown: "Le contrôle des droits du robot n'a pas pu se faire : essayez un bouton.",
-  setupManage: "Attention : le robot n'a pas le droit « Gérer les rôles » sur le serveur. Donnez-lui un rôle qui l'a (Paramètres du serveur, puis Rôles) : les boutons ne donnent rien avant.",
-  setupMissing: (labels: readonly string[]): string =>
-    labels.length > 1
-      ? `Attention : ${quoted(labels)} n'existent pas sur ce serveur, ou ne peuvent pas se donner : ces boutons ne donnent rien.`
-      : `Attention : ${quoted(labels)} n'existe pas sur ce serveur, ou ne peut pas se donner : ce bouton ne donne rien.`,
-  setupTooHigh: (ids: readonly string[]): string => `Attention : le plus haut rôle du robot doit passer au-dessus de ${ids.map(mention).join(", ")} dans la liste des rôles (Paramètres du serveur, puis Rôles, en le faisant glisser) : sinon ces boutons ne donnent rien.`,
-};
-
-/** Ses rôles du panneau, dans l'ordre des boutons. */
-const heldIds = (held: ReadonlySet<string>): string[] => PANEL_ROLES.filter((role) => held.has(role.id)).map((role) => role.id);
-const heldText = (held: ReadonlySet<string>): string => ROLE_MESSAGES.held(heldIds(held));
-
-/** Une réponse au membre qui clique : la carte (Components V2), et le même texte en secours si Discord la refuse. */
-export interface RoleReply {
-  card: Record<string, unknown> | null;
-  text: string;
-}
-
-/**
- * La carte d'un rôle donné ou retiré : à gauche ce qui a changé, à droite la vignette du rôle si le site la donne, puis,
- * sous un filet, ses rôles du panneau. Le bord est le bleu du site. Personne n'est mentionné.
- */
-export function roleCard(title: string, detail: string, held: ReadonlySet<string>, thumbnail: { url: string; description: string } | null): Record<string, unknown> {
-  const head = { type: 10, content: `**${title}**\n-# ${detail}` };
-  const top = thumbnail ? { type: 9, components: [head], accessory: { type: 11, media: { url: thumbnail.url }, description: thumbnail.description } } : head;
-  return {
-    flags: COMPONENTS_V2,
-    components: [{ type: 17, accent_color: CARD_ACCENT, components: [top, { type: 14, divider: true, spacing: 1 }, { type: 10, content: heldText(held) }] }],
-    allowed_mentions: { parse: [] },
-  };
-}
-
-/** La carte de « Mes rôles », sur un ancien panneau, que seul le membre voit : ses rôles du panneau, ou aucun. */
-export function heldCard(held: ReadonlySet<string>): Record<string, unknown> {
-  const ids = heldIds(held);
-  const content = ids.length === 0 ? ROLE_MESSAGES.held(ids) : `**Vos rôles du panneau**\n${ids.map(mention).join(" ")}`;
-  return { flags: COMPONENTS_V2 | EPHEMERAL, components: [{ type: 17, accent_color: CARD_ACCENT, components: [{ type: 10, content }] }], allowed_mentions: { parse: [] } };
-}
-
-/**
- * Le message du panneau : l'image en grand, jointe, puis un bouton par rôle, tous sur une ligne, chacun avec l'émoji du robot
- * s'il est déposé (`emojis`), sinon un émoji ordinaire. Pas de « Mes rôles » : la réponse à chaque clic liste déjà les rôles
- * du membre. `alt` : la description de l'image ; `file` : le nom du fichier joint, le GIF ou l'image fixe.
- */
-export function panelMessage(alt: string, emojis: EmojiIds = new Map(), file: string = PANEL_FILE): Record<string, unknown> {
-  return {
-    flags: COMPONENTS_V2,
-    components: [
-      { type: 12, items: [{ media: { url: `attachment://${file}` }, description: alt }] },
-      {
-        type: 1,
-        components: PANEL_ROLES.map((role) => ({ type: 2, style: role.style, label: buttonLabel(role), ...buttonEmoji(role.pixel, emojis, role.emoji), custom_id: `${ROLE_BUTTON}${role.key}` })),
-      },
-    ],
-    attachments: [{ id: 0, filename: file, description: alt }],
-    allowed_mentions: { parse: [] },
-  };
-}
-
-export interface RoleSetup {
-  /** Le robot a « Gérer les rôles » sur le serveur. */
-  manageRoles: boolean;
-  /** Les rôles du panneau placés à la hauteur du plus haut rôle du robot, ou au-dessus : il ne peut pas les donner. */
-  tooHigh: string[];
-  /** Les rôles du panneau absents du serveur, ou tenus par une intégration : personne ne peut les donner. */
-  missing: string[];
-}
-
-/**
- * Ce que Discord laisse faire au robot avec les rôles du panneau, d'après les rôles du serveur et les siens : il lui faut
- * « Gérer les rôles », et un rôle placé plus haut que chacun d'eux. `null` : une liste illisible.
- */
-export function roleSetup(guildRoles: unknown, botRoles: unknown, guildId: string): RoleSetup | null {
-  if (!Array.isArray(guildRoles) || !Array.isArray(botRoles)) return null;
-  const roles = new Map<string, { position: number; permissions: bigint; managed: boolean }>();
-  for (const item of guildRoles) {
-    const role = record(item);
-    const id = role?.["id"];
-    const position = role?.["position"];
-    if (typeof id === "string" && typeof position === "number") roles.set(id, { position, permissions: permissionBits(role?.["permissions"]), managed: role?.["managed"] === true });
-  }
-  let granted = roles.get(guildId)?.permissions ?? 0n;
-  let top = 0;
-  for (const id of botRoles) {
-    const role = typeof id === "string" ? roles.get(id) : undefined;
-    if (!role) continue;
-    granted |= role.permissions;
-    top = Math.max(top, role.position);
-  }
-  const tooHigh: string[] = [];
-  const missing: string[] = [];
-  for (const wanted of PANEL_ROLES) {
-    const role = roles.get(wanted.id);
-    if (!role || role.managed) missing.push(wanted.id);
-    else if (role.position >= top) tooHigh.push(wanted.id);
-  }
-  return { manageRoles: allows(granted, RIGHTS.manageRoles), tooHigh, missing };
-}
-
-/** Ce que la réponse à /roles ajoute sous « Panneau posté » : ce qui empêcherait encore les boutons de marcher. */
-export function setupLines(setup: RoleSetup | null): string[] {
-  if (!setup) return [ROLE_MESSAGES.setupUnknown];
-  const lines: string[] = [];
-  if (!setup.manageRoles) lines.push(ROLE_MESSAGES.setupManage);
-  const missing = PANEL_ROLES.filter((role) => setup.missing.includes(role.id)).map((role) => role.label);
-  if (missing.length > 0) lines.push(ROLE_MESSAGES.setupMissing(missing));
-  if (setup.tooHigh.length > 0) lines.push(ROLE_MESSAGES.setupTooHigh(setup.tooHigh));
-  return lines.length > 0 ? lines : [ROLE_MESSAGES.ready];
-}
-
-const discordCode = (reply: DiscordReply): unknown => record(reply.body)?.["code"];
-
-/**
- * Ce que dit au membre un clic que Discord a refusé. 50013 : droit manquant, ou rôle plus haut que celui du robot. Sans
- * réponse à temps, Discord a pu changer le rôle quand même : la phrase le dit, pour qu'un nouveau clic ne le défasse pas.
- */
-function clickRefusal(reply: DiscordReply | null, roleId: string): string {
-  if (!reply) return ROLE_MESSAGES.unsure;
-  if (reply.status === 401) return ROLE_MESSAGES.badToken;
-  if (reply.status === 403) return ROLE_MESSAGES.noRight(roleId);
-  if (reply.status === 404 && discordCode(reply) === 10011) return ROLE_MESSAGES.unknownRole;
-  if (reply.status === 429) return ROLE_MESSAGES.busy;
-  return ROLE_MESSAGES.down;
-}
-
-/**
- * Ce que dit à l'encadrement un panneau que Discord a refusé. `rightsShown` : Discord a joint à la commande les droits du
- * robot dans le salon, et les trois y étaient ; un refus vient alors d'ailleurs, et la réponse ne les redemande pas.
- */
-function postRefusal(reply: DiscordReply | null, rightsShown: boolean): string {
-  if (!reply) return ROLE_MESSAGES.down;
-  if (reply.status === 401) return ROLE_MESSAGES.postToken;
-  if (reply.status === 403) {
-    const code = discordCode(reply);
-    return rightsShown ? ROLE_MESSAGES.postForbidden(typeof code === "number" ? ` (code d'erreur ${code})` : "") : ROLE_MESSAGES.channelRights(PANEL_RIGHTS.map((right) => right.label));
-  }
-  if (reply.status === 429) return ROLE_MESSAGES.postBusy;
-  return ROLE_MESSAGES.postRefused(reply.status);
-}
-
-/** Une seconde avant de réessayer de remplacer la réponse d'attente : le temps que Discord ait noté cette réponse. */
-const REPLACE_RETRY_MS = 1000;
-
-/**
- * Remplace la réponse d'attente d'une interaction par `text`, que seule la personne qui a cliqué ou tapé la commande voit.
- * Le jeton de l'interaction suffit, pas celui du robot. La tâche part avant que Discord ait reçu la réponse d'attente :
- * s'il ne la connaît pas encore (404), ne répond pas, ou tombe en panne, une seconde tentative part une seconde plus tard.
- * `label` commence la ligne du journal si Discord refuse encore.
- */
-async function replaceWaiting(applicationId: string, token: string, reply: RoleReply, label: string, deps: Deps): Promise<void> {
-  const path = `/webhooks/${applicationId}/${encodeURIComponent(token)}/messages/@original`;
-  const plain = { body: { content: reply.text, allowed_mentions: { parse: [] } } };
-  const call = reply.card ? { body: reply.card } : plain;
-  let edited = await deps.webhook("PATCH", path, call);
-  if (!edited || edited.status === 404 || edited.status >= 500) {
-    await deps.sleep(REPLACE_RETRY_MS);
-    edited = await deps.webhook("PATCH", path, call);
-  }
-  // Une carte refusée (si Discord ne laisse pas une réponse d'attente devenir une carte) : le même texte, en clair.
-  if (reply.card && edited?.status === 400) edited = await deps.webhook("PATCH", path, plain);
-  if (!edited || edited.status >= 300) deps.log(`${label} : la réponse d'attente n'a pas pu être remplacée`);
-}
-
-/**
- * Discord donne trois secondes pour répondre, envoi compris ; l'heure signée de l'interaction, à la seconde, dit quand il l'a
- * envoyée. À quatre secondes ou plus, il a déjà affiché un échec : mieux vaut ne rien changer qu'un rôle changé en silence.
- */
-const LATE_SECONDS = 4;
-const tooLate = (sentAt: number, deps: Deps): boolean => deps.nowSeconds() - sentAt >= LATE_SECONDS;
-
-/**
- * Le rôle donné ou retiré, et la phrase qui le dit. Il l'a : le robot le retire ; il ne l'a pas : le robot le donne. Deux
- * clics trop rapprochés voient les mêmes rôles et demandent la même chose : rien ne se croise. Si Discord demande d'attendre
- * quelques secondes, l'appel repart une fois (`deps.discord`).
- */
-async function toggleRole(role: (typeof PANEL_ROLES)[number], userId: string, held: Set<string>, deps: Deps): Promise<RoleReply> {
-  const had = held.has(role.id);
-  const reply = await deps.discord(had ? "DELETE" : "PUT", `/guilds/${deps.guildId}/members/${userId}/roles/${role.id}`, { reason: ROLE_AUDIT_REASON });
-  if (reply && reply.status >= 200 && reply.status < 300) {
-    if (had) held.delete(role.id);
-    else held.add(role.id);
-    const change = had ? ROLE_CHANGE.removed : ROLE_CHANGE.added;
-    const text = `${had ? ROLE_MESSAGES.removed(role.id) : ROLE_MESSAGES.added(role.id)}\n${heldText(held)}`;
-    // La vignette du rôle, si l'index du site la donne : sinon, la carte part sans elle.
-    const url = vignetteUrl(await deps.commandes(), role.icone, SITE_URL);
-    return { card: roleCard(change.title(role.id), change.next, held, url ? { url, description: `L'icône de ${role.label}` } : null), text };
-  }
-  const code = reply ? discordCode(reply) : null;
-  deps.log(`bouton ${role.key} : ${reply ? `${reply.status}${typeof code === "number" ? ` (code ${code})` : ""}` : "Discord ne répond pas"}`);
-  return { card: null, text: clickRefusal(reply, role.id) };
-}
-
-/**
- * Un clic sur un bouton du panneau. Le membre et ses rôles viennent de l'interaction signée par Discord ; le rôle, de la
- * liste écrite ici. « Mes rôles » répond tout de suite. Un rôle à changer demande Discord, qui peut tarder au-delà des trois
- * secondes qu'il laisse, démarrage de la fonction compris : la fonction répond d'abord « en cours », à lui seul, puis
- * remplace cette réponse par le résultat. Sans cela, un rôle pourrait changer pendant que Discord affiche un échec. Le jeton
- * gardé dans Supabase doit être celui de l'application qui a posté le panneau : le numéro de son robot est celui de
- * l'application. `sentAt` : l'heure signée de l'interaction.
- */
-async function roleButton(interaction: Record<string, unknown>, customId: string, sentAt: number, deps: Deps): Promise<Response> {
-  if (deps.guildId === "" || interaction["guild_id"] !== deps.guildId) return ephemeral(ROLE_MESSAGES.wrongPlace);
-  const member = record(interaction["member"]);
-  const user = record(member?.["user"]);
-  const userId = user?.["id"];
-  if (!member || user?.["bot"] === true || typeof userId !== "string" || !SNOWFLAKE.test(userId)) return ephemeral(ROLE_MESSAGES.wrongPlace);
-  const list = member["roles"];
-  const held = new Set(Array.isArray(list) ? list.filter((id): id is string => typeof id === "string") : []);
-  const key = customId.slice(ROLE_BUTTON.length);
-  if (key === ROLE_SHOW) return json({ type: 4, data: heldCard(held) });
-  const role = PANEL_ROLES.find((r) => r.key === key);
-  if (!role) return ephemeral(ROLE_MESSAGES.oldButton);
-  if (deps.botId === "") return ephemeral(ROLE_MESSAGES.notReady);
-  const applicationId = interaction["application_id"];
-  const token = interaction["token"];
-  if (typeof applicationId !== "string" || !SNOWFLAKE.test(applicationId) || typeof token !== "string" || token === "") return ephemeral(ROLE_MESSAGES.wrongPlace);
-  if (deps.botId !== applicationId) {
-    deps.log("bouton : le jeton du secret n'est pas celui de cette application");
-    return ephemeral(ROLE_MESSAGES.wrongBot);
-  }
-  if (tooLate(sentAt, deps)) return ephemeral(ROLE_MESSAGES.late);
-  deps.background(toggleRole(role, userId, held, deps).then((reply) => replaceWaiting(applicationId, token, reply, `bouton ${role.key}`, deps)));
-  return json({ type: 5, data: { flags: EPHEMERAL } });
-}
-
-/**
- * Le panneau posté par le robot dans le salon, l'image jointe ; en même temps, le contrôle de ses droits sur les rôles. La
- * réponse pour l'encadrement : posté ou non, et ce qui manque encore. Ne lève jamais d'erreur.
- */
-async function postPanel(guildId: string, channelId: string, rightsShown: boolean, deps: Deps): Promise<string> {
-  try {
-    const index = await deps.commandes();
-    const panel = index?.roles ?? null;
-    // Le GIF d'abord ; l'image fixe s'il ne se lit pas, ou si Discord le refuse.
-    const gif = panel?.gif ? await deps.siteImage(panel.gif) : null;
-    const image = panel && !gif ? await deps.siteImage(panel.image) : null;
-    const animated = gif ? { name: PANEL_GIF, type: "image/gif", bytes: gif } : null;
-    const still = image ? { name: PANEL_FILE, type: "image/png", bytes: image } : null;
-    const file = animated ?? still;
-    if (!panel || !file) return ROLE_MESSAGES.noImage;
-    // Les émojis du robot, déposés chez Discord la première fois : sans eux, les boutons gardent leurs émojis ordinaires.
-    const emojis = await ensureEmojis(PANEL_EMOJIS, index, deps);
-    const describe = (name: string): string => (name === PANEL_GIF ? (panel.altGif ?? panel.alt) : panel.alt);
-    let used = emojis;
-    const postPanelWith = (ids: EmojiIds, joined = file) => deps.discord("POST", `/channels/${channelId}/messages`, { body: panelMessage(describe(joined.name), ids, joined.name), files: [joined], timeoutMs: PANEL_TIMEOUT_MS });
-    const [roles, me, first] = await Promise.all([deps.discord("GET", `/guilds/${guildId}/roles`), deps.discord("GET", `/guilds/${guildId}/members/${deps.botId}`), postPanelWith(emojis)]);
-    let posted = first;
-    // Refusé avec les émojis du robot (400) : le panneau repart avec les émojis ordinaires.
-    if (posted?.status === 400 && PANEL_EMOJIS.some((name) => emojis.has(name))) {
-      deps.log("panneau des rôles : refusé avec les émojis du robot (400), reposté sans");
-      used = new Map();
-      posted = await postPanelWith(used);
-    }
-    // Le GIF refusé, ou trop lourd pour ce serveur : l'image fixe le remplace.
-    if (animated && (posted?.status === 400 || posted?.status === 413)) {
-      deps.log(`panneau des rôles : GIF refusé (${posted.status}), image fixe à la place`);
-      const bytes = await deps.siteImage(panel.image);
-      if (bytes) posted = await postPanelWith(used, { name: PANEL_FILE, type: "image/png", bytes });
-    }
-    if (!posted || posted.status < 200 || posted.status >= 300) {
-      const code = posted ? discordCode(posted) : null;
-      deps.log(`panneau des rôles : ${posted ? `${posted.status}${typeof code === "number" ? ` (code ${code})` : ""}` : "Discord ne répond pas"}`);
-      return postRefusal(posted, rightsShown);
-    }
-    const setup = roles?.status === 200 && me?.status === 200 ? roleSetup(roles.body, record(me.body)?.["roles"], guildId) : null;
-    return [ROLE_MESSAGES.posted, ...setupLines(setup)].join("\n");
-  } catch (e) {
-    deps.log(`panneau des rôles : ${e instanceof Error ? e.message : String(e)}`);
-    return ROLE_MESSAGES.down;
-  }
-}
-
-/**
- * /roles : le panneau, dans le salon où la commande est tapée, par qui peut gérer les rôles (Discord la cache aux autres, et la
- * fonction le vérifie). Rien ne part s'il manque au robot un droit dans le salon : Discord les joint à la commande. Le
- * panneau et le contrôle prennent plus que les trois secondes de Discord : la fonction répond d'abord « en cours », puis
- * remplace cette réponse. Le jeton gardé dans Supabase doit être celui de cette application : sinon le panneau serait
- * posté par un autre robot, et ses clics iraient à cet autre robot. `sentAt` : l'heure signée de l'interaction.
- */
-async function rolesCommand(interaction: Record<string, unknown>, sentAt: number, deps: Deps): Promise<Response> {
-  if (deps.guildId === "" || interaction["guild_id"] !== deps.guildId) return ephemeral(ROLE_MESSAGES.commandWrongPlace);
-  const member = record(interaction["member"]);
-  if (!member || !allows(permissionBits(member["permissions"]), RIGHTS.manageRoles)) return ephemeral(ROLE_MESSAGES.notStaff);
-  const channelId = interaction["channel_id"] ?? record(interaction["channel"])?.["id"];
-  const applicationId = interaction["application_id"];
-  const token = interaction["token"];
-  if (typeof channelId !== "string" || !SNOWFLAKE.test(channelId) || typeof applicationId !== "string" || !SNOWFLAKE.test(applicationId) || typeof token !== "string" || token === "") {
-    return ephemeral(ROLE_MESSAGES.commandWrongPlace);
-  }
-  if (deps.botId === "") return ephemeral(ROLE_MESSAGES.noToken);
-  if (deps.botId !== applicationId) return ephemeral(ROLE_MESSAGES.otherBotToken);
-  const rightsShown = typeof interaction["app_permissions"] === "string";
-  if (rightsShown) {
-    const granted = permissionBits(interaction["app_permissions"]);
-    const missing = PANEL_RIGHTS.filter((right) => !allows(granted, right.bit)).map((right) => right.label);
-    if (missing.length > 0) return ephemeral(ROLE_MESSAGES.channelRights(missing));
-  }
-  // Discord a déjà affiché un échec : un panneau posté maintenant serait relancé, et posté deux fois.
-  if (tooLate(sentAt, deps)) return ephemeral(ROLE_MESSAGES.late);
-  deps.background(postPanel(deps.guildId, channelId, rightsShown, deps).then((text) => replaceWaiting(applicationId, token, { card: null, text }, "panneau des rôles", deps)));
-  return json({ type: 5, data: { flags: EPHEMERAL } });
-}
-
 async function discordRoute(req: Request, deps: Deps): Promise<Response> {
   const body = await req.text();
   const timestamp = req.headers.get("x-signature-timestamp") ?? "";
@@ -1492,8 +1089,12 @@ async function discordRoute(req: Request, deps: Deps): Promise<Response> {
   // Un clic sur un bouton (3) ou l'envoi d'une fenêtre (5) d'un message de l'application, reconnu au début de son numéro.
   if (interaction["type"] === 3 || interaction["type"] === 5) {
     const customId = data?.["custom_id"];
-    if (interaction["type"] === 3 && typeof customId === "string" && customId.startsWith(ROLE_BUTTON)) return roleButton(interaction, customId, sentAt, deps);
+    if (interaction["type"] === 3 && typeof customId === "string" && customId.startsWith(ROLES_PREFIX)) return rolesInteraction(lireLeClic(interaction), sentAt, deps);
     if (interaction["type"] === 3 && typeof customId === "string" && customId.startsWith(BOOSTERS_PREFIX)) return boostersInteraction(interaction, sentAt, deps);
+    if (interaction["type"] === 3 && typeof customId === "string" && customId.startsWith(OPL_PREFIX)) return oplInteraction(lireLeClic(interaction), sentAt, deps);
+    const clic = lireLeClic(interaction);
+    if (clic && clic.guilde === deps.guildId && deps.guildId !== "" && clic.id.startsWith(CLASSEMENT_PREFIX)) return classementInteraction(clic, sentAt, deps);
+    if (clic && clic.guilde === deps.guildId && deps.guildId !== "" && clic.id.startsWith(PANEL_PREFIX)) return panelInteraction(clic, sentAt, deps);
     if (typeof customId === "string" && customId.startsWith(TICKET_PREFIX)) return ticketInteraction(interaction, deps);
     if (typeof customId === "string" && customId.startsWith(CONCOURS_PREFIX)) return concoursInteraction(interaction, deps);
     if (interaction["type"] === 3 && typeof customId === "string" && customId.startsWith(MARCHE_PREFIX)) return marcheInteraction(interaction, customId, sentAt, deps);
@@ -1502,8 +1103,7 @@ async function discordRoute(req: Request, deps: Deps): Promise<Response> {
     if (typeof customId === "string" && customId.startsWith(SUIVI_PREFIX)) return suiviInteraction(interaction, customId, sentAt, deps);
     return ephemeral(MESSAGES.unknown);
   }
-  if (interaction["type"] === 2 && name === ROLES_COMMAND) return rolesCommand(interaction, sentAt, deps);
-  if (interaction["type"] === 2 && name === BOOSTERS_COMMAND_NAME) return boostersCommand(interaction, sentAt, deps);
+  if (interaction["type"] === 2 && name === PANNEAU_COMMAND_NAME) return panneauCommand(interaction, sentAt, deps);
   if (interaction["type"] === 2 && name === BILAN_COMMAND_NAME) return bilanCommand(interaction, deps);
   if (interaction["type"] === 2 && name === RANGER_COMMAND_NAME) return rangerCommand(interaction, deps);
   if (interaction["type"] === 2 && name === TICKETS_COMMAND_NAME) return ticketsCommand(interaction, deps);
@@ -1647,6 +1247,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (path.endsWith("/marche/annonce")) return marcheAnnonce(req, deps);
   if (path.endsWith("/marche/tic")) return marcheTic(deps);
   if (path.endsWith(VOCAUX_TIC)) return vocauxTic(deps);
+  if (path.endsWith(SALONS_TIC)) return salonsTic(deps);
   if (path.endsWith(DIRECTION_TIC)) return directionTic(deps);
   if (path.endsWith("/suivi/dossier")) return suiviDossier(req, deps);
   if (path.endsWith("/suivi/bilan")) return suiviBilan(req, deps);
@@ -1942,6 +1543,7 @@ export function liveDeps(env: Env, fetcher: typeof fetch = fetch): Deps {
     commandes: () => readSiteFile(fetcher, COMMANDES_URL, parseCommandes, "commandes", log),
     monde: () => readSiteFile(fetcher, MONDE_URL, parseMonde, "monde", log),
     cartes: () => readSiteFile(fetcher, CARTES_URL, parseCartes, "cartes", log),
+    classement: () => readSiteFile(fetcher, `${SITE_URL}${CLASSEMENT_PATH}`, parseClassement, "classement", log),
     botId,
     discord: (method, path, call = {}) => (botToken !== "" && botId !== "" ? discordCall(method, path, call, `Bot ${botToken}`) : Promise.resolve(null)),
     webhook: (method, path, call = {}) => (path.startsWith("/webhooks/") ? discordCall(method, path, call, null) : Promise.resolve(null)),

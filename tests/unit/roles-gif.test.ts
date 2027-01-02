@@ -5,7 +5,7 @@ import { GazetteFonts } from "../../src/lib/gazette-image";
 import type { PremierDeLaVitrine } from "../../src/lib/premiers-vitrine";
 import { PANEL_ROLES } from "../../src/lib/roles-discord";
 import { altDuGif, axeDuRole, dessinerLePanneauDesRoles, ETENDARD, GIF_DES_ROLES, placerLesPremiers, SCENES, textesDeLEnTete, textesDeLEtendard } from "../../src/lib/roles-gif";
-import { PANEL_ROLES as BOUTONS } from "../../supabase/functions/code-discord/index";
+import { PANEL_ROLES as BOUTONS } from "../../supabase/functions/code-discord/roles";
 
 const SITE = "https://les-gaulois.github.io";
 const fonts = new GazetteFonts(process.cwd());
@@ -37,7 +37,6 @@ describe("le panneau des rôles en GIF", () => {
 
   it("a un étendard par bouton, dans le même ordre, sans se toucher ni sortir de l'image", () => {
     expect(BOUTONS.map((b) => b.key)).toEqual(PANEL_ROLES.map((r) => r.key));
-    expect(BOUTONS.map((b) => SCENES[b.key]!.icone)).toEqual(BOUTONS.map((b) => b.icone));
     const bords = PANEL_ROLES.map((_, i) => [axeDuRole(i) - ETENDARD.width / 2, axeDuRole(i) + ETENDARD.width / 2] as const);
     expect(bords[0]![0]).toBeGreaterThanOrEqual(0);
     expect(bords.at(-1)![1]).toBeLessThanOrEqual(GIF_DES_ROLES.width);

@@ -7,7 +7,6 @@ import { ERROR_MESSAGES } from "../../src/lib/compte/errors";
 import { ficheImageVersion, ficheIndex } from "../../src/lib/fiches-discord";
 import { profileUrl } from "../../src/lib/paliers-franchis-discord";
 import { CHOOSE_NAME_URL as SITE_CHOOSE_NAME_URL } from "../../src/lib/pseudo-openfront";
-import { PANEL_ROLES as SITE_PANEL_ROLES } from "../../src/lib/roles-discord";
 import type { StoredMembers } from "../../src/lib/schemas";
 import type { RecordPersonnel, SerieEnCours } from "../../src/lib/serie-en-cours";
 import { lirePng } from "../../supabase/functions/code-discord/billets";
@@ -35,13 +34,6 @@ import {
   MAX_CHOICES,
   MONDE_URL,
   MESSAGES,
-  PANEL_EMOJIS,
-  PANEL_FILE,
-  PANEL_GIF,
-  PANEL_RIGHTS,
-  PANEL_ROLES,
-  ROLE_AUDIT_REASON,
-  ROLE_MESSAGES,
   SITE_URL,
   botIdOf,
   codeAccountEmail,
@@ -55,14 +47,10 @@ import {
   liveDeps,
   newCode,
   normalizeCode,
-  panelMessage,
   parseCommandes,
   parseFiches,
   pathForLog,
-  permissionBits,
   phrasesDesInsignes,
-  roleSetup,
-  setupLines,
   sha256Hex,
   signatureWorks,
   verifyDiscordSignature,
@@ -1287,609 +1275,27 @@ describe("le code tapé sur le site", () => {
   });
 });
 
-/* ---------- Les rôles du serveur ---------- */
+/* ---------- Les panneaux des salons ---------- */
 
-// Les numéros des rôles, par leur nom dans les boutons.
-const ROLE = Object.fromEntries(PANEL_ROLES.map((role) => [role.key, role.id])) as Record<"rassemblement" | "giveaway" | "tournois" | "membre", string>;
-const CHANNEL = "555566667777888899";
+/** Un rôle et un salon du serveur : des numéros d'essai. */
 const OTHER_ROLE = "444455556666777788";
-const bit = (n: number) => 1n << BigInt(n);
-const rights = (...bits: number[]) => String(bits.reduce((sum, n) => sum | bit(n), 0n));
-// Voir le salon, envoyer des messages, joindre des fichiers ; gérer les rôles.
-const CHANNEL_RIGHTS = rights(10, 11, 15);
-const MANAGE_ROLES = rights(28);
+const CHANNEL = "555566667777888899";
 
-const click = (customId: string, roles: string[] = [], over: Record<string, unknown> = {}) => ({
-  id: "999900001111222233",
-  type: 3,
-  guild_id: GUILD,
-  channel_id: CHANNEL,
-  application_id: APP,
-  token: "jeton-de-l-interaction",
-  data: { custom_id: customId, component_type: 2 },
-  member: { user: { id: PLAYER, username: "asterion" }, roles, permissions: "0" },
-  ...over,
-});
-
-const rolesCommand = (over: Record<string, unknown> = {}) => ({
-  id: "999900001111222244",
-  type: 2,
-  guild_id: GUILD,
-  channel_id: CHANNEL,
-  application_id: APP,
-  token: "jeton-de-l-interaction",
-  app_permissions: CHANNEL_RIGHTS,
-  data: { name: "roles" },
-  member: { user: { id: PLAYER, username: "chef" }, roles: [], permissions: MANAGE_ROLES },
-  ...over,
-});
-
-/** Les rôles du serveur : celui du robot tout en haut avec « Gérer les rôles », ceux du panneau dessous. */
-const BOT_ROLE = "333344445555666677";
-const guildRoles = (over: Record<string, Record<string, unknown>> = {}) =>
-  [
-    { id: GUILD, position: 0, permissions: "0", managed: false },
-    { id: ROLE.membre, position: 1, permissions: "0", managed: false },
-    { id: ROLE.rassemblement, position: 2, permissions: "0", managed: false },
-    { id: ROLE.giveaway, position: 3, permissions: "0", managed: false },
-    { id: ROLE.tournois, position: 4, permissions: "0", managed: false },
-    { id: BOT_ROLE, position: 5, permissions: MANAGE_ROLES, managed: true },
-  ].map((role) => ({ ...role, ...over[role.id] }));
-
-/** Un Discord où tout va bien pour /roles : la liste des rôles, le robot, puis le panneau accepté. */
-const panelDiscord = (post: DiscordReply | null = { status: 200, body: { id: "1" } }, roles: unknown = guildRoles()) =>
-  fakeDiscord((method, path) => {
-    if (method === "GET" && path === `/guilds/${GUILD}/roles`) return { status: 200, body: roles };
-    if (method === "GET" && path === `/guilds/${GUILD}/members/${APP}`) return { status: 200, body: { roles: [BOT_ROLE] } };
-    if (method === "POST" && path === `/channels/${CHANNEL}/messages`) return post;
-    return { status: 404, body: { code: 0 } };
-  });
-
-/**
- * Une interaction jusqu'au bout : la réponse à Discord, puis la tâche de fond, et ce qui a remplacé la réponse d'attente. `text` :
- * ce que lit la personne qui a cliqué ou tapé la commande, la réponse d'attente remplacée ou la réponse tout de suite.
- */
-/** Ce qu'écrit un message : son texte, ou, pour une carte (Components V2), ses blocs de texte l'un après l'autre. */
-function textOf(message: unknown): string {
-  const m = message as { content?: unknown; components?: unknown } | undefined;
-  if (typeof m?.content === "string") return m.content;
-  const parts: string[] = [];
-  const walk = (node: unknown): void => {
-    if (Array.isArray(node)) return node.forEach(walk);
-    const n = node as { type?: unknown; content?: unknown; components?: unknown } | null;
-    if (!n || typeof n !== "object") return;
-    if (n.type === 10 && typeof n.content === "string") parts.push(n.content);
-    walk(n.components);
-  };
-  walk(m?.components);
-  return parts.join("\n");
-}
-
-async function answered(interaction: unknown, over: Partial<Deps> = {}, signed: { timestamp?: number } = {}) {
-  const tasks: Promise<unknown>[] = [];
-  const hooks: { method: string; path: string; call: DiscordCall | undefined }[] = [];
-  const { deps, calls } = world(
-    {},
-    {
-      background: (task) => void tasks.push(task),
-      webhook: async (method, path, call) => {
-        hooks.push({ method, path, call });
-        return { status: 200, body: {} };
-      },
-      ...over,
-    },
-  );
-  const body = (await (await handle(await fromDiscord(interaction, signed), deps)).json()) as { type: number; data: { content?: string; flags: number } };
-  await Promise.all(tasks);
-  const edited = hooks.at(-1)?.call?.body;
-  return { body, hooks, calls, tasks, text: body.type === 5 ? textOf(edited) : textOf(body.data) };
-}
-
-describe("les rôles du panneau", () => {
-  it("sont ceux que le pilote a donnés, et l'image du site écrit les mêmes, dans le même ordre", () => {
-    expect(PANEL_ROLES.map((role) => [role.key, role.id, role.label])).toEqual([
-      ["rassemblement", "1353811132766224414", "Rassemblement"],
-      ["giveaway", "1358882521986629793", "Giveaway"],
-      ["tournois", "1516822966845968507", "Tournois"],
-      ["membre", "1350921119871402166", "Membre GAL"],
-    ]);
-    expect(SITE_PANEL_ROLES.map((role) => [role.key, role.label])).toEqual(PANEL_ROLES.map((role) => [role.key, role.label]));
-  });
-
-  it("partent en image jointe, un bouton par rôle à la couleur de son étendard, sans mention possible", () => {
-    const message = panelMessage("La description");
-    expect(message["flags"]).toBe(32768);
-    expect(message["allowed_mentions"]).toEqual({ parse: [] });
-    expect(message["attachments"]).toEqual([{ id: 0, filename: PANEL_FILE, description: "La description" }]);
-    const [gallery, row] = message["components"] as [Record<string, unknown>, { type: number; components: Record<string, unknown>[] }];
-    expect(gallery).toEqual({ type: 12, items: [{ media: { url: `attachment://${PANEL_FILE}` }, description: "La description" }] });
-    expect(row.type).toBe(1);
-    // Cinq boutons au plus dans une rangée, des numéros de 100 signes au plus, des noms de 80.
-    expect(row.components).toHaveLength(4);
-    expect(row.components.map((b) => b["custom_id"])).toEqual(["roles:rassemblement", "roles:giveaway", "roles:tournois", "roles:membre"]);
-    // Le nom, élargi des deux côtés d'espaces invisibles pour l'aligner sur son étendard. Aux deux bouts, un signe que
-    // Discord ne retire pas (le braille vide) : une espace y serait coupée, et le nom ne serait plus au milieu.
-    const labels = row.components.map((b) => String(b["label"]));
-    expect(labels.map((l) => l.replace(/[\u2800\s]+/gu, " ").trim())).toEqual(["Rassemblement", "Giveaway", "Tournois", "Membre GAL"]);
-    for (const label of labels.slice(1)) expect([label.codePointAt(0), label.codePointAt(label.length - 1)]).toEqual([0x2800, 0x2800]);
-    expect(labels[0]).toBe("Rassemblement");
-    for (const button of row.components) {
-      expect(button["type"]).toBe(2);
-      expect(String(button["custom_id"]).length).toBeLessThanOrEqual(100);
-      expect(String(button["label"]).length).toBeLessThanOrEqual(80);
+describe("les boutons des panneaux", () => {
+  it("un clic signé arrive à son panneau, et répond en attendant ; sans signature, rien ne part", async () => {
+    for (const custom_id of ["roles:tournois", "boosters:ouvrir", "opl:annonce"]) {
+      const { over, sent } = fakeDiscord();
+      const taches: Promise<unknown>[] = [];
+      const hooks: string[] = [];
+      const { deps } = world({}, { background: (t) => void taches.push(t), webhook: async (method, path) => (hooks.push(`${method} ${path}`), { status: 200, body: {} }), ...over });
+      const clic = { id: "999900001111222233", type: 3, guild_id: GUILD, channel_id: CHANNEL, application_id: APP, token: "jeton-de-l-interaction", data: { custom_id, component_type: 2 }, member: { user: { id: PLAYER, username: "asterion" }, roles: [], permissions: "0" } };
+      const signe = await fromDiscord(clic);
+      expect((await handle(new Request(signe.url, { method: "POST", headers: { ...Object.fromEntries(signe.headers), "x-signature-ed25519": "00".repeat(64) }, body: await signe.clone().text() }), deps)).status, custom_id).toBe(401);
+      expect([taches, sent, hooks]).toEqual([[], [], []]);
+      expect(await (await handle(signe, deps)).json(), custom_id).toEqual({ type: 5, data: { flags: 64 } });
+      await Promise.all(taches);
+      expect(hooks.at(-1), custom_id).toBe(`PATCH /webhooks/${APP}/jeton-de-l-interaction/messages/@original`);
     }
-    // La ligne de Discord : 600 pixels, 8 entre deux boutons, 47 de bords et d'émoji par bouton. Largeurs des noms et du braille
-    // vide mesurées sur la capture du 27 décembre 2026, où 604 pixels envoyaient « Membre GAL » dessous
-    // (ce calcul en donnait 607 : il compte 3 pixels de trop, du bon côté).
-    const NOMS: Record<string, number> = { Rassemblement: 97, Giveaway: 58, Tournois: 52, "Membre GAL": 80 };
-    const BLANCS: Record<string, number> = { "\u2800": 9.5, "\u2002": 7, "\u2003": 14, "\u2004": 14 / 3, "\u2006": 14 / 6 };
-    const largeurs = PANEL_ROLES.map((r) => 47 + NOMS[r.label]! + 2 * [...r.marge].reduce((s, c) => s + BLANCS[c]!, 0));
-    expect(largeurs.reduce((a, b) => a + b, 3 * 8)).toBeLessThan(599);
-    for (const l of largeurs) expect(Math.abs(l - 144)).toBeLessThanOrEqual(6);
-    // Rouge, vert, gris, bleu.
-    expect(row.components.map((b) => b["style"])).toEqual([4, 3, 2, 1]);
-    expect(row.components.every((b) => typeof (b["emoji"] as { name?: unknown }).name === "string")).toBe(true);
-  });
-
-  it("accordent leurs phrases au nombre de droits ou de rôles qui manquent", () => {
-    expect(ROLE_MESSAGES.channelRights(["Joindre des fichiers"])).toContain("« Joindre des fichiers ». Donnez-le-lui");
-    expect(ROLE_MESSAGES.channelRights(["Voir le salon", "Joindre des fichiers"])).toContain("« Voir le salon », « Joindre des fichiers ». Donnez-les-lui");
-    expect(ROLE_MESSAGES.setupMissing(["Giveaway"])).toBe("Attention : « Giveaway » n'existe pas sur ce serveur, ou ne peut pas se donner : ce bouton ne donne rien.");
-    expect(ROLE_MESSAGES.setupMissing(["Giveaway", "Membre GAL"])).toBe("Attention : « Giveaway », « Membre GAL » n'existent pas sur ce serveur, ou ne peuvent pas se donner : ces boutons ne donnent rien.");
-    // Un code d'erreur se dit en mots, avec ce qu'il faut faire.
-    expect(ROLE_MESSAGES.postRefused(400)).toContain("avec le code d'erreur 400 : rien n'est parti. Relancez /roles");
-  });
-
-  it("lit les droits de Discord écrits en chiffres, rien d'autre", () => {
-    expect(permissionBits("268435456")).toBe(bit(28));
-    expect(permissionBits(CHANNEL_RIGHTS)).toBe(bit(10) | bit(11) | bit(15));
-    for (const bad of [undefined, null, 8, "", "-1", "8n", "1".repeat(31)]) expect(permissionBits(bad), String(bad)).toBe(0n);
-    expect(PANEL_RIGHTS.map((right) => right.label)).toEqual(["Voir le salon", "Envoyer des messages", "Joindre des fichiers"]);
-  });
-});
-
-describe("un clic sur un bouton du panneau", () => {
-  it("répond « en cours » à lui seul, donne le rôle à qui ne l'a pas, puis le lui dit dans une carte", async () => {
-    const { over, sent } = fakeDiscord();
-    const { body, hooks, text } = await answered(click("roles:tournois", [OTHER_ROLE]), over);
-    // Discord attend une réponse en trois secondes, démarrage compris : d'abord « en cours », éphémère.
-    expect(body).toEqual({ type: 5, data: { flags: 64 } });
-    expect(sent).toEqual([{ method: "PUT", path: `/guilds/${GUILD}/members/${PLAYER}/roles/${ROLE.tournois}`, call: { reason: ROLE_AUDIT_REASON } }]);
-    // Une carte au bord bleu : ce qui a changé, la vignette du rôle lue dans l'index du site, puis ses rôles.
-    expect(hooks).toEqual([
-      {
-        method: "PATCH",
-        path: `/webhooks/${APP}/jeton-de-l-interaction/messages/@original`,
-        call: {
-          body: {
-            flags: 32768,
-            components: [
-              {
-                type: 17,
-                accent_color: 0x0b5fff,
-                components: [
-                  {
-                    type: 9,
-                    components: [{ type: 10, content: `**Rôle ajouté : <@&${ROLE.tournois}>**\n-# Un second clic sur le même bouton le retire.` }],
-                    accessory: { type: 11, media: { url: `${SITE_URL}/commandes/vignettes/epees.png?v=666666666666` }, description: "L'icône de Tournois" },
-                  },
-                  { type: 14, divider: true, spacing: 1 },
-                  { type: 10, content: `Vos rôles du panneau : <@&${ROLE.tournois}>.` },
-                ],
-              },
-            ],
-            allowed_mentions: { parse: [] },
-          },
-        },
-      },
-    ]);
-    expect(text).toContain(`Rôle ajouté : <@&${ROLE.tournois}>`);
-  });
-
-  it("retire le rôle à qui l'a, et redit ceux qui lui restent, dans l'ordre des boutons", async () => {
-    const { over, sent } = fakeDiscord();
-    const first = await answered(click("roles:tournois", [ROLE.membre, ROLE.tournois, OTHER_ROLE, ROLE.rassemblement]), over);
-    expect(sent.map((s) => [s.method, s.path])).toEqual([["DELETE", `/guilds/${GUILD}/members/${PLAYER}/roles/${ROLE.tournois}`]]);
-    expect(first.text).toBe(`**Rôle retiré : <@&${ROLE.tournois}>**\n-# Un clic sur le même bouton le redonne.\nVos rôles du panneau : <@&${ROLE.rassemblement}>, <@&${ROLE.membre}>.`);
-    const last = await answered(click("roles:membre", [ROLE.membre]), over);
-    expect(last.text).toBe(`**Rôle retiré : <@&${ROLE.membre}>**\n-# Un clic sur le même bouton le redonne.\nVous n'avez aucun rôle du panneau.`);
-  });
-
-  it("sans index du site, la carte part sans vignette ; refusée par Discord, le même texte part en clair", async () => {
-    const { over } = fakeDiscord();
-    const plainCard = await answered(click("roles:giveaway"), { ...over, commandes: async () => null });
-    const card = plainCard.hooks[0]?.call?.body as { components: { components: { type: number }[] }[] };
-    expect(card.components[0]?.components[0]?.type).toBe(10);
-    // Discord refuse la carte (400) : une seconde demande remplace l'attente par le texte de secours.
-    let first = true;
-    const refused = await answered(click("roles:giveaway"), {
-      ...over,
-      webhook: async () => {
-        const answer = first ? { status: 400, body: { code: 50035 } } : { status: 200, body: {} };
-        first = false;
-        return answer;
-      },
-    });
-    expect(refused.calls.logs).toEqual([]);
-    const fallback = { ...over };
-    const sentBodies: unknown[] = [];
-    await answered(click("roles:giveaway"), {
-      ...fallback,
-      webhook: async (_method, _path, call) => {
-        sentBodies.push(call?.body);
-        return sentBodies.length === 1 ? { status: 400, body: {} } : { status: 200, body: {} };
-      },
-    });
-    expect(sentBodies).toHaveLength(2);
-    expect(sentBodies[1]).toEqual({ content: `${ROLE_MESSAGES.added(ROLE.giveaway)}\nVos rôles du panneau : <@&${ROLE.giveaway}>.`, allowed_mentions: { parse: [] } });
-  });
-
-  it("« Mes rôles » montre tout de suite ses rôles du panneau dans une carte, sans rien changer, même sans jeton", async () => {
-    const shown = await answered(click("roles:voir", [ROLE.membre, OTHER_ROLE, ROLE.giveaway]));
-    expect(shown.body).toMatchObject({ type: 4, data: { flags: 64 | 32768 } });
-    expect(shown.text).toBe(`**Vos rôles du panneau**\n<@&${ROLE.giveaway}> <@&${ROLE.membre}>`);
-    expect(shown.tasks).toEqual([]);
-    expect((await answered(click("roles:voir"))).text).toBe("Vous n'avez aucun rôle du panneau.");
-  });
-
-  it("ne donne que les rôles de sa liste : un autre numéro de bouton ne fait rien", async () => {
-    const { over, sent } = fakeDiscord();
-    const { deps } = world({}, over);
-    for (const customId of ["roles:admin", `roles:${ROLE.membre}`, "roles:", "roles:Tournois"]) {
-      expect((await content(await handle(await fromDiscord(click(customId)), deps))).data.content, customId).toBe(ROLE_MESSAGES.oldButton);
-    }
-    expect((await content(await handle(await fromDiscord(click("autre:tournois")), deps))).data.content).toBe(MESSAGES.unknown);
-    // Une fenêtre envoyée (5) n'est jamais un clic du panneau.
-    expect((await content(await handle(await fromDiscord({ ...click("roles:tournois"), type: 5 }), deps))).data.content).toBe(MESSAGES.unknown);
-    expect(sent).toEqual([]);
-  });
-
-  it("ne sert que sur le serveur du clan, à un membre qui n'est pas un robot", async () => {
-    const { over, sent } = fakeDiscord();
-    const cases = [
-      click("roles:tournois", [], { guild_id: "111111111111111111" }),
-      click("roles:tournois", [], { guild_id: undefined }),
-      click("roles:tournois", [], { member: undefined, user: { id: PLAYER } }),
-      click("roles:tournois", [], { member: { user: { id: PLAYER, bot: true }, roles: [] } }),
-      click("roles:tournois", [], { member: { user: { id: "pas-un-numero" }, roles: [] } }),
-      // Sans de quoi remplacer la réponse d'attente, rien ne commence.
-      click("roles:tournois", [], { token: "" }),
-      click("roles:tournois", [], { application_id: "x" }),
-    ];
-    for (const interaction of cases) {
-      const { text, tasks } = await answered(interaction, over);
-      expect(text).toBe(ROLE_MESSAGES.wrongPlace);
-      expect(tasks).toEqual([]);
-    }
-    expect(sent).toEqual([]);
-  });
-
-  it("refuse un clic que Discord n'a pas signé", async () => {
-    const { over, sent } = fakeDiscord();
-    const { deps } = world({}, over);
-    expect((await handle(await fromDiscord(click("roles:tournois"), { pair: otherKeys }), deps)).status).toBe(401);
-    expect(sent).toEqual([]);
-  });
-
-  it("dit tout de suite que les boutons ne sont pas branchés tant que le jeton manque", async () => {
-    const { body, text, tasks } = await answered(click("roles:giveaway"));
-    expect(body.type).toBe(4);
-    expect(text).toBe(ROLE_MESSAGES.notReady);
-    expect(tasks).toEqual([]);
-  });
-
-  it("dit pourquoi Discord refuse, et le note au journal sans le numéro du membre", async () => {
-    const cases: [DiscordReply | null, string][] = [
-      [{ status: 403, body: { code: 50013, message: "Missing Permissions" } }, ROLE_MESSAGES.noRight(ROLE.tournois)],
-      [{ status: 401, body: { code: 0 } }, ROLE_MESSAGES.badToken],
-      [{ status: 404, body: { code: 10011, message: "Unknown Role" } }, ROLE_MESSAGES.unknownRole],
-      [{ status: 404, body: { code: 10007, message: "Unknown Member" } }, ROLE_MESSAGES.down],
-      [{ status: 429, body: { retry_after: 1.2 } }, ROLE_MESSAGES.busy],
-      [{ status: 500, body: null }, ROLE_MESSAGES.down],
-      // Sans réponse à temps, le rôle a pu changer : la phrase le dit, pour qu'un nouveau clic ne le défasse pas.
-      [null, ROLE_MESSAGES.unsure],
-    ];
-    for (const [reply, expected] of cases) {
-      const { over } = fakeDiscord(() => reply);
-      const { text, calls } = await answered(click("roles:tournois"), over);
-      expect(text).toBe(expected);
-      expect(calls.logs).toHaveLength(1);
-      expect(calls.logs[0]).toMatch(/^bouton tournois : /);
-      expect(calls.logs[0]).not.toContain(PLAYER);
-    }
-    const { over } = fakeDiscord(() => ({ status: 403, body: { code: 50013 } }));
-    expect((await answered(click("roles:tournois"), over)).calls.logs).toEqual(["bouton tournois : 403 (code 50013)"]);
-  });
-
-  it("réessaie une fois, une seconde plus tard, de remplacer la réponse d'attente, puis le note au journal", async () => {
-    const { over } = fakeDiscord();
-    const tries: string[] = [];
-    const naps: number[] = [];
-    const failing = await answered(click("roles:tournois"), {
-      ...over,
-      sleep: async (ms) => void naps.push(ms),
-      webhook: async (method) => {
-        tries.push(method);
-        return null;
-      },
-    });
-    expect(tries).toEqual(["PATCH", "PATCH"]);
-    expect(naps).toEqual([1000]);
-    expect(failing.calls.logs).toEqual(["bouton tournois : la réponse d'attente n'a pas pu être remplacée"]);
-    // Discord ne connaissait pas encore la réponse d'attente : la seconde tentative passe, rien au journal.
-    let first = true;
-    const again = await answered(click("roles:tournois"), {
-      ...over,
-      webhook: async () => {
-        const reply = first ? { status: 404, body: { code: 10015 } } : { status: 200, body: {} };
-        first = false;
-        return reply;
-      },
-    });
-    expect(again.calls.logs).toEqual([]);
-    // Un refus net ne se réessaie pas une seconde plus tard : la carte refusée laisse seulement place au texte de secours.
-    let refused = 0;
-    const naps2: number[] = [];
-    const net = await answered(click("roles:tournois"), {
-      ...over,
-      sleep: async (ms) => void naps2.push(ms),
-      webhook: async () => {
-        refused += 1;
-        return { status: 400, body: { code: 50035 } };
-      },
-    });
-    expect(refused).toBe(2);
-    expect(naps2).toEqual([]);
-    expect(net.calls.logs).toEqual(["bouton tournois : la réponse d'attente n'a pas pu être remplacée"]);
-  });
-
-  it("refuse un jeton qui n'est pas celui de l'application du panneau", async () => {
-    const { over, sent } = fakeDiscord();
-    const { text, calls, tasks } = await answered(click("roles:tournois"), { ...over, botId: "135792468013579246" });
-    expect(text).toBe(ROLE_MESSAGES.wrongBot);
-    expect(tasks).toEqual([]);
-    expect(sent).toEqual([]);
-    expect(calls.logs).toEqual(["bouton : le jeton du secret n'est pas celui de cette application"]);
-  });
-
-  it("ne change rien pour un clic arrivé après le délai de Discord", async () => {
-    const { over, sent } = fakeDiscord();
-    const late = await answered(click("roles:tournois"), over, { timestamp: NOW - 4 });
-    expect(late.text).toBe(ROLE_MESSAGES.late);
-    expect(late.tasks).toEqual([]);
-    expect(sent).toEqual([]);
-    // Trois secondes au compteur, qui compte à la seconde : peut-être deux et un peu, encore à temps.
-    expect((await answered(click("roles:tournois"), over, { timestamp: NOW - 3 })).body.type).toBe(5);
-  });
-});
-
-describe("la commande /roles", () => {
-  it("répond « en cours », poste le panneau dans le salon, l'image jointe, puis remplace l'attente par le résultat", async () => {
-    const { over, sent } = panelDiscord();
-    const { body, hooks, calls, text } = await answered(rolesCommand(), over);
-    // D'abord « en cours », que l'encadrement est seul à voir.
-    expect(body).toEqual({ type: 5, data: { flags: 64 } });
-    expect(calls.images).toEqual([COMMANDES.roles!.image]);
-    const post = sent.find((s) => s.method === "POST");
-    expect(post?.path).toBe(`/channels/${CHANNEL}/messages`);
-    expect(post?.call?.body).toEqual(panelMessage(COMMANDES.roles!.alt));
-    expect(post?.call?.files).toEqual([{ name: PANEL_FILE, type: "image/png", bytes: PNG }]);
-    // D'abord la liste des émojis de l'application (illisible ici : les boutons gardent leurs émojis ordinaires, rien n'est
-    // déposé), puis le contrôle lit les rôles du serveur et ceux du robot, numéro tiré de son jeton.
-    expect(sent.filter((s) => s.method === "GET").map((s) => s.path)).toEqual([`/applications/${APP}/emojis`, `/guilds/${GUILD}/roles`, `/guilds/${GUILD}/members/${APP}`]);
-    expect(hooks).toEqual([
-      {
-        method: "PATCH",
-        path: `/webhooks/${APP}/jeton-de-l-interaction/messages/@original`,
-        call: { body: { content: `${ROLE_MESSAGES.posted}\n${ROLE_MESSAGES.ready}`, allowed_mentions: { parse: [] } } },
-      },
-    ]);
-    expect(text).toBe(`${ROLE_MESSAGES.posted}\n${ROLE_MESSAGES.ready}`);
-  });
-
-  it("dépose les émojis du robot qui manquent, puis les pose sur les boutons du panneau", async () => {
-    // Discord connaît déjà le cor ; les trois autres émojis du panneau sont déposés, d'après leur PNG du site.
-    let next = 700000000000000001n;
-    const uploaded: string[] = [];
-    const base = panelDiscord();
-    const { over, sent } = fakeDiscord((method, path, call) => {
-      if (path === `/applications/${APP}/emojis` && method === "GET") return { status: 200, body: { items: [{ id: "700000000000000000", name: "gal_role_cor" }] } };
-      if (path === `/applications/${APP}/emojis` && method === "POST") {
-        const name = String((call?.body as { name: string }).name);
-        uploaded.push(name);
-        return { status: 201, body: { id: String(next++), name } };
-      }
-      return base.over.discord(method, path, call) as unknown as DiscordReply | null;
-    });
-    const { calls } = await answered(rolesCommand(), over);
-    expect(uploaded).toEqual(["gal_role_cadeau", "gal_role_epees", "gal_role_bouclier"]);
-    expect(calls.images).toEqual([COMMANDES.roles!.image, ...uploaded.map((name) => `/commandes/emojis/${name}.png?v=555555555555`)]);
-    const post = sent.find((s) => s.method === "POST" && s.path === `/channels/${CHANNEL}/messages`);
-    const row = (post?.call?.body as { components: { components?: { emoji?: unknown; label?: unknown }[] }[] }).components[1]!.components!;
-    expect(row.map((b) => b.emoji)).toEqual([
-      { id: "700000000000000000", name: "gal_role_cor" },
-      { id: "700000000000000001", name: "gal_role_cadeau" },
-      { id: "700000000000000002", name: "gal_role_epees" },
-      { id: "700000000000000003", name: "gal_role_bouclier" },
-    ]);
-  });
-
-  it("si Discord refuse le panneau avec les émojis du robot, le panneau repart avec les émojis ordinaires", async () => {
-    const known = PANEL_EMOJIS.map((name, i) => ({ id: String(700000000000000000n + BigInt(i)), name }));
-    const tried: unknown[] = [];
-    const base = panelDiscord();
-    const { over } = fakeDiscord((method, path, call) => {
-      if (path === `/applications/${APP}/emojis` && method === "GET") return { status: 200, body: { items: known } };
-      if (path === `/channels/${CHANNEL}/messages` && method === "POST") {
-        tried.push(call?.body);
-        if (JSON.stringify(call?.body).includes('"id":"700000000000000000"')) return { status: 400, body: { code: 50035 } };
-      }
-      return base.over.discord(method, path, call) as unknown as DiscordReply | null;
-    });
-    const { text, calls } = await answered(rolesCommand(), over);
-    expect(tried).toEqual([panelMessage(COMMANDES.roles!.alt, new Map(known.map((e) => [e.name, e.id]))), panelMessage(COMMANDES.roles!.alt)]);
-    expect(text).toBe(`${ROLE_MESSAGES.posted}\n${ROLE_MESSAGES.ready}`);
-    expect(calls.logs).toEqual(["panneau des rôles : refusé avec les émojis du robot (400), reposté sans"]);
-    // Sans émoji du robot sur le panneau, un refus n'est pas réessayé : il est dit à l'encadrement.
-    const plain = panelDiscord({ status: 400, body: { code: 50035 } });
-    expect((await answered(rolesCommand(), plain.over)).text).toBe(ROLE_MESSAGES.postRefused(400));
-    expect(plain.sent.filter((s) => s.method === "POST")).toHaveLength(1);
-  });
-
-  it("poste le GIF du site quand il y en a un, décrit avec les membres qu'on y voit", async () => {
-    const roles = { ...COMMANDES.roles!, gif: "/commandes/roles.gif?v=121212121212", altGif: "Le GIF, avec Alix." };
-    const { over, sent } = panelDiscord();
-    const { calls } = await answered(rolesCommand(), { ...over, commandes: async () => ({ ...COMMANDES, roles }) });
-    expect(calls.images).toEqual([roles.gif]);
-    const post = sent.find((s) => s.method === "POST" && s.path === `/channels/${CHANNEL}/messages`);
-    expect(post?.call?.body).toEqual(panelMessage("Le GIF, avec Alix.", new Map(), PANEL_GIF));
-    expect(post?.call?.files).toEqual([{ name: PANEL_GIF, type: "image/gif", bytes: PNG }]);
-  });
-
-  it("si Discord refuse le GIF, ou qu'il ne se lit pas, l'image fixe le remplace, avec sa propre description", async () => {
-    const roles = { ...COMMANDES.roles!, gif: "/commandes/roles.gif?v=121212121212", altGif: "Le GIF, avec Alix." };
-    const commandes = async () => ({ ...COMMANDES, roles });
-    for (const status of [400, 413]) {
-      const base = panelDiscord();
-      const { over, sent } = fakeDiscord((method, path, call) =>
-        path === `/channels/${CHANNEL}/messages` && call?.files?.[0]?.name === PANEL_GIF ? { status, body: {} } : (base.over.discord(method, path, call) as unknown as DiscordReply | null),
-      );
-      const { text, calls } = await answered(rolesCommand(), { ...over, commandes });
-      expect(sent.filter((s) => s.path === `/channels/${CHANNEL}/messages`).map((s) => s.call?.body)).toEqual([panelMessage("Le GIF, avec Alix.", new Map(), PANEL_GIF), panelMessage(roles.alt)]);
-      expect(calls.logs).toEqual([`panneau des rôles : GIF refusé (${status}), image fixe à la place`]);
-      expect(text).toBe(`${ROLE_MESSAGES.posted}\n${ROLE_MESSAGES.ready}`);
-    }
-    const { over, sent } = panelDiscord();
-    await answered(rolesCommand(), { ...over, commandes, siteImage: async (path: string) => (path === roles.gif ? null : PNG) });
-    expect(sent.find((s) => s.method === "POST")?.call?.body).toEqual(panelMessage(roles.alt));
-  });
-
-  it("note au journal une réponse d'attente que Discord n'a pas laissé remplacer", async () => {
-    const { over } = panelDiscord();
-    const tasks: Promise<unknown>[] = [];
-    const { deps, calls } = world({}, { ...over, background: (task) => void tasks.push(task), webhook: async () => null });
-    await handle(await fromDiscord(rolesCommand()), deps);
-    await Promise.all(tasks);
-    expect(calls.logs).toEqual(["panneau des rôles : la réponse d'attente n'a pas pu être remplacée"]);
-  });
-
-  it("est réservée à qui peut gérer les rôles, ou à un administrateur", async () => {
-    const { over, sent } = panelDiscord();
-    for (const permissions of ["0", rights(13), rights(5), undefined]) {
-      const { text, tasks } = await answered(rolesCommand({ member: { user: { id: PLAYER }, roles: [], permissions } }), over);
-      expect(text, String(permissions)).toBe(ROLE_MESSAGES.notStaff);
-      expect(tasks).toEqual([]);
-    }
-    expect(sent).toEqual([]);
-    const admin = await answered(rolesCommand({ member: { user: { id: PLAYER }, roles: [], permissions: rights(3) } }), over);
-    expect(admin.text).toContain(ROLE_MESSAGES.posted);
-  });
-
-  it("ne part pas s'il manque au robot un droit dans le salon, et nomme ceux qui manquent", async () => {
-    const { over, sent } = panelDiscord();
-    expect((await answered(rolesCommand({ app_permissions: rights(10, 11) }), over)).text).toBe(ROLE_MESSAGES.channelRights(["Joindre des fichiers"]));
-    expect((await answered(rolesCommand({ app_permissions: "0" }), over)).text).toBe(ROLE_MESSAGES.channelRights(["Voir le salon", "Envoyer des messages", "Joindre des fichiers"]));
-    expect(sent).toEqual([]);
-    // Un robot administrateur a tout ; sans le champ, Discord dira lui-même s'il refuse.
-    for (const app_permissions of [rights(3), undefined]) {
-      expect((await answered(rolesCommand({ app_permissions }), over)).text).toContain(ROLE_MESSAGES.posted);
-    }
-  });
-
-  it("refuse le jeton d'un autre robot, et une commande arrivée après le délai de Discord", async () => {
-    const { over, sent } = panelDiscord();
-    // Le jeton de « Bienvenue Gaulois », par exemple : le panneau serait posté par lui, et ses clics iraient à lui.
-    const other = await answered(rolesCommand(), { ...over, botId: "135792468013579246" });
-    expect(other.text).toBe(ROLE_MESSAGES.otherBotToken);
-    expect(ROLE_MESSAGES.otherBotToken).toContain(BOT_TOKEN_SECRET);
-    const late = await answered(rolesCommand(), over, { timestamp: NOW - 5 });
-    expect(late.text).toBe(ROLE_MESSAGES.late);
-    expect([...other.tasks, ...late.tasks]).toEqual([]);
-    expect(sent).toEqual([]);
-  });
-
-  it("redemande les trois droits du salon si Discord refuse sans les avoir joints à la commande", async () => {
-    const { over } = panelDiscord({ status: 403, body: { code: 50001 } });
-    expect((await answered(rolesCommand({ app_permissions: undefined }), over)).text).toBe(ROLE_MESSAGES.channelRights(["Voir le salon", "Envoyer des messages", "Joindre des fichiers"]));
-  });
-
-  it("ne sert que sur le serveur du clan, et dit quand le jeton manque", async () => {
-    expect((await answered(rolesCommand())).text).toBe(ROLE_MESSAGES.noToken);
-    expect(ROLE_MESSAGES.noToken).toContain(BOT_TOKEN_SECRET);
-    const { over, sent } = panelDiscord();
-    for (const wrong of [{ guild_id: "111111111111111111" }, { channel_id: undefined }, { token: "" }, { application_id: "x" }]) {
-      expect((await answered(rolesCommand(wrong), over)).text).toBe(ROLE_MESSAGES.commandWrongPlace);
-    }
-    expect(sent).toEqual([]);
-  });
-
-  it("ne poste rien sans l'image du site", async () => {
-    const { over, sent } = panelDiscord();
-    expect((await answered(rolesCommand(), { ...over, commandes: async () => null })).text).toBe(ROLE_MESSAGES.noImage);
-    expect((await answered(rolesCommand(), { ...over, commandes: async () => ({ ...COMMANDES, roles: null }) })).text).toBe(ROLE_MESSAGES.noImage);
-    expect((await answered(rolesCommand(), { ...over, siteImage: async () => null })).text).toBe(ROLE_MESSAGES.noImage);
-    expect(sent).toEqual([]);
-  });
-
-  it("dit ce que Discord refuse : droit, jeton, attente", async () => {
-    const cases: [DiscordReply | null, string][] = [
-      // Les trois droits étaient dans la commande : le refus vient d'ailleurs, et la réponse ne les redemande pas.
-      [{ status: 403, body: { code: 50001, message: "Missing Access" } }, ROLE_MESSAGES.postForbidden(" (code d'erreur 50001)")],
-      [{ status: 401, body: { code: 0 } }, ROLE_MESSAGES.postToken],
-      [{ status: 429, body: { retry_after: 3 } }, ROLE_MESSAGES.postBusy],
-      [{ status: 400, body: { code: 50035 } }, ROLE_MESSAGES.postRefused(400)],
-      [null, ROLE_MESSAGES.down],
-    ];
-    for (const [answer, expected] of cases) {
-      const { over } = panelDiscord(answer);
-      const { text, calls } = await answered(rolesCommand(), over);
-      expect(text).toBe(expected);
-      expect(calls.logs[0]).toMatch(/^panneau des rôles : /);
-    }
-  });
-
-  it("dit ce qui empêcherait encore les boutons de marcher", async () => {
-    const tooHigh = guildRoles({ [ROLE.tournois]: { position: 6 }, [ROLE.giveaway]: { position: 5 } });
-    const { over } = panelDiscord(undefined, tooHigh);
-    expect((await answered(rolesCommand(), over)).text.split("\n")).toEqual([ROLE_MESSAGES.posted, ROLE_MESSAGES.setupTooHigh([ROLE.giveaway, ROLE.tournois])]);
-    // La liste des rôles illisible : le panneau est posté, le contrôle ne se fait pas.
-    const unreadable = fakeDiscord((method) => (method === "POST" ? { status: 200, body: {} } : { status: 500, body: null }));
-    expect((await answered(rolesCommand(), unreadable.over)).text).toBe(`${ROLE_MESSAGES.posted}\n${ROLE_MESSAGES.setupUnknown}`);
-  });
-});
-
-describe("le contrôle des droits du robot sur les rôles", () => {
-  it("tout est prêt : « Gérer les rôles », et un rôle plus haut que ceux du panneau", () => {
-    expect(roleSetup(guildRoles(), [BOT_ROLE], GUILD)).toEqual({ manageRoles: true, tooHigh: [], missing: [] });
-    expect(setupLines({ manageRoles: true, tooHigh: [], missing: [] })).toEqual([ROLE_MESSAGES.ready]);
-  });
-
-  it("sans « Gérer les rôles » le robot ne peut rien ; le droit vient aussi du rôle de tout le monde, ou de l'administration", () => {
-    const setup = roleSetup(guildRoles({ [BOT_ROLE]: { permissions: rights(10, 11) } }), [BOT_ROLE], GUILD);
-    expect(setup?.manageRoles).toBe(false);
-    expect(setupLines(setup)).toEqual([ROLE_MESSAGES.setupManage]);
-    expect(roleSetup(guildRoles({ [GUILD]: { permissions: MANAGE_ROLES }, [BOT_ROLE]: { permissions: "0" } }), [BOT_ROLE], GUILD)?.manageRoles).toBe(true);
-    expect(roleSetup(guildRoles({ [BOT_ROLE]: { permissions: rights(3) } }), [BOT_ROLE], GUILD)?.manageRoles).toBe(true);
-  });
-
-  it("un rôle du panneau à la hauteur du robot ou au-dessus ne se donne pas, même par un administrateur", () => {
-    const roles = guildRoles({ [BOT_ROLE]: { permissions: rights(3), position: 3 } });
-    expect(roleSetup(roles, [BOT_ROLE], GUILD)?.tooHigh).toEqual([ROLE.giveaway, ROLE.tournois]);
-    // Un robot sans rôle à lui est tout en bas.
-    expect(roleSetup(guildRoles(), [], GUILD)?.tooHigh).toEqual([ROLE.rassemblement, ROLE.giveaway, ROLE.tournois, ROLE.membre]);
-  });
-
-  it("un rôle absent du serveur ou tenu par une intégration est nommé", () => {
-    const roles = guildRoles({ [ROLE.giveaway]: { managed: true } }).filter((role) => role.id !== ROLE.membre);
-    const setup = roleSetup(roles, [BOT_ROLE], GUILD);
-    expect(setup?.missing).toEqual([ROLE.giveaway, ROLE.membre]);
-    expect(setupLines(setup)).toEqual([ROLE_MESSAGES.setupMissing(["Giveaway", "Membre GAL"])]);
-  });
-
-  it("une liste illisible ne se contrôle pas", () => {
-    expect(roleSetup(null, [BOT_ROLE], GUILD)).toBeNull();
-    expect(roleSetup(guildRoles(), "pas une liste", GUILD)).toBeNull();
-    expect(setupLines(null)).toEqual([ROLE_MESSAGES.setupUnknown]);
   });
 });
 
@@ -2214,7 +1620,7 @@ describe("le vrai monde", () => {
       const logs: string[] = [];
       const quiet = vi.spyOn(console, "log").mockImplementation((message: string) => void logs.push(message));
       try {
-        await withBot(server(() => json({ code: 50013 }, 403)).fetcher).discord("PUT", `/guilds/${GUILD}/members/${PLAYER}/roles/${OTHER_ROLE}`, { reason: ROLE_AUDIT_REASON });
+        await withBot(server(() => json({ code: 50013 }, 403)).fetcher).discord("PUT", `/guilds/${GUILD}/members/${PLAYER}/roles/${OTHER_ROLE}`, { reason: "essai" });
       } finally {
         quiet.mockRestore();
       }
@@ -2227,21 +1633,22 @@ describe("le vrai monde", () => {
     });
 
     it("joint un fichier en plusieurs parties, son JSON à part, sans écrire le type de contenu à la main", async () => {
+      const MESSAGE = { flags: 32768, components: [{ type: 12, items: [{ media: { url: "attachment://image-1.gif" } }] }] };
       const sent: { headers: Record<string, string>; body: unknown }[] = [];
       const fetcher = (async (_input: string | URL | Request, init?: RequestInit) => {
         sent.push({ headers: (init?.headers ?? {}) as Record<string, string>, body: init?.body });
         return json({ id: "1" });
       }) as typeof fetch;
       const deps = withBot(fetcher);
-      const reply = await deps.discord("POST", `/channels/${CHANNEL}/messages`, { body: panelMessage("d"), files: [{ name: PANEL_FILE, type: "image/png", bytes: PNG }] });
+      const reply = await deps.discord("POST", `/channels/${CHANNEL}/messages`, { body: MESSAGE, files: [{ name: "image-1.gif", type: "image/png", bytes: PNG }] });
       expect(reply).toEqual({ status: 200, body: { id: "1" } });
       expect(sent[0]?.headers["content-type"]).toBeUndefined();
       expect(sent[0]?.headers["authorization"]).toBe(`Bot ${token()}`);
       const form = sent[0]?.body as FormData;
       expect(form).toBeInstanceOf(FormData);
-      expect(JSON.parse(String(form.get("payload_json")))).toEqual(panelMessage("d"));
+      expect(JSON.parse(String(form.get("payload_json")))).toEqual(MESSAGE);
       const file = form.get("files[0]") as File;
-      expect(file.name).toBe(PANEL_FILE);
+      expect(file.name).toBe("image-1.gif");
       expect(file.type).toBe("image/png");
       expect(new Uint8Array(await file.arrayBuffer())).toEqual(PNG);
       // Sans fichier, rien ne change : du JSON.

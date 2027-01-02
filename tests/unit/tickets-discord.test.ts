@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { clan } from "../../config/clan";
-import { MESSAGES, SITE_URL, handle, type CommandEntry, type CommandIndex, type Deps, type DiscordCall, type DiscordReply } from "../../supabase/functions/code-discord/index";
+import { composer, type Page } from "../../supabase/functions/code-discord/reponses";
+import { MESSAGES, SITE_URL, handle, type CommandIndex, type Deps, type DiscordCall, type DiscordReply } from "../../supabase/functions/code-discord/index";
 import {
   CATEGORY_LIMIT,
   CATEGORY_NEEDS,
@@ -13,7 +14,6 @@ import {
   TICKETS_COMMAND_NAME,
   TICKETS_OPTIONS,
   TICKETS_SITE_URL,
-  TICKET_EMOJIS,
   TICKET_KINDS,
   TICKET_MESSAGES,
   answersOf,
@@ -22,7 +22,7 @@ import {
   customIdsOf,
   everyoneCanView,
   openfrontLink,
-  panelMessage,
+  pageDuGuichet,
   parseTicketId,
   quoteAnswer,
   rolesThatView,
@@ -32,7 +32,9 @@ import {
   markedChannelName,
   TICKET_MARKS,
   ticketCustomId,
-  welcomeMessage,
+  accueilDuTicket,
+  genreDuSalon,
+  reprendreLeGuichet,
   type GuildChannel,
   type Role,
   type TicketAction,
@@ -137,6 +139,7 @@ function guild() {
       messages.set(parts[1]!, list);
       return { status: 200, body: { id, channel_id: parts[1] } };
     }
+    if (method === "PATCH" && parts[0] === "channels" && parts[2] === "messages") return messages.get(parts[1]!)?.some((m) => m.id === parts[3]) ? { status: 200, body: { id: parts[3] } } : { status: 404, body: { message: "Unknown Message", code: 10008 } };
     if (method === "GET" && parts[0] === "channels" && parts[2] === "messages") return { status: 200, body: structuredClone(messages.get(parts[1]!) ?? []) };
     if (method === "DELETE" && parts[0] === "channels" && parts[2] === "messages") {
       messages.set(parts[1]!, (messages.get(parts[1]!) ?? []).filter((m) => m.id !== parts[3]));
@@ -176,10 +179,15 @@ beforeAll(async () => {
   publicKey = hex(await crypto.subtle.exportKey("raw", keys.publicKey));
 });
 
-const GUICHET: CommandEntry = { image: "/commandes/guichet.png?v=abcdef123456", alt: "Besoin d'aide ? Trois boutons sous l'image.", page: "/rejoindre" };
-const INDEX: CommandIndex = { clan: null, records: null, carte: null, guichet: GUICHET, guide: [], rivaux: [], roles: null, emojis: [], vignettes: [] };
+const INDEX: CommandIndex = { clan: null, records: null, carte: null, guichet: null, guide: [], rivaux: [], roles: null, emojis: [], vignettes: [] };
+
+/** Les panneaux notés par la base. */
+const notes: Record<string, unknown>[] = [];
+/** Une page telle qu'elle part chez Discord. */
+const composants = async (page: Page): Promise<unknown> => (await composer(page, world().deps)).body["components"];
 
 function world(g: Guild = guild(), over: Partial<Deps> = {}) {
+  notes.length = 0;
   const hooks: Sent[] = [];
   /** Les statuts que rendra le webhook, l'un après l'autre ; ensuite 200. */
   const hookStatuses: number[] = [];
@@ -191,7 +199,11 @@ function world(g: Guild = guild(), over: Partial<Deps> = {}) {
     serviceReady: true,
     nowSeconds: () => NOW,
     randomBytes: (n) => new Uint8Array(n),
-    rpc: async () => null,
+    rpc: async (nom, args) => {
+      if (nom === "salons_panneau_noter") notes.push(args);
+      const note = notes.findLast((n) => n["p_cle"] === args["p_cle"]);
+      return nom === "salons_panneau" ? { ok: true, salon: note?.["p_salon"] ?? null, message: note?.["p_message"] ?? null } : nom === "salons_panneau_noter" ? { ok: true } : null;
+    },
     createUser: async () => null,
     deleteUser: async () => undefined,
     magicLink: async () => null,
@@ -267,7 +279,12 @@ const submit = (customId: string, from: string, values: Record<string, string>, 
 
 const panelComponents = () => [{ type: 1, components: TICKET_KINDS.map((kind) => ({ type: 2, style: 1, label: KINDS[kind].button, custom_id: ticketCustomId({ action: "ouvrir", kind, ...desk }) })) }];
 
-const hookContents = (hooks: Sent[]) => hooks.map((h) => (h.body as { content?: string }).content ?? "");
+/** Ce que dit chaque réponse : son texte, ou ceux de ses blocs. */
+const textesDe = (n: unknown): string[] => {
+  const c = n as { type?: number; content?: string; components?: unknown[] };
+  return [...(c.type === 10 && c.content ? [c.content] : []), ...(c.components ?? []).flatMap(textesDe)];
+};
+const hookContents = (hooks: Sent[]) => hooks.map((h) => (h.body as { content?: string }).content ?? textesDe(h.body).join("\n"));
 
 /** Ouvre un ticket de question pour le joueur, comme il le ferait : le bouton, puis le formulaire. */
 async function openQuestion(w: ReturnType<typeof world>, question = "Comment rejoindre un salon vocal ?") {
@@ -432,8 +449,8 @@ describe("la vérification de /tickets", () => {
     const report = setupReport({ ...base, panelPermissions: P.VIEW_CHANNEL, category: category([staffSees, { id: BOT, type: 1, allow: P.VIEW_CHANNEL | P.SEND_MESSAGES, deny: 0n }]), journal: journal([]) });
     expect(report.problems).toEqual([
       "Dans la catégorie « Tickets », il manque au robot : « Gérer les salons », « Gérer les permissions ».",
-      "La catégorie « Tickets » est visible par tout le serveur : dans ses permissions, retirez « Voir les salons » à @everyone.",
-      `Le journal <#${JOURNAL}> est visible par tout le serveur, et les réponses des joueurs y sont notées : choisissez un salon privé.`,
+      "La catégorie « Tickets » est visible par tout le serveur : dans ses permissions, retire « Voir les salons » à @everyone.",
+      `Le journal <#${JOURNAL}> est visible par tout le serveur, et les réponses des joueurs y sont notées : choisis un salon privé.`,
       "Dans ce salon, il manque au robot : « Envoyer des messages », « Intégrer des liens ».",
     ]);
   });
@@ -443,7 +460,7 @@ describe("la vérification de /tickets", () => {
     const report = setupReport({ ...base, category: category([closed, bot]), journal: journal([closed, { id: BOT, type: 1, allow: BOT_IN_JOURNAL, deny: 0n }]) });
     expect(report.problems).toEqual([`Le rôle <@&${STAFF}> ne voit pas la catégorie « Tickets » : il serait prévenu sans pouvoir lire les tickets.`]);
     expect(report.notes).toEqual([
-      `Le rôle <@&${STAFF}> sera nommé sans être prévenu : pour le prévenir, cochez « Mentionner @everyone, @here et tous les rôles » pour le robot dans la catégorie, ou rendez le rôle mentionnable.`,
+      `Le rôle <@&${STAFF}> sera nommé sans être prévenu : pour le prévenir, coche « Mentionner @everyone, @here et tous les rôles » pour le robot dans la catégorie, ou rends le rôle mentionnable.`,
     ]);
   });
 
@@ -462,12 +479,12 @@ describe("la vérification de /tickets", () => {
 
   it("refuse ce qui n'est pas une catégorie, un journal qui n'est pas un salon écrit, un rôle disparu", () => {
     const report = setupReport({ ...base, staff: "399999999999999990", category: { ...category([closed]), type: 0 }, journal: { ...journal([closed]), type: 2 } });
-    expect(report.problems.slice(0, 3)).toEqual(["La catégorie choisie n'existe pas, ou n'est pas une catégorie.", "Le journal doit être un salon écrit.", "Le rôle de l'encadrement n'existe pas."]);
+    expect(report.problems.slice(0, 3)).toEqual(["La catégorie choisie n'existe pas, ou n'est pas une catégorie.", "Le journal doit être un salon écrit.", "Le rôle du staff n'existe pas."]);
   });
 });
 
 describe("/tickets, tapée sur Discord", () => {
-  it("pose le guichet : l'image du site et trois boutons qui portent la catégorie, le journal et le rôle", async () => {
+  it("pose le panneau : trois boutons qui portent la catégorie, le journal et le rôle", async () => {
     const w = world();
     // L'ancien guichet du robot dans ce salon, et un message d'un membre qui ne doit pas bouger.
     w.g.messages.set(PANEL, [
@@ -477,28 +494,33 @@ describe("/tickets, tapée sur Discord", () => {
     expect(await send(w.deps, ticketsCommand())).toEqual({ type: 5, data: { flags: 64 } });
     await w.settle();
     const posted = w.g.sent.find((s) => s.method === "POST" && s.path === `/channels/${PANEL}/messages`);
-    const body = posted?.body as { flags: number; components: { type: number; items?: { media: { url: string } }[]; components?: { custom_id: string; label: string }[] }[]; allowed_mentions: unknown };
-    expect(body.flags).toBe(32768);
-    expect(body.components[0]?.items?.[0]?.media.url).toBe(`${SITE_URL}${GUICHET.image}`);
-    expect(body.components[1]?.components?.map((b) => [b.label, parseTicketId(b.custom_id)])).toEqual(TICKET_KINDS.map((kind) => [KINDS[kind].button, { action: "ouvrir", kind, ...desk }]));
-    expect(body.allowed_mentions).toEqual({ parse: [] });
+    const body = posted?.body as { flags: number; components: { type: number; components?: { custom_id: string; label: string }[] }[]; allowed_mentions: unknown };
+    expect(body.flags & 32768).toBe(32768);
+    const boutons = body.components.flatMap((c) => c.components ?? []);
+    expect(boutons.map((b) => [b.label.replace(/[^a-z]/gi, ""), parseTicketId(b.custom_id)])).toEqual(TICKET_KINDS.map((kind) => [KINDS[kind].court, { action: "ouvrir", kind, ...desk }]));
+    expect(body.allowed_mentions).toMatchObject({ parse: [] });
+    // Son numéro se garde : /ranger et un ticket fermé le retrouvent.
+    expect(notes.at(-1)).toMatchObject({ p_cle: "tickets", p_salon: PANEL });
     expect(w.g.messages.get(PANEL)?.map((m) => m.id)).not.toContain("391111111111111111");
     expect(w.g.messages.get(PANEL)?.map((m) => m.id)).toContain("392222222222222222");
     const reply = hookContents(w.hooks)[0] ?? "";
     expect(w.hooks[0]?.path).toBe(`/webhooks/${BOT}/jeton-de-l-interaction/messages/@original`);
-    expect(reply).toContain("Le guichet est posé dans ce salon.");
+    expect(reply).toContain("Le panneau est posé dans ce salon.");
     expect(reply).toContain(`Les voient : <@&${STAFF}>, et les administrateurs du serveur, plus le joueur de chaque ticket.`);
     expect(reply).toContain(`Le journal : <#${JOURNAL}>. Le voient : <@&${STAFF}>, et les administrateurs du serveur.`);
-    expect(reply).toContain("L'ancien guichet du robot dans ce salon est retiré.");
+    expect(reply).toContain("L'ancien panneau du robot dans ce salon est retiré.");
     expect((w.hooks[0]?.body as { allowed_mentions: unknown }).allowed_mentions).toEqual({ parse: [] });
   });
 
-  it("sans image du site, pose un titre et une phrase à la place", async () => {
-    const w = world(guild(), { commandes: async () => null });
-    await send(w.deps, ticketsCommand());
-    await w.settle();
-    const body = w.g.sent.find((s) => s.path === `/channels/${PANEL}/messages`)?.body as { components: { type: number; content?: string }[] };
-    expect(body.components[0]).toEqual({ type: 10, content: expect.stringContaining("Besoin d'aide ?") });
+  it("/ranger reprend le panneau déjà posé : la nouvelle image, les mêmes réglages", async () => {
+    const w = world();
+    w.g.messages.set(PANEL, [{ id: "391111111111111111", author: { id: BOT }, components: panelComponents() }]);
+    expect(await reprendreLeGuichet(PANEL, w.deps)).toBe(true);
+    const change = w.g.sent.find((x) => x.method === "PATCH");
+    expect(change?.path).toBe(`/channels/${PANEL}/messages/391111111111111111`);
+    expect(customIdsOf((change?.body as { components: unknown }).components)).toEqual(customIdsOf(panelComponents()));
+    expect(w.g.sent.some((x) => x.method === "POST")).toBe(false);
+    expect(await reprendreLeGuichet(JOURNAL, w.deps)).toBeNull();
   });
 
   it("ne pose rien et dit pourquoi, s'il manque un droit ou si la catégorie est visible par tous", async () => {
@@ -511,7 +533,7 @@ describe("/tickets, tapée sur Discord", () => {
     expect(reply.split("\n")[0]).toBe("Rien n'est posé :");
     expect(reply).toContain("Dans la catégorie « Tickets », il manque au robot : « Gérer les salons », « Gérer les permissions ».");
     expect(reply).toContain("est visible par tout le serveur");
-    expect(reply).toContain("Corrigez, puis retapez /tickets.");
+    expect(reply).toContain("Corrige, puis retape /tickets.");
   });
 
   it("donne le lien qui ajoute le robot au serveur quand il n'en est pas membre", async () => {
@@ -588,8 +610,8 @@ describe("un ticket, du guichet à la fermeture", () => {
     const welcomeBody = welcome?.body as { flags: number; allowed_mentions: unknown };
     const welcomeText = JSON.stringify(welcome?.body);
     expect(welcomeBody.flags).toBe(32768);
-    expect(welcomeBody.allowed_mentions).toEqual({ users: [PLAYER], roles: [STAFF] });
-    expect(welcomeText).toContain(`<@${PLAYER}>, votre ticket est ouvert. L'encadrement (<@&${STAFF}>) vous répond ici.`);
+    expect(welcomeBody.allowed_mentions).toEqual({ parse: [], users: [PLAYER], roles: [STAFF] });
+    expect(welcomeText).toContain(`par <@${PLAYER}>. Le staff est prévenu. <@&${STAFF}>`);
     expect(welcomeText).toContain("<https://openfront.io/player/Abcd1234>");
     expect(welcomeText).toContain("Salut \\\\@everyone");
     expect(welcomeText).toContain(JOIN_URL);
@@ -598,7 +620,7 @@ describe("un ticket, du guichet à la fermeture", () => {
       { action: "prendre", staff: STAFF, opener: PLAYER },
       { action: "fermer", staff: STAFF, journal: JOURNAL, logMessage: log?.id, opener: PLAYER },
     ]);
-    expect(hookContents(w.hooks)).toEqual([TICKET_MESSAGES.opened(channel!.id)]);
+    expect(hookContents(w.hooks)).toEqual([TICKET_MESSAGES.opened]);
   });
 
   it("dit au joueur qu'il a déjà un ticket, avant le formulaire comme à l'envoi, y compris un ticket de DraftBot", async () => {
@@ -625,8 +647,8 @@ describe("un ticket, du guichet à la fermeture", () => {
   it("si Discord ne connaît pas encore la réponse d'attente, la réponse repart une fois, une seconde après", async () => {
     const w = world();
     w.hookStatuses.push(404);
-    const { channel } = await openQuestion(w);
-    expect(hookContents(w.hooks)).toEqual([TICKET_MESSAGES.opened(channel!.id), TICKET_MESSAGES.opened(channel!.id)]);
+    await openQuestion(w);
+    expect(hookContents(w.hooks)).toEqual([TICKET_MESSAGES.opened, TICKET_MESSAGES.opened]);
     expect(w.slept).toEqual([1000]);
   });
 
@@ -698,7 +720,7 @@ describe("un ticket, du guichet à la fermeture", () => {
     expect(channel?.name).toBe("ticket");
     expect(welcome).toBeDefined();
     expect(JSON.stringify(w.g.messages.get(JOURNAL)?.[0]?.body)).toContain("(`ticket`)");
-    expect(hookContents(w.hooks)).toEqual([TICKET_MESSAGES.opened(channel!.id)]);
+    expect(hookContents(w.hooks)).toEqual([TICKET_MESSAGES.opened]);
   });
 
   it("n'ouvre rien pour un joueur à qui l'encadrement a retiré la catégorie", async () => {
@@ -748,7 +770,7 @@ describe("un ticket, du guichet à la fermeture", () => {
     await w.settle();
     const channel = w.g.channels.find((c) => c.parent_id === CATEGORY);
     expect(channel).toBeDefined();
-    expect(hookContents(w.hooks)).toEqual([TICKET_MESSAGES.opened(channel!.id)]);
+    expect(hookContents(w.hooks)).toEqual([TICKET_MESSAGES.opened]);
   });
 
   it("retire le salon si le joueur ne peut pas y être ajouté, ou si l'accueil ne peut pas y être posté", async () => {
@@ -810,26 +832,27 @@ describe("un ticket, du guichet à la fermeture", () => {
     expect(waitingName.startsWith(TICKET_MARKS.waiting)).toBe(true);
     const res = await send(w.deps, click(take, OFFICER, components, { channel_id: channel!.id, channel: { id: channel!.id, name: waitingName } }));
     await w.settle();
-    expect(res.type).toBe(7);
+    expect(res).toEqual({ type: 6 });
     // La pastille du salon passe de l'orange au vert.
     expect(w.g.channels.find((c) => c.id === channel!.id)?.name).toBe(markedChannelName(waitingName, "taken"));
-    const updated = JSON.stringify(res.data);
-    expect(updated).toContain(`**Pris en charge par <@${OFFICER}>**, <t:${NOW}:R>.`);
-    expect(customIdsOf((res.data as { components: unknown }).components).map((id) => parseTicketId(id)?.action)).toEqual(["fermer"]);
-    expect((res.data as { allowed_mentions: unknown }).allowed_mentions).toEqual({ parse: [] });
-    expect(w.hooks).toEqual([{ method: "POST", path: `/webhooks/${BOT}/jeton-de-l-interaction`, body: { content: TICKET_MESSAGES.claimed(PLAYER, OFFICER), allowed_mentions: { users: [PLAYER] } }, reason: undefined }]);
+    const pris = w.hooks[0]?.body as { components: unknown; allowed_mentions: unknown };
+    expect([w.hooks[0]?.method, w.hooks[0]?.path]).toEqual(["PATCH", `/webhooks/${BOT}/jeton-de-l-interaction/messages/@original`]);
+    expect(JSON.stringify(pris)).toContain(`**Pris en charge par <@${OFFICER}>**, <t:${NOW}:R>.`);
+    expect(customIdsOf(pris.components).map((id) => parseTicketId(id)?.action)).toEqual(["fermer"]);
+    expect(pris.allowed_mentions).toMatchObject({ parse: [] });
+    expect(w.hooks.slice(1)).toEqual([{ method: "POST", path: `/webhooks/${BOT}/jeton-de-l-interaction`, body: { content: TICKET_MESSAGES.claimed(PLAYER, OFFICER), allowed_mentions: { users: [PLAYER] } }, reason: undefined }]);
     expect(w.slept).toEqual([1000]);
     // Refusée une fois : elle repart deux secondes plus tard, une seule fois.
     w.hooks.length = 0;
     w.slept.length = 0;
-    w.hookStatuses.push(404);
+    w.hookStatuses.push(200, 404);
     await send(w.deps, click(take, OFFICER, components, { channel_id: channel!.id }));
     await w.settle();
-    expect(w.hooks).toHaveLength(2);
+    expect(w.hooks).toHaveLength(3);
     expect(w.slept).toEqual([1000, 2000]);
     // Un administrateur sans le rôle peut aussi le prendre.
     const admin = await send(w.deps, click(take, STRANGER, components, { channel_id: channel!.id, member: member(STRANGER, [], P.ADMINISTRATOR) }));
-    expect(admin.type).toBe(7);
+    expect(admin.type).toBe(6);
     // Le bouton d'un autre salon que celui de l'interaction ne sert pas.
     const elsewhere = click(take, OFFICER, components, { channel_id: channel!.id });
     (elsewhere.message as { channel_id: string }).channel_id = PANEL;
@@ -840,16 +863,16 @@ describe("un ticket, du guichet à la fermeture", () => {
     // Le pilote, le 13 novembre 2026 : son propre ticket d'essai lui répondait « Seul l'encadrement prend un ticket en charge ».
     const w = world();
     const info = { kind: "question" as const, opener: OFFICER, staff: STAFF, journal: JOURNAL, logMessage: null, answers: [], openedAt: NOW };
-    const components = welcomeMessage(info)["components"];
+    const components = await composants(accueilDuTicket(info));
     const take = ticketCustomId({ action: "prendre", staff: STAFF, opener: OFFICER });
     const res = await send(w.deps, click(take, OFFICER, components));
     await w.settle();
-    expect(res.type).toBe(7);
-    expect(JSON.stringify(res.data)).toContain(`**Pris en charge par <@${OFFICER}>**`);
-    expect(w.hooks).toEqual([]);
+    expect(res.type).toBe(6);
+    expect(JSON.stringify(w.hooks)).toContain(`**Pris en charge par <@${OFFICER}>**`);
+    expect(w.hooks).toHaveLength(1);
     expect(w.slept).toEqual([]);
     // Le joueur qui a ouvert le sien, sans être de l'encadrement, reste refusé.
-    const own = welcomeMessage({ ...info, opener: PLAYER })["components"];
+    const own = await composants(accueilDuTicket({ ...info, opener: PLAYER }));
     expect((await send(w.deps, click(ticketCustomId({ action: "prendre", staff: STAFF, opener: PLAYER }), PLAYER, own))).data?.["content"]).toBe(TICKET_MESSAGES.staffOnly);
   });
 
@@ -878,7 +901,7 @@ describe("un ticket, du guichet à la fermeture", () => {
     expect(text).toContain(`**Ticket fermé** : \`${markedChannelName("question-brennos_42", "waiting")}\`, par <@${OFFICER}>`);
     expect(text).toContain(`Ouvert <t:${NOW}:R> par <@${PLAYER}>.`);
     expect(text).toContain("Raison : Réglé \\\\:");
-    expect(hookContents(w.hooks)).toEqual([TICKET_MESSAGES.closing(OFFICER)]);
+    expect(hookContents(w.hooks)).toEqual([`${TICKET_MESSAGES.closed}\n${TICKET_MESSAGES.closing(OFFICER)}`]);
     expect(w.slept).toEqual([CLOSE_DELAY_MS]);
     expect(w.g.channels.find((c) => c.id === channel!.id)).toBeUndefined();
     expect(w.g.sent.at(-1)).toMatchObject({ method: "DELETE", path: `/channels/${channel!.id}`, reason: `Ticket fermé par ${OFFICER}` });
@@ -902,7 +925,7 @@ describe("un ticket, du guichet à la fermeture", () => {
     w.g.failures.set(`DELETE /channels/${channel!.id}`, 403);
     await send(w.deps, submit(ticketCustomId(close), PLAYER, { raison: "" }, components, at));
     await w.settle();
-    expect(hookContents(w.hooks)).toEqual([TICKET_MESSAGES.closing(PLAYER), TICKET_MESSAGES.deleteFailed]);
+    expect(hookContents(w.hooks)).toEqual([`${TICKET_MESSAGES.closed}\n${TICKET_MESSAGES.closing(PLAYER)}`, TICKET_MESSAGES.deleteFailed]);
     expect(JSON.stringify(w.g.messages.get(JOURNAL)?.[0]?.body)).toContain("Sans raison donnée.");
   });
 
@@ -925,139 +948,29 @@ describe("le message d'accueil pris en charge", () => {
     expect(claimedComponents("rien", OFFICER, NOW)).toBeNull();
   });
 
-  it("une image n'y garde que son adresse : ce que Discord ajoute à la lecture ne lui est pas renvoyé", () => {
+  it("l'image d'avant laisse place à la nouvelle, et l'ancienne vignette s'en va", () => {
     const row = { type: 1, components: [{ type: 2, custom_id: ticketCustomId({ action: "prendre", staff: STAFF, opener: PLAYER }) }] };
-    const url = `${SITE_URL}/commandes/vignettes/corbeau.png?v=abcdefabcdef`;
-    const media = { url, proxy_url: "https://media.discordapp.net/external/x.png", width: 160, height: 160, content_type: "image/png", loading_state: 2 };
-    const section = { type: 9, id: 2, components: [{ type: 10, id: 3, content: "### Une question" }], accessory: { type: 11, id: 4, media, description: "L'icône de la demande : Poser une question" } };
-    const container = { type: 17, id: 1, accent_color: 1, components: [section, row] };
-    const claimed = claimedComponents([container], OFFICER, NOW) as { components: unknown[] }[];
-    expect(claimed[0]!.components[0]).toEqual({ ...section, accessory: { ...section.accessory, media: { url } } });
-    expect(claimed[0]!.components[1]).toEqual({ type: 10, content: `**Pris en charge par <@${OFFICER}>**, <t:${NOW}:R>.` });
+    const relue = { type: 12, items: [{ media: { url: "https://cdn.discordapp.com/attachments/1/2/image.gif?ex=1", width: 1200 } }] };
+    const section = { type: 9, id: 2, components: [{ type: 10, content: "### Une question" }], accessory: { type: 11, media: { url: `${SITE_URL}/x.png` } } };
+    const neuve = { type: 12, items: [{ media: { url: "attachment://image-1.gif" } }] };
+    const pris = (image?: unknown) => (claimedComponents([{ type: 17, components: [relue, section, row] }], OFFICER, NOW, image) as { components: unknown[] }[])[0]!.components;
+    const ligne = { type: 10, content: `**Pris en charge par <@${OFFICER}>**, <t:${NOW}:R>.` };
+    expect(pris(neuve)).toEqual([neuve, { type: 10, content: "### Une question" }, ligne]);
+    expect(pris()).toEqual([{ type: 10, content: "### Une question" }, ligne]);
   });
 });
 
-describe("les émojis du robot et la vignette de la demande", () => {
-  const desk = { category: CATEGORY, journal: JOURNAL, staff: STAFF };
-  const ids = new Map([
-    ["gal_porte", "800000000000000001"],
-    ["gal_corbeau", "800000000000000002"],
-    ["gal_poignard", "800000000000000003"],
-    ["gal_tour", "800000000000000004"],
-    ["gal_cle", "800000000000000005"],
-  ]);
-  const emojisOf = (message: Record<string, unknown>): unknown[] => {
-    const found: unknown[] = [];
-    const walk = (node: unknown): void => {
-      if (Array.isArray(node)) return node.forEach(walk);
-      const n = node as { type?: unknown; emoji?: unknown; components?: unknown } | null;
-      if (!n || typeof n !== "object") return;
-      if (n.type === 2) found.push(n.emoji);
-      walk(n.components);
-    };
-    walk(message["components"]);
-    return found;
-  };
-
-  it("le guichet porte la porte, le corbeau et le poignard s'ils sont déposés, et aucun émoji sinon", () => {
-    expect(emojisOf(panelMessage(desk, GUICHET, ids))).toEqual([
-      { id: "800000000000000001", name: "gal_porte" },
-      { id: "800000000000000002", name: "gal_corbeau" },
-      { id: "800000000000000003", name: "gal_poignard" },
-    ]);
-    expect(emojisOf(panelMessage(desk, GUICHET))).toEqual([undefined, undefined, undefined]);
-    expect(TICKET_EMOJIS).toEqual(["gal_porte", "gal_corbeau", "gal_poignard", "gal_tour", "gal_cle"]);
+describe("l'image de chaque demande", () => {
+  const info = { opener: PLAYER, staff: STAFF, journal: JOURNAL, logMessage: null, answers: [], openedAt: NOW };
+  const images = (p: Page) => p.blocs.flatMap((b) => ("image" in b ? [b.alt] : []));
+  it("le panneau et l'accueil ont la leur", () => {
+    expect(images(pageDuGuichet(desk))).toHaveLength(1);
+    expect(TICKET_KINDS.map((kind) => images(accueilDuTicket({ ...info, kind })))).toEqual([["Rejoindre : en attente"], ["Question : en attente"], ["Tricheur : en attente"]]);
   });
-
-  it("le message d'accueil met la vignette de la demande à côté de son titre, et les émojis sur ses deux boutons", () => {
-    const info = { kind: "question" as const, opener: PLAYER, staff: STAFF, journal: JOURNAL, logMessage: null, answers: [], openedAt: NOW };
-    const url = `${SITE_URL}/commandes/vignettes/corbeau.png?v=abcdefabcdef`;
-    const message = welcomeMessage(info, { thumbnail: url, emojis: ids });
-    const container = (message["components"] as { components: { type: number; accessory?: unknown; components?: { content?: string }[] }[] }[])[0]!;
-    const top = container.components[0]!;
-    expect(top.type).toBe(9);
-    expect(top.accessory).toEqual({ type: 11, media: { url }, description: "L'icône de la demande : Poser une question" });
-    expect(top.components?.[0]?.content).toContain("### Une question");
-    expect(emojisOf(message)).toEqual([
-      { id: "800000000000000004", name: "gal_tour" },
-      { id: "800000000000000005", name: "gal_cle" },
-    ]);
-    // Sans vignette ni émoji, le message d'avant : le titre en texte, les boutons sans émoji. Pris en charge, il change pareil.
-    const plain = welcomeMessage(info);
-    expect((plain["components"] as { components: { type: number }[] }[])[0]!.components[0]!.type).toBe(10);
-    expect(emojisOf(plain)).toEqual([undefined, undefined]);
-    expect(claimedComponents(message["components"], OFFICER, NOW)).not.toBeNull();
-  });
-
-  it("chaque demande a son émoji et son icône, les mêmes que sur l'image du guichet", () => {
-    for (const kind of TICKET_KINDS) {
-      expect(KINDS[kind].pixel).toBe(`gal_${KINDS[kind].icone}`);
-    }
-  });
-
-  /** Discord avec les émojis du robot déposés, qui refuse les messages de `path` tant que `refuse` dit oui. */
-  function decoratedDiscord(g: Guild, path: string, refuse: (body: string) => boolean) {
-    const tried: string[] = [];
-    const discord: Deps["discord"] = async (method, at, call) => {
-      if (method === "GET" && at === `/applications/${BOT}/emojis`) return { status: 200, body: { items: [...ids].map(([name, id]) => ({ id, name })) } };
-      if (method === "POST" && at === path) {
-        const body = JSON.stringify(call?.body);
-        tried.push(body);
-        if (refuse(body)) return { status: 400, body: { message: "Invalid Form Body", code: 50035 } };
-      }
-      return g.discord(method, at, call);
-    };
-    return { discord, tried };
-  }
-  const WITH_VIGNETTE: CommandIndex = { ...INDEX, vignettes: [{ name: "corbeau", image: "/commandes/vignettes/corbeau.png?v=abcdefabcdef" }] };
-
-  it("si Discord refuse l'accueil avec sa vignette et ses émojis, l'accueil d'avant part à sa place, et le ticket s'ouvre", async () => {
-    const channel = snowflakeAt(NOW, 1);
-    const g = guild();
-    const logs: string[] = [];
-    const { discord, tried } = decoratedDiscord(g, `/channels/${channel}/messages`, (body) => body.includes('"type":9') || body.includes('"emoji"'));
-    const w = world(g, { discord, commandes: async () => WITH_VIGNETTE, log: (message) => void logs.push(message) });
-    const { channel: opened, welcome } = await openQuestion(w);
-    expect(opened?.id).toBe(channel);
-    expect(tried).toHaveLength(2);
-    expect(tried[0]).toContain('"type":9');
-    expect(tried[0]).toContain("800000000000000004");
-    // L'accueil d'avant : le titre en texte, les deux boutons sans émoji, les mêmes réponses et les mêmes boutons.
-    const posted = JSON.stringify(welcome?.body);
-    expect(posted).not.toContain('"type":9');
-    expect(posted).not.toContain('"emoji"');
-    expect(posted).toContain("Comment rejoindre un salon vocal ?");
-    expect(customIdsOf((welcome?.body as { components: unknown }).components).map((id) => parseTicketId(id)?.action)).toEqual(["prendre", "fermer"]);
-    expect(hookContents(w.hooks)).toEqual([TICKET_MESSAGES.opened(channel)]);
-    expect(logs).toContain("accueil d'un ticket : refusé avec sa vignette ou ses émojis (400), reposté sans");
-
-    // Refusé aussi sans eux : le ticket est annulé, comme avant, après ces deux essais seulement.
-    const g2 = guild();
-    const always = decoratedDiscord(g2, `/channels/${channel}/messages`, () => true);
-    const w2 = world(g2, { discord: always.discord, commandes: async () => WITH_VIGNETTE });
-    expect((await openQuestion(w2)).channel).toBeUndefined();
-    expect(always.tried).toHaveLength(2);
-    expect(hookContents(w2.hooks)).toEqual([TICKET_MESSAGES.cannotCreate]);
-
-    // Un accueil déjà sans vignette ni émoji ne repart pas à l'identique.
-    const plain = world();
-    plain.g.failures.set(`POST /channels/${channel}/messages`, 400);
-    expect((await openQuestion(plain)).channel).toBeUndefined();
-    expect(plain.g.sent.filter((s) => s.method === "POST" && s.path === `/channels/${channel}/messages`)).toHaveLength(1);
-  });
-
-  it("si Discord refuse le guichet avec les émojis du robot, le guichet repart sans eux", async () => {
-    const g = guild();
-    const logs: string[] = [];
-    const { discord, tried } = decoratedDiscord(g, `/channels/${PANEL}/messages`, (body) => body.includes('"emoji"'));
-    const w = world(g, { discord, log: (message) => void logs.push(message) });
-    await send(w.deps, ticketsCommand());
-    await w.settle();
-    expect(tried).toHaveLength(2);
-    expect(tried[0]).toContain("800000000000000001");
-    expect(tried[1]).not.toContain('"emoji"');
-    expect(hookContents(w.hooks)[0]).toContain("Le guichet est posé dans ce salon.");
-    expect(logs).toContain("guichet des tickets : refusé avec les émojis du robot (400), reposté sans");
+  it("se retrouve au nom du salon, ou à son sujet quand l'équipe l'a renommé", () => {
+    expect(TICKET_KINDS.map((kind) => genreDuSalon({ name: `${TICKET_MARKS.taken}・${KINDS[kind].prefix}-brennos_42` }))).toEqual([...TICKET_KINDS]);
+    expect(genreDuSalon({ name: "à-voir", topic: `Ticket de <@${PLAYER}> : ${KINDS.question.heading}. Ouvert le <t:${NOW}:f>.` })).toBe("question");
+    expect(genreDuSalon({ name: "general" })).toBeNull();
   });
 });
 
