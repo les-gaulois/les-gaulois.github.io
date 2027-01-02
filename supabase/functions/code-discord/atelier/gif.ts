@@ -17,7 +17,7 @@ export interface ImageAnimee {
   /** En cases ; un paysage a 238 rangées, au-delà son bas se replie. */
   h: number;
   paysage: NomDePaysage;
-  /** La première rangée du paysage à montrer. */
+  /** La première rangée du paysage à montrer ; en dessous de zéro, le ciel se replie. */
   haut?: number;
   /** Retourne le paysage : autour de cette colonne, ou d'un bord à l'autre pour « tout ». */
   miroir?: number | "tout";
@@ -35,9 +35,11 @@ function peindreLePaysage(t: Toile, p: Paysage, image: ImageAnimee, vue: number)
   const { largeur: W, hauteur: H, vues: N } = PAYSAGE;
   const cases = p.vues[vue < N ? vue : 2 * (N - 1) - vue]!;
   const colonnes = Array.from({ length: W }, (_, x) => (image.miroir === undefined ? x : image.miroir === "tout" ? W - 1 - x : Math.abs(x - image.miroir)));
+  // Le tout bas d'un paysage est sombre : replié là, il ferait un trait en travers de l'image.
+  const pli = t.h + (image.haut ?? 0) > H ? H - 6 : H;
   for (let y = 0; y < t.h; y++) {
     const b = y + (image.haut ?? 0);
-    const rangee = (b < H ? b : 2 * H - 1 - b) * W;
+    const rangee = (b < 0 ? -1 - b : b < pli ? b : 2 * pli - 1 - b) * W;
     for (let x = 0; x < W; x++) t.d[y * W + x] = p.couleurs[cases[rangee + colonnes[x]!]!]!;
   }
 }

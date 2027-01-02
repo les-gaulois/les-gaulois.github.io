@@ -13,6 +13,8 @@ import { PAYSAGE, type NomDePaysage } from "./paysage.ts";
 import { VIDE, type Dessin } from "./toile.ts";
 
 const H = PAYSAGE.hauteur;
+/** Ce qu'on ajoute de ciel quand une plaque ou une jauge passe au-dessus des noms. */
+const CIEL = 26;
 
 /** Quelqu'un sur une image : son nom et son Gaulois, `null` s'il n'en a pas. */
 export interface Quelquun {
@@ -103,10 +105,12 @@ export function fiche(o: { titre: string; qui: Quelquun; lignes: readonly { nom:
 /** Une équipe sur l'image : victoire dans le vocal, bilan de la soirée. Trois Gaulois au plus, le reste est nommé dessous. */
 export function equipe(o: { titre: string; gens: readonly Quelquun[]; paysage: NomDePaysage; plaque?: string; fete?: boolean }): ImageAnimee {
   const gens = o.gens.slice(0, 3);
-  const sol = solDe(o.titre);
+  const ciel = o.plaque ? CIEL : 0;
+  const sol = solDe(o.titre) + ciel;
   const places = gens.length === 1 ? [200] : gens.length === 2 ? [130, 270] : [76, 200, 324];
   return {
-    h: H,
+    h: H + ciel,
+    haut: -ciel,
     paysage: o.paysage,
     miroir: aGauche(o.paysage, o.paysage === "p1j" ? 52 : 62),
     peindre: (t, u) => {
@@ -215,11 +219,13 @@ export function bienvenue(o: { nom: string; photo: Dessin; clan: readonly Quelqu
 
 /** Le parrain et le nouveau, côte à côte. `minutes` : la barre des 20 minutes, qui va vers la pièce. */
 export function ensemble(o: { titre: string; parrain: Quelquun; nouveau: Quelquun; paysage: NomDePaysage; minutes?: number; attendu?: boolean }): ImageAnimee {
-  const sol = solDe(o.titre);
+  const ciel = o.minutes === undefined ? 0 : CIEL;
+  const sol = solDe(o.titre) + ciel;
   // Celui qu'on attend encore : son ombre, une case sur deux.
   const ombre: Dessin = { ...OMBRE, d: OMBRE.d.map((c, i) => (c !== VIDE && (c & 255) > 45 && ((i % OMBRE.w) + Math.floor(i / OMBRE.w)) % 2 ? VIDE : c)) };
   return {
-    h: H,
+    h: H + ciel,
+    haut: -ciel,
     paysage: o.paysage,
     peindre: (t, u) => {
       debout(t, u, o.parrain.gaulois, 110, sol);
