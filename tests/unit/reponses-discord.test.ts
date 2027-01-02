@@ -60,9 +60,10 @@ describe("les panneaux et les Gaulois, sur un vrai Postgres", () => {
     const page = { blocs: [{ texte: "Panneau" }] };
     expect(await poserPanneau("roles", numero(10), page, b.deps)).toBe(true);
     expect(await poserPanneau("roles", numero(10), page, b.deps)).toBe(true);
-    expect(b.appels.map((a) => a.methode)).toEqual(["POST", "PATCH"]);
+    // La première fois, il regarde s'il y a un vieux panneau.
+    expect(b.appels.map((a) => a.methode)).toEqual(["POST", "GET", "PATCH"]);
     expect(await poserPanneau("roles", numero(11), page, b.deps)).toBe(true);
-    expect(b.appels.slice(2).map((a) => `${a.methode} ${a.chemin.split("/")[2]}`)).toEqual([`POST ${numero(11)}`, `DELETE ${numero(10)}`]);
+    expect(b.appels.slice(3).map((a) => `${a.methode} ${a.chemin.split("/")[2]}`)).toEqual([`POST ${numero(11)}`, `DELETE ${numero(10)}`]);
   });
 
   it("un message effacé se dit « parti »", async () => {
@@ -97,7 +98,9 @@ describe("les lieux et le réveil, sur un vrai Postgres", () => {
     expect(await rpc("salons_lieux_noter", { p_lieux: { general: numero(1), rapport: numero(2) } })).toEqual({ ok: true });
     expect(await rpc("salons_lieux_noter", { p_lieux: { general: numero(3) } })).toEqual({ ok: true });
     expect(await rpc("salons_lieux_noter", { p_lieux: { general: "toto" } })).toMatchObject({ ok: false });
-    expect(await lireLesLieux(banc(rpc).deps)).toEqual({ general: numero(3), rapport: numero(2) });
+    expect(await lireLesLieux(banc(rpc).deps)).toEqual({ general: numero(3) });
+    expect(await rpc("salons_lieux_noter", { p_lieux: {} })).toEqual({ ok: true });
+    expect(await lireLesLieux(banc(rpc).deps)).toEqual({});
   });
 
   it("un seul passage par minute, et seule l'adresse de la fonction se garde", async () => {

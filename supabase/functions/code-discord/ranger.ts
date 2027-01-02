@@ -5,7 +5,10 @@
  * - Pour les admins et le fondateur du site seulement, vérifié en SQL à la commande et à chaque clic (`ranger_etat`).
  * - /ranger ne change rien : il montre ce qui changerait. Seul le bouton « Ranger » agit, et il relit le serveur avant.
  * - Comment c'était est gardé AVANT le premier changement (`ranger_commencer`). Si cela échoue, rien ne bouge.
- * - Aucun salon n'est supprimé. « Tout remettre » retire seulement les catégories que /ranger a créées, et seulement vides.
+ * - Aucun salon n'est supprimé. « Tout remettre » retire seulement ce que /ranger a créé, et seulement si personne ne s'en est
+ *   servi : une catégorie vide, un salon où seul le robot a écrit, le rôle du robot.
+ * - À la fin, il note où sont les salons (`salons_lieux_noter`) : le réveil du robot y pose les panneaux, un par minute
+ *   (`panneaux.ts`). Dessiner une image coûte trop pour les poser tous d'un coup.
  * - Un salon que Discord refuse de changer est nommé dans la réponse ; relancer reprend là où c'en était.
  * - Le robot doit être administrateur le temps de ranger : sans cela, Discord ne lui montre pas les salons de l'équipe.
  *
@@ -13,7 +16,7 @@
  */
 import { lireServeur, type Serveur } from "./bilan.ts";
 import type { Deps, DiscordReply } from "./index.ts";
-import { CATEGORIES, enReglages, faireLePlan, photo, positions, type Avant, type Changement, type Lieu, type Plan, type Reglage } from "./rangement.ts";
+import { CATEGORIES, enReglages, faireLePlan, NEUF, photo, positions, ROLE_DU_ROBOT, type Avant, type Changement, type Lieu, type Plan, type Reglage, type Robot } from "./rangement.ts";
 import { PERMISSIONS as P } from "./tickets.ts";
 
 export const RANGER_COMMAND_NAME = "ranger";
@@ -22,9 +25,14 @@ export const RANGER_PREFIX = "ranger:";
 const EPHEMERAL = 64;
 const COMPONENTS_V2 = 32768;
 const CATEGORIE = 4;
+const ECRIT = 0;
 const SNOWFLAKE = /^[0-9]{17,20}$/;
 /** Discord accepte 4 000 signes de texte par message. */
 const PLACE_DU_TEXTE = 3600;
+/** Ce que « Tout remettre » retrouve, en plus des catégories : le rôle du robot, ses salons, et d'où vient un webhook. */
+const OUTILS = "outils";
+const SALONS_CREES = ["creer", "panel"] as const;
+const WEBHOOK = "webhook:";
 /** Écrite au journal d'audit du serveur Discord. */
 const RAISON = "/ranger";
 
@@ -59,7 +67,7 @@ const message = (content: string, boutons: Loose[] = []): Loose => ({
 });
 
 const vers = (plan: Plan, lieu: Lieu): Changement[] => plan.changements.filter((c) => c.lieu === lieu && c.vers !== undefined);
-export const estRange = (plan: Plan): boolean => plan.creer.length === 0 && plan.changements.length === 0 && !plan.ordreAFaire;
+export const estRange = (plan: Plan): boolean => plan.creer.length + plan.neufs.length + plan.changements.length === 0 && !plan.outils && !plan.ordreAFaire;
 
 /** Ce que dit /ranger avant de toucher à quoi que ce soit. */
 export function resumeDuPlan(plan: Plan): string {
@@ -71,13 +79,15 @@ export function resumeDuPlan(plan: Plan): string {
   if (estRange(plan)) return ["✅ **Le serveur est rangé**", ...reserves].join("\n");
   const archives = vers(plan, "archives").length;
   const clan = vers(plan, "clan").length;
-  const caches = plan.changements.filter((c) => c.cache).length;
+  const caches = plan.changements.filter((c) => c.cache === "membres").length;
   const { avant, apres } = plan.comptes;
   return [
     ...(archives > 0 ? [`📦 **${pluriel(archives, "salon part", "salons partent")} aux archives**, que seule l'équipe voit.`] : []),
     ...(clan > 0 ? [`🛖 **${pluriel(clan, "salon va", "salons vont")} dans « ${CATEGORIES.clan.dit} »**.`] : []),
     ...(caches > 0 ? [`👁️ **${pluriel(caches, "salon ne se montre", "salons ne se montrent")} plus qu'aux membres**.`] : []),
-    ...(archives + clan + caches === 0 ? ["🧹 **Il reste des noms ou un ordre à reprendre**."] : []),
+    ...(plan.neufs.length > 0 ? [`✨ **${pluriel(plan.neufs.length, "salon naît", "salons naissent")}** : ${plan.neufs.map((n) => simple(n.nom)).join(", ")}.`] : []),
+    ...(archives + clan + caches + plan.neufs.length === 0 ? ["🧹 **Il reste des noms, un ordre ou des droits à reprendre**."] : []),
+    ...(plan.outils ? [`🔧 Le robot reçoit le rôle « ${ROLE_DU_ROBOT} », pour continuer sans « Administrateur ».`] : []),
     `Un visiteur verra ${apres.nouveau} salons au lieu de ${avant.nouveau}, un membre ${apres.membre} au lieu de ${avant.membre}.`,
     "Aucun salon n'est supprimé.",
     ...reserves,
@@ -91,11 +101,12 @@ export function detailDuPlan(plan: Plan): string {
   const lieux = Object.keys(CATEGORIES) as Lieu[];
   const texte = [
     ...lieux.flatMap((l) => partie(`Dans « ${CATEGORIES[l].dit} »`, liste(vers(plan, l)))),
-    ...partie("Seulement pour les membres", liste(plan.changements.filter((c) => c.cache))),
+    ...partie("Seulement pour les membres", liste(plan.changements.filter((c) => c.cache === "membres"))),
+    ...partie("Seulement pour l'équipe, sauf les soirs d'événement", liste(plan.changements.filter((c) => c.cache === "equipe"))),
     ...partie(
       "Nouveaux noms",
       plan.changements
-        .filter((c) => c.nom !== undefined)
+        .filter((c) => c.nom !== undefined && simple(c.nom) !== simple(c.avant.nom))
         .map((c) => `${simple(c.avant.nom)} devient ${simple(c.nom!)}`)
         .join("\n"),
     ),
@@ -132,6 +143,7 @@ export function finMessage(remis: boolean, faits: number, echecs: readonly Echec
 
 interface Lu {
   serveur: Serveur;
+  robot: Robot;
   /** Le robot a le droit « Administrateur » : il voit et change tous les salons. */
   administre: boolean;
 }
@@ -144,7 +156,8 @@ async function lire(deps: Deps): Promise<Lu | null> {
   const serveur = guilde?.status === 200 && salons?.status === 200 ? lireServeur(guilde.body, salons.body) : null;
   const roles = moi?.status === 200 ? record(moi.body)?.["roles"] : null;
   if (!serveur || !Array.isArray(roles)) return null;
-  return { serveur, administre: serveur.roles.some((r) => (r.id === serveur.id || roles.includes(r.id)) && (r.permissions & P.ADMINISTRATOR) !== 0n) };
+  const robot = { id: deps.botId, roles: roles.map(text) };
+  return { serveur, robot, administre: serveur.roles.some((r) => (r.id === serveur.id || roles.includes(r.id)) && (r.permissions & P.ADMINISTRATOR) !== 0n) };
 }
 
 /**
@@ -172,24 +185,65 @@ async function noter(deps: Deps, nom: string, args: Loose): Promise<boolean> {
   return ok;
 }
 
-/** Fait le plan. Les catégories d'abord : sans sa catégorie, un salon ne bouge pas. */
-async function ranger(deps: Deps, plan: Plan): Promise<{ faits: number; echecs: Echec[] }> {
+/** Le rôle du robot, créé ou complété, puis donné. Il doit l'avoir avant que « Administrateur » lui soit retiré. */
+async function donnerLeRole(deps: Deps, outils: NonNullable<Plan["outils"]>): Promise<Echec | null> {
+  const rate = (r: DiscordReply | null): Echec => ({ nom: `le rôle « ${ROLE_DU_ROBOT} »`, attendre: r?.status === 429 });
+  const body = { name: ROLE_DU_ROBOT, permissions: String(outils.droits) };
+  const r = outils.id === null ? await deps.discord("POST", `/guilds/${deps.guildId}/roles`, { body, reason: RAISON }) : await deps.discord("PATCH", `/guilds/${deps.guildId}/roles/${outils.id}`, { body, reason: RAISON });
+  const id = text(record(r?.body)?.["id"]);
+  if (!reussi(r) || !SNOWFLAKE.test(id)) return rate(r);
+  if (outils.id === null && !(await noter(deps, "ranger_noter", { p_crees: { [OUTILS]: id } }))) {
+    await deps.discord("DELETE", `/guilds/${deps.guildId}/roles/${id}`, { reason: RAISON });
+    return rate(null);
+  }
+  const donne = await deps.discord("PUT", `/guilds/${deps.guildId}/members/${deps.botId}/roles/${id}`, { reason: RAISON });
+  return reussi(donne) ? null : rate(donne);
+}
+
+/** Ce qui écrit dans un salon écrit désormais dans un autre : ses webhooks déménagent. « Tout remettre » les ramène. */
+async function demenager(deps: Deps, webhook: string, de: string, vers: string): Promise<boolean> {
+  if (!(await noter(deps, "ranger_noter", { p_crees: { [`${WEBHOOK}${webhook}`]: de } }))) return false;
+  return reussi(await deps.discord("PATCH", `/webhooks/${webhook}`, { body: { channel_id: vers }, reason: RAISON }));
+}
+
+/** Les annonces d'opl suivent dans opl, les demandes d'adhésion et les sauvegardes dans panel. Ce qui n'a pas pu se dit. */
+async function demenagerLesMessages(deps: Deps, plan: Plan, lieux: Readonly<Record<string, string>>): Promise<string[]> {
+  const suite: string[] = [];
+  const { opl, panel } = lieux;
+  if (plan.annonceOpl && opl) {
+    const la = await deps.discord("GET", `/channels/${plan.annonceOpl}/webhooks`);
+    let rate = la?.status !== 200;
+    for (const w of Array.isArray(la?.body) ? la.body.map((x) => text(record(x)?.["id"])).filter((id) => SNOWFLAKE.test(id)) : []) if (!(await demenager(deps, w, plan.annonceOpl, opl))) rate = true;
+    if (rate) suite.push(`Si un webhook écrit dans annonce-opl, déplacez-le vers <#${opl}> : Modifier le salon, Intégrations, Webhooks.`);
+  }
+  if (panel) {
+    const d = await deps.rpc("ranger_demandes", {});
+    const [webhook, canal] = [text(d?.["webhook"]), text(d?.["canal"])];
+    const fait = d?.["ok"] === true && (d["webhook"] === null || canal === panel || (SNOWFLAKE.test(webhook) && SNOWFLAKE.test(canal) && (await demenager(deps, webhook, canal, panel))));
+    if (!fait || d["partage"] === true) suite.push(`Pour recevoir les demandes dans <#${panel}>, choisissez ce salon dans la Direction du site, onglet Discord.`);
+  }
+  return suite;
+}
+
+/** Fait le plan. Le rôle du robot et les catégories d'abord : sans sa catégorie, un salon ne bouge pas. */
+async function ranger(deps: Deps, plan: Plan): Promise<{ faits: number; echecs: Echec[]; suite: string[] }> {
   const echecs: Echec[] = [];
-  const crees: Partial<Record<Lieu, string>> = {};
-  for (const c of plan.creer) {
-    const r = await deps.discord("POST", `/guilds/${deps.guildId}/channels`, { body: { name: c.nom, type: CATEGORIE, permission_overwrites: enReglages(c.reglages) }, reason: RAISON });
+  const crees: Record<string, string> = {};
+  const sansRole = plan.outils ? await donnerLeRole(deps, plan.outils) : null;
+  if (sansRole) echecs.push(sansRole);
+  const creer = async (lieu: string, nom: string, body: Loose): Promise<void> => {
+    const r = await deps.discord("POST", `/guilds/${deps.guildId}/channels`, { body: { name: nom, ...body }, reason: RAISON });
     const id = text(record(r?.body)?.["id"]);
-    if (!reussi(r) || !SNOWFLAKE.test(id)) {
-      echecs.push({ nom: c.nom, attendre: r?.status === 429 });
-      continue;
-    }
-    // Notée avant de s'en servir : « Tout remettre » doit la connaître. Pas notée, elle repart, encore vide.
-    if (await noter(deps, "ranger_noter", { p_crees: { [c.lieu]: id } })) crees[c.lieu] = id;
+    if (!reussi(r) || !SNOWFLAKE.test(id)) return void echecs.push({ nom, attendre: r?.status === 429 });
+    // Noté avant de s'en servir : « Tout remettre » doit le connaître. Pas noté, il repart, encore vide.
+    if (await noter(deps, "ranger_noter", { p_crees: { [lieu]: id } })) crees[lieu] = id;
     else {
       await deps.discord("DELETE", `/channels/${id}`, { reason: RAISON });
-      echecs.push({ nom: c.nom, attendre: false });
+      echecs.push({ nom, attendre: false });
     }
-  }
+  };
+  for (const c of plan.creer) await creer(c.lieu, c.nom, { type: CATEGORIE, permission_overwrites: enReglages(c.reglages) });
+  for (const n of plan.neufs) await creer(n.lieu, n.nom, { type: ECRIT, parent_id: n.parent, topic: n.sujet, permission_overwrites: enReglages(n.reglages) });
   let faits = 0;
   for (const c of plan.changements) {
     const parent = c.vers === undefined ? undefined : "id" in c.vers ? c.vers.id : crees[c.vers.creer];
@@ -200,7 +254,14 @@ async function ranger(deps: Deps, plan: Plan): Promise<{ faits: number; echecs: 
   }
   const ordre = await deps.discord("PATCH", `/guilds/${deps.guildId}/channels`, { body: positions(plan, crees), reason: RAISON });
   if (!reussi(ordre)) echecs.push({ nom: "l'ordre des salons", attendre: ordre?.status === 429 });
-  return { faits, echecs };
+  const lieux = Object.fromEntries(
+    Object.entries(plan.lieux).flatMap(([lieu, id]) => {
+      const vrai = id.startsWith(NEUF) ? crees[id.slice(NEUF.length)] : id;
+      return vrai === undefined ? [] : [[lieu, vrai]];
+    }),
+  );
+  if (!(await noter(deps, "salons_lieux_noter", { p_lieux: lieux }))) echecs.push({ nom: "la liste des salons du robot", attendre: false });
+  return { faits, echecs, suite: await demenagerLesMessages(deps, plan, lieux) };
 }
 
 /** Ce que le serveur avait gardé, relu sans lui faire confiance. */
@@ -231,8 +292,16 @@ export function lireAvant(v: unknown): { salons: Map<string, Avant>; positions: 
 const empreinte = (l: readonly Reglage[]): string => l.map((r) => `${r.type}:${r.id}:${r.allow}:${r.deny}`).sort().join();
 
 /** Remet chaque salon touché comme il était. Un salon ou un rôle supprimé depuis est laissé de côté. */
-async function remettre(deps: Deps, s: Serveur, avant: NonNullable<ReturnType<typeof lireAvant>>, crees: readonly string[]): Promise<{ faits: number; echecs: Echec[]; gardees: string[] }> {
+async function remettre(deps: Deps, s: Serveur, avant: NonNullable<ReturnType<typeof lireAvant>>, crees: Readonly<Record<string, string>>): Promise<{ faits: number; echecs: Echec[]; gardees: string[] }> {
   const echecs: Echec[] = [];
+  // Le robot s'arrête d'abord : plus de salut, de panneau ni de vocal dans des salons qui repartent.
+  if (!(await noter(deps, "salons_lieux_noter", { p_lieux: {} }))) echecs.push({ nom: "la liste des salons du robot", attendre: false });
+  // Un webhook part avec son salon : il revient chez lui avant. Disparu, il n'y a rien à ramener.
+  for (const [cle, de] of Object.entries(crees)) {
+    if (!cle.startsWith(WEBHOOK)) continue;
+    const r = await deps.discord("PATCH", `/webhooks/${cle.slice(WEBHOOK.length)}`, { body: { channel_id: de }, reason: RAISON });
+    if (!reussi(r) && r?.status !== 404) echecs.push({ nom: "un webhook", attendre: r?.status === 429 });
+  }
   const existe = new Map(s.salons.map((c) => [c.id, c]));
   const roles = new Set(s.roles.map((r) => r.id));
   let faits = 0;
@@ -256,16 +325,32 @@ async function remettre(deps: Deps, s: Serveur, avant: NonNullable<ReturnType<ty
     if (!reussi(ordre)) echecs.push({ nom: "l'ordre des salons", attendre: ordre?.status === 429 });
   }
   // Une catégorie créée par /ranger s'en va si elle est vide, sur une lecture faite après les remises.
-  const presentes = crees.filter((id) => existe.get(id)?.type === CATEGORIE);
+  const presentes = Object.keys(CATEGORIES).flatMap((l) => (crees[l] && existe.get(crees[l])?.type === CATEGORIE ? [crees[l]] : []));
   const apres = presentes.length > 0 ? (await lire(deps))?.serveur.salons : [];
   const gardees: string[] = [];
+  for (const lieu of SALONS_CREES) {
+    const c = existe.get(crees[lieu] ?? "");
+    if (!c) continue;
+    const lus = await deps.discord("GET", `/channels/${c.id}/messages?limit=100`);
+    // Quelqu'un y a écrit, ou un webhook n'a pas pu en partir : il reste.
+    if (lus?.status !== 200 || !Array.isArray(lus.body) || echecs.some((e) => e.nom === "un webhook")) echecs.push({ nom: c.name, attendre: false });
+    else if (lus.body.some((m) => text(record(record(m)?.["author"])?.["id"]) !== deps.botId && !record(m)?.["webhook_id"])) gardees.push(`« ${simple(c.name)} » reste : quelqu'un y a écrit.`);
+    else {
+      const r = await deps.discord("DELETE", `/channels/${c.id}`, { reason: RAISON });
+      if (!reussi(r) && r?.status !== 404) echecs.push({ nom: c.name, attendre: r?.status === 429 });
+    }
+  }
+  if (crees[OUTILS] && s.roles.some((r) => r.id === crees[OUTILS])) {
+    const r = await deps.discord("DELETE", `/guilds/${deps.guildId}/roles/${crees[OUTILS]}`, { reason: RAISON });
+    if (!reussi(r) && r?.status !== 404) echecs.push({ nom: `le rôle « ${ROLE_DU_ROBOT} »`, attendre: r?.status === 429 });
+  }
   for (const id of presentes) {
     const nom = existe.get(id)!.name;
     // Pas relue ou pas retirée : tout reste gardé, et « Réessayer » la reprendra.
     if (!apres) echecs.push({ nom, attendre: false });
     else if (apres.some((c) => c.parentId === id)) {
       // Un salon que Discord a refusé de ressortir est déjà dans les échecs : seul un salon de l'équipe fait garder la catégorie.
-      if (apres.some((c) => c.parentId === id && !avant.salons.has(c.id))) gardees.push(nom);
+      if (apres.some((c) => c.parentId === id && !avant.salons.has(c.id))) gardees.push(`« ${simple(nom)} » reste : un autre salon y a été mis depuis.`);
     }
     else if (apres.some((c) => c.id === id)) {
       const r = await deps.discord("DELETE", `/channels/${id}`, { reason: RAISON });
@@ -294,10 +379,7 @@ async function repondre(deps: Deps, hook: string, body: Loose): Promise<void> {
 const refus = (error: unknown): string => (error === "forbidden" ? RANGER_MESSAGES.forbidden : error === "en_cours" ? RANGER_MESSAGES.busy : error === "rien" ? RANGER_MESSAGES.nothing : RANGER_MESSAGES.down);
 
 /** Ce que le robot ne fait pas à la place de l'équipe. */
-function aFaireEnsuite(plan: Plan): string[] {
-  const boosters = plan.changements.some((c) => c.lieu === "archives" && /boosters$/i.test(c.avant.nom));
-  return ["Il reste à retirer « Administrateur » au rôle du robot « Le Gaulois ».", ...(boosters ? ["Et à taper /boosters dans mon-gaulois, pour y poser le panneau."] : [])];
-}
+const A_RETIRER = "Il reste à retirer « Administrateur » au rôle du robot « Le Gaulois ».";
 
 async function preparer(deps: Deps, hook: string, qui: string, quoi: Quoi): Promise<void> {
   const dire = (contenu: string, boutons: Loose[] = []): Promise<void> => repondre(deps, hook, message(contenu, boutons));
@@ -314,7 +396,7 @@ async function preparer(deps: Deps, hook: string, qui: string, quoi: Quoi): Prom
     const repris = await deps.rpc("ranger_reprendre", { p_discord: qui });
     if (repris?.["ok"] !== true) return dire(refus(repris?.["error"]));
     const avant = lireAvant(repris["avant"]);
-    const crees = Object.values(record(repris["crees"]) ?? {}).map(text).filter((id) => SNOWFLAKE.test(id));
+    const crees = Object.fromEntries(Object.entries(record(repris["crees"]) ?? {}).map(([cle, id]) => [cle, text(id)]).filter(([, id]) => SNOWFLAKE.test(id!)));
     if (!avant) {
       deps.log("ranger : le rangement gardé est illisible");
       await deps.rpc("ranger_finir", { p_discord: qui, p_remis: false, p_salons: 0 });
@@ -323,18 +405,17 @@ async function preparer(deps: Deps, hook: string, qui: string, quoi: Quoi): Prom
     await dire(RANGER_MESSAGES.restoring);
     const { faits, echecs, gardees } = await remettre(deps, lu.serveur, avant, crees);
     await noter(deps, "ranger_finir", { p_discord: qui, p_remis: echecs.length === 0, p_salons: faits });
-    const restent = gardees.map((nom) => `« ${simple(nom)} » reste : un autre salon y a été mis depuis.`);
-    return repondre(deps, hook, finMessage(true, faits, echecs, [...restent, ...(echecs.length === 0 ? ["Il reste à retirer « Administrateur » au rôle du robot « Le Gaulois »."] : [])]));
+    return repondre(deps, hook, finMessage(true, faits, echecs, [...gardees, ...(echecs.length === 0 ? [A_RETIRER] : [])]));
   }
 
-  const plan = faireLePlan(lu.serveur);
+  const plan = faireLePlan(lu.serveur, lu.robot);
   if (quoi !== "faire" || estRange(plan)) return repondre(deps, hook, planMessage(plan, etat["a_remettre"] === true, quoi === "detail"));
   const commence = await deps.rpc("ranger_commencer", { p_discord: qui, p_avant: photo(lu.serveur, plan) });
   if (commence?.["ok"] !== true) return dire(refus(commence?.["error"]));
   await dire(RANGER_MESSAGES.tidying);
-  const { faits, echecs } = await ranger(deps, plan);
+  const { faits, echecs, suite } = await ranger(deps, plan);
   await noter(deps, "ranger_finir", { p_discord: qui, p_remis: false, p_salons: faits });
-  return repondre(deps, hook, finMessage(false, faits, echecs, echecs.length === 0 ? aFaireEnsuite(plan) : []));
+  return repondre(deps, hook, finMessage(false, faits, echecs, [...suite, ...(echecs.length === 0 ? ["Les panneaux arrivent dans leurs salons, un par minute.", A_RETIRER] : [])]));
 }
 
 function lancer(interaction: Loose, deps: Deps, quoi: Quoi, attente: Loose): Response {

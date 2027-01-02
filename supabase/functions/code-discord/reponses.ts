@@ -341,7 +341,15 @@ export async function poserPanneau(cle: CleDePanneau, salon: string, page: Page,
   if (!message) return false;
   await deps.rpc("salons_panneau_noter", { p_cle: cle, p_salon: salon, p_message: message });
   if (ancien && ancien.salon !== salon) await deps.discord("DELETE", `/channels/${ancien.salon}/messages/${ancien.message}`);
+  if (!ancien) await effacerLesAnciens(cle, salon, message, deps);
   return true;
+}
+/** La toute première fois : un panneau d'avant, posé par /roles ou /boosters et jamais noté, ferait double emploi dans ce salon. */
+async function effacerLesAnciens(cle: CleDePanneau, salon: string, neuf: string, deps: Deps): Promise<void> {
+  const lus = await deps.discord("GET", `/channels/${salon}/messages?limit=50`);
+  const boutons = `"custom_id":"${cle}:`;
+  for (const m of listeDe(lus?.status === 200 ? lus.body : null))
+    if (typeof m["id"] === "string" && m["id"] !== neuf && record(m["author"])?.["id"] === deps.botId && JSON.stringify(m["components"] ?? []).includes(boutons)) await deps.discord("DELETE", `/channels/${salon}/messages/${m["id"]}`);
 }
 
 /** Remet un panneau à jour là où il est. `false` : il n'est posé nulle part, ou Discord n'a pas pu. */
@@ -354,10 +362,10 @@ export async function rafraichirPanneau(cle: CleDePanneau, page: Page, deps: Dep
 
 /**
  * Les salons que le robot emploie, notés par /ranger (`salons_lieux`) : jamais par leur nom, que l'équipe peut changer.
- * general (💬 général), rapport (gal-rapport), nouveaux, classement, creer (créer-ton-vocal), vocaux (la catégorie des
- * vocaux), panel (le salon du Panel Staff), panel_categorie, annonce_staff, opl, commandes.
+ * general (💬 général), rapport (gal-rapport), nouveaux, roles, tickets, boosters (mon-gaulois), classement, creer
+ * (créer-ton-vocal), vocaux (la catégorie des vocaux), event (Vocal EVENT), panel (le salon du Panel Staff), panel_categorie, opl.
  */
-export type Lieu = "general" | "rapport" | "nouveaux" | "classement" | "creer" | "vocaux" | "panel" | "panel_categorie" | "annonce_staff" | "opl" | "commandes";
+export type Lieu = "general" | "rapport" | "nouveaux" | "roles" | "tickets" | "boosters" | "classement" | "creer" | "vocaux" | "event" | "panel" | "panel_categorie" | "opl";
 export async function lireLesLieux(deps: Deps): Promise<Partial<Record<Lieu, string>>> {
   const lieux = record((await deps.rpc("salons_lieux", {}))?.["lieux"]) ?? {};
   return Object.fromEntries(Object.entries(lieux).filter(([, salon]) => typeof salon === "string" && SNOWFLAKE.test(salon))) as Partial<Record<Lieu, string>>;

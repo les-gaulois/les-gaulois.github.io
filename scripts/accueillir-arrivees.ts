@@ -38,6 +38,7 @@ try {
   const { renderSalutGif } = await import("../src/lib/arrivees-general-gif");
   const { lireFamiliersDesJoueurs } = await import("../src/lib/familiers-joueurs");
   const { avecOuSansGaulois, gauloisDuPassage } = await import("../src/lib/gaulois-envois");
+  const { leRobotSalue } = await import("../src/lib/arrivees-robot");
   const { loadMembers } = await import("../src/lib/data");
   const root = process.cwd();
   const fonts = new GazetteFonts(root);
@@ -48,6 +49,9 @@ try {
   const villageois = (loadMembers()?.members ?? []).flatMap((m) => (m.username && m.publicId ? [{ id: m.publicId, nom: m.username }] : []));
   const gauloisDe = gauloisDuPassage();
   const serveur = { url: (process.env["SUPABASE_URL"] ?? "").trim(), key: (process.env["SUPABASE_SECRET_KEY"] ?? "").trim() };
+  // Depuis /ranger (2 janvier 2027), « Le Gaulois » salue lui-même dans le salon général, avec ses boutons et le parrain : deux saluts se gêneraient.
+  const robotSalue = await leRobotSalue(serveur.url, serveur.key);
+  if (robotSalue) console.log("Salon général : salué par « Le Gaulois ».");
   const result = await arrivalsPass({
     token,
     guildId,
@@ -62,7 +66,7 @@ try {
     // La page du secret, pour l'avertissement d'un jeton refusé : le dépôt du site, public.
     secretUrl: `${clan.links.source}/settings/secrets/actions/DISCORD_BOT_TOKEN`,
     // Le salut du salon général : une autre image que celle de « nouveaux », avec le même nom et la même photo, et les conseils.
-    general: {
+    ...(robotSalue ? {} : { general: {
       render: async (drawing, avatar, seed, avant) => {
         // Le GIF, puis, s'il ne se dessine pas, l'image fixe. Le dessin refait sans Gaulois, s'il échoue avec eux, n'en propose plus aucun : la description suit.
         let gaulois = 0;
@@ -85,7 +89,7 @@ try {
       },
       alt: (fullName, gaulois, anime) => generalAlt(fullName, clan.tag, gaulois, anime),
       siteUrl: clan.links.site,
-    },
+    } }),
   });
   if (result.failed) process.exitCode = 1;
 } catch (e) {

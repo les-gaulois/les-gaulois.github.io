@@ -58,6 +58,8 @@ const TOUS = "tous";
 const ENTRER = P.VIEW_CHANNEL | CONNECT;
 const DU_PROPRIETAIRE = ENTRER | (1n << 21n) | (1n << 9n) | SOUNDBOARD | P.SEND_MESSAGES | P.READ_MESSAGE_HISTORY;
 const DU_ROBOT = ENTRER | P.SEND_MESSAGES | P.ATTACH_FILES | P.EMBED_LINKS | P.READ_MESSAGE_HISTORY | P.MANAGE_CHANNELS | (1n << 24n) | STATUT;
+/** Ce qu'il faut au robot dans la catégorie des vocaux : il ne peut donner que ce qu'il a. */
+export const DROITS_DES_VOCAUX = DU_ROBOT | DU_PROPRIETAIRE | P.MANAGE_ROLES;
 
 const ETATS = ["Ouvert à tous", "Sur demande", "Avec un code"] as const;
 const STATUTS = ["🔊 Ouvert à tous", "✋ Sur demande", "🔒 Avec un code"] as const;

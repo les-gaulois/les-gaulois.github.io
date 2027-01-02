@@ -93,6 +93,10 @@ interface Options {
   robotAdministre?: boolean;
   /** Change les salons de départ. */
   salons?: (salons: FauxSalon[]) => void;
+  /** Les messages d'un salon, à son nom : ceux qui n'y sont pas n'en ont aucun. */
+  lettres?: Readonly<Record<string, unknown[]>>;
+  /** Les webhooks du serveur : leur numéro, et le nom du salon où ils écrivent au départ. */
+  webhooks?: Readonly<Record<string, string>>;
   /** Le statut que Discord rend à la place de répondre ou d'accepter, ou rien. */
   refuser?: (methode: string, chemin: string, body: Record<string, unknown>) => number | undefined;
 }
@@ -104,6 +108,9 @@ export function fauxDiscord(rpc: Rpc, options: Options = {}) {
   let neuf = 800;
   const ecrits: { methode: string; chemin: string; body: Record<string, unknown> }[] = [];
   const lus: string[] = [];
+  const roles = guilde(options.robotAdministre).roles as { id: string; name: string; permissions: string; managed: boolean }[];
+  const siens: string[] = [ROLES.gaulois];
+  const webhooks = new Map(Object.entries(options.webhooks ?? {}).map(([w, nom]) => [w, salons.find((c) => c.name === nom)!.id]));
   const messages: Record<string, unknown>[] = [];
   const journal: string[] = [];
   const taches: Promise<unknown>[] = [];
@@ -115,9 +122,25 @@ export function fauxDiscord(rpc: Rpc, options: Options = {}) {
     if (methode === "GET") {
       lus.push(chemin);
       if (chemin.endsWith("/channels")) return reponse(200, salons);
-      return reponse(200, chemin.includes("/members/") ? { roles: [ROLES.gaulois] } : guilde(options.robotAdministre));
+      const salon = salons.find((c) => chemin.startsWith(`/channels/${c.id}/`));
+      if (salon && chemin.endsWith("/webhooks")) return reponse(200, [...webhooks].filter(([, ou]) => ou === salon.id).map(([w]) => ({ id: w })));
+      if (salon) return reponse(200, options.lettres?.[salon.name] ?? []);
+      return reponse(200, chemin.includes("/members/") ? { roles: siens } : { ...guilde(options.robotAdministre), roles });
     }
     ecrits.push({ methode, chemin, body });
+    const role = new RegExp(`^/guilds/${GUILDE}/roles(?:/([0-9]+))?$`).exec(chemin);
+    if (role) {
+      const deja = roles.find((r) => r.id === role[1]);
+      if (role[1] !== undefined && !deja) return reponse(404);
+      if (methode === "DELETE") return roles.splice(roles.indexOf(deja!), 1), reponse(204);
+      const un = Object.assign(deja ?? { id: id(neuf++), managed: false }, body) as (typeof roles)[number];
+      if (!deja) roles.push(un);
+      return reponse(200, un);
+    }
+    const donne = new RegExp(`^/guilds/${GUILDE}/members/${ROBOT}/roles/([0-9]+)$`).exec(chemin);
+    if (donne) return siens.push(donne[1]!), reponse(204);
+    const hook = /^\/webhooks\/([0-9]+)$/.exec(chemin)?.[1];
+    if (hook !== undefined) return webhooks.has(hook) ? (webhooks.set(hook, String(body["channel_id"])), reponse(200, {})) : reponse(404);
     if (methode === "POST") {
       const cree = { id: id(neuf++), type: 4, position: 99, parent_id: null, topic: null, permission_overwrites: [], ...body } as unknown as FauxSalon;
       salons.push(cree);
@@ -129,7 +152,11 @@ export function fauxDiscord(rpc: Rpc, options: Options = {}) {
     }
     const cible = salons.find((c) => chemin === `/channels/${c.id}`);
     if (!cible) return reponse(404);
-    if (methode === "DELETE") salons = salons.filter((c) => c !== cible);
+    if (methode === "DELETE") {
+      salons = salons.filter((c) => c !== cible);
+      // Un webhook part avec son salon.
+      for (const [w, ou] of webhooks) if (ou === cible.id) webhooks.delete(w);
+    }
     else Object.assign(cible, structuredClone(body));
     return reponse(200, cible);
   };
@@ -150,6 +177,10 @@ export function fauxDiscord(rpc: Rpc, options: Options = {}) {
     messages,
     journal,
     salons: () => salons,
+    roles: () => roles,
+    siens: () => siens,
+    /** Le nom du salon où écrit ce webhook. */
+    ou: (webhook: string) => salons.find((c) => c.id === webhooks.get(webhook))?.name,
     /** Le salon de ce nom, ou qui finit par lui. */
     salon: (nom: string) => salons.find((c) => c.name.endsWith(nom))!,
     dernier: () => JSON.stringify(messages.at(-1)),

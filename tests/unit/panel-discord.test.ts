@@ -255,7 +255,7 @@ describe("le panneau et le nom de la catégorie", () => {
     await demande("Ana");
     const { b } = await poser("🔒 Panel Staff", [ticket(numero(51), "🟠", 60), ticket(numero(52), "🟢", 60)]);
     expect(await poserPanel(SALON, b.deps)).toBe(true);
-    const page = JSON.stringify(b.appels.at(-1)!.body).replace(/[\u2000-\u200a\u2800]/g, "");
+    const page = JSON.stringify(b.appels.findLast((a) => a.methode === "POST")!.body).replace(/[\u2000-\u200a\u2800]/g, "");
     expect(page).toContain('"Demandes (2)"');
     expect(page).toContain('"Tickets (1)"');
     expect(page).toMatch(/"label":"opl","custom_id":"panel:opl","disabled":true/);

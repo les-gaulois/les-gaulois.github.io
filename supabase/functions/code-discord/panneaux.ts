@@ -3,17 +3,19 @@
  * pilote le 1er janvier 2027). Chaque panneau est un message du robot, avec son image et ses boutons, posé une fois et remis à
  * jour sur place (`poserPanneau`) :
  *
- * - /ranger les pose tous, chacun dans son salon ; `/panneau` en pose ou en rafraîchit un, dans le salon où on la tape, pour
- *   qui peut gérer le serveur.
+ * - /ranger note où va chacun (`salons_lieux`), et le réveil les pose, un par minute : dessiner une image coûte trop pour les
+ *   poser d'un coup. `/panneau` en pose ou en rafraîchit un, dans le salon où on la tape, pour qui peut gérer le serveur : c'est
+ *   alors là qu'il habite.
  * - `POST …/code-discord/salons/tic` est leur réveil : la base l'appelle chaque minute, et décide seule si ce passage est à
  *   faire (`salons_tic_prendre`). Sans secret : un appel de trop ne fait rien.
  *
  * N'importe d'`index.ts` que des types.
  */
-import { composer, direSeul, lireLeClic, optionsDe, poserPanneau, remplacerLaReponse, tropTard, type CleDePanneau, type Loose } from "./reponses.ts";
+import { composer, direSeul, lireLeClic, lireLesLieux, lirePanneau, optionsDe, poserPanneau, remplacerLaReponse, tropTard, type CleDePanneau, type Lieu, type Loose } from "./reponses.ts";
 import { pageDesBoosters } from "./boosters.ts";
 import { accueilTic } from "./accueil.ts";
 import { classementTic, poserClassement } from "./classement.ts";
+import { eventTic } from "./event.ts";
 import { gradesTic } from "./grades.ts";
 import { oplTic, pageDOpl } from "./opl.ts";
 import { panelTic, poserPanel } from "./panel.ts";
@@ -30,17 +32,19 @@ const REVEIL_PATH = `/functions/v1/code-discord${SALONS_TIC}`;
 interface Poseur {
   /** Son nom dans la liste de /panneau. */
   nom: string;
+  /** Le salon où /ranger le met. */
+  lieu: Lieu;
   /** `null` : rien à reprendre dans ce salon. */
   poser: (salon: string, deps: Deps) => Promise<boolean | null>;
 }
 export const POSEURS: Readonly<Partial<Record<CleDePanneau, Poseur>>> = {
-  roles: { nom: "Mes rôles", poser: (salon, deps) => poserPanneau("roles", salon, pageDesRoles(), deps) },
-  tickets: { nom: "Tickets", poser: reprendreLeGuichet },
-  boosters: { nom: "Boosters", poser: (salon, deps) => poserPanneau("boosters", salon, pageDesBoosters(), deps) },
-  opl: { nom: "Tournois OPL", poser: (salon, deps) => poserPanneau("opl", salon, pageDOpl(), deps) },
-  classement: { nom: "Classement", poser: poserClassement },
-  vocaux: { nom: "Créer ton vocal", poser: poserVocaux },
-  panel: { nom: "Panel Staff", poser: poserPanel },
+  roles: { nom: "Mes rôles", lieu: "roles", poser: (salon, deps) => poserPanneau("roles", salon, pageDesRoles(), deps) },
+  tickets: { nom: "Tickets", lieu: "tickets", poser: reprendreLeGuichet },
+  boosters: { nom: "Boosters", lieu: "boosters", poser: (salon, deps) => poserPanneau("boosters", salon, pageDesBoosters(), deps) },
+  opl: { nom: "Tournois OPL", lieu: "opl", poser: (salon, deps) => poserPanneau("opl", salon, pageDOpl(), deps) },
+  classement: { nom: "Classement", lieu: "classement", poser: poserClassement },
+  vocaux: { nom: "Créer ton vocal", lieu: "creer", poser: poserVocaux },
+  panel: { nom: "Panel Staff", lieu: "panel", poser: poserPanel },
 };
 
 const POUR_POSTER: readonly (readonly [bigint, string])[] = [
@@ -49,6 +53,20 @@ const POUR_POSTER: readonly (readonly [bigint, string])[] = [
   [P.ATTACH_FILES, "Joindre des fichiers"],
   [P.EMBED_LINKS, "Intégrer des liens"],
 ];
+
+/**
+ * Pose un des panneaux qui ne sont pas encore dans leur salon, un par passage. Chacun son tour : celui que Discord refuse
+ * n'empêche pas les autres. Un panneau effacé à la main ne revient pas (`salons_panneaux` le garde). `true` : il en a posé un.
+ */
+export async function poserUnPanneau(deps: Deps): Promise<boolean> {
+  const lieux = await lireLesLieux(deps);
+  if (Object.keys(lieux).length === 0) return false;
+  const cles = (Object.keys(POSEURS) as CleDePanneau[]).filter((cle) => lieux[POSEURS[cle]!.lieu] !== undefined);
+  const poses = await Promise.all(cles.map((cle) => lirePanneau(cle, deps)));
+  const aPoser = cles.filter((cle, i) => poses[i]?.salon !== lieux[POSEURS[cle]!.lieu]);
+  const cle = aPoser[Math.floor(deps.nowSeconds() / 60) % Math.max(aPoser.length, 1)];
+  return cle !== undefined && (await POSEURS[cle]!.poser(lieux[POSEURS[cle]!.lieu]!, deps)) === true;
+}
 
 /** /panneau : pose ou rafraîchit un panneau dans le salon où elle est tapée. */
 export function panneauCommand(interaction: Loose, sentAt: number, deps: Deps): Response {
@@ -71,6 +89,9 @@ export function panneauCommand(interaction: Loose, sentAt: number, deps: Deps): 
         return false;
       });
       const dit = fait === null ? "Aucun panneau de tickets dans ce salon : pose-le d'abord avec /tickets." : fait ? "Le panneau est posé." : "Le panneau n'a pas pu être posé. Réessaie dans un moment.";
+      // Il habite ici maintenant : sans cela, le réveil le remettrait là où /ranger l'avait noté.
+      const lieux = fait ? await lireLesLieux(deps) : {};
+      if (Object.keys(lieux).length > 0 && lieux[poseur.lieu] !== salon) await deps.rpc("salons_lieux_noter", { p_lieux: { ...lieux, [poseur.lieu]: salon } });
       const suite = fait && cle === "roles" ? await controlerLesRoles(deps) : [];
       await remplacerLaReponse(`/webhooks/${clic.application}/${encodeURIComponent(clic.jeton)}`, "/panneau", await composer({ blocs: [{ texte: [dit, ...suite].join("\n") }] }, deps), deps);
     })(),
@@ -93,6 +114,7 @@ export const TACHES: readonly Tache[] = [
   { nom: "classement", toutes: 5, a: 0, faire: classementTic },
   { nom: "panel", toutes: 2, a: 1, faire: panelTic },
   { nom: "opl", toutes: 5, a: 2, faire: oplTic },
+  { nom: "event", toutes: 5, a: 3, faire: eventTic },
   { nom: "grades", toutes: 5, a: 4, faire: gradesTic },
 ];
 export const tachesDeLaMinute = (minute: number, taches: readonly Tache[] = TACHES): Tache[] => taches.filter((t) => minute % t.toutes === t.a);
@@ -104,8 +126,13 @@ export async function salonsTic(deps: Deps): Promise<Response> {
   if (pris?.["ok"] !== true) return rendre({ ok: false, error: "serveur" }, 503);
   if (pris["prendre"] !== true) return rendre({ ok: true, fait: false });
   const minute = Math.floor(deps.nowSeconds() / 60);
-  // Une tâche qui échoue n'arrête pas les autres. L'une après l'autre : le temps de calcul d'un passage est compté.
-  for (const t of tachesDeLaMinute(minute)) {
+  const pose = await poserUnPanneau(deps).catch((e: unknown) => {
+    deps.log(`réveil, panneaux : ${e instanceof Error ? e.message : String(e)}`);
+    return false;
+  });
+  // Une tâche qui échoue n'arrête pas les autres. L'une après l'autre : le temps de calcul d'un passage est compté, et celui
+  // qui vient de dessiner un panneau ne garde que les vocaux.
+  for (const t of tachesDeLaMinute(minute).filter((x) => !pose || x.nom === "vocaux")) {
     try {
       await t.faire(deps);
     } catch (e) {

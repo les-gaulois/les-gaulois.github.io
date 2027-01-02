@@ -83,8 +83,19 @@ describe("les fonctions de /ranger", () => {
     expect((await db.query<{ action: string }>("select action from public.admin_log where id > $1 order by id", [depuis])).rows.map((l) => l.action)).toEqual(["discord_rangement_fait", "discord_rangement_remis"]);
   });
 
+  it("dit où arrivent les demandes, sans jamais rendre le lien du webhook, et pas s'il sert à autre chose", async () => {
+    const vide = { ok: true, partage: false, webhook: null, canal: null };
+    expect(await rpc("ranger_demandes", {})).toEqual(vide);
+    await db.query("insert into internal.discord_usages (cle, webhook_id, canal_id, statut) values ('encadrement', $1, $2, 200)", [id(60), id(61)]);
+    expect(await rpc("ranger_demandes", {})).toEqual({ ok: true, partage: false, webhook: id(60), canal: id(61) });
+    await db.query("insert into internal.discord_usages (cle, webhook_id, canal_id, statut) values ('suivi', $1, $2, 200)", [id(60), id(61)]);
+    expect(await rpc("ranger_demandes", {})).toEqual({ ok: true, partage: true, webhook: null, canal: id(61) });
+    await db.query("update internal.discord_usages set statut = 404 where cle = 'encadrement'");
+    expect(await rpc("ranger_demandes", {})).toEqual(vide);
+  });
+
   it("n'est appelable que par la clé de service", async () => {
-    for (const f of ["ranger_etat(text)", "ranger_commencer(text, jsonb)", "ranger_noter(jsonb)", "ranger_reprendre(text)", "ranger_finir(text, boolean, integer)"]) {
+    for (const f of ["ranger_etat(text)", "ranger_commencer(text, jsonb)", "ranger_noter(jsonb)", "ranger_reprendre(text)", "ranger_finir(text, boolean, integer)", "ranger_demandes()", "salons_lieux()", "salons_lieux_noter(jsonb)", "salons_tic_prendre(text)"]) {
       const r = await db.query<{ role: string; ok: boolean }>("select role, has_function_privilege(role, 'public.' || $1, 'execute') as ok from unnest(array['anon', 'authenticated', 'service_role']) as role", [f]);
       expect(Object.fromEntries(r.rows.map((l) => [l.role, l.ok])), f).toEqual({ anon: false, authenticated: false, service_role: true });
     }

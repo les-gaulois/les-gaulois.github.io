@@ -60,7 +60,7 @@ grant execute on function public.salons_panneau(text) to service_role;
 grant execute on function public.salons_panneau_noter(text, text, text) to service_role;
 
 -- Les salons que le robot emploie, chacun par son rôle et jamais par son nom, que l'équipe peut changer : /ranger les note à
--- la fin. Et le réveil du robot : une fois par minute, la base l'appelle (vocaux à effacer, missions des parrains, panneaux à
+-- la fin, tous ensemble, et la liste neuve remplace l'ancienne. Vide (« Tout remettre ») : le robot ne fait plus rien. Et le réveil du robot : une fois par minute, la base l'appelle (vocaux à effacer, missions des parrains, panneaux à
 -- remettre à jour). L'adresse est celle que la fonction a dite elle-même, sous une forme vérifiée ; un appel de trop ne fait
 -- rien (salons_tic_prendre).
 create table if not exists internal.salons_lieux (
@@ -82,6 +82,7 @@ begin
     or exists (select 1 from jsonb_each_text(p_lieux) e where e.key !~ '^[a-z_]{2,24}$' or e.value is null or e.value !~ '^[0-9]{17,20}$') then
     return jsonb_build_object('ok', false, 'error', 'invalid_request');
   end if;
+  delete from internal.salons_lieux l where not (p_lieux ? l.cle);
   insert into internal.salons_lieux (cle, salon) select e.key, e.value from jsonb_each_text(p_lieux) e
   on conflict (cle) do update set salon = excluded.salon;
   return jsonb_build_object('ok', true);
