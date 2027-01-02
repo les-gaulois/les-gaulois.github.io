@@ -1,6 +1,7 @@
 /**
  * Le plan de /ranger (docs/direction/21-3-ranger-le-serveur.md) : où va chaque salon du Discord du clan. Maquette « Le Discord
- * rangé » validée par le pilote le 1er janvier 2027.
+ * rangé » validée par le pilote le 1er janvier 2027, puis rangement fait de sa main le 2 (« je veux ce rangement là ») : c'est
+ * lui que ce plan recopie, et sur ce serveur-là il ne change rien.
  *
  * Ce fichier ne fait que calculer : il lit le serveur tel qu'il est, dit ce qui change, et retient comment c'était. Rien n'est
  * envoyé à Discord d'ici (`ranger.ts`). Quatre règles :
@@ -20,7 +21,7 @@ const VOCAL = 2;
 const CATEGORIE = 4;
 const ANNONCES = 5;
 
-export type Lieu = "informations" | "clan" | "textuel" | "vocal" | "equipe" | "archives";
+export type Lieu = "informations" | "clan" | "textuel" | "vocal" | "tournois" | "equipe" | "archives";
 
 interface Categorie {
   /** Ses noms sans accent ni décoration (`cle`), le bon d'abord. */
@@ -40,6 +41,7 @@ export const CATEGORIES: Readonly<Record<Lieu, Categorie>> = {
   clan: { cles: ["leclan", "villagedesgaulois"], dit: "Le clan", nom: "🛖 → Le clan", creer: true },
   textuel: { cles: ["textuel", "general"], dit: "Textuel", nom: "💬 → Textuel", reperes: ["media", "commandes"] },
   vocal: { cles: ["vocal"], dit: "Vocal", reperes: ["vocal1", "vocal2"] },
+  tournois: { cles: ["tournois", "alademande", "opl"], dit: "Tournois", nom: "🗂️ → Tournois", reperes: ["annonceopl", "generalopl"] },
   equipe: { cles: ["panelstaff", "staff"], dit: "Panel Staff", nom: "🔒 → Panel Staff", reperes: ["chatstaff", "annoncestaff"] },
   archives: { cles: ["archives"], dit: "Archives", nom: "📦 → Archives", creer: true },
 };
@@ -76,9 +78,9 @@ export const PLAN: readonly Place[] = [
   ...aux("informations", "grades"),
   { cles: ["nouveaux"], dans: "informations", pour: "membres", robot: { lieu: "nouveaux", peut: LIRE } },
   // Réservés aux membres (2 janvier 2027) : « Salons et rôles » de Discord cachait aux membres un salon public déplacé.
-  { cles: ["galrapport"], dans: "clan", pour: "membres", ...ecritDans("rapport") },
   { cles: ["trackervictoire"], dans: "clan", nom: "・「🏅」tracker-victoire", pour: "membres" },
   { cles: ["classementspoints", "classement"], dans: "clan", nom: "・「🏆」classement", pour: "membres", ...ecritDans("classement") },
+  { cles: ["galrapport"], dans: "clan", pour: "membres", ...ecritDans("rapport") },
   { cles: ["villagedesgaulois", "mongaulois"], dans: "clan", nom: "・「🛖」mon-gaulois", pour: "membres" },
   { cles: ["boosters"], dans: "clan", pour: "membres", ...ecritDans("boosters") },
   { cles: ["marchedesgaulois", "marche"], dans: "clan", nom: "・「💲」marché", pour: "membres" },
@@ -88,13 +90,15 @@ export const PLAN: readonly Place[] = [
   { cles: ["media"], dans: "textuel", pour: "membres" },
   { cles: ["routedelinfini"], dans: "textuel", pour: "membres" },
   { cles: ["commandes"], dans: "textuel", pour: "membres" },
-  { cles: ["generalopl", "opl"], dans: "textuel", nom: "💬│opl", ...ecritDans("opl") },
   { cles: ["creertonvocal"], dans: "vocal", nom: "➕│créer-ton-vocal", creer: "Un vocal à toi en un clic.", ...ecritDans("creer") },
   { cles: ["afk15m"], dans: "vocal", vocal: true, pour: "membres" },
   { cles: ["vocalevent"], dans: "vocal", vocal: true, pour: "equipe", robot: { lieu: "event", peut: P.VIEW_CHANNEL | CONNECT } },
-  { cles: ["panel"], dans: "equipe", nom: "🛎️│panel", pour: "equipe", creer: "Les demandes et les tickets.", ...ecritDans("panel") },
-  ...aux("equipe", "annoncestaff", "commandesstaff", "chatstaff", "moderateur", "dev", "admin", "infositegal", "trackerdefaites"),
-  ...aux("archives", "giveaway", "duelgaulois", "infopixelmap", "historique", "annonceopl", "cmdbot"),
+  // Le robot guette les annonces là où elles arrivent (`opl.ts`).
+  { cles: ["annonceopl"], dans: "tournois", ...ecritDans("opl") },
+  ...aux("tournois", "generalopl", "opl"),
+  { cles: ["panel"], dans: "equipe", nom: "🛎️・panel", pour: "equipe", creer: "Les demandes et les tickets.", ...ecritDans("panel") },
+  ...aux("equipe", "annoncestaff", "chatstaff", "admin", "dev", "commandesstaff", "moderateur", "infositegal", "trackerdefaites"),
+  ...aux("archives", "giveaway", "duelgaulois", "infopixelmap", "historique", "cmdbot"),
   // Le vocal de DraftBot : un texte du même nom prend sa place.
   ...["vocalduo", "vocaltrio", "vocalquatuor", "creertonvocal"].map(vocalAuxArchives),
 ];
@@ -168,8 +172,6 @@ export interface Plan {
   outils?: { id: string | null; droits: bigint; /** Ceux qu'il avait, s'ils changent. */ avant?: bigint };
   /** Les salons où le robot travaille : leur numéro, ou `neuf:` et leur nom. */
   lieux: Partial<Record<Endroit, string>>;
-  /** L'ancien salon des annonces d'opl : ce qui y écrit doit suivre dans opl. */
-  annonceOpl: string | null;
   changements: Changement[];
   /** L'ordre voulu dans chaque catégorie : les salons du plan, puis les autres comme ils sont. */
   ordre: Record<Lieu, string[]>;
@@ -356,7 +358,6 @@ export function faireLePlan(s: Serveur, robot: Robot, origines: ReadonlyMap<stri
   const changements: Changement[] = [];
   const neufs: Neuf[] = [];
   const duRobot: Plan["lieux"] = {};
-  let annonceOpl: string | null = null;
   const ordre = Object.fromEntries(lieux.map((l) => [l, [] as string[]])) as Record<Lieu, string[]>;
   const apres = new Map<string, Overwrite[]>();
   const places = new Set<string>();
@@ -431,10 +432,8 @@ export function faireLePlan(s: Serveur, robot: Robot, origines: ReadonlyMap<stri
     const enPlace = memeNom.filter((c) => c.parentId !== null && c.parentId === parents.get(place.dans)?.id);
     const trouves = memeNom.length > 1 && enPlace.length === 1 ? enPlace : memeNom;
     if (trouves.length > 1) doubles.push(trouves[0]!.name);
-    else if (trouves[0]) {
-      placer(trouves[0], place);
-      if (place.cles.includes("annonceopl")) annonceOpl = trouves[0].id;
-    } else if (place.creer !== undefined && place.nom !== undefined && place.robot && parents.get(place.dans) && (place.pour !== "equipe" || equipe.length > 0)) {
+    else if (trouves[0]) placer(trouves[0], place);
+    else if (place.creer !== undefined && place.nom !== undefined && place.robot && parents.get(place.dans) && (place.pour !== "equipe" || equipe.length > 0)) {
       // Son salon n'existe pas : les réglages de sa catégorie (un rôle « Muet » y reste puni), et seul le robot y écrit, sauf chez l'équipe.
       const base = place.pour === "equipe" ? cacheATous : poser(parents.get(place.dans)!.overwrites.map((o) => ({ ...o, allow: o.allow & ~SANS_ECRIRE })), s.id, SANS_ECRIRE, false);
       neufs.push({ lieu: place.robot.lieu, nom: place.nom, sujet: place.creer, parent: parents.get(place.dans)!.id, reglages: poser(base, robot.id, place.robot.peut, true, 1) });
@@ -468,7 +467,7 @@ export function faireLePlan(s: Serveur, robot: Robot, origines: ReadonlyMap<stri
   const ordreAFaire = lieux.some((l) => parents.get(l) !== null && ordre[l].join() !== dedans(l).join()) || categories.map((c) => ("id" in c ? c.id : c.creer)).join() !== categoriesAujourdhui.join();
   const acces = quiVoitQuoi(s, lieux.flatMap((l) => ordre[l].filter((id) => places.has(id) || id.startsWith(NEUF))), apres, neufs);
   const comptes = { avant: compter(s, membres, new Map()), apres: compter(s, membres, apres, neufs) };
-  return { creer, neufs, ...(outils ? { outils } : {}), lieux: duRobot, annonceOpl, changements, ordre, categories, ordreAFaire, doubles, interdits, manques, roles: { membres, equipe }, acces, comptes };
+  return { creer, neufs, ...(outils ? { outils } : {}), lieux: duRobot, changements, ordre, categories, ordreAFaire, doubles, interdits, manques, roles: { membres, equipe }, acces, comptes };
 }
 
 /** « ticket » est le salon du panneau ; « ticket-jod » est celui d'un joueur, et ne bouge jamais. */

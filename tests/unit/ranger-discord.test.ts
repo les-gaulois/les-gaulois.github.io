@@ -44,10 +44,10 @@ describe("le plan de /ranger", () => {
   const dans = (lieu: string): string[] => plan.changements.filter((c) => c.lieu === lieu && c.vers).map((c) => nomDe(c.id));
 
   it("met chaque salon où la maquette le dit", () => {
-    expect(dans("clan")).toEqual(["・「📋」gal-rapport", "🏅〃tracker-victoire", "🏆〃classements-points", "・「🛖」village-des-gaulois", "・「🎟️」boosters", "・「💲」marché-des-gaulois"]);
-    expect(dans("archives")).toEqual(["・「🎉」giveaway", "👾〃duel-gaulois", "info-pixel-map", "historique", "annonce-opl", "cmd-bot", "🔊│Vocal Duo", "🔊│Vocal Trio", "🔊│Vocal Quatuor", "➕ Créer ton vocal", "Membres [GAL] : 731"]);
-    expect(dans("textuel")).toEqual(["général-opl"]);
-    expect(plan.neufs.map((n) => n.nom)).toEqual(["➕│créer-ton-vocal", "🛎️│panel"]);
+    expect(dans("clan")).toEqual(["🏅〃tracker-victoire", "🏆〃classements-points", "・「📋」gal-rapport", "・「🛖」village-des-gaulois", "・「🎟️」boosters", "・「💲」marché-des-gaulois"]);
+    expect(dans("archives")).toEqual(["・「🎉」giveaway", "👾〃duel-gaulois", "info-pixel-map", "historique", "cmd-bot", "🔊│Vocal Duo", "🔊│Vocal Trio", "🔊│Vocal Quatuor", "➕ Créer ton vocal", "Membres [GAL] : 731"]);
+    expect([dans("textuel"), dans("tournois")]).toEqual([[], []]);
+    expect(plan.neufs.map((n) => n.nom)).toEqual(["➕│créer-ton-vocal", "🛎️・panel"]);
     expect([plan.manques, plan.doubles]).toEqual([[], []]);
     expect(plan.creer.map((c) => c.nom)).toEqual(["🛖 → Le clan", "📦 → Archives"]);
   });
@@ -61,7 +61,7 @@ describe("le plan de /ranger", () => {
     const noms = Object.fromEntries(Object.entries(plan.lieux).map(([lieu, n]) => [lieu, n.startsWith("neuf:") ? n : nomDe(n)]));
     expect(noms).toEqual({
       roles: "・「👥」rôles", tickets: "・「🎫」ticket", nouveaux: "・「👋」nouveaux", rapport: "・「📋」gal-rapport", classement: "🏆〃classements-points", boosters: "・「🎟️」boosters",
-      general: "💬〃général", creer: "neuf:creer", vocaux: "🔊 → Vocal", event: "🔊│Vocal EVENT", panel: "neuf:panel", panel_categorie: "🔒 → staff", opl: "général-opl",
+      general: "💬〃général", creer: "neuf:creer", vocaux: "🔊 → Vocal", event: "🔊│Vocal EVENT", panel: "neuf:panel", panel_categorie: "🔒 → staff", opl: "annonce-opl",
     });
   });
 
@@ -177,7 +177,7 @@ describe("/ranger, tapée sur Discord", () => {
     const m = fauxDiscord(fausseBase().rpc);
     expect(await rangerCommand(interaction(), m.deps).json()).toEqual({ type: 5, data: { flags: 64 } });
     await m.fini();
-    expect(m.dernier()).toContain("11 salons partent aux archives");
+    expect(m.dernier()).toContain("10 salons partent aux archives");
     expect(m.dernier()).toContain("Un visiteur verra 11 salons au lieu de 28, un membre 23 au lieu de 30.");
     await taper(m, "detail");
     expect(m.dernier()).toContain("village-des-gaulois devient mon-gaulois");
@@ -194,7 +194,7 @@ describe("/ranger, tapée sur Discord", () => {
     expect(parent("mon-gaulois")).toBe("🛖 → Le clan");
     expect(parent("classement")).toBe("🛖 → Le clan");
     expect(parent("historique")).toBe("📦 → Archives");
-    expect(m.salons().filter((c) => c.type === 4).sort((a, b) => a.position - b.position).map((c) => c.name)).toEqual(["🌐 → Informations", "🛖 → Le clan", "💬 → Textuel", "🔊 → Vocal", "🔒 → Panel Staff", "opl", "🎫→Tickets", "📂 → logs", "📦 → Archives"]);
+    expect(m.salons().filter((c) => c.type === 4).sort((a, b) => a.position - b.position).map((c) => c.name)).toEqual(["🌐 → Informations", "🛖 → Le clan", "💬 → Textuel", "🔊 → Vocal", "🗂️ → Tournois", "🔒 → Panel Staff", "🎫→Tickets", "📂 → logs", "📦 → Archives"]);
     expect(m.ecrits.some((e) => e.methode === "DELETE")).toBe(false);
     expect(m.dernier()).toContain("Le serveur est rangé");
     expect(m.dernier()).toContain("Les panneaux arrivent dans leurs salons");
@@ -222,7 +222,7 @@ describe("/ranger, tapée sur Discord", () => {
       positions: Object.fromEntries(salons.map((c) => [c.id, c.position])),
     };
     salons.push({ id: id(990), type: 4, name: "📦 → Archives", position: 9, parent_id: null, permission_overwrites: [], topic: null });
-    touches[0]!.name = "🛎️│panel";
+    touches[0]!.name = "🛎️・panel";
     for (const c of touches.slice(1)) c.parent_id = id(990);
     // Ce que les archives lui ont donné : l'équipe seule, les robots qui le voyaient et les accès en propre. Le rôle « (outils) » est né après.
     const seul = (r: string, droits: bigint) => ({ id: r, type: 0, allow: String(droits), deny: "0" });
@@ -233,20 +233,20 @@ describe("/ranger, tapée sur Discord", () => {
 
   it("change d'avis : rend leur place et leurs accès aux salons archivés, son nom à commandes-staff, et donne un salon au panel", async () => {
     const { base, rpc } = fausseBase();
-    const m = fauxDiscord(rpc, { webhooks: { [id(972)]: "🛎️│panel" }, salons: dejaRange(base) });
+    const m = fauxDiscord(rpc, { webhooks: { [id(972)]: "🛎️・panel" }, salons: dejaRange(base) });
     const avant = lire(salonsDuClan());
     const celui = (nom: string): string => avant.salons.find((c) => c.name.endsWith(nom))!.id;
     await taper(m);
-    for (const phrase of ["3 salons sortent des archives** : boosters, modérateur, dév.", "panel redevient commandes-staff", "naissent** : créer-ton-vocal, panel."]) expect(m.dernier()).toContain(phrase);
+    for (const phrase of ["3 salons sortent des archives** : boosters, dév, modérateur.", "panel redevient commandes-staff", "naissent** : créer-ton-vocal, panel."]) expect(m.dernier()).toContain(phrase);
 
     await taper(m, "faire");
     expect(m.dernier()).toContain("Le serveur est rangé");
     const de = (n: string) => m.salons().find((c) => c.id === n)!;
     const dans = (n: string): string => de(de(n).parent_id!).name;
     expect(de(celui("commandes-staff")).name).toBe("commandes-staff");
-    expect([m.salon("│panel").id === celui("commandes-staff"), base.lieux!["panel"] === m.salon("│panel").id, dans(m.salon("│panel").id)]).toEqual([false, true, "🔒 → Panel Staff"]);
+    expect([m.salon("・panel").id === celui("commandes-staff"), base.lieux!["panel"] === m.salon("・panel").id, dans(m.salon("・panel").id)]).toEqual([false, true, "🔒 → Panel Staff"]);
     expect([dans(celui("commandes-staff")), dans(celui("modérateur")), dans(celui("dév")), dans(celui("boosters"))]).toEqual(["🔒 → Panel Staff", "🔒 → Panel Staff", "🔒 → Panel Staff", "🛖 → Le clan"]);
-    expect([base.lieux!["boosters"], m.ou(id(972))]).toEqual([celui("boosters"), "🛎️│panel"]);
+    expect([base.lieux!["boosters"], m.ou(id(972))]).toEqual([celui("boosters"), "🛎️・panel"]);
     const apres = lire(m.salons());
     // Les membres revoient boosters, pas les visiteurs ; modérateur et dév n'ont pas changé de lecteurs.
     expect([voit(apres, celui("boosters"), [ROLES.membre]), voit(apres, celui("boosters"), [])]).toEqual([true, false]);
@@ -263,7 +263,7 @@ describe("/ranger, tapée sur Discord", () => {
     for (const [change, rouvert] of [[false, true], [true, false]] as const) {
       const { base, rpc } = fausseBase();
       const m = fauxDiscord(rpc, {
-        webhooks: { [id(972)]: "🛎️│panel" },
+        webhooks: { [id(972)]: "🛎️・panel" },
         salons: (l) => {
           dejaRange(base)(l);
           const boosters = l.find((c) => c.name.endsWith("boosters"))!;
@@ -317,7 +317,7 @@ describe("/ranger, tapée sur Discord", () => {
     expect(annonce.acces.flatMap((x) => x.salons).length).toBeGreaterThan(15);
     const annonces = new Map(annonce.acces.flatMap((x) => x.salons.map((n) => [n, x.roles] as const)));
     const gens = avant.roles.filter((r) => r.id !== GUILDE && (r.permissions & 8n) === 0n && !(ROBOTS as readonly string[]).includes(r.id)).map((r) => r.id);
-    for (const [n, roles] of annonces) expect(gens.filter((r) => voit(apres, n === "neuf:panel" ? m.salon("│panel").id : n, [r])), n).toEqual(roles);
+    for (const [n, roles] of annonces) expect(gens.filter((r) => voit(apres, n === "neuf:panel" ? m.salon("・panel").id : n, [r])), n).toEqual(roles);
     // Et la liste est complète : tout salon du plan qui n'y est pas est ouvert aux visiteurs.
     for (const n of Object.values(annonce.ordre).flat()) if (!n.startsWith("neuf:") && !annonces.has(n)) expect(voit(apres, n, []), m.salons().find((c) => c.id === n)?.name).toBe(true);
     // Un accès donné en propre à quelqu'un, robot ou joueur, survit à l'archivage.
@@ -342,13 +342,13 @@ describe("/ranger, tapée sur Discord", () => {
     expect(channelPermissions(s.id, s.roles, [], "", s.salons.find((c) => c.id === base.lieux!["creer"])!.overwrites) & (VOIR | (1n << 11n))).toBe(VOIR);
   });
 
-  it("fait suivre les annonces d'opl et les demandes d'adhésion, et les ramène", async () => {
+  it("fait suivre les demandes d'adhésion et les ramène ; les annonces d'opl restent chez elles", async () => {
     const { base, rpc } = fausseBase();
     const [opl, demandes] = [id(971), id(972)];
     const m = fauxDiscord(rpc, { webhooks: { [opl]: "annonce-opl", [demandes]: "info-site-gal" } });
     base.demandes = { ok: true, partage: false, webhook: demandes, canal: m.salon("info-site-gal").id };
     await taper(m, "faire");
-    expect([m.ou(opl), m.ou(demandes)]).toEqual(["💬│opl", "🛎️│panel"]);
+    expect([m.ou(opl), m.ou(demandes)]).toEqual(["annonce-opl", "🛎️・panel"]);
     await taper(m, "remettre");
     expect([m.ou(opl), m.ou(demandes)]).toEqual(["annonce-opl", "info-site-gal"]);
     expect(etatDes(m.salons())).toEqual(etatDes(salonsDuClan()));
@@ -363,31 +363,58 @@ describe("/ranger, tapée sur Discord", () => {
     await taper(m, "faire");
     m.salons().splice(m.salons().findIndex((c) => c.id === avant), 1);
     await taper(m, "remettre");
-    expect(m.ou(demandes)).toBe("🛎️│panel");
+    expect(m.ou(demandes)).toBe("🛎️・panel");
     expect(m.dernier()).toContain("Tout est remis comme avant");
     expect(m.dernier()).toContain("« panel » reste : les demandes d'adhésion y arrivent");
     expect(m.salons().some((c) => c.name.endsWith("créer-ton-vocal"))).toBe(false);
   });
 
-  it("passe opl de « À la demande » à Textuel sur un serveur déjà rangé, avec les mêmes lecteurs", async () => {
-    const m = fauxDiscord(fausseBase().rpc);
+  it("ne change rien au serveur que le pilote a rangé de sa main (relevé du 2 janvier 2027, 15 h 17)", async () => {
+    const { base, rpc } = fausseBase();
+    const m = fauxDiscord(rpc);
     await taper(m, "faire");
-    const ancienne = m.salons().find((c) => c.type === 4 && c.name === "opl")!;
-    ancienne.name = "🗂️ → À la demande";
-    m.salon("│opl").parent_id = ancienne.id;
-    const lecteurs = () => Object.values(ROLES).map((r) => voit(lire(m.salons()), m.salon("│opl").id, [r]));
-    const avant = lecteurs();
+    const salons = m.salons();
+    // Ce qu'il a supprimé, renommé et déplacé.
+    const partis = /info-pixel-map|^modérateur|historique|cmd-bot|commandes-staff|info-site-gal|tracker-défaites|Vocal (EVENT|Duo|Trio|Quatuor)|Créer ton vocal|^Membres \[GAL\]/;
+    for (let i = salons.length - 1; i >= 0; i--) if (salons[i]!.type !== 4 && partis.test(salons[i]!.name)) salons.splice(i, 1);
+    const noms: Record<string, string> = { "annonce-opl": "🔔・annonce-opl", "général-opl": "💬・général-opl", "annonce-staff": "🔔・annonce-staff", "chat-staff": "🛡️・chat-staff", admin: "🛡️・admin", dév: "🛡️・dév" };
+    for (const c of salons) c.name = noms[c.name] ?? c.name;
+    const ordre = {
+      "🌐 → Informations": ["règlement", "」annonce", "rôles", "ticket", "grades", "nouveaux"],
+      "🛖 → Le clan": ["tracker-victoire", "classement", "gal-rapport", "mon-gaulois", "boosters", "marché"],
+      "💬 → Textuel": ["anti-bot", "général", "général-gal", "média", "route-de-l-infini", "commandes"],
+      "🔊 → Vocal": ["créer-ton-vocal", "Vocal 1", "Vocal 2", "Vocal 3", "afk +15m"],
+      "🗂️ → Tournois": ["annonce-opl", "général-opl"],
+      "🔒 → Panel Staff": ["panel", "annonce-staff", "chat-staff", "admin", "dév"],
+      "📦 → Archives": ["giveaway", "duel-gaulois"],
+    };
+    for (const [categorie, dedans] of Object.entries(ordre)) {
+      const la = salons.find((c) => c.type === 4 && c.name === categorie)!;
+      const eux = dedans.map((nom) => salons.find((c) => c.type !== 4 && c.name.endsWith(nom) && !/^logs|^rôles$/.test(c.name))!);
+      eux.forEach((c, position) => Object.assign(c, { parent_id: la.id, position }));
+      expect(salons.filter((c) => c.parent_id === la.id).length, categorie).toBe(dedans.length);
+    }
+    const plan = faireLePlan(lire(salons, guilde()), { id: ROBOT, roles: [ROLES.gaulois] }, lireAvant(base.avant)!.salons);
+    expect([plan.changements, plan.neufs, plan.creer, plan.manques, plan.doubles, plan.ordreAFaire]).toEqual([[], [], [], [], [], false]);
+    expect(plan.lieux.opl).toBe(m.salon("annonce-opl").id);
+    // Seul Vocal EVENT, supprimé, reste à sortir de la liste du robot.
+    const avant = etatDes(salons);
+    await taper(m);
+    expect(m.dernier()).toContain("Cliquez « Ranger » pour finir");
     await taper(m, "faire");
-    expect(m.salons().find((c) => c.id === m.salon("│opl").parent_id)!.name).toBe("💬 → Textuel");
-    expect(lecteurs()).toEqual(avant);
+    expect([etatDes(m.salons()), "event" in base.lieux!]).toEqual([avant, false]);
+    await taper(m);
+    expect(m.dernier()).not.toContain("pour finir");
+    // « Tout remettre » laisse de côté ce qu'il a supprimé.
+    await taper(m, "remettre");
+    expect(m.dernier()).toContain("Tout est remis comme avant");
   });
 
   it("dit ce qui reste à faire quand un message ne peut pas suivre", async () => {
     const { base, rpc } = fausseBase();
     base.demandes = { ok: true, partage: true, webhook: null, canal: id(1) };
-    const m = fauxDiscord(rpc, { webhooks: { [id(971)]: "annonce-opl" }, refuser: (methode, chemin) => (methode === "PATCH" && chemin.startsWith("/webhooks/") ? 403 : undefined) });
+    const m = fauxDiscord(rpc);
     await taper(m, "faire");
-    expect(m.dernier()).toContain("annonce-opl, déplacez-le");
     expect(m.dernier()).toContain("Direction du site");
   });
 
@@ -401,7 +428,7 @@ describe("/ranger, tapée sur Discord", () => {
 
   it("garde le panel s'il a reçu une demande d'adhésion, ou trop de messages pour tous les lire", async () => {
     for (const lettres of [[{ author: { id: id(972) }, webhook_id: id(972) }], Array.from({ length: 100 }, () => ({ author: { id: ROBOT } }))]) {
-      const m = fauxDiscord(fausseBase().rpc, { lettres: { "🛎️│panel": lettres } });
+      const m = fauxDiscord(fausseBase().rpc, { lettres: { "🛎️・panel": lettres } });
       await taper(m, "faire");
       await taper(m, "remettre");
       expect(m.salon("panel")).toBeDefined();
@@ -411,8 +438,7 @@ describe("/ranger, tapée sur Discord", () => {
 
   it("un rangement arrêté avant d'avoir noté où travaille le robot se finit en relançant", async () => {
     const { base, rpc } = fausseBase();
-    const opl = id(971);
-    const m = fauxDiscord(rpc, { webhooks: { [opl]: "annonce-opl" } });
+    const m = fauxDiscord(rpc);
     await taper(m, "faire");
     const notes = base.lieux;
     base.lieux = null;
@@ -420,7 +446,7 @@ describe("/ranger, tapée sur Discord", () => {
     expect(m.dernier()).toContain("Cliquez « Ranger » pour finir");
     await taper(m, "faire");
     expect(m.dernier()).toContain("Le serveur est rangé");
-    expect([base.lieux, m.ou(opl)]).toEqual([notes, "💬│opl"]);
+    expect(base.lieux).toEqual(notes);
   });
 
   it("sans savoir qui est l'équipe, ne cache et n'archive rien derrière elle", () => {

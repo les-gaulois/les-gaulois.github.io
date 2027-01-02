@@ -74,10 +74,11 @@ const message = (content: string, boutons: Loose[] = []): Loose => ({
 const vers = (plan: Plan, lieu: Lieu): Changement[] => plan.changements.filter((c) => c.lieu === lieu && c.vers !== undefined);
 export const estRange = (plan: Plan): boolean => plan.creer.length + plan.neufs.length + plan.changements.length === 0 && !plan.outils && !plan.ordreAFaire;
 
-/** Les salons sont rangés, mais le robot ne sait pas encore où il travaille : le rangement s'est arrêté avant la fin. */
+/** Les salons sont rangés, mais la liste de ceux où le robot travaille n'est pas à jour : rangement arrêté avant la fin, ou salon déplacé ou supprimé à la main. */
 const resteAFinir = async (plan: Plan, deps: Deps): Promise<boolean> => {
   const notes: Readonly<Record<string, string>> = await lireLesLieux(deps);
-  return Object.entries(plan.lieux).some(([lieu, id]) => notes[lieu] !== id);
+  // Un salon supprimé à la main (Vocal EVENT, 2 janvier 2027) doit aussi sortir de la liste : le robot l'y chercherait encore.
+  return Object.entries(plan.lieux).some(([lieu, id]) => notes[lieu] !== id) || Object.keys(notes).some((lieu) => !(lieu in plan.lieux));
 };
 
 /** Un rôle s'écrit `<@&numéro>` : Discord le montre à sa couleur, et le message ne prévient personne. */
@@ -94,7 +95,7 @@ export function resumeDuPlan(plan: Plan, aFinir = false): string {
     ...plan.doubles.map((nom) => `Deux salons « ${simple(nom)} » : aucun des deux ne bouge`),
     ...plan.interdits.map((nom) => `« ${simple(nom)} » ne se cache pas : un rôle y est interdit exprès, et le ranger le lui ouvrirait`),
   ].map((l) => `⚠️ ${l}.`);
-  if (estRange(plan)) return [aFinir ? "🔧 **Les salons sont rangés, mais le robot ne sait pas encore où poser ses panneaux**. Cliquez « Ranger » pour finir." : "✅ **Le serveur est rangé**", ...reserves].join("\n");
+  if (estRange(plan)) return [aFinir ? "🔧 **Les salons sont rangés, aucun ne bougera**. Le robot doit seulement mettre à jour sa liste des salons où il travaille. Cliquez « Ranger » pour finir." : "✅ **Le serveur est rangé**", ...reserves].join("\n");
   const archives = vers(plan, "archives").length;
   const clan = vers(plan, "clan").filter((c) => !c.sort).length;
   const sortis = plan.changements.filter((c) => c.sort);
@@ -235,16 +236,10 @@ async function demenager(deps: Deps, webhook: string, de: string, vers: string):
   return reussi(await deps.discord("PATCH", `/webhooks/${webhook}`, { body: { channel_id: vers }, reason: RAISON }));
 }
 
-/** Les annonces d'opl suivent dans opl, les demandes d'adhésion et les sauvegardes dans panel. Ce qui n'a pas pu se dit. */
-async function demenagerLesMessages(deps: Deps, plan: Plan, lieux: Readonly<Record<string, string>>): Promise<string[]> {
+/** Les demandes d'adhésion et les sauvegardes suivent dans panel. Ce qui n'a pas pu se dit. */
+async function demenagerLesMessages(deps: Deps, lieux: Readonly<Record<string, string>>): Promise<string[]> {
   const suite: string[] = [];
-  const { opl, panel } = lieux;
-  if (plan.annonceOpl && opl) {
-    const la = await deps.discord("GET", `/channels/${plan.annonceOpl}/webhooks`);
-    let rate = la?.status !== 200;
-    for (const w of Array.isArray(la?.body) ? la.body.map((x) => text(record(x)?.["id"])).filter((id) => SNOWFLAKE.test(id)) : []) if (!(await demenager(deps, w, plan.annonceOpl, opl))) rate = true;
-    if (rate) suite.push(`Si un webhook écrit dans annonce-opl, déplacez-le vers <#${opl}> : Modifier le salon, Intégrations, Webhooks.`);
-  }
+  const { panel } = lieux;
   if (panel) {
     const d = await deps.rpc("ranger_demandes", {});
     const [webhook, canal] = [text(d?.["webhook"]), text(d?.["canal"])];
@@ -289,7 +284,7 @@ async function ranger(deps: Deps, plan: Plan): Promise<{ faits: number; echecs: 
       return vrai === undefined ? [] : [[lieu, vrai]];
     }),
   );
-  const suite = await demenagerLesMessages(deps, plan, lieux);
+  const suite = await demenagerLesMessages(deps, lieux);
   await oublierLesEffaces(deps);
   // En dernier : un rangement arrêté avant cette ligne se voit (`resteAFinir`) et se finit en relançant.
   if (!(await noter(deps, "salons_lieux_noter", { p_lieux: lieux }))) echecs.push({ nom: "la liste des salons du robot", attendre: false });

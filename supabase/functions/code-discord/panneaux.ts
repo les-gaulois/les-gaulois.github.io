@@ -66,12 +66,13 @@ const POUR_POSTER: readonly (readonly [bigint, string])[] = [
 
 /**
  * Pose un des panneaux qui ne sont pas encore dans leur salon, un par passage. Chacun son tour : celui que Discord refuse
- * n'empêche pas les autres. Un panneau effacé à la main ne revient pas (`salons_panneaux` le garde). `true` : il en a posé un.
+ * n'empêche pas les autres. Un panneau effacé à la main ne revient pas (`salons_panneaux` le garde). Celui d'opl, que le pilote a
+ * effacé en séparant annonces et discussion, ne se pose qu'avec /panneau. `true` : il en a posé un.
  */
 export async function poserUnPanneau(deps: Deps): Promise<boolean> {
   const lieux = await lireLesLieux(deps);
   if (Object.keys(lieux).length === 0) return false;
-  const cles = (Object.keys(POSEURS) as CleDePanneau[]).filter((cle) => lieux[POSEURS[cle]!.lieu] !== undefined);
+  const cles = (Object.keys(POSEURS) as CleDePanneau[]).filter((cle) => cle !== "opl" && lieux[POSEURS[cle]!.lieu] !== undefined);
   const poses = await Promise.all(cles.map((cle) => lirePanneau(cle, deps)));
   const aPoser = cles.filter((cle, i) => poses[i]?.salon !== lieux[POSEURS[cle]!.lieu]);
   const cle = aPoser[Math.floor(deps.nowSeconds() / 60) % Math.max(aPoser.length, 1)];

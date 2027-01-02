@@ -1,6 +1,13 @@
 [
   {
     "date": "2027-01-02",
+    "kind": "ameliore",
+    "rank": "staff",
+    "title": "/ranger suit le rangement fait à la main",
+    "body": "Sur Discord, « Ranger » garde la catégorie Tournois et l'ordre des salons choisis par le staff."
+  },
+  {
+    "date": "2027-01-02",
     "kind": "corrige",
     "rank": "staff",
     "title": "Panel Staff : une demande, une seule fois",
@@ -11,7 +18,7 @@
     "kind": "retire",
     "rank": "staff",
     "title": "Discord : plus d'envoi des défaites",
-    "body": "Les défaites ne partent plus sur Discord. Le Panel Staff perd aussi son bouton opl, et opl rejoint les salons Textuel."
+    "body": "Les défaites ne partent plus sur Discord. Le Panel Staff perd aussi son bouton opl."
   },
   {
     "date": "2027-01-02",

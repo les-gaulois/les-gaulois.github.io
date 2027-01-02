@@ -1,6 +1,6 @@
 /**
  * Le panneau des tournois OPL (docs/direction/21-9-le-panneau-opl.md ; maquette « Le Discord rangé », validée le 1er janvier
- * 2027), épinglé dans le salon opl, que l'équipe garde caché : « Dernière annonce » y mène, « Me prévenir » envoie un message
+ * 2027), posé avec /panneau dans annonce-opl, que l'équipe garde caché : « Dernière annonce » y mène, « Me prévenir » envoie un message
  * privé à chaque annonce. Une annonce : un message d'un webhook, ou qui mentionne un rôle ou tout le monde. Le robot ne lit
  * jamais ce qu'elle dit (« Message Content Intent » reste coupé) : seulement qui l'a postée, et quand.
  */

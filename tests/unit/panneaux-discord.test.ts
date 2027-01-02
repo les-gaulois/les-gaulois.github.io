@@ -44,8 +44,8 @@ describe("le réveil des salons", () => {
       expect(Object.keys(await poses()).length - avant).toBeLessThanOrEqual(1);
       b.avancer(60);
     }
-    expect(await poses()).toEqual({ boosters: LIEUX.boosters, opl: LIEUX.opl, panel: LIEUX.panel, roles: LIEUX.roles, vocaux: LIEUX.creer });
-    expect(b.appels.filter((a) => a.methode === "POST")).toHaveLength(5);
+    expect(await poses()).toEqual({ boosters: LIEUX.boosters, panel: LIEUX.panel, roles: LIEUX.roles, vocaux: LIEUX.creer });
+    expect(b.appels.filter((a) => a.methode === "POST")).toHaveLength(4);
   });
 
   it("un passage qui vient de dessiner un panneau ne garde que les vocaux", async () => {
