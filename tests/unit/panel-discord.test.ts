@@ -249,24 +249,40 @@ describe("le panneau et le nom de la catégorie", () => {
     expect(page).not.toContain("panel:opl");
   });
 
-  it("l'annonce du site s'efface une fois le panneau à jour, une minute après ; le reste du salon ne bouge pas", async () => {
+  it("l'annonce du site s'efface une fois le panneau à jour, une minute après ; rien d'autre ne s'efface", async () => {
     await rpcDe(db)("salons_lieux_noter", { p_lieux: { panel: SALON, panel_categorie: CATEGORIE } });
-    const annonce = (age: number, n: number, de: Loose): Loose => ({ id: neA(MAINTENANT - age, n), content: "Nouvelle demande d'adhésion sur le site du clan. À traiter : https://les-gaulois.github.io/direction#demandes", ...de });
-    const site = { webhook_id: numero(7), author: { id: numero(7) } };
-    const messages = [annonce(20, 1, site), annonce(70, 2, site), annonce(70, 3, { author: { id: numero(8) } }), { ...annonce(70, 4, site), content: "La sauvegarde est faite." }];
-    let panne = true;
-    const b = bancDuPanel([], (m, c) => (m === "GET" && c.startsWith(`/channels/${SALON}/messages?`) ? { status: 200, body: messages } : m === "PATCH" && panne ? { status: 500 } : undefined));
+    await db.exec("delete from internal.staff_instant_notices where true; delete from net._http_response where true");
+    const annonce = async (n: number, age: number, salon = SALON, statut = 200, content = "Nouvelle demande d'adhésion sur le site du clan.") => {
+      await db.query("insert into internal.staff_instant_notices (net_id, request_id, sent_at) values ($1, 1, now() - make_interval(secs => $2))", [n, age]);
+      await db.query("insert into net._http_response (id, status_code, content) values ($1, $2, $3)", [n, statut, statut === 200 ? JSON.stringify({ id: numero(n), channel_id: salon, content }) : null]);
+    };
+    let statut = 500;
+    const b = bancDuPanel([], (m) => (m === "PATCH" ? { status: statut } : undefined));
     await poserPanel(SALON, b.deps);
+    b.appels.length = 0;
     const effaces = () => b.appels.filter((a) => a.methode === "DELETE").map((a) => a.chemin);
-    const avant = effaces();
     await demande("Zoé");
-    // Le panneau n'a pas pu se mettre à jour : l'annonce est encore la seule à le dire.
+    await annonce(70, 90);
+    await annonce(71, 20);
+    await annonce(72, 90, numero(3));
+    await annonce(73, 90, SALON, 204);
+    await annonce(74, 90, SALON, 200, "La sauvegarde est faite.");
+    // Le panneau n'a pas pu se mettre à jour, ou a été effacé à la main : l'annonce est la seule à le dire, au passage suivant aussi.
+    for (statut of [500, 404]) {
+      await panelTic(b.deps);
+      await panelTic(b.deps);
+      await db.exec("update internal.salons_panel set affiche_le = affiche_le - interval '10 minutes' where id");
+    }
+    expect(effaces()).toEqual([]);
+    statut = 200;
     await panelTic(b.deps);
-    expect(effaces()).toEqual(avant);
-    panne = false;
-    await db.exec("update internal.salons_panel set affiche_le = affiche_le - interval '10 minutes' where id");
     await panelTic(b.deps);
-    expect(effaces()).toEqual([...avant, `/channels/${SALON}/messages/${String(messages[1]!["id"])}`]);
+    expect(effaces()).toEqual([`/channels/${SALON}/messages/${numero(70)}`]);
+  });
+
+  it("le site demande à Discord le numéro de son annonce, et le serveur seul lit la liste", async () => {
+    expect(await une("select pg_get_functiondef('internal.announce_request_now()'::regprocedure) as r")).toContain("params := jsonb_build_object('wait', 'true')");
+    for (const qui of ["anon", "authenticated"]) expect(await une(`select has_function_privilege('${qui}', 'public.panel_annonces()', 'execute') as r`)).toBe(false);
   });
 
   it("ne bougent que si un nombre change, et la catégorie change de nom toutes les six minutes au plus", async () => {
