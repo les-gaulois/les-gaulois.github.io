@@ -136,7 +136,26 @@ export async function panelTic(deps: Deps): Promise<void> {
   const total = demandes + tickets;
   if (r["nom"] === true && nom !== null) await deps.discord("PATCH", `/channels/${lieux.panel_categorie}`, { body: { name: `${nom.replace(NOMBRE, "")}${total > 0 ? ` (${total})` : ""}` }, reason: "Panel Staff : ce qui attend l'équipe" });
   // Un panneau effacé à la main (« parti ») ne se repose pas tout seul.
-  if (r["panneau"] === true && pose && (await modifier(pose.salon, pose.message, pageDuPanel(demandes, tickets), deps)) === "rate") await deps.rpc("panel_refaire", {});
+  if (r["panneau"] === true && pose && (await modifier(pose.salon, pose.message, pageDuPanel(demandes, tickets), deps)) === "rate") {
+    await deps.rpc("panel_refaire", {});
+    return;
+  }
+  if (pose) await effacerLesAnnonces(pose.salon, deps);
+}
+
+/** Le début du message que le site poste à chaque demande d'adhésion (`announce_request_now`). Son rappel du lendemain reste. */
+const ANNONCE = "Nouvelle demande d'adhésion sur le site du clan";
+/** Le temps que la notification arrive sur les téléphones. */
+const NOTIFIEE = 60;
+
+/** Le panneau montre déjà la demande : son annonce, juste à côté, ferait doublon (remarque du pilote, 2 janvier 2027). */
+async function effacerLesAnnonces(salon: string, deps: Deps): Promise<void> {
+  const lus = await deps.discord("GET", `/channels/${salon}/messages?limit=20`);
+  for (const m of listeDe(lus?.status === 200 ? lus.body : null)) {
+    const id = String(m["id"]);
+    if (typeof m["webhook_id"] !== "string" || !SNOWFLAKE.test(id) || !String(m["content"] ?? "").startsWith(ANNONCE)) continue;
+    if (deps.nowSeconds() - snowflakeSeconds(id) >= NOTIFIEE) await deps.discord("DELETE", `/channels/${salon}/messages/${id}`);
+  }
 }
 
 /* ---------- Une demande ---------- */

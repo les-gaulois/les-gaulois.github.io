@@ -1,6 +1,13 @@
 [
   {
     "date": "2027-01-02",
+    "kind": "corrige",
+    "rank": "staff",
+    "title": "Panel Staff : une demande, une seule fois",
+    "body": "L'annonce d'une demande d'adhésion s'efface du salon panel dès que le panneau la compte. La notification part toujours."
+  },
+  {
+    "date": "2027-01-02",
     "kind": "retire",
     "rank": "staff",
     "title": "Discord : plus d'envoi des défaites",

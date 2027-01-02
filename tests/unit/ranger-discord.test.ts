@@ -83,7 +83,7 @@ describe("le plan de /ranger", () => {
   });
 
   it("compte ce que voient un visiteur et un membre", () => {
-    expect(plan.comptes).toEqual({ avant: { nouveau: 28, membre: 30 }, apres: { nouveau: 14, membre: 23 } });
+    expect(plan.comptes).toEqual({ avant: { nouveau: 28, membre: 30 }, apres: { nouveau: 11, membre: 23 } });
   });
 
   it("nomme les rôles qui comptent comme membres et comme équipe, avant tout changement", () => {
@@ -178,7 +178,7 @@ describe("/ranger, tapée sur Discord", () => {
     expect(await rangerCommand(interaction(), m.deps).json()).toEqual({ type: 5, data: { flags: 64 } });
     await m.fini();
     expect(m.dernier()).toContain("11 salons partent aux archives");
-    expect(m.dernier()).toContain("Un visiteur verra 14 salons au lieu de 28, un membre 23 au lieu de 30.");
+    expect(m.dernier()).toContain("Un visiteur verra 11 salons au lieu de 28, un membre 23 au lieu de 30.");
     await taper(m, "detail");
     expect(m.dernier()).toContain("village-des-gaulois devient mon-gaulois");
     expect(m.dernier()).not.toContain("secret");
@@ -302,7 +302,7 @@ describe("/ranger, tapée sur Discord", () => {
     const apres = lire(m.salons(), sansAdministrateur());
     rienNeSOuvre(avant, apres);
     for (const c of avant.salons) for (const robot of ROBOTS) expect(voit(apres, c.id, [robot]), `${c.name} pour le robot ${robot}`).toBe(voit(avant, c.id, [robot]));
-    for (const nom of ["mon-gaulois", "boosters", "marché", "nouveaux", "média", "route-de-l-infini", "commandes", "afk +15m"]) {
+    for (const nom of ["gal-rapport", "tracker-victoire", "classement", "mon-gaulois", "boosters", "marché", "nouveaux", "média", "route-de-l-infini", "commandes", "afk +15m"]) {
       expect(voit(apres, m.salon(nom).id, [ROLES.membre]), nom).toBe(true);
       // Ni un visiteur, ni quelqu'un qui booste le serveur sans être du clan.
       for (const roles of [[], [ROLES.boosteur]]) expect(voit(apres, m.salon(nom).id, roles), nom).toBe(false);

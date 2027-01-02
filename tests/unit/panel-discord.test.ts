@@ -249,6 +249,26 @@ describe("le panneau et le nom de la catégorie", () => {
     expect(page).not.toContain("panel:opl");
   });
 
+  it("l'annonce du site s'efface une fois le panneau à jour, une minute après ; le reste du salon ne bouge pas", async () => {
+    await rpcDe(db)("salons_lieux_noter", { p_lieux: { panel: SALON, panel_categorie: CATEGORIE } });
+    const annonce = (age: number, n: number, de: Loose): Loose => ({ id: neA(MAINTENANT - age, n), content: "Nouvelle demande d'adhésion sur le site du clan. À traiter : https://les-gaulois.github.io/direction#demandes", ...de });
+    const site = { webhook_id: numero(7), author: { id: numero(7) } };
+    const messages = [annonce(20, 1, site), annonce(70, 2, site), annonce(70, 3, { author: { id: numero(8) } }), { ...annonce(70, 4, site), content: "La sauvegarde est faite." }];
+    let panne = true;
+    const b = bancDuPanel([], (m, c) => (m === "GET" && c.startsWith(`/channels/${SALON}/messages?`) ? { status: 200, body: messages } : m === "PATCH" && panne ? { status: 500 } : undefined));
+    await poserPanel(SALON, b.deps);
+    const effaces = () => b.appels.filter((a) => a.methode === "DELETE").map((a) => a.chemin);
+    const avant = effaces();
+    await demande("Zoé");
+    // Le panneau n'a pas pu se mettre à jour : l'annonce est encore la seule à le dire.
+    await panelTic(b.deps);
+    expect(effaces()).toEqual(avant);
+    panne = false;
+    await db.exec("update internal.salons_panel set affiche_le = affiche_le - interval '10 minutes' where id");
+    await panelTic(b.deps);
+    expect(effaces()).toEqual([...avant, `/channels/${SALON}/messages/${String(messages[1]!["id"])}`]);
+  });
+
   it("ne bougent que si un nombre change, et la catégorie change de nom toutes les six minutes au plus", async () => {
     const { b, passer } = await poser();
     await poserPanel(SALON, b.deps);

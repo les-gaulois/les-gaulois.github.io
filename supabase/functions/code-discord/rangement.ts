@@ -75,9 +75,10 @@ export const PLAN: readonly Place[] = [
   { cles: ["ticket", "tickets"], dans: "informations", ...ecritDans("tickets") },
   ...aux("informations", "grades"),
   { cles: ["nouveaux"], dans: "informations", pour: "membres", robot: { lieu: "nouveaux", peut: LIRE } },
-  { cles: ["galrapport"], dans: "clan", ...ecritDans("rapport") },
-  { cles: ["trackervictoire"], dans: "clan", nom: "・「🏅」tracker-victoire" },
-  { cles: ["classementspoints", "classement"], dans: "clan", nom: "・「🏆」classement", ...ecritDans("classement") },
+  // Réservés aux membres (2 janvier 2027) : « Salons et rôles » de Discord cachait aux membres un salon public déplacé.
+  { cles: ["galrapport"], dans: "clan", pour: "membres", ...ecritDans("rapport") },
+  { cles: ["trackervictoire"], dans: "clan", nom: "・「🏅」tracker-victoire", pour: "membres" },
+  { cles: ["classementspoints", "classement"], dans: "clan", nom: "・「🏆」classement", pour: "membres", ...ecritDans("classement") },
   { cles: ["villagedesgaulois", "mongaulois"], dans: "clan", nom: "・「🛖」mon-gaulois", pour: "membres" },
   { cles: ["boosters"], dans: "clan", pour: "membres", ...ecritDans("boosters") },
   { cles: ["marchedesgaulois", "marche"], dans: "clan", nom: "・「💲」marché", pour: "membres" },
