@@ -156,8 +156,8 @@ export interface RankedGuess extends Guess {
   /** Parmi les plus près du résultat, à égalité comprise. */
   closest: boolean;
   /**
-   * Sa mise, ou une part, lui revient sans qu'il ait gagné : ce que les cotes laissent dans la cagnotte, ou, quand le jeu paie
-   * (dès la semaine du 11 janvier 2027), moins que sa mise parce qu'il était loin.
+   * Une part de sa mise lui revient sans qu'il ait gagné : le jeu paie (dès la semaine du 4 janvier 2027) moins que la mise
+   * de qui était loin.
    */
   rendu?: boolean;
 }
@@ -222,13 +222,10 @@ export function closedSummary(week: ClosedWeek, data: ClanWeek | null): ClosedSu
     };
   }
   const best = new Set(closestGuesses(week.guesses, wins));
-  // Les plus près de ceux qui ont misé : un pronostic pour l'honneur ne prend pas la cagnotte.
-  const presDesMises = Math.min(...week.guesses.filter((guess) => guess.stake > 0).map((guess) => Math.abs(guess.wins - wins)));
-  const partRendue = (guess: Guess & { gap: number }): boolean => (jeuPaie(week.week) ? (guess.gain ?? 0) < guess.stake : guess.gap > presDesMises);
   // Du plus près au plus loin ; à écart égal, l'ordre reçu du serveur (le tri est stable).
   const guesses = week.guesses
     .map((guess): RankedGuess & { gap: number } => ({ ...guess, gap: Math.abs(guess.wins - wins), closest: best.has(guess) }))
-    .map((guess) => (settled && !rendu && (guess.gain ?? 0) > 0 && partRendue(guess) ? { ...guess, rendu: true } : guess))
+    .map((guess) => (settled && !rendu && (guess.gain ?? 0) > 0 && (guess.gain ?? 0) < guess.stake ? { ...guess, rendu: true } : guess))
     .sort((a, b) => a.gap - b.gap);
   return {
     status: "final",

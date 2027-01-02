@@ -25,7 +25,7 @@
     "kind": "ameliore",
     "rank": "top",
     "title": "Les paris paient vraiment 10 fois la mise",
-    "body": "Dès la semaine du 11 janvier, chaque pari est payé selon son écart : pile 10 fois la mise, à 3 près 5 fois, à 5 près 3 fois, à 10 près 1,5 fois. Plus loin, vous récupérez 0,6 fois votre mise.",
+    "body": "Dès la semaine du 4 janvier, chaque pari est payé selon son écart : pile 10 fois la mise, à 3 près 5 fois, à 5 près 3 fois, à 10 près 1,5 fois. Plus loin, vous récupérez 0,6 fois votre mise.",
     "link": { "href": "/village#pari", "label": "Ouvrir les paris" }
   },
   {
@@ -126,9 +126,9 @@
   {
     "date": "2026-12-29",
     "kind": "nouveau",
-    "rank": "top",
+    "rank": "minor",
     "title": "Des cotes pour les paris",
-    "body": "Dès la semaine du 4 janvier, plus vous misez, plus vous pouvez gagner. Le plus près gagne jusqu'à 10 fois sa mise, dans la limite de la cagnotte. Le reste est rendu aux autres.",
+    "body": "Plus vous misez, plus vous pouvez gagner. Cette première version, limitée par la cagnotte, a été remplacée le 2 janvier, avant d'avoir servi : maintenant, le jeu paie chaque pari.",
     "link": {
       "href": "/village#pari",
       "label": "Ouvrir les paris"

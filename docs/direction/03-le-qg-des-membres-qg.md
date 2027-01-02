@@ -11,7 +11,7 @@
     - « Ce soir je joue » (`set_play_plan`) : les Gaulois de ceux qui viennent, debout sur leur heure ;
     - le bouton du vocal ;
     - le prochain événement (`set_attendance`).
-  - **« Pari »** (`#pari`) : l'objectif de la semaine, le pronostic misé (`place_prediction`) avec des jetons en pièces, la cagnotte et ses parieurs par leur Gaulois. La semaine passée se lit d'un coup d'œil : les victoires du clan, puis la carte du plus près et son gain. Depuis la semaine du 4 janvier 2027, les gains suivent des cotes ; dès celle du 11, le jeu paie chaque pari sur son propre écart (`46-ce-qui-n-a-pas-ete-verifie.md`).
+  - **« Pari »** (`#pari`) : l'objectif de la semaine, le pronostic misé (`place_prediction`) avec des jetons en pièces, la cagnotte et ses parieurs par leur Gaulois. La semaine passée se lit d'un coup d'œil : les victoires du clan, puis la carte du plus près et son gain. Depuis la semaine du 4 janvier 2027, le jeu paie chaque pari sur son propre écart (`46-ce-qui-n-a-pas-ete-verifie.md`).
   - **« Conseil »** (`#conseil`) : un en-tête dit ce qui attend. Chaque vote ouvert s'affiche en grandes cases (`vote_poll`) ; les parts ne paraissent qu'après son vote. La boîte à idées est faite de cartes signées par le Gaulois de leur auteur, la plus soutenue d'abord (`save_idea`, `support_idea`, `delete_idea`, `decide_idea` pour l'équipe). Les votes passés sont réduits à leur choix gagnant.
 - **L'appel mis en avant**, en haut de chaque écran du jeu (`AppelDansLaBarre`, `#jeu-appel` de BarreDuJeu.astro) :
   - un Gaulois attend : son Gaulois et « Rejoindre », d'un clic ;
