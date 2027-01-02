@@ -96,6 +96,43 @@ export const PANEL_NEEDS: readonly Need[] = [
 /** Ce que reçoit le joueur dans son salon : le voir, y écrire, y joindre une capture, en relire le début. */
 export const OPENER_ALLOW = P.VIEW_CHANNEL | P.SEND_MESSAGES | P.EMBED_LINKS | P.ATTACH_FILES | P.READ_MESSAGE_HISTORY;
 
+/**
+ * Les réglages d'un ticket que personne n'a pris : tout le monde lit, personne n'écrit, ni le joueur ni le staff (demande du
+ * pilote, 2 janvier 2027 : le staff oubliait « Je m'en occupe »). Les robots gardent les leurs, et le nôtre y écrit en propre.
+ * Un administrateur écrit partout : Discord ne laisse personne l'en empêcher.
+ */
+export function verrouiller(overwrites: readonly Overwrite[], guildId: string, botId: string, robots: readonly string[]): Overwrite[] {
+  const tous = overwrites.some((o) => o.type === 0 && o.id === guildId) ? overwrites : [...overwrites, { id: guildId, type: 0, allow: 0n, deny: 0n }];
+  const nous = overwrites.find((o) => o.type === 1 && o.id === botId) ?? { id: botId, type: 1, allow: 0n, deny: 0n };
+  return [
+    ...tous.filter((o) => o.id !== botId).map((o) => (robots.includes(o.id) ? o : { ...o, allow: o.allow & ~P.SEND_MESSAGES, deny: o.deny | P.SEND_MESSAGES })),
+    { ...nous, allow: nous.allow | OPENER_ALLOW, deny: nous.deny & ~OPENER_ALLOW },
+  ];
+}
+
+/**
+ * Le ticket est pris : chacun retrouve le droit d'écrire que lui donne la catégorie, et le joueur le sien. Ce que le staff a
+ * réglé à la main pour quelqu'un d'autre ne bouge pas. `null` : rien n'était bloqué, comme dans un ticket d'avant.
+ */
+export function deverrouiller(overwrites: readonly Overwrite[], categorie: readonly Overwrite[] | null, opener: string): Overwrite[] | null {
+  let change = false;
+  const rendus = overwrites.map((o) => {
+    if ((o.deny & P.SEND_MESSAGES) === 0n) return o;
+    const modele = categorie?.find((c) => c.type === o.type && c.id === o.id);
+    const joueur = o.type === 1 && o.id === opener;
+    // Un rôle que la catégorie n'a plus, ou plus de catégorie : c'est le robot qui l'a bloqué ici, et qui voit le ticket y écrit.
+    const orphelin = !modele && (categorie === null || o.type === 0);
+    const ecrit = joueur || (modele ? (modele.allow & P.SEND_MESSAGES) !== 0n : orphelin && (o.allow & P.VIEW_CHANNEL) !== 0n);
+    const reste = !joueur && (modele ? (modele.deny & P.SEND_MESSAGES) !== 0n : !orphelin);
+    if (reste) return o;
+    change = true;
+    return { ...o, allow: ecrit ? o.allow | P.SEND_MESSAGES : o.allow, deny: o.deny & ~P.SEND_MESSAGES };
+  });
+  return change ? rendus : null;
+}
+
+const enReglages = (l: readonly Overwrite[]) => l.map((o) => ({ id: o.id, type: o.type, allow: o.allow.toString(), deny: o.deny.toString() }));
+
 export const bits = (value: unknown): bigint => {
   try {
     return typeof value === "string" && /^[0-9]{1,30}$/.test(value) ? BigInt(value) : typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? BigInt(value) : 0n;
@@ -486,9 +523,12 @@ export const TICKET_MESSAGES = {
   wrongToken: "Le jeton gardé par la fonction est celui d'un autre robot : colle celui de « Le Gaulois » dans son secret LE_GAULOIS_BOT_TOKEN (Supabase).",
   stale: "Ce bouton ne sert plus. Utilise le panneau le plus récent, ou préviens le staff.",
   down: "Discord ne répond pas pour l'instant. Réessaie dans un moment.",
-  already: (channel: string): string => `Tu as déjà un ticket ouvert : <#${channel}>. Écris-y : le staff le fermera quand ce sera réglé.`,
+  already: (channel: string): string => `Tu as déjà un ticket ouvert : <#${channel}>. Le staff t'y répond, et le fermera quand ce sera réglé.`,
   opened: "Seuls toi et le staff voyez ce ticket.",
   waiting: "Le staff est prévenu.",
+  verrou: "🔒 Personne ne peut écrire ici tant que le staff n'a pas cliqué « Je m'en occupe ».",
+  prendreDAbord: "Clique d'abord « Je m'en occupe » : le joueur saura qui le suit. Tu pourras fermer le ticket juste après.",
+  resteBloque: "Discord n'a pas rouvert l'écriture dans ce ticket : clique de nouveau « Je m'en occupe » dans un moment.",
   closed: "Merci ! Tu peux en ouvrir un autre quand tu veux.",
   emptyAnswer: (labels: readonly string[]): string => `Il manque une réponse : ${labels.join(", ")}. Rien n'est ouvert.`,
   full: `La catégorie des tickets est pleine (${CATEGORY_LIMIT} salons) : réessaie plus tard, ou écris à un membre du staff.`,
@@ -502,7 +542,7 @@ export const TICKET_MESSAGES = {
   cannotCreate: "Le robot n'a pas pu ouvrir ton ticket : préviens le staff, qui vérifiera ses droits avec /tickets.",
   staffOnly: "Seul le staff prend un ticket en charge.",
   closeRefused: "Seuls l'auteur du ticket et le staff peuvent le fermer.",
-  claimed: (opener: string, staff: string): string => `<@${opener}>, <@${staff}> s'occupe de ta demande.`,
+  claimed: (opener: string, staff: string): string => `<@${opener}>, <@${staff}> s'occupe de ta demande. Tu peux écrire ici.`,
   closing: (closer: string): string => `-# Fermé par <@${closer}>, et noté au journal. Ce salon disparaît dans dix secondes.`,
   logFailed: (journal: string): string => `Le ticket reste ouvert : le robot n'a pas pu écrire dans le journal <#${journal}>. Le staff peut vérifier ses droits avec /tickets.`,
   deleteFailed: "Ticket fermé et noté au journal, mais le robot n'a pas pu supprimer ce salon : un membre du staff peut le supprimer à la main.",
@@ -558,6 +598,8 @@ export interface TicketInfo {
   logMessage: string | null;
   answers: readonly Answer[];
   openedAt: number;
+  /** Personne n'y écrit avant « Je m'en occupe ». */
+  verrou?: boolean;
 }
 
 /**
@@ -574,6 +616,7 @@ export function accueilDuTicket(t: TicketInfo, mien: Dessin | null = null): Page
       { texte: `**${spec.heading}**, par <@${t.opener}>. ${TICKET_MESSAGES.waiting} <@&${t.staff}>` },
       ...(t.answers.length > 0 ? [{ texte: answersText(t.answers) }] : []),
       { texte: pied.map((line) => `-# ${line}`).join("\n") },
+      ...(t.verrou ? [{ texte: TICKET_MESSAGES.verrou }] : []),
       { boutons: [bouton("bleu", "Je m'en occupe", ticketCustomId({ action: "prendre", staff: t.staff, opener: t.opener }))] },
       { filet: true },
       { boutons: [bouton("rouge", "Fermer le ticket", ticketCustomId({ action: "fermer", staff: t.staff, journal: t.journal, logMessage: t.logMessage, opener: t.opener }))] },
@@ -594,13 +637,16 @@ export function claimedComponents(components: unknown, claimer: string, now: num
   // Une image relue a une adresse que Discord fait expirer, et les anciens accueils une vignette : ni l'une ni l'autre ne repart.
   const inner = list(container["components"]).flatMap((c) => {
     const r = record(c);
-    return r?.["type"] === 12 ? [] : r?.["type"] === 9 ? list(r["components"]) : [c];
+    return r?.["type"] === 12 || r?.["content"] === TICKET_MESSAGES.verrou ? [] : r?.["type"] === 9 ? list(r["components"]) : [c];
   });
   const at = inner.findIndex((c) => customIdsOf([c]).some((id) => id.startsWith(`${TICKET_PREFIX}prendre:`)));
   if (at < 0) return null;
   const line = { type: 10, content: `**Pris en charge par <@${claimer}>**, <t:${now}:R>.` };
   return [{ ...container, components: [...(image ? [image] : []), ...inner.slice(0, at), line, ...inner.slice(at + 1)] }];
 }
+
+/** Personne n'a encore pris ce ticket : son accueil porte toujours « Je m'en occupe ». */
+const enAttente = (interaction: Record<string, unknown>): boolean => customIdsOf(record(interaction["message"])?.["components"]).some((id) => id.startsWith(`${TICKET_PREFIX}prendre:`));
 
 /** La demande d'un ticket, d'après le nom de son salon ou son sujet. */
 export const genreDuSalon = (salon: { name: string; topic?: string | null }): TicketKind | null =>
@@ -714,12 +760,14 @@ export const barred = (category: GuildChannel, user: string): boolean => categor
  * DraftBot comptent aussi.
  */
 export function openTicketOf(channels: readonly GuildChannel[], category: string, user: string): string | null {
+  // Un ticket que personne n'a pris bloque l'écriture de chacun : ce droit-là ne dit pas à qui il est.
+  const sansEcrire = (droits: bigint): bigint => droits & ~P.SEND_MESSAGES;
   const own = (c: GuildChannel | undefined) => c?.overwrites.find((o) => o.type === 1 && o.id === user);
   const inherited = own(channels.find((c) => c.id === category));
   const found = channels.find((c) => {
     const mine = own(c);
     if (c.parentId !== category || !mine || (mine.allow & P.VIEW_CHANNEL) === 0n) return false;
-    return !(inherited && inherited.allow === mine.allow && inherited.deny === mine.deny);
+    return !(inherited && sansEcrire(inherited.allow) === sansEcrire(mine.allow) && sansEcrire(inherited.deny) === sansEcrire(mine.deny));
   });
   return found ? found.id : null;
 }
@@ -944,22 +992,18 @@ export async function ticketInteraction(interaction: Record<string, unknown>, de
     const hook = original(interaction);
     if (!hook || !claimedComponents(message, member.id, 0)) return ephemeral(TICKET_MESSAGES.stale);
     const salon = record(interaction["channel"]);
-    deps.background(prendre(deps, hook, message, member.id, parsed.opener, genreDuSalon({ name: text(salon?.["name"]), topic: text(salon?.["topic"]) })));
-    // La pastille du salon passe au vert. Un refus (Discord limite les renommages) laisse l'ancien nom : le ticket marche quand même.
-    const channel = text(interaction["channel_id"]);
-    const current = text(record(interaction["channel"])?.["name"]).slice(0, 100);
-    const renamed = current === "" ? "" : markedChannelName(current, "taken");
-    if (SNOWFLAKE.test(channel) && renamed !== "" && renamed !== current) {
-      deps.background(deps.discord("PATCH", `/channels/${channel}`, { body: { name: renamed }, reason: "Ticket pris en charge" }).then(() => undefined, () => undefined));
-    }
+    deps.background(prendre(deps, hook, message, member.id, parsed.opener, { id: text(interaction["channel_id"]), name: text(salon?.["name"]), topic: text(salon?.["topic"]) }));
     return json({ type: 6 });
   }
   if (button && parsed.action === "fermer") {
     if (!isStaff(member, parsed.staff) && member.id !== parsed.opener) return ephemeral(TICKET_MESSAGES.closeRefused);
+    // Le joueur ferme le sien quand il veut ; le staff dit d'abord qui s'en occupe.
+    if (member.id !== parsed.opener && enAttente(interaction)) return ephemeral(TICKET_MESSAGES.prendreDAbord);
     return json(closeModal(parsed));
   }
   if (!button && parsed.action === "clore") {
     if (!isStaff(member, parsed.staff) && member.id !== parsed.opener) return ephemeral(TICKET_MESSAGES.closeRefused);
+    if (member.id !== parsed.opener && enAttente(interaction)) return ephemeral(TICKET_MESSAGES.prendreDAbord);
     const hook = original(interaction);
     const channel = text(interaction["channel_id"]);
     if (!hook || !SNOWFLAKE.test(channel)) return ephemeral(TICKET_MESSAGES.down);
@@ -970,8 +1014,30 @@ export async function ticketInteraction(interaction: Record<string, unknown>, de
   return ephemeral(TICKET_MESSAGES.stale);
 }
 
-/** Le ticket est pris : son accueil dit par qui, son image aussi, et le joueur est prévenu, sauf s'il l'a pris lui-même. */
-async function prendre(deps: Deps, hook: string, message: unknown, qui: string, opener: string, kind: TicketKind | null): Promise<void> {
+/** Rend l'écriture à chacun. `false` : Discord n'a pas répondu, ou a refusé. */
+async function rouvrirLEcriture(deps: Deps, channel: string, opener: string): Promise<boolean> {
+  const lu = await deps.discord("GET", `/channels/${channel}`);
+  const salon = ok(lu) ? parseChannel(lu?.body) : null;
+  if (!salon) return false;
+  const parent = salon.parentId ? await deps.discord("GET", `/channels/${salon.parentId}`) : null;
+  // Une catégorie qui existe mais ne se lit pas : mieux vaut réessayer que deviner.
+  if (salon.parentId && !ok(parent) && parent?.status !== 404) return false;
+  const rendus = deverrouiller(salon.overwrites, parseChannel(parent?.body)?.overwrites ?? null, opener);
+  return rendus === null || ok(await deps.discord("PATCH", `/channels/${channel}`, { body: { permission_overwrites: enReglages(rendus) }, reason: "Ticket pris en charge : chacun peut écrire" }));
+}
+
+/** Le ticket est pris : chacun peut y écrire, son accueil dit par qui, son image aussi, et le joueur est prévenu, sauf s'il l'a pris lui-même. */
+async function prendre(deps: Deps, hook: string, message: unknown, qui: string, opener: string, salon: { id: string; name: string; topic: string }): Promise<void> {
+  if (!(await rouvrirLEcriture(deps, salon.id, opener))) {
+    await deps.sleep(2000);
+    // Le bouton reste : sans lui, plus personne ne pourrait écrire ni rouvrir.
+    if (!(await rouvrirLEcriture(deps, salon.id, opener))) return void (await deps.webhook("POST", hook, { body: { content: TICKET_MESSAGES.resteBloque, flags: EPHEMERAL, allowed_mentions: quietly } }));
+  }
+  // La pastille du salon passe au vert. Un refus (Discord limite les renommages) laisse l'ancien nom : le ticket marche quand même.
+  const current = salon.name.slice(0, 100);
+  const renamed = current === "" ? "" : markedChannelName(current, "taken");
+  if (renamed !== current) deps.background(deps.discord("PATCH", `/channels/${salon.id}`, { body: { name: renamed }, reason: "Ticket pris en charge" }).then(() => undefined, () => undefined));
+  const kind = genreDuSalon(salon);
   const dessinee = await composer({ blocs: kind ? [imageDuTicket(kind, "Pris en charge", await gauloisDUn(opener, deps))] : [] }, deps);
   const components = claimedComponents(message, qui, deps.nowSeconds(), list(dessinee.body["components"])[0]);
   await remplacerLaReponse(hook, "ticket pris", { ...dessinee, body: { ...dessinee.body, components } }, deps);
@@ -1065,7 +1131,7 @@ async function openTicket(deps: Deps, hook: string, config: Extract<TicketAction
   // Son vrai nom et son sujet. Un refus (Discord limite les renommages) laisse le nom neutre : le ticket marche quand même.
   const named = await deps.discord("PATCH", `/channels/${channel.id}`, { body: { name, topic: `Ticket de <@${member.id}> : ${spec.heading}. Ouvert le <t:${openedAt}:f>.` }, reason });
   const channelName = ok(named) ? name : channel.name || "ticket";
-  const info: TicketInfo = { kind: config.kind, opener: member.id, staff: config.staff, journal: config.journal, logMessage: null, answers, openedAt };
+  const info: TicketInfo = { kind: config.kind, opener: member.id, staff: config.staff, journal: config.journal, logMessage: null, answers, openedAt, verrou: true };
   // Le journal d'abord : le bouton de fermeture porte son entrée, pour y répondre. Sans journal, le ticket s'ouvre quand même.
   const logged = await deps.discord("POST", `/channels/${config.journal}/messages`, { body: openLogMessage({ ...info, channel: channel.id, channelName, username: member.username }) });
   const logId = text(record(logged?.body)?.["id"]);
@@ -1081,6 +1147,12 @@ async function openTicket(deps: Deps, hook: string, config: Extract<TicketAction
     }
     return answer(deps, hook, TICKET_MESSAGES.cannotCreate);
   }
+  // Personne n'écrit avant « Je m'en occupe ». Après l'accueil seulement : un salon bloqué sans ce bouton le resterait. Si Discord
+  // refuse, le ticket s'ouvre comme avant, et son accueil ne le dit plus.
+  const robots = roles.filter((r) => r.bot).map((r) => r.id);
+  const fermes = verrouiller([...channel.overwrites.filter((o) => o.id !== member.id), { id: member.id, type: 1, allow: OPENER_ALLOW, deny: 0n }], deps.guildId, deps.botId, robots);
+  const verrou = await deps.discord("PATCH", `/channels/${channel.id}`, { body: { permission_overwrites: enReglages(fermes) }, reason: "Personne n'écrit avant « Je m'en occupe »" });
+  if (!ok(verrou)) await modifier(channel.id, welcome, accueilDuTicket({ ...info, logMessage, verrou: false }, mien), deps);
   const page: Page = { blocs: [imageDuTicket(config.kind, "Ouvert", mien), { texte: TICKET_MESSAGES.opened }, { boutons: [lien("Aller au ticket", lienDuSalon(deps.guildId, channel.id))] }] };
   await remplacerLaReponse(hook, "ticket ouvert", await composer(page, deps), deps);
 }

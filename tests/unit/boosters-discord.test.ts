@@ -85,6 +85,12 @@ describe("tous les boosters", () => {
     for (const bon of ["boosters:liste", "boosters:etal", `boosters:ouvre:pass:${CLIC}`, "boosters:choix:effets", `boosters:paie:modeles:1600:${CLIC}`]) expect(lireLaDemande(bon), bon).not.toBeNull();
     for (const faux of ["boosters:ouvre:pass", `boosters:paie:pass:200:${CLIC}`, `boosters:paie:surprise:0:${CLIC}`, "boosters:choix:toString", "boosters:choix:loterie", `boosters:ouvre:surprise:${CLIC}:x`]) expect(lireLaDemande(faux), faux).toBeNull();
   });
+  it("le panneau montre le GIF que publie le site, ses trois boutons dessous ; sans GIF, l'image fixe", () => {
+    const publie = { image: "/commandes/boosters.png?v=aaaaaaaaaaaa", gif: "/commandes/boosters.gif?v=bbbbbbbbbbbb", alt: "Ouvre tes boosters." };
+    expect(pageDesBoosters(publie).blocs[0]).toEqual({ adresse: "https://les-gaulois.github.io/commandes/boosters.gif?v=bbbbbbbbbbbb", alt: publie.alt });
+    expect(pageDesBoosters({ ...publie, gif: null }).blocs[0]).toEqual({ adresse: "https://les-gaulois.github.io/commandes/boosters.png?v=aaaaaaaaaaaa", alt: publie.alt });
+    expect(pageDesBoosters(publie).blocs[1]).toEqual(pageDesBoosters().blocs[1]);
+  });
   it("chaque réponse a son image, le panneau aussi", () => {
     const images = (p: Page) => p.blocs.filter((b) => "image" in b).length;
     const objets = { "tete/bob": { nom: "Bob", image: "/commandes/objet-tete-bob.png?v=aaaaaaaaaaaa" } };

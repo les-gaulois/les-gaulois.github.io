@@ -1,6 +1,20 @@
 [
   {
     "date": "2027-01-02",
+    "kind": "ameliore",
+    "rank": "minor",
+    "title": "Discord : l'image animée des boosters revient",
+    "body": "Dans le salon boosters, le panneau montre de nouveau les neuf boosters qui tournent et s'ouvrent."
+  },
+  {
+    "date": "2027-01-02",
+    "kind": "ameliore",
+    "rank": "staff",
+    "title": "Tickets : « Je m'en occupe » d'abord",
+    "body": "Sur Discord, personne n'écrit dans un nouveau ticket avant que le staff clique « Je m'en occupe ». Le staff ne peut pas non plus le fermer avant ; le joueur, si."
+  },
+  {
+    "date": "2027-01-02",
     "kind": "corrige",
     "rank": "staff",
     "title": "Boosters, modérateur et dév sortent des archives",

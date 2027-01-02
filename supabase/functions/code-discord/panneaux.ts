@@ -40,7 +40,7 @@ interface Poseur {
 export const POSEURS: Readonly<Partial<Record<CleDePanneau, Poseur>>> = {
   roles: { nom: "Mes rôles", lieu: "roles", poser: (salon, deps) => poserPanneau("roles", salon, pageDesRoles(), deps) },
   tickets: { nom: "Tickets", lieu: "tickets", poser: reprendreLeGuichet },
-  boosters: { nom: "Boosters", lieu: "boosters", poser: (salon, deps, enBas) => poserPanneau("boosters", salon, pageDesBoosters(), deps, enBas) },
+  boosters: { nom: "Boosters", lieu: "boosters", poser: async (salon, deps, enBas) => poserPanneau("boosters", salon, pageDesBoosters((await deps.commandes())?.boosters), deps, enBas) },
   opl: { nom: "Tournois OPL", lieu: "opl", poser: (salon, deps, enBas) => poserPanneau("opl", salon, pageDOpl(), deps, enBas) },
   classement: { nom: "Classement", lieu: "classement", poser: poserClassement },
   vocaux: { nom: "Créer ton vocal", lieu: "creer", poser: poserVocaux },

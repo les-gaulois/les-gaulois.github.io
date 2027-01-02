@@ -107,10 +107,15 @@ const pluriel = (n: number, un: string, des: string): string => `${n} ${n > 1 ? 
 
 const VOIR_LE_PASS = lien("Voir mon pass", PASS_URL);
 
-/** Le panneau : un Gaulois, « Boosters » sur le ruban, et ses trois boutons. */
-export const pageDesBoosters = (): Page => ({
+/**
+ * Le panneau : les neuf boosters en manège, le GIF que publie le site (le pilote le préfère au Gaulois sur son paysage, 2 janvier
+ * 2027 : ne pas le changer sans sa demande), et ses trois boutons. Sans réponse du site, le Gaulois prend sa place.
+ */
+export const pageDesBoosters = (publie: { image: string; gif?: string | null; alt: string } | null = null): Page => ({
   blocs: [
-    { image: panneau({ titre: "Boosters", paysage: "p3j", gaulois: gaulois(FIGURANTS.veilleur) }), alt: "Boosters. Un Gaulois devant les falaises. Ouvre tes boosters, ou achètes-en un avec tes statères." },
+    publie
+      ? { adresse: `${SITE_URL}${publie.gif ?? publie.image}`, alt: publie.alt }
+      : { image: panneau({ titre: "Boosters", paysage: "p3j", gaulois: gaulois(FIGURANTS.veilleur) }), alt: "Boosters. Un Gaulois devant les falaises. Ouvre tes boosters, ou achètes-en un avec tes statères." },
     { boutons: [bouton("vert", "Ouvrir", BOOSTERS_BOUTONS.ouvrir), bouton("bleu", "Acheter", BOOSTERS_BOUTONS.acheter), bouton("gris", "Me prévenir", BOOSTERS_BOUTONS.prevenir)], egaux: true },
   ],
 });

@@ -20,9 +20,12 @@ import {
   channelPermissions,
   claimedComponents,
   customIdsOf,
+  deverrouiller,
   everyoneCanView,
   openfrontLink,
   pageDuGuichet,
+  parseOverwrites,
+  parseRoles,
   parseTicketId,
   quoteAnswer,
   rolesThatView,
@@ -117,6 +120,10 @@ function guild() {
       const created: RawChannel = { id: snowflakeAt(NOW, ++next), type: 0, name: body.name, parent_id: body.parent_id, permission_overwrites: syncsCategory ? structuredClone(parent?.permission_overwrites ?? []) : [] };
       channels.push(created);
       return { status: 201, body: structuredClone(created) };
+    }
+    if (method === "GET" && parts[0] === "channels" && parts.length === 2) {
+      const channel = channels.find((c) => c.id === parts[1]);
+      return channel ? { status: 200, body: structuredClone(channel) } : { status: 404, body: {} };
     }
     if (method === "PATCH" && parts[0] === "channels" && parts.length === 2) {
       const channel = channels.find((c) => c.id === parts[1]);
@@ -596,8 +603,11 @@ describe("un ticket, du guichet à la fermeture", () => {
     // Le nom vient après les droits du joueur.
     expect(w.g.sent.findIndex((s) => s.method === "PATCH")).toBeGreaterThan(w.g.sent.findIndex((s) => s.method === "PUT"));
     expect(channel?.topic).toContain(`<@${PLAYER}>`);
-    expect(channel?.permission_overwrites).toContainEqual({ id: PLAYER, type: 1, allow: OPENER_ALLOW.toString(), deny: "0" });
-    expect(channel?.permission_overwrites).toContainEqual(overwrite(GUILD, 0, 0n, P.VIEW_CHANNEL));
+    // Il le voit, mais personne n'y écrit encore ; le robot, si.
+    expect(channel?.permission_overwrites).toContainEqual(overwrite(PLAYER, 1, OPENER_ALLOW & ~P.SEND_MESSAGES, P.SEND_MESSAGES));
+    expect(channel?.permission_overwrites).toContainEqual(overwrite(GUILD, 0, 0n, P.VIEW_CHANNEL | P.SEND_MESSAGES));
+    expect(channel?.permission_overwrites).toContainEqual(overwrite(STAFF, 0, P.VIEW_CHANNEL, P.SEND_MESSAGES));
+    expect(channel?.permission_overwrites).toContainEqual(overwrite(BOT, 1, BOT_IN_CATEGORY));
 
     const log = w.g.messages.get(JOURNAL)?.[0];
     const logText = JSON.stringify(log?.body);
@@ -638,7 +648,7 @@ describe("un ticket, du guichet à la fermeture", () => {
     // Un officier ajouté à la catégorie par son nom : Discord recopie ce réglage dans chaque ticket.
     w.g.channels[0]!.permission_overwrites.push(overwrite(OFFICER, 1, P.VIEW_CHANNEL | P.SEND_MESSAGES));
     const { channel } = await openQuestion(w);
-    expect(channel?.permission_overwrites).toContainEqual(overwrite(OFFICER, 1, P.VIEW_CHANNEL | P.SEND_MESSAGES));
+    expect(channel?.permission_overwrites).toContainEqual(overwrite(OFFICER, 1, P.VIEW_CHANNEL, P.SEND_MESSAGES));
     // Il peut ouvrir son propre ticket : celui du joueur n'est pas le sien.
     const res = await send(w.deps, click(ticketCustomId({ action: "ouvrir", kind: "question", ...desk }), OFFICER, panelComponents()));
     expect(res.type).toBe(9);
@@ -876,6 +886,87 @@ describe("un ticket, du guichet à la fermeture", () => {
     expect((await send(w.deps, click(ticketCustomId({ action: "prendre", staff: STAFF, opener: PLAYER }), PLAYER, own))).data?.["content"]).toBe(TICKET_MESSAGES.staffOnly);
   });
 
+  const ecrivent = (w: ReturnType<typeof world>, id: string) => {
+    const reglages = parseOverwrites(w.g.channels.find((c) => c.id === id)!.permission_overwrites);
+    const peut = (qui: string, roles: string[]) => (channelPermissions(GUILD, parseRoles(w.g.roles), roles, qui, reglages) & P.SEND_MESSAGES) !== 0n;
+    return { joueur: peut(PLAYER, []), staff: peut(OFFICER, [STAFF]), robot: peut(BOT, []) };
+  };
+
+  it("personne n'écrit avant « Je m'en occupe », puis chacun retrouve les droits de la catégorie", async () => {
+    const w = world();
+    // Le staff écrit par son rôle, et un aide est nommé dans la catégorie sans droit d'écrire.
+    w.g.channels[0]!.permission_overwrites = [overwrite(GUILD, 0, 0n, P.VIEW_CHANNEL), overwrite(STAFF, 0, P.VIEW_CHANNEL | P.SEND_MESSAGES), overwrite(STRANGER, 1, P.VIEW_CHANNEL, P.SEND_MESSAGES), overwrite(BOT, 1, BOT_IN_CATEGORY)];
+    const { channel, welcome } = await openQuestion(w);
+    expect(ecrivent(w, channel!.id)).toEqual({ joueur: false, staff: false, robot: true });
+    const components = (welcome?.body as { components: unknown }).components;
+    expect(JSON.stringify(components)).toContain(TICKET_MESSAGES.verrou);
+    const take = ticketCustomId({ action: "prendre", staff: STAFF, opener: PLAYER });
+    const at = { channel_id: channel!.id, channel: { id: channel!.id, name: channel!.name } };
+
+    // Discord refuse deux fois : le bouton reste, et celui qui a cliqué le sait.
+    w.hooks.length = 0;
+    w.g.failures.set(`PATCH /channels/${channel!.id}`, 403);
+    await send(w.deps, click(take, OFFICER, components, at));
+    await w.settle();
+    expect(hookContents(w.hooks)).toEqual([TICKET_MESSAGES.resteBloque]);
+    expect(ecrivent(w, channel!.id).joueur).toBe(false);
+    w.g.failures.clear();
+
+    w.hooks.length = 0;
+    await send(w.deps, click(take, OFFICER, components, at));
+    await w.settle();
+    expect(ecrivent(w, channel!.id)).toEqual({ joueur: true, staff: true, robot: true });
+    expect(JSON.stringify(w.hooks[0]?.body)).not.toContain(TICKET_MESSAGES.verrou);
+    const apres = w.g.channels.find((c) => c.id === channel!.id)!.permission_overwrites;
+    for (const o of w.g.channels[0]!.permission_overwrites) expect(apres).toContainEqual(o);
+    expect(apres).toContainEqual(overwrite(PLAYER, 1, OPENER_ALLOW));
+  });
+
+  it("si Discord refuse de bloquer l'écriture, le ticket s'ouvre comme avant, sans le dire", async () => {
+    const w = world(undefined, {});
+    const discord = w.g.discord;
+    w.deps.discord = async (method, path, call) => (method === "PATCH" && "permission_overwrites" in ((call?.body ?? {}) as object) ? { status: 403, body: {} } : discord(method, path, call));
+    const { channel, welcome } = await openQuestion(w);
+    expect(ecrivent(w, channel!.id)).toEqual({ joueur: true, staff: true, robot: true });
+    // L'accueil, posté avant, perd sa phrase.
+    const repris = w.g.sent.filter((s) => s.method === "PATCH" && s.path === `/channels/${channel!.id}/messages/${welcome!.id}`);
+    expect(repris).toHaveLength(1);
+    expect(JSON.stringify(repris[0]!.body)).not.toContain(TICKET_MESSAGES.verrou);
+    expect(customIdsOf((repris[0]!.body as { components: unknown }).components)).toHaveLength(2);
+  });
+
+  it("le salon ne se bloque qu'une fois son bouton posté", async () => {
+    const w = world();
+    const { channel } = await openQuestion(w);
+    const rang = (m: string, p: string) => w.g.sent.findLastIndex((s) => s.method === m && s.path === p);
+    expect(rang("PATCH", `/channels/${channel!.id}`)).toBeGreaterThan(rang("POST", `/channels/${channel!.id}/messages`));
+  });
+
+  it("catégorie disparue : qui voit le ticket y écrit ; ce que le staff a fermé à la main reste fermé", () => {
+    const de = (id: string, type: number, allow: bigint, deny: bigint) => ({ id, type, allow, deny });
+    const bloques = [de(GUILD, 0, 0n, P.VIEW_CHANNEL | P.SEND_MESSAGES), de(STAFF, 0, P.VIEW_CHANNEL, P.SEND_MESSAGES), de(PLAYER, 1, P.VIEW_CHANNEL, P.SEND_MESSAGES), de(STRANGER, 1, P.VIEW_CHANNEL, P.SEND_MESSAGES)];
+    expect(deverrouiller(bloques, null, PLAYER)).toEqual([de(GUILD, 0, 0n, P.VIEW_CHANNEL), ...[STAFF, PLAYER, STRANGER].map((id) => de(id, id === STAFF ? 0 : 1, P.VIEW_CHANNEL | P.SEND_MESSAGES, 0n))]);
+    expect(deverrouiller(bloques, [de(STAFF, 0, P.VIEW_CHANNEL, 0n)], PLAYER)!.at(-1)).toEqual(bloques.at(-1));
+    // Le rôle du staff retiré de la catégorie entre-temps ne reste pas muet.
+    expect(deverrouiller(bloques, [de(GUILD, 0, 0n, P.VIEW_CHANNEL)], PLAYER)![1]).toEqual(de(STAFF, 0, P.VIEW_CHANNEL | P.SEND_MESSAGES, 0n));
+    expect(deverrouiller([de(STAFF, 0, P.VIEW_CHANNEL, 0n)], [], PLAYER)).toBeNull();
+  });
+
+  it("« Fermer le ticket » : le staff prend d'abord le ticket, même un administrateur ; le joueur ferme le sien quand il veut", async () => {
+    const w = world();
+    const { channel, welcome } = await openQuestion(w);
+    const components = (welcome?.body as { components: unknown }).components;
+    const porte = customIdsOf(components).find((id) => parseTicketId(id)?.action === "fermer")!;
+    const clore = porte.replace(":fermer:", ":clore:");
+    const at = { channel_id: channel!.id, channel: { id: channel!.id, name: channel!.name } };
+    for (const qui of [member(OFFICER, [STAFF]), member(STRANGER, [], P.ADMINISTRATOR)]) {
+      expect((await send(w.deps, click(porte, OFFICER, components, { ...at, member: qui }))).data?.["content"]).toBe(TICKET_MESSAGES.prendreDAbord);
+      expect((await send(w.deps, submit(clore, OFFICER, {}, components, { ...at, member: qui }))).data?.["content"]).toBe(TICKET_MESSAGES.prendreDAbord);
+    }
+    expect((await send(w.deps, click(porte, PLAYER, components, at))).type).toBe(9);
+    expect((await send(w.deps, click(porte, OFFICER, claimedComponents(components, OFFICER, NOW), at))).type).toBe(9);
+  });
+
   it("« Fermer le ticket » : le joueur ou l'encadrement confirment, la fermeture va au journal, puis le salon disparaît", async () => {
     const w = world();
     const { channel, welcome } = await openQuestion(w);
@@ -889,7 +980,7 @@ describe("un ticket, du guichet à la fermeture", () => {
     expect(parseTicketId((modal.data as { custom_id: string }).custom_id)).toEqual({ ...close, action: "clore" });
 
     w.hooks.length = 0;
-    const res = await send(w.deps, submit(ticketCustomId({ ...close, action: "clore" }), OFFICER, { raison: "Réglé : **merci**" }, components, at));
+    const res = await send(w.deps, submit(ticketCustomId({ ...close, action: "clore" }), OFFICER, { raison: "Réglé : **merci**" }, claimedComponents(components, OFFICER, NOW), at));
     // Visible de tout le salon : chacun voit qu'il se ferme.
     expect(res).toEqual({ type: 5, data: {} });
     await w.settle();

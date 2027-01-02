@@ -59,6 +59,7 @@ export function banc(rpc: Rpc, options: Options = {}) {
     nowSeconds: () => maintenant,
     randomBytes: (n: number) => crypto.getRandomValues(new Uint8Array(n)),
     rpc,
+    commandes: async () => null,
     cleDeService: async (cle: string) => cle === "cle-de-service",
     discord: async (methode: string, chemin: string, call?: DiscordCall) => {
       const body = noter(appels, methode, chemin, call);
