@@ -47,6 +47,16 @@ export const POSEURS: Readonly<Partial<Record<CleDePanneau, Poseur>>> = {
   panel: { nom: "Panel Staff", lieu: "panel", poser: poserPanel },
 };
 
+/** Un clic sur « Ranger » remet aussi les panneaux effacés à la main : ceux dont Discord dit que le message n'existe plus s'oublient. */
+export async function oublierLesEffaces(deps: Deps): Promise<void> {
+  await Promise.all(
+    (Object.keys(POSEURS) as CleDePanneau[]).map(async (cle) => {
+      const pose = await lirePanneau(cle, deps);
+      if (pose && (await deps.discord("GET", `/channels/${pose.salon}/messages/${pose.message}`))?.status === 404) await deps.rpc("salons_panneau_oublier", { p_cle: cle, p_message: pose.message });
+    }),
+  );
+}
+
 const POUR_POSTER: readonly (readonly [bigint, string])[] = [
   [P.VIEW_CHANNEL, "Voir le salon"],
   [P.SEND_MESSAGES, "Envoyer des messages"],

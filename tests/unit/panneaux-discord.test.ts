@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leRobotSalue } from "../../src/lib/arrivees-robot";
 import { eventTic, soirDEvent } from "../../supabase/functions/code-discord/event";
-import { panneauCommand, PANNEAU_OPTION, poserUnPanneau, redescendreUnPanneau, salonsTic, TACHES, tachesDeLaMinute } from "../../supabase/functions/code-discord/panneaux";
+import { oublierLesEffaces, panneauCommand, PANNEAU_OPTION, poserUnPanneau, redescendreUnPanneau, salonsTic, TACHES, tachesDeLaMinute } from "../../supabase/functions/code-discord/panneaux";
 import { lireLesLieux, poserPanneau } from "../../supabase/functions/code-discord/reponses";
 import { baseDeTest } from "./banc-pglite";
 import { banc, clic, numero, ROBOT, rpcDe, SERVEUR, type Rpc } from "./robot-banc";
@@ -74,6 +74,24 @@ describe("le réveil des salons", () => {
     const b = banc(rpc, { discord: (methode) => (methode === "GET" ? { status: 200, body: messages } : undefined) });
     await poserPanneau("roles", LIEUX.roles, { blocs: [{ texte: "Mes rôles" }] }, b.deps);
     expect(b.appels.filter((a) => a.methode === "DELETE").map((a) => a.chemin)).toEqual([`/channels/${LIEUX.roles}/messages/${numero(50)}`]);
+  });
+
+  it("« Ranger » remet un panneau effacé à la main, et seulement celui-là", async () => {
+    await rpc("salons_lieux_noter", { p_lieux: { roles: LIEUX.roles, opl: LIEUX.opl } });
+    await rpc("salons_panneau_noter", { p_cle: "roles", p_salon: LIEUX.roles, p_message: numero(50) });
+    await rpc("salons_panneau_noter", { p_cle: "opl", p_salon: LIEUX.opl, p_message: numero(51) });
+    const notes = async () => (await db.query<{ cle: string }>("select cle from internal.salons_panneaux order by cle")).rows.map((r) => r.cle);
+    // Discord ne répond pas : rien ne s'oublie.
+    for (const [status, reste] of [[500, ["opl", "roles"]], [404, ["opl"]]] as const) {
+      const b = banc(rpc, { discord: (methode, chemin) => (methode !== "GET" ? undefined : { status: chemin.endsWith(numero(50)) ? status : 200, body: chemin.includes("?limit=") ? [] : {} }) });
+      await oublierLesEffaces(b.deps);
+      expect(await notes()).toEqual(reste);
+      expect(b.appels.filter((a) => a.methode !== "GET")).toEqual([]);
+      expect(await poserUnPanneau(b.deps)).toBe(status === 404);
+    }
+    expect(await notes()).toEqual(["opl", "roles"]);
+    const droits = await db.query<{ n: number }>("select count(*)::int as n from unnest(array['anon', 'authenticated']) r where has_function_privilege(r, 'public.salons_panneau_oublier(text, text)', 'execute')");
+    expect(droits.rows[0]!.n).toBe(0);
   });
 
   describe("un panneau que d'autres messages cachent", () => {

@@ -18,6 +18,7 @@
 import { lireServeur, type Serveur } from "./bilan.ts";
 import type { Deps, DiscordReply } from "./index.ts";
 import { CATEGORIES, enReglages, faireLePlan, NEUF, photo, positions, ROLE_DU_ROBOT, type Avant, type Changement, type Lieu, type Plan, type Reglage, type Robot } from "./rangement.ts";
+import { oublierLesEffaces } from "./panneaux.ts";
 import { lireLesLieux } from "./reponses.ts";
 import { PERMISSIONS as P } from "./tickets.ts";
 
@@ -289,6 +290,7 @@ async function ranger(deps: Deps, plan: Plan): Promise<{ faits: number; echecs: 
     }),
   );
   const suite = await demenagerLesMessages(deps, plan, lieux);
+  await oublierLesEffaces(deps);
   // En dernier : un rangement arrêté avant cette ligne se voit (`resteAFinir`) et se finit en relançant.
   if (!(await noter(deps, "salons_lieux_noter", { p_lieux: lieux }))) echecs.push({ nom: "la liste des salons du robot", attendre: false });
   return { faits, echecs, suite };
